@@ -34,7 +34,7 @@ function fakeReg(initial: string | null = null): RegRunner & { calls: string[][]
 }
 
 describe("autostart value", () => {
-  test("runs the installed gbrain-dock.exe with serve --tray behind a windowless console host", () => {
+  test.skipIf(process.platform !== "win32")("runs the installed gbrain-dock.exe with serve --tray behind a windowless console host", () => {
     const v = autostartValue({ installDir: "C:\\Users\\u\\AppData\\Local\\gbrain-dock", env: { SystemRoot: "C:\\Windows" } });
     expect(v).toBe('"C:\\Windows\\System32\\conhost.exe" --headless "C:\\Users\\u\\AppData\\Local\\gbrain-dock\\gbrain-dock.exe" serve --tray');
   });

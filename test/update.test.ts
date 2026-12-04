@@ -54,7 +54,7 @@ function publish(version: string, payload: string, opts: { sha?: string } = {}) 
 
 function home(opts: { exe?: string; marker?: object; config?: object } = {}) {
   const h = mkdtempSync(join(tmpdir(), "gbrain-dock-update-"));
-  const installDir = join(h, "AppData", "Local", "gbrain-dock");
+  const installDir = makeCtx({ home: h }).installDir;
   mkdirSync(installDir, { recursive: true });
   if (opts.exe !== undefined) writeFileSync(join(installDir, "gbrain-dock.exe"), opts.exe);
   if (opts.marker) writeFileSync(join(installDir, "gbrain-dock.release.json"), JSON.stringify(opts.marker));

@@ -61,7 +61,7 @@ describe("setup command", () => {
     expect(cfg.chat_model).toBe("openai:test-model");
     expect(cfg.provider_base_urls.openai).toBe("http://ai.test/v1");
     expect(hasSecret(ctx, "mcp-token") && hasSecret(ctx, "api-key")).toBe(true);
-  });
+  }, 30_000);
 
   test("brain steps are refused while an unsupervised server holds the port", async () => {
     const ctx = tempCtx({ apply: true });

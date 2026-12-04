@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { downloadFile, findSha256, type FetchFn, type SpawnRun } from "../src/core/download.ts";
 import { blobPath, installModel, installOllama, manifestPath, ollamaInstallDir, ollamaModelsDir, parseModelName } from "../src/core/ollama-install.ts";
-import { embeddedBunPath, installBun, installGbrainPackage, pickNpmRegistry } from "../src/core/runtime-install.ts";
+import { bunAssetName, bunReleaseUrl, embeddedBunPath, installBun, installGbrainPackage, pickNpmRegistry } from "../src/core/runtime-install.ts";
 import { probeOllama } from "../src/serve/probes.ts";
 import { fakeFetch, jsonResponse, tempCtx } from "./engine-helpers.ts";
 
@@ -120,7 +120,8 @@ describe("installOllama", () => {
     expect(saved.ollama.manage).toBe(true);
   });
 
-  test("downloads, verifies, extracts and records paths.ollama with ollama.manage", async () => {
+  // The automatic Ollama install is Windows-only for now (zip + ollama.exe); macOS and Linux install Ollama themselves.
+  test.skipIf(process.platform !== "win32")("downloads, verifies, extracts and records paths.ollama with ollama.manage", async () => {
     const ctx = tempCtx();
     const zip = bytes("PK-fake-zip-body");
     const calls: string[][] = [];
@@ -137,7 +138,7 @@ describe("installOllama", () => {
     expect(progress).toContain("ollama: download");
   });
 
-  test("a checksum mismatch fails without installing", async () => {
+  test.skipIf(process.platform !== "win32")("a checksum mismatch fails without installing", async () => {
     const ctx = tempCtx();
     const fetch = fakeFetch({ [OLLAMA_SUMS]: () => new Response(`${"0".repeat(64)}  ./ollama-windows-amd64.zip\n`), [OLLAMA_ZIP]: rangeServer(bytes("zip")) });
     await expect(installOllama(ctx, { fetch, spawn: fakeExtract(["ollama.exe"]) })).rejects.toThrow("sha256");
@@ -244,8 +245,11 @@ describe("installModel", () => {
 });
 
 describe("installBun and installGbrainPackage", () => {
-  const BUN_ZIP = "https://github.com/oven-sh/bun/releases/latest/download/bun-windows-x64.zip";
-  const BUN_SUMS = "https://github.com/oven-sh/bun/releases/latest/download/SHASUMS256.txt";
+  // This platform's release asset (bun-windows-x64.zip, bun-darwin-aarch64.zip, ...).
+  const BUN_ASSET = bunAssetName();
+  const BUN_ZIP = bunReleaseUrl();
+  const BUN_SUMS = BUN_ZIP.replace(/[^/]+$/, "SHASUMS256.txt");
+  const BUN_EXE = process.platform === "win32" ? "bun.exe" : "bun";
   const noBunCtx = () => {
     const ctx = tempCtx();
     ctx.env = { ...ctx.env, PATH: "", Path: "", BUN_INSTALL: undefined, BUN_CONFIG_REGISTRY: undefined, npm_config_registry: undefined, NPM_CONFIG_REGISTRY: undefined };
@@ -261,9 +265,9 @@ describe("installBun and installGbrainPackage", () => {
   test("download: the release zip is verified against SHASUMS256.txt and extracted", async () => {
     const ctx = noBunCtx();
     const zip = bytes("bun-zip");
-    const fetch = fakeFetch({ [BUN_SUMS]: () => new Response(`${sha(zip)}  bun-windows-x64.zip\n`), [BUN_ZIP]: rangeServer(zip) });
-    const result = await installBun(ctx, { fetch, spawn: fakeExtract(["bun-windows-x64/bun.exe"]) });
-    expect(result).toMatchObject({ bun: join(ctx.installDir, "bun", "bun.exe"), via: "download" });
+    const fetch = fakeFetch({ [BUN_SUMS]: () => new Response(`${sha(zip)}  ${BUN_ASSET}.zip\n`), [BUN_ZIP]: rangeServer(zip) });
+    const result = await installBun(ctx, { fetch, spawn: fakeExtract([`${BUN_ASSET}/${BUN_EXE}`]) });
+    expect(result).toMatchObject({ bun: join(ctx.installDir, "bun", BUN_EXE), via: "download" });
     expect(existsSync(result.bun)).toBe(true);
   });
 

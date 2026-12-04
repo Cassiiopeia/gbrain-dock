@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.exe
+*.pem
+*.dpapi
+.tmp/
+.cache/
+
+# ====================================================================
+# projectops: Auto-added entries
+# ====================================================================
+/.idea
+/.claude/settings.local.json

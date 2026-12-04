@@ -61,3 +61,32 @@ jobs:
       - name: Smoke test
         shell: bash
         run: ./${{ matrix.out }} version
+
+  package-macos:
+    name: package (macos-${{ matrix.arch }})
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: Build GBrain-Dock.app and the dmg
+        run: bash scripts/package-macos.sh 0.0.0-ci "${{ matrix.arch }}"
+      - name: Check the dmg
+        run: |
+          set -euo pipefail
+          DMG="dist/GBrain-Dock-0.0.0-ci-macos-${{ matrix.arch }}.dmg"
+          hdiutil verify "$DMG"
+          MNT="$(mktemp -d)"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG"
+          test -x "$MNT/GBrain-Dock.app/Contents/MacOS/gbrain-dock"
+          test -L "$MNT/Applications"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$MNT/GBrain-Dock.app/Contents/Info.plist"
+          codesign --verify --verbose=2 "$MNT/GBrain-Dock.app"
+          hdiutil detach "$MNT"

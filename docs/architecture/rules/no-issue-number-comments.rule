@@ -1,0 +1,4 @@
+description=Comments do not carry issue numbers; they belong in commit messages
+paths=src/,installer/,assets/,scripts/,templates/
+extensions=.ts,.js,.mjs,.tmpl
+pattern=(//|/\*|^\s*\*).*(\(#\d+\)|\bissue\s*#\d+)

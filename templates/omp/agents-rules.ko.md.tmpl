@@ -1,0 +1,12 @@
+## GBrain ({{TOOLS}} 공용 지식창고)
+[omp]- MCP 서버 `gbrain`({{MCP_URL}}). {{SERVER}}가 상시 띄운다. 관리 화면: {{UI_URL}}
+[pi]- gbrain 서버({{MCP_URL}})는 {{SERVER}}가 상시 띄운다. 관리 화면: {{UI_URL}}. pi 에는 MCP 가 없어 확장(gbrain-memory)이 `gbrain_query`·`gbrain_get_page`·`gbrain_remember`·`gbrain_capture` 도구를 제공한다.
+[recall]- **먼저 찾기**: 장애·트러블슈팅·이전 작업·일감 번호(#123456)·"전에 했던" 류 요청은 작업 전에 gbrain {{QUERY}} 로 찾는다. 확장(gbrain-memory)이 메시지마다 상위 결과를 자동으로 붙이지만, 부족하면 직접 {{QUERY}}/{{GET_PAGE}} 한다.
+[norecall]- **먼저 찾기**: 장애·트러블슈팅·이전 작업·일감 번호(#123456)·"전에 했던" 류 요청은 작업 전에 gbrain {{QUERY}} 로 찾고, 필요하면 {{GET_PAGE}} 로 원문을 읽는다.
+  - source: `common` = 트러블슈팅·업무 문서{{DOCS}}, `default` = 기억(facts)과 지난 {{SESSION_TOOLS}} 대화 기록(slug `sessions/<도구>/<날짜>/...`).
+- **기억하기**: 아래는 사용자가 시키지 않아도 {{REMEMBER}} 로 남긴다. 한 호출에 사실 하나, `entity` 는 레포·일감 slug(예: `<레포 이름>`, `issue-<일감 번호>`).
+  - 원인이 확정된 장애 원인과 해결 방법
+  - 사용자의 결정·선호·정정 ("앞으로 ~ 하지 마", "~ 방식으로 간다")
+  - 일감 진행 상태 변화 (무엇을 어디까지 했고 다음은 무엇인지)
+- 저장 금지: 추측(확정 안 된 원인), 비밀번호·토큰·API 키·개인정보.
+  brain은 이 PC({{BIND}} 전용)에만 있지만 메모는 쉽게 복사·공유된다. {{REMEMBER}}(fact)는 비밀처럼 보이는 값을 `<REDACTED:...>` 로 바꾼다. 긴 메모는 페이지({{PAGE_TOOLS}})로 남긴다.

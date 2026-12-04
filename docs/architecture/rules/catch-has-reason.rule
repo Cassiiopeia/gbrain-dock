@@ -1,0 +1,4 @@
+description=A catch that does not throw or return starts with a one-line comment saying why continuing is right
+paths=src/,installer/lib/
+extensions=.ts,.js
+pattern=\bcatch\s*(?:\([^)]*\))?\s*\{\s*(?!\s|//|#|throw\b|return\b|reject\b)

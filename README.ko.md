@@ -1,0 +1,157 @@
+# GBrain-Dock
+
+**[gbrain](https://github.com/garrytan/gbrain)용 비공식 데스크톱 콘솔입니다.** 컴퓨터 한 대에 gbrain을 설치하고 계속 실행되게 관리하며, 그 컴퓨터의 AI 코딩 도구를 gbrain에 연결합니다. gbrain 프로젝트와는 관계가 없습니다.
+
+[English](README.md) | 한국어 | [简体中文](README.zh-CN.md)
+
+[![CI](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml/badge.svg)](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Cassiiopeia/gbrain-dock?sort=semver)](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+- **컴퓨터 한 대에 brain 하나.** 노트와 대화 기록은 내 컴퓨터에만 있고, gbrain 서버는 `127.0.0.1`에서만 열립니다.
+- **어떤 LLM이든.** OpenAI, Anthropic, Google Gemini, `claude` CLI(`claude -p`), 또는 회사의 OpenAI·Gemini 호환 엔드포인트.
+- **폐쇄망에서도 동작.** 프록시, 사내 CA, TLS 검증 끄기, npm 레지스트리 미러, Ollama 다운로드 미러를 설정할 수 있습니다.
+- **관리자 권한 불필요.** 모두 사용자 폴더에 설치됩니다.
+
+> **상태: 초기 버전.** 관리 화면과 트레이는 아직 한국어만 지원합니다. 영어·중국어 간체는 [이슈 목록](https://github.com/Cassiiopeia/gbrain-dock/issues)의 첫 항목입니다. macOS에는 아직 메뉴 막대 아이콘이 없어 관리 화면이 브라우저로 열립니다.
+
+## 하는 일
+
+처음 실행하면 사용할 LLM을 묻고, 아래 단계를 스스로 진행합니다(5~10분, 대부분 다운로드 시간). 이미 된 단계는 건너뜁니다.
+
+| 단계 | 내용 |
+|---|---|
+| 점검·포트 | 빠진 것을 찾고, 3131/3132 포트를 다른 프로그램이 쓰면 빈 포트로 옮김 |
+| bun, gbrain | 실행 환경을 내려받고 gbrain 설치(설정한 npm 미러 사용) |
+| brain | brain을 만들고 고른 LLM을 쓰도록 gbrain 설정 |
+| Ollama, 임베딩 모델 | 검색용 로컬 임베딩 모델 설치(약 2.3GB) |
+| 서버 | `127.0.0.1`에서 gbrain 서버 시작 |
+| AI 도구 | 찾은 Claude Code·Codex·Cursor·omp·pi 프로필 연결 |
+| 문서 폴더 | `~/gbrain`을 만들고 넣은 문서를 색인 |
+| 자동 시작 | 로그인 때 시작(Windows Run 키, macOS LaunchAgent) |
+
+이후 5분마다 점검하고 멈춘 것을 복구합니다. 처음 설정 후 AI 도구를 한 번 다시 시작하세요.
+
+## 빠른 시작
+
+### Windows 10/11 (x64)
+
+1. [최신 릴리스](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)에서 `gbrain-dock.exe`를 받습니다.
+2. 더블클릭합니다. `%LOCALAPPDATA%\gbrain-dock\`에 자신을 복사하고 설정 화면을 엽니다.
+3. LLM 제공자를 고르고 **연결 테스트** 후 **저장**합니다.
+
+코드 서명이 없어 SmartScreen이 경고할 수 있습니다. **추가 정보 → 실행**을 누르세요. 같은 릴리스의 `gbrain-dock.exe.sha256`으로 확인할 수 있습니다.
+
+### macOS 12 이상 (Apple Silicon, Intel)
+
+1. [최신 릴리스](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)에서 `GBrain-Dock-<버전>-macos-arm64.dmg`(Apple Silicon) 또는 `-macos-x64.dmg`(Intel)를 받습니다.
+2. dmg를 열고 **GBrain-Dock**을 **응용 프로그램**으로 끕니다.
+3. 실행하면 기본 브라우저에 설정 화면이 열립니다.
+4. 지금은 [Ollama](https://ollama.com/download)를 직접 설치하세요. Ollama 자동 설치는 아직 Windows만 지원합니다.
+
+#### macOS: 처음 실행 (Gatekeeper)
+
+앱은 ad-hoc 서명만 되어 있고 Apple 공증을 받지 않아 처음 실행이 "확인되지 않은 개발자" 메시지로 막힙니다. 아래 중 하나를 한 번 하세요.
+
+- Finder에서 **GBrain-Dock 우클릭 → 열기**, 대화상자에서 **열기**
+- **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**
+- 터미널에서:
+
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app
+  ```
+
+## LLM 고르기
+
+설정 화면과 **설정 → LLM**에 아래 제공자가 있습니다. API 키는 가려서 보여 주고(눈 버튼으로 보기), Windows DPAPI 또는 macOS 키체인에 저장합니다.
+
+| 분류 | 제공자 | 필요한 것 | gbrain 모델 접두사 |
+|---|---|---|---|
+| 상용 | OpenAI | API 키 | `openai:` |
+| 상용 | Anthropic | API 키 | `anthropic:` |
+| 상용 | Google Gemini | API 키 | `google:` |
+| 상용 | claude CLI | 로그인된 `claude` | `claude-cli:` |
+| 사내 | OpenAI 호환 엔드포인트 | 기본 URL, 대개 키 | `openai:` + 기본 URL |
+| 사내 | Google 호환 엔드포인트 | 기본 URL, 대개 키 | `google:` + 기본 URL |
+| 로컬 | Ollama | 실행 중인 Ollama | `ollama:` |
+
+**연결 테스트**는 짧은 프롬프트를 하나 보내 답, 모델, 걸린 시간을 보여 줍니다. 제공자별 설명: [docs/providers.md](docs/providers.md).
+
+### 사내 LLM 예시
+
+대부분의 사내 게이트웨이(vLLM, LiteLLM, Azure OpenAI 프록시 등)는 OpenAI API를 씁니다. **OpenAI 호환 엔드포인트**를 고르고:
+
+| 항목 | 예 |
+|---|---|
+| 기본 URL | `https://llm.example.internal/v1` |
+| 모델 | `company/model-a` |
+| API 키 | 게이트웨이가 발급한 키 |
+
+필요하면 **설정 → 네트워크**에서 프록시, 프록시 제외 목록, CA 파일, npm 레지스트리 미러, Ollama 다운로드 미러, (최후 수단으로) TLS 검증 끄기를 설정합니다. 완전 폐쇄망 안내: [docs/closed-networks.md](docs/closed-networks.md).
+
+### `claude -p` 사용
+
+[Claude Code](https://docs.claude.com/en/docs/claude-code)가 설치되어 로그인되어 있다면 **claude CLI**를 고르세요. 요약과 검색어 확장에 `claude -p`를 써서 별도 API 키가 필요 없습니다. `claude`가 `PATH`에 없으면 같은 화면에서 경로를 지정합니다. 자세히: [docs/claude-cli.md](docs/claude-cli.md).
+
+## 사용
+
+- **관리 화면**: 트레이 아이콘 클릭(Windows) 또는 GBrain-Dock을 다시 실행.
+- **문서 추가**: **문서 폴더**에서 폴더를 추가하거나 `~/gbrain`에 파일을 넣습니다.
+- **AI 도구 연결 끄기**: **AI 도구**에서 프로필 스위치를 끕니다. 다시 연결하지 않습니다.
+- **자동 시작 끄기**: **설정** 또는 트레이 메뉴.
+
+### 명령줄
+
+같은 실행 파일이 CLI입니다. Windows는 `%LOCALAPPDATA%\gbrain-dock\gbrain-dock.exe`, macOS는 `/Applications/GBrain-Dock.app/Contents/MacOS/gbrain-dock`.
+
+```sh
+gbrain-dock doctor                         # 전체 점검, 실패 항목마다 다음 명령 안내
+gbrain-dock config                         # config.json 보기
+gbrain-dock config --set network.proxy=http://proxy.example.internal:8080 --apply
+gbrain-dock secret set api-key --stdin --apply   # 키는 표준 입력으로만
+gbrain-dock update --apply                 # 최신 릴리스 설치(Windows)
+gbrain-dock harness remove --apply         # AI 도구 연결 해제(GBrain-Dock이 넣은 것만)
+gbrain-dock help
+```
+
+로그는 `~/.gbrain-dock/logs/`에 있습니다.
+
+## 문제 해결
+
+| 증상 | 해결 |
+|---|---|
+| `unable to get local issuer certificate`, `SELF_SIGNED_CERT_IN_CHAIN` | 네트워크가 TLS를 검사합니다. **설정 → 네트워크**에 사내 CA를 넣거나 `gbrain-dock config --set paths.caFile=/경로/ca.pem --apply` |
+| 설정 단계 실패 | **다시 시도**(그 단계부터) 또는 **수동 안내** |
+| "포트 사용 중" | `gbrain-dock config --set port=<빈 포트> --apply` |
+| AI 도구에서 brain이 안 보임 | 그 도구를 완전히 종료 후 다시 시작 |
+| Ollama·임베딩 모델 다운로드 실패 | **설정 → 네트워크**에 Ollama 미러를 넣거나 Ollama를 직접 설치하고 `paths.ollama` 설정 |
+| 그 밖 | `gbrain-dock doctor`, 그리고 `~/.gbrain-dock/logs/` |
+
+## 제거
+
+```sh
+gbrain-dock harness remove --apply
+gbrain-dock autostart off --apply
+gbrain-dock serve --stop
+```
+
+그다음 `%LOCALAPPDATA%\gbrain-dock\`(Windows) 또는 `/Applications/GBrain-Dock.app`(macOS)을 지웁니다. 설정과 brain(`~/.gbrain-dock/`, `~/.gbrain/`), Ollama, bun은 남으니 필요 없으면 직접 지우세요.
+
+## 안전
+
+- GBrain-Dock은 자기가 넣은 것만 고치고 지웁니다. 사용자가 만든 연결과 손으로 고친 파일은 건드리지 않습니다.
+- 파일을 바꾸기 전에 `~/.gbrain-dock/backups/`에 백업합니다.
+- gbrain 서버와 관리 화면은 `127.0.0.1`에서만 열립니다.
+- 키는 출력하거나 로그에 남기지 않습니다. 취약점 제보: [SECURITY.md](SECURITY.md).
+
+## 문서
+
+- [LLM 제공자](docs/providers.md)
+- [폐쇄망·사내망](docs/closed-networks.md)
+- [claude CLI 사용](docs/claude-cli.md)
+- [구조](docs/architecture.md)
+- [기여 안내](CONTRIBUTING.md)(언어 추가 방법 포함)
+
+## 라이선스
+
+[MIT](LICENSE). gbrain은 별도 라이선스를 가진 별개 프로젝트입니다.

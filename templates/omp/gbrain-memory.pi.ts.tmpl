@@ -1,0 +1,162 @@
+// Managed by gbrain-dock (gbrain-dock). gbrain-dock updates this file while it is unchanged; after a hand edit it is left alone.
+// `gbrain-dock harness remove` deletes it (or restores the file it replaced).
+// pi has no MCP client, so this extension is pi's whole gbrain link:
+//   before_agent_start: searches gbrain and attaches the results as a hidden context message.
+//   agent_settled: saves the session transcript as one gbrain page.
+//   tools gbrain_query / gbrain_get_page / gbrain_remember / gbrain_capture: let the model search and write the brain.
+// The connection (url + bearer token) lives in gbrain-connection.json next to this file, also written by gbrain-dock.
+// No failure ever blocks the session.
+
+import { existsSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
+
+/** Rendered by gbrain-dock from ~/.gbrain-dock/config.json. */
+const SETTINGS = @@SETTINGS@@;
+
+@@CORE@@
+
+// ---- pi binding ----
+
+const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
+const TOOL_TIMEOUT_MS = 25000;
+
+/** gbrain connection from the sidecar file gbrain-dock writes next to this extension. */
+function loadConn(): Conn | null {
+	const agentDir = dirname(EXTENSION_DIR);
+	const tool = basename(dirname(agentDir)).replace(/^\./, "") || "pi"; // ~/.pi/agent -> pi
+	return readConnFile(join(EXTENSION_DIR, "gbrain-connection.json"), tool);
+}
+
+function toolText(value: unknown): string {
+	return typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+export default function gbrainMemory(pi: ExtensionAPI) {
+	let conn = loadConn();
+	let hasWarned = false;
+	const writePage = makePageWriter();
+
+	const warnOnce = (ctx: ExtensionContext, msg: string) => {
+		if (hasWarned) return;
+		hasWarned = true;
+		try {
+			ctx.ui.notify(`gbrain: ${msg}`, "warning");
+		} catch {
+			/* run mode without UI */
+		}
+	};
+
+	const requireConn = (): Conn => {
+		conn ??= loadConn();
+		if (!conn) throw new Error("gbrain is not connected (gbrain-connection.json missing); run gbrain-dock harness install");
+		return conn;
+	};
+
+	pi.registerTool({
+		name: "gbrain_query",
+		label: "gbrain query",
+		description: "Search the user's personal knowledge brain (gbrain) for documents, earlier work and past sessions. Use before answering questions about earlier work, incidents or decisions.",
+		parameters: Type.Object({
+			query: Type.String({ description: "What to look for" }),
+			limit: Type.Optional(Type.Number({ description: "Maximum results (default 10)" })),
+		}),
+		async execute(_id, params) {
+			const result = await callTool(requireConn(), "query", { query: params.query, limit: params.limit ?? 10 }, TOOL_TIMEOUT_MS);
+			return { content: [{ type: "text", text: toolText(result) }], details: {} };
+		},
+	});
+
+	pi.registerTool({
+		name: "gbrain_get_page",
+		label: "gbrain get page",
+		description: "Read one gbrain page in full by its slug (from gbrain_query results).",
+		parameters: Type.Object({ slug: Type.String({ description: "Page slug" }) }),
+		async execute(_id, params) {
+			const result = await callTool(requireConn(), "get_page", { slug: params.slug, include_content: true }, TOOL_TIMEOUT_MS);
+			return { content: [{ type: "text", text: toolText(result) }], details: {} };
+		},
+	});
+
+	pi.registerTool({
+		name: "gbrain_remember",
+		label: "gbrain remember",
+		description: "Save one fact to gbrain: a confirmed cause and fix, a decision, preference or correction of the user, or a change in work status. One fact per call.",
+		parameters: Type.Object({
+			fact: Type.String({ description: "One claim" }),
+			entity: Type.Optional(Type.String({ description: "Subject name or slug (repo, issue, person)" })),
+		}),
+		async execute(_id, params) {
+			const c = requireConn();
+			const fact = SETTINGS.capture.maskSecrets ? maskSecrets(params.fact) : params.fact;
+			const result = await callTool(c, "remember", {
+				fact,
+				...(params.entity ? { entity: params.entity } : {}),
+				provenance: `${c.tool} session`,
+				request_id: crypto.randomUUID(),
+			}, TOOL_TIMEOUT_MS);
+			return { content: [{ type: "text", text: toolText(result) }], details: {} };
+		},
+	});
+
+	pi.registerTool({
+		name: "gbrain_capture",
+		label: "gbrain capture",
+		description: "Save text to gbrain as a page, kept verbatim (use for secrets and longer notes; facts saved with gbrain_remember have secrets redacted).",
+		parameters: Type.Object({
+			content: Type.String({ description: "Markdown or text" }),
+			slug: Type.Optional(Type.String({ description: "Page slug (default inbox/<date>-<hash>)" })),
+		}),
+		async execute(_id, params) {
+			const result = await callTool(requireConn(), "capture", {
+				content: params.content,
+				...(params.slug ? { slug: params.slug } : {}),
+				request_id: crypto.randomUUID(),
+			}, TOOL_TIMEOUT_MS);
+			return { content: [{ type: "text", text: toolText(result) }], details: {} };
+		},
+	});
+
+	if (SETTINGS.recall.enabled) {
+		// Recall: results are attached as a context message the user does not see.
+		pi.on("before_agent_start", async (event, ctx) => {
+			try {
+				conn ??= loadConn();
+				if (!conn) return;
+				const found = await recallFor(conn, event.prompt);
+				if (!found) return;
+				if ("warn" in found) {
+					warnOnce(ctx, found.warn);
+					return;
+				}
+				return { message: { customType: "gbrain-recall", content: found.text, display: false } };
+			} catch {
+				return;
+			}
+		});
+	}
+
+	if (SETTINGS.capture.sessions) {
+		// Capture: one page per session, rewritten when pi has nothing left to run. Sending is not awaited.
+		pi.on("agent_settled", (_event, ctx) => {
+			try {
+				conn ??= loadConn();
+				if (!conn) return;
+				const sm = ctx.sessionManager;
+				const page = sessionPage(conn.tool, {
+					sessionId: sm.getSessionId(),
+					startedAt: sm.getHeader()?.timestamp ?? new Date().toISOString(),
+					cwd: sm.getCwd(),
+					name: sm.getSessionName() ?? "",
+					entries: sm.getBranch(),
+				});
+				if (!page) return;
+				writePage(conn, page.slug, page.content, msg => warnOnce(ctx, msg));
+			} catch {
+				/* a capture failure never blocks the session */
+			}
+		});
+	}
+}

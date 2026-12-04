@@ -1,0 +1,5 @@
+description=Constant-time token comparison lives only in src/core/token.ts (use isTokenMatch)
+paths=src/
+extensions=.ts
+exclude=src/core/token.ts
+pattern=timingSafeEqual

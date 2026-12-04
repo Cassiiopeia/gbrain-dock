@@ -1,0 +1,4 @@
+description=No banner separator comments; a section needing a label gets a plain one-line comment
+paths=src/,installer/,assets/,scripts/,test/
+extensions=.ts,.js,.mjs
+pattern=^\s*//\s*[-=]{4,}

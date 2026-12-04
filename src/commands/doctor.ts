@@ -1,0 +1,201 @@
+// gbrain-dock doctor: read-only checks of everything the personal gbrain needs. Never writes, never prints secrets.
+
+import { existsSync } from "node:fs";
+import { brainValue, desiredBrainAi, gbrainVersionFromCli, inspectBrain, SCHEMA_SIZING_KEYS, type BrainInfo } from "../core/brain.ts";
+import { configPath } from "../core/config.ts";
+import { ok, type CommandResult } from "../core/contract.ts";
+import type { Ctx } from "../core/context.ts";
+import { findBun, findGbrainCli, makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
+import { readJsonObject } from "../core/fsutil.ts";
+import { hasSecret, SECRET_STORE } from "../core/secrets.ts";
+import { effectiveBaseUrl, isProvider, providerNeedsKey, PROVIDERS } from "../core/llm.ts";
+import type { ParsedArgs } from "../cli.ts";
+import { connectEngine } from "../serve/client.ts";
+import { probeHealth, probeOllama, probeReachable, type FetchLike } from "../serve/probes.ts";
+
+export interface DoctorCheck {
+  id: string;
+  label: string;
+  ok: boolean;
+  detail: string;
+  /** What to run or do when the check fails (null when ok). */
+  fix: string | null;
+}
+
+export interface DoctorReport {
+  ok: boolean;
+  passed: number;
+  failed: number;
+  checks: DoctorCheck[];
+}
+
+export interface DoctorDeps {
+  gbrain?: GbrainRunner;
+  fetch?: FetchLike;
+  bunVersion?: (bun: string) => Promise<string | null>;
+  /** Whether a supervisor answers the engine API (defaults to a real probe). */
+  supervised?: () => Promise<boolean>;
+}
+
+async function realBunVersion(bun: string): Promise<string | null> {
+  try {
+    const child = Bun.spawn([bun, "--version"], { stdin: "ignore", stdout: "pipe", stderr: "ignore", windowsHide: true });
+    const timer = setTimeout(() => child.kill(), 5000);
+    const out = await new Response(child.stdout).text();
+    clearTimeout(timer);
+    return (await child.exited) === 0 ? out.trim() || null : null;
+  } catch {
+    // A bun that cannot be started has no version to show; the check still reports the path.
+    return null;
+  }
+}
+
+const ENV_OVERRIDES: Record<string, string> = {
+  chat_model: "GBRAIN_CHAT_MODEL",
+  expansion_model: "GBRAIN_EXPANSION_MODEL",
+  embedding_model: "GBRAIN_EMBEDDING_MODEL",
+  embedding_dimensions: "GBRAIN_EMBEDDING_DIMENSIONS",
+};
+
+/** Compares the brain's AI settings (env override, file plane, then DB plane when no server holds the brain) with config. */
+async function checkAiSettings(
+  ctx: Ctx,
+  gbrain: GbrainRunner,
+  brain: BrainInfo,
+  isGbrainLocated: boolean,
+  isServerAnswering: boolean,
+): Promise<{ isOk: boolean; detail: string; isSizingMismatch: boolean }> {
+  const brainConfig = brain.configFile.state === "ok" ? brain.configFile.value : null;
+  const mismatched: string[] = [];
+  const unverified: string[] = [];
+  const matched: string[] = [];
+  for (const [key, want] of Object.entries(desiredBrainAi(ctx.config))) {
+    const envName = ENV_OVERRIDES[key];
+    let have: unknown = envName && ctx.env[envName] ? ctx.env[envName] : brainValue(brainConfig, key);
+    let source = envName && ctx.env[envName] ? "env" : "file";
+    if (have === undefined && !SCHEMA_SIZING_KEYS.includes(key) && brain.initialized && isGbrainLocated && !isServerAnswering) {
+      // DB-plane value: only readable while no server holds the brain.
+      const configGet = await gbrain.run(["config", "get", key], { timeoutMs: 60_000 });
+      if (configGet.exitCode === 0 && configGet.stdout.trim()) {
+        have = configGet.stdout.trim().split("\n").pop()!.trim();
+        source = "db";
+      }
+    }
+    if (have === undefined) {
+      if (brain.initialized && isServerAnswering && !SCHEMA_SIZING_KEYS.includes(key)) unverified.push(`${key} (not in the file plane; the database is not read while the server runs)`);
+      else mismatched.push(`${key}: not set (want ${want})`);
+    } else if (String(have) !== String(want)) mismatched.push(`${key}: ${have} [${source}] (want ${want})`);
+    else matched.push(key);
+  }
+  const isOk = brain.initialized && mismatched.length === 0 && unverified.length === 0;
+  const detail = !brain.initialized
+    ? "no brain yet"
+    : [mismatched.length ? `mismatch: ${mismatched.join("; ")}` : null, unverified.length ? `unverified: ${unverified.join("; ")}` : null, matched.length ? `ok: ${matched.join(", ")}` : null].filter(Boolean).join(" | ");
+  const isSizingMismatch = mismatched.some((entry) => SCHEMA_SIZING_KEYS.some((key) => entry.startsWith(`${key}:`)) && !entry.includes("not set"));
+  return { isOk, detail, isSizingMismatch };
+}
+
+function check(id: string, label: string, isPassed: boolean, detail: string, fix: string | null): DoctorCheck {
+  return { id, label, ok: isPassed, detail, fix: isPassed ? null : fix };
+}
+
+function configCheck(ctx: Ctx): DoctorCheck {
+  const path = configPath(ctx.stateDir);
+  const configRead = readJsonObject(path);
+  if (configRead.state === "missing") return check("config", "gbrain-dock config.json", true, `${path} not written yet; defaults in use`, null);
+  if (configRead.state === "invalid") return check("config", "gbrain-dock config.json", false, `${path} is invalid: ${configRead.error}`, `fix or delete ${path}, then: gbrain-dock setup --apply`);
+  return check("config", "gbrain-dock config.json", true, path, null);
+}
+
+function caFileCheck(ctx: Ctx): DoctorCheck {
+  const ca = ctx.config.paths.caFile;
+  if (!ca) return check("ca-file", "CA bundle (TLS interception)", true, "not set", null);
+  return check("ca-file", "CA bundle (TLS interception)", existsSync(ca), existsSync(ca) ? `${ca} (passed as NODE_EXTRA_CA_CERTS)` : `${ca} does not exist`, "gbrain-dock config --set paths.caFile=<existing .pem> --apply");
+}
+
+async function bunCheck(ctx: Ctx, deps: DoctorDeps): Promise<DoctorCheck> {
+  const bun = findBun(ctx);
+  const bunVersion = bun ? await (deps.bunVersion ?? realBunVersion)(bun) : null;
+  return check("bun", "bun runtime", !!bun, bun ? `${bun}${bunVersion ? ` (${bunVersion})` : ""}` : "bun not found", "install bun (https://bun.sh) or set paths.bun: gbrain-dock config --set paths.bun=<bun.exe> --apply");
+}
+
+function gbrainCheck(ctx: Ctx, isLocated: boolean): DoctorCheck {
+  const cli = findGbrainCli(ctx);
+  const gbrainVersion = cli ? gbrainVersionFromCli(cli) : null;
+  return check("gbrain", "gbrain CLI", isLocated, cli ? `${cli}${gbrainVersion ? ` (${gbrainVersion})` : ""}` : "gbrain is not installed", `gbrain-dock setup --install --apply  (bun install -g ${ctx.config.gbrain.pinnedRef})`);
+}
+
+/** Server health, plus whether it answers at all (the AI check needs that). */
+async function serverCheck(ctx: Ctx, deps: DoctorDeps): Promise<{ check: DoctorCheck; isAnswering: boolean }> {
+  const fetchImpl = deps.fetch;
+  const health = await probeHealth(ctx.config.port, { fetch: fetchImpl, host: ctx.config.bind });
+  const isSupervised = health.ok ? await (deps.supervised ?? (async () => !!(await connectEngine(ctx, { fetch: fetchImpl }))))() : false;
+  const detail = health.ok
+    ? `healthy (gbrain ${health.version})${isSupervised ? ", supervised by gbrain-dock serve" : ", not started by gbrain-dock serve"}`
+    : health.answered
+      ? "the port answers but /health is not ok"
+      : "not running";
+  return { check: check("server", `gbrain server on port ${ctx.config.port}`, health.ok, detail, "gbrain-dock serve"), isAnswering: health.answered };
+}
+
+async function aiCheck(ctx: Ctx, gbrain: GbrainRunner, brain: BrainInfo, isLocated: boolean, isServerAnswering: boolean): Promise<DoctorCheck> {
+  const ai = await checkAiSettings(ctx, gbrain, brain, isLocated, isServerAnswering);
+  const fix = ai.isSizingMismatch ? `the embedding model is fixed at init; preview a migration: gbrain migrate embeddings --to ${ctx.config.ai.embeddingModel} --dry-run` : "gbrain-dock setup --apply";
+  return check("ai-config", "gbrain AI settings", ai.isOk, ai.detail, fix);
+}
+
+async function networkChecks(ctx: Ctx, fetchImpl: FetchLike | undefined): Promise<DoctorCheck[]> {
+  const { url, embeddingModel } = ctx.config.ollama;
+  const ollama = await probeOllama(url, embeddingModel, { fetch: fetchImpl });
+  const llm = await llmReachCheck(ctx, fetchImpl);
+  const modelDetail = ollama.reachable ? (ollama.model ? "present" : `missing (have: ${ollama.models.join(", ") || "none"})`) : "Ollama not reachable";
+  return [
+    check("ollama", "Ollama", ollama.reachable, ollama.reachable ? `${url} answers` : `${url} does not answer`, "start Ollama (ollama serve); if missing: gbrain-dock setup prints the install steps"),
+    check("ollama-model", `embedding model ${embeddingModel}`, ollama.model, modelDetail, `ollama pull ${embeddingModel}`),
+    llm,
+  ];
+}
+
+/** The chosen LLM's endpoint answers (any HTTP status); claude-cli: the claude binary is found. No tokens are spent. */
+async function llmReachCheck(ctx: Ctx, fetchImpl: FetchLike | undefined): Promise<DoctorCheck> {
+  const provider = ctx.config.ai.provider;
+  if (!isProvider(provider)) return check("llm", "LLM provider", false, "no provider chosen", "choose one on the onboarding page, or: gbrain-dock config --set ai.provider=<id> --apply");
+  const label = `LLM (${PROVIDERS[provider].label.split(" (")[0]}, ${ctx.config.ai.model || "no model"})`;
+  if (provider === "claude-cli") {
+    const bin = ctx.config.ai.claudeBin || Bun.which("claude", { PATH: ctx.env.PATH ?? ctx.env.Path ?? "" });
+    return check("llm", label, !!bin, bin ? `claude found: ${bin}` : "claude not found on PATH", "install Claude Code and sign in (claude), or set ai.claudeBin");
+  }
+  const base = effectiveBaseUrl(ctx.config)!;
+  const probe = await probeReachable(provider === "ollama" ? `${base}/api/tags` : base, { fetch: fetchImpl });
+  return check("llm", label, probe.reachable, probe.reachable ? `${base} answers (HTTP ${probe.status})` : `${base} not reachable`, "check the network, network.proxy and paths.caFile; the connection test on the onboarding page sends one real request");
+}
+
+/** Secrets are checked for presence only. */
+function secretChecks(ctx: Ctx): DoctorCheck[] {
+  const hasApiKey = hasSecret(ctx, "api-key");
+  const hasToken = hasSecret(ctx, "mcp-token");
+  const needsKey = providerNeedsKey(ctx.config);
+  return [
+    check("api-key", "LLM API key", hasApiKey || !needsKey, hasApiKey ? `stored (${SECRET_STORE})` : needsKey ? "not stored" : "not needed by this provider", "gbrain-dock setup --api-key-file <file> --apply  (or --api-key-stdin)"),
+    check("mcp-token", "MCP bearer token", hasToken, hasToken ? `stored (${SECRET_STORE})` : "not stored", "gbrain-dock setup --apply  (issues gbrain auth create " + ctx.config.gbrain.tokenName + ")"),
+  ];
+}
+
+export async function runDoctor(ctx: Ctx, deps: DoctorDeps = {}): Promise<DoctorReport> {
+  const gbrain = deps.gbrain ?? makeGbrainRunner(ctx);
+  const isLocated = !!gbrain.locate();
+  const checks: DoctorCheck[] = [configCheck(ctx), caFileCheck(ctx), await bunCheck(ctx, deps), gbrainCheck(ctx, isLocated)];
+  const server = await serverCheck(ctx, deps);
+  const brain = inspectBrain(ctx);
+  checks.push(server.check, check("brain", "gbrain brain", brain.initialized, brain.detail, "gbrain-dock setup --apply  (runs gbrain init --pglite)"));
+  checks.push(await aiCheck(ctx, gbrain, brain, isLocated, server.isAnswering));
+  checks.push(...(await networkChecks(ctx, deps.fetch)), ...secretChecks(ctx));
+  const failed = checks.filter((entry) => !entry.ok).length;
+  return { ok: failed === 0, passed: checks.length - failed, failed, checks };
+}
+
+export async function doctorCommand(ctx: Ctx, _args: ParsedArgs, deps: DoctorDeps = {}): Promise<CommandResult> {
+  const report = await runDoctor(ctx, deps);
+  const firstFix = report.checks.find((check) => !check.ok)?.fix ?? null;
+  return ok("doctor", report.ok ? "healthy" : "issues", report, { next: firstFix });
+}

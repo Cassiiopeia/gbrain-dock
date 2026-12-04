@@ -1,0 +1,140 @@
+// gbrain-dock harness [status|apply|remove] [--profile <path>] [--harness h] [--target id] [--apply]
+// install is an alias of apply. Without --apply nothing is written: apply/remove print the plan.
+// With --apply and a named --profile/--target the user's choice is recorded (apply = on, remove = off); a run over
+// every profile skips the profiles the user turned off.
+
+import { join, resolve } from "node:path";
+import { ok, DockError, type CommandResult } from "../core/contract.ts";
+import { mcpUrl, type Ctx } from "../core/context.ts";
+import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
+import { getSecret } from "../core/secrets.ts";
+import { choiceKey, isHarnessOptedOut, normalizeRoot, readHarnessChoices, setHarnessChoice } from "../harness/choices.ts";
+import { applyPlan, describePlan, hasPlanWrites, type OfficialRunner } from "../harness/executor.ts";
+import { HARNESSES, getHarness } from "../harness/registry.ts";
+import type { HarnessCtx, HarnessModule, Operation, Target } from "../harness/types.ts";
+
+export interface HarnessArgs {
+  /** "apply" and "install" are the same operation. */
+  action: "status" | "apply" | Operation;
+  harness?: string;
+  target?: string;
+  /** Profile folder (target root), matched case-insensitively whatever the slash style. */
+  profile?: string;
+  /** Run gbrain's official setup again where gbrain-dock ran it before (after a gbrain update). */
+  refreshOfficial?: boolean;
+}
+
+type Selection = { module: HarnessModule; targets: Target[] }[];
+
+export async function makeHarnessCtx(ctx: Ctx, gbrain?: GbrainRunner): Promise<HarnessCtx> {
+  let token: string | null = null;
+  try {
+    token = await getSecret(ctx, "mcp-token");
+  } catch {
+    // no token stored yet (or unreadable): plans skip the MCP entry and say so
+    token = null;
+  }
+  return { ...ctx, mcp: { url: mcpUrl(ctx), token }, gbrain: gbrain ?? makeGbrainRunner(ctx) };
+}
+
+/** The messages of the checks gbrain's --json report marks as failed ({ ok: false, message }), joined. */
+function failedChecks(report: unknown): string {
+  if (!report || typeof report !== "object") return "";
+  const messages: string[] = [];
+  for (const value of Object.values(report as Record<string, unknown>)) {
+    const check = value as { ok?: unknown; message?: unknown } | null;
+    if (check && typeof check === "object" && check.ok === false && typeof check.message === "string") messages.push(check.message);
+  }
+  return messages.join("; ");
+}
+
+/** Runs a harness plan's official gbrain step (gbrain setup ...) with the profile's environment. */
+export function gbrainOfficialRunner(gbrain: GbrainRunner): OfficialRunner {
+  return async (argv, _maintenance, env) => {
+    const run = await gbrain.run(argv, { timeoutMs: 120_000, env });
+    const label = `gbrain ${argv.slice(0, 2).join(" ")}`;
+    if (run.exitCode === 0) return { ok: true, detail: `${label} finished` };
+    const reason = failedChecks(run.json) || ((run.stderr || run.stdout).trim().split(/\r?\n/).slice(-1)[0] ?? "");
+    return { ok: false, detail: `${label} exited ${run.exitCode}${reason ? `: ${reason}` : ""}` };
+  };
+}
+
+/** A --profile path as typed: `~` is the home folder, %VAR% expands, and a relative path is taken from the current folder. */
+export function resolveProfilePath(ctx: Ctx, profile: string): string {
+  const expanded = profile.replace(/%([^%]+)%/g, (whole, name: string) => process.env[name] ?? whole);
+  const fromHome = /^~(?=$|[\\/])/.test(expanded) ? join(ctx.home, expanded.slice(1)) : expanded;
+  return resolve(fromHome);
+}
+
+function isPicked(target: Target, args: HarnessArgs): boolean {
+  if (args.profile && normalizeRoot(target.root) !== normalizeRoot(args.profile)) return false;
+  if (args.target && target.id !== args.target && target.root.toLowerCase() !== args.target.toLowerCase()) return false;
+  return true;
+}
+
+function select(hctx: HarnessCtx, args: HarnessArgs): Selection {
+  const modules = args.harness ? [getHarness(args.harness)] : HARNESSES;
+  if (modules.some((m) => !m)) throw new DockError("unknown_harness", `unknown harness: ${args.harness}`, `one of: ${HARNESSES.map((h) => h.id).join(", ")}`);
+  return (modules as HarnessModule[]).map((module) => ({ module, targets: module.detect(hctx).filter((target) => isPicked(target, args)) }));
+}
+
+async function statusReport(hctx: HarnessCtx, selected: Selection): Promise<CommandResult> {
+  const data = readHarnessChoices(hctx.stateDir);
+  const harnesses = [];
+  for (const { module, targets } of selected) {
+    const statuses = [];
+    for (const target of targets) {
+      const key = choiceKey(target);
+      statuses.push({ ...(await module.status(hctx, target)), optedOut: data.choices[key]?.enabled === false, isNew: !data.seen[key] });
+    }
+    harnesses.push({ id: module.id, label: module.label, detected: targets.length > 0, targets: statuses });
+  }
+  return ok("harness status", "status", { mcpTokenStored: hctx.mcp.token !== null, harnesses });
+}
+
+function nextCommand(action: Operation, args: HarnessArgs): string {
+  const verb = action === "install" ? "apply" : action;
+  const profile = args.profile ? ` --profile "${args.profile}"` : "";
+  return `gbrain-dock harness ${verb}${profile}${args.harness ? ` --harness ${args.harness}` : ""}${args.target ? ` --target ${args.target}` : ""} --apply`;
+}
+
+export async function harnessCommand(
+  ctx: Ctx,
+  args: HarnessArgs,
+  deps: { gbrain?: GbrainRunner; runOfficial?: OfficialRunner } = {},
+): Promise<CommandResult> {
+  const hctx: HarnessCtx = { ...(await makeHarnessCtx(ctx, deps.gbrain)), refreshOfficial: args.refreshOfficial === true };
+  if (args.profile) args = { ...args, profile: resolveProfilePath(ctx, args.profile) };
+  const selected = select(hctx, args);
+  const named = args.profile ?? args.target;
+  if (named && selected.every((s) => s.targets.length === 0)) throw new DockError("unknown_target", `no profile matches ${named}`, "gbrain-dock harness status");
+  if (args.action === "status") return statusReport(hctx, selected);
+
+  const action: Operation = args.action === "remove" ? "remove" : "install";
+  // A run over every profile leaves out the ones the user turned off; naming a profile is the user's own choice.
+  const isBulkInstall = action === "install" && !named;
+  const optedOut: string[] = [];
+  const plans = [];
+  for (const { module, targets } of selected) {
+    for (const target of targets) {
+      if (isBulkInstall && isHarnessOptedOut(ctx.stateDir, target)) {
+        optedOut.push(`${module.id}:${target.id}`);
+        continue;
+      }
+      plans.push(await module.plan(hctx, target, action));
+    }
+  }
+  const pending = plans.filter(hasPlanWrites);
+  const command = `harness ${args.action}`;
+
+  if (!ctx.apply) {
+    return ok(command, pending.length ? "plan" : "up_to_date", { plans: plans.map(describePlan), optedOut }, { next: pending.length ? nextCommand(action, args) : null });
+  }
+  const results = [];
+  const runOfficial = deps.runOfficial ?? gbrainOfficialRunner(hctx.gbrain);
+  for (const plan of pending) results.push(await applyPlan(hctx, plan, runOfficial));
+  // Only a named profile records a choice; a bulk remove must not turn every profile off.
+  if (named) for (const plan of plans) setHarnessChoice(ctx, plan.target, action === "install");
+  const failed = results.some((r) => r.results.some((s) => s.outcome === "failed"));
+  return ok(command, failed ? "partial" : "applied", { results, optedOut }, { apply: true, next: "restart the changed agent sessions so they load the new configuration" });
+}

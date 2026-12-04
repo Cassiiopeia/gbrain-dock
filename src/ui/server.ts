@@ -1,0 +1,346 @@
+import { randomBytes } from "node:crypto";
+import { ENGINE_TOKEN_HEADER } from "../core/contract.ts";
+import { engineApiUrl, localUrl, LOOPBACK_HOST } from "../core/endpoints.ts";
+import { makeCtx, type Ctx } from "../core/context.ts";
+import { isTokenMatch } from "../core/token.ts";
+import { connectEngine, makeEngineClient } from "../serve/client.ts";
+import type { FetchLike } from "../serve/probes.ts";
+import { createUiApi } from "./api.ts";
+import { INDEX_HTML, UI_ASSETS } from "./assets.ts";
+import { createEngineAdapter } from "./engine-adapter.ts";
+import type { EngineAdapter, FlowStepId, HarnessApplyRequest, HarnessPlanRequest, LlmForm, SettingsPatch } from "./types.ts";
+import { errorMessage } from "../core/errors.ts";
+import { VERSION } from "../version.ts";
+import { DISPLAY_NAME, PRODUCT_NAME } from "../core/product.ts";
+
+/** Placeholder in index.html replaced with the per-session token. */
+const TOKEN_PLACEHOLDER = "__GBRAIN_DOCK_TOKEN__";
+const TOKEN_HEADER_PLACEHOLDER = "__GBRAIN_DOCK_TOKEN_HEADER__";
+const VERSION_PLACEHOLDER = "__GBRAIN_DOCK_VERSION__";
+const PRODUCT_PLACEHOLDER = "__GBRAIN_DOCK_PRODUCT__";
+
+export interface UiHandlerOptions {
+  api: EngineAdapter;
+  /** Value every /api request must carry in ENGINE_TOKEN_HEADER; injected into the served page. */
+  token: string;
+  /** Port the handler is reached on (for Host and Origin checks). */
+  port: () => number;
+}
+
+export interface UiServerOptions {
+  port?: number;
+  adapter: EngineAdapter;
+  token?: string;
+}
+
+export interface UiServerHandle {
+  url: string;
+  port: number;
+  token: string;
+  stop: () => void;
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+function isAllowedLoopbackHost(host: string | null, port: number): boolean {
+  if (!host) return false;
+  return host === `${LOOPBACK_HOST}:${port}` || host === `localhost:${port}`;
+}
+
+function isAllowedOrigin(origin: string | null, port: number): boolean {
+  if (!origin) return true;
+  return origin === localUrl(port) || origin === `http://localhost:${port}`;
+}
+
+async function readJsonBody<T>(req: Request): Promise<T> {
+  const contentType = req.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    throw new Error("Content-Type은 application/json이어야 합니다.");
+  }
+  return (await req.json()) as T;
+}
+
+function errorResponse(err: unknown): Response {
+  const message = errorMessage(err);
+  const code = err && typeof err === "object" && typeof (err as { code?: unknown }).code === "string" ? (err as { code: string }).code : "bad_request";
+  const status = code === "not_available" ? 501 : code === "engine_unreachable" ? 503 : code === "already_running" ? 409 : code === "not_found" ? 404 : 400;
+  return jsonResponse({ ok: false, code, error: message }, status);
+}
+
+/**
+ * Request handler for the management UI: static pages plus /api/* routes over an EngineAdapter.
+ * Every /api request needs ENGINE_TOKEN_HEADER; mutations additionally need a loopback Origin and a JSON body.
+ */
+export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promise<Response> {
+  const { api, token } = opts;
+  const renderedHtml = INDEX_HTML.replaceAll(PRODUCT_PLACEHOLDER, DISPLAY_NAME).replaceAll(TOKEN_PLACEHOLDER, token)
+    .replaceAll(TOKEN_HEADER_PLACEHOLDER, ENGINE_TOKEN_HEADER)
+    .replaceAll(VERSION_PLACEHOLDER, VERSION);
+
+  return async (req) => {
+    const port = opts.port();
+    if (!isAllowedLoopbackHost(req.headers.get("host"), port)) {
+      return jsonResponse({ ok: false, code: "forbidden_host", error: "Forbidden host" }, 403);
+    }
+
+    const { pathname } = new URL(req.url);
+    const method = req.method.toUpperCase();
+
+    if (method === "GET") {
+      if (pathname === "/" || pathname === "/index.html") {
+        return new Response(renderedHtml, {
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Frame-Options": "DENY",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+          },
+        });
+      }
+      const asset = Object.hasOwn(UI_ASSETS, pathname) ? UI_ASSETS[pathname] : undefined;
+      if (asset) {
+        return new Response(asset.body, { headers: { "Content-Type": asset.contentType, "Cache-Control": "no-store" } });
+      }
+    }
+
+    if (!pathname.startsWith("/api/")) {
+      return jsonResponse({ ok: false, code: "not_found", error: "Not found" }, 404);
+    }
+    if (!isTokenMatch(req.headers.get(ENGINE_TOKEN_HEADER), token)) {
+      return jsonResponse({ ok: false, code: "unauthorized", error: `${ENGINE_TOKEN_HEADER} 헤더가 없거나 올바르지 않습니다.` }, 401);
+    }
+    const isMutation = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+    if (isMutation && !isAllowedOrigin(req.headers.get("origin"), port)) {
+      return jsonResponse({ ok: false, code: "forbidden_origin", error: "허용되지 않은 Origin입니다." }, 403);
+    }
+
+    try {
+      if (method === "GET" && pathname === "/api/features") {
+        return jsonResponse({ ok: true, data: await api.getFeatures() });
+      }
+      if (method === "GET" && pathname === "/api/status") {
+        return jsonResponse({ ok: true, data: await api.getStatus() });
+      }
+      if (method === "POST" && pathname === "/api/server/control") {
+        const body = await readJsonBody<{ action: "start" | "stop" | "restart" }>(req);
+        if (!["start", "stop", "restart"].includes(body.action)) throw new Error("action은 start, stop, restart 중 하나여야 합니다.");
+        return jsonResponse({ ok: true, data: await api.controlServer(body.action) });
+      }
+
+      if (method === "GET" && pathname === "/api/onboarding") {
+        return jsonResponse({ ok: true, data: await api.getOnboarding() });
+      }
+      if (method === "POST" && pathname === "/api/onboarding/apikey") {
+        const body = await readJsonBody<{ apiKey: string }>(req);
+        return jsonResponse({ ok: true, data: await api.saveApiKey(body.apiKey) });
+      }
+      // POST so the loopback Origin check applies; jsonResponse already sends Cache-Control: no-store.
+      if (method === "POST" && pathname === "/api/apikey/reveal") {
+        await readJsonBody<Record<string, never>>(req);
+        return jsonResponse({ ok: true, data: await api.revealApiKey() });
+      }
+      if (method === "GET" && pathname === "/api/llm") {
+        return jsonResponse({ ok: true, data: await api.getLlm() });
+      }
+      if (method === "POST" && pathname === "/api/llm/test") {
+        return jsonResponse({ ok: true, data: await api.testLlm(await readJsonBody<LlmForm>(req)) });
+      }
+      if (method === "PUT" && pathname === "/api/llm") {
+        return jsonResponse({ ok: true, data: await api.saveLlm(await readJsonBody<LlmForm>(req)) });
+      }
+      if (method === "POST" && pathname === "/api/onboarding/doctor") {
+        await readJsonBody<Record<string, never>>(req);
+        return jsonResponse({ ok: true, data: await api.runDoctor() });
+      }
+      if (method === "POST" && pathname === "/api/onboarding/install") {
+        await readJsonBody<Record<string, never>>(req);
+        return jsonResponse({ ok: true, data: await api.runSetupInstall() });
+      }
+      if (method === "GET" && pathname === "/api/onboarding/flow") {
+        return jsonResponse({ ok: true, data: await api.getFlow() });
+      }
+      if (method === "POST" && pathname === "/api/onboarding/flow") {
+        const body = await readJsonBody<{ from?: unknown }>(req);
+        if (body.from !== undefined && typeof body.from !== "string") throw new Error("from은 설치 단계 id여야 합니다.");
+        return jsonResponse({ ok: true, data: await api.startFlow(body.from as FlowStepId | undefined) });
+      }
+
+      if (method === "GET" && pathname === "/api/health") {
+        return jsonResponse({ ok: true, data: await api.getHealth() });
+      }
+      if (method === "POST" && pathname === "/api/health/check") {
+        await readJsonBody<Record<string, never>>(req);
+        return jsonResponse({ ok: true, data: await api.checkHealth() });
+      }
+      if (method === "POST" && pathname === "/api/health/repair") {
+        await readJsonBody<Record<string, never>>(req);
+        return jsonResponse({ ok: true, data: await api.repairHealth() });
+      }
+
+      if (method === "GET" && pathname === "/api/harnesses") {
+        return jsonResponse({ ok: true, data: await api.listHarnesses() });
+      }
+      if (method === "POST" && pathname === "/api/harnesses/plan") {
+        const body = await readJsonBody<HarnessPlanRequest>(req);
+        return jsonResponse({ ok: true, data: await api.planHarness(body) });
+      }
+      if (method === "POST" && pathname === "/api/harnesses/apply") {
+        const body = await readJsonBody<HarnessApplyRequest>(req);
+        return jsonResponse({ ok: true, data: await api.applyHarness(body) });
+      }
+
+      if (method === "GET" && pathname === "/api/folders") {
+        return jsonResponse({ ok: true, data: await api.listFolders() });
+      }
+      if (method === "POST" && pathname === "/api/folders") {
+        const body = await readJsonBody<{ path: string }>(req);
+        return jsonResponse({ ok: true, data: await api.addFolder(body.path) });
+      }
+      if (method === "DELETE" && pathname === "/api/folders") {
+        const body = await readJsonBody<{ path: string }>(req);
+        return jsonResponse({ ok: true, data: await api.removeFolder(body.path) });
+      }
+      if (method === "POST" && pathname === "/api/folders/ingest") {
+        const body = await readJsonBody<{ path?: string }>(req);
+        return jsonResponse({ ok: true, data: await api.ingestFolder(body.path) });
+      }
+      if (method === "POST" && pathname === "/api/folders/open") {
+        const body = await readJsonBody<{ path: string }>(req);
+        return jsonResponse({ ok: true, data: await api.openFolder(body.path) });
+      }
+
+      if (method === "GET" && pathname === "/api/capture") {
+        return jsonResponse({ ok: true, data: await api.getCapture() });
+      }
+      if (method === "GET" && pathname === "/api/worklogs/page") {
+        const params = new URL(req.url).searchParams;
+        return jsonResponse({ ok: true, data: await api.getWorklog(params.get("date") ?? "", params.get("id") ?? "") });
+      }
+      if (method === "POST" && pathname === "/api/capture") {
+        const body = await readJsonBody<Record<string, unknown>>(req);
+        return jsonResponse({ ok: true, data: await api.updateCapture(body) });
+      }
+
+      if (method === "GET" && pathname === "/api/update") {
+        return jsonResponse({ ok: true, data: await api.getUpdateState() });
+      }
+      if (method === "POST" && pathname === "/api/update/check") {
+        await readJsonBody<Record<string, never>>(req);
+        return jsonResponse({ ok: true, data: await api.checkUpdates() });
+      }
+      if (method === "POST" && pathname === "/api/update/settings") {
+        const body = await readJsonBody<{ auto?: boolean; channel?: "stable" | "beta" }>(req);
+        return jsonResponse({ ok: true, data: await api.updateUpdateSettings(body) });
+      }
+      if (method === "POST" && pathname === "/api/update/apply") {
+        await readJsonBody<Record<string, never>>(req);
+        return jsonResponse({ ok: true, data: await api.applyUpdate() });
+      }
+
+      if (method === "GET" && pathname === "/api/gbrain/update") {
+        return jsonResponse({ ok: true, data: await api.getGbrainUpdate() });
+      }
+      if (method === "POST" && pathname === "/api/gbrain/update/check") {
+        await readJsonBody<Record<string, never>>(req);
+        return jsonResponse({ ok: true, data: await api.checkGbrainUpdate() });
+      }
+      if (method === "POST" && pathname === "/api/gbrain/update/settings") {
+        const body = await readJsonBody<{ autoUpdate?: boolean; channel?: string }>(req);
+        return jsonResponse({ ok: true, data: await api.updateGbrainSettings(body) });
+      }
+      if (method === "POST" && pathname === "/api/gbrain/update/apply") {
+        await readJsonBody<Record<string, never>>(req);
+        return jsonResponse({ ok: true, data: await api.applyGbrainUpdate() });
+      }
+      if (method === "POST" && pathname === "/api/gbrain/update/rollback") {
+        await readJsonBody<Record<string, never>>(req);
+        return jsonResponse({ ok: true, data: await api.rollbackGbrainUpdate() });
+      }
+
+      if (method === "GET" && pathname === "/api/settings") {
+        return jsonResponse({ ok: true, data: await api.getSettings() });
+      }
+      if (method === "POST" && pathname === "/api/settings") {
+        const body = await readJsonBody<SettingsPatch>(req);
+        return jsonResponse({ ok: true, data: await api.saveSettings(body) });
+      }
+
+      return jsonResponse({ ok: false, code: "not_found", error: "Not found" }, 404);
+    } catch (err) {
+      return errorResponse(err);
+    }
+  };
+}
+
+/**
+ * UI mount for `gbrain-dock serve`: the UI shares the engine API port (config.uiPort) and token,
+ * and its adapter calls the engine handler in-process (no extra socket).
+ */
+export function serveUiMount(ctx: Ctx, token: string): (engine: (req: Request) => Promise<Response>) => (req: Request) => Promise<Response> {
+  return (engine) => {
+    const inProcess: FetchLike = (url, init) => engine(new Request(url, init));
+    const client = makeEngineClient(engineApiUrl(ctx.config.uiPort), token, inProcess);
+    const api = createUiApi(createEngineAdapter({ ctx, client }));
+    return createUiHandler({ api, token, port: () => ctx.config.uiPort });
+  };
+}
+
+/**
+ * Standalone UI server strictly bound to 127.0.0.1 (mock mode or development against a running `gbrain-dock serve`).
+ * The product path is `gbrain-dock serve`, which mounts the same handler on config.uiPort.
+ */
+export function startUiServer(opts: UiServerOptions): UiServerHandle {
+  const token = opts.token ?? randomBytes(32).toString("hex");
+  const api = createUiApi(opts.adapter);
+  let boundPort = opts.port ?? 3132;
+  const handler = createUiHandler({ api, token, port: () => boundPort });
+  const server = Bun.serve({ hostname: LOOPBACK_HOST, port: boundPort, fetch: handler });
+  boundPort = server.port ?? boundPort;
+  return {
+    url: localUrl(boundPort),
+    port: boundPort,
+    token,
+    stop: () => server.stop(true),
+  };
+}
+
+/** Loads the mock store through a computed specifier so the bundler leaves it out of the compiled executable. */
+async function loadMockAdapter(): Promise<EngineAdapter> {
+  const mockStoreSpecifier = new URL("./mock/store.ts", import.meta.url).href;
+  const { createMockAdapter } = (await import(mockStoreSpecifier)) as typeof import("./mock/store.ts");
+  return createMockAdapter();
+}
+
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  const flag = (name: string) => {
+    const index = args.indexOf(name);
+    return index >= 0 && args[index + 1] ? args[index + 1] : undefined;
+  };
+  const port = Number(flag("--port") ?? 3132);
+  const isMock = args.includes("--mock");
+  let adapter: EngineAdapter;
+  if (isMock) {
+    adapter = await loadMockAdapter();
+  } else {
+    const ctx = makeCtx({ home: flag("--home") });
+    const client = await connectEngine(ctx);
+    if (!client) {
+      console.error("gbrain-dock serve is not running for this home; start it (the UI is then on its uiPort) or pass --mock");
+      process.exit(1);
+    }
+    adapter = createEngineAdapter({ ctx, client });
+  }
+  const handle = startUiServer({ port, adapter });
+  console.log(`${PRODUCT_NAME} UI (${isMock ? "mock" : "engine"}) listening on ${handle.url}`);
+}

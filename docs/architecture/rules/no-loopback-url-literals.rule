@@ -1,0 +1,5 @@
+description=Loopback URLs are built with src/core/endpoints.ts (localUrl, uiUrl, engineApiUrl, mcpUrlFor)
+paths=src/
+extensions=.ts
+exclude=src/core/endpoints.ts,src/ui/mock/
+pattern=http://127\.0\.0\.1

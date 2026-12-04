@@ -1,0 +1,38 @@
+{
+  "templateVersion": "4.129.0",
+  "installedAt": "2026-12-04 07:52:06",
+  "files": {
+    "PROJECT-COMMON-CLOSE-ISSUES-ON-RELEASE.yaml": {
+      "installed": "sha256:0bf8d0659aa4052b9a64a9e04a28bf1f6454ea08b7d430692925e52fa89ba441",
+      "rendered": "sha256:0bf8d0659aa4052b9a64a9e04a28bf1f6454ea08b7d430692925e52fa89ba441"
+    },
+    "PROJECT-COMMON-QA-ISSUE-CREATION-BOT.yaml": {
+      "installed": "sha256:f165bce2b34810e902f1d0228bffd3eeee8b6f7da99c5a24e7bdbe6a1d0e639d",
+      "rendered": "sha256:f165bce2b34810e902f1d0228bffd3eeee8b6f7da99c5a24e7bdbe6a1d0e639d"
+    },
+    "PROJECT-COMMON-README-VERSION-UPDATE.yaml": {
+      "installed": "sha256:cd02e65ac1bf5ebb8fca26a8ad98481f69837714bfa0ac6f1fcd59b9dae0d356",
+      "rendered": "sha256:cd02e65ac1bf5ebb8fca26a8ad98481f69837714bfa0ac6f1fcd59b9dae0d356"
+    },
+    "PROJECT-COMMON-RELEASE-CHANGELOG.yaml": {
+      "installed": "sha256:b5224c827c3cdb11d74a837b6733325e6411c0525adeb0e64aa622c89856c085",
+      "rendered": "sha256:b5224c827c3cdb11d74a837b6733325e6411c0525adeb0e64aa622c89856c085"
+    },
+    "PROJECT-COMMON-SUH-ISSUE-HELPER.yaml": {
+      "installed": "sha256:8076b53931977be6bbc6a05f8e6eb417f2add0b07f4c13a1445324efa85fb077",
+      "rendered": "sha256:8076b53931977be6bbc6a05f8e6eb417f2add0b07f4c13a1445324efa85fb077"
+    },
+    "PROJECT-COMMON-SYNC-ISSUE-LABELS.yaml": {
+      "installed": "sha256:13dc1903729e869d810fddf6a6f1666045b75ac21f67b4438b8df64e522a7380",
+      "rendered": "sha256:13dc1903729e869d810fddf6a6f1666045b75ac21f67b4438b8df64e522a7380"
+    },
+    "PROJECT-COMMON-VERSION-CONTROL.yaml": {
+      "installed": "sha256:8913382e7c864d09740bc4460b624d0f7f523f1972612fbeb65fe713cda44dbe",
+      "rendered": "sha256:8913382e7c864d09740bc4460b624d0f7f523f1972612fbeb65fe713cda44dbe"
+    },
+    "PROJECT-COMMON-AI-PR-SUMMARY.yaml": {
+      "installed": "sha256:d23b7bf1c7d9b1227e7fb0c2507a04541a2cbc35a6062015b6b645323922b5af",
+      "rendered": "sha256:d23b7bf1c7d9b1227e7fb0c2507a04541a2cbc35a6062015b6b645323922b5af"
+    }
+  }
+}

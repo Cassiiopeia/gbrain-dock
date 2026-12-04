@@ -1,0 +1,163 @@
+#!/usr/bin/env bun
+// gbrain-dock: gbrain-dock engine CLI. Every command prints one JSON document (see core/contract.ts).
+// With no command (a double-click in Explorer) gbrain-dock starts or opens the web UI; `gbrain-dock help` prints the command list.
+// Global flags: --home <dir> (isolated user home), --port <n> (gbrain HTTP port), --apply (allow writes).
+
+import { fail, DockError, type CommandResult } from "./core/contract.ts";
+import { makeCtx, type Ctx } from "./core/context.ts";
+import { isHeadless } from "./core/headless.ts";
+import { harnessCommand } from "./commands/harness.ts";
+import { VERSION } from "./version.ts";
+
+export interface ParsedArgs {
+  command: string;
+  positionals: string[];
+  flags: Record<string, string | boolean>;
+}
+
+const VALUE_FLAGS = new Set(["home", "port", "harness", "target", "profile", "api-key-file", "docs", "ca-file", "set", "tail", "source", "channel", "steps", "from", "url"]);
+
+export function parseArgs(argv: string[]): ParsedArgs {
+  const positionals: string[] = [];
+  const flags: Record<string, string | boolean> = {};
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg.startsWith("--")) {
+      const eq = arg.indexOf("=");
+      const name = eq > 0 ? arg.slice(2, eq) : arg.slice(2);
+      if (eq > 0) flags[name] = arg.slice(eq + 1);
+      else if (VALUE_FLAGS.has(name) && i + 1 < argv.length) flags[name] = argv[++i];
+      else flags[name] = true;
+    } else if (arg === "-v" || arg === "-h") flags[arg === "-v" ? "version" : "help"] = true;
+    else positionals.push(arg);
+  }
+  // A bare --version/--help must answer, not start the launcher (which also turns on autostart).
+  const fallback = flags.help === true ? "help" : flags.version === true ? "version" : "launch";
+  return { command: positionals.shift() ?? fallback, positionals, flags };
+}
+
+const HELP = {
+  usage: "gbrain-dock <command> [options]",
+  commands: {
+    "(none)": "start gbrain-dock serve --tray in the background if it is not running, then open the management window (what a double-click does)",
+    doctor: "check bun, gbrain, Ollama, the embedding model, the LLM provider, the API key and the server",
+    onboard: "run the automatic install flow in gbrain-dock serve and wait (--api-key-file/--api-key-stdin stores the key first, --from <step> retries, --status shows it, --open opens the web UI)",
+    setup: "plan (or --apply) first-run setup: config.json, API key, gbrain AI settings, MCP token",
+    "ui-window": "open the management window (WebView2 on Windows, the default browser on macOS) on the running gbrain-dock serve's web UI; one window per user, a second start brings it to the front",
+    serve: "run the supervisor: owns the gbrain HTTP server, the maintenance queue and the engine API (--tray adds the tray icon on Windows)",
+    autostart: "autostart [status|on|off] [--apply]: start gbrain-dock serve --tray at sign-in (Windows: HKCU Run, macOS: LaunchAgent)",
+    harness: "harness [status|apply|remove] [--profile <path>] [--harness id] [--target id]: connect or disconnect agent profiles one by one (install = apply)",
+    secret: "secret [status|set <name> --stdin --apply]: store api-key, mcp-token or update-token from stdin (values are never printed)",
+    maintenance: "show the maintenance schedule and last run (--apply runs import, embed and summarize now; --steps a;b picks steps)",
+    ingest: "plan importing the changed document folders (--source s for one source, --folder path for one folder; --apply starts it in gbrain-dock serve)",
+    summarize: "summarize captured sessions into worklog pages (--apply starts it in gbrain-dock serve)",
+    brain: "brain restore --from <brain folder> [--apply]: put an existing brain (an earlier setup or a backup) in place of the current one, which is set aside; sources are re-stamped, a new MCP token is issued and the AI tools reconnected",
+    "gbrain-update": "gbrain version on GitHub vs installed (--check asks now; --apply installs with backup, verification and rollback; --rollback --apply restores the previous version)",
+    config: "show config.json (--set key=value --apply to change one value)",
+    update: "check for a new gbrain-dock release (--apply to install it)",
+    version: "print the gbrain-dock version",
+  },
+  global: { "--home <dir>": "use <dir> as the user home (isolated test run)", "--port <n>": "gbrain HTTP port", "--apply": "perform the plan" },
+};
+
+type Handler = (ctx: Ctx, args: ParsedArgs) => Promise<CommandResult>;
+
+// Literal import() calls so bun build --compile bundles every command.
+async function lazy(load: () => Promise<Record<string, unknown>>, name: string): Promise<Handler> {
+  const mod = await load();
+  if (typeof mod[name] !== "function") throw new DockError("not_implemented", `${name} is not available in this build`);
+  return mod[name] as Handler;
+}
+
+async function dispatch(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
+  switch (args.command) {
+    case "harness": {
+      const action = (args.positionals[0] ?? "status") as "status" | "apply" | "install" | "remove";
+      if (!["status", "apply", "install", "remove"].includes(action)) throw new DockError("bad_arguments", `unknown harness action: ${action}`, "gbrain-dock harness [status|apply|remove] [--profile <path>]");
+      return harnessCommand(ctx, {
+        action,
+        profile: typeof args.flags.profile === "string" ? args.flags.profile : undefined,
+        harness: typeof args.flags.harness === "string" ? args.flags.harness : undefined,
+        target: typeof args.flags.target === "string" ? args.flags.target : undefined,
+      });
+    }
+    case "doctor":
+      return (await lazy(() => import("./commands/doctor.ts"), "doctorCommand"))(ctx, args);
+    case "setup":
+      return (await lazy(() => import("./commands/setup.ts"), "setupCommand"))(ctx, args);
+    case "onboard":
+      return (await lazy(() => import("./commands/onboard.ts"), "onboardCommand"))(ctx, args);
+    case "serve":
+      return (await lazy(() => import("./commands/serve.ts"), "serveCommand"))(ctx, args);
+    case "ui-window":
+      return (await lazy(() => import("./commands/ui-window.ts"), "uiWindowCommand"))(ctx, args);
+    case "launch":
+      return (await lazy(() => import("./commands/launch.ts"), "launchCommand"))(ctx, args);
+    case "autostart":
+      return (await lazy(() => import("./commands/autostart.ts"), "autostartCommand"))(ctx, args);
+    case "config":
+      return (await lazy(() => import("./commands/config.ts"), "configCommand"))(ctx, args);
+    case "status":
+      return (await lazy(() => import("./commands/status.ts"), "statusCommand"))(ctx, args);
+    case "update":
+      return (await lazy(() => import("./commands/update.ts"), "updateCommand"))(ctx, args);
+    case "secret":
+      return (await lazy(() => import("./commands/secret.ts"), "secretCommand"))(ctx, args);
+    case "maintenance":
+      return (await lazy(() => import("./commands/maintenance.ts"), "maintenanceCommand"))(ctx, args);
+    case "ingest":
+      return (await lazy(() => import("./commands/maintenance.ts"), "ingestCommand"))(ctx, args);
+    case "summarize":
+      return (await lazy(() => import("./commands/maintenance.ts"), "summarizeCommand"))(ctx, args);
+    case "brain":
+      return (await lazy(() => import("./commands/brain.ts"), "brainCommand"))(ctx, args);
+    case "gbrain-update":
+      return (await lazy(() => import("./commands/gbrain-update.ts"), "gbrainUpdateCommand"))(ctx, args);
+    case "version":
+      return { ok: true, command: "version", code: "version", apply: false, data: { version: VERSION }, next: null, contract_version: 1 };
+    case "help":
+    default:
+      return { ok: args.command === "help", command: "help", code: args.command === "help" ? "help" : "unknown_command", apply: false, data: HELP, next: null, contract_version: 1 };
+  }
+}
+
+export async function run(argv: string[]): Promise<{ result: CommandResult; exitCode: number }> {
+  const args = parseArgs(argv);
+  let commandResult: CommandResult;
+  try {
+    const ctx = makeCtx({
+      home: typeof args.flags.home === "string" ? args.flags.home : undefined,
+      apply: args.flags.apply === true,
+      port: typeof args.flags.port === "string" ? Number(args.flags.port) : undefined,
+    });
+    commandResult = await dispatch(ctx, args);
+  } catch (e) {
+    // Top-level boundary: every error becomes the JSON failure envelope the CLI prints.
+    commandResult = fail(args.command, e);
+  }
+  return { result: commandResult, exitCode: commandResult.ok ? 0 : 1 };
+}
+
+/** The no-command launcher: hide our own console when Explorer started us, and show failures in a message box there. */
+async function runLauncher(argv: string[]): Promise<{ result: CommandResult; exitCode: number }> {
+  const { ownsConsole, hideConsole, showMessageBox } = await import("./core/console-window.ts");
+  const isOwnConsole = await ownsConsole();
+  if (isOwnConsole) await hideConsole();
+  const outcome = await run(argv);
+  if (isOwnConsole && !outcome.result.ok && !isHeadless({ env: process.env })) {
+    const error = outcome.result.error;
+    showMessageBox("gbrain-dock", `${error?.message ?? outcome.result.code}${error?.hint ? `\n\n${error.hint}` : ""}`);
+  }
+  return outcome;
+}
+
+if (import.meta.main) {
+  const argv = process.argv.slice(2);
+  const isLaunch = parseArgs(argv).command === "launch";
+  const { result, exitCode } = isLaunch ? await runLauncher(argv) : await run(argv);
+  // The window opener reads the exit code of ui-window to pick the next way to show the UI.
+  const code = parseArgs(argv).command === "ui-window" ? (await import("./commands/ui-window.ts")).windowExitCode(result.code, result.ok) : exitCode;
+  // The launcher prints one line; every other command prints indented JSON.
+  process.stdout.write((isLaunch ? JSON.stringify(result) : JSON.stringify(result, null, 2)) + "\n");
+  process.exit(code);
+}

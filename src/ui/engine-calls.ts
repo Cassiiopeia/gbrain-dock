@@ -1,0 +1,88 @@
+// Engine API calls shared by the engine adapter's method groups.
+
+import { loadConfig, type AppConfig } from "../core/config.ts";
+import type { CommandResult, EngineStatus, MaintenanceStatus } from "../core/contract.ts";
+import type { Ctx } from "../core/context.ts";
+import { errorMessage } from "../core/errors.ts";
+import type { EngineClient } from "../serve/client.ts";
+import { readPortChange } from "../serve/port-assign.ts";
+import { readServerPid } from "../serve/runtime.ts";
+import { mapEngineStatus } from "./engine-mappers.ts";
+import { UiUnavailableError, type SystemStatus } from "./types.ts";
+
+/** An engine call that answered ok: false. */
+export class EngineCallError extends Error {
+  constructor(public code: string, message: string) {
+    super(message);
+  }
+}
+
+export type HttpMethod = "GET" | "POST" | "PUT";
+
+/** Engine API calls shared by the adapter's method groups. */
+export interface EngineCalls {
+  callRaw<T>(method: HttpMethod, path: string, body?: unknown): Promise<CommandResult<T>>;
+  /** Unwraps data; ok: false becomes UiUnavailableError (not_implemented) or EngineCallError. */
+  call<T>(method: HttpMethod, path: string, body?: unknown): Promise<T>;
+  getConfig(): Promise<AppConfig>;
+  putConfig(patch: Record<string, unknown>): Promise<AppConfig>;
+  getStatus(): Promise<SystemStatus>;
+  /** null when this engine runs without the maintenance runner. */
+  getMaintenance(): Promise<MaintenanceStatus | null>;
+}
+
+/** The maintenance runner status, or null when this engine has no runner. */
+async function readMaintenance(call: EngineCalls["call"]): Promise<MaintenanceStatus | null> {
+  try {
+    return await call<MaintenanceStatus>("GET", "/maintenance");
+  } catch (error) {
+    // Without the runner the folder and capture views still render from config.json.
+    if (error instanceof UiUnavailableError) return null;
+    throw error;
+  }
+}
+
+export function makeEngineCalls(ctx: Ctx, client: EngineClient): EngineCalls {
+  async function callRaw<T>(method: HttpMethod, path: string, body?: unknown): Promise<CommandResult<T>> {
+    try {
+      return await client.call<T>(method, path, body);
+    } catch (error) {
+      // Transport failure: the server answers 503 for engine_unreachable.
+      throw new EngineCallError("engine_unreachable", `gbrain-dock serve engine API did not answer (${errorMessage(error)})`);
+    }
+  }
+
+  async function call<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+    const response = await callRaw<T>(method, path, body);
+    if (!response.ok) {
+      if (response.code === "not_implemented") throw new UiUnavailableError(path);
+      if (response.code === "already_running") throw new EngineCallError("already_running", "이미 정비 작업(색인·요약)이 실행 중입니다. 끝난 뒤 다시 시도해 주세요.");
+      const message = response.error?.message ?? response.code;
+      throw new EngineCallError(response.code, response.error?.hint ? `${message} (${response.error.hint})` : message);
+    }
+    return response.data as T;
+  }
+
+  async function getStatus(): Promise<SystemStatus> {
+    const engineStatus = await call<EngineStatus>("GET", "/status");
+    let lines: string[] = [];
+    try {
+      lines = (await call<{ lines: string[] }>("GET", "/logs?tail=200")).lines;
+    } catch {
+      // Logs are optional: the status view still renders without them.
+      lines = [];
+    }
+    const pidRecord = readServerPid(ctx);
+    const startedAt = pidRecord && pidRecord.pid === engineStatus.server.pid ? pidRecord.startedAt : null;
+    return mapEngineStatus(engineStatus, loadConfig(ctx.stateDir), lines, startedAt, ctx.now(), readPortChange(ctx));
+  }
+
+  return {
+    callRaw,
+    call,
+    getConfig: async () => (await call<{ config: AppConfig }>("GET", "/config")).config,
+    putConfig: (patch) => call<AppConfig>("PUT", "/config", patch),
+    getStatus,
+    getMaintenance: () => readMaintenance(call),
+  };
+}

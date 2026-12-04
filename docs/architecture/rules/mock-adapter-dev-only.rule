@@ -1,0 +1,5 @@
+description=The UI mock adapter is loaded only in --mock mode, never imported statically into the exe
+paths=src/
+extensions=.ts
+exclude=src/ui/mock/
+pattern=from\s+['"][^'"]*mock/store

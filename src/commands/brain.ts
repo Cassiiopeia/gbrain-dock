@@ -1,0 +1,46 @@
+// gbrain-dock brain restore --from <folder> [--apply]
+// Puts an existing brain folder in place of the one gbrain-dock uses (migration from another setup, or a backup), then
+// reconnects the AI tools with the new token. With gbrain-dock serve running, the engine does it as a maintenance job.
+
+import { ok, DockError, type CommandResult } from "../core/contract.ts";
+import type { Ctx } from "../core/context.ts";
+import { planBrainRestore, restoreBrain } from "../core/brain-restore.ts";
+import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
+import type { ParsedArgs } from "../cli.ts";
+import { connectEngine, type EngineClient } from "../serve/client.ts";
+import { probeHealth, type FetchLike } from "../serve/probes.ts";
+import { harnessCommand } from "./harness.ts";
+import { issueMcpToken } from "./setup-brain.ts";
+
+export interface BrainCommandDeps {
+  fetch?: FetchLike;
+  engine?: EngineClient | null;
+  gbrain?: GbrainRunner;
+}
+
+/** The restore itself plus the harness re-render; shared by the CLI (no serve) and the engine job. */
+export async function runBrainRestore(ctx: Ctx, from: string, gbrain: GbrainRunner): Promise<string[]> {
+  if (!gbrain.locate()) throw new DockError("gbrain_missing", "gbrain is not installed", "gbrain-dock onboard");
+  return restoreBrain(ctx, planBrainRestore(ctx, from), gbrain, issueMcpToken);
+}
+
+export async function reconnectHarness(ctx: Ctx): Promise<string> {
+  const result = await harnessCommand({ ...ctx, apply: true }, { action: "apply" });
+  return result.ok ? `AI tools: ${result.code}` : `AI tools: ${result.error?.message ?? result.code}`;
+}
+
+export async function brainCommand(ctx: Ctx, args: ParsedArgs, deps: BrainCommandDeps = {}): Promise<CommandResult> {
+  const action = args.positionals[0] ?? "";
+  if (action !== "restore") throw new DockError("bad_arguments", `unknown brain action: ${action || "(none)"}`, "gbrain-dock brain restore --from <brain folder> [--apply]");
+  const from = typeof args.flags.from === "string" ? args.flags.from : null;
+  if (!from) throw new DockError("bad_arguments", "--from <brain folder> is required", "gbrain-dock brain restore --from <brain folder> [--apply]");
+  const plan = planBrainRestore(ctx, from);
+  if (!ctx.apply) return ok("brain restore", "plan", plan, { next: `gbrain-dock brain restore --from "${plan.from}" --apply` });
+  const engine = deps.engine !== undefined ? deps.engine : await connectEngine(ctx, { fetch: deps.fetch });
+  if (engine) return engine.call("POST", "/brain/restore", { from: plan.from }, 30 * 60_000);
+  const health = await probeHealth(ctx.config.port, { fetch: deps.fetch, host: ctx.config.bind });
+  if (health.answered) throw new DockError("server_running", `a gbrain server on port ${ctx.config.port} holds the brain and is not supervised by gbrain-dock serve`, "stop it, then run this again");
+  const steps = await runBrainRestore(ctx, plan.from, deps.gbrain ?? makeGbrainRunner(ctx));
+  steps.push(await reconnectHarness(ctx));
+  return ok("brain restore", "applied", { ...plan, steps }, { apply: true, next: "gbrain-dock serve  (or double-click gbrain-dock.exe)" });
+}

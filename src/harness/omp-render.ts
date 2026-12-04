@@ -1,0 +1,90 @@
+// Rendering of the files gbrain-dock writes for omp and pi: the extension, pi's connection sidecar and the AGENTS.md rules block.
+
+import { DISPLAY_NAME } from "../core/product.ts";
+import type { AppConfig } from "../core/config.ts";
+import { uiUrl } from "../core/endpoints.ts";
+import { MCP_SERVER_NAME, bearerHeaders } from "./shared.ts";
+import coreTemplate from "../../templates/omp/gbrain-memory.core.ts.tmpl" with { type: "text" };
+import ompTemplate from "../../templates/omp/gbrain-memory.omp.ts.tmpl" with { type: "text" };
+import piTemplate from "../../templates/omp/gbrain-memory.pi.ts.tmpl" with { type: "text" };
+import rulesKo from "../../templates/omp/agents-rules.ko.md.tmpl" with { type: "text" };
+import rulesEn from "../../templates/omp/agents-rules.en.md.tmpl" with { type: "text" };
+
+export type Kind = "omp" | "pi";
+
+/** The managed extension for one harness, with the recall/capture settings of the config baked in. */
+export function renderExtension(kind: Kind, config: AppConfig): string {
+  const settings = {
+    language: config.language,
+    recall: {
+      enabled: config.recall.enabled,
+      minPromptChars: config.recall.minPromptChars,
+      timeoutMs: config.recall.timeoutMs,
+      limit: config.recall.limit,
+      snippetChars: config.recall.snippetChars,
+    },
+    capture: { sessions: config.capture.sessions, maskSecrets: config.capture.maskSecrets },
+  };
+  const entry = kind === "omp" ? ompTemplate : piTemplate;
+  return entry
+    .replace("@@SETTINGS@@", () => JSON.stringify(settings, null, "\t").replace(/\n/g, "\n"))
+    .replace("@@CORE@@", () => coreTemplate.trim())
+    .replace(/\r\n/g, "\n");
+}
+
+/** Connection sidecar for pi: same shape as an mcp.json gbrain entry so the extension reads both the same way. */
+export function renderConnection(url: string, token: string): string {
+  return JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: mcpEntry(url, token) } }, null, 2) + "\n";
+}
+
+export function mcpEntry(url: string, token: string) {
+  return { type: "http", url, headers: bearerHeaders(token) };
+}
+
+/** Values the rules block names: agents sharing the brain, and where the server runs. */
+export interface RulesEnv {
+  /** Every agent on this PC that uses the brain, e.g. omp, ompb, pi, Claude Code. */
+  tools: string[];
+  /** Agents whose conversations are captured as session pages. */
+  sessionTools: string[];
+  mcpUrl: string;
+}
+
+/** "(path, path)" of the docs folders importing into the source the rules describe; empty when none. */
+function docsOfSource(config: AppConfig, source: string): string {
+  const paths = config.docsFolders.filter((entry) => entry.source === source).map((entry) => entry.path);
+  return paths.length ? `(${paths.join(", ")})` : "";
+}
+
+/**
+ * Body of the brain-first rules block in AGENTS.md, rendered from templates/omp/agents-rules.<lang>.md.tmpl.
+ * Lines tagged [omp]/[pi] are kept for that harness only, [recall]/[norecall] by config.recall.enabled.
+ */
+export function rulesBody(kind: Kind, config: AppConfig, env: RulesEnv): string {
+  const isEnglish = config.language === "en";
+  const isOmp = kind === "omp";
+  const values: Record<string, string> = {
+    TOOLS: (env.tools.length ? env.tools : [kind]).join(isEnglish ? ", " : "·"),
+    SESSION_TOOLS: (env.sessionTools.length ? env.sessionTools : [kind]).join("/"),
+    MCP_URL: env.mcpUrl,
+    SERVER: DISPLAY_NAME,
+    UI_URL: uiUrl(config.uiPort),
+    BIND: config.bind,
+    DOCS: docsOfSource(config, "common"),
+    QUERY: isOmp ? "`query`" : "`gbrain_query`",
+    GET_PAGE: isOmp ? "`get_page`" : "`gbrain_get_page`",
+    REMEMBER: isOmp ? "`remember`" : "`gbrain_remember`",
+    PAGE_TOOLS: isOmp ? "`put_page`·`capture`" : "`gbrain_capture`",
+  };
+  const keep: Record<string, boolean> = { omp: isOmp, pi: !isOmp, recall: config.recall.enabled, norecall: !config.recall.enabled };
+  const lines: string[] = [];
+  for (const line of (isEnglish ? rulesEn : rulesKo).replace(/\r\n/g, "\n").split("\n")) {
+    const tag = line.match(/^\[(omp|pi|recall|norecall)\]/);
+    if (!tag) lines.push(line);
+    else if (keep[tag[1]]) lines.push(line.slice(tag[0].length));
+  }
+  return lines
+    .join("\n")
+    .replace(/\{\{(\w+)\}\}/g, (placeholder, key: string) => values[key] ?? placeholder)
+    .trim();
+}

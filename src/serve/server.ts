@@ -1,0 +1,390 @@
+// Supervisor for exactly one gbrain HTTP server (`bun <gbrain>/src/cli.ts serve --http`).
+// PGLite lets only one process open the brain, so this class never runs two servers and never
+// touches a server it did not start: orphan cleanup only kills the pid recorded in our own pid file
+// when its command line is still a gbrain HTTP server on our port.
+
+import { mkdirSync } from "node:fs";
+import type { EngineStatus, PortConflict } from "../core/contract.ts";
+import { gbrainEnv, type Ctx } from "../core/context.ts";
+import { makeGbrainRunner } from "../core/gbrain.ts";
+import { gbrainLlmEnv } from "../core/llm.ts";
+import { getSecret } from "../core/secrets.ts";
+import { movePort } from "./port-assign.ts";
+import { findFreePort, isPortInUse, type PortInUse } from "./ports.ts";
+import { probeHealth, type HealthProbe } from "./probes.ts";
+import { isGbrainHttpServer, realProcessOps, type ProcessOps } from "./proc.ts";
+import { clearServerPid, readServerPid, RedactedLog, serverLogPath, writeServerPid } from "./runtime.ts";
+import { realSpawn, withBunOnPath, type ChildHandle, type SpawnFn } from "./spawn.ts";
+import { errorMessage } from "../core/errors.ts";
+import { DEFAULT_TIMING, portConflictMessage, readAdminToken, type ServerDeps, type ServerTiming } from "./server-options.ts";
+
+export { realSpawn, type ChildHandle, type SpawnFn } from "./spawn.ts";
+
+export type ServerState = EngineStatus["server"]["state"];
+
+export type { PortConflict };
+export type ServerSnapshot = EngineStatus["server"];
+
+export { DEFAULT_TIMING, portConflictMessage, readAdminToken, type ServerDeps, type ServerTiming } from "./server-options.ts";
+
+export class GbrainServer {
+  state: ServerState = "stopped";
+  pid: number | null = null;
+  version: string | null = null;
+  lastError: string | null = null;
+  startedAt: Date | null = null;
+  conflict: PortConflict | null = null;
+
+  port: number;
+  readonly log: RedactedLog;
+  private readonly timing: ServerTiming;
+  private readonly proc: ProcessOps;
+  private readonly spawnFn: SpawnFn;
+  private readonly health: (port: number) => Promise<HealthProbe>;
+  private readonly locate: () => { bun: string; cli: string } | null;
+  private readonly apiKey: () => Promise<string | null>;
+  private readonly portInUse: PortInUse;
+  private readonly freePort: (start: number, avoid: number[]) => Promise<number | null>;
+  private readonly relocate: (conflict: PortConflict) => Promise<number | null>;
+  /** True once this instance has spawned a server (a busy port may then be our own one still closing). */
+  private hasLaunched = false;
+  /** The last gbrain child this instance spawned. */
+  private lastChild: { pid: number; port: number } | null = null;
+
+  /** True while the server should be running (start called, stop/maintenance not). */
+  private desired = false;
+  private child: ChildHandle | null = null;
+  /** Bumped on every launch/stop so callbacks of an old child are ignored. */
+  private generation = 0;
+  private failures = 0;
+  private restartTimer: ReturnType<typeof setTimeout> | null = null;
+  private healthTimer: ReturnType<typeof setInterval> | null = null;
+  private healthFails = 0;
+  private lock: Promise<unknown> = Promise.resolve();
+  private healthyListeners: (() => void)[] = [];
+
+  constructor(private readonly ctx: Ctx, deps: ServerDeps = {}) {
+    this.port = ctx.config.port;
+    this.timing = { ...DEFAULT_TIMING, ...(deps.timing ?? {}) };
+    this.proc = deps.proc ?? realProcessOps;
+    this.spawnFn = deps.spawn ?? realSpawn;
+    this.health = deps.health ?? ((port) => probeHealth(port, { host: ctx.config.bind }));
+    this.locate = deps.locate ?? (() => makeGbrainRunner(ctx).locate());
+    this.apiKey =
+      deps.apiKey ??
+      (async () => {
+        try {
+          return await getSecret(ctx, "api-key");
+        } catch {
+          // No readable key: start without a provider key; gbrain reports the missing key itself.
+          return null;
+        }
+      });
+    this.portInUse = deps.portInUse ?? ((port) => isPortInUse(port, { host: ctx.config.bind }));
+    this.freePort = deps.freePort ?? ((start, avoid) => findFreePort(start, avoid));
+    this.relocate =
+      deps.relocate ??
+      (async () => {
+        const moved = await movePort(ctx, "port", { freePort: this.freePort, harnessCtx: deps.harnessCtx, shownBy: process.pid });
+        return moved?.change.to ?? null;
+      });
+    this.log = deps.log ?? new RedactedLog(serverLogPath(ctx));
+  }
+
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.lock.then(fn, fn);
+    // The caller sees the rejection through `next`; the chain only keeps the order.
+    this.lock = next.catch(() => {});
+    return next;
+  }
+
+  snapshot(): ServerSnapshot {
+    return { state: this.state, pid: this.pid, port: this.port, version: this.version, lastError: this.lastError, conflict: this.conflict };
+  }
+
+  /** The port conflict on the gbrain port, or null when the port is free. */
+  async detectConflict(): Promise<PortConflict | null> {
+    const deadline = Date.now() + (this.hasLaunched ? this.timing.portRecheckMs : 0);
+    const ownDeadline = Date.now() + this.timing.startTimeoutMs;
+    for (;;) {
+      const probe = await this.health(this.port);
+      const isBusy = probe.answered || (await this.portInUse(this.port));
+      if (!isBusy) return null;
+      if (this.isOwnServerOnPort()) {
+        // Our own gbrain is still closing (slow restart): wait for it and never move the port; spawn retries if it lingers.
+        if (Date.now() >= ownDeadline) return null;
+      } else if (Date.now() >= deadline) {
+        const suggestedPort = await this.freePort(this.port + 1, [this.ctx.config.uiPort]);
+        return { port: this.port, holder: probe.ok ? "gbrain" : "other", holderVersion: probe.version, suggestedPort, fix: `gbrain-dock config --set port=${suggestedPort ?? "<free port>"} --apply` };
+      }
+      await Bun.sleep(Math.min(500, this.timing.portRecheckMs));
+    }
+  }
+
+  /** True when a gbrain child of this gbrain-dock (this run or the pid file) is alive on the current port. */
+  private isOwnServerOnPort(): boolean {
+    const record = readServerPid(this.ctx);
+    return [this.lastChild, record].some((own) => !!own && own.port === this.port && this.proc.isAlive(own.pid));
+  }
+
+  /** Resolve once the server answers /health (or reject after timeoutMs). */
+  waitHealthy(timeoutMs: number): Promise<void> {
+    if (this.state === "running") return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.healthyListeners = this.healthyListeners.filter((listener) => listener !== done);
+        reject(new Error(`gbrain server did not become healthy within ${Math.round(timeoutMs / 1000)}s${this.lastError ? `: ${this.lastError}` : ""}`));
+      }, timeoutMs);
+      const done = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      this.healthyListeners.push(done);
+    });
+  }
+
+  /** Kill a server left behind by an earlier supervisor run, only if our pid file names it and it still is one. */
+  async cleanupOrphan(): Promise<{ killed: number | null; note: string | null }> {
+    const record = readServerPid(this.ctx);
+    if (!record) return { killed: null, note: null };
+    if (!this.proc.isAlive(record.pid)) {
+      clearServerPid(this.ctx);
+      return { killed: null, note: `stale pid file (pid ${record.pid} is gone)` };
+    }
+    const cmdline = await this.proc.commandLine(record.pid);
+    if (record.port !== this.port || !isGbrainHttpServer(cmdline, this.port)) {
+      clearServerPid(this.ctx);
+      return { killed: null, note: `pid ${record.pid} from the pid file is not a gbrain HTTP server on port ${this.port}; left untouched` };
+    }
+    await this.proc.killTree(record.pid);
+    clearServerPid(this.ctx);
+    this.log.write("gbrain-dock", `killed orphaned gbrain server pid ${record.pid}`);
+    await Bun.sleep(500);
+    return { killed: record.pid, note: null };
+  }
+
+  start(): Promise<void> {
+    return this.serial(async () => {
+      this.desired = true;
+      if (this.restartTimer) {
+        clearTimeout(this.restartTimer);
+        this.restartTimer = null;
+      }
+      await this.launch();
+    });
+  }
+
+  stop(opts: { maintenance?: boolean } = {}): Promise<void> {
+    // Invalidate a launch in progress right away so it does not hold the lock until its health deadline.
+    this.desired = false;
+    this.generation++;
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
+    this.stopHealthLoop();
+    return this.serial(async () => {
+      this.desired = false;
+      this.stopHealthLoop();
+      await this.killChild();
+      this.state = opts.maintenance ? "maintenance" : "stopped";
+      this.conflict = null;
+      this.version = null;
+      this.startedAt = null;
+    });
+  }
+
+  async restart(): Promise<void> {
+    await this.stop();
+    await this.start();
+  }
+
+  private async killChild(): Promise<void> {
+    const child = this.child;
+    this.child = null;
+    if (child) {
+      await this.proc.killTree(child.pid);
+      await Promise.race([child.exited.catch(() => 0), Bun.sleep(10_000)]);
+      this.log.write("gbrain-dock", `stopped gbrain server pid ${child.pid}`);
+    }
+    this.pid = null;
+    clearServerPid(this.ctx);
+  }
+
+  private async launch(): Promise<void> {
+    if (this.child && this.proc.isAlive(this.child.pid)) return;
+    const launchGeneration = ++this.generation;
+    this.state = "starting";
+    this.version = null;
+    this.conflict = null;
+
+    const conflict = await this.resolvePortConflict(launchGeneration);
+    if (conflict === "stale") return;
+    if (conflict) {
+      this.conflict = conflict;
+      // Retrying cannot free a port another program holds: stay failed until a restart or a port change.
+      this.fail(launchGeneration, portConflictMessage(conflict), { retry: false });
+      return;
+    }
+    const child = await this.spawnServer(launchGeneration);
+    if (!child) return;
+    this.watchExit(launchGeneration, child);
+    await this.waitUntilHealthy(launchGeneration, child);
+  }
+
+  /** The conflict left after trying to move off a taken port; "stale" when a newer launch or stop took over. */
+  private async resolvePortConflict(launchGeneration: number): Promise<PortConflict | null | "stale"> {
+    let conflict = await this.detectConflict();
+    if (launchGeneration !== this.generation) return "stale";
+    if (conflict) {
+      // Another program holds the port: move to a free one instead of stopping it.
+      const moved = await this.relocateFrom(conflict);
+      if (launchGeneration !== this.generation) return "stale";
+      if (moved !== null) conflict = await this.detectConflict();
+      if (launchGeneration !== this.generation) return "stale";
+    }
+    return conflict;
+  }
+
+  /** Spawns gbrain serve and records it; null after reporting why it could not start. */
+  private async spawnServer(launchGeneration: number): Promise<ChildHandle | null> {
+    const where = this.locate();
+    if (!where) {
+      this.fail(launchGeneration, "gbrain is not installed (run: gbrain-dock setup --install --apply)");
+      return null;
+    }
+    const key = await this.apiKey();
+    const admin = readAdminToken(this.ctx.config.gbrain.adminTokenFile);
+    if (admin.error) this.log.write("gbrain-dock", admin.error);
+    this.log.setKnownSecrets([key, admin.token]);
+    this.log.rotateIfLarge();
+    const extra: Record<string, string> = {};
+    Object.assign(extra, gbrainLlmEnv(this.ctx.config, key));
+    if (admin.token) extra.GBRAIN_ADMIN_BOOTSTRAP_TOKEN = admin.token;
+    const env = withBunOnPath(gbrainEnv(this.ctx, extra), where.bun);
+    const cmd = [where.bun, where.cli, "serve", "--http", "--port", String(this.port), "--bind", this.ctx.config.bind, "--suppress-bootstrap-token"];
+    let child: ChildHandle;
+    try {
+      mkdirSync(this.ctx.gbrainHome, { recursive: true });
+      child = this.spawnFn(cmd, { env, cwd: this.ctx.gbrainHome, onOutput: (source, text) => this.log.write(source, text) });
+    } catch (e) {
+      // fail() records the reason and schedules the retry like any other crash.
+      this.fail(launchGeneration, `spawn failed: ${errorMessage(e)}`);
+      return null;
+    }
+    this.child = child;
+    this.hasLaunched = true;
+    this.lastChild = { pid: child.pid, port: this.port };
+    this.pid = child.pid;
+    this.startedAt = this.ctx.now();
+    writeServerPid(this.ctx, { pid: child.pid, port: this.port, startedAt: this.startedAt.toISOString() });
+    this.log.write("gbrain-dock", `started gbrain server pid ${child.pid} on ${this.ctx.config.bind}:${this.port}`);
+    return child;
+  }
+
+  private watchExit(launchGeneration: number, child: ChildHandle): void {
+    child.exited.then((code) => {
+      if (launchGeneration !== this.generation || this.child !== child) return;
+      this.child = null;
+      this.pid = null;
+      clearServerPid(this.ctx);
+      this.stopHealthLoop();
+      this.fail(launchGeneration, `gbrain server exited with code ${code}`);
+    });
+  }
+
+  private async waitUntilHealthy(launchGeneration: number, child: ChildHandle): Promise<void> {
+    const deadline = Date.now() + this.timing.startTimeoutMs;
+    while (Date.now() < deadline) {
+      if (launchGeneration !== this.generation || this.child !== child) return;
+      const probe = await this.health(this.port);
+      if (probe.ok) {
+        if (launchGeneration !== this.generation) return;
+        this.markHealthy(probe.version);
+        return;
+      }
+      await Bun.sleep(Math.min(500, this.timing.healthIntervalMs));
+    }
+    if (launchGeneration !== this.generation || this.child !== child) return;
+    await this.killChild();
+    this.fail(launchGeneration, `gbrain server did not answer /health within ${Math.round(this.timing.startTimeoutMs / 1000)}s`);
+  }
+
+  private async relocateFrom(conflict: PortConflict): Promise<number | null> {
+    let moved: number | null;
+    try {
+      moved = await this.relocate(conflict);
+    } catch (e) {
+      // Logged; null means not moved, so the port conflict is reported as is.
+      this.log.write("gbrain-dock", `could not move the gbrain port: ${errorMessage(e)}`);
+      return null;
+    }
+    if (moved === null || moved === this.port) return null;
+    this.log.write("gbrain-dock", `port ${this.port} is used by ${conflict.holder === "gbrain" ? "another gbrain server" : "another program"}; moved the gbrain server to port ${moved}`);
+    this.port = moved;
+    return moved;
+  }
+
+  private markHealthy(version: string | null): void {
+    this.state = "running";
+    this.version = version;
+    this.lastError = null;
+    this.healthFails = 0;
+    const stableGen = this.generation;
+    setTimeout(() => {
+      if (stableGen === this.generation && this.state === "running") this.failures = 0;
+    }, this.timing.stableMs).unref?.();
+    this.startHealthLoop();
+    const listeners = this.healthyListeners;
+    this.healthyListeners = [];
+    for (const listener of listeners) listener();
+  }
+
+  private startHealthLoop(): void {
+    this.stopHealthLoop();
+    const loopGeneration = this.generation;
+    this.healthTimer = setInterval(async () => {
+      if (loopGeneration !== this.generation || this.state !== "running") return;
+      const probe = await this.health(this.port);
+      if (loopGeneration !== this.generation || this.state !== "running") return;
+      if (probe.ok) {
+        this.healthFails = 0;
+        this.version = probe.version;
+        return;
+      }
+      this.healthFails++;
+      if (this.healthFails >= this.timing.failThreshold) {
+        this.log.write("gbrain-dock", `gbrain server failed ${this.healthFails} health checks; restarting`);
+        this.stopHealthLoop();
+        void this.serial(async () => {
+          if (loopGeneration !== this.generation) return;
+          this.generation++;
+          await this.killChild();
+          this.fail(this.generation, "gbrain server stopped answering /health");
+        });
+      }
+    }, this.timing.healthIntervalMs);
+  }
+
+  private stopHealthLoop(): void {
+    if (this.healthTimer) clearInterval(this.healthTimer);
+    this.healthTimer = null;
+  }
+
+  private fail(failedGeneration: number, message: string, opts: { retry?: boolean } = {}): void {
+    if (failedGeneration !== this.generation) return;
+    this.state = "failed";
+    this.lastError = message;
+    this.version = null;
+    this.log.write("gbrain-dock", message);
+    if (!this.desired || opts.retry === false) return;
+    const delay = Math.min(this.timing.backoffBaseMs * 2 ** this.failures, this.timing.backoffMaxMs);
+    this.failures++;
+    if (this.restartTimer) clearTimeout(this.restartTimer);
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = null;
+      if (!this.desired || failedGeneration !== this.generation) return;
+      void this.serial(() => this.launch());
+    }, delay);
+  }
+}

@@ -1,0 +1,124 @@
+// Setup steps that install what is missing: bun, gbrain, Ollama and the embedding model.
+
+import { existsSync } from "node:fs";
+import type { SetupRequest } from "../core/contract.ts";
+import type { Ctx } from "../core/context.ts";
+import { errorMessage } from "../core/errors.ts";
+import { installModel, installOllama, manifestPath, modelManualText, ollamaInstallDir, ollamaManualText, ollamaModelsDir, type ModelInstallResult, type OllamaInstallResult } from "../core/ollama-install.ts";
+import { BUN_MANUAL, installBun } from "../core/runtime-install.ts";
+import { probeOllama, type FetchLike } from "../serve/probes.ts";
+import { findOllamaExe, realInstallGbrain } from "./setup-brain.ts";
+
+export interface SetupStep {
+  id: string;
+  label: string;
+  /** write: gbrain-dock writes a file or secret; run: a command runs; manual: the user acts; none: nothing to do. */
+  kind: "write" | "run" | "manual" | "none";
+  detail: string;
+  command?: string | null;
+  /** Needs the brain to itself (runs inside one maintenance job when a supervisor is running). */
+  exclusive?: boolean;
+  outcome?: "done" | "skipped" | "failed" | "manual";
+  error?: string;
+}
+
+/** Installers setup calls (tests pass stubs). */
+export interface InstallDeps {
+  fetch?: FetchLike;
+  installGbrain?: (bun: string, ref: string) => Promise<{ ok: boolean; detail: string }>;
+  installBun?: () => Promise<{ bun: string; via: string; note?: string }>;
+  installOllama?: () => Promise<OllamaInstallResult>;
+  installModel?: () => Promise<ModelInstallResult>;
+}
+
+export function markStep(step: SetupStep | undefined, outcome: SetupStep["outcome"], error?: string): void {
+  if (!step) return;
+  step.outcome = outcome;
+  if (error) step.error = error;
+}
+
+export function planGbrainInstall(ctx: Ctx, request: SetupRequest, bun: string | null, isGbrainLocated: boolean): SetupStep[] {
+  const steps: SetupStep[] = [];
+  if (!bun) {
+    steps.push(
+      request.installMissing
+        ? { id: "bun", label: "bun runtime", kind: "run", detail: "bun not found; download bun-windows-x64.zip (else use the runtime inside gbrain-dock.exe)", command: BUN_MANUAL }
+        : { id: "bun", label: "bun runtime", kind: "manual", detail: "bun not found", command: "gbrain-dock setup --install --apply" },
+    );
+  }
+  if (!isGbrainLocated) {
+    const command = `bun install -g ${ctx.config.gbrain.pinnedRef}`;
+    steps.push(
+      request.installMissing
+        ? { id: "gbrain-install", label: "install gbrain", kind: "run", detail: `gbrain is not installed; install ${ctx.config.gbrain.pinnedRef}`, command }
+        : { id: "gbrain-install", label: "install gbrain", kind: "manual", detail: "gbrain is not installed", command: "gbrain-dock setup --install --apply" },
+    );
+  }
+  return steps;
+}
+
+/** Ollama and the embedding model: installed automatically with --install, else manual steps. */
+export async function planOllama(ctx: Ctx, request: SetupRequest, deps: InstallDeps): Promise<SetupStep[]> {
+  const steps: SetupStep[] = [];
+  const model = ctx.config.ollama.embeddingModel;
+  const ollama = await probeOllama(ctx.config.ollama.url, model, { fetch: deps.fetch });
+  if (!ollama.reachable) {
+    const exe = findOllamaExe(ctx);
+    if (exe && ctx.config.ollama.manage) {
+      steps.push({ id: "ollama", label: "Ollama", kind: "none", detail: `${exe}; gbrain-dock serve starts it` });
+    } else if (request.installMissing) {
+      steps.push(
+        exe
+          ? { id: "ollama", label: "Ollama", kind: "write", detail: `${exe} is installed; set paths.ollama and ollama.manage=true so gbrain-dock serve starts it`, command: ollamaManualText(ctx) }
+          : { id: "ollama", label: "Ollama", kind: "run", detail: `Ollama is not installed; download ${ctx.config.ollama.releaseUrl} into ${ollamaInstallDir(ctx)}`, command: ollamaManualText(ctx) },
+      );
+    } else {
+      steps.push({ id: "ollama", label: "Ollama", kind: "manual", detail: exe ? `${exe} is installed but ${ctx.config.ollama.url} does not answer` : "Ollama is not installed", command: "gbrain-dock setup --install --apply" });
+    }
+  }
+  const isModelPlaced = ollama.model || (!ollama.reachable && existsSync(manifestPath(ollamaModelsDir(ctx), model)));
+  if (!isModelPlaced) {
+    steps.push(
+      request.installMissing
+        ? { id: "ollama-model", label: `embedding model ${model}`, kind: "run", detail: `${ollama.reachable ? "ollama pull" : "download from registry.ollama.ai"} ${model}`, command: modelManualText(ctx) }
+        : { id: "ollama-model", label: `embedding model ${model}`, kind: "manual", detail: `${model} is not installed`, command: "gbrain-dock setup --install --apply" },
+    );
+  }
+  return steps;
+}
+
+/** bun -> gbrain -> Ollama -> model, in that order; a failed step keeps its manual command and the later ones still run. */
+export async function applyInstalls(ctx: Ctx, deps: InstallDeps, byId: (id: string) => SetupStep | undefined, foundBun: string | null): Promise<void> {
+  const attempt = async (step: SetupStep | undefined, work: () => Promise<string | null>) => {
+    if (!step || (step.kind !== "run" && step.kind !== "write")) return;
+    try {
+      const note = await work();
+      if (note) step.detail += ` (${note})`;
+      markStep(step, "done");
+    } catch (e) {
+      // Reported in the step's outcome with its manual command; the remaining steps still run.
+      markStep(step, "failed", errorMessage(e));
+    }
+  };
+  let bun = foundBun;
+  await attempt(byId("bun"), async () => {
+    const result = await (deps.installBun ?? (() => installBun(ctx)))();
+    bun = result.bun;
+    return `${result.via}: ${result.bun}${result.note ? `; ${result.note}` : ""}`;
+  });
+  const gbrainStep = byId("gbrain-install");
+  if (gbrainStep?.kind === "run" && !bun) markStep(gbrainStep, "failed", "bun is not installed");
+  await attempt(gbrainStep, async () => {
+    const install = await (deps.installGbrain ?? ((bunPath, ref) => realInstallGbrain(ctx, bunPath, ref)))(bun!, ctx.config.gbrain.pinnedRef);
+    if (!install.ok) throw new Error(install.detail);
+    return null;
+  });
+  await attempt(byId("ollama"), async () => {
+    const result = await (deps.installOllama ?? (() => installOllama(ctx, { fetch: deps.fetch })))();
+    return result.installed ? `installed ${result.exe}` : (result.skippedReason ?? null);
+  });
+  await attempt(byId("ollama-model"), async () => {
+    const result = await (deps.installModel ?? (() => installModel(ctx, { fetch: deps.fetch })))();
+    return `${result.via}${result.bytes ? `, ${result.bytes} bytes` : ""}`;
+  });
+}

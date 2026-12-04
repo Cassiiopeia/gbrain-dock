@@ -1,0 +1,104 @@
+// gbrain-side work of `gbrain-dock setup`: installing gbrain, brain init, AI settings and the MCP token.
+
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { brainConfigPath, brainValue, desiredBrainAi, inspectBrain, SCHEMA_SIZING_KEYS } from "../core/brain.ts";
+import type { AppConfig } from "../core/config.ts";
+import { DockError } from "../core/contract.ts";
+import type { Ctx } from "../core/context.ts";
+import { backupFile, detectIndent, readJsonObject, readText, setPointer, stamp, writeJsonAtomic } from "../core/fsutil.ts";
+import type { GbrainRunner } from "../core/gbrain.ts";
+import { installGbrainPackage } from "../core/runtime-install.ts";
+import { setSecret } from "../core/secrets.ts";
+
+/** `bun install -g <ref>` without git; picks an npm registry that answers and applies the update TLS settings. */
+export async function realInstallGbrain(ctx: Ctx, bun: string, ref: string): Promise<{ ok: boolean; detail: string }> {
+  const result = await installGbrainPackage({ ...ctx, config: { ...ctx.config, gbrain: { ...ctx.config.gbrain, pinnedRef: ref } } }, bun);
+  return { ok: result.ok, detail: result.detail };
+}
+
+export function findOllamaExe(ctx: Ctx): string | null {
+  const candidates = [
+    ctx.config.paths.ollama,
+    ctx.env.LOCALAPPDATA ? join(ctx.env.LOCALAPPDATA, "Programs", "Ollama", "ollama.exe") : null,
+    ctx.isolated ? null : Bun.which("ollama", { PATH: ctx.env.PATH ?? ctx.env.Path ?? "" }),
+  ];
+  for (const candidate of candidates) if (candidate && existsSync(candidate)) return candidate;
+  return null;
+}
+
+/** The token line `gbrain auth create` prints. The value is returned to the caller and never logged. */
+export function parseAuthToken(stdout: string): string | null {
+  const lines = stdout.replace(/\r/g, "").split("\n");
+  const start = lines.findIndex((line) => /Token created/i.test(line));
+  for (const line of start >= 0 ? lines.slice(start + 1) : lines) {
+    const candidate = line.trim();
+    if (/^[A-Za-z0-9._~+\/=-]{20,}$/.test(candidate)) return candidate;
+  }
+  return null;
+}
+
+export function brainInitArgs(config: AppConfig): string[] {
+  return [
+    "init",
+    "--pglite",
+    "--non-interactive",
+    "--json",
+    "--skip-embed-check",
+    "--embedding-model",
+    config.ai.embeddingModel,
+    "--embedding-dimensions",
+    String(config.ai.embeddingDimensions),
+    // Before a provider is chosen the brain starts without chat and expansion models; setup adds them later.
+    ...(config.ai.chatModel ? ["--chat-model", config.ai.chatModel, "--expansion-model", config.ai.expansionModel] : []),
+  ];
+}
+
+/** File-plane AI keys of the brain that differ from what gbrain-dock wants (schema-sizing keys reported separately). */
+export function aiDiff(ctx: Ctx): { change: Record<string, string>; sizing: string[] } {
+  const read = readJsonObject(brainConfigPath(ctx));
+  const brainConfig = read.state === "ok" ? read.value : null;
+  const change: Record<string, string> = {};
+  const sizing: string[] = [];
+  for (const [key, want] of Object.entries(desiredBrainAi(ctx.config))) {
+    const have = brainValue(brainConfig, key);
+    if (String(have) === String(want)) continue;
+    if (SCHEMA_SIZING_KEYS.includes(key)) {
+      if (have !== undefined) sizing.push(`${key}: ${have} (want ${want})`);
+    } else change[key] = String(want);
+  }
+  return { change, sizing };
+}
+
+export function writeBrainAi(ctx: Ctx, change: Record<string, string>): string | null {
+  const path = brainConfigPath(ctx);
+  const read = readJsonObject(path);
+  if (read.state !== "ok") throw new DockError("brain_config_unreadable", `${path} is ${read.state === "missing" ? "missing" : `invalid: ${read.error}`}`);
+  const backup = backupFile(path, join(ctx.stateDir, "backups", stamp(ctx.now())));
+  const brainConfig = read.value;
+  for (const [key, wanted] of Object.entries(change)) setPointer(brainConfig, key.split("."), wanted);
+  writeJsonAtomic(path, brainConfig, { indent: detectIndent(readText(path)) });
+  return backup;
+}
+
+export async function initBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
+  const run = await gbrain.run(brainInitArgs(ctx.config), { timeoutMs: 600_000 });
+  if (run.exitCode !== 0) throw new Error(`gbrain init exited ${run.exitCode}: ${(run.stderr || run.stdout).trim().split("\n").slice(-1)[0] ?? ""}`);
+  if (!inspectBrain(ctx).initialized) throw new Error("gbrain init finished but no brain was found");
+}
+
+/** Revoke an active token of the configured name, issue a new one and store it (DPAPI). */
+export async function issueMcpToken(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
+  const name = ctx.config.gbrain.tokenName;
+  const list = await gbrain.run(["auth", "list", "--json"], { timeoutMs: 120_000 });
+  const rows = Array.isArray(list.json) ? (list.json as { name?: string; status?: string }[]) : [];
+  if (rows.some((row) => row.name === name && row.status === "active")) {
+    const revoke = await gbrain.run(["auth", "revoke", name], { timeoutMs: 120_000 });
+    if (revoke.exitCode !== 0) throw new Error(`gbrain auth revoke exited ${revoke.exitCode}`);
+  }
+  const create = await gbrain.run(["auth", "create", name], { timeoutMs: 120_000 });
+  if (create.exitCode !== 0) throw new Error(`gbrain auth create exited ${create.exitCode}`);
+  const token = parseAuthToken(create.stdout);
+  if (!token) throw new Error("gbrain auth create printed no token");
+  await setSecret(ctx, "mcp-token", token);
+}

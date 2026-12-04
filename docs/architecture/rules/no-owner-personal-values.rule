@@ -1,0 +1,5 @@
+description=No values from one person's PC in the product or tests (personal folders, personal mail addresses); use config, auto-detection or temp folders
+paths=src/,assets/,templates/,scripts/,test/,README.md,README.ko.md,README.zh-CN.md,docs/
+extensions=.ts,.js,.mjs,.json,.md,.tmpl,.html,.css
+exclude=
+pattern=[A-Za-z]:[\\/]+Users[\\/]+USER[\\/]|@gmail\.com

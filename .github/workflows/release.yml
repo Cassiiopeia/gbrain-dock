@@ -1,0 +1,154 @@
+# Builds the Windows exe and the macOS dmgs for a release tag and publishes them as a GitHub Release.
+#
+# The tag comes from projectops (PROJECT-COMMON-RELEASE-CHANGELOG) when a develop -> main release PR merges.
+# A tag pushed with GITHUB_TOKEN does not start other workflows, so this workflow listens three ways:
+#   - workflow_run after "RELEASE CHANGELOG" completes (works without a PAT; the version is read from version.yml on main)
+#   - push of a v* tag (when the release ran with _GITHUB_PAT_TOKEN)
+#   - workflow_dispatch with an existing tag (to rebuild by hand)
+# A tag whose release already carries gbrain-dock.exe is skipped, so the paths cannot publish twice.
+name: Release builds
+
+on:
+  workflow_run:
+    workflows: ["RELEASE CHANGELOG"]
+    types: [completed]
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag, for example v0.1.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      skip: ${{ steps.tag.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Find the tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          case "$EVENT" in
+            workflow_dispatch) TAG="$INPUT_TAG" ;;
+            push) TAG="$REF_NAME" ;;
+            *) TAG="v$(grep -m1 -E '^version:' version.yml | sed -E 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/')" ;;
+          esac
+          VERSION="${TAG#v}"
+          if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "::error::not a release tag: $TAG"; exit 1; fi
+          SKIP=false
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "::notice::tag $TAG does not exist (no release this time)"; SKIP=true
+          elif gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'gbrain-dock.exe' && [ "$EVENT" != workflow_dispatch ]; then
+            echo "::notice::release $TAG already has its assets"; SKIP=true
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: resolve
+    if: needs.resolve.outputs.skip != 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - name: Build gbrain-dock.exe
+        env:
+          GBRAIN_DOCK_VERSION: ${{ needs.resolve.outputs.version }}
+        run: bun scripts/build.ts
+      - name: Smoke test
+        run: dist/gbrain-dock.exe version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            dist/gbrain-dock.exe
+            dist/gbrain-dock.exe.sha256
+          if-no-files-found: error
+
+  macos:
+    needs: resolve
+    if: needs.resolve.outputs.skip != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: Build GBrain-Dock.app and the dmg
+        run: bash scripts/package-macos.sh "${{ needs.resolve.outputs.version }}" "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: |
+            dist/*.dmg
+            dist/*.dmg.sha256
+          if-no-files-found: error
+
+  publish:
+    needs: [resolve, windows, macos]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-${{ needs.resolve.outputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Write latest.json and the release notes
+        run: |
+          bun scripts/release-feed.ts "${{ needs.resolve.outputs.version }}" "${{ github.repository }}"
+          bun scripts/release-notes.ts "${{ needs.resolve.outputs.version }}" > dist/notes.md
+          ls -la dist
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          FILES=(dist/gbrain-dock.exe dist/gbrain-dock.exe.sha256 dist/*.dmg dist/*.dmg.sha256 dist/latest.json)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "GBrain-Dock $VERSION" --notes-file dist/notes.md
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+          else
+            gh release create "$TAG" "${FILES[@]}" --title "GBrain-Dock $VERSION" --notes-file dist/notes.md --verify-tag
+          fi
+          echo "https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,20 @@
+{
+  "_comment": "Example config.json fragment for a company-internal OpenAI-compatible gateway behind a proxy. Replace every example.internal value, then merge it into ~/.gbrain-dock/config.json or set each key with gbrain-dock config --set <key>=<value> --apply. Store the key with: gbrain-dock secret set api-key --stdin --apply",
+  "ai": {
+    "provider": "openai-compatible",
+    "baseUrl": "https://llm.example.internal/v1",
+    "model": "company/model-a"
+  },
+  "network": {
+    "proxy": "http://proxy.example.internal:8080",
+    "noProxy": ".example.internal",
+    "verifyTls": true,
+    "npmRegistry": "https://npm.example.internal/"
+  },
+  "paths": {
+    "caFile": "C:/certs/company-ca.pem"
+  },
+  "ollama": {
+    "releaseUrl": "https://files.example.internal/ollama/ollama-windows-amd64.zip"
+  }
+}

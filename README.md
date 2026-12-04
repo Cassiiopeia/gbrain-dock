@@ -1,0 +1,165 @@
+# GBrain-Dock
+
+**An unofficial desktop console for [gbrain](https://github.com/garrytan/gbrain).** It installs gbrain on one computer, keeps it running, and connects the AI coding tools on that computer to it. It is not affiliated with the gbrain project.
+
+English | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
+
+[![CI](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml/badge.svg)](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Cassiiopeia/gbrain-dock?sort=semver)](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platforms](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20arm64%20%7C%20macOS%20x64-lightgrey)
+
+- **One brain per computer.** Your notes and sessions stay on your machine; the gbrain server listens on `127.0.0.1` only.
+- **Any LLM.** OpenAI, Anthropic, Google Gemini, the `claude` CLI (`claude -p`), or your company's own OpenAI- or Gemini-compatible endpoint.
+- **Works on closed networks.** Proxy, custom CA, TLS verification switch, npm registry mirror and Ollama download mirror are all settings.
+- **No admin rights.** Everything installs into your user folder.
+
+> **Status: early.** The management page and tray are still in Korean; English and Simplified Chinese are the first item on the [issue list](https://github.com/Cassiiopeia/gbrain-dock/issues). On macOS there is no menu bar item yet: the page opens in your browser.
+
+## What it does
+
+On first start GBrain-Dock asks which LLM to use, then runs these steps on its own (5–10 minutes, mostly downloads). Steps that are already done are skipped.
+
+| Step | What happens |
+|---|---|
+| Checks and ports | Finds what is missing; moves off ports 3131/3132 if something else uses them |
+| bun, gbrain | Downloads the runtime and installs gbrain (through your npm mirror if set) |
+| Brain | Creates your brain and points gbrain at the LLM you chose |
+| Ollama, embedding model | Installs a local embedding model for search (about 2.3 GB) |
+| Server | Starts the gbrain server on `127.0.0.1` |
+| AI tools | Connects the Claude Code, Codex, Cursor, omp and pi profiles it finds |
+| Documents folder | Creates `~/gbrain` and indexes what you put there |
+| Autostart | Starts GBrain-Dock at sign-in (Windows Run key, macOS LaunchAgent) |
+
+Afterwards it checks everything every 5 minutes and repairs what stopped. Restart your AI tools once after the first setup.
+
+## Quick start
+
+### Windows 10/11 (x64)
+
+1. Download `gbrain-dock.exe` from the [latest release](https://github.com/Cassiiopeia/gbrain-dock/releases/latest).
+2. Double-click it. It copies itself to `%LOCALAPPDATA%\gbrain-dock\` and opens the setup page.
+3. Choose your LLM provider, press **Test connection**, then **Save**.
+
+SmartScreen may warn because the exe is not code-signed: choose **More info → Run anyway**. Check the download against `gbrain-dock.exe.sha256` from the same release if you want to be sure.
+
+### macOS 12+ (Apple Silicon or Intel)
+
+1. Download `GBrain-Dock-<version>-macos-arm64.dmg` (Apple Silicon) or `-macos-x64.dmg` (Intel) from the [latest release](https://github.com/Cassiiopeia/gbrain-dock/releases/latest).
+2. Open the dmg and drag **GBrain-Dock** into **Applications**.
+3. Start it. The setup page opens in your default browser.
+4. Install [Ollama](https://ollama.com/download) yourself for now; the automatic Ollama install is Windows-only so far.
+
+#### macOS: first start (Gatekeeper)
+
+The app is ad-hoc signed but not notarized by Apple, so the first start is blocked with "cannot be opened because the developer cannot be verified". Use one of these once:
+
+- In Finder, **right-click GBrain-Dock → Open**, then **Open** in the dialog; or
+- **System Settings → Privacy & Security → Open Anyway**; or
+- in Terminal:
+
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app
+  ```
+
+## Choosing an LLM
+
+The setup page and **Settings → LLM** list these providers. The API key is shown masked (an eye button reveals it) and is stored with Windows DPAPI or the macOS Keychain, never in plain text.
+
+| Group | Provider | Needs | gbrain model prefix |
+|---|---|---|---|
+| Commercial | OpenAI | API key | `openai:` |
+| Commercial | Anthropic | API key | `anthropic:` |
+| Commercial | Google Gemini | API key | `google:` |
+| Commercial | claude CLI | a logged-in `claude` | `claude-cli:` |
+| Internal | Custom OpenAI-compatible endpoint | base URL, usually a key | `openai:` + base URL |
+| Internal | Custom Google-compatible endpoint | base URL, usually a key | `google:` + base URL |
+| Local | Ollama | a running Ollama | `ollama:` |
+
+**Test connection** sends one short prompt and shows the answer, the model and the time it took. See [docs/providers.md](docs/providers.md) for each provider.
+
+### Company-internal LLM (example)
+
+Most internal gateways (vLLM, LiteLLM, Azure OpenAI proxies, OpenRouter-style gateways) speak the OpenAI API. Pick **Custom OpenAI-compatible endpoint** and fill in:
+
+| Field | Example |
+|---|---|
+| Base URL | `https://llm.example.internal/v1` |
+| Model | `company/model-a` |
+| API key | the key your gateway issued |
+
+Then open **Settings → Network** if your network needs it: proxy (`http://proxy.example.internal:8080`), no-proxy list, a CA file (`/path/to/company-ca.pem`), an npm registry mirror, an Ollama download mirror, and, as a last resort, turning TLS verification off. [docs/closed-networks.md](docs/closed-networks.md) walks through a fully closed network.
+
+### Using `claude -p`
+
+If [Claude Code](https://docs.claude.com/en/docs/claude-code) is installed and logged in, choose **claude CLI**. GBrain-Dock and gbrain then call `claude -p` for summaries and query expansion, so no separate API key is needed. Set the path to `claude` in the same form if it is not on `PATH`. Details: [docs/claude-cli.md](docs/claude-cli.md).
+
+## Everyday use
+
+- **Management page**: click the tray icon (Windows), or start GBrain-Dock again. It shows status, connected AI tools, document folders and settings.
+- **Add documents**: add folders in **Documents**, or drop files into `~/gbrain`.
+- **Disconnect an AI tool**: switch off that profile in **AI tools**; it will not be reconnected.
+- **Autostart**: switch it off in **Settings** or the tray menu.
+
+### Command line
+
+The same binary is a CLI. On Windows it is `%LOCALAPPDATA%\gbrain-dock\gbrain-dock.exe`; on macOS `/Applications/GBrain-Dock.app/Contents/MacOS/gbrain-dock`.
+
+```sh
+gbrain-dock doctor                         # check everything; each failed item says what to run next
+gbrain-dock config                         # show config.json
+gbrain-dock config --set network.proxy=http://proxy.example.internal:8080 --apply
+gbrain-dock secret set api-key --stdin --apply   # store a key from stdin (never from the command line)
+gbrain-dock update --apply                 # install the newest GBrain-Dock release (Windows)
+gbrain-dock harness remove --apply         # disconnect the AI tools (only what GBrain-Dock added)
+gbrain-dock help
+```
+
+Logs are in `~/.gbrain-dock/logs/`.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `unable to get local issuer certificate`, `SELF_SIGNED_CERT_IN_CHAIN` | Your network inspects TLS. Set the company CA in **Settings → Network**, or `gbrain-dock config --set paths.caFile=/path/ca.pem --apply` |
+| A setup step fails | Press **Retry** (resumes from that step) or **Manual steps** (shows the commands) |
+| "Port in use" | `gbrain-dock config --set port=<free port> --apply` |
+| An AI tool does not see the brain | Quit that tool completely and start it again |
+| Ollama or the embedding model does not download | Set an Ollama download mirror in **Settings → Network**, or install Ollama yourself and set `paths.ollama` |
+| Anything else | `gbrain-dock doctor`, then the logs in `~/.gbrain-dock/logs/` |
+
+## Uninstall
+
+```sh
+gbrain-dock harness remove --apply
+gbrain-dock autostart off --apply
+gbrain-dock serve --stop
+```
+
+Then delete `%LOCALAPPDATA%\gbrain-dock\` (Windows) or `/Applications/GBrain-Dock.app` (macOS). Your settings and brain (`~/.gbrain-dock/`, `~/.gbrain/`), Ollama and bun are kept; remove them yourself if you no longer need them.
+
+## Safety
+
+- GBrain-Dock edits and removes only what it added. Connections you made yourself and files you edited by hand are left alone.
+- Files are backed up to `~/.gbrain-dock/backups/` before they change.
+- The gbrain server and the management page listen on `127.0.0.1` only.
+- Keys are never printed or logged. See [SECURITY.md](SECURITY.md) to report a vulnerability.
+
+## Documentation
+
+- [LLM providers](docs/providers.md)
+- [Closed and internal networks](docs/closed-networks.md)
+- [Using the claude CLI](docs/claude-cli.md)
+- [Architecture](docs/architecture.md)
+- [Contributing](CONTRIBUTING.md), including how to add a language
+
+## License
+
+[MIT](LICENSE). gbrain itself is a separate project with its own license.
+
+---
+
+<!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
+## Latest version : v0.0.0
+
+[View the full version history](CHANGELOG.md)

@@ -1,0 +1,227 @@
+// gbrain follows its GitHub releases unmodified: this module checks the installed gbrain against a ref on GitHub
+// (the stable tag or a pinned tag/commit), backs up the brain and the bun global package folder, installs a ref with
+// `bun add -g`, runs gbrain's own migrations and restores a backup. The queue job that strings these together with
+// the server restart and the verification lives in serve/gbrain-updater.ts.
+// Installed-build identity is in gbrain-build.ts, backups in gbrain-backup.ts, bun add and migrations in gbrain-install.ts.
+// Files: <stateDir>/gbrain-update.json (check and last result), <stateDir>/gbrain-version.json (what gbrain-dock installed),
+// <stateDir>/backups/gbrain-<stamp>/ { manifest.json, package/ (bun's install/global folder), brain/ (.gbrain copy) }.
+
+import { PRODUCT_NAME } from "./product.ts";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { DockError } from "./contract.ts";
+import { tlsFetch } from "./download.ts";
+import type { Ctx } from "./context.ts";
+import { errorMessage } from "./errors.ts";
+import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
+import { compareGbrainVersions, isSameBuild, isSameCommit, readInstalledGbrain, type GbrainBuild } from "./gbrain-build.ts";
+import { listBackups, restoreBackup, type GbrainBackup } from "./gbrain-backup.ts";
+import type { FetchLike } from "../serve/probes.ts";
+import { withTlsFallback } from "./tls.ts";
+
+export * from "./gbrain-build.ts";
+export * from "./gbrain-backup.ts";
+export * from "./gbrain-install.ts";
+
+export const STABLE_CHANNEL = "stable";
+export const DEFAULT_GBRAIN_REPO = "garrytan/gbrain";
+
+export interface LatestGbrain extends GbrainBuild {
+  ref: string;
+}
+
+/** updated; rolled_back: a step failed and the backup was restored; aborted: nothing was changed; failed: the restore failed too; rollback_done: a manual rollback finished. */
+export type UpdateResultState = "updated" | "rolled_back" | "aborted" | "failed" | "rollback_done";
+
+export interface GbrainUpdateResult {
+  action: "update" | "rollback";
+  state: UpdateResultState;
+  from: GbrainBuild | null;
+  to: GbrainBuild | null;
+  at: string;
+  error: string | null;
+  /** Step log: "backup ok", "install ok", ... */
+  steps: string[];
+}
+
+export interface GbrainUpdateState {
+  channel: string;
+  autoUpdate: boolean;
+  current: (GbrainBuild & { ref: string | null }) | null;
+  latest: LatestGbrain | null;
+  /** True when the check found a build to install for the channel. */
+  updateAvailable: boolean;
+  lastCheckAt: string | null;
+  lastCheckError: string | null;
+  lastResult: GbrainUpdateResult | null;
+  /** The build a rollback would return to (newest kept backup; its brain copy is from createdAt), or null. */
+  rollbackTo: (GbrainBuild & { createdAt: string }) | null;
+  /** Why the automatic check will not install the available build (it failed before, or the user rolled back from it). */
+  autoHold: string | null;
+  /** Set while an update or rollback job is queued or running. */
+  inProgress: { action: "update" | "rollback"; phase: string; startedAt: string } | null;
+}
+
+export function gbrainUpdateStatePath(ctx: Pick<Ctx, "stateDir">): string {
+  return join(ctx.stateDir, "gbrain-update.json");
+}
+
+/** owner/repo of a `github:owner/repo#ref` spec; the upstream repo otherwise. */
+export function repoOf(pinnedRef: string): string {
+  const match = /^github:([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)(?:#.*)?$/.exec(pinnedRef.trim());
+  return match ? match[1] : DEFAULT_GBRAIN_REPO;
+}
+
+export function installSpec(repo: string, ref: string): string {
+  return `github:${repo}#${ref}`;
+}
+
+async function getWithTimeout(fetchImpl: FetchLike, url: string, headers: Record<string, string>, timeoutMs: number): Promise<Response> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
+  try {
+    return await fetchImpl(url, { headers, signal: ac.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The commit a ref names (GitHub API) and the version in that commit's package.json (raw.githubusercontent.com). */
+export async function fetchLatestGbrain(repo: string, ref: string, opts: { fetch?: FetchLike; timeoutMs?: number } = {}): Promise<LatestGbrain> {
+  const fetchImpl = opts.fetch ?? withTlsFallback(fetch);
+  const timeoutMs = opts.timeoutMs ?? 15_000;
+  let commit: string | null = null;
+  let apiError: string | null = null;
+  try {
+    const res = await getWithTimeout(fetchImpl, `https://api.github.com/repos/${repo}/commits/${encodeURIComponent(ref)}`, { accept: "application/vnd.github+json", "user-agent": PRODUCT_NAME }, timeoutMs);
+    if (res.ok) {
+      const body = (await res.json()) as { sha?: unknown };
+      if (typeof body.sha === "string" && /^[0-9a-f]{40}$/i.test(body.sha)) commit = body.sha.toLowerCase();
+      else apiError = "the GitHub API answer has no commit sha";
+    } else apiError = `GitHub API HTTP ${res.status}`;
+  } catch (e) {
+    // The API may be rate limited or blocked; the raw package.json at the ref still gives the version.
+    apiError = `GitHub API: ${errorMessage(e)}`;
+  }
+  let version: string | null = null;
+  try {
+    const res = await getWithTimeout(fetchImpl, `https://raw.githubusercontent.com/${repo}/${commit ?? encodeURIComponent(ref)}/package.json`, { "user-agent": PRODUCT_NAME }, timeoutMs);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const pkg = (await res.json()) as { version?: unknown };
+    if (typeof pkg.version === "string" && pkg.version.trim()) version = pkg.version.trim();
+  } catch (e) {
+    // Both lookups failed: nothing is known about the ref.
+    if (!commit) throw new DockError("gbrain_check_failed", `cannot read ${repo}#${ref} from GitHub: ${apiError ?? "no commit"}; package.json: ${errorMessage(e)}`);
+  }
+  if (!commit && !version) throw new DockError("gbrain_check_failed", `cannot read ${repo}#${ref} from GitHub: ${apiError ?? "no answer"}`);
+  return { ref, commit, version };
+}
+
+/**
+ * Whether `latest` should be installed over `installed` on `channel`.
+ * stable: only a newer version (never a downgrade). A pinned ref: any build other than the installed one.
+ */
+export function isUpdateWanted(channel: string, installed: GbrainBuild | null, latest: LatestGbrain | null): boolean {
+  if (!installed || !latest) return false;
+  if (channel === STABLE_CHANNEL) {
+    if (!installed.version || !latest.version) return !!installed.commit && !!latest.commit && !isSameCommit(installed.commit, latest.commit);
+    try {
+      return compareGbrainVersions(latest.version, installed.version) > 0;
+    } catch {
+      // A version that is not numeric: fall back to "different build".
+      return latest.version !== installed.version;
+    }
+  }
+  return !isSameBuild(installed, latest);
+}
+
+export function readUpdateState(ctx: Ctx): GbrainUpdateState {
+  const read = readJsonObject(gbrainUpdateStatePath(ctx));
+  const saved = read.state === "ok" ? (read.value as unknown as Partial<GbrainUpdateState>) : {};
+  const backups = listBackups(ctx);
+  return {
+    channel: ctx.config.gbrain.channel,
+    autoUpdate: ctx.config.gbrain.autoUpdate,
+    current: readInstalledGbrain(ctx),
+    latest: saved.latest ?? null,
+    updateAvailable: false,
+    lastCheckAt: saved.lastCheckAt ?? null,
+    lastCheckError: saved.lastCheckError ?? null,
+    lastResult: saved.lastResult ?? null,
+    autoHold: null,
+    rollbackTo: backups[0]?.manifest.hasPackage ? { version: backups[0].manifest.build.version, commit: backups[0].manifest.build.commit, createdAt: backups[0].manifest.createdAt } : null,
+    inProgress: null,
+  };
+}
+
+/** Why an automatic run leaves `latest` alone: an update to it failed, or a manual rollback left it. Manual apply still works. */
+export function autoHoldReason(lastResult: GbrainUpdateResult | null, latest: GbrainBuild | null): string | null {
+  if (!lastResult || !latest) return null;
+  if (lastResult.action === "update" && lastResult.state !== "updated" && isSameBuild(lastResult.to, latest)) {
+    return `the update to ${latest.version ?? latest.commit} ended ${lastResult.state}; not retried automatically`;
+  }
+  if (lastResult.action === "rollback" && lastResult.state === "rollback_done" && isSameBuild(lastResult.from, latest)) {
+    return `rolled back from ${latest.version ?? latest.commit}; not reinstalled automatically`;
+  }
+  return null;
+}
+
+/** The state with updateAvailable and autoHold recomputed against what is installed now. */
+export function withAvailability(state: GbrainUpdateState): GbrainUpdateState {
+  const latestForChannel = state.latest && state.latest.ref === state.channel ? state.latest : null;
+  const updateAvailable = isUpdateWanted(state.channel, state.current, latestForChannel);
+  return { ...state, updateAvailable, autoHold: updateAvailable ? autoHoldReason(state.lastResult, latestForChannel) : null };
+}
+
+export function writeUpdateState(ctx: Ctx, patch: Partial<Pick<GbrainUpdateState, "latest" | "lastCheckAt" | "lastCheckError" | "lastResult">>): void {
+  const read = readJsonObject(gbrainUpdateStatePath(ctx));
+  const saved = read.state === "ok" ? read.value : {};
+  const installed = readInstalledGbrain(ctx);
+  writeJsonAtomic(gbrainUpdateStatePath(ctx), { ...saved, ...patch, current: installed ? { version: installed.version, commit: installed.commit } : null });
+}
+
+/** Ask GitHub for the channel's build; records the answer (or the error) in gbrain-update.json. */
+export async function checkGbrainUpdate(ctx: Ctx, opts: { fetch?: FetchLike } = {}): Promise<GbrainUpdateState> {
+  const at = ctx.now().toISOString();
+  try {
+    // GitHub through the same TLS settings as every other download (config.paths.caFile, update.verifyTls).
+    const latest = await fetchLatestGbrain(repoOf(ctx.config.gbrain.pinnedRef), ctx.config.gbrain.channel, { ...opts, fetch: opts.fetch ?? (await tlsFetch(ctx)) });
+    writeUpdateState(ctx, { latest, lastCheckAt: at, lastCheckError: null });
+  } catch (e) {
+    // Offline or rate limited: keep the previous answer and report the error; the next interval retries.
+    writeUpdateState(ctx, { lastCheckAt: at, lastCheckError: errorMessage(e) });
+  }
+  return withAvailability(readUpdateState(ctx));
+}
+
+export function gbrainUpdateMarkerPath(ctx: Pick<Ctx, "stateDir">): string {
+  return join(ctx.stateDir, "run", "gbrain-update.inprogress.json");
+}
+
+/** Written once the backup exists and removed when the job ends; a marker left behind means gbrain-dock died mid-update. */
+export function writeInProgressMarker(ctx: Ctx, backup: GbrainBackup, action: "update" | "rollback"): void {
+  writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { pid: process.pid, action, backupDir: backup.dir, at: ctx.now().toISOString() });
+}
+
+export function clearInProgressMarker(ctx: Ctx): void {
+  rmSync(gbrainUpdateMarkerPath(ctx), { force: true });
+}
+
+/**
+ * At supervisor start (server not running yet): an update or rollback that was cut off (gbrain-dock killed, power loss)
+ * leaves the marker; its backup holds the state from before the job, so it is put back. Returns what happened.
+ */
+export async function recoverInterruptedUpdate(ctx: Ctx, isAlive: (pid: number) => boolean): Promise<string | null> {
+  const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
+  if (read.state === "missing") return null;
+  const marker = read.state === "ok" ? (read.value as { pid?: number; backupDir?: string; action?: string }) : {};
+  if (typeof marker.pid === "number" && marker.pid !== process.pid && isAlive(marker.pid)) return null;
+  const backup = listBackups(ctx).find((b) => b.dir === marker.backupDir);
+  clearInProgressMarker(ctx);
+  if (!backup) return `an interrupted gbrain ${marker.action ?? "update"} left no backup to restore`;
+  const rebind = await restoreBackup(ctx, backup);
+  writeUpdateState(ctx, {
+    lastResult: { action: marker.action === "rollback" ? "rollback" : "update", state: "rolled_back", from: null, to: null, at: ctx.now().toISOString(), error: "gbrain-dock stopped during the job; the backup was restored at the next start", steps: [`restored ${backup.manifest.build.version ?? "previous"} from ${backup.dir}${rebind ? ` (${rebind})` : ""}`] },
+  });
+  return `restored gbrain ${backup.manifest.build.version ?? ""} from ${backup.dir} after an interrupted ${marker.action ?? "update"}`;
+}

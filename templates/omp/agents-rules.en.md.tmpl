@@ -1,0 +1,12 @@
+## GBrain (knowledge brain shared by {{TOOLS}})
+[omp]- MCP server `gbrain` ({{MCP_URL}}), kept running by {{SERVER}}. Admin page: {{UI_URL}}
+[pi]- The gbrain server ({{MCP_URL}}) is kept running by {{SERVER}}. Admin page: {{UI_URL}}. pi has no MCP, so the gbrain-memory extension provides the `gbrain_query`, `gbrain_get_page`, `gbrain_remember` and `gbrain_capture` tools.
+[recall]- **Search first**: for incidents, troubleshooting, earlier work, issue numbers (#123456) and "what we did before" requests, search gbrain with {{QUERY}} before working. The gbrain-memory extension attaches the top results to every message; when that is not enough, use {{QUERY}}/{{GET_PAGE}} yourself.
+[norecall]- **Search first**: for incidents, troubleshooting, earlier work, issue numbers (#123456) and "what we did before" requests, search gbrain with {{QUERY}} before working, and read sources with {{GET_PAGE}} when needed.
+  - sources: `common` = troubleshooting and work documents{{DOCS}}, `default` = memories (facts) and past {{SESSION_TOOLS}} conversations (slug `sessions/<tool>/<date>/...`).
+- **Remember**: save the following with {{REMEMBER}} without being asked. One fact per call; `entity` is the repo or issue slug (e.g. `<repo name>`, `issue-<number>`).
+  - confirmed causes of failures and how they were fixed
+  - the user's decisions, preferences and corrections ("don't do ~ from now on", "we go with ~")
+  - changes in work status (what is done so far and what is next)
+- Do not save guesses (causes that are not confirmed), and do not save passwords, tokens, API keys or personal data.
+  The brain stays on this PC ({{BIND}} only), but notes are easy to copy and share; {{REMEMBER}} (facts) also replaces secret-looking values with `<REDACTED:...>`. Longer notes go into pages ({{PAGE_TOOLS}}).

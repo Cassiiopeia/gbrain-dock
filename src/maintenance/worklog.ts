@@ -1,0 +1,313 @@
+// Session -> summary -> worklog job, ported from the Java maintenance service so the results are identical:
+// same slugs, same page text, same worklog-state.json format and hashes (a copied state file re-summarizes nothing).
+// Raw sessions are read from gbrain's default source folder on disk; pages are written and deleted through MCP.
+// Disk helpers are in worklog-files.ts; the read-only worklog view (list and read) for the web UI is in worklog-view.ts.
+
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import type { Ctx } from "../core/context.ts";
+import { DockError } from "../core/contract.ts";
+import { errorMessage } from "../core/errors.ts";
+import { sha256, writeTextAtomic } from "../core/fsutil.ts";
+import type { McpClient } from "./mcp-client.ts";
+import { summaryModel, type Summarizer } from "./summarizer.ts";
+import { contentRoot, DATE, isDirectory, isFile, JAVA_DOT, JAVA_LINE_END, JAVA_LINE_START, JAVA_WS, readUtf8 } from "./worklog-files.ts";
+
+export { contentRoot } from "./worklog-files.ts";
+export { listWorklogs, listWorklogsIn, readWorklog, readWorklogIn } from "./worklog-view.ts";
+
+export interface WorklogResult {
+  summarized: number;
+  /** Unchanged since the last summary, or the session page is gone from gbrain. */
+  unchanged: number;
+  /** Sessions whose raw pages were deleted after the retention period. */
+  pruned: number;
+  failures: string[];
+  text: string;
+}
+
+export interface WorklogDeps {
+  mcp: McpClient;
+  summarize: Summarizer;
+  log?: (line: string) => void;
+  progress?: (text: string) => void;
+}
+
+const SESSION_FIELD = () =>
+  new RegExp(`${JAVA_LINE_START}(session_id|title|cwd|date):${JAVA_WS}*['"]?(${JAVA_DOT}*?)['"]?${JAVA_WS}*${JAVA_LINE_END}`, "g");
+const TOOL_PREFIX = new RegExp(`^\\[[^\\]]+\\]${JAVA_WS}*`);
+
+export function worklogStatePath(ctx: Ctx): string {
+  return join(ctx.stateDir, "worklog-state.json");
+}
+
+/** Front matter fields the job needs (first occurrence wins), matched on the raw header text. */
+export function sessionFrontmatter(text: string): Map<string, string> {
+  const fields = new Map<string, string>();
+  if (!text.startsWith("---")) return fields;
+  const end = text.indexOf("\n---", 3);
+  const header = end > 0 ? text.slice(0, end) : "";
+  for (const m of header.matchAll(SESSION_FIELD())) if (!fields.has(m[1])) fields.set(m[1], m[2]);
+  return fields;
+}
+
+/** Page text after the front matter's closing line (the whole text when there is none). */
+export function sessionBody(text: string): string {
+  if (!text.startsWith("---")) return text;
+  const end = text.indexOf("\n---", 3);
+  return end < 0 ? text : text.slice(text.indexOf("\n", end + 1) + 1);
+}
+
+function pad(n: number, width = 2): string {
+  return String(n).padStart(width, "0");
+}
+
+export function localDate(date: Date): string {
+  return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function minusDays(day: string, days: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const date = new Date(y, m - 1, d - days);
+  date.setFullYear(y, m - 1, d - days);
+  return localDate(date);
+}
+
+/** LocalDate.parse (ISO, strict): an impossible date such as 2026-02-30 is an error, as in Java. */
+function parseIsoDate(text: string): string {
+  const [y, m, d] = text.split("-").map(Number);
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (m < 1 || m > 12 || d < 1 || d > days[m - 1]) throw new Error(`Text '${text}' could not be parsed`);
+  return text;
+}
+
+/** Date of sessions/<tool>/<yyyy-MM-dd>/...; today when there is none (so it is never pruned early). */
+export function dateOfSlug(slug: string, today: string): string {
+  for (const part of slug.split("/")) if (DATE.test(part)) return parseIsoDate(part);
+  return today;
+}
+
+/** One session (possibly several files: older extensions wrote one page per answer). */
+export interface SessionDoc {
+  id: string;
+  title: string;
+  cwd: string;
+  slugs: string[];
+  transcript: string;
+  firstDate: string;
+  lastDate: string;
+}
+
+export function sessionRepo(cwd: string): string {
+  const trimmed = cwd.replace(/[\\/]+$/, "");
+  return trimmed === "" ? "unknown" : trimmed.slice(Math.max(trimmed.lastIndexOf("\\"), trimmed.lastIndexOf("/")) + 1);
+}
+
+/** worklog/<session start date>/<first 12 alphanumerics of the session id> */
+export function worklogSlug(session: Pick<SessionDoc, "id" | "firstDate">): string {
+  const sid = session.id.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return `worklog/${session.firstDate}/${sid === "" ? "unknown" : sid.slice(0, 12)}`;
+}
+
+/** Java Path ordering: WindowsPath compares chars case-insensitively (per-char upper case), UnixPath compares bytes. */
+function comparePaths(a: string, b: string): number {
+  if (process.platform !== "win32") return Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+  const min = Math.min(a.length, b.length);
+  for (let i = 0; i < min; i++) {
+    let c1 = a.charCodeAt(i);
+    let c2 = b.charCodeAt(i);
+    if (c1 !== c2) {
+      c1 = upperChar(c1);
+      c2 = upperChar(c2);
+      if (c1 !== c2) return c1 - c2;
+    }
+  }
+  return a.length - b.length;
+}
+
+function upperChar(code: number): number {
+  const upper = String.fromCharCode(code).toUpperCase();
+  return upper.length === 1 ? upper.charCodeAt(0) : code;
+}
+
+/** Relative paths (with the platform separator) of every *.md under dir. */
+function walkMarkdown(dir: string, rel: string, out: string[]): void {
+  const sep = process.platform === "win32" ? "\\" : "/";
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    const relPath = rel === "" ? entry.name : `${rel}${sep}${entry.name}`;
+    if (entry.isDirectory()) walkMarkdown(full, relPath, out);
+    else if (entry.name.endsWith(".md") && isFile(full)) out.push(relPath);
+  }
+}
+
+/** sessions/**.md grouped by session id, files joined in path order, sessions ordered by id. */
+export function readSessions(root: string, today: string): SessionDoc[] {
+  const sessionsDir = join(root, "sessions");
+  if (!isDirectory(sessionsDir)) return [];
+  const files: string[] = [];
+  walkMarkdown(sessionsDir, "", files);
+  files.sort(comparePaths);
+  const sessions = new Map<string, SessionDoc>();
+  for (const rel of files) {
+    const text = readUtf8(join(sessionsDir, rel));
+    const front = sessionFrontmatter(text);
+    const slug = `sessions/${rel.replace(/\\/g, "/")}`.slice(0, -".md".length);
+    const id = front.get("session_id") ?? slug;
+    let session = sessions.get(id);
+    if (!session) {
+      session = {
+        id,
+        title: (front.get("title") ?? id).replace(TOOL_PREFIX, ""),
+        cwd: front.get("cwd") ?? "",
+        slugs: [],
+        transcript: "",
+        firstDate: "",
+        lastDate: "",
+      };
+      sessions.set(id, session);
+    }
+    const date = dateOfSlug(slug, today);
+    session.slugs.push(slug);
+    session.transcript += sessionBody(text) + "\n\n";
+    session.firstDate = session.firstDate === "" || date < session.firstDate ? date : session.firstDate;
+    session.lastDate = session.lastDate === "" || date > session.lastDate ? date : session.lastDate;
+  }
+  return [...sessions.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** Jackson's writeValueAsString for a string: escapes " \ and control chars (\\uXXXX upper-case hex); non-ASCII stays raw. */
+export function jacksonQuote(value: string): string {
+  let out = '"';
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charCodeAt(i);
+    if (c === 0x22) out += '\\"';
+    else if (c === 0x5c) out += "\\\\";
+    else if (c < 0x20) {
+      const short: Record<number, string> = { 0x08: "\\b", 0x09: "\\t", 0x0a: "\\n", 0x0c: "\\f", 0x0d: "\\r" };
+      out += short[c] ?? `\\u00${c.toString(16).toUpperCase().padStart(2, "0")}`;
+    } else out += value[i];
+  }
+  return out + '"';
+}
+
+/** The worklog page exactly as the Java service wrote it. */
+export function renderWorklogPage(session: SessionDoc, summary: string, model: string): string {
+  return (
+    "---\n" +
+    `title: ${jacksonQuote("[업무] " + session.title)}\n` +
+    "type: note\n" +
+    `tags: ["worklog", ${jacksonQuote("repo:" + sessionRepo(session.cwd))}]\n` +
+    `session_id: ${jacksonQuote(session.id)}\n` +
+    `cwd: ${jacksonQuote(session.cwd)}\n` +
+    `date: ${session.firstDate}\n` +
+    `summarized_by: ${model}\n` +
+    "---\n\n" +
+    `# [업무] ${session.title}\n\n` +
+    `- 작업 폴더: ${session.cwd}\n` +
+    `- 원문: ${session.slugs.join(", ")}\n\n` +
+    summary +
+    "\n"
+  );
+}
+
+/** Longer transcripts keep only their (most recent) tail. */
+export function truncateTranscript(transcript: string, max: number): string {
+  return transcript.length <= max ? transcript : "(앞부분 생략)\n" + transcript.slice(transcript.length - max);
+}
+
+export function readWorklogState(ctx: Ctx): Map<string, string> {
+  const state = new Map<string, string>();
+  const path = worklogStatePath(ctx);
+  if (!isFile(path)) return state;
+  const text = readUtf8(path).replace(/^﻿/, "");
+  if (text.trim() === "") return state;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (e) {
+    // Never overwrite a state file we cannot read: that would re-summarize every session.
+    throw new DockError("worklog_state_invalid", `${path}: ${errorMessage(e)}`);
+  }
+  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+    for (const [key, value] of Object.entries(parsed)) {
+      if (value === null || value === undefined) state.set(key, "null");
+      else state.set(key, typeof value === "object" ? "" : String(value));
+    }
+  }
+  return state;
+}
+
+/** Jackson default pretty printer: `"key" : "value"`, two-space indent, platform line separator, no final newline. */
+export function formatWorklogState(state: Map<string, string>): string {
+  const eol = process.platform === "win32" ? "\r\n" : "\n";
+  if (state.size === 0) return "{ }";
+  const entries = [...state].map(([key, value]) => `  ${jacksonQuote(key)} : ${jacksonQuote(value)}`);
+  return `{${eol}${entries.join(`,${eol}`)}${eol}}`;
+}
+
+function writeWorklogState(ctx: Ctx, state: Map<string, string>): void {
+  writeTextAtomic(worklogStatePath(ctx), formatWorklogState(state));
+}
+
+export function worklogResultText(r: { summarized: number; unchanged: number; pruned: number }): string {
+  return `요약 ${r.summarized}건, 변화 없음 ${r.unchanged}건, 원문 정리 ${r.pruned}건`;
+}
+
+/** Summarize changed sessions, then soft-delete raw pages of summarized sessions past the retention period. */
+export async function runWorklog(ctx: Ctx, deps: WorklogDeps): Promise<WorklogResult> {
+  const cfg = ctx.config.summarize;
+  const progress = deps.progress ?? (() => {});
+  const log = deps.log ?? (() => {});
+  const today = localDate(ctx.now());
+  const sessions = readSessions(contentRoot(ctx), today);
+  const state = readWorklogState(ctx);
+  const result: WorklogResult = { summarized: 0, unchanged: 0, pruned: 0, failures: [], text: "" };
+
+  let index = 0;
+  for (const session of sessions) {
+    index++;
+    progress(`요약 ${index}/${sessions.length}`);
+    const hash = sha256(session.transcript);
+    if (hash === state.get(session.id)) {
+      result.unchanged++;
+      continue;
+    }
+    try {
+      // A deleted page can leave its file behind: only sessions still alive in gbrain are summarized.
+      const page = await deps.mcp.getPage(session.slugs[session.slugs.length - 1]);
+      if (page === null || page.revision === null || page.revision === undefined) {
+        result.unchanged++;
+        continue;
+      }
+      const summary = await deps.summarize(truncateTranscript(session.transcript, cfg.maxTranscriptChars));
+      await deps.mcp.putPage(worklogSlug(session), renderWorklogPage(session, summary, summaryModel(ctx)));
+      state.set(session.id, hash);
+      writeWorklogState(ctx, state);
+      result.summarized++;
+    } catch (e) {
+      // One failing session must not stop the others; it is retried on the next run.
+      log(`[Worklog] 세션 ${session.id} 요약 실패: ${errorMessage(e)}`);
+      result.failures.push(`${session.title}: ${errorMessage(e)}`);
+    }
+  }
+
+  progress("오래된 원문 정리");
+  if (cfg.retentionDays > 0) {
+    const cutoff = minusDays(today, cfg.retentionDays);
+    for (const session of sessions) {
+      const isSummarized = sha256(session.transcript) === state.get(session.id);
+      if (!isSummarized || !(session.lastDate < cutoff)) continue;
+      try {
+        for (const slug of session.slugs) await deps.mcp.deletePage(slug);
+        result.pruned++;
+      } catch (e) {
+        // Leave the rest of the session for the next run; report which one failed.
+        result.failures.push(`${session.title} 원문 정리: ${errorMessage(e)}`);
+      }
+    }
+  }
+  result.text = worklogResultText(result);
+  return result;
+}

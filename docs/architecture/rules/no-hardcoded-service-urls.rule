@@ -1,0 +1,5 @@
+description=Service URLs (release feed, npm registry, Ollama download) live only in src/core/endpoints.ts; tests and mock fixtures use example hosts
+paths=src/
+extensions=.ts
+exclude=src/core/endpoints.ts,src/ui/mock/
+pattern=https?://(github\.com|registry\.npmjs\.org|ollama\.com)/

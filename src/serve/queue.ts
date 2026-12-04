@@ -1,0 +1,162 @@
+// Maintenance queue: gbrain CLI work that needs the brain to itself (PGLite admits one process).
+// Jobs run one at a time in FIFO order: stop the server, run the job, start the server again.
+
+import { randomBytes } from "node:crypto";
+import type { QueueJob, QueueSnapshot } from "../core/contract.ts";
+import { errorMessage } from "../core/errors.ts";
+
+export interface QueueServer {
+  stop(opts?: { maintenance?: boolean }): Promise<void>;
+  start(): Promise<void>;
+  waitHealthy(timeoutMs: number): Promise<void>;
+}
+
+export interface JobSpec<T> {
+  kind: QueueJob["kind"];
+  label: string;
+  /** Default true: the server is stopped for the job and started again afterwards. */
+  stopServer?: boolean;
+  run: () => Promise<T>;
+  /** One-line, secret-free summary of a result for the job's detail. */
+  describe?: (value: T) => string | null;
+}
+
+interface Entry {
+  job: QueueJob;
+  spec: JobSpec<unknown>;
+  resolve: (value: unknown) => void;
+  reject: (error: unknown) => void;
+}
+
+export interface QueueOptions {
+  now?: () => Date;
+  historySize?: number;
+  /** How long to wait for the server to answer /health after a job. */
+  restartTimeoutMs?: number;
+  onEvent?: (message: string) => void;
+}
+
+export class MaintenanceQueue {
+  private pending: Entry[] = [];
+  private current: Entry | null = null;
+  private history: QueueJob[] = [];
+  private draining: Promise<void> | null = null;
+  private readonly now: () => Date;
+  private readonly historySize: number;
+  private readonly restartTimeoutMs: number;
+  private readonly onEvent: (message: string) => void;
+
+  constructor(private readonly server: QueueServer | null, opts: QueueOptions = {}) {
+    this.now = opts.now ?? (() => new Date());
+    this.historySize = opts.historySize ?? 20;
+    this.restartTimeoutMs = opts.restartTimeoutMs ?? 120_000;
+    this.onEvent = opts.onEvent ?? (() => {});
+  }
+
+  /** Queue a job; `result` settles with the job's own return value (or its error). */
+  submit<T>(spec: JobSpec<T>): { job: QueueJob; result: Promise<T> } {
+    const job: QueueJob = {
+      id: `${this.now().getTime().toString(36)}-${randomBytes(3).toString("hex")}`,
+      kind: spec.kind,
+      label: spec.label,
+      state: "queued",
+      createdAt: this.now().toISOString(),
+      finishedAt: null,
+      detail: null,
+    };
+    let resolve!: (value: unknown) => void;
+    let reject!: (error: unknown) => void;
+    const jobOutcome = new Promise<T>((settle, fail) => {
+      resolve = settle as (value: unknown) => void;
+      reject = fail;
+    });
+    // Callers that only queue a job never await `result`; its failure is kept in the job's detail.
+    jobOutcome.catch(() => {});
+    this.pending.push({ job, spec: spec as JobSpec<unknown>, resolve, reject });
+    this.onEvent(`queued job ${job.id} (${job.kind}: ${job.label})`);
+    this.kick();
+    return { job: { ...job }, result: jobOutcome };
+  }
+
+  /** The restart job: stop and start the server with nothing in between. */
+  restart(label = "restart gbrain server"): { job: QueueJob; result: Promise<null> } {
+    return this.submit({ kind: "restart", label, run: async () => null });
+  }
+
+  snapshot(): QueueSnapshot {
+    return {
+      running: this.current ? { ...this.current.job } : null,
+      queued: this.pending.map((entry) => ({ ...entry.job })),
+      recent: this.history.map((job) => ({ ...job })),
+    };
+  }
+
+  get(id: string): QueueJob | null {
+    if (this.current?.job.id === id) return { ...this.current.job };
+    const queued = this.pending.find((entry) => entry.job.id === id);
+    if (queued) return { ...queued.job };
+    const finished = this.history.find((job) => job.id === id);
+    return finished ? { ...finished } : null;
+  }
+
+  /** Resolves when no job is running or queued. */
+  async idle(): Promise<void> {
+    while (this.draining) await this.draining;
+  }
+
+  private kick(): void {
+    if (this.draining) return;
+    this.draining = (async () => {
+      while (this.pending.length) {
+        const entry = this.pending.shift()!;
+        await this.runEntry(entry);
+      }
+    })().finally(() => {
+      this.draining = null;
+      if (this.pending.length) this.kick();
+    });
+  }
+
+  private async runEntry(entry: Entry): Promise<void> {
+    const { job, spec } = entry;
+    this.current = entry;
+    job.state = "running";
+    this.onEvent(`running job ${job.id} (${job.kind})`);
+    const shouldStopServer = spec.stopServer !== false && this.server !== null;
+    const notes: string[] = [];
+    let isFailed = false;
+    let jobResult: unknown = undefined;
+    let error: unknown = null;
+    try {
+      if (shouldStopServer) await this.server!.stop({ maintenance: true });
+      jobResult = await spec.run();
+      const summary = spec.describe ? spec.describe(jobResult) : null;
+      if (summary) notes.push(summary);
+    } catch (e) {
+      // Recorded in the job and passed on to the submitter through entry.reject below.
+      isFailed = true;
+      error = e;
+      notes.push(errorMessage(e));
+    } finally {
+      if (shouldStopServer) {
+        try {
+          await this.server!.start();
+          await this.server!.waitHealthy(this.restartTimeoutMs);
+        } catch (e) {
+          // A server that does not come back marks the job failed; the server keeps its own retry loop.
+          isFailed = true;
+          notes.push(`server restart: ${errorMessage(e)}`);
+        }
+      }
+    }
+    job.state = isFailed ? "failed" : "done";
+    job.finishedAt = this.now().toISOString();
+    job.detail = notes.length ? notes.join("; ") : null;
+    this.current = null;
+    this.history.unshift({ ...job });
+    this.history.length = Math.min(this.history.length, this.historySize);
+    this.onEvent(`job ${job.id} ${job.state}${job.detail ? `: ${job.detail}` : ""}`);
+    if (error !== null) entry.reject(error);
+    else entry.resolve(jobResult);
+  }
+}

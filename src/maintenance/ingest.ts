@@ -1,0 +1,282 @@
+// Document import pieces of maintenance: which folders go to which source, which changed, and running one gbrain CLI step.
+
+import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync } from "node:fs";
+import { dirname, extname, join, relative, resolve } from "node:path";
+import type { AppConfig } from "../core/config.ts";
+import { expandDocsPath, pathKey } from "../core/docs-folders.ts";
+import type { Ctx } from "../core/context.ts";
+import type { MaintenanceStep } from "../core/contract.ts";
+import { errorMessage } from "../core/errors.ts";
+import { readJsonObject, sha256, writeJsonAtomic } from "../core/fsutil.ts";
+import type { GbrainRunner } from "../core/gbrain.ts";
+
+export interface IngestTarget {
+  source: string;
+  folder: string;
+  /** The config.json docsFolders path this folder comes from (a "*" pattern for an expanded folder). */
+  entry: string;
+  extensions: string[];
+  exclude: string[];
+}
+
+export interface IngestStateEntry {
+  source: string;
+  folder: string;
+  /** Fingerprint at the last successful import. */
+  fingerprint: string;
+  importedAt: string;
+  /** Documents counted at the last successful import or unchanged check. */
+  docCount?: number;
+  /** Last run that found the folder unchanged. */
+  checkedAt?: string;
+  /** Last failed attempt (import failed, folder missing); cleared by the next success. */
+  error?: string;
+  errorAt?: string;
+}
+
+export const EMBED_ARGS = ["embed", "--stale"];
+
+/** maintenance.log is moved to maintenance.log.1 past this size, before a run writes to it. */
+export const LOG_ROTATE_BYTES = 10 * 1024 * 1024;
+
+const isWindows = process.platform === "win32";
+
+function folderKey(folder: string): string {
+  const full = resolve(folder);
+  return isWindows ? full.toLowerCase() : full;
+}
+
+export function targetKey(target: Pick<IngestTarget, "source" | "folder">): string {
+  return `${target.source}|${folderKey(target.folder)}`;
+}
+
+export interface TargetFilter {
+  source?: string;
+  /** A docsFolders path, or one folder a "*" pattern expanded to. */
+  folder?: string;
+}
+
+/** Every folder of config.docsFolders ("*" patterns expanded), in config order; duplicates dropped. */
+export function ingestTargets(config: AppConfig, filter: TargetFilter = {}): IngestTarget[] {
+  const seen = new Set<string>();
+  const out: IngestTarget[] = [];
+  const wanted = filter.folder === undefined ? null : pathKey(filter.folder);
+  for (const entry of config.docsFolders) {
+    if (filter.source !== undefined && entry.source !== filter.source) continue;
+    const isEntryWanted = wanted === null || pathKey(entry.path) === wanted;
+    for (const folder of expandDocsPath(entry.path)) {
+      if (!isEntryWanted && pathKey(folder) !== wanted) continue;
+      const target: IngestTarget = { source: entry.source, folder, entry: entry.path, extensions: entry.extensions, exclude: entry.exclude ?? [] };
+      const key = targetKey(target);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(target);
+    }
+  }
+  return out;
+}
+
+/** Skipped while fingerprinting: dot folders (.git, .obsidian ...) and node_modules. */
+function isSkippedDir(name: string): boolean {
+  return name.startsWith(".") || name === "node_modules";
+}
+
+export interface FolderScan {
+  fingerprint: string;
+  /** Files with one of the extensions. */
+  docCount: number;
+}
+
+/**
+ * sha256 over the sorted "relativePath|size|mtimeMs" of the documents under the folder, and how many there are;
+ * null when the folder is missing. Without extensions every file counts; excluded subfolders are left out.
+ */
+export function scanFolder(folder: string, opts: { extensions?: string[]; exclude?: string[] } = {}): FolderScan | null {
+  try {
+    if (!statSync(folder).isDirectory()) return null;
+  } catch {
+    // Missing folder: no fingerprint.
+    return null;
+  }
+  const extensions = opts.extensions?.length ? opts.extensions.map((ext) => ext.toLowerCase()) : null;
+  const excluded = new Set((opts.exclude ?? []).map(pathKey));
+  const lines: string[] = [];
+  const walk = (dir: string) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      // Unreadable subfolder: left out, gbrain import would not read it either.
+      return;
+    }
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      const rel = relative(folder, path).replace(/\\/g, "/");
+      if (entry.isDirectory()) {
+        if (!isSkippedDir(entry.name) && !excluded.has(pathKey(rel))) walk(path);
+      } else if (entry.isFile()) {
+        if (extensions && !extensions.includes(extname(entry.name).toLowerCase())) continue;
+        try {
+          const stat = statSync(path);
+          lines.push(`${rel}|${stat.size}|${Math.trunc(stat.mtimeMs)}`);
+        } catch {
+          // Removed between listing and stat: it is simply not part of the folder now.
+        }
+      }
+    }
+  };
+  walk(folder);
+  lines.sort();
+  return { fingerprint: sha256(lines.join("\n")), docCount: lines.length };
+}
+
+/** scanFolder's fingerprint alone, over every file. */
+export function folderFingerprint(folder: string): string | null {
+  return scanFolder(folder)?.fingerprint ?? null;
+}
+
+export function ingestStatePath(ctx: Ctx): string {
+  return join(ctx.stateDir, "ingest-state.json");
+}
+
+export function readIngestState(ctx: Ctx): Record<string, IngestStateEntry> {
+  const read = readJsonObject(ingestStatePath(ctx));
+  if (read.state !== "ok") return {};
+  const targets = read.value.targets;
+  return targets && typeof targets === "object" ? (targets as Record<string, IngestStateEntry>) : {};
+}
+
+function updateState(ctx: Ctx, change: (targets: Record<string, IngestStateEntry>) => void): void {
+  const targets = readIngestState(ctx);
+  change(targets);
+  writeJsonAtomic(ingestStatePath(ctx), { version: 1, targets });
+}
+
+export type ChangedTarget = IngestTarget & FolderScan;
+export type UnchangedTarget = IngestTarget & { docCount: number };
+
+/** Split targets by whether their documents changed since the last successful import. */
+export function changedTargets(ctx: Ctx, targets: IngestTarget[]): { changed: ChangedTarget[]; unchanged: UnchangedTarget[]; missing: IngestTarget[] } {
+  const state = readIngestState(ctx);
+  const changed: ChangedTarget[] = [];
+  const unchanged: UnchangedTarget[] = [];
+  const missing: IngestTarget[] = [];
+  for (const target of targets) {
+    const scan = scanFolder(target.folder, { extensions: target.extensions, exclude: target.exclude });
+    if (scan === null) missing.push(target);
+    else if (state[targetKey(target)]?.fingerprint === scan.fingerprint) unchanged.push({ ...target, docCount: scan.docCount });
+    else changed.push({ ...target, ...scan });
+  }
+  return { changed, unchanged, missing };
+}
+
+/** Record a successful import of the target with the scan taken before it ran. */
+export function markImported(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, fingerprint: string, docCount?: number): void {
+  updateState(ctx, (targets) => {
+    const entry: IngestStateEntry = { source: target.source, folder: target.folder, fingerprint, importedAt: ctx.now().toISOString() };
+    if (docCount !== undefined) entry.docCount = docCount;
+    targets[targetKey(target)] = entry;
+  });
+}
+
+/** Record that a run found these folders unchanged (their documents are all imported). */
+export function markUnchanged(ctx: Ctx, list: UnchangedTarget[]): void {
+  if (!list.length) return;
+  const at = ctx.now().toISOString();
+  updateState(ctx, (targets) => {
+    for (const target of list) {
+      const entry = targets[targetKey(target)];
+      if (!entry) continue;
+      entry.docCount = target.docCount;
+      entry.checkedAt = at;
+      delete entry.error;
+      delete entry.errorAt;
+    }
+  });
+}
+
+/** Record a failed attempt; the last successful import (fingerprint, time) stays. */
+export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string): void {
+  updateState(ctx, (targets) => {
+    const key = targetKey(target);
+    const entry = targets[key] ?? { source: target.source, folder: target.folder, fingerprint: "", importedAt: "" };
+    entry.error = error;
+    entry.errorAt = ctx.now().toISOString();
+    targets[key] = entry;
+  });
+}
+
+export function importArgs(config: AppConfig, target: Pick<IngestTarget, "source" | "folder">): string[] {
+  const args = ["import", target.folder, "--source", target.source];
+  if (config.ingest.allowNoncanonicalRoot) args.push("--allow-noncanonical-root");
+  args.push("--workers", String(config.ingest.workers));
+  return args;
+}
+
+export function maintenanceLogPath(ctx: Ctx): string {
+  return join(ctx.stateDir, "logs", "maintenance.log");
+}
+
+/** Move the log to <path>.1 when it is larger than bytes. Returns the error text, or null. */
+export function rotateLog(path: string, bytes: number): string | null {
+  try {
+    if (existsSync(path) && statSync(path).size > bytes) renameSync(path, `${path}.1`);
+    return null;
+  } catch (error) {
+    // Rotation is best effort: the caller logs the reason and keeps appending.
+    return errorMessage(error);
+  }
+}
+
+function appendLog(path: string, text: string): void {
+  if (!text) return;
+  try {
+    mkdirSync(dirname(path), { recursive: true });
+    appendFileSync(path, text);
+  } catch {
+    // The log is a diagnostic aid; a locked or full disk must not fail the step itself.
+  }
+}
+
+/** yyyy-MM-dd HH:mm:ss in local time. */
+function logTime(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function minutesText(ms: number): string {
+  const minutes = ms / 60_000;
+  return Number.isInteger(minutes) ? String(minutes) : minutes.toFixed(1);
+}
+
+/** Run one gbrain CLI step, appending a header and its output to the log. Timeout and nonzero exit become issues. */
+export async function runCliStep(
+  gbrain: GbrainRunner,
+  name: string,
+  args: string[],
+  timeoutMs: number,
+  logPath: string,
+  now: () => Date,
+): Promise<MaintenanceStep & { ok: boolean; issue: string | null }> {
+  const started = now();
+  appendLog(logPath, `\n=== ${logTime(started)} gbrain ${args.join(" ")}\n`);
+  const seconds = () => Math.max(0, Math.floor((now().getTime() - started.getTime()) / 1000));
+  let run;
+  try {
+    run = await gbrain.run(args, { timeoutMs });
+  } catch (error) {
+    // Spawn failure (bun missing, access denied): the step fails, the run goes on to restart the server.
+    const message = errorMessage(error);
+    appendLog(logPath, `${message}\n`);
+    return { name, result: "failed", seconds: seconds(), detail: message, ok: false, issue: `${name}: 실행 실패 - ${message}` };
+  }
+  appendLog(logPath, run.stdout);
+  appendLog(logPath, run.stderr);
+  if (run.timedOut) {
+    return { name, result: "timeout", seconds: seconds(), detail: null, ok: false, issue: `${name}: ${minutesText(timeoutMs)}분 초과로 중단` };
+  }
+  if (run.exitCode !== 0) {
+    return { name, result: `exit ${run.exitCode}`, seconds: seconds(), detail: null, ok: false, issue: `${name}: 종료 코드 ${run.exitCode} (로그 확인)` };
+  }
+  return { name, result: "ok", seconds: seconds(), detail: null, ok: true, issue: null };
+}

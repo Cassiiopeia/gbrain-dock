@@ -1,0 +1,229 @@
+import { copyFileSync, existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { migrateDocsConfig, normalizeDocsFolders, type DocsFolder } from "./docs-folders.ts";
+import { OLLAMA_DEFAULT_URL, ollamaReleaseUrl } from "./endpoints.ts";
+import type { LlmProvider } from "./llm.ts";
+import { detectIndent, readText, writeJsonAtomic } from "./fsutil.ts";
+import { PRODUCT_NAME } from "./product.ts";
+
+export type { DocsFolder } from "./docs-folders.ts";
+
+/** ~/.gbrain-dock/config.json. Never holds secrets: the API key and MCP token live in secrets/. */
+export interface AppConfig {
+  version: 1;
+  /** gbrain HTTP MCP server port (gbrain serve --http). */
+  port: number;
+  bind: string;
+  /** Local web UI port (tray shell, v0.2). */
+  uiPort: number;
+  ai: {
+    /** The language model provider chosen at onboarding (see core/llm.ts); null until chosen. */
+    provider: LlmProvider | null;
+    /** Provider base URL; empty uses the provider default (Ollama: ollama.url). */
+    baseUrl: string;
+    /** Bare model id at the provider (e.g. gpt-4o-mini). */
+    model: string;
+    /** claude executable for provider claude-cli; null looks for claude on PATH. */
+    claudeBin: string | null;
+    /** gbrain chat and expansion model strings, kept equal to "<provider prefix>:<model>" by applyLlmChoice. */
+    chatModel: string;
+    expansionModel: string;
+    embeddingModel: string;
+    embeddingDimensions: number;
+  };
+  ollama: {
+    url: string;
+    /** Model name pulled into the local Ollama. */
+    embeddingModel: string;
+    /** Where the Ollama download comes from when Ollama is missing (Windows zip or macOS tgz); a mirror URL works too. */
+    releaseUrl: string;
+    /** true: gbrain-dock serve starts `ollama serve` (paths.ollama) when nothing answers ollama.url, and restarts it when it dies. */
+    manage: boolean;
+    /** OLLAMA_MODELS for the Ollama gbrain-dock starts; null keeps Ollama's default (~/.ollama/models). */
+    modelsDir: string | null;
+  };
+  gbrain: {
+    /** Version pinned by this gbrain-dock build. */
+    pinnedRef: string;
+    /** Name of the legacy bearer token gbrain-dock issues for harness MCP entries. */
+    tokenName: string;
+    /** File holding the gbrain /admin bootstrap token (GBRAIN_ADMIN_BOOTSTRAP_TOKEN); null starts gbrain without one. */
+    adminTokenFile: string | null;
+    /** Follow new gbrain versions on GitHub while gbrain-dock serve runs (check, then install with backup and rollback). */
+    autoUpdate: boolean;
+    /** "stable" follows the stable tag; any other value is a pinned ref (tag or commit) installed once. */
+    channel: string;
+    /** Hours between automatic checks. */
+    checkIntervalHours: number;
+  };
+  paths: {
+    bun: string | null;
+    gbrainCli: string | null;
+    ollama: string | null;
+    /** Extra CA bundle for TLS interception (NODE_EXTRA_CA_CERTS); never stored in the repo. */
+    caFile: string | null;
+  };
+  /** Company network settings (see core/network.ts). */
+  network: {
+    /** HTTP(S) proxy URL for every outside request (gbrain-dock, gbrain, bun install, Ollama); null: direct. */
+    proxy: string | null;
+    /** Hosts that skip the proxy, comma separated (loopback always does). */
+    noProxy: string | null;
+    /** false turns certificate checks off for every request and child install (last resort for TLS interception). */
+    verifyTls: boolean;
+    /** npm registry for installing gbrain and its dependencies (a company mirror); null: bun's default. */
+    npmRegistry: string | null;
+  };
+  capture: {
+    /** Save raw conversation transcripts as sessions/<tool>/<date>/<id> pages. */
+    sessions: boolean;
+    /** Mask secret-looking strings before a transcript leaves the machine-local harness. */
+    maskSecrets: boolean;
+  };
+  recall: {
+    /** Inject brain search results into each main-session prompt. */
+    enabled: boolean;
+    minPromptChars: number;
+    timeoutMs: number;
+    limit: number;
+    snippetChars: number;
+  };
+  /** Language of text gbrain-dock writes into harness instruction blocks and extension messages. */
+  language: "ko" | "en";
+  /** Document folders imported into gbrain: only folders whose documents changed are imported again. */
+  docsFolders: DocsFolder[];
+  ingest: {
+    /** Source of a docs folder added without one. */
+    source: string;
+    workers: number;
+    /** Pass --allow-noncanonical-root (the source root registered in gbrain is not the folder itself). */
+    allowNoncanonicalRoot: boolean;
+    importTimeoutMinutes: number;
+    embedTimeoutMinutes: number;
+  };
+  summarize: {
+    /** Summarize captured sessions into worklog pages during maintenance. */
+    enabled: boolean;
+    /** Summaries go through the provider and model in ai (see core/llm.ts). */
+    timeoutSeconds: number;
+    /** Longer transcripts keep only their tail. */
+    maxTranscriptChars: number;
+    /** Raw session pages of summarized sessions older than this many days are deleted (soft); 0 keeps them. */
+    retentionDays: number;
+  };
+  schedule: {
+    /** Run maintenance (import, embed, summarize) on the days and times below while gbrain-dock serve runs. */
+    enabled: boolean;
+    /** mon tue wed thu fri sat sun */
+    days: string[];
+    /** Local times, HH:MM. */
+    times: string[];
+  };
+  update: {
+    auto: boolean;
+    /** Release feed URL (latest.json); null: the GitHub Releases of this project. */
+    source: string | null;
+    /** false: accept the feed host's certificate unverified (network.verifyTls=false does it for every request). */
+    verifyTls: boolean;
+  };
+}
+
+export const DEFAULT_CONFIG: AppConfig = {
+  version: 1,
+  port: 3131,
+  bind: "127.0.0.1",
+  uiPort: 3132,
+  ai: {
+    provider: null,
+    baseUrl: "",
+    model: "",
+    claudeBin: null,
+    chatModel: "",
+    expansionModel: "",
+    embeddingModel: "ollama:embeddinggemma",
+    embeddingDimensions: 768,
+  },
+  ollama: {
+    url: OLLAMA_DEFAULT_URL,
+    embeddingModel: "embeddinggemma",
+    releaseUrl: ollamaReleaseUrl(),
+    manage: false,
+    modelsDir: null,
+  },
+  gbrain: {
+    pinnedRef: "github:garrytan/gbrain#stable",
+    tokenName: PRODUCT_NAME,
+    adminTokenFile: null,
+    autoUpdate: true,
+    channel: "stable",
+    checkIntervalHours: 24,
+  },
+  paths: { bun: null, gbrainCli: null, ollama: null, caFile: null },
+  network: { proxy: null, noProxy: null, verifyTls: true, npmRegistry: null },
+  capture: { sessions: true, maskSecrets: false },
+  recall: { enabled: true, minPromptChars: 8, timeoutMs: 20000, limit: 5, snippetChars: 400 },
+  language: "en",
+  docsFolders: [],
+  ingest: {
+    source: "common",
+    workers: 4,
+    allowNoncanonicalRoot: true,
+    importTimeoutMinutes: 15,
+    embedTimeoutMinutes: 30,
+  },
+  summarize: {
+    enabled: true,
+    timeoutSeconds: 180,
+    maxTranscriptChars: 60000,
+    retentionDays: 14,
+  },
+  schedule: { enabled: false, days: ["mon", "tue", "wed", "thu", "fri"], times: ["12:00", "17:20"] },
+  update: { auto: false, source: null, verifyTls: true },
+};
+
+function merge<T>(base: T, over: unknown): T {
+  if (over === null || typeof over !== "object" || Array.isArray(over) || base === null || typeof base !== "object" || Array.isArray(base)) {
+    return (over === undefined ? base : (over as T));
+  }
+  const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
+  for (const [key, value] of Object.entries(over as Record<string, unknown>)) {
+    out[key] = key in out ? merge(out[key], value) : value;
+  }
+  return out as T;
+}
+
+export function configPath(stateDir: string): string {
+  return join(stateDir, "config.json");
+}
+
+/**
+ * Defaults overlaid with the saved file; an unreadable file yields defaults (doctor reports it).
+ * Older docs folder settings are converted once: the file is rewritten in the new form (the original kept as
+ * config.json.pre-docs-folders) so the conversion does not run again.
+ */
+export function loadConfig(stateDir: string): AppConfig {
+  const file = configPath(stateDir);
+  const base = structuredClone(DEFAULT_CONFIG);
+  if (!existsSync(file)) return base;
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    // An unreadable config falls back to defaults; doctor reports the broken file.
+    return base;
+  }
+  if (raw && typeof raw === "object" && !Array.isArray(raw) && migrateDocsConfig(raw)) saveMigrated(file, raw);
+  const config = merge(base, raw);
+  config.docsFolders = normalizeDocsFolders(config.docsFolders, config.ingest.source);
+  return config;
+}
+
+function saveMigrated(file: string, raw: Record<string, unknown>): void {
+  const backup = `${file}.pre-docs-folders`;
+  try {
+    if (!existsSync(backup)) copyFileSync(file, backup);
+    writeJsonAtomic(file, raw, { indent: detectIndent(readText(file)) });
+  } catch {
+    // A read-only or locked file keeps the old form; it is converted in memory again on the next load.
+  }
+}

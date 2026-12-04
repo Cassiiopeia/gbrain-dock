@@ -1,0 +1,86 @@
+// Managed by gbrain-dock (gbrain-dock). gbrain-dock updates this file while it is unchanged; after a hand edit it is left alone.
+// `gbrain-dock harness remove` deletes it (or restores the file it replaced).
+// before_agent_start (main session only): searches gbrain and attaches the results as a hidden context message.
+// session_stop (main session only): saves the session transcript as one gbrain page.
+// No failure ever blocks the session.
+
+import { existsSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+
+/** Rendered by gbrain-dock from ~/.gbrain-dock/config.json. */
+const SETTINGS = @@SETTINGS@@;
+
+@@CORE@@
+
+// ---- omp binding ----
+
+/** gbrain connection from the mcp.json of the agent folder this extension sits in (~/.omp/agent, ~/.ompb/agent, ...). */
+function loadConn(): Conn | null {
+	const agentDir = dirname(import.meta.dirname);
+	const tool = basename(dirname(agentDir)).replace(/^\./, "") || "omp"; // ~/.ompb/agent -> ompb
+	return readConnFile(join(agentDir, "mcp.json"), tool);
+}
+
+export default function gbrainMemory(pi: ExtensionAPI) {
+	pi.setLabel("GBrain memory");
+	let conn = loadConn();
+	let hasWarned = false;
+	const writePage = makePageWriter();
+
+	const warnOnce = (ctx: ExtensionContext, msg: string) => {
+		if (hasWarned) return;
+		hasWarned = true;
+		try {
+			ctx.ui.notify(`gbrain: ${msg}`, "warning");
+		} catch {
+			/* run mode without UI */
+		}
+	};
+
+	if (SETTINGS.recall.enabled) {
+		// Recall: results are attached as a context message the user does not see.
+		pi.on("before_agent_start", async (event, ctx) => {
+			try {
+				if (event.reason !== "prompt") return;
+				// Extensions are rebound to every subagent; searching only in the main session keeps
+				// parallel tasks from flooding the server queue.
+				if (ctx.agent?.kind === "sub") return;
+				conn ??= loadConn();
+				if (!conn) return;
+				const found = await recallFor(conn, event.prompt);
+				if (!found) return;
+				if ("warn" in found) {
+					warnOnce(ctx, found.warn);
+					return;
+				}
+				return { message: { customType: "gbrain-recall", content: found.text, display: false } };
+			} catch {
+				return;
+			}
+		});
+	}
+
+	if (SETTINGS.capture.sessions) {
+		// Capture: one page per session, rewritten when a cycle ends. Sending is not awaited so the answer is not held up.
+		pi.on("session_stop", (event, ctx) => {
+			try {
+				if (ctx.agent?.kind === "sub") return;
+				conn ??= loadConn();
+				if (!conn) return;
+				const sm = ctx.sessionManager;
+				const page = sessionPage(conn.tool, {
+					sessionId: event.session_id,
+					startedAt: sm.getHeader()?.timestamp ?? new Date().toISOString(),
+					cwd: sm.getCwd(),
+					name: sm.getSessionName() ?? "",
+					entries: sm.getBranch(),
+				});
+				if (!page) return;
+				writePage(conn, page.slug, page.content, msg => warnOnce(ctx, msg));
+			} catch {
+				/* a capture failure never blocks the session */
+			}
+		});
+	}
+}

@@ -1,0 +1,4 @@
+description=Production source files stay under 400 lines; split by responsibility
+paths=src/,assets/,installer/lib/,scripts/
+extensions=.ts,.js,.mjs
+pattern=^(?:[^\n]*\n){400}

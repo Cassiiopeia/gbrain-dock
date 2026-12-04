@@ -1,0 +1,156 @@
+// gbrain-dock config                         show config.json merged over the defaults (no secrets live there)
+// gbrain-dock config --set key.path=value    plan one change; with --apply write it
+
+import { isProvider, PROVIDERS } from "../core/llm.ts";
+import { DEFAULT_CONFIG, configPath, loadConfig, type AppConfig } from "../core/config.ts";
+import { docsPathProblem, migrateDocsConfig, normalizeDocsFolder } from "../core/docs-folders.ts";
+import { ok, DockError, type CommandResult } from "../core/contract.ts";
+import type { Ctx } from "../core/context.ts";
+import { detectIndent, getPointer, readJsonObject, readText, setPointer, writeJsonAtomic } from "../core/fsutil.ts";
+import type { ParsedArgs } from "../cli.ts";
+
+/** Keys whose change only reaches the gbrain server after a restart. */
+const RESTART_KEYS = ["port", "bind", "ai", "paths", "gbrain", "ollama"];
+
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+function typeName(v: unknown): string {
+  return v === null ? "null" : Array.isArray(v) ? "array" : typeof v;
+}
+
+/** Check one value against the default at the same path; returns the value to store. */
+export function validateConfigValue(path: string[], value: unknown): unknown {
+  const key = path.join(".");
+  if (path.length === 0 || key === "version") throw new DockError("bad_config_key", `${key || "(empty)"} cannot be set`);
+  const def = getPointer(DEFAULT_CONFIG, path);
+  const parent = getPointer(DEFAULT_CONFIG, path.slice(0, -1));
+  if (def === undefined && !(parent && typeof parent === "object" && !Array.isArray(parent) && path[path.length - 1] in (parent as object))) {
+    throw new DockError("unknown_config_key", `unknown config key: ${key}`, "gbrain-dock config  (lists every key)");
+  }
+  if (def === null) {
+    if (key === "ai.provider" && value !== null && value !== "" && !isProvider(value)) throw new DockError("bad_config_value", `ai.provider is one of ${Object.keys(PROVIDERS).join(", ")}`);
+    if ((key === "network.proxy" || key === "network.npmRegistry") && typeof value === "string" && value !== "" && !/^https?:\/\//i.test(value)) throw new DockError("bad_config_value", `${key} takes an http(s) URL`);
+    if (value === null || typeof value === "string") return value === "" ? null : value;
+    throw new DockError("bad_config_value", `${key} takes a string or null`);
+  }
+  if (key === "docsFolders") return validateDocsFolders(value);
+  if (Array.isArray(def)) {
+    if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) throw new DockError("bad_config_value", `${key} takes a list of strings`);
+    if (key === "schedule.times" && value.some((v) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(v))) throw new DockError("bad_config_value", "schedule.times takes HH:MM times, e.g. 12:00;17:20");
+    if (key === "schedule.days" && value.some((v) => !WEEKDAYS.includes(v))) throw new DockError("bad_config_value", `schedule.days takes ${WEEKDAYS.join(", ")}`);
+    return value;
+  }
+  if (typeof def === "object") {
+    if (typeName(value) !== "object") throw new DockError("bad_config_value", `${key} takes an object`);
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = validateConfigValue([...path, k], v);
+    return out;
+  }
+  if (typeof def === "number") {
+    if (typeof value !== "number" || !Number.isFinite(value)) throw new DockError("bad_config_value", `${key} takes a number`);
+    if ((key === "port" || key === "uiPort") && (!Number.isInteger(value) || value < 1 || value > 65535)) throw new DockError("bad_config_value", `${key} must be a TCP port`);
+    if (key === "gbrain.checkIntervalHours" && value < 1) throw new DockError("bad_config_value", "gbrain.checkIntervalHours is 1 or more");
+    return value;
+  }
+  if (typeof def === "boolean") {
+    if (typeof value !== "boolean") throw new DockError("bad_config_value", `${key} takes true or false`);
+    return value;
+  }
+  if (typeof value !== "string") throw new DockError("bad_config_value", `${key} takes a string`);
+  if (key === "language" && value !== "ko" && value !== "en") throw new DockError("bad_config_value", "language is ko or en");
+  if (key === "gbrain.channel" && !/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/.test(value)) throw new DockError("bad_config_value", "gbrain.channel is stable or a tag or commit of garrytan/gbrain");
+  return value;
+}
+
+/** docsFolders: a list of paths or { path, source?, extensions?, exclude? }; paths get the default source and extensions. */
+function validateDocsFolders(value: unknown): unknown {
+  if (!Array.isArray(value)) throw new DockError("bad_config_value", "docsFolders takes a list of folders");
+  return value.map((item) => {
+    const source = item && typeof item === "object" ? (item as { source?: unknown }).source : undefined;
+    if (source !== undefined && (typeof source !== "string" || !/^[A-Za-z0-9_-]+$/.test(source.trim()))) throw new DockError("bad_config_value", "docsFolders: source takes letters, digits, _ and -");
+    const entry = normalizeDocsFolder(item, DEFAULT_CONFIG.ingest.source);
+    const problem = entry ? docsPathProblem(entry.path) : "an entry needs a path";
+    if (problem || !entry) throw new DockError("bad_config_value", `docsFolders: ${problem}`);
+    return entry;
+  });
+}
+
+/** Parse `key.path=value`: JSON when it parses (numbers, booleans, null, lists), else the raw string. */
+export function parseAssignment(text: string): { path: string[]; value: unknown } {
+  const eq = text.indexOf("=");
+  if (eq <= 0) throw new DockError("bad_arguments", `expected key.path=value, got: ${text}`);
+  const path = text.slice(0, eq).trim().split(".").filter(Boolean);
+  const raw = text.slice(eq + 1);
+  let parsed: unknown = raw;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    // Not JSON: the value is the raw string.
+    parsed = raw;
+  }
+  const defaultValue = getPointer(DEFAULT_CONFIG, path);
+  // A string key keeps a value like "123" as text.
+  if (typeof defaultValue === "string" || defaultValue === null) parsed = raw === "null" && defaultValue === null ? null : typeof parsed === "string" ? parsed : raw;
+  if (Array.isArray(defaultValue) && typeof parsed === "string") parsed = parsed.split(";").map((item) => item.trim()).filter(Boolean);
+  return { path, value: parsed };
+}
+
+function readRaw(ctx: Ctx): Record<string, unknown> {
+  const file = configPath(ctx.stateDir);
+  const read = readJsonObject(file);
+  if (read.state === "invalid") throw new DockError("config_invalid", `${file} is invalid: ${read.error}`, `fix or delete ${file}`);
+  if (read.state !== "ok") return structuredClone(DEFAULT_CONFIG) as unknown as Record<string, unknown>;
+  // A write always leaves the new docs folder form behind, never the older keys next to it.
+  migrateDocsConfig(read.value);
+  return read.value;
+}
+
+function flatten(obj: unknown, prefix: string[] = [], out: [string[], unknown][] = []): [string[], unknown][] {
+  if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+    for (const [key, value] of Object.entries(obj)) flatten(value, [...prefix, key], out);
+  } else out.push([prefix, obj]);
+  return out;
+}
+
+/** Validate a partial config and write it over config.json (unknown keys already in the file are kept). */
+export function applyConfigPatch(ctx: Ctx, patch: unknown): { config: AppConfig; changed: string[] } {
+  if (typeName(patch) !== "object") throw new DockError("bad_config_value", "the body must be a JSON object");
+  const raw = readRaw(ctx);
+  const changed: string[] = [];
+  for (const [path, value] of flatten(patch)) {
+    const validated = validateConfigValue(path, value);
+    if (JSON.stringify(getPointer(raw, path)) !== JSON.stringify(validated)) changed.push(path.join("."));
+    setPointer(raw, path, validated);
+  }
+  if (changed.length) {
+    const file = configPath(ctx.stateDir);
+    writeJsonAtomic(file, raw, { indent: detectIndent(readText(file)) });
+  }
+  return { config: loadConfig(ctx.stateDir), changed };
+}
+
+export function isRestartRequired(changed: string[]): boolean {
+  return changed.some((key) => RESTART_KEYS.includes(key.split(".")[0]));
+}
+
+export async function configCommand(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
+  const file = configPath(ctx.stateDir);
+  const set = args.flags.set;
+  if (typeof set !== "string") {
+    if (set !== undefined) throw new DockError("bad_arguments", "--set needs key.path=value");
+    const read = readJsonObject(file);
+    return ok("config", "status", { path: file, exists: read.state !== "missing", valid: read.state !== "invalid", error: read.state === "invalid" ? read.error : undefined, config: loadConfig(ctx.stateDir) });
+  }
+  const { path, value } = parseAssignment(set);
+  const validated = validateConfigValue(path, value);
+  const current = getPointer(readRaw(ctx), path) ?? getPointer(DEFAULT_CONFIG, path);
+  const key = path.join(".");
+  if (JSON.stringify(current) === JSON.stringify(validated)) return ok("config", "up_to_date", { path: file, key, value: validated });
+  if (!ctx.apply) return ok("config", "plan", { path: file, key, from: current, to: validated }, { next: `gbrain-dock config --set ${set} --apply` });
+  const { config, changed } = applyConfigPatch(ctx, Object.fromEntries([[path[0], path.length === 1 ? validated : nest(path.slice(1), validated)]]));
+  return ok("config", "applied", { path: file, key, from: current, to: validated, config }, { apply: true, next: isRestartRequired(changed) ? "restart gbrain-dock serve (or POST /api/v1/server/restart) to apply" : null });
+}
+
+function nest(path: string[], value: unknown): unknown {
+  return path.reduceRight<unknown>((inner, key) => ({ [key]: inner }), value);
+}

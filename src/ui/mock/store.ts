@@ -1,0 +1,368 @@
+import { mockLlmMethods } from "./store-llm.ts";
+import { DEFAULT_CONFIG } from "../../core/config.ts";
+import { maskSecret, redactText } from "../../core/redact.ts";
+import { hasDockConnection } from "../../harness/choices.ts";
+import { describePlan } from "../../harness/executor.ts";
+import type { HarnessId } from "../../harness/types.ts";
+import type {
+  CaptureState,
+  DocsFolderEntry,
+  EngineAdapter,
+  HarnessApplyRequest,
+  HarnessItem,
+  HarnessPlanRequest,
+  LogEntry,
+  OnboardingState,
+  ServiceHealth,
+  SettingsPatch,
+  SettingsView,
+  SystemStatus,
+  UpdateChannel,
+  UpdateState,
+} from "../types.ts";
+import { nextMockVersion, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-fixtures.ts";
+import { mockGbrainUpdateMethods } from "./store-gbrain-update.ts";
+import { mockFlowMethods } from "./store-flow.ts";
+import { buildMockPlan } from "./store-plan.ts";
+
+/** Everything one mock adapter remembers between calls. */
+export interface MockState {
+  serverState: ServiceHealth;
+  pid: number | null;
+  startedAt: number;
+  onboardingCompleted: boolean;
+  storedApiKey: string | null;
+  storedUpdateToken: string | null;
+  logs: LogEntry[];
+  onboarding: OnboardingState;
+  harnesses: HarnessItem[];
+  folders: DocsFolderEntry[];
+  capture: CaptureState;
+  updateState: UpdateState;
+  settings: SettingsView;
+}
+
+function makeLog(state: MockState, level: LogEntry["level"], source: string, message: string): LogEntry {
+  return { ts: new Date().toISOString(), level, source, message: redactText(message, [state.storedApiKey, state.storedUpdateToken]) };
+}
+
+export function pushLog(state: MockState, level: LogEntry["level"], source: string, message: string): void {
+  state.logs.push(makeLog(state, level, source, message));
+  if (state.logs.length > 80) state.logs.shift();
+}
+
+function createMockState(): MockState {
+  const state: MockState = {
+    serverState: "running",
+    pid: 18420,
+    startedAt: Date.now() - 42 * 60 * 1000,
+    onboardingCompleted: true,
+    storedApiKey: SEED_API_KEY,
+    storedUpdateToken: null,
+    logs: [],
+    ...seedMockData(),
+  };
+  state.logs = SEED_LOGS.map(([level, source, message]) => makeLog(state, level, source, message));
+  return state;
+}
+
+function buildComponents(state: MockState): SystemStatus["components"] {
+  const { serverState, storedApiKey, settings } = state;
+  const isRunning = serverState === "running";
+  const isStopped = serverState === "stopped";
+  return [
+    {
+      id: "gbrain",
+      name: "gbrain 서버",
+      health: serverState,
+      detail: isRunning ? `127.0.0.1:${settings.port} 응답 정상` : "중지됨",
+      endpoint: `http://127.0.0.1:${settings.port}/mcp`,
+      latencyMs: isRunning ? 4 : undefined,
+    },
+    {
+      id: "ollama",
+      name: "Ollama",
+      health: isStopped ? "stopped" : "running",
+      detail: isStopped ? "대기 중" : "로컬 데몬 실행 중",
+      endpoint: DEFAULT_CONFIG.ollama.url,
+      latencyMs: isStopped ? undefined : 11,
+    },
+    { id: "embedding", name: "임베딩 모델", health: isStopped ? "stopped" : "running", detail: `${DEFAULT_CONFIG.ollama.embeddingModel} (1024d)` },
+    {
+      id: "workhorse",
+      name: "Workhorse AI",
+      health: storedApiKey ? "running" : "error",
+      detail: storedApiKey ? `${DEFAULT_CONFIG.ai.chatModel} 연결됨` : "API Key 미설정",
+      endpoint: DEFAULT_CONFIG.ai.baseUrl,
+      latencyMs: storedApiKey ? 42 : undefined,
+    },
+  ];
+}
+
+function buildStatus(state: MockState): SystemStatus {
+  const isRunning = state.serverState === "running";
+  return {
+    dockVersion: state.updateState.currentVersion,
+    gbrainRef: DEFAULT_CONFIG.gbrain.pinnedRef,
+    uptimeSec: isRunning ? Math.max(1, Math.floor((Date.now() - state.startedAt) / 1000)) : 0,
+    pid: isRunning ? state.pid : null,
+    serverState: state.serverState,
+    onboardingCompleted: state.onboardingCompleted,
+    components: buildComponents(state),
+    logs: [...state.logs],
+  };
+}
+
+function findHarness(state: MockState, harness: HarnessId, targetId: string): HarnessItem {
+  const harnessItem = state.harnesses.find((h) => h.target.harness === harness && h.target.id === targetId);
+  if (!harnessItem) throw new Error(`Harness target not found: ${harness}/${targetId}`);
+  return harnessItem;
+}
+
+function serverMethods(state: MockState): Pick<EngineAdapter, "getStatus" | "getFeatures" | "controlServer"> {
+  return {
+    async getStatus() {
+      return buildStatus(state);
+    },
+    async getFeatures() {
+      return { mode: "mock" as const, serverStartStop: true, ingest: true, summarySchedule: true, worklogs: true, updateChannel: true, dataDirEdit: true };
+    },
+    async controlServer(action) {
+      if (action === "stop") {
+        state.serverState = "stopped";
+        state.pid = null;
+        pushLog(state, "info", "gbrain-dock", "gbrain HTTP MCP server stopped by user");
+      } else {
+        state.serverState = "running";
+        state.pid = 18420 + Math.floor(Math.random() * 500);
+        state.startedAt = Date.now();
+        pushLog(state, "info", "gbrain-dock", `gbrain HTTP MCP server ${action === "start" ? "started" : "restarted"} on 127.0.0.1:${state.settings.port}`);
+      }
+      return buildStatus(state);
+    },
+  };
+}
+
+function onboardingMethods(state: MockState): Pick<EngineAdapter, "getOnboarding" | "saveApiKey" | "revealApiKey" | "runDoctor" | "runSetupInstall"> {
+  return {
+    async getOnboarding() {
+      return { ...state.onboarding };
+    },
+    async saveApiKey(apiKey) {
+      const trimmed = apiKey.trim();
+      if (trimmed.length < 8) throw new Error("유효한 사내 API Key를 입력해 주세요 (8자 이상).");
+      state.storedApiKey = trimmed;
+      state.settings.hasApiKey = true;
+      state.settings.apiKeyMasked = maskSecret(trimmed);
+      state.onboarding = {
+        ...state.onboarding,
+        hasApiKey: true,
+        apiKeyMasked: maskSecret(trimmed),
+        checks: state.onboarding.checks.map((c) => (c.id === "apikey" ? { ...c, ok: true, detail: "인증 확인됨" } : c)),
+      };
+      pushLog(state, "info", "setup", "API key saved to secrets/ (value redacted)");
+      return { ...state.onboarding };
+    },
+    async revealApiKey() {
+      if (!state.storedApiKey) throw new Error("저장된 API Key가 없습니다.");
+      return { apiKey: state.storedApiKey };
+    },
+    async runDoctor() {
+      const hasKey = !!state.storedApiKey;
+      state.onboarding = {
+        ...state.onboarding,
+        checks: state.onboarding.checks.map((c) => (c.id === "apikey" ? { ...c, ok: hasKey, detail: hasKey ? "인증 확인됨" : "API Key 필요" } : c)),
+      };
+      const { checks } = state.onboarding;
+      pushLog(state, "info", "doctor", `Environment check completed (${checks.filter((c) => c.ok).length}/${checks.length} passed)`);
+      return { ...state.onboarding };
+    },
+    async runSetupInstall() {
+      state.onboardingCompleted = true;
+      state.onboarding = {
+        ...state.onboarding,
+        completed: true,
+        installSteps: state.onboarding.installSteps.map((s) => ({ ...s, status: "done", detail: "완료" })),
+      };
+      pushLog(state, "info", "setup", "Onboarding installation completed");
+      return { ...state.onboarding };
+    },
+  };
+}
+
+/** Findings after a mock apply: none after remove, gbrain-dock-managed entries after install. */
+function appliedFindings(harnessItem: HarnessItem, operation: HarnessApplyRequest["operation"]): HarnessItem["findings"] {
+  const root = harnessItem.target.root;
+  if (operation === "remove") return [{ item: "mcp_entry", path: `${root}/mcp.json`, owner: "unknown", state: "absent" }];
+  return [
+    { item: "mcp_entry", path: `${root}/mcp.json`, owner: "gbrain-dock", state: "managed" },
+    ...(harnessItem.verification === "mcp_only" ? [] : [{ item: "recall_extension", path: `${root}/extensions/gbrain-memory.ts`, owner: "gbrain-dock" as const, state: "managed" as const }]),
+  ];
+}
+
+function harnessMethods(state: MockState): Pick<EngineAdapter, "listHarnesses" | "planHarness" | "applyHarness"> {
+  const planFor = (req: HarnessPlanRequest) => buildMockPlan(findHarness(state, req.harness, req.targetId), req, state.settings.port);
+  return {
+    async listHarnesses() {
+      return state.harnesses.map((h) => ({ ...h, findings: h.findings.map((f) => ({ ...f })) }));
+    },
+    async planHarness(req: HarnessPlanRequest) {
+      return describePlan(planFor(req));
+    },
+    async applyHarness(req: HarnessApplyRequest) {
+      if (!req.confirmed) throw new Error("적용 전 Plan 미리보기 확인이 필요합니다.");
+      const plan = planFor(req);
+      const harnessItem = findHarness(state, req.harness, req.targetId);
+      const appliedSteps = plan.steps.filter((s) => s.op !== "skip").length;
+      const isRemove = req.operation === "remove";
+      harnessItem.connection = isRemove ? "not_connected" : "gbrain-dock";
+      harnessItem.findings = appliedFindings(harnessItem, req.operation);
+      harnessItem.notes = [isRemove ? "gbrain 연결 해제됨" : "gbrain-dock 관리 연결 적용됨"];
+      // Like the engine: applying or removing one named profile records the user's on/off choice.
+      harnessItem.optedOut = isRemove;
+      harnessItem.isNew = false;
+      harnessItem.enabled = !isRemove && hasDockConnection(harnessItem.findings);
+      pushLog(state, "info", "harness", `Applied ${req.operation} on ${harnessItem.target.label} (${appliedSteps} steps)`);
+      return { item: { ...harnessItem, findings: [...harnessItem.findings] }, appliedSteps };
+    },
+  };
+}
+
+function folderMethods(state: MockState): Pick<EngineAdapter, "listFolders" | "addFolder" | "removeFolder" | "ingestFolder" | "openFolder"> {
+  const listFolders = async () => structuredClone(state.folders);
+  const isNamed = (folder: DocsFolderEntry, path: string) => folder.path === path || folder.folders.some((sub) => sub.path === path);
+  return {
+    listFolders,
+    async addFolder(path) {
+      const clean = path.trim();
+      if (!clean) throw new Error("폴더 경로를 입력해 주세요.");
+      if (state.folders.some((f) => f.path.toLowerCase() === clean.toLowerCase())) throw new Error("이미 등록된 폴더입니다.");
+      const now = new Date().toISOString();
+      const wildcard = clean.replace(/\\/g, "/").split("/").includes("*");
+      const folders = (wildcard ? ["main", "feature-a"].map((name) => clean.replace("*", name)) : [clean]).map((sub) => ({ path: sub, docCount: 12, lastIndexedAt: now, status: "idle" as const }));
+      state.folders.push({ path: clean, source: "common", extensions: [".md"], wildcard, isDefault: false, docCount: folders.length * 12, lastIndexedAt: now, status: "idle", folders });
+      pushLog(state, "info", "ingest", `Added docs folder: ${clean} (${folders.length * 12} docs indexed)`);
+      return listFolders();
+    },
+    async removeFolder(path) {
+      state.folders = state.folders.filter((f) => f.path !== path);
+      pushLog(state, "info", "ingest", `Removed docs folder: ${path}`);
+      return listFolders();
+    },
+    async ingestFolder(path) {
+      const now = new Date().toISOString();
+      state.folders = state.folders.map((f) => {
+        if (path && !isNamed(f, path)) return f;
+        const folders = f.folders.map((sub) => (!path || f.path === path || sub.path === path ? { ...sub, docCount: (sub.docCount ?? 0) + 3, lastIndexedAt: now, status: "idle" as const } : sub));
+        return { ...f, folders, docCount: folders.reduce((sum, sub) => sum + (sub.docCount ?? 0), 0), lastIndexedAt: now, status: "idle" };
+      });
+      pushLog(state, "info", "ingest", `Re-indexed ${path ?? "all folders"}`);
+      return listFolders();
+    },
+    async openFolder(path) {
+      if (!state.folders.some((f) => isNamed(f, path))) throw new Error("등록되지 않은 폴더입니다.");
+      pushLog(state, "info", "ingest", `Opened ${path} (mock: no window)`);
+      return { opened: path };
+    },
+  };
+}
+
+function captureMethods(state: MockState): Pick<EngineAdapter, "getCapture" | "updateCapture" | "getWorklog"> {
+  const getCapture = async () => ({ ...state.capture, worklogs: [...state.capture.worklogs] });
+  return {
+    getCapture,
+    async updateCapture(patch) {
+      state.capture = { ...state.capture, ...patch };
+      const { sessions, maskSecrets, schedule } = state.capture;
+      pushLog(state, "info", "capture", `Updated capture settings (sessions=${sessions}, maskSecrets=${maskSecrets}, schedule=${schedule})`);
+      return getCapture();
+    },
+    async getWorklog(date, id) {
+      const worklog = state.capture.worklogs.find((entry) => entry.date === date && entry.id === id);
+      if (!worklog) throw new Error(`worklog ${date}/${id} 없음`);
+      const markdown = [`# ${worklog.title}`, "", `- 세션: ${worklog.sessionCount}회 (${worklog.tools.join(", ")})`, "", worklog.summary, ""].join("\n");
+      return { date, id, markdown };
+    },
+  };
+}
+
+function updateMethods(state: MockState): Pick<EngineAdapter, "getUpdateState" | "checkUpdates" | "updateUpdateSettings" | "applyUpdate"> {
+  return {
+    async getUpdateState() {
+      return { ...state.updateState };
+    },
+    async checkUpdates() {
+      state.updateState = { ...state.updateState, lastCheckedAt: new Date().toISOString(), status: state.updateState.hasUpdate ? "idle" : "up_to_date" };
+      pushLog(state, "info", "update", `Checked updates on ${state.updateState.channel} channel (latest: ${state.updateState.latestVersion})`);
+      return { ...state.updateState };
+    },
+    async updateUpdateSettings(patch: { auto?: boolean; channel?: UpdateChannel }) {
+      const channel = patch.channel ?? state.updateState.channel;
+      const latestVersion = nextMockVersion(state.updateState.currentVersion, channel === "beta" ? "beta.1" : "");
+      state.updateState = { ...state.updateState, ...patch, latestVersion, hasUpdate: true };
+      pushLog(state, "info", "update", `Updated channel=${state.updateState.channel}, auto=${state.updateState.auto}`);
+      return { ...state.updateState };
+    },
+    async applyUpdate() {
+      state.updateState = { ...state.updateState, currentVersion: state.updateState.latestVersion, hasUpdate: false, status: "up_to_date", progressPct: 100 };
+      pushLog(state, "info", "update", `Updated gbrain-dock to ${state.updateState.currentVersion}`);
+      return { ...state.updateState };
+    },
+  };
+}
+
+function settingsMethods(state: MockState): Pick<EngineAdapter, "getSettings" | "saveSettings"> {
+  const { settings } = state;
+  const getSettings = async () => ({ ...settings });
+  return {
+    getSettings,
+    async saveSettings(patch: SettingsPatch) {
+      if (patch.port !== undefined) {
+        if (patch.port < 1024 || patch.port > 65535) throw new Error("포트는 1024~65535 범위여야 합니다.");
+        settings.port = patch.port;
+      }
+      if (patch.uiPort !== undefined) {
+        if (patch.uiPort < 1024 || patch.uiPort > 65535) throw new Error("UI 포트는 1024~65535 범위여야 합니다.");
+        settings.uiPort = patch.uiPort;
+      }
+      if (patch.dataDir !== undefined) settings.dataDir = patch.dataDir.trim();
+      if (patch.updateSource !== undefined) settings.updateSource = patch.updateSource ? patch.updateSource.trim() : null;
+      if (patch.updateToken !== undefined && patch.updateToken !== null && patch.updateToken.trim() !== "") {
+        state.storedUpdateToken = patch.updateToken.trim();
+        settings.hasUpdateToken = true;
+      }
+      if (patch.autoStart !== undefined) settings.autoStart = patch.autoStart;
+      if (patch.language !== undefined) settings.language = patch.language;
+      if (patch.network) settings.network = { ...settings.network, ...patch.network };
+      pushLog(state, "info", "settings", "Settings saved (secrets redacted)");
+      return getSettings();
+    },
+  };
+}
+
+/** Stateful in-memory mock adapter so UI flows work without touching real user files or gbrain. */
+export function createMockAdapter(opts: { now?: () => number } = {}): EngineAdapter {
+  const state = createMockState();
+  const flowHost = {
+    hasApiKey: () => !!state.storedApiKey,
+    failStep: () => (state.storedApiKey?.includes("fail") ? ("ollama-model" as const) : null),
+    isServerRunning: () => state.serverState === "running",
+    onFlowDone() {
+      state.onboardingCompleted = true;
+      if (state.serverState !== "running") Object.assign(state, { serverState: "running", pid: 18420, startedAt: Date.now() });
+      pushLog(state, "info", "setup", "Install flow finished");
+    },
+  };
+  return {
+    ...serverMethods(state),
+    ...onboardingMethods(state),
+    ...mockFlowMethods(flowHost, opts.now),
+    ...harnessMethods(state),
+    ...folderMethods(state),
+    ...captureMethods(state),
+    ...updateMethods(state),
+    ...mockGbrainUpdateMethods((level, source, message) => pushLog(state, level, source, message)),
+    ...settingsMethods(state),
+    ...mockLlmMethods(state),
+  };
+}

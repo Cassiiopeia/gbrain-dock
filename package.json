@@ -1,0 +1,24 @@
+{
+  "name": "gbrain-dock",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Unofficial desktop console for gbrain: installs and runs gbrain on one PC, connects AI coding tools, works with any LLM provider",
+  "license": "MIT",
+  "homepage": "https://github.com/Cassiiopeia/gbrain-dock",
+  "repository": { "type": "git", "url": "https://github.com/Cassiiopeia/gbrain-dock.git" },
+  "type": "module",
+  "bin": {
+    "gbrain-dock": "src/cli.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "build": "bun scripts/build.ts",
+    "build:runtime": "bun scripts/fetch-bun-runtime.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2",
+    "webview-bun": "2.4.0"
+  }
+}

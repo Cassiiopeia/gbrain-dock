@@ -1,0 +1,4 @@
+description=A String.raw template holds ASCII only: bun build turns non-ASCII into \uXXXX and String.raw keeps that text, so the compiled exe shows escapes (put the text in a normal string and pass it in)
+paths=src/,installer/lib/,scripts/
+extensions=.ts,.js,.mjs
+pattern=String\.raw`[^`]*[^\x00-\x7F]

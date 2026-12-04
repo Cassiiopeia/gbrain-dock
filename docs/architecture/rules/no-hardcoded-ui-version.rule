@@ -1,0 +1,4 @@
+description=UI files and mock data must not hardcode x.y.z version strings; use VERSION from src/version.ts
+paths=src/ui/,assets/ui/
+extensions=.ts,.js,.html
+pattern=(?:^|[^.\d])v?\d+\.\d+\.\d+(?![.\d])

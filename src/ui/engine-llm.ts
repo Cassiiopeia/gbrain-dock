@@ -1,0 +1,97 @@
+// LLM provider and company-network settings for the web UI: read, connection test with unsaved form values, save.
+// Saving writes config.json through the engine API, stores the key (if one was typed) and applies the choice to the
+// brain's chat and expansion models with `setup/apply`, which restarts the gbrain server when its environment changed.
+
+import { inspectBrain } from "../core/brain.ts";
+import { loadConfig } from "../core/config.ts";
+import type { Ctx } from "../core/context.ts";
+import { applyLlmChoice, effectiveBaseUrl, isProvider, PROVIDERS, testConnection, type ConnectionTest, type LlmChoice } from "../core/llm.ts";
+import { netFetch } from "../core/network.ts";
+import { getSecret, hasSecret } from "../core/secrets.ts";
+import { realSummarizerSpawn, runClaude, type SummarizerSpawn } from "../maintenance/summarizer.ts";
+import type { ApiKeyAccess } from "./engine-apikey.ts";
+import { EngineCallError, type EngineCalls } from "./engine-calls.ts";
+import type { EngineAdapter, LlmForm, LlmState, NetworkSettings } from "./types.ts";
+
+export interface LlmDeps {
+  /** fetch used by the connection test (tests pass a fake). */
+  fetch?: typeof fetch;
+  spawn?: SummarizerSpawn;
+}
+
+export function providerOptions(): LlmState["providers"] {
+  return Object.values(PROVIDERS).map((info) => ({ id: info.id, label: info.label, group: info.group, needsKey: info.needsKey, needsBaseUrl: info.needsBaseUrl, defaultBaseUrl: info.defaultBaseUrl, exampleModel: info.exampleModel }));
+}
+
+export function networkView(config: ReturnType<typeof loadConfig>): NetworkSettings {
+  return {
+    proxy: config.network.proxy,
+    noProxy: config.network.noProxy,
+    verifyTls: config.network.verifyTls,
+    caFile: config.paths.caFile,
+    npmRegistry: config.network.npmRegistry,
+    ollamaReleaseUrl: config.ollama.releaseUrl,
+  };
+}
+
+function choiceOf(form: LlmForm): LlmChoice {
+  if (!isProvider(form.provider)) throw new EngineCallError("bad_request", "LLM 제공자를 선택해 주세요.");
+  if (typeof form.model !== "string" || !form.model.trim()) throw new EngineCallError("bad_request", "모델 이름을 입력해 주세요.");
+  return { provider: form.provider, baseUrl: form.baseUrl ?? "", model: form.model, claudeBin: form.claudeBin ?? null };
+}
+
+export function llmMethods(ctx: Ctx, calls: EngineCalls, apiKey: ApiKeyAccess, deps: LlmDeps = {}): Pick<EngineAdapter, "getLlm" | "testLlm" | "saveLlm"> {
+  async function state(): Promise<LlmState> {
+    const config = loadConfig(ctx.stateDir);
+    const hasApiKey = hasSecret(ctx, "api-key");
+    return {
+      provider: isProvider(config.ai.provider) ? config.ai.provider : null,
+      baseUrl: config.ai.provider === "ollama" ? config.ollama.url : config.ai.baseUrl,
+      effectiveBaseUrl: effectiveBaseUrl(config),
+      model: config.ai.model,
+      claudeBin: config.ai.claudeBin,
+      hasApiKey,
+      apiKeyMasked: hasApiKey ? await apiKey.masked() : null,
+      providers: providerOptions(),
+      network: networkView(config),
+    };
+  }
+
+  return {
+    getLlm: state,
+
+    async testLlm(form): Promise<ConnectionTest> {
+      const config = structuredClone(loadConfig(ctx.stateDir));
+      try {
+        applyLlmChoice(config, choiceOf(form));
+      } catch (e) {
+        // A bad base URL or empty model is a form error, shown like a failed test.
+        if (e instanceof EngineCallError) throw e;
+        throw new EngineCallError("bad_request", (e as Error).message);
+      }
+      // A key typed in the form is tested before it is saved; otherwise the stored key is used.
+      const typed = typeof form.apiKey === "string" ? form.apiKey.trim() : "";
+      const key = typed || (await getSecret(ctx, "api-key").catch(() => null));
+      const spawn = deps.spawn ?? realSummarizerSpawn;
+      return testConnection(config, key, { fetch: netFetch(config, deps.fetch ?? fetch), runClaude: (prompt, opts) => runClaude({ ...ctx, config }, spawn, prompt, opts) });
+    },
+
+    async saveLlm(form) {
+      const choice = choiceOf(form);
+      const next = applyLlmChoice(structuredClone(loadConfig(ctx.stateDir)), choice);
+      const typed = typeof form.apiKey === "string" ? form.apiKey.trim() : "";
+      if (PROVIDERS[choice.provider].needsKey && !typed && !hasSecret(ctx, "api-key")) throw new EngineCallError("bad_request", "이 제공자는 API Key가 필요합니다.");
+      await calls.putConfig({
+        ai: { provider: next.ai.provider, baseUrl: next.ai.baseUrl, model: next.ai.model, claudeBin: next.ai.claudeBin, chatModel: next.ai.chatModel, expansionModel: next.ai.expansionModel },
+        ollama: { url: next.ollama.url },
+      });
+      if (typed) await calls.call("PUT", "/secrets/api-key", { value: typed });
+      // Before the brain exists the onboarding flow creates it with these settings; afterwards setup/apply brings the
+      // brain's chat_model, expansion_model and base URL in line and restarts gbrain when needed.
+      if (!inspectBrain(ctx).initialized) return state();
+      const applied = await calls.callRaw("POST", "/setup/apply", {});
+      if (!applied.ok && applied.code !== "up_to_date") throw new EngineCallError(applied.code, applied.error?.message ?? applied.code);
+      return state();
+    },
+  };
+}

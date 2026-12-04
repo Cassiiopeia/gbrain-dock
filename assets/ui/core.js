@@ -1,0 +1,216 @@
+// Shared helpers for the web UI views: API calls, toasts, the modal, the theme and formatting.
+
+const dockToken = document.querySelector('meta[name="gbrain-dock-token"]')?.getAttribute("content") ?? "";
+
+const TOKEN_HEADER = document.querySelector('meta[name="gbrain-dock-token-header"]')?.getAttribute("content") || "X-GBRAIN-DOCK-Token";
+
+export const UNAVAILABLE_TEXT = "이 버전에서는 사용할 수 없습니다.";
+
+export let features = { mode: "mock", serverStartStop: true, ingest: true, summarySchedule: true, worklogs: true, updateChannel: true, dataDirEdit: true };
+
+export function esc(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function fmtTime(iso) {
+  if (!iso) return "-";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("ko-KR", { hour12: false });
+}
+
+export function fmtUptime(totalSeconds) {
+  if (!totalSeconds || totalSeconds <= 0) return "-";
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return hours > 0 ? `${hours}시간 ${minutes}분` : minutes > 0 ? `${minutes}분 ${seconds}초` : `${seconds}초`;
+}
+
+export function showToast(message, kind = "ok") {
+  const root = document.getElementById("toast-root");
+  const toast = document.createElement("div");
+  toast.className = `toast ${kind}`;
+  toast.textContent = message;
+  root.appendChild(toast);
+  setTimeout(() => toast.remove(), 3500);
+}
+
+/** Copies text to the clipboard, with a fallback for pages the Clipboard API refuses. */
+export async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Clipboard API failed (e.g. non-secure context or denied); fall back to execCommand.
+    }
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  const copied = document.execCommand("copy");
+  area.remove();
+  if (!copied) throw new Error("클립보드에 복사하지 못했습니다.");
+}
+
+/** Product name the server wrote into the page (one place to rename it: src/core/product.ts). */
+function productName() {
+  return document.querySelector(".brand-title")?.textContent?.trim() || "gbrain";
+}
+
+export async function apiFetch(path, options = {}) {
+  const method = (options.method ?? "GET").toUpperCase();
+  const headers = { ...(options.headers ?? {}), [TOKEN_HEADER]: dockToken };
+  if (method !== "GET" && method !== "HEAD") {
+    headers["Content-Type"] = "application/json";
+  }
+  const response = await fetch(path, { ...options, method, headers });
+  const payload = await response.json();
+  if (!response.ok || !payload.ok) {
+    const error = new Error(payload.code === "not_available" ? `${UNAVAILABLE_TEXT} (${payload.error})` : payload.error || `요청 실패 (${response.status})`);
+    error.code = payload.code;
+    throw error;
+  }
+  return payload.data;
+}
+
+/** Sends a mutating request, then toasts and re-renders; any failure is shown as an error toast. */
+export async function runAction(path, { method = "POST", body = "{}", successMessage, onSuccess } = {}) {
+  try {
+    const data = await apiFetch(path, { method, body });
+    onSuccess?.(data);
+    showToast(typeof successMessage === "function" ? successMessage(data) : successMessage);
+    await renderCurrentView();
+  } catch (error) {
+    // Event handlers have no caller to report to: the toast is the user-visible failure.
+    showToast(error.message, "err");
+  }
+}
+
+export async function loadFeatures() {
+  try {
+    features = await apiFetch("/api/features");
+  } catch {
+    // keep defaults; each call still reports not_available on its own
+  }
+}
+
+const HEALTH_META = {
+  running: { label: "실행 중", cls: "pill-ok" },
+  stopped: { label: "중지됨", cls: "pill-muted" },
+  degraded: { label: "저하됨", cls: "pill-warn" },
+  error: { label: "오류", cls: "pill-err" },
+};
+
+export function formatVersionText(version) {
+  if (!version || version.includes("__GBRAIN_DOCK_VERSION__")) return "버전 확인 중";
+  return version.startsWith("v") ? version : `v${version}`;
+}
+
+export function updateTopStatus(status) {
+  if (!status) return;
+  const dot = document.getElementById("brand-dot");
+  if (dot) dot.className = `brand-mark ${status.serverState}`;
+  const verText = formatVersionText(status.dockVersion);
+  const verEl = document.getElementById("sidebar-version");
+  if (verEl) verEl.textContent = verText;
+  document.title = status.dockVersion ? `${productName()} 관리 (${verText})` : `${productName()} 관리`;
+  const pill = document.getElementById("server-pill");
+  if (pill) {
+    const meta = HEALTH_META[status.serverState] ?? HEALTH_META.stopped;
+    pill.className = `pill ${meta.cls}`;
+    pill.textContent = meta.label;
+  }
+}
+
+export function initVersionBadge() {
+  const metaVer = document.querySelector('meta[name="gbrain-dock-version"]')?.getAttribute("content") ?? "";
+  const verText = formatVersionText(metaVer);
+  const verEl = document.getElementById("sidebar-version");
+  if (verEl) verEl.textContent = verText;
+  if (!metaVer.includes("__GBRAIN_DOCK_VERSION__") && metaVer) {
+    document.title = `${productName()} 관리 (${verText})`;
+  }
+}
+
+export async function withBusy(button, fn) {
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  try {
+    return await fn();
+  } finally {
+    button.disabled = false;
+  }
+}
+
+export function unavailableNote(text) {
+  return `<div class="muted" style="margin-top:6px;">${esc(text)} — ${UNAVAILABLE_TEXT}</div>`;
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  localStorage.setItem("gbrain-dock-theme", theme);
+  const button = document.getElementById("theme-toggle");
+  button.textContent = theme === "dark" ? "라이트 모드" : "다크 모드";
+}
+
+export function initTheme() {
+  const saved = localStorage.getItem("gbrain-dock-theme");
+  const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+  applyTheme(saved || (prefersDark ? "dark" : "light"));
+  document.getElementById("theme-toggle").addEventListener("click", () => {
+    const currentTheme = document.documentElement.getAttribute("data-theme");
+    applyTheme(currentTheme === "dark" ? "light" : "dark");
+  });
+}
+
+let lastFocusedBeforeModal = null;
+
+export function openModal({ title, bodyHtml, footerButtons = [] }) {
+  lastFocusedBeforeModal = document.activeElement;
+  const backdrop = document.getElementById("modal-backdrop");
+  document.getElementById("modal-title").textContent = title;
+  document.getElementById("modal-body").innerHTML = bodyHtml;
+  const footer = document.getElementById("modal-footer");
+  footer.innerHTML = "";
+  for (const spec of footerButtons) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `btn ${spec.cls ?? ""}`;
+    button.textContent = spec.label;
+    button.addEventListener("click", spec.onClick);
+    footer.appendChild(button);
+  }
+  backdrop.classList.remove("hidden");
+  document.getElementById("modal-close")?.focus();
+}
+
+let viewRenderer = async () => {};
+
+/** The router registers itself here so views and actions can re-render without importing it. */
+export function setViewRenderer(render) {
+  viewRenderer = render;
+}
+
+export function renderCurrentView() {
+  return viewRenderer();
+}
+
+export function closeModal() {
+  const backdrop = document.getElementById("modal-backdrop");
+  if (backdrop.classList.contains("hidden")) return;
+  backdrop.classList.add("hidden");
+  if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
+    lastFocusedBeforeModal.focus();
+  }
+  lastFocusedBeforeModal = null;
+}

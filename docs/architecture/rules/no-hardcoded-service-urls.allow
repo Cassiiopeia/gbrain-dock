@@ -1,0 +1,3 @@
+# Frozen list: files that had such URLs when the rule was created. Lines can only be removed.
+src/core/runtime-install.ts
+src/onboarding/steps/ollama.ts

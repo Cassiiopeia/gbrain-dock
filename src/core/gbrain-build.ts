@@ -1,0 +1,121 @@
+// Identity of the installed gbrain: where bun keeps it, which version and commit it is, and how two builds compare.
+
+import { existsSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { DockError } from "./contract.ts";
+import type { Ctx } from "./context.ts";
+import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
+import { findGbrainCli } from "./gbrain.ts";
+
+export interface GbrainBuild {
+  version: string | null;
+  /** Full or short commit sha; null when unknown. */
+  commit: string | null;
+}
+
+export interface VersionRecord {
+  ref: string;
+  commit: string | null;
+  version: string | null;
+  installedAt: string;
+}
+
+/** Where bun keeps the global gbrain: <bunInstall>/install/global/node_modules/gbrain. */
+export interface GbrainPackageLocation {
+  bunInstall: string;
+  globalDir: string;
+  packageDir: string;
+}
+
+export function gbrainVersionRecordPath(ctx: Pick<Ctx, "stateDir">): string {
+  return join(ctx.stateDir, "gbrain-version.json");
+}
+
+/** gbrain versions have four numeric parts (0.60.794.0); compares any count of dot-separated numbers. */
+export function compareGbrainVersions(a: string, b: string): number {
+  const parse = (v: string) => {
+    const parts = v.trim().replace(/^v/, "").split(/[.+-]/);
+    return parts.map((p) => (/^\d+$/.test(p) ? Number(p) : NaN));
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  if (pa.some(Number.isNaN) || pb.some(Number.isNaN)) throw new DockError("bad_version", `not a gbrain version: ${pa.some(Number.isNaN) ? a : b}`);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+export function isSameCommit(a: string | null, b: string | null): boolean {
+  if (!a || !b) return false;
+  const x = a.toLowerCase();
+  const y = b.toLowerCase();
+  return x.startsWith(y) || y.startsWith(x);
+}
+
+export function isSameBuild(a: GbrainBuild | null, b: GbrainBuild | null): boolean {
+  if (!a || !b) return false;
+  if (a.commit && b.commit) return isSameCommit(a.commit, b.commit);
+  return !!a.version && a.version === b.version;
+}
+
+/** The bun global folder holding gbrain; null when gbrain is not a bun global install (e.g. a source checkout). */
+export function locateGbrainPackage(ctx: Ctx): GbrainPackageLocation | null {
+  const cli = findGbrainCli(ctx);
+  if (!cli) return null;
+  const packageDir = dirname(dirname(cli));
+  const nodeModules = dirname(packageDir);
+  const globalDir = dirname(nodeModules);
+  const installDir = dirname(globalDir);
+  if (basename(packageDir) !== "gbrain" || basename(nodeModules) !== "node_modules" || basename(globalDir) !== "global" || basename(installDir) !== "install") return null;
+  return { bunInstall: dirname(installDir), globalDir, packageDir };
+}
+
+/** The location a fresh install goes to when gbrain is missing: BUN_INSTALL or ~/.bun. */
+export function defaultPackageLocation(ctx: Ctx): GbrainPackageLocation {
+  const bunInstall = ctx.env.BUN_INSTALL || join(ctx.home, ".bun");
+  const globalDir = join(bunInstall, "install", "global");
+  return { bunInstall, globalDir, packageDir: join(globalDir, "node_modules", "gbrain") };
+}
+
+export function readVersionFile(packageDir: string): string | null {
+  const pkg = readJsonObject(join(packageDir, "package.json"));
+  if (pkg.state === "ok" && typeof pkg.value.version === "string") return pkg.value.version;
+  try {
+    return readFileSync(join(packageDir, "VERSION"), "utf8").trim() || null;
+  } catch {
+    // Neither package.json nor VERSION names a version: unknown.
+    return null;
+  }
+}
+
+/** The commit bun resolved for gbrain, from bun.lock ("gbrain@github:owner/repo#<sha>"). */
+export function lockedCommit(globalDir: string): string | null {
+  try {
+    const lock = readFileSync(join(globalDir, "bun.lock"), "utf8");
+    return /"gbrain@github:[^#"]+#([0-9a-f]{7,40})"/i.exec(lock)?.[1] ?? null;
+  } catch {
+    // No lock file (or unreadable): the commit is unknown.
+    return null;
+  }
+}
+
+export function readVersionRecord(ctx: Pick<Ctx, "stateDir">): VersionRecord | null {
+  const read = readJsonObject(gbrainVersionRecordPath(ctx));
+  return read.state === "ok" ? (read.value as unknown as VersionRecord) : null;
+}
+
+/** Installed gbrain: version from its package.json, commit from gbrain-dock's record (when it matches) or bun.lock. */
+export function readInstalledGbrain(ctx: Ctx, location: GbrainPackageLocation | null = locateGbrainPackage(ctx)): (GbrainBuild & { ref: string | null }) | null {
+  if (!location || !existsSync(location.packageDir)) return null;
+  const version = readVersionFile(location.packageDir);
+  const record = readVersionRecord(ctx);
+  const locked = lockedCommit(location.globalDir);
+  const isRecordCurrent = !!record && record.version === version && (!locked || !record.commit || isSameCommit(record.commit, locked));
+  return { version, commit: isRecordCurrent && record!.commit ? record!.commit : locked, ref: isRecordCurrent ? record!.ref : null };
+}
+
+export function writeVersionRecord(ctx: Ctx, record: VersionRecord): void {
+  writeJsonAtomic(gbrainVersionRecordPath(ctx), record);
+}

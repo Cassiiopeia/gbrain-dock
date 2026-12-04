@@ -33,7 +33,9 @@ function rangeServer(body: Uint8Array, ranges: (string | null)[] = []) {
 function fakeExtract(files: string[], calls: string[][] = []): SpawnRun {
   return async (cmd) => {
     calls.push(cmd);
-    const target = cmd[cmd.indexOf("-C") + 1]!;
+    // tar -C <dir> (Windows, .tgz), unzip -d <dir>, ditto -x -k <zip> <dir>
+    const flag = cmd.includes("-C") ? cmd.indexOf("-C") : cmd.indexOf("-d");
+    const target = flag >= 0 ? cmd[flag + 1]! : cmd[cmd.length - 1]!;
     for (const file of files) {
       mkdirSync(join(target, file, ".."), { recursive: true });
       writeFileSync(join(target, file), "exe");

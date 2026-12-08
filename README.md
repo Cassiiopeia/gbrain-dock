@@ -176,6 +176,6 @@ Then delete `%LOCALAPPDATA%\gbrain-dock\` (Windows) or `/Applications/GBrain-Doc
 ---
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v0.1.0 (2026-12-04)
+## Latest version : v0.2.0 (2026-12-08)
 
 [View the full version history](CHANGELOG.md)

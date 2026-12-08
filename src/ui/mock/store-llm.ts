@@ -8,7 +8,8 @@ import { pushLog } from "./store.ts";
 
 /** Mock LLM choice: a model name containing "fail" fails the connection test. */
 export function mockLlmMethods(state: MockState): Pick<EngineAdapter, "getLlm" | "testLlm" | "saveLlm"> {
-  let choice: { provider: LlmForm["provider"] | null; baseUrl: string; model: string; claudeBin: string | null } = { provider: null, baseUrl: "", model: "", claudeBin: null };
+  // Starts configured, matching the stored API key and the finished setup the other mock fixtures show.
+  let choice: { provider: LlmForm["provider"] | null; baseUrl: string; model: string; claudeBin: string | null } = { provider: "anthropic", baseUrl: "", model: "claude-haiku-5-5", claudeBin: null };
   const view = async (): Promise<LlmState> => {
     const info = choice.provider ? providerOptions().find((p) => p.id === choice.provider) : null;
     return {

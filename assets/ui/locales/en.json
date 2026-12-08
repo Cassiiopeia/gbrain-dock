@@ -335,5 +335,6 @@
   "language.hint": "GBrain-Dock interface language",
   "settings.ollamaUrl": "Ollama address (embeddings)",
   "settings.ollamaRemote": "Ollama runs on another computer",
-  "settings.ollamaRemoteHint": "A shared Ollama: nothing is downloaded or started here, and the embedding model must already be on that server."
+  "settings.ollamaRemoteHint": "A shared Ollama: nothing is downloaded or started here, and the embedding model must already be on that server.",
+  "llm.apiKey": "API key"
 }

@@ -16,6 +16,22 @@ English | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 
 > **Status: early.** The management page, tray and CLI speak English, Simplified Chinese and Korean (Settings → Language, or `gbrain-dock config --set language=zh-CN --apply`). On macOS there is no menu bar item yet: the page opens in your browser.
 
+![Dashboard: health check, gbrain server, Ollama, embedding model and LLM](docs/images/dashboard.png)
+
+<details>
+<summary>More screenshots</summary>
+
+<p><img src="docs/images/first-run.gif" alt="First run: the automatic install, step by step" width="70%"></p>
+
+<p>
+<img src="docs/images/onboarding.png" alt="Setup: LLM choice and the automatic install" width="49%">
+<img src="docs/images/harnesses.png" alt="AI tools: every profile found, with a preview before any change" width="49%">
+<img src="docs/images/folders.png" alt="Documents: folders indexed on a schedule" width="49%">
+<img src="docs/images/settings.png" alt="Settings: ports, language and company network" width="49%">
+</p>
+
+</details>
+
 ## What it does
 
 On first start GBrain-Dock asks which LLM to use, then runs these steps on its own (5–10 minutes, mostly downloads). Steps that are already done are skipped.

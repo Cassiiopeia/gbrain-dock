@@ -24,7 +24,7 @@ import { nextMockVersion, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-
 import { mockGbrainUpdateMethods } from "./store-gbrain-update.ts";
 import { mockFlowMethods } from "./store-flow.ts";
 import { buildMockPlan } from "./store-plan.ts";
-import { m } from "../../core/i18n.ts";
+import { m, setLanguage } from "../../core/i18n.ts";
 
 /** Everything one mock adapter remembers between calls. */
 export interface MockState {
@@ -88,10 +88,10 @@ function buildComponents(state: MockState): SystemStatus["components"] {
       endpoint: DEFAULT_CONFIG.ollama.url,
       latencyMs: isStopped ? undefined : 11,
     },
-    { id: "embedding", name: m("store.06"), health: isStopped ? "stopped" : "running", detail: `${DEFAULT_CONFIG.ollama.embeddingModel} (1024d)` },
+    { id: "embedding", name: m("store.06"), health: isStopped ? "stopped" : "running", detail: `${DEFAULT_CONFIG.ollama.embeddingModel} (${DEFAULT_CONFIG.ai.embeddingDimensions}d)` },
     {
       id: "workhorse",
-      name: "Workhorse AI",
+      name: m("engine-mappers.llm"),
       health: storedApiKey ? "running" : "error",
       detail: storedApiKey ? `${DEFAULT_CONFIG.ai.chatModel} ${m("store.07")}` : m("store.08"),
       endpoint: DEFAULT_CONFIG.ai.baseUrl,
@@ -333,7 +333,10 @@ function settingsMethods(state: MockState): Pick<EngineAdapter, "getSettings" | 
         settings.hasUpdateToken = true;
       }
       if (patch.autoStart !== undefined) settings.autoStart = patch.autoStart;
-      if (patch.language !== undefined) settings.language = patch.language;
+      if (patch.language !== undefined) {
+        settings.language = patch.language;
+        setLanguage(patch.language);
+      }
       if (patch.network) settings.network = { ...settings.network, ...patch.network };
       pushLog(state, "info", "settings", "Settings saved (secrets redacted)");
       return getSettings();

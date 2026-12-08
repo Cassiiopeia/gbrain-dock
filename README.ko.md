@@ -15,6 +15,22 @@
 
 > **상태: 초기 버전.** 관리 화면, 트레이, CLI는 영어·중국어 간체·한국어를 지원합니다(설정 → 언어, 또는 `gbrain-dock config --set language=ko --apply`). macOS에는 아직 메뉴 막대 아이콘이 없어 관리 화면이 브라우저로 열립니다.
 
+![상태 대시보드: 상시 점검, gbrain 서버, Ollama, 임베딩 모델, LLM](docs/images/dashboard-ko.png)
+
+<details>
+<summary>화면 더 보기 (영어 화면)</summary>
+
+<p><img src="docs/images/first-run.gif" alt="첫 실행: 자동 설치 진행 과정" width="70%"></p>
+
+<p>
+<img src="docs/images/onboarding.png" alt="초기 설정" width="49%">
+<img src="docs/images/harnesses.png" alt="AI 도구 연결" width="49%">
+<img src="docs/images/folders.png" alt="문서 폴더" width="49%">
+<img src="docs/images/settings.png" alt="설정" width="49%">
+</p>
+
+</details>
+
 ## 하는 일
 
 처음 실행하면 사용할 LLM을 묻고, 아래 단계를 스스로 진행합니다(5~10분, 대부분 다운로드 시간). 이미 된 단계는 건너뜁니다.

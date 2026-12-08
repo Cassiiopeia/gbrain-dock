@@ -335,5 +335,6 @@
   "language.hint": "GBrain-Dock 界面语言",
   "settings.ollamaUrl": "Ollama 地址（嵌入）",
   "settings.ollamaRemote": "使用其他电脑上的 Ollama",
-  "settings.ollamaRemoteHint": "共享的 Ollama：本机不会下载或启动任何程序，嵌入模型需已在该服务器上。"
+  "settings.ollamaRemoteHint": "共享的 Ollama：本机不会下载或启动任何程序，嵌入模型需已在该服务器上。",
+  "llm.apiKey": "API 密钥"
 }

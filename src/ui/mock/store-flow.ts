@@ -5,7 +5,7 @@
 
 import { flowPct } from "../../onboarding/flow.ts";
 import type { EngineAdapter, FlowStepId, FlowStepView, FlowView, HealthItem, HealthView } from "../types.ts";
-import { m } from "../../core/i18n.ts";
+import { m, language } from "../../core/i18n.ts";
 
 interface MockStepSpec {
   id: FlowStepId;
@@ -22,7 +22,8 @@ interface MockStepSpec {
   optional?: boolean;
 }
 
-const MOCK_STEPS: MockStepSpec[] = [
+/** Built on each use, so the labels follow the current language. */
+const mockSteps = (): MockStepSpec[] => [
   { id: "check", label: m("store-flow.01"), manual: "gbrain-dock doctor", ms: 1200, detail: m("store-flow.02") },
   { id: "ports", label: m("store-flow.03"), manual: "gbrain-dock config --set port=<free port> --apply  (web UI: uiPort)", ms: 600, detail: m("store-flow.04") },
   { id: "bun", label: m("store-flow.05"), manual: "install bun (https://bun.sh), or set gbrain-dock config --set paths.bun=<bun.exe> --apply", ms: 600, detail: m("store-flow.06"), skipped: true },
@@ -40,9 +41,9 @@ const MOCK_STEPS: MockStepSpec[] = [
   {
     id: "ollama-model",
     label: m("store-flow.12"),
-    manual: "ollama pull bge-m3 once Ollama runs; if registry access is blocked, copy the manifest and blobs into %USERPROFILE%\\.ollama\\models",
+    manual: "ollama pull embeddinggemma once Ollama runs; if registry access is blocked, copy the manifest and blobs into %USERPROFILE%\\.ollama\\models",
     ms: 5000,
-    phase: "pulling bge-m3",
+    phase: "pulling embeddinggemma",
     detail: m("store-flow.13"),
     optional: true,
   },
@@ -51,7 +52,7 @@ const MOCK_STEPS: MockStepSpec[] = [
   { id: "autostart", label: m("store-flow.19"), manual: m("store-flow.20"), ms: 600, detail: m("store-flow.21"), skipped: true },
 ];
 
-const MOCK_FAIL_DETAIL = m("store-flow.22");
+const mockFailDetail = () => m("store-flow.22");
 
 /** What the mock flow needs from the rest of the mock store. */
 export interface MockFlowHost {
@@ -82,11 +83,11 @@ function codedError(code: string, message: string): Error {
 
 /** Steps of a run at `elapsed` ms after it started, and how it stands (running, failed or done). */
 function stepsAt(run: MockRun, elapsed: number): { steps: FlowStepView[]; status: "running" | "failed" | "done" | "partial"; current: FlowStepId | null; endsAt: number } {
-  const steps = MOCK_STEPS.map((spec, index) => (index < run.fromIndex ? structuredClone(run.kept[index]) : freshStep(spec)));
+  const steps = mockSteps().map((spec, index) => (index < run.fromIndex ? structuredClone(run.kept[index]) : freshStep(spec)));
   let left = elapsed;
   let endsAt = 0;
-  for (let index = run.fromIndex; index < MOCK_STEPS.length; index++) {
-    const spec = MOCK_STEPS[index];
+  for (let index = run.fromIndex; index < mockSteps().length; index++) {
+    const spec = mockSteps()[index];
     const step = steps[index];
     if (left < spec.ms) {
       step.status = "running";
@@ -96,7 +97,7 @@ function stepsAt(run: MockRun, elapsed: number): { steps: FlowStepView[]; status
     left -= spec.ms;
     endsAt += spec.ms;
     if (index === run.failIndex) {
-      Object.assign(step, { status: "failed", detail: MOCK_FAIL_DETAIL });
+      Object.assign(step, { status: "failed", detail: mockFailDetail() });
       if (!spec.optional) return { steps, status: "failed", current: null, endsAt };
       continue;
     }
@@ -119,19 +120,19 @@ export class MockFlow {
   view(): FlowView {
     if (this.run) return this.runView(this.run);
     if (this.last) return structuredClone(this.last);
-    const steps = MOCK_STEPS.map(freshStep);
+    const steps = mockSteps().map(freshStep);
     return { status: this.host.hasApiKey() ? "idle" : "needs_api_key", steps, currentStep: null, failedStep: null, pct: 0, trigger: null, startedAt: null, finishedAt: null };
   }
 
   start(from?: FlowStepId, trigger: FlowView["trigger"] = "onboarding"): FlowView {
     if (this.isRunning) throw codedError("already_running", m("store-flow.23"));
     if (!this.host.hasApiKey()) return this.view();
-    const fromIndex = from ? MOCK_STEPS.findIndex((spec) => spec.id === from) : 0;
+    const fromIndex = from ? mockSteps().findIndex((spec) => spec.id === from) : 0;
     if (fromIndex < 0) throw codedError("bad_request", `${m("store-flow.24")}${from}`);
     const failStep = this.host.failStep();
-    const failIndex = failStep ? MOCK_STEPS.findIndex((spec) => spec.id === failStep) : -1;
-    const previous = this.last?.steps ?? MOCK_STEPS.map(freshStep);
-    const kept = previous.map((step, index) => (step.status === "failed" && !step.optional ? freshStep(MOCK_STEPS[index]) : step));
+    const failIndex = failStep ? mockSteps().findIndex((spec) => spec.id === failStep) : -1;
+    const previous = this.last?.steps ?? mockSteps().map(freshStep);
+    const kept = previous.map((step, index) => (step.status === "failed" && !step.optional ? freshStep(mockSteps()[index]) : step));
     this.run = { fromIndex, startedAt: this.now(), trigger, failIndex: failIndex > fromIndex ? failIndex : -1, kept };
     this.last = null;
     return this.view();
@@ -163,9 +164,9 @@ export class MockFlow {
 function healthItems(host: MockFlowHost): HealthItem[] {
   const hasKey = host.hasApiKey();
   const isServing = host.isServerRunning();
-  const passed = (id: FlowStepId, detail: string): HealthItem => ({ id, label: MOCK_STEPS.find((spec) => spec.id === id)?.label ?? id, ok: true, detail });
+  const passed = (id: FlowStepId, detail: string): HealthItem => ({ id, label: mockSteps().find((spec) => spec.id === id)?.label ?? id, ok: true, detail });
   return [
-    { id: "api-key", label: "API Key", ok: hasKey, detail: hasKey ? m("store-flow.25") : m("store-flow.26") },
+    { id: "api-key", label: m("watch.apiKey"), ok: hasKey, detail: hasKey ? m("store-flow.25") : m("store-flow.26") },
     passed("bun", m("store-flow.27")),
     passed("gbrain-install", m("store-flow.28")),
     passed("brain", m("store-flow.29")),
@@ -179,7 +180,9 @@ function healthItems(host: MockFlowHost): HealthItem[] {
 
 export function mockFlowMethods(host: MockFlowHost, now: () => number = Date.now): Pick<EngineAdapter, "getFlow" | "startFlow" | "getHealth" | "checkHealth" | "repairHealth"> {
   const health: HealthView = { checkedAt: null, items: [], ok: true, lastRepairAt: null, repairHeld: null };
+  let checkedLanguage = language();
   const check = (): HealthView => {
+    checkedLanguage = language();
     const items = healthItems(host);
     Object.assign(health, { checkedAt: new Date(now()).toISOString(), items, ok: items.every((item) => item.ok) });
     return structuredClone(health);
@@ -195,6 +198,8 @@ export function mockFlowMethods(host: MockFlowHost, now: () => number = Date.now
       return flow.start(from);
     },
     async getHealth() {
+      // Like the engine's watch: texts follow a language change.
+      if (checkedLanguage !== language()) return check();
       return structuredClone(health);
     },
     async checkHealth() {

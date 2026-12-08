@@ -1,7 +1,7 @@
 // gbrain-dock config                         show config.json merged over the defaults (no secrets live there)
 // gbrain-dock config --set key.path=value    plan one change; with --apply write it
 
-import { isLanguage, LANGUAGES } from "../core/i18n.ts";
+import { isLanguage, LANGUAGES, setLanguage } from "../core/i18n.ts";
 import { isProvider, PROVIDERS } from "../core/llm.ts";
 import { DEFAULT_CONFIG, configPath, loadConfig, type AppConfig } from "../core/config.ts";
 import { docsPathProblem, migrateDocsConfig, normalizeDocsFolder } from "../core/docs-folders.ts";
@@ -128,7 +128,13 @@ export function applyConfigPatch(ctx: Ctx, patch: unknown): { config: AppConfig;
     const file = configPath(ctx.stateDir);
     writeJsonAtomic(file, raw, { indent: detectIndent(readText(file)) });
   }
-  return { config: loadConfig(ctx.stateDir), changed };
+  const config = loadConfig(ctx.stateDir);
+  // Server-side texts (health rows, notifications, errors) follow a new language at once, like the reloaded page.
+  if (changed.includes("language")) {
+    ctx.config.language = config.language;
+    setLanguage(config.language);
+  }
+  return { config, changed };
 }
 
 export function isRestartRequired(changed: string[]): boolean {

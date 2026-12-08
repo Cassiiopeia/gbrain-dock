@@ -1,14 +1,61 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-04T08:17:49Z",
-    "currentVersion": "0.1.0",
+    "lastUpdated": "2026-12-08T08:00:53Z",
+    "currentVersion": "0.2.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 1
+    "totalReleases": 2
   },
   "releases": [
+    {
+      "version": "0.2.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-08",
+      "pr_number": 20,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * The console, tray and CLI now speak English, Simplified Chinese and Korean\n  * Pick the language in Settings or during setup\n  * Use a shared Ollama on another computer for embeddings\n\n* **Bug fixes**\n  * A language change now updates every server-side text at once\n  * More reliable macOS disk image builds\n\n* **Improvements**\n  * The page respects the reduced-motion system setting\n\n* **Documentation**\n  * Screenshots and a first-run animation in every README\n  * Guides for adding a language and for a shared Ollama\n\n* **Other**\n  * Build workflows moved to current action versions",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "The console, tray and CLI now speak English, Simplified Chinese and Korean",
+            "Pick the language in Settings or during setup",
+            "Use a shared Ollama on another computer for embeddings"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A language change now updates every server-side text at once",
+            "More reliable macOS disk image builds"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "The page respects the reduced-motion system setting"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Screenshots and a first-run animation in every README",
+            "Guides for adding a language and for a shared Ollama"
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "Build workflows moved to current action versions"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.1.0",
       "project_type": "node",

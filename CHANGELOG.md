@@ -1,7 +1,32 @@
 # Changelog
 
-**Current version:** 0.1.0  
-**Last updated:** 2026-12-04T08:17:49Z  
+**Current version:** 0.2.0  
+**Last updated:** 2026-12-08T08:00:53Z  
+
+---
+
+## [0.2.0] - 2026-12-08
+
+**PR:** #20  
+
+**New features**
+- The console, tray and CLI now speak English, Simplified Chinese and Korean
+- Pick the language in Settings or during setup
+- Use a shared Ollama on another computer for embeddings
+
+**Bug fixes**
+- A language change now updates every server-side text at once
+- More reliable macOS disk image builds
+
+**Improvements**
+- The page respects the reduced-motion system setting
+
+**Documentation**
+- Screenshots and a first-run animation in every README
+- Guides for adding a language and for a shared Ollama
+
+**Other**
+- Build workflows moved to current action versions
 
 ---
 

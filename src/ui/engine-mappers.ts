@@ -99,7 +99,7 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
     },
     {
       id: "workhorse",
-      name: "Workhorse AI",
+      name: m("engine-mappers.llm"),
       health: status.apiKey.stored ? "running" : "degraded",
       detail: status.apiKey.stored ? m("engine-mappers.19") : m("engine-mappers.20"),
       endpoint: config.ai.baseUrl,

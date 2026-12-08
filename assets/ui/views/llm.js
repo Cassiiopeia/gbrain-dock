@@ -67,7 +67,7 @@ function formFieldsHtml(providerId) {
               : ""
           }
       <div class="field">
-        <label for="llm-key-input">${keyStored ? t("llm.39") : "API Key"}</label>
+        <label for="llm-key-input">${keyStored ? t("llm.39") : t("llm.apiKey")}</label>
         <div class="row" style="flex-wrap:nowrap;">
           <input id="llm-key-input" class="input mono" style="flex:1;" type="password" autocomplete="off" placeholder="${keyStored ? t("llm.40") : "sk-..."}">
           <button id="llm-key-toggle" class="btn btn-sm btn-icon" type="button" aria-pressed="false" aria-label="${t("llm.41")}" title="${t("llm.41")}">${EYE_ICON}</button>

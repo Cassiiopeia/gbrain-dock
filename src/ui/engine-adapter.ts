@@ -120,7 +120,7 @@ function onboardingMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: 
       const value = typeof apiKey === "string" ? apiKey.trim() : "";
       if (!value) throw new EngineCallError("bad_request", m("engine-adapter.02"));
       await calls.call("PUT", "/secrets/api-key", { value });
-      if (lastChecks) lastChecks = lastChecks.map((check) => (check.id === "api-key" ? { id: check.id, label: check.label, ok: true, detail: "stored (DPAPI)" } : check));
+      if (lastChecks) lastChecks = lastChecks.map((check) => (check.id === "api-key" ? { id: check.id, label: check.label, ok: true, detail: m("watch.stored") } : check));
       return onboarding();
     },
 

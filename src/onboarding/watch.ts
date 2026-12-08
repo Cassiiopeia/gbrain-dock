@@ -8,7 +8,7 @@
 import { errorMessage } from "../core/errors.ts";
 import type { OnboardingFlow } from "./flow.ts";
 import type { FlowTask, HealthItem, HealthView } from "./types.ts";
-import { m } from "../core/i18n.ts";
+import { language, m } from "../core/i18n.ts";
 
 export interface HealthWatchOptions {
   tasks: FlowTask[];
@@ -37,6 +37,7 @@ export class HealthWatch {
   private checking: Promise<HealthView> | null = null;
   private lastRepairFailedAt: number | null = null;
   private isEmbeddingDown = false;
+  private checkedLanguage = language();
   private readonly now: () => Date;
   private readonly log: (line: string) => void;
 
@@ -64,6 +65,8 @@ export class HealthWatch {
   }
 
   view(): HealthView {
+    // Results are texts in the language of their run: after a language change, check again in the background.
+    if (this.state.checkedAt && this.checkedLanguage !== language() && !this.checking) void this.check();
     return structuredClone(this.state);
   }
 
@@ -82,9 +85,10 @@ export class HealthWatch {
   }
 
   private async runChecks(): Promise<HealthView> {
+    this.checkedLanguage = language();
     const items: HealthItem[] = [];
     const hasKey = this.opts.hasApiKey();
-    items.push({ id: "api-key", label: "API Key", ok: hasKey, detail: hasKey ? "stored" : "not stored: enter it on the onboarding page" });
+    items.push({ id: "api-key", label: m("watch.apiKey"), ok: hasKey, detail: hasKey ? m("watch.stored") : m("watch.notStored") });
     for (const task of this.opts.tasks) {
       if (!task.check) continue;
       try {

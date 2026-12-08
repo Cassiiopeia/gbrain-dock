@@ -232,7 +232,7 @@ export function seedMockData(): MockSeed {
       apiKeyMasked: maskSecret(SEED_API_KEY),
       autoStart: true,
       language: DEFAULT_CONFIG.language,
-      network: { proxy: null, noProxy: null, verifyTls: true, caFile: null, npmRegistry: null, ollamaReleaseUrl: DEFAULT_CONFIG.ollama.releaseUrl },
+      network: { proxy: null, noProxy: null, verifyTls: true, caFile: null, npmRegistry: null, ollamaReleaseUrl: DEFAULT_CONFIG.ollama.releaseUrl, ollamaUrl: DEFAULT_CONFIG.ollama.url, ollamaRemote: false },
       platform: "win32",
     },
   };

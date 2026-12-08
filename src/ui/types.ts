@@ -196,6 +196,10 @@ export interface NetworkSettings {
   caFile: string | null;
   npmRegistry: string | null;
   ollamaReleaseUrl: string;
+  /** The Ollama embeddings go to (config.ollama.url). */
+  ollamaUrl: string;
+  /** ollama.url is on another computer: never install, start or pull locally. */
+  ollamaRemote: boolean;
 }
 
 /** The provider form: unsaved values for a connection test, or the values to save. apiKey is only sent when typed. */

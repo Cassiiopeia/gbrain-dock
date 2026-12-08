@@ -3,6 +3,7 @@
 // Ollama it started itself (pid recorded in <stateDir>/run/ollama.pid); nothing searches processes by name.
 // Types are in ollama-types.ts, the pid file in ollama-pid.ts and URL helpers in ollama-url.ts.
 
+import { managesOllama } from "../core/config.ts";
 import { dirname } from "node:path";
 import { findOllamaExe } from "../commands/setup-brain.ts";
 import type { OllamaStatus } from "../core/contract.ts";
@@ -123,7 +124,7 @@ export class OllamaService {
     if (version !== null && !this.ownsLiveChild()) state = "external";
     else if (version === null && state === "external") state = this.desired ? "starting" : "stopped";
     return {
-      managed: this.ctx.config.ollama.manage,
+      managed: managesOllama(this.ctx.config),
       state,
       pid: this.pid,
       url: this.url,

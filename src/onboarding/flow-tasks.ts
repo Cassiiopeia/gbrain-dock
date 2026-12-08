@@ -6,7 +6,7 @@
 
 import { ensureDefaultAutostart, isAutostartEnabled, readAutostartChoice, type RegRunner } from "../core/autostart.ts";
 import { inspectBrain } from "../core/brain.ts";
-import { loadConfig } from "../core/config.ts";
+import { loadConfig, managesOllama } from "../core/config.ts";
 import type { CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -93,7 +93,7 @@ function installTask(svc: FlowServices, id: FlowTask["id"], label: string, step:
 
 /** Starts gbrain-dock's own Ollama when it manages one and nothing answers yet. */
 async function startOllama(svc: FlowServices, ctx: Ctx): Promise<string | null> {
-  if (!svc.ollama || !ctx.config.ollama.manage) return null;
+  if (!svc.ollama || !managesOllama(ctx.config)) return null;
   if ((await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: svc.fetch, timeoutMs: 1500 })).reachable) return null;
   await svc.ollama.start();
   return `${m("flow-tasks.07", { state: serverState(svc.ollama.snapshot().state) })}`;
@@ -101,7 +101,7 @@ async function startOllama(svc: FlowServices, ctx: Ctx): Promise<string | null> 
 
 /** gbrain-dock's own Ollama is installed but neither runs nor answers: the health watch repairs it (the flow starts it). */
 async function ollamaAlive(svc: FlowServices, ctx: Ctx): Promise<StepResult | null> {
-  if (!svc.ollama || !ctx.config.ollama.manage || svc.ollama.snapshot().state === "running") return null;
+  if (!svc.ollama || !managesOllama(ctx.config) || svc.ollama.snapshot().state === "running") return null;
   const probe = await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: svc.fetch, timeoutMs: 1500 });
   if (probe.reachable) return null;
   return { ok: false, detail: `${m("flow-tasks.08", { state: serverState(svc.ollama.snapshot().state), url: ctx.config.ollama.url })}` };

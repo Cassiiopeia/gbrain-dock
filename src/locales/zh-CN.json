@@ -286,5 +286,8 @@
   "worklog.result": "已摘要 {summarized} 个，无变化 {unchanged} 个，清理原文 {pruned} 个",
   "worklog.progress": "摘要 {index}/{total}",
   "worklog.prune": "清理旧原文",
-  "worklog.pruneFailed": "清理原文"
+  "worklog.pruneFailed": "清理原文",
+  "ollama.09": "远程 Ollama 有响应（{url}）",
+  "ollama.10": "远程 Ollama（{url}）无响应；请在那台电脑上启动 Ollama，或在设置中修改地址",
+  "model.07": "不在远程 Ollama（{url}）上；请在那台电脑上运行 ollama pull"
 }

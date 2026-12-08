@@ -67,6 +67,9 @@ export async function installOllama(ctx: Ctx, opts: InstallOpts = {}): Promise<O
   const probe = await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: opts.fetch, timeoutMs: opts.probeTimeoutMs });
   const found = findOllamaExe(ctx);
   if (probe.reachable) return { exe: found ?? "", installed: false, skippedReason: `an Ollama answers ${ctx.config.ollama.url}` };
+  if (ctx.config.ollama.remote) {
+    throw new DockError("ollama_unreachable", `the remote Ollama at ${ctx.config.ollama.url} does not answer`, "start Ollama on that computer (OLLAMA_HOST=0.0.0.0), or set ollama.url to an address that answers");
+  }
   if (found) {
     if (!ctx.config.ollama.manage || ctx.config.paths.ollama !== found) saveConfigValues(ctx, [[["paths", "ollama"], found], [["ollama", "manage"], true]]);
     return { exe: found, installed: false, skippedReason: `installed at ${found}; gbrain-dock serve starts it` };
@@ -261,13 +264,17 @@ export async function installModel(ctx: Ctx, opts: InstallOpts = {}): Promise<Mo
   const model = ctx.config.ollama.embeddingModel;
   const probe = await probeOllama(ctx.config.ollama.url, model, { fetch: opts.fetch, timeoutMs: opts.probeTimeoutMs });
   if (probe.model) return { model, via: "present", bytes: 0 };
-  if (!probe.reachable && existsSync(manifestPath(ollamaModelsDir(ctx), model))) return { model, via: "present", bytes: 0 };
+  if (!probe.reachable && !ctx.config.ollama.remote && existsSync(manifestPath(ollamaModelsDir(ctx), model))) return { model, via: "present", bytes: 0 };
   const fetchFn = await tlsFetch(ctx, opts.fetch);
   let pullError: string | null = null;
   if (probe.reachable) {
     const pulled = await pullViaApi(ctx, opts.fetch ?? fetch, model, opts.onProgress, opts.pullStallMs);
     if (pulled.ok) return { model, via: "pull", bytes: pulled.bytes };
     pullError = pulled.error;
+  }
+  if (ctx.config.ollama.remote) {
+    // The models folder belongs to the other computer: only its own ollama pull can place the model.
+    throw new DockError("model_install_failed", `${model} is not on the remote Ollama at ${ctx.config.ollama.url}${pullError ? ` (ollama pull: ${pullError})` : ""}`, `run ollama pull ${model} on that computer`);
   }
   let bytes: number;
   try {

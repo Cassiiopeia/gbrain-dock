@@ -1,5 +1,6 @@
 // Onboarding step: an Ollama for embeddings (one that answers, one installed on this PC, or the release zip).
 
+import { managesOllama } from "../../core/config.ts";
 import { errorMessage } from "../../core/errors.ts";
 import { findOllamaExe } from "../../commands/setup-brain.ts";
 import { installOllama } from "../../core/ollama-install.ts";
@@ -12,9 +13,10 @@ export const ollamaStep: OnboardingStep = {
   label: "Ollama",
   async check(ctx) {
     const probe = await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { timeoutMs: 1500 });
-    if (probe.reachable) return { ok: true, detail: `${m("ollama.01", { url: ctx.config.ollama.url })}` };
+    if (probe.reachable) return { ok: true, detail: `${m(ctx.config.ollama.remote ? "ollama.09" : "ollama.01", { url: ctx.config.ollama.url })}` };
+    if (ctx.config.ollama.remote) return { ok: false, detail: m("ollama.10", { url: ctx.config.ollama.url }) };
     const exe = findOllamaExe(ctx);
-    if (exe && ctx.config.ollama.manage) return { ok: true, detail: `${m("ollama.02", { exe })}` };
+    if (exe && managesOllama(ctx.config)) return { ok: true, detail: `${m("ollama.02", { exe })}` };
     return { ok: false, detail: exe ? m("ollama.03", { exe }) : m("ollama.04") };
   },
   async install(ctx, opts = {}) {

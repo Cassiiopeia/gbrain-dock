@@ -1,5 +1,6 @@
 // Setup steps that install what is missing: bun, gbrain, Ollama and the embedding model.
 
+import { managesOllama } from "../core/config.ts";
 import { existsSync } from "node:fs";
 import type { SetupRequest } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -64,7 +65,7 @@ export async function planOllama(ctx: Ctx, request: SetupRequest, deps: InstallD
   const ollama = await probeOllama(ctx.config.ollama.url, model, { fetch: deps.fetch });
   if (!ollama.reachable) {
     const exe = findOllamaExe(ctx);
-    if (exe && ctx.config.ollama.manage) {
+    if (exe && managesOllama(ctx.config)) {
       steps.push({ id: "ollama", label: "Ollama", kind: "none", detail: `${exe}; gbrain-dock serve starts it` });
     } else if (request.installMissing) {
       steps.push(

@@ -1,5 +1,6 @@
 // gbrain-dock status: EngineStatus from the running supervisor, or computed directly when none runs.
 
+import { managesOllama } from "../core/config.ts";
 import { ok, type CommandResult, type EngineStatus, type QueueSnapshot } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { hasSecret } from "../core/secrets.ts";
@@ -30,7 +31,7 @@ export async function buildEngineStatus(
     version: VERSION,
     home: ctx.home,
     server,
-    ollama: { reachable: ollama.reachable, model: ollama.model, managed: ctx.config.ollama.manage, ...(deps.ollamaState ? { state: deps.ollamaState } : {}) },
+    ollama: { reachable: ollama.reachable, model: ollama.model, managed: managesOllama(ctx.config), ...(deps.ollamaState ? { state: deps.ollamaState } : {}) },
     apiKey: { stored: hasSecret(ctx, "api-key") },
     queue,
     update: { auto: ctx.config.update.auto, current: VERSION, latest: null },

@@ -38,9 +38,12 @@ See [providers.md](providers.md#company-internal-and-private-gateways). In short
 gbrain needs an embedding model for search. The default is `ollama:embeddinggemma` (768 dimensions) on a local Ollama that GBrain-Dock installs and starts.
 
 - **Local Ollama (default)**: `ollama.url` is `http://127.0.0.1:11434`. When GBrain-Dock installs Ollama it sets `paths.ollama` and `ollama.manage=true`, and then starts and watches `ollama serve` itself.
-- **An Ollama you already run**: set `ollama.url` to it and leave `ollama.manage=false`.
+- **An Ollama you already run on this computer**: set `ollama.url` to it and leave `ollama.manage=false`.
+- **A shared Ollama on another computer**: in **Settings → Network**, enter its address and tick *Ollama runs on another computer*, or run
+  `gbrain-dock config --set ollama.url=http://ollama.lan:11434 --set ollama.remote=true --apply`.
+  GBrain-Dock then never downloads or starts Ollama here and never copies models onto this computer. It only checks that the address answers and lists the embedding model. Pull the model on that server (`ollama pull embeddinggemma`), and start the server with `OLLAMA_HOST=0.0.0.0` so other computers can reach it.
 
-Remote Ollama servers with a token and OpenAI-compatible embeddings endpoints are on the roadmap; see the issue list.
+Remote Ollama servers behind a token and OpenAI-compatible embeddings endpoints are still open in [#3](https://github.com/Cassiiopeia/gbrain-dock/issues/3).
 
 ## A fully offline machine
 

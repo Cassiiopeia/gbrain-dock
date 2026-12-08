@@ -27,6 +27,19 @@ function networkFieldsHtml(network) {
           <input id="set-npm" class="input mono" type="url" value="${esc(network.npmRegistry || "")}" placeholder="${t("settings.07")}">
         </div>
       </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="set-ollama-url">${t("settings.ollamaUrl")}</label>
+          <input id="set-ollama-url" class="input mono" type="url" value="${esc(network.ollamaUrl || "")}" placeholder="http://127.0.0.1:11434">
+        </div>
+        <div class="field">
+          <label class="row" style="gap:8px;margin-top:26px;">
+            <input id="set-ollama-remote" type="checkbox" ${network.ollamaRemote ? "checked" : ""}>
+            <span>${t("settings.ollamaRemote")}</span>
+          </label>
+          <div class="muted">${t("settings.ollamaRemoteHint")}</div>
+        </div>
+      </div>
       <div class="field">
         <label for="set-ollama-src">${t("settings.08")}</label>
         <input id="set-ollama-src" class="input mono" type="url" value="${esc(network.ollamaReleaseUrl || "")}">
@@ -124,6 +137,8 @@ function bindSettingsForm() {
         caFile: document.getElementById("set-cafile").value,
         npmRegistry: document.getElementById("set-npm").value,
         ollamaReleaseUrl: document.getElementById("set-ollama-src").value,
+        ollamaUrl: document.getElementById("set-ollama-url").value,
+        ollamaRemote: document.getElementById("set-ollama-remote").checked,
         verifyTls: document.getElementById("set-verifytls").checked,
       },
     };

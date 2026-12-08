@@ -32,6 +32,8 @@ export function networkView(config: ReturnType<typeof loadConfig>): NetworkSetti
     caFile: config.paths.caFile,
     npmRegistry: config.network.npmRegistry,
     ollamaReleaseUrl: config.ollama.releaseUrl,
+    ollamaUrl: config.ollama.url,
+    ollamaRemote: config.ollama.remote,
   };
 }
 

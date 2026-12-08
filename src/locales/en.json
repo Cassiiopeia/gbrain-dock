@@ -286,5 +286,8 @@
   "worklog.result": "{summarized} summarized, {unchanged} unchanged, {pruned} transcripts pruned",
   "worklog.progress": "summarizing {index}/{total}",
   "worklog.prune": "pruning old transcripts",
-  "worklog.pruneFailed": "transcript pruning"
+  "worklog.pruneFailed": "transcript pruning",
+  "ollama.09": "remote Ollama answering ({url})",
+  "ollama.10": "the remote Ollama at {url} does not answer; start it on that computer or fix the address in Settings",
+  "model.07": "is not on the remote Ollama ({url}); run ollama pull on that computer"
 }

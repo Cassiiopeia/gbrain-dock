@@ -40,6 +40,9 @@ export interface AppConfig {
     releaseUrl: string;
     /** true: gbrain-dock serve starts `ollama serve` (paths.ollama) when nothing answers ollama.url, and restarts it when it dies. */
     manage: boolean;
+    /** true: ollama.url is an Ollama on another computer (a shared server). gbrain-dock then never downloads, starts or
+     *  pulls into a local Ollama; the onboarding only checks that the URL answers and lists the embedding model. */
+    remote: boolean;
     /** OLLAMA_MODELS for the Ollama gbrain-dock starts; null keeps Ollama's default (~/.ollama/models). */
     modelsDir: string | null;
   };
@@ -149,6 +152,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     embeddingModel: "embeddinggemma",
     releaseUrl: ollamaReleaseUrl(),
     manage: false,
+    remote: false,
     modelsDir: null,
   },
   gbrain: {
@@ -191,6 +195,11 @@ function merge<T>(base: T, over: unknown): T {
     out[key] = key in out ? merge(out[key], value) : value;
   }
   return out as T;
+}
+
+/** Whether gbrain-dock starts and watches an Ollama on this computer: asked for (ollama.manage) and not a remote one. */
+export function managesOllama(config: Pick<AppConfig, "ollama">): boolean {
+  return config.ollama.manage && !config.ollama.remote;
 }
 
 export function configPath(stateDir: string): string {

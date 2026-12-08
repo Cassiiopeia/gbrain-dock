@@ -286,5 +286,8 @@
   "worklog.result": "요약 {summarized}건, 변화 없음 {unchanged}건, 원문 정리 {pruned}건",
   "worklog.progress": "요약 {index}/{total}",
   "worklog.prune": "오래된 원문 정리",
-  "worklog.pruneFailed": "원문 정리"
+  "worklog.pruneFailed": "원문 정리",
+  "ollama.09": "원격 Ollama 응답함 ({url})",
+  "ollama.10": "원격 Ollama({url})가 응답하지 않습니다. 그 컴퓨터에서 Ollama를 시작하거나 설정에서 주소를 고치세요",
+  "model.07": "모델이 원격 Ollama({url})에 없습니다. 그 컴퓨터에서 ollama pull을 실행하세요"
 }

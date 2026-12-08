@@ -2,7 +2,7 @@
 // CommandResult envelope. Every /api request must carry X-GBRAIN-DOCK-Token with the content of <stateDir>/run/ui-token.
 // Paths outside /api/v1 go to the optional UI mount (the management web UI), which shares the port and token.
 
-import { loadConfig } from "../core/config.ts";
+import { loadConfig, managesOllama } from "../core/config.ts";
 import { ENGINE_API_PREFIX, ENGINE_TOKEN_HEADER, fail, ok, DockError, type CommandResult, type HarnessRequest, type SetupRequest } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { LOOPBACK_HOST } from "../core/endpoints.ts";
@@ -261,7 +261,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       ok("ollama", "queued", queueOllamaInstall("install Ollama", async (ctx, onProgress) => {
         const result = await installOllama(ctx, { fetch: deps.fetch, onProgress });
         // A fresh install sets ollama.manage; start it now instead of at the next serve start.
-        if (deps.ollama && !(await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: deps.fetch })).reachable) await deps.ollama.start();
+        if (deps.ollama && managesOllama(ctx.config) && !(await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: deps.fetch })).reachable) await deps.ollama.start();
         return result.installed ? `installed ${result.exe}` : (result.skippedReason ?? result.exe);
       }), { apply: true }),
     "POST /ollama/model/install": async () =>

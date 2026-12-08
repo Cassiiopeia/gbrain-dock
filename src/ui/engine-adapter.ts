@@ -65,7 +65,11 @@ export function networkPatch(network: Partial<NetworkSettings>): Record<string, 
   if (typeof network.verifyTls === "boolean") net.verifyTls = network.verifyTls;
   if (Object.keys(net).length) out.network = net;
   if (network.caFile !== undefined) out.paths = { caFile: text(network.caFile) };
-  if (network.ollamaReleaseUrl !== undefined && text(network.ollamaReleaseUrl)) out.ollama = { releaseUrl: text(network.ollamaReleaseUrl) };
+  const ollama: Record<string, unknown> = {};
+  if (network.ollamaReleaseUrl !== undefined && text(network.ollamaReleaseUrl)) ollama.releaseUrl = text(network.ollamaReleaseUrl);
+  if (network.ollamaUrl !== undefined && text(network.ollamaUrl)) ollama.url = text(network.ollamaUrl)!.replace(/\/+$/, "");
+  if (typeof network.ollamaRemote === "boolean") ollama.remote = network.ollamaRemote;
+  if (Object.keys(ollama).length) out.ollama = ollama;
   return out;
 }
 

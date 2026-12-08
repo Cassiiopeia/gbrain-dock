@@ -19,7 +19,7 @@ import { MaintenanceRunner, type MaintenanceDeps } from "../maintenance/runner.t
 import { MaintenanceScheduler } from "../maintenance/schedule.ts";
 import { GbrainUpdater, type GbrainUpdaterDeps } from "./gbrain-updater.ts";
 import { recoverInterruptedUpdate } from "../core/gbrain-update.ts";
-import { loadConfig } from "../core/config.ts";
+import { loadConfig, managesOllama } from "../core/config.ts";
 import { errorMessage } from "../core/errors.ts";
 import { llmReady } from "../core/llm.ts";
 import { OnboardingFlow } from "../onboarding/flow.ts";
@@ -166,7 +166,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
 function startServices(ctx: Ctx, deps: SupervisorDeps, services: Services): void {
   const { server, ollama } = services;
   void (async () => {
-    if (ctx.config.ollama.manage) {
+    if (managesOllama(ctx.config)) {
       try {
         await ollama.start();
       } catch (e) {

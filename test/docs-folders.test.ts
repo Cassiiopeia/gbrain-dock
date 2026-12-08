@@ -70,16 +70,16 @@ describe("migrateDocsConfig", () => {
     expect(saved.ingest.copyDocsRoots).toBeUndefined();
     expect(loadConfig(ctx.stateDir).docsFolders).toEqual([{ path: "D:/docs", source: "common", extensions: [".md"] }]);
     expect(() => applyConfigPatch(ctx, { docsFolders: [{ path: "D:/a", source: "bad source" }] })).toThrow("source");
-    expect(() => applyConfigPatch(ctx, { docsFolders: ["D:/a*/docs"] })).toThrow("한 단계 전체");
+    expect(() => applyConfigPatch(ctx, { docsFolders: ["D:/a*/docs"] })).toThrow("whole path level");
   });
 });
 
 describe("docs paths", () => {
   test("problems: empty, relative, partial or repeated wildcards", () => {
-    expect(docsPathProblem("")).toContain("입력");
-    expect(docsPathProblem("docs")).toContain("절대 경로");
-    expect(docsPathProblem("D:/a/*/b/*")).toContain("한 번만");
-    expect(docsPathProblem("D:/a/b*")).toContain("한 단계 전체");
+    expect(docsPathProblem("")).toContain("Enter");
+    expect(docsPathProblem("docs")).toContain("absolute path");
+    expect(docsPathProblem("D:/a/*/b/*")).toContain("only once");
+    expect(docsPathProblem("D:/a/b*")).toContain("whole path level");
     expect(docsPathProblem("D:\\wt\\*\\docs")).toBeNull();
   });
 
@@ -184,7 +184,7 @@ describe("docsFolderStatus", () => {
     const idle = docsFolderStatus(ctx, ctx.config, null);
     expect(idle[0]).toMatchObject({ wildcard: false, isDefault: false, targets: [{ folder: docs, status: "idle", docCount: 7, error: null }] });
     expect(idle[0].targets[0].lastIndexedAt).toBeString();
-    expect(idle[1].targets[0]).toMatchObject({ status: "error", error: "폴더를 찾을 수 없습니다." });
+    expect(idle[1].targets[0]).toMatchObject({ status: "error", error: "Folder not found." });
     expect(idle[2].isDefault).toBe(true);
 
     const run = { trigger: "manual" as const, startedAt: "", finishedAt: null, steps: [{ name: "import", result: "running", seconds: 0, detail: `common: ${docs}` }], issues: [], importing: [{ source: "common", folder: docs }] };

@@ -86,8 +86,8 @@ describe("optional steps (Ollama, embedding model)", () => {
       ["autostart", "skipped"],
     ]);
     expect(final.steps[0].detail).toBe("ollama download failed");
-    expect(final.steps[2].detail).toBe("gbrain 서버 실행 중 (포트 3291, 0.9)");
-    expect(final.steps[3].detail).toBe("프로필 1개 연결됨. 열려 있는 AI 도구는 다시 시작해야 적용됩니다");
+    expect(final.steps[2].detail).toBe("gbrain server running (port 3291, 0.9)");
+    expect(final.steps[3].detail).toBe("profiles connected: 1. Restart open AI tools to apply");
   });
 
   test("gbrain-dock onboard reports a partial run as success with the retry for semantic search", async () => {

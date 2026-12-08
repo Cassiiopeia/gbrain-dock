@@ -28,6 +28,7 @@ import {
   type UiFeatures,
   type UpdateState,
 } from "./types.ts";
+import { m } from "../core/i18n.ts";
 
 export { EngineCallError } from "./engine-calls.ts";
 export { countAppliedSteps, mapHarnessStatus, pickPlan } from "./engine-harness.ts";
@@ -77,7 +78,7 @@ function serverMethods(calls: EngineCalls): Pick<EngineAdapter, "getFeatures" | 
     getStatus: calls.getStatus,
 
     async controlServer(action) {
-      if (action === "stop") throw new UiUnavailableError("서버 중지 (gbrain-dock serve가 서버 수명을 관리합니다)");
+      if (action === "stop") throw new UiUnavailableError(m("engine-adapter.01"));
       await calls.call("POST", "/server/restart");
       return calls.getStatus();
     },
@@ -113,7 +114,7 @@ function onboardingMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: 
 
     async saveApiKey(apiKey) {
       const value = typeof apiKey === "string" ? apiKey.trim() : "";
-      if (!value) throw new EngineCallError("bad_request", "API Key를 입력해 주세요.");
+      if (!value) throw new EngineCallError("bad_request", m("engine-adapter.02"));
       await calls.call("PUT", "/secrets/api-key", { value });
       if (lastChecks) lastChecks = lastChecks.map((check) => (check.id === "api-key" ? { id: check.id, label: check.label, ok: true, detail: "stored (DPAPI)" } : check));
       return onboarding();
@@ -164,7 +165,7 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
       const checkedAt = ctx.now().toISOString();
       const response = await calls.callRaw<UpdatePlan>("GET", "/update");
       if (!response.ok) {
-        if (response.code === "not_implemented") throw new UiUnavailableError("업데이트");
+        if (response.code === "not_implemented") throw new UiUnavailableError(m("engine-adapter.03"));
         const base = await updateState();
         lastUpdate = { ...base, lastCheckedAt: checkedAt, status: "error", error: redactText(response.error?.message ?? response.code) };
         return lastUpdate;
@@ -174,7 +175,7 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
     },
 
     async updateUpdateSettings(patch) {
-      if (patch.channel !== undefined) throw new UiUnavailableError("배포 채널 선택");
+      if (patch.channel !== undefined) throw new UiUnavailableError(m("engine-adapter.04"));
       if (typeof patch.auto === "boolean") await calls.putConfig({ update: { auto: patch.auto } });
       return updateState();
     },
@@ -182,7 +183,7 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
     async applyUpdate() {
       const response = await calls.callRaw<UpdateResult>("POST", "/update/apply");
       if (!response.ok) {
-        if (response.code === "not_implemented") throw new UiUnavailableError("업데이트");
+        if (response.code === "not_implemented") throw new UiUnavailableError(m("engine-adapter.03"));
         throw new EngineCallError(response.code, response.error?.message ?? response.code);
       }
       const result = response.data as UpdateResult;
@@ -192,7 +193,7 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
         hasUpdate: false,
         status: result.applied ? "idle" : "up_to_date",
         progressPct: result.applied ? 100 : 0,
-        releaseNotes: result.applied ? `설치됨: ${result.installedVersion ?? "-"}${response.next ? ` — ${response.next}` : ""}` : "",
+        releaseNotes: result.applied ? `${m("engine-adapter.05")}${result.installedVersion ?? "-"}${response.next ? ` — ${response.next}` : ""}` : "",
       };
       return lastUpdate;
     },
@@ -223,7 +224,7 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
     getSettings: settings,
 
     async saveSettings(patch) {
-      if (typeof patch.dataDir === "string" && patch.dataDir.trim() && patch.dataDir.trim() !== ctx.stateDir) throw new UiUnavailableError("데이터 폴더 변경");
+      if (typeof patch.dataDir === "string" && patch.dataDir.trim() && patch.dataDir.trim() !== ctx.stateDir) throw new UiUnavailableError(m("engine-adapter.06"));
       const configPatch: Record<string, unknown> = {};
       if (patch.port !== undefined) configPatch.port = patch.port;
       if (patch.uiPort !== undefined) configPatch.uiPort = patch.uiPort;

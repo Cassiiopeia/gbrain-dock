@@ -2,6 +2,7 @@
 
 import { DEFAULT_CONFIG } from "../../core/config.ts";
 import type { EngineAdapter, GbrainUpdateState } from "../types.ts";
+import { m } from "../../core/i18n.ts";
 
 export function mockGbrainUpdateMethods(pushLog: (level: "info" | "warn", source: string, message: string) => void): Pick<
   EngineAdapter,
@@ -27,7 +28,7 @@ export function mockGbrainUpdateMethods(pushLog: (level: "info" | "warn", source
     async checkGbrainUpdate() {
       state.lastCheckAt = new Date().toISOString();
       state.lastCheckError = null;
-      pushLog("info", "gbrain-update", `gbrain 업데이트 확인 (${state.channel})`);
+      pushLog("info", "gbrain-update", `${m("store-gbrain-update.01", { channel: state.channel })}`);
       return structuredClone(state);
     },
 
@@ -37,7 +38,7 @@ export function mockGbrainUpdateMethods(pushLog: (level: "info" | "warn", source
         state.channel = patch.channel.trim();
         if (state.latest) state.latest.ref = state.channel;
       }
-      pushLog("info", "gbrain-update", `gbrain 업데이트 설정 변경: channel=${state.channel}, auto=${state.autoUpdate}`);
+      pushLog("info", "gbrain-update", `${m("store-gbrain-update.02", { channel: state.channel })}${state.autoUpdate}`);
       return structuredClone(state);
     },
 
@@ -57,12 +58,12 @@ export function mockGbrainUpdateMethods(pushLog: (level: "info" | "warn", source
         error: null,
         steps: ["backup ok", "install ok", "migrate ok", "start ok", "verify ok"],
       };
-      pushLog("info", "gbrain-update", "gbrain 업데이트 적용 완료");
+      pushLog("info", "gbrain-update", m("store-gbrain-update.03"));
       return structuredClone(state);
     },
 
     async rollbackGbrainUpdate() {
-      if (!state.rollbackTo) throw new Error("되돌릴 백업이 없습니다.");
+      if (!state.rollbackTo) throw new Error(m("store-gbrain-update.04"));
       const from = state.current ? { version: state.current.version, commit: state.current.commit } : null;
       const target = { version: state.rollbackTo.version, commit: state.rollbackTo.commit };
       state.current = { ...target, ref: state.channel };
@@ -76,7 +77,7 @@ export function mockGbrainUpdateMethods(pushLog: (level: "info" | "warn", source
         error: null,
         steps: ["restore ok", "start ok", "verify ok"],
       };
-      pushLog("info", "gbrain-update", "gbrain 이전 버전으로 되돌리기 완료");
+      pushLog("info", "gbrain-update", m("store-gbrain-update.05"));
       return structuredClone(state);
     },
   };

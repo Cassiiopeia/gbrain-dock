@@ -29,7 +29,7 @@ export interface OnboardDeps extends Pick<SetupDeps, "readStdin"> {
 
 const ICON: Record<string, string> = { pending: " ", running: ">", done: "v", skipped: "-", failed: "x" };
 
-/** One progress line per step change, e.g. "[ 40%] > gbrain 설치: gbrain: download 52%". */
+/** One progress line per step change, e.g. "[ 40%] > Install gbrain: gbrain: download 52%". */
 export function progressLine(view: FlowView): string {
   const step = view.steps.find((entry) => entry.id === (view.currentStep ?? view.failedStep)) ?? view.steps.at(-1);
   if (!step) return `[${String(view.pct).padStart(3)}%] ${view.status}`;

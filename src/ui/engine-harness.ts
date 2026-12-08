@@ -5,6 +5,7 @@ import type { ApplyResult } from "../harness/executor.ts";
 import type { TargetStatus } from "../harness/types.ts";
 import { EngineCallError, type EngineCalls } from "./engine-calls.ts";
 import type { EngineAdapter, HarnessItem, PlanView } from "./types.ts";
+import { m } from "../core/i18n.ts";
 
 interface HarnessStatusData {
   mcpTokenStored: boolean;
@@ -61,10 +62,10 @@ export function harnessMethods(calls: EngineCalls): Pick<EngineAdapter, "listHar
     },
 
     async applyHarness(req) {
-      if (req.confirmed !== true) throw new EngineCallError("not_confirmed", "적용 전 Plan 미리보기 확인이 필요합니다.");
+      if (req.confirmed !== true) throw new EngineCallError("not_confirmed", m("engine-harness.01"));
       const applyData = await calls.call<{ results: ApplyResult[] }>("POST", "/harness/apply", { operation: req.operation, harness: req.harness, target: req.targetId });
       const { applied, failed } = countAppliedSteps(applyData.results);
-      if (failed.length) throw new EngineCallError("partial", `일부 단계 실패: ${failed.join("; ")}`);
+      if (failed.length) throw new EngineCallError("partial", `${m("engine-harness.02")} ${failed.join("; ")}`);
       const items = mapHarnessStatus(await calls.call<HarnessStatusData>("GET", "/harness"));
       const appliedItem = items.find((candidate) => candidate.target.harness === req.harness && candidate.target.id === req.targetId);
       if (!appliedItem) throw new EngineCallError("unknown_target", `no target ${req.harness}/${req.targetId}`);

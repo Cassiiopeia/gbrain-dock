@@ -7,14 +7,23 @@ import { errorMessage } from "../core/errors.ts";
 import type { TrayHandle } from "./tray.ts";
 import { markTrayHint, readTrayHints, readWindowRecord, type TrayHints } from "./window/state.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
+import { m } from "../core/i18n.ts";
 
 export const FIRST_RUN_HINT = {
-  title: `${DISPLAY_NAME} 실행 중`,
-  text: "작업 표시줄 오른쪽 알림 영역(안 보이면 ^ 안)에 상태 아이콘이 있습니다. 초록 정상, 주황 확인 필요, 빨강 오류. 클릭하면 관리 화면이 열립니다.",
+  get title() {
+    return m("tray-hints.01", { product: DISPLAY_NAME });
+  },
+  get text() {
+    return m("tray-hints.02");
+  },
 };
 export const WINDOW_CLOSED_HINT = {
-  title: "관리 화면을 닫았습니다",
-  text: `${DISPLAY_NAME}은(는) 트레이(macOS: 메뉴 막대)에서 계속 실행됩니다. 아이콘을 클릭하면 관리 화면이 다시 열립니다.`,
+  get title() {
+    return m("tray-hints.03");
+  },
+  get text() {
+    return m("tray-hints.04", { product: DISPLAY_NAME });
+  },
 };
 
 export function trayHints(ctx: Ctx, tray: Pick<TrayHandle, "notify">, log: (message: string) => void) {

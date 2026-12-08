@@ -13,7 +13,7 @@ describe("tray helper script", () => {
     expect(PS_SCRIPT).toContain('GetEnvironmentVariable("GBRAIN_DOCK_TRAY_LABELS")');
   });
 
-  test("the bundled build (what gbrain-dock.exe runs) passes no unicode escapes to PowerShell and keeps real Korean labels", async () => {
+  test("the bundled build (what gbrain-dock.exe runs) passes no unicode escapes to PowerShell and keeps the localized labels", async () => {
     const out = mkdtempSync(join(tmpdir(), "gbrain-dock-tray-bundle-"));
     const built = await Bun.build({ entrypoints: [join(import.meta.dir, "..", "src", "ui", "tray.ts")], target: "bun", outdir: out });
     expect(built.success).toBe(true);
@@ -26,6 +26,6 @@ describe("tray helper script", () => {
     writeFileSync(file, bundle);
     const loaded = (await import(file)) as typeof import("../src/ui/tray.ts");
     expect(ESCAPE.test(loaded.PS_SCRIPT)).toBe(false);
-    expect(JSON.parse(JSON.stringify(loaded.TRAY_LABELS))).toEqual({ open: "관리 화면 열기", restart: "서버 재시작", autostart: "로그인 시 자동 시작", quit: "종료" });
+    expect(JSON.parse(JSON.stringify(loaded.TRAY_LABELS))).toEqual({ open: "Open console", restart: "Restart server", autostart: "Start at sign-in", quit: "Quit" });
   });
 });

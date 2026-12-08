@@ -6,6 +6,7 @@ import { DEFAULT_DOC_EXTENSIONS, docsPathProblem, pathKey } from "../core/docs-f
 import { redactText } from "../core/redact.ts";
 import { EngineCallError, type EngineCalls } from "./engine-calls.ts";
 import { UiUnavailableError, type CaptureState, type DocsFolderEntry, type DocsSubfolder, type EngineAdapter, type SummarySchedule, type WorklogEntry, type WorklogPage } from "./types.ts";
+import { m } from "../core/i18n.ts";
 
 /** UI rows from the engine's per-folder state: a "*" entry sums the folders it expands to. */
 export function mapFolderEntries(statuses: DocsFolderStatus[]): DocsFolderEntry[] {
@@ -34,7 +35,7 @@ export function mapFolderEntries(statuses: DocsFolderStatus[]): DocsFolderEntry[
     if (failed?.error) row.error = folders.length > 1 ? `${failed.path}: ${failed.error}` : failed.error;
     if (entry.wildcard && !folders.length) {
       row.status = "error";
-      row.error = "패턴과 일치하는 폴더가 없습니다.";
+      row.error = m("engine-maintenance.01");
     }
     return row;
   });
@@ -60,8 +61,8 @@ export function mapSchedule(schedule: AppConfig["schedule"], summarizeEnabled: b
 
 /** config.json patch for a UI schedule change; null when there is nothing to write. */
 export function schedulePatch(config: AppConfig, patch: { schedule?: SummarySchedule; scheduleTime?: string }): Record<string, unknown> | null {
-  if (patch.schedule !== undefined && !["manual", "hourly", "daily"].includes(patch.schedule)) throw new EngineCallError("bad_request", "schedule은 manual, hourly, daily 중 하나여야 합니다.");
-  if (patch.scheduleTime !== undefined && !TIME_PATTERN.test(patch.scheduleTime)) throw new EngineCallError("bad_request", "시각은 HH:MM 형식이어야 합니다.");
+  if (patch.schedule !== undefined && !["manual", "hourly", "daily"].includes(patch.schedule)) throw new EngineCallError("bad_request", m("engine-maintenance.02"));
+  if (patch.scheduleTime !== undefined && !TIME_PATTERN.test(patch.scheduleTime)) throw new EngineCallError("bad_request", m("engine-maintenance.03"));
   if (patch.schedule === undefined && patch.scheduleTime === undefined) return null;
   const current = mapSchedule(config.schedule, config.summarize.enabled);
   const mode = patch.schedule ?? current.schedule;
@@ -89,7 +90,7 @@ export function mapWorklogs(entries: EngineWorklogEntry[]): WorklogEntry[] {
       title: entry.title,
       sessionCount: 1,
       tools: entry.model ? [entry.model] : [],
-      summary: entry.cwd ? `작업 폴더: ${entry.cwd}` : "",
+      summary: entry.cwd ? `${m("engine-maintenance.04")}${entry.cwd}` : "",
     }));
 }
 
@@ -117,7 +118,7 @@ export function folderMethods(calls: EngineCalls): Pick<EngineAdapter, "listFold
       const problem = docsPathProblem(clean);
       if (problem) throw new EngineCallError("bad_request", problem);
       const config = await calls.getConfig();
-      if (config.docsFolders.some((entry) => pathKey(entry.path) === pathKey(clean))) throw new EngineCallError("bad_request", "이미 등록된 폴더입니다.");
+      if (config.docsFolders.some((entry) => pathKey(entry.path) === pathKey(clean))) throw new EngineCallError("bad_request", m("engine-maintenance.05"));
       const entry: DocsFolder = { path: clean, source: config.ingest.source, extensions: [...DEFAULT_DOC_EXTENSIONS] };
       await calls.putConfig({ docsFolders: [...config.docsFolders, entry] });
       return folders();
@@ -134,14 +135,14 @@ export function folderMethods(calls: EngineCalls): Pick<EngineAdapter, "listFold
     async ingestFolder(path) {
       const target = typeof path === "string" ? path.trim() : "";
       const folder = target ? await known(target) : null;
-      if (target && !folder) throw new EngineCallError("bad_request", "등록되지 않은 폴더입니다.");
+      if (target && !folder) throw new EngineCallError("bad_request", m("engine-maintenance.06"));
       await calls.call<MaintenanceRun>("POST", "/ingest", folder ? { folder } : {});
       return folders();
     },
 
     async openFolder(path) {
       const target = typeof path === "string" ? path.trim() : "";
-      if (!target) throw new EngineCallError("bad_request", "폴더 경로가 필요합니다.");
+      if (!target) throw new EngineCallError("bad_request", m("engine-maintenance.07"));
       return calls.call<{ opened: string }>("POST", "/docs/open", { path: target });
     },
   };

@@ -1,10 +1,12 @@
 // Onboarding: the user picks the LLM (provider, model, key or none). Opening the view checks real system state
-// immediately; if everything is already installed it shows "설치 완료", if anything is missing with the LLM set up it
+// immediately; if everything is already installed it shows "Setup complete", if anything is missing with the LLM set up it
 // starts the automatic install flow without extra clicks, and saving the LLM choice starts the flow automatically.
 
 import { apiFetch, copyText, esc, showToast, withBusy } from "../core.js";
 import { bindLlmCard, llmCardHtml } from "./llm.js";
 import { SEMANTIC_OFF_TEXT, flowStepsHtml, pollFlow, progressBarHtml } from "./flow.js";
+import { t } from "../i18n.js";
+import { bindLanguagePicker, languagePickerHtml } from "./language.js";
 
 let stopPolling = () => {};
 /** Failed steps whose manual text is unfolded (kept across re-renders of the flow card). */
@@ -24,11 +26,11 @@ function mergeHealthIntoFlow(flow, health) {
   const gbrainOk = byId.get("gbrain-install")?.ok === true;
   const steps = flow.steps.map((step) => {
     if (step.id === "check") {
-      return { ...step, status: "done", detail: health.ok ? "모든 항목 정상" : "일부 항목 설치/복구 필요" };
+      return { ...step, status: "done", detail: health.ok ? t("onboarding.01") : t("onboarding.02") };
     }
     if (step.id === "ports") {
       const ok = serveOk || gbrainOk;
-      return { ...step, status: ok ? "done" : "pending", detail: ok ? "포트 확인됨" : "" };
+      return { ...step, status: ok ? "done" : "pending", detail: ok ? t("onboarding.03") : "" };
     }
     const item = byId.get(step.id);
     if (!item) return step;
@@ -50,40 +52,40 @@ function mergeHealthIntoFlow(flow, health) {
 
 function flowHeaderHtml(flow) {
   if (flow.status === "needs_api_key") {
-    return `<div class="muted">위에서 LLM을 고르고 저장하면 빠진 프로그램 설치와 연결이 자동으로 시작됩니다.</div>`;
+    return `<div class="muted">${t("onboarding.04")}</div>`;
   }
   if (flow.status === "idle") {
-    return `<div class="muted">빠진 항목이 감지되어 자동 설치를 준비하고 있습니다…</div>`;
+    return `<div class="muted">${t("onboarding.05")}</div>`;
   }
   if (flow.status === "done") {
     return `
       <div class="between flow-done">
-        <div><strong>설치 완료</strong><div class="muted">모든 단계가 완료되어 바로 사용할 수 있습니다. 열려 있는 AI 도구 세션은 다시 시작해야 gbrain이 연결됩니다.</div></div>
-        <button class="btn btn-primary" type="button" data-flow-action="dashboard">대시보드로</button>
+        <div><strong>${t("onboarding.06")}</strong><div class="muted">${t("onboarding.07")}</div></div>
+        <button class="btn btn-primary" type="button" data-flow-action="dashboard">${t("onboarding.08")}</button>
       </div>
       ${docsFolderNoteHtml()}`;
   }
   if (flow.status === "partial") {
     return `
       <div class="between flow-done">
-        <div><strong>완료 (일부 기능 꺼짐)</strong><div class="muted">gbrain을 바로 사용할 수 있습니다. ${SEMANTIC_OFF_TEXT}: Ollama 또는 임베딩 모델이 준비되지 않았습니다. 해당 단계에서 [다시 시도]하거나, 상시 점검이 나중에 복구하면 의미 검색이 켜지고 밀린 문서 임베딩도 채워집니다.</div></div>
-        <button class="btn btn-primary" type="button" data-flow-action="dashboard">대시보드로</button>
+        <div><strong>${t("onboarding.09")}</strong><div class="muted">${t("onboarding.10", { SEMANTIC_OFF_TEXT })}</div></div>
+        <button class="btn btn-primary" type="button" data-flow-action="dashboard">${t("onboarding.08")}</button>
       </div>
       ${docsFolderNoteHtml()}`;
   }
   if (flow.status === "failed") {
     const failed = flow.steps.find((step) => step.id === flow.failedStep);
-    return `<div class="flow-failed-note">설치가 <strong>${esc(failed?.label ?? "한 단계")}</strong>에서 멈췄습니다. 실패한 단계에서 [다시 시도]하거나 수동 안내를 따라 주세요.</div>`;
+    return `<div class="flow-failed-note">${t("onboarding.11")} <strong>${esc(failed?.label ?? t("onboarding.29"))}</strong>${t("onboarding.12")}</div>`;
   }
-  return `<div class="muted">설치 중입니다. 창을 닫아도 설치는 계속됩니다.</div>`;
+  return `<div class="muted">${t("onboarding.13")}</div>`;
 }
 
 function docsFolderNoteHtml() {
   if (!docsFolder) return "";
   return `
       <div class="between" style="margin-top:12px;">
-        <div><strong>여기에 넣은 문서가 자동 색인됩니다</strong><div class="muted mono">${esc(docsFolder)}</div></div>
-        <button class="btn btn-sm" type="button" data-flow-action="open-docs">폴더 열기</button>
+        <div><strong>${t("onboarding.14")}</strong><div class="muted mono">${esc(docsFolder)}</div></div>
+        <button class="btn btn-sm" type="button" data-flow-action="open-docs">${t("onboarding.15")}</button>
       </div>`;
 }
 
@@ -113,12 +115,12 @@ function flowCardInnerHtml(flow) {
   return `
     <div class="card-header">
       <div class="row">
-        <span class="card-title">자동 설치 상태</span>
+        <span class="card-title">${t("onboarding.16")}</span>
         ${showBar ? `<span class="muted">${flow.pct}%</span>` : ""}
       </div>
       <div class="row">
-        <button class="btn btn-sm" type="button" data-flow-action="recheck" ${isRunning ? "disabled" : ""}>다시 점검</button>
-        ${flow.status === "failed" ? `<button class="btn btn-sm" type="button" data-flow-action="repair">복구</button>` : ""}
+        <button class="btn btn-sm" type="button" data-flow-action="recheck" ${isRunning ? "disabled" : ""}>${t("onboarding.17")}</button>
+        ${flow.status === "failed" ? `<button class="btn btn-sm" type="button" data-flow-action="repair">${t("onboarding.30")}</button>` : ""}
       </div>
     </div>
     ${flowHeaderHtml(flow)}
@@ -127,20 +129,20 @@ function flowCardInnerHtml(flow) {
 }
 
 function autostartNoticeHtml(onboarding) {
-  const state = onboarding.autoStart ? "켜짐" : "꺼짐";
+  const state = onboarding.autoStart ? t("onboarding.18") : t("onboarding.19");
   const howTo = onboarding.autoStart
-    ? "로그인 시 자동으로 백그라운드 서비스와 트레이(macOS: 메뉴 막대) 아이콘이 실행됩니다. 설정 화면이나 트레이 메뉴에서 끌 수 있습니다."
-    : "자동 시작이 꺼져 있습니다. 설정 화면이나 트레이 메뉴에서 켤 수 있습니다.";
+    ? t("onboarding.20")
+    : t("onboarding.21");
   return `
     <div class="card">
       <div class="between">
         <div>
-          <div><strong>로그인 시 자동 시작: ${state}</strong></div>
+          <div><strong>${t("onboarding.22")}${state}</strong></div>
           <div class="muted">${howTo}</div>
         </div>
         <div class="row">
           <span class="pill ${onboarding.autoStart ? "pill-ok" : "pill-muted"}">${state}</span>
-          <button class="btn btn-sm" type="button" data-go-settings>설정에서 변경</button>
+          <button class="btn btn-sm" type="button" data-go-settings>${t("onboarding.23")}</button>
         </div>
       </div>
     </div>`;
@@ -163,9 +165,9 @@ function watchFlow(card) {
   stopPolling = pollFlow(
     (flow) => {
       showFlow(card, flow);
-      if (flow.status === "done") showToast("설치가 완료되었습니다.");
-      else if (flow.status === "partial") showToast(`설치가 완료되었습니다. ${SEMANTIC_OFF_TEXT}`);
-      else if (flow.status === "failed") showToast("설치 중 한 단계가 실패했습니다.", "err");
+      if (flow.status === "done") showToast(t("onboarding.24"));
+      else if (flow.status === "partial") showToast(`${t("onboarding.25")}${SEMANTIC_OFF_TEXT}`);
+      else if (flow.status === "failed") showToast(t("onboarding.26"), "err");
     },
     () => card.isConnected,
   );
@@ -176,7 +178,7 @@ async function startFlow(card, from) {
     if (from) manualOpen.delete(from);
     const flow = await apiFetch("/api/onboarding/flow", { method: "POST", body: JSON.stringify(from ? { from } : {}) });
     showFlow(card, flow);
-    if (flow.status === "needs_api_key") showToast("LLM 설정을 먼저 저장해 주세요.", "err");
+    if (flow.status === "needs_api_key") showToast(t("onboarding.27"), "err");
     else watchFlow(card);
   } catch (error) {
     // already_running: the flow started elsewhere (tray, repair); follow it instead of failing.
@@ -190,7 +192,7 @@ async function copyManual(stepId) {
   if (!step) return;
   try {
     await copyText(step.manual);
-    showToast("수동 안내를 복사했습니다.");
+    showToast(t("onboarding.28"));
   } catch (error) {
     showToast(error.message, "err");
   }
@@ -234,7 +236,8 @@ export async function renderOnboarding(root, { skipAutoStart = false } = {}) {
   const flow = isInitial && health ? mergeHealthIntoFlow(rawFlow, health) : rawFlow;
 
   root.innerHTML = `
-    ${llmCardHtml(llm, "AI 모델 (LLM)", { submitLabel: llm.provider ? "저장 후 자동 확인" : "저장 후 설치 시작" })}
+    <div class="card row" style="justify-content:space-between;align-items:center;"><span class="muted">${t("language.hint")}</span>${languagePickerHtml()}</div>
+    ${llmCardHtml(llm, t("onboarding.31"), { submitLabel: llm.provider ? t("onboarding.32") : t("onboarding.33") })}
     <div id="flow-card" class="card"></div>
     ${autostartNoticeHtml(onboarding)}
   `;
@@ -242,6 +245,7 @@ export async function renderOnboarding(root, { skipAutoStart = false } = {}) {
   const card = document.getElementById("flow-card");
   showFlow(card, flow);
   bindFlowCard(root, card);
+  bindLanguagePicker();
   // Saving the LLM choice starts the automatic install flow immediately without requiring another click.
   bindLlmCard({
     onSaved: async () => {

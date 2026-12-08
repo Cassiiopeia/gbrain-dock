@@ -2,32 +2,33 @@
 // and a 1-second poller of GET /api/onboarding/flow.
 
 import { apiFetch, esc } from "../core.js";
+import { t } from "../i18n.js";
 
 export const STEP_META = {
-  pending: { icon: "○", label: "대기", cls: "pill-muted" },
-  running: { icon: "◐", label: "진행 중", cls: "pill-info" },
-  done: { icon: "✓", label: "완료", cls: "pill-ok" },
-  skipped: { icon: "✓", label: "이미 준비됨", cls: "pill-muted" },
-  failed: { icon: "✕", label: "실패", cls: "pill-err" },
+  pending: { icon: "○", label: t("flow.01"), cls: "pill-muted" },
+  running: { icon: "◐", label: t("flow.02"), cls: "pill-info" },
+  done: { icon: "✓", label: t("flow.03"), cls: "pill-ok" },
+  skipped: { icon: "✓", label: t("flow.04"), cls: "pill-muted" },
+  failed: { icon: "✕", label: t("flow.05"), cls: "pill-err" },
 };
 
 /** What a skipped step found already in place, in the step's own terms. */
 const SKIPPED_LABEL = {
-  ports: "이미 확정됨",
-  bun: "이미 설치됨",
-  "gbrain-install": "이미 설치됨",
-  brain: "이미 설정됨",
-  ollama: "이미 설치됨",
-  "ollama-model": "이미 설치됨",
-  serve: "이미 실행 중",
-  harness: "이미 연결됨",
-  autostart: "이미 설정됨",
+  ports: t("flow.06"),
+  bun: t("flow.07"),
+  "gbrain-install": t("flow.07"),
+  brain: t("flow.08"),
+  ollama: t("flow.07"),
+  "ollama-model": t("flow.07"),
+  serve: t("flow.09"),
+  harness: t("flow.10"),
+  autostart: t("flow.08"),
 };
 
 /** An optional step (Ollama, the embedding model) that failed: the flow went on with keyword search only. */
-const OPTIONAL_FAILED = { icon: "!", label: "의미 검색 꺼짐", cls: "pill-warn" };
+const OPTIONAL_FAILED = { icon: "!", label: t("flow.11"), cls: "pill-warn" };
 
-export const SEMANTIC_OFF_TEXT = "의미 검색 꺼짐 (키워드 검색만 사용)";
+export const SEMANTIC_OFF_TEXT = t("flow.12");
 
 /** Pill icon, label and class of one step row. */
 export function stepMeta(step) {
@@ -50,14 +51,14 @@ export function stepProgressText(progress) {
 function failedActionsHtml(step, manualOpen) {
   return `
     <div class="row flow-actions">
-      <button class="btn btn-primary btn-sm" type="button" data-flow-action="retry" data-step="${esc(step.id)}">다시 시도</button>
-      <button class="btn btn-sm" type="button" data-flow-action="manual" data-step="${esc(step.id)}" aria-expanded="${manualOpen}">수동 안내</button>
+      <button class="btn btn-primary btn-sm" type="button" data-flow-action="retry" data-step="${esc(step.id)}">${t("flow.13")}</button>
+      <button class="btn btn-sm" type="button" data-flow-action="manual" data-step="${esc(step.id)}" aria-expanded="${manualOpen}">${t("flow.14")}</button>
     </div>
     ${
       manualOpen
         ? `<div class="flow-manual">
         <pre class="code-block mono">${esc(step.manual)}</pre>
-        <button class="btn btn-sm" type="button" data-flow-action="copy-manual" data-step="${esc(step.id)}">복사</button>
+        <button class="btn btn-sm" type="button" data-flow-action="copy-manual" data-step="${esc(step.id)}">${t("flow.15")}</button>
       </div>`
         : ""
     }`;
@@ -80,13 +81,13 @@ function stepRowHtml(step, { actions, manualOpen }) {
             ? `<div class="flow-progress">${progress.pct != null ? progressBarHtml(progress.pct) : ""}<div class="muted">${esc(stepProgressText(progress))}</div></div>`
             : ""
         }
-        ${step.status === "failed" && step.optional ? `<div class="muted">${SEMANTIC_OFF_TEXT}. 다시 시도해 성공하면 의미 검색이 켜집니다.</div>` : ""}
+        ${step.status === "failed" && step.optional ? `<div class="muted">${SEMANTIC_OFF_TEXT}${t("flow.16")}</div>` : ""}
         ${step.status === "failed" && actions ? failedActionsHtml(step, manualOpen.has(step.id)) : ""}
       </div>
     </li>`;
 }
 
-/** Step list; with actions, a failed step gets 다시 시도 and 수동 안내 (data-flow-action buttons). */
+/** Step list; with actions, a failed step gets Retry and Help (data-flow-action buttons). */
 export function flowStepsHtml(flow, { actions = false, manualOpen = new Set() } = {}) {
   return `<ol class="flow-steps">${flow.steps.map((step) => stepRowHtml(step, { actions, manualOpen })).join("")}</ol>`;
 }

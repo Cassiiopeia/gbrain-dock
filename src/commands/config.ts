@@ -1,6 +1,7 @@
 // gbrain-dock config                         show config.json merged over the defaults (no secrets live there)
 // gbrain-dock config --set key.path=value    plan one change; with --apply write it
 
+import { isLanguage, LANGUAGES } from "../core/i18n.ts";
 import { isProvider, PROVIDERS } from "../core/llm.ts";
 import { DEFAULT_CONFIG, configPath, loadConfig, type AppConfig } from "../core/config.ts";
 import { docsPathProblem, migrateDocsConfig, normalizeDocsFolder } from "../core/docs-folders.ts";
@@ -57,7 +58,7 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
     return value;
   }
   if (typeof value !== "string") throw new DockError("bad_config_value", `${key} takes a string`);
-  if (key === "language" && value !== "ko" && value !== "en") throw new DockError("bad_config_value", "language is ko or en");
+  if (key === "language" && !isLanguage(value)) throw new DockError("bad_config_value", `language is one of ${LANGUAGES.map((entry) => entry.id).join(", ")}`);
   if (key === "gbrain.channel" && !/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/.test(value)) throw new DockError("bad_config_value", "gbrain.channel is stable or a tag or commit of garrytan/gbrain");
   return value;
 }

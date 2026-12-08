@@ -4,18 +4,18 @@
 import type { EngineCalls, HttpMethod } from "./engine-calls.ts";
 import { EngineCallError } from "./engine-calls.ts";
 import { UiUnavailableError, type EngineAdapter, type FlowView, type HealthView } from "./types.ts";
+import { m } from "../core/i18n.ts";
 
 export type FlowMethods = Pick<EngineAdapter, "getFlow" | "startFlow" | "getHealth" | "checkHealth" | "repairHealth">;
 
-const FLOW_RUNNING_MESSAGE = "설치가 이미 진행 중입니다. 진행 상황은 초기 설정 화면에서 볼 수 있습니다.";
 
 export function flowMethods(calls: EngineCalls): FlowMethods {
   // callRaw instead of call: already_running here means the install flow, not a maintenance run.
   async function send<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
     const response = await calls.callRaw<T>(method, path, body);
     if (response.ok) return response.data as T;
-    if (response.code === "not_implemented") throw new UiUnavailableError("자동 설치·상시 점검");
-    if (response.code === "already_running") throw new EngineCallError("already_running", FLOW_RUNNING_MESSAGE);
+    if (response.code === "not_implemented") throw new UiUnavailableError(m("engine-onboarding.02"));
+    if (response.code === "already_running") throw new EngineCallError("already_running", m("engine-onboarding.01"));
     const message = response.error?.message ?? response.code;
     throw new EngineCallError(response.code, response.error?.hint ? `${message} (${response.error.hint})` : message);
   }

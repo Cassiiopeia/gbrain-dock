@@ -1,3 +1,4 @@
+import type { Language } from "./i18n.ts";
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { migrateDocsConfig, normalizeDocsFolders, type DocsFolder } from "./docs-folders.ts";
@@ -88,8 +89,8 @@ export interface AppConfig {
     limit: number;
     snippetChars: number;
   };
-  /** Language of text gbrain-dock writes into harness instruction blocks and extension messages. */
-  language: "ko" | "en";
+  /** Language of the UI, tray and messages, and of the text written into harness instruction blocks (zh-CN uses English there). */
+  language: Language;
   /** Document folders imported into gbrain: only folders whose documents changed are imported again. */
   docsFolders: DocsFolder[];
   ingest: {

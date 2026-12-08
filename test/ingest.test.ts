@@ -189,12 +189,12 @@ describe("runCliStep", () => {
     const exit = await runCliStep(failing, "import", ["import", "x"], 900_000, log, clock());
     expect(exit.result).toBe("exit 2");
     expect(exit.ok).toBe(false);
-    expect(exit.issue).toBe("import: 종료 코드 2 (로그 확인)");
+    expect(exit.issue).toBe("import: exit code 2 (see the log)");
 
     const slow = fakeGbrain(() => ({ exitCode: 1, timedOut: true }));
     const timeout = await runCliStep(slow, "import", ["import", "x"], 900_000, log, clock());
     expect(timeout.result).toBe("timeout");
-    expect(timeout.issue).toBe("import: 15분 초과로 중단");
+    expect(timeout.issue).toBe("import: stopped after 15 min");
   });
 
   test("a runner that throws gives result failed", async () => {

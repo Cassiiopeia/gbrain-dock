@@ -5,6 +5,7 @@
 
 import { flowPct } from "../../onboarding/flow.ts";
 import type { EngineAdapter, FlowStepId, FlowStepView, FlowView, HealthItem, HealthView } from "../types.ts";
+import { m } from "../../core/i18n.ts";
 
 interface MockStepSpec {
   id: FlowStepId;
@@ -22,35 +23,35 @@ interface MockStepSpec {
 }
 
 const MOCK_STEPS: MockStepSpec[] = [
-  { id: "check", label: "점검", manual: "gbrain-dock doctor", ms: 1200, detail: "설치하거나 시작할 항목: gbrain, Ollama, 임베딩 모델" },
-  { id: "ports", label: "포트 확정", manual: "gbrain-dock config --set port=<free port> --apply  (web UI: uiPort)", ms: 600, detail: "gbrain 3131, 웹 UI 3132" },
-  { id: "bun", label: "bun 런타임", manual: "install bun (https://bun.sh), or set gbrain-dock config --set paths.bun=<bun.exe> --apply", ms: 600, detail: "준비됨: gbrain-dock.exe 내장 bun 런타임", skipped: true },
-  { id: "gbrain-install", label: "gbrain 설치", manual: "bun install -g github:garrytan/gbrain#stable", ms: 3500, phase: "download", detail: "gbrain 설치 완료" },
-  { id: "brain", label: "brain 초기화·AI 설정", manual: "gbrain-dock setup --apply  (brain init, gbrain AI settings, MCP token)", ms: 2500, detail: "완료: brain 초기화, AI 설정, MCP 토큰" },
+  { id: "check", label: m("store-flow.01"), manual: "gbrain-dock doctor", ms: 1200, detail: m("store-flow.02") },
+  { id: "ports", label: m("store-flow.03"), manual: "gbrain-dock config --set port=<free port> --apply  (web UI: uiPort)", ms: 600, detail: m("store-flow.04") },
+  { id: "bun", label: m("store-flow.05"), manual: "install bun (https://bun.sh), or set gbrain-dock config --set paths.bun=<bun.exe> --apply", ms: 600, detail: m("store-flow.06"), skipped: true },
+  { id: "gbrain-install", label: m("store-flow.07"), manual: "bun install -g github:garrytan/gbrain#stable", ms: 3500, phase: "download", detail: m("store-flow.08") },
+  { id: "brain", label: m("store-flow.09"), manual: "gbrain-dock setup --apply  (brain init, gbrain AI settings, MCP token)", ms: 2500, detail: m("store-flow.10") },
   {
     id: "ollama",
     label: "Ollama",
     manual: "Download ollama-windows-amd64.zip from the Ollama releases, extract it into %LOCALAPPDATA%\\Programs\\Ollama, then run gbrain-dock config --set ollama.manage=true --apply",
     ms: 3500,
     phase: "download",
-    detail: "설치 완료; Ollama 시작함 (실행 중)",
+    detail: m("store-flow.11"),
     optional: true,
   },
   {
     id: "ollama-model",
-    label: "임베딩 모델",
+    label: m("store-flow.12"),
     manual: "ollama pull bge-m3 once Ollama runs; if registry access is blocked, copy the manifest and blobs into %USERPROFILE%\\.ollama\\models",
     ms: 5000,
     phase: "pulling bge-m3",
-    detail: "bge-m3 받기 완료 (registry, 1200MB)",
+    detail: m("store-flow.13"),
     optional: true,
   },
-  { id: "serve", label: "gbrain 서버 시작", manual: 'gbrain-dock serve --tray  (log: <stateDir>/logs/gbrain-server.log), or the tray menu "restart"', ms: 2000, detail: "gbrain 서버 실행 중 (포트 3131)" },
-  { id: "harness", label: "AI 도구 연결", manual: "gbrain-dock harness status, then gbrain-dock harness apply --apply  (or the 연결 page of the web UI)", ms: 1500, detail: "프로필 2개 연결됨. 열려 있는 AI 도구는 다시 시작해야 적용됩니다" },
-  { id: "autostart", label: "자동 시작", manual: "gbrain-dock autostart on --apply  (or the 설정 page of the web UI)", ms: 600, detail: "이전 선택 유지: 켜짐", skipped: true },
+  { id: "serve", label: m("store-flow.14"), manual: 'gbrain-dock serve --tray  (log: <stateDir>/logs/gbrain-server.log), or the tray menu "restart"', ms: 2000, detail: m("store-flow.15") },
+  { id: "harness", label: m("store-flow.16"), manual: m("store-flow.17"), ms: 1500, detail: m("store-flow.18") },
+  { id: "autostart", label: m("store-flow.19"), manual: m("store-flow.20"), ms: 600, detail: m("store-flow.21"), skipped: true },
 ];
 
-const MOCK_FAIL_DETAIL = "받지 못했습니다: registry.ollama.ai가 응답하지 않습니다 (mock 실패)";
+const MOCK_FAIL_DETAIL = m("store-flow.22");
 
 /** What the mock flow needs from the rest of the mock store. */
 export interface MockFlowHost {
@@ -123,10 +124,10 @@ export class MockFlow {
   }
 
   start(from?: FlowStepId, trigger: FlowView["trigger"] = "onboarding"): FlowView {
-    if (this.isRunning) throw codedError("already_running", "설치가 이미 진행 중입니다. 진행 상황은 초기 설정 화면에서 볼 수 있습니다.");
+    if (this.isRunning) throw codedError("already_running", m("store-flow.23"));
     if (!this.host.hasApiKey()) return this.view();
     const fromIndex = from ? MOCK_STEPS.findIndex((spec) => spec.id === from) : 0;
-    if (fromIndex < 0) throw codedError("bad_request", `알 수 없는 설치 단계: ${from}`);
+    if (fromIndex < 0) throw codedError("bad_request", `${m("store-flow.24")}${from}`);
     const failStep = this.host.failStep();
     const failIndex = failStep ? MOCK_STEPS.findIndex((spec) => spec.id === failStep) : -1;
     const previous = this.last?.steps ?? MOCK_STEPS.map(freshStep);
@@ -164,15 +165,15 @@ function healthItems(host: MockFlowHost): HealthItem[] {
   const isServing = host.isServerRunning();
   const passed = (id: FlowStepId, detail: string): HealthItem => ({ id, label: MOCK_STEPS.find((spec) => spec.id === id)?.label ?? id, ok: true, detail });
   return [
-    { id: "api-key", label: "API Key", ok: hasKey, detail: hasKey ? "저장됨" : "미설정 (초기 설정에서 입력 필요)" },
-    passed("bun", "내장 bun 런타임 준비됨"),
-    passed("gbrain-install", "gbrain 설치됨"),
-    passed("brain", "brain 및 MCP 토큰 준비됨"),
-    passed("ollama", "실행 중 (Ollama 기본 주소)"),
-    passed("ollama-model", "bge-m3 준비됨 (Ollama에 등록됨)"),
-    { id: "serve", label: "gbrain 서버 시작", ok: isServing, detail: isServing ? "gbrain 서버 실행 중 (포트 3131)" : "gbrain 서버 중지됨" },
-    passed("harness", "연결됨 (사용자가 끈 1개는 그대로 둠)"),
-    passed("autostart", "등록됨 (Windows 로그인 시 시작)"),
+    { id: "api-key", label: "API Key", ok: hasKey, detail: hasKey ? m("store-flow.25") : m("store-flow.26") },
+    passed("bun", m("store-flow.27")),
+    passed("gbrain-install", m("store-flow.28")),
+    passed("brain", m("store-flow.29")),
+    passed("ollama", m("store-flow.30")),
+    passed("ollama-model", m("store-flow.31")),
+    { id: "serve", label: m("store-flow.14"), ok: isServing, detail: isServing ? m("store-flow.15") : m("store-flow.32") },
+    passed("harness", m("store-flow.33")),
+    passed("autostart", m("store-flow.34")),
   ];
 }
 

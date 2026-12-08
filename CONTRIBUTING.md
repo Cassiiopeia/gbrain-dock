@@ -59,13 +59,12 @@ The interface speaks English, Korean and Simplified Chinese. Strings live in one
 To add a language (use a BCP 47 tag such as `ja` or `pt-BR`):
 
 1. Copy `en.json` to `<lang>.json` in both locale folders and translate the values. Keep the keys and the `{placeholders}` unchanged.
-2. Add the language to the list in `src/core/i18n.ts` with its own name (for example `日本語`).
-3. Run `bun test`: the locale test fails if a key is missing, extra, or has different placeholders.
-4. Optionally add `README.<lang>.md` and link it from every README's language line.
+2. Register it: add it to `LANGUAGES` in `src/core/i18n.ts` with its own name (for example `日本語`), import the server file into `MESSAGES` there, and import the page file into `UI_LOCALES` in `src/ui/assets.ts`.
+3. Add a work-summary prompt for it in `src/maintenance/summarizer.ts` (`bun run typecheck` points at the place).
+4. Run `bun test`: the locale test fails if a key is missing, extra, or has different placeholders, and an architecture rule fails if Korean text is written outside the locale files.
+5. Optionally add `README.<lang>.md` and link it from every README's language line.
 
 Missing keys fall back to English, so a partial translation is still useful.
-
-> The move of every string into these files is tracked in the first issue of the [issue list](https://github.com/Cassiiopeia/gbrain-dock/issues). Until it is merged, parts of the page are still hard-coded in Korean.
 
 ## Reporting bugs
 

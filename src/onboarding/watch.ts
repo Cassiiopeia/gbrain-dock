@@ -8,6 +8,7 @@
 import { errorMessage } from "../core/errors.ts";
 import type { OnboardingFlow } from "./flow.ts";
 import type { FlowTask, HealthItem, HealthView } from "./types.ts";
+import { m } from "../core/i18n.ts";
 
 export interface HealthWatchOptions {
   tasks: FlowTask[];
@@ -75,7 +76,7 @@ export class HealthWatch {
     });
   }
 
-  /** The dashboard's 설치/복구 button: the whole flow, whatever the backoff says. */
+  /** The dashboard's Install/repair button: the whole flow, whatever the backoff says. */
   repair(): void {
     this.startRepair("manual repair");
   }
@@ -122,7 +123,7 @@ export class HealthWatch {
     if (this.opts.flow.isRunning || !this.opts.hasApiKey()) return;
     const backoff = this.opts.repairBackoffMs ?? DEFAULT_REPAIR_BACKOFF_MS;
     if (this.lastRepairFailedAt !== null && this.now().getTime() - this.lastRepairFailedAt < backoff) {
-      this.state.repairHeld = `the last automatic repair failed; next try after ${new Date(this.lastRepairFailedAt + backoff).toISOString()} (or press 설치/복구)`;
+      this.state.repairHeld = `${m("watch.01", { toISOString: new Date(this.lastRepairFailedAt + backoff).toISOString() })}`;
       return;
     }
     const broken = view.items.filter((item) => !item.ok).map((item) => item.id);

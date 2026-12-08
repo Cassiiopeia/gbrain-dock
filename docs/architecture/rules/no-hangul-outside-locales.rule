@@ -1,0 +1,5 @@
+description=User-facing text lives in locale files (src/locales, assets/ui/locales); only per-language prompt content and the language list may hold Korean
+paths=src/,assets/ui/
+extensions=.ts,.js,.html,.css
+exclude=src/locales/,assets/ui/locales/,src/core/i18n.ts,src/harness/claude.ts,src/harness/codex.ts,src/maintenance/summarizer.ts
+pattern=[가-힣]

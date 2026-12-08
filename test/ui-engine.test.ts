@@ -182,7 +182,7 @@ describe("engine adapter over the engine API", () => {
       expect(step).not.toHaveProperty("content");
       expect(step).not.toHaveProperty("body");
     }
-    await expect(adapter.applyHarness({ harness: "claude-code", targetId: "default", operation: "install", confirmed: false })).rejects.toThrow("Plan");
+    await expect(adapter.applyHarness({ harness: "claude-code", targetId: "default", operation: "install", confirmed: false })).rejects.toThrow("plan preview");
   });
 
   test("doctor and onboarding reflect engine checks", async () => {
@@ -263,7 +263,7 @@ describe("maintenance mapping", () => {
     expect(rows[0].isDefault).toBe(true);
     expect(rows[1].folders.map((folder) => folder.path)).toEqual(["D:/wt/a/docs", "D:/wt/b/docs"]);
     expect(rows[1].error).toBe("D:/wt/b/docs: import: 종료 코드 1");
-    expect(rows[2].error).toContain("일치하는 폴더가 없습니다");
+    expect(rows[2].error).toContain("No folder matches");
   });
 
   test("schedule maps to manual, hourly and daily", () => {
@@ -279,15 +279,15 @@ describe("maintenance mapping", () => {
       { date: "2026-12-01", id: "a1", title: "old", cwd: null, model: null },
       { date: "2026-12-03", id: "b2", title: "new", cwd: "D:\\repo", model: "opus" },
     ])).toEqual([
-      { id: "b2", date: "2026-12-03", title: "new", sessionCount: 1, tools: ["opus"], summary: "작업 폴더: D:\\repo" },
+      { id: "b2", date: "2026-12-03", title: "new", sessionCount: 1, tools: ["opus"], summary: "Working folder: D:\\repo" },
       { id: "a1", date: "2026-12-01", title: "old", sessionCount: 1, tools: [], summary: "" },
     ]);
   });
 
   test("managed Ollama state is shown; unmanaged falls back to reachability", () => {
     expect(ollamaComponent({ reachable: false, model: false, managed: true, state: "failed" }).health).toBe("error");
-    expect(ollamaComponent({ reachable: true, model: true, managed: true, state: "external" }).detail).toContain("시작하지 않은");
-    expect(ollamaComponent({ reachable: true, model: true })).toEqual({ health: "running", detail: "응답함" });
+    expect(ollamaComponent({ reachable: true, model: true, managed: true, state: "external" }).detail).toContain("did not start");
+    expect(ollamaComponent({ reachable: true, model: true })).toEqual({ health: "running", detail: "answering" });
   });
 });
 
@@ -307,7 +307,7 @@ describe("engine adapter with maintenance routes", () => {
     maintenance.state.running = null;
     await adapter.ingestFolder();
     expect(maintenance.requests[1].source).toBeUndefined();
-    await expect(adapter.ingestFolder(join(ctx.home, "other"))).rejects.toThrow("등록되지 않은");
+    await expect(adapter.ingestFolder(join(ctx.home, "other"))).rejects.toThrow("not registered");
 
     maintenance.state.busy = true;
     await expect(adapter.ingestFolder()).rejects.toMatchObject({ code: "already_running" });
@@ -320,8 +320,8 @@ describe("engine adapter with maintenance routes", () => {
     const root = ctx.home.replace(/\\/g, "/");
     for (const name of ["a", "b"]) mkdirSync(join(ctx.home, "wt", name, "docs"), { recursive: true });
     const pattern = `${root}/wt/*/docs`;
-    await expect(adapter.addFolder(`${root}/wt/*x/docs`)).rejects.toThrow("한 단계 전체");
-    await expect(adapter.addFolder("relative/docs")).rejects.toThrow("절대 경로");
+    await expect(adapter.addFolder(`${root}/wt/*x/docs`)).rejects.toThrow("whole path level");
+    await expect(adapter.addFolder("relative/docs")).rejects.toThrow("absolute path");
     const rows = await adapter.addFolder(pattern);
     expect(rows[0]).toMatchObject({ path: pattern, wildcard: true, status: "idle", docCount: null, lastIndexedAt: null });
     expect(rows[0].folders.map((folder) => folder.path)).toEqual([`${root}/wt/a/docs`, `${root}/wt/b/docs`]);

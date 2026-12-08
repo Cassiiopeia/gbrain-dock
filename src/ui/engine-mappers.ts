@@ -9,6 +9,7 @@ import type { SetupStep } from "../commands/setup.ts";
 import type { PortChangeNotice } from "../serve/port-assign.ts";
 import { portChangeAlert } from "./port-change-alert.ts";
 import type { ComponentStatus, DoctorCheck, LogEntry, OnboardingState, ServiceHealth, StatusAlert, SystemStatus, UpdateState } from "./types.ts";
+import { m } from "../core/i18n.ts";
 
 export function mapDoctorChecks(report: DoctorReport): DoctorCheck[] {
   return report.checks.map((check) => ({
@@ -50,27 +51,27 @@ export function parseLogLine(line: string): LogEntry {
 /** Dashboard alert for a gbrain port held by a program gbrain-dock did not start. */
 export function portConflictAlert(conflict: PortConflict | null | undefined): StatusAlert | null {
   if (!conflict) return null;
-  const holder = conflict.holder === "gbrain" ? `pgb가 시작하지 않은 다른 gbrain 서버${conflict.holderVersion ? ` (${conflict.holderVersion})` : ""}` : "다른 프로그램";
-  const free = conflict.suggestedPort ? `빈 포트 ${conflict.suggestedPort}` : "빈 포트";
+  const holder = conflict.holder === "gbrain" ? `${m("engine-mappers.01")}${conflict.holderVersion ? ` (${conflict.holderVersion})` : ""}` : m("engine-mappers.02");
+  const free = conflict.suggestedPort ? `${m("engine-mappers.03")}${conflict.suggestedPort}` : m("engine-mappers.04");
   return {
-    title: `gbrain 포트 ${conflict.port} 사용 중 (다른 프로그램)`,
-    detail: `포트 ${conflict.port}을(를) ${holder}이(가) 쓰고 있어 gbrain 서버를 시작하지 않았습니다. pgb는 그 프로그램을 종료하지 않습니다. 설정 화면에서 gbrain 서버 포트를 ${free}로 바꾸거나 아래 명령을 실행한 뒤 pgb를 다시 시작하세요.`,
+    title: `${m("engine-mappers.05", { port: conflict.port })}`,
+    detail: `${m("engine-mappers.06", { port: conflict.port, holder, free })}`,
     command: conflict.fix,
   };
 }
 
 const OLLAMA_STATE: Record<NonNullable<EngineStatus["ollama"]["state"]>, { health: ServiceHealth; detail: string }> = {
-  running: { health: "running", detail: "응답함 (pgb가 관리)" },
-  external: { health: "running", detail: "응답함 (pgb가 시작하지 않은 Ollama)" },
-  starting: { health: "degraded", detail: "시작 중" },
-  stopped: { health: "stopped", detail: "중지됨" },
-  failed: { health: "error", detail: "시작 실패 (로그: ollama)" },
+  running: { health: "running", detail: m("engine-mappers.07") },
+  external: { health: "running", detail: m("engine-mappers.08") },
+  starting: { health: "degraded", detail: m("engine-mappers.09") },
+  stopped: { health: "stopped", detail: m("engine-mappers.10") },
+  failed: { health: "error", detail: m("engine-mappers.11") },
 };
 
 /** Ollama health; the managed state (ollama.manage) is finer than reachability when the engine reports it. */
 export function ollamaComponent(ollama: EngineStatus["ollama"]): Pick<ComponentStatus, "health" | "detail"> {
   if (ollama.managed && ollama.state && OLLAMA_STATE[ollama.state]) return { ...OLLAMA_STATE[ollama.state] };
-  return ollama.reachable ? { health: "running", detail: "응답함" } : { health: "stopped", detail: "응답 없음" };
+  return ollama.reachable ? { health: "running", detail: m("engine-mappers.12") } : { health: "stopped", detail: m("engine-mappers.13") };
 }
 
 export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: string[], serverStartedAt: string | null, now: Date, portChange: PortChangeNotice | null = null): SystemStatus {
@@ -79,7 +80,7 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
   const components: ComponentStatus[] = [
     {
       id: "gbrain",
-      name: "gbrain 서버",
+      name: m("engine-mappers.14"),
       health,
       detail: server.lastError ? `${server.state}: ${redactText(server.lastError)}` : `${server.state}${server.version ? ` (gbrain ${server.version})` : ""}`,
       endpoint: `http://${config.bind}:${server.port}/mcp`,
@@ -92,15 +93,15 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
     },
     {
       id: "embedding",
-      name: `임베딩 모델 (${config.ollama.embeddingModel})`,
+      name: `${m("engine-mappers.15", { embeddingModel: config.ollama.embeddingModel })}`,
       health: status.ollama.model ? "running" : status.ollama.reachable ? "degraded" : "stopped",
-      detail: status.ollama.model ? "준비됨" : status.ollama.reachable ? `없음: ollama pull ${config.ollama.embeddingModel}` : "Ollama 응답 없음",
+      detail: status.ollama.model ? m("engine-mappers.16") : status.ollama.reachable ? `${m("engine-mappers.17")}${config.ollama.embeddingModel}` : m("engine-mappers.18"),
     },
     {
       id: "workhorse",
       name: "Workhorse AI",
       health: status.apiKey.stored ? "running" : "degraded",
-      detail: status.apiKey.stored ? "API Key 저장됨 (연결 확인은 doctor)" : "API Key 미저장",
+      detail: status.apiKey.stored ? m("engine-mappers.19") : m("engine-mappers.20"),
       endpoint: config.ai.baseUrl,
     },
   ];

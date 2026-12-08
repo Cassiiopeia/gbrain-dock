@@ -1,11 +1,12 @@
 import { apiFetch, esc, features, fmtTime, renderCurrentView, runAction, showToast, unavailableNote, withBusy } from "../core.js";
+import { t } from "../i18n.js";
 
 let pollTimer = null;
 
 const STATUS_META = {
-  idle: { label: "대기", cls: "pill-muted" },
-  indexing: { label: "색인 중", cls: "pill-info" },
-  error: { label: "오류", cls: "pill-err" },
+  idle: { label: t("folders.01"), cls: "pill-muted" },
+  indexing: { label: t("folders.02"), cls: "pill-info" },
+  error: { label: t("folders.03"), cls: "pill-err" },
 };
 
 function folderStatusHtml(folder) {
@@ -15,29 +16,29 @@ function folderStatusHtml(folder) {
 
 /** Engine ingest runs in the background (folders come back "indexing"); the mock finishes at once. */
 function ingestMessage(folders, done) {
-  return folders.some((folder) => folder.status === "indexing") ? "색인을 시작했습니다. 백그라운드에서 진행됩니다." : done;
+  return folders.some((folder) => folder.status === "indexing") ? t("folders.04") : done;
 }
 
 function countText(folder) {
-  return folder.docCount === null || folder.docCount === undefined ? "-" : `${esc(folder.docCount)}건`;
+  return folder.docCount === null || folder.docCount === undefined ? "-" : `${esc(folder.docCount)}${t("folders.05")}`;
 }
 
 function timeText(folder) {
-  return esc(folder.lastIndexedAt ? fmtTime(folder.lastIndexedAt) : "아직 색인 안 됨");
+  return esc(folder.lastIndexedAt ? fmtTime(folder.lastIndexedAt) : t("folders.06"));
 }
 
 function folderButtonsHtml(path, { canRemove, canOpen = true }) {
   return `
                       <div class="row">
-                        <button class="btn btn-sm folder-ingest" data-path="${esc(path)}" ${features.ingest ? "" : "disabled"}>지금 색인</button>
-                        ${canOpen ? `<button class="btn btn-sm folder-open" data-path="${esc(path)}">열기</button>` : ""}
-                        ${canRemove ? `<button class="btn btn-danger btn-sm folder-del" data-path="${esc(path)}">제거</button>` : ""}
+                        <button class="btn btn-sm folder-ingest" data-path="${esc(path)}" ${features.ingest ? "" : "disabled"}>${t("folders.07")}</button>
+                        ${canOpen ? `<button class="btn btn-sm folder-open" data-path="${esc(path)}">${t("folders.25")}</button>` : ""}
+                        ${canRemove ? `<button class="btn btn-danger btn-sm folder-del" data-path="${esc(path)}">${t("folders.26")}</button>` : ""}
                       </div>`;
 }
 
 function subfolderRowsHtml(folder) {
   if (!folder.wildcard) return "";
-  if (!folder.folders.length) return `<tr><td colspan="5" class="muted" style="padding-left:28px;">└ 패턴과 일치하는 폴더가 아직 없습니다.</td></tr>`;
+  if (!folder.folders.length) return `<tr><td colspan="5" class="muted" style="padding-left:28px;">${t("folders.08")}</td></tr>`;
   return folder.folders
     .map(
       (sub) => `
@@ -53,12 +54,12 @@ function subfolderRowsHtml(folder) {
 }
 
 function folderRowsHtml(folders) {
-  if (!folders.length) return `<tr><td colspan="5" class="muted">등록된 문서 폴더가 없습니다.</td></tr>`;
+  if (!folders.length) return `<tr><td colspan="5" class="muted">${t("folders.09")}</td></tr>`;
   return folders
     .map(
       (folder) => `
                   <tr>
-                    <td class="mono">${esc(folder.path)}${folder.isDefault ? ` <span class="pill pill-ok">기본</span>` : ""}<div class="muted">source: ${esc(folder.source)} · ${esc((folder.extensions ?? []).join(", "))}</div></td>
+                    <td class="mono">${esc(folder.path)}${folder.isDefault ? ` <span class="pill pill-ok">${t("folders.27")}</span>` : ""}<div class="muted">source: ${esc(folder.source)} · ${esc((folder.extensions ?? []).join(", "))}</div></td>
                     <td>${countText(folder)}</td>
                     <td class="muted">${timeText(folder)}</td>
                     <td>${folderStatusHtml(folder)}</td>
@@ -75,14 +76,14 @@ function bindFolderActions(root) {
     const input = document.getElementById("folder-path-input");
     const trimmed = input.value.trim();
     if (!trimmed) {
-      showToast("폴더 경로를 입력해 주세요.", "err");
+      showToast(t("folders.10"), "err");
       input.focus();
       return;
     }
     await withBusy(form.querySelector('button[type="submit"]'), () =>
       runAction("/api/folders", {
         body: JSON.stringify({ path: trimmed }),
-        successMessage: "문서 폴더를 추가했습니다.",
+        successMessage: t("folders.11"),
         onSuccess: () => {
           input.value = "";
         },
@@ -93,14 +94,14 @@ function bindFolderActions(root) {
   const ingestAllBtn = document.getElementById("ingest-all");
   ingestAllBtn?.addEventListener("click", () =>
     withBusy(ingestAllBtn, () =>
-      runAction("/api/folders/ingest", { successMessage: (data) => ingestMessage(data, "전체 폴더 색인을 완료했습니다.") }),
+      runAction("/api/folders/ingest", { successMessage: (data) => ingestMessage(data, t("folders.12")) }),
     ),
   );
 
   root.querySelectorAll(".folder-ingest").forEach((button) =>
     button.addEventListener("click", () =>
       withBusy(button, () =>
-        runAction("/api/folders/ingest", { body: JSON.stringify({ path: button.dataset.path }), successMessage: (data) => ingestMessage(data, "폴더 색인을 완료했습니다.") }),
+        runAction("/api/folders/ingest", { body: JSON.stringify({ path: button.dataset.path }), successMessage: (data) => ingestMessage(data, t("folders.13")) }),
       ),
     ),
   );
@@ -121,7 +122,7 @@ function bindFolderActions(root) {
   root.querySelectorAll(".folder-del").forEach((button) =>
     button.addEventListener("click", () =>
       withBusy(button, () =>
-        runAction("/api/folders", { method: "DELETE", body: JSON.stringify({ path: button.dataset.path }), successMessage: "폴더를 제거했습니다." }),
+        runAction("/api/folders", { method: "DELETE", body: JSON.stringify({ path: button.dataset.path }), successMessage: t("folders.14") }),
       ),
     ),
   );
@@ -134,20 +135,20 @@ export async function renderFolders(root) {
     <div class="card">
       <div class="card-header">
         <div>
-          <div class="card-title">색인할 문서 폴더</div>
-          <div class="muted">로컬 Markdown 문서 폴더를 등록하면 바뀐 문서만 gbrain에 주기적으로 색인됩니다. 경로 한 단계를 *로 쓰면 그 아래 폴더를 모두 색인합니다(예: D:/repo-worktree/*/docs).</div>
+          <div class="card-title">${t("folders.15")}</div>
+          <div class="muted">${t("folders.16")}</div>
         </div>
-        <button id="ingest-all" class="btn btn-sm" type="button" ${features.ingest ? "" : "disabled"}>전체 지금 색인</button>
+        <button id="ingest-all" class="btn btn-sm" type="button" ${features.ingest ? "" : "disabled"}>${t("folders.17")}</button>
       </div>
-      ${features.ingest ? "" : unavailableNote("문서 색인(ingest)")}
+      ${features.ingest ? "" : unavailableNote(t("folders.28"))}
       <form id="folder-add-form" class="row" style="margin-bottom:14px;">
-        <input id="folder-path-input" class="input" style="flex:1;" placeholder="예: D:\\업무\\설계문서" />
-        <button class="btn btn-primary" type="submit">폴더 추가</button>
+        <input id="folder-path-input" class="input" style="flex:1;" placeholder="${t("folders.18")}" />
+        <button class="btn btn-primary" type="submit">${t("folders.19")}</button>
       </form>
       <div class="table-wrap">
         <table class="table">
           <thead>
-            <tr><th>폴더 경로</th><th>색인 건수</th><th>마지막 색인 시각</th><th>상태</th><th>작업</th></tr>
+            <tr><th>${t("folders.20")}</th><th>${t("folders.21")}</th><th>${t("folders.22")}</th><th>${t("folders.23")}</th><th>${t("folders.24")}</th></tr>
           </thead>
           <tbody>
             ${folderRowsHtml(folders)}

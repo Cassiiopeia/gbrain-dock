@@ -4,6 +4,7 @@ import { existsSync, statSync } from "node:fs";
 import type { Ctx } from "../core/context.ts";
 import { maskSecret } from "../core/redact.ts";
 import { getSecret, secretPath } from "../core/secrets.ts";
+import { m } from "../core/i18n.ts";
 
 /** Stored API key access for the UI: the masked form for views, the full key only for revealApiKey. */
 export interface ApiKeyAccess {
@@ -34,7 +35,7 @@ export function makeApiKeyAccess(ctx: Ctx): ApiKeyAccess {
     },
     async reveal() {
       const value = await getSecret(ctx, "api-key");
-      if (!value) throw Object.assign(new Error("저장된 API Key가 없습니다."), { code: "not_found" });
+      if (!value) throw Object.assign(new Error(m("engine-apikey.01")), { code: "not_found" });
       return { apiKey: value };
     },
   };

@@ -1,6 +1,7 @@
 // Session summarizer used by the worklog job. Every provider goes through core/llm.ts (the model chosen at
 // onboarding); provider claude-cli runs `claude --print` with the CLI's own login instead of an HTTP call.
 
+import type { Language } from "../core/i18n.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { complete, gbrainModel } from "../core/llm.ts";
@@ -48,10 +49,28 @@ const PROMPTS = {
     "=== 대화 기록 ===",
     "",
   ].join("\n"),
+  "zh-CN": [
+    "下面是开发者与 AI 编程工具之间一次会话的记录。请用简体中文写出这次会话的工作总结。",
+    "格式（Markdown；没有内容的部分写“无”）：",
+    "## 任务",
+    "（原样保留出现的 issue 编号、分支和仓库名）",
+    "## 已完成",
+    "（3 到 8 条：做了什么、做到哪一步）",
+    "## 原因与发现",
+    "（已确认的原因和了解到的事实；推测请标注“推测”）",
+    "## 决定",
+    "（用户给出的方向、偏好和更正）",
+    "## 下一步",
+    "（剩余工作）",
+    "规则：不要编造记录中没有的内容。不要写格式之外的问候或说明。",
+    "",
+    "=== 会话记录 ===",
+    "",
+  ].join("\n"),
 } as const;
 
 /** The summary prompt in the configured language; the transcript follows it directly. */
-export function worklogPrompt(language: "ko" | "en"): string {
+export function worklogPrompt(language: Language): string {
   return PROMPTS[language] ?? PROMPTS.en;
 }
 

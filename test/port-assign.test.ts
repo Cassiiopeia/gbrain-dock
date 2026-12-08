@@ -136,9 +136,9 @@ describe("automatic port move", () => {
     expect(notice).toMatchObject({ changes: [{ name: "port", from: 3293, to: 3294 }], rewired: ["claude-code:default"], failed: [], shownBy: process.pid });
 
     const alert = portChangeAlert(notice)!;
-    expect(alert.title).toBe("포트 자동 변경: gbrain 3293 -> 3294 (다른 프로그램이 사용 중)");
-    expect(alert.detail).toContain("연결된 도구 1개를 새 포트로 다시 연결했습니다");
-    expect(alert.detail).toContain("AI 도구 세션은 다시 시작하세요");
+    expect(alert.title).toBe("Port changed automatically: gbrain 3293 -> 3294 (used by another program)");
+    expect(alert.detail).toContain("Tools reconnected to the new port: 1.");
+    expect(alert.detail).toContain("Restart open AI-tool sessions.");
     expect(alert.command).toBeUndefined();
     const tray = trayState({ server }, notice);
     expect(tray.health).toBe("running");

@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="ko" data-theme="light">
+<html lang="__GBRAIN_DOCK_LANG__" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="gbrain-dock-token" content="__GBRAIN_DOCK_TOKEN__">
   <meta name="gbrain-dock-token-header" content="__GBRAIN_DOCK_TOKEN_HEADER__">
   <meta name="gbrain-dock-version" content="__GBRAIN_DOCK_VERSION__">
-  <title>__GBRAIN_DOCK_PRODUCT__ 관리</title>
+  <title>{{index.title}}</title>
+  <!--__GBRAIN_DOCK_I18N__-->
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -20,44 +21,44 @@
         </div>
       </div>
 
-      <nav class="nav" aria-label="주 메뉴">
+      <nav class="nav" aria-label="{{index.nav}}">
         <button class="nav-item active" data-view="dashboard">
-          <span class="nav-dot"></span>상태 대시보드
+          <span class="nav-dot"></span>{{app.01}}
         </button>
         <button class="nav-item" data-view="onboarding">
-          <span class="nav-dot"></span>초기 설정 (온보딩)
+          <span class="nav-dot"></span>{{app.02}}
         </button>
         <button class="nav-item" data-view="harnesses">
-          <span class="nav-dot"></span>하네스 관리
+          <span class="nav-dot"></span>{{app.03}}
         </button>
         <button class="nav-item" data-view="folders">
-          <span class="nav-dot"></span>문서 폴더
+          <span class="nav-dot"></span>{{app.04}}
         </button>
         <button class="nav-item" data-view="capture">
-          <span class="nav-dot"></span>요약 / 세션
+          <span class="nav-dot"></span>{{app.05}}
         </button>
         <button class="nav-item" data-view="update">
-          <span class="nav-dot"></span>업데이트
+          <span class="nav-dot"></span>{{app.06}}
         </button>
         <button class="nav-item" data-view="settings">
-          <span class="nav-dot"></span>설정
+          <span class="nav-dot"></span>{{app.07}}
         </button>
       </nav>
 
       <div class="sidebar-footer">
-        <div class="loopback-badge">127.0.0.1 로컬 전용</div>
-        <button id="theme-toggle" class="btn btn-ghost btn-sm" type="button">다크 모드</button>
+        <div class="loopback-badge">{{index.loopback}}</div>
+        <button id="theme-toggle" class="btn btn-ghost btn-sm" type="button">{{core.15}}</button>
       </div>
     </aside>
 
     <div class="main-wrap">
       <header class="topbar">
         <div class="topbar-left">
-          <h1 id="page-title" class="page-title">상태 대시보드</h1>
-          <span id="server-pill" class="pill pill-muted">확인 중</span>
+          <h1 id="page-title" class="page-title">{{app.01}}</h1>
+          <span id="server-pill" class="pill pill-muted">{{index.checking}}</span>
         </div>
         <div class="topbar-actions">
-          <button id="quick-refresh" class="btn btn-ghost btn-sm" type="button">새로고침</button>
+          <button id="quick-refresh" class="btn btn-ghost btn-sm" type="button">{{index.refresh}}</button>
         </div>
       </header>
 
@@ -69,7 +70,7 @@
     <div class="modal">
       <div class="modal-header">
         <h2 id="modal-title" class="modal-title"></h2>
-        <button id="modal-close" class="btn btn-ghost btn-sm" type="button" aria-label="닫기">✕</button>
+        <button id="modal-close" class="btn btn-ghost btn-sm" type="button" aria-label="{{index.close}}">✕</button>
       </div>
       <div id="modal-body" class="modal-body"></div>
       <div id="modal-footer" class="modal-footer"></div>

@@ -1,10 +1,12 @@
 // Shared helpers for the web UI views: API calls, toasts, the modal, the theme and formatting.
 
+import { LOCALE, t } from "./i18n.js";
+
 const dockToken = document.querySelector('meta[name="gbrain-dock-token"]')?.getAttribute("content") ?? "";
 
 const TOKEN_HEADER = document.querySelector('meta[name="gbrain-dock-token-header"]')?.getAttribute("content") || "X-GBRAIN-DOCK-Token";
 
-export const UNAVAILABLE_TEXT = "이 버전에서는 사용할 수 없습니다.";
+export const UNAVAILABLE_TEXT = t("core.01");
 
 export let features = { mode: "mock", serverStartStop: true, ingest: true, summarySchedule: true, worklogs: true, updateChannel: true, dataDirEdit: true };
 
@@ -21,7 +23,7 @@ export function fmtTime(iso) {
   if (!iso) return "-";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString("ko-KR", { hour12: false });
+  return date.toLocaleString(LOCALE, { hour12: false });
 }
 
 export function fmtUptime(totalSeconds) {
@@ -29,7 +31,7 @@ export function fmtUptime(totalSeconds) {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  return hours > 0 ? `${hours}시간 ${minutes}분` : minutes > 0 ? `${minutes}분 ${seconds}초` : `${seconds}초`;
+  return hours > 0 ? `${hours}${t("core.02", { minutes })}` : minutes > 0 ? `${minutes}${t("core.03", { seconds })}` : `${seconds}${t("core.04")}`;
 }
 
 export function showToast(message, kind = "ok") {
@@ -59,7 +61,7 @@ export async function copyText(text) {
   area.select();
   const copied = document.execCommand("copy");
   area.remove();
-  if (!copied) throw new Error("클립보드에 복사하지 못했습니다.");
+  if (!copied) throw new Error(t("core.05"));
 }
 
 /** Product name the server wrote into the page (one place to rename it: src/core/product.ts). */
@@ -76,7 +78,7 @@ export async function apiFetch(path, options = {}) {
   const response = await fetch(path, { ...options, method, headers });
   const payload = await response.json();
   if (!response.ok || !payload.ok) {
-    const error = new Error(payload.code === "not_available" ? `${UNAVAILABLE_TEXT} (${payload.error})` : payload.error || `요청 실패 (${response.status})`);
+    const error = new Error(payload.code === "not_available" ? `${UNAVAILABLE_TEXT} (${payload.error})` : payload.error || `${t("core.06", { status: response.status })}`);
     error.code = payload.code;
     throw error;
   }
@@ -105,14 +107,14 @@ export async function loadFeatures() {
 }
 
 const HEALTH_META = {
-  running: { label: "실행 중", cls: "pill-ok" },
-  stopped: { label: "중지됨", cls: "pill-muted" },
-  degraded: { label: "저하됨", cls: "pill-warn" },
-  error: { label: "오류", cls: "pill-err" },
+  running: { label: t("core.07"), cls: "pill-ok" },
+  stopped: { label: t("core.08"), cls: "pill-muted" },
+  degraded: { label: t("core.09"), cls: "pill-warn" },
+  error: { label: t("core.10"), cls: "pill-err" },
 };
 
 export function formatVersionText(version) {
-  if (!version || version.includes("__GBRAIN_DOCK_VERSION__")) return "버전 확인 중";
+  if (!version || version.includes("__GBRAIN_DOCK_VERSION__")) return t("core.11");
   return version.startsWith("v") ? version : `v${version}`;
 }
 
@@ -123,7 +125,7 @@ export function updateTopStatus(status) {
   const verText = formatVersionText(status.dockVersion);
   const verEl = document.getElementById("sidebar-version");
   if (verEl) verEl.textContent = verText;
-  document.title = status.dockVersion ? `${productName()} 관리 (${verText})` : `${productName()} 관리`;
+  document.title = status.dockVersion ? `${productName()} ${t("core.12", { verText })}` : `${productName()} ${t("core.13")}`;
   const pill = document.getElementById("server-pill");
   if (pill) {
     const meta = HEALTH_META[status.serverState] ?? HEALTH_META.stopped;
@@ -138,7 +140,7 @@ export function initVersionBadge() {
   const verEl = document.getElementById("sidebar-version");
   if (verEl) verEl.textContent = verText;
   if (!metaVer.includes("__GBRAIN_DOCK_VERSION__") && metaVer) {
-    document.title = `${productName()} 관리 (${verText})`;
+    document.title = `${productName()} ${t("core.12", { verText })}`;
   }
 }
 
@@ -160,7 +162,7 @@ function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   localStorage.setItem("gbrain-dock-theme", theme);
   const button = document.getElementById("theme-toggle");
-  button.textContent = theme === "dark" ? "라이트 모드" : "다크 모드";
+  button.textContent = theme === "dark" ? t("core.14") : t("core.15");
 }
 
 export function initTheme() {

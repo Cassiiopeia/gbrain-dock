@@ -1,8 +1,9 @@
-// Dashboard "상시 점검" card: the engine's health watch (refreshed every 30 seconds while the card is on screen),
-// a check-now button, and 설치/복구, whose install flow progress is polled into the same card.
+// Dashboard "Health" card: the engine's health watch (refreshed every 30 seconds while the card is on screen),
+// a check-now button, and Install/repair, whose install flow progress is polled into the same card.
 
 import { UNAVAILABLE_TEXT, apiFetch, esc, fmtTime, renderCurrentView, showToast, withBusy } from "../core.js";
 import { SEMANTIC_OFF_TEXT, STEP_META, currentStepText, pollFlow, progressBarHtml } from "./flow.js";
+import { t } from "../i18n.js";
 
 const HEALTH_REFRESH_MS = 30_000;
 
@@ -11,7 +12,7 @@ let stopFlowPoll = () => {};
 
 /** Placeholder the dashboard renders; mountHealthCard fills it. */
 export function healthCardHtml() {
-  return `<div id="health-card" class="card"><div class="card-title">상시 점검</div><div class="muted" style="margin-top:6px;">불러오는 중…</div></div>`;
+  return `<div id="health-card" class="card"><div class="card-title">${t("health.01")}</div><div class="muted" style="margin-top:6px;">${t("health.02")}</div></div>`;
 }
 
 function itemRowHtml(item) {
@@ -28,7 +29,7 @@ function flowSectionHtml(flow) {
   if (flow.status === "running") {
     return `
       <div class="health-flow">
-        <div class="between"><strong>${flow.trigger === "repair" ? "복구 중" : "설치 중"}</strong><span class="muted">${flow.pct}%</span></div>
+        <div class="between"><strong>${flow.trigger === "repair" ? t("health.13") : t("health.14")}</strong><span class="muted">${flow.pct}%</span></div>
         ${progressBarHtml(flow.pct)}
         <div class="muted">${esc(currentStepText(flow))}</div>
       </div>`;
@@ -38,8 +39,8 @@ function flowSectionHtml(flow) {
     return `
       <div class="health-flow health-bad">
         <div class="between">
-          <strong>${STEP_META.failed.icon} 마지막 설치/복구 실패: ${esc(step?.label ?? "-")}</strong>
-          <button class="btn btn-sm" type="button" data-health-action="onboarding">초기 설정에서 다시 시도</button>
+          <strong>${STEP_META.failed.icon} ${t("health.03")}${esc(step?.label ?? "-")}</strong>
+          <button class="btn btn-sm" type="button" data-health-action="onboarding">${t("health.04")}</button>
         </div>
         <div>${esc(step?.detail ?? "")}</div>
       </div>`;
@@ -53,18 +54,18 @@ function cardInnerHtml(health, flow) {
   return `
     <div class="card-header">
       <div>
-        <span class="card-title">상시 점검</span>
-        <span class="pill ${bad.length ? "pill-err" : "pill-ok"}" style="margin-left:8px;">${bad.length ? `${bad.length}개 확인 필요` : "정상"}</span>
-        <div class="muted" style="margin-top:4px;">마지막 점검 ${esc(fmtTime(health.checkedAt))}${health.lastRepairAt ? ` · 마지막 복구 ${esc(fmtTime(health.lastRepairAt))}` : ""}</div>
+        <span class="card-title">${t("health.01")}</span>
+        <span class="pill ${bad.length ? "pill-err" : "pill-ok"}" style="margin-left:8px;">${bad.length ? `${bad.length}${t("health.15")}` : t("health.16")}</span>
+        <div class="muted" style="margin-top:4px;">${t("health.05")}${esc(fmtTime(health.checkedAt))}${health.lastRepairAt ? ` ${t("health.17")}${esc(fmtTime(health.lastRepairAt))}` : ""}</div>
       </div>
       <div class="row">
-        <button class="btn btn-sm" type="button" data-health-action="check">지금 점검</button>
-        <button class="btn ${bad.length ? "btn-primary" : ""} btn-sm" type="button" data-health-action="repair" ${isRunning ? "disabled" : ""}>설치/복구</button>
+        <button class="btn btn-sm" type="button" data-health-action="check">${t("health.06")}</button>
+        <button class="btn ${bad.length ? "btn-primary" : ""} btn-sm" type="button" data-health-action="repair" ${isRunning ? "disabled" : ""}>${t("health.07")}</button>
       </div>
     </div>
     ${health.repairHeld ? `<div class="health-held">${esc(health.repairHeld)}</div>` : ""}
     ${flowSectionHtml(flow)}
-    ${health.items.length ? `<ul class="health-items">${health.items.map(itemRowHtml).join("")}</ul>` : `<div class="muted">아직 점검 결과가 없습니다. [지금 점검]을 눌러 주세요.</div>`}`;
+    ${health.items.length ? `<ul class="health-items">${health.items.map(itemRowHtml).join("")}</ul>` : `<div class="muted">${t("health.18")}</div>`}`;
 }
 
 function clearTimers() {
@@ -90,8 +91,8 @@ function followFlow(card) {
         else void loadInto(card);
         return;
       }
-      if (flow.status === "partial") showToast(`설치/복구가 끝났습니다. ${SEMANTIC_OFF_TEXT}`);
-      else showToast(flow.status === "done" ? "설치/복구가 끝났습니다." : "설치/복구 중 한 단계가 실패했습니다.", flow.status === "done" ? "ok" : "err");
+      if (flow.status === "partial") showToast(`${t("health.08")}${SEMANTIC_OFF_TEXT}`);
+      else showToast(flow.status === "done" ? t("health.09") : t("health.10"), flow.status === "done" ? "ok" : "err");
       await renderCurrentView().catch((error) => showToast(error.message, "err"));
     },
     () => card.isConnected,
@@ -107,11 +108,11 @@ async function runAction(card, action, button) {
     try {
       if (action === "check") {
         await loadInto(card, { check: true });
-        showToast("점검을 마쳤습니다.");
+        showToast(t("health.11"));
         return;
       }
       await apiFetch("/api/health/repair", { method: "POST", body: "{}" });
-      showToast("설치/복구를 시작했습니다.");
+      showToast(t("health.12"));
       await loadInto(card);
       followFlow(card);
     } catch (error) {
@@ -137,7 +138,7 @@ export async function mountHealthCard() {
   } catch (error) {
     // The dashboard still renders without the watch (an engine without the install flow answers not_available).
     const text = error.code === "not_available" ? UNAVAILABLE_TEXT : error.message;
-    card.innerHTML = `<div class="card-title">상시 점검</div><div class="muted" style="margin-top:6px;">${esc(text)}</div>`;
+    card.innerHTML = `<div class="card-title">${t("health.01")}</div><div class="muted" style="margin-top:6px;">${esc(text)}</div>`;
     return;
   }
   refreshTimer = setInterval(() => {

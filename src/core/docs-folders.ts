@@ -4,6 +4,7 @@
 
 import { readdirSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, win32 } from "node:path";
+import { m } from "./i18n.ts";
 
 export interface DocsFolder {
   /** Absolute folder path; one whole segment may be "*" (every subfolder at that level, e.g. D:/wt/*\/docs). */
@@ -37,12 +38,12 @@ export function isWildcard(path: string): boolean {
 /** Why a folder path cannot be registered, or null when it can. */
 export function docsPathProblem(path: string): string | null {
   const clean = path.trim();
-  if (!clean) return "폴더 경로를 입력해 주세요.";
+  if (!clean) return m("docs-folders.01");
   const segments = clean.replace(/\\/g, "/").split("/");
-  if (segments.filter((segment) => segment.includes("*")).length > 1) return "와일드카드(*)는 경로에 한 번만 쓸 수 있습니다.";
-  if (segments.some((segment) => segment.includes("*") && segment !== "*")) return "와일드카드는 경로 한 단계 전체를 *로만 쓸 수 있습니다. 예: D:/repo/*/docs";
+  if (segments.filter((segment) => segment.includes("*")).length > 1) return m("docs-folders.02");
+  if (segments.some((segment) => segment.includes("*") && segment !== "*")) return m("docs-folders.03");
   // Saved paths are Windows paths; judge them as such on every platform (CI runs on Linux).
-  if (!win32.isAbsolute(clean.replace("*", "x")) || segments[0] === "*") return "절대 경로를 입력해 주세요.";
+  if (!win32.isAbsolute(clean.replace("*", "x")) || segments[0] === "*") return m("docs-folders.04");
   return null;
 }
 

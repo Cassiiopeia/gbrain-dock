@@ -148,14 +148,14 @@ describe("flow tasks", () => {
     const harness = buildFlowTasks(services()).find((t) => t.id === "harness")!;
     const result = await harness.run(() => {});
     expect(result).toMatchObject({ ok: true, skipped: true });
-    expect(result.detail).toContain("사용자가 끈 1개는 그대로 둠");
+    expect(result.detail).toContain("1 switched off by you left alone");
     expect((await harness.check!()).ok).toBe(true);
   });
 
   test("harness check fails when a profile needs a connection", async () => {
     const svc = services({ harness: async () => ok("harness apply", "plan", { plans: [{ target: { harness: "claude", id: "a" }, steps: [{ op: "json_set" }] }, { target: { harness: "omp", id: "b" }, steps: [{ op: "skip" }] }], optedOut: [] }) });
     const check = await buildFlowTasks(svc).find((t) => t.id === "harness")!.check!();
-    expect(check).toEqual({ ok: false, detail: "연결이 필요한 프로필 1개" });
+    expect(check).toEqual({ ok: false, detail: "profiles to connect: 1" });
   });
 
   test("serve starts a stopped server and waits until it runs", async () => {
@@ -170,7 +170,7 @@ describe("flow tasks", () => {
     const result = await buildFlowTasks(svc).find((t) => t.id === "serve")!.run(() => {});
     expect(restarts).toBe(1);
     expect(result).toMatchObject({ ok: true });
-    expect(result.detail).toBe("gbrain 서버 실행 중 (포트 3291, 0.9)");
+    expect(result.detail).toBe("gbrain server running (port 3291, 0.9)");
   });
 
   test("serve fails with the server's own error", async () => {
@@ -180,7 +180,7 @@ describe("flow tasks", () => {
       svc.snapshot.state = "starting";
       setTimeout(() => Object.assign(svc.snapshot, { state: "failed", lastError: "gbrain exited 1" }), 5);
     };
-    expect(await buildFlowTasks(svc).find((t) => t.id === "serve")!.run(() => {})).toEqual({ ok: false, detail: "gbrain 서버를 시작하지 못했습니다: gbrain exited 1" });
+    expect(await buildFlowTasks(svc).find((t) => t.id === "serve")!.run(() => {})).toEqual({ ok: false, detail: "could not start the gbrain server: gbrain exited 1" });
   });
 
   test("gbrain-dock's own Ollama being down fails the Ollama check, not the server's; serve starts it again", async () => {
@@ -194,11 +194,11 @@ describe("flow tasks", () => {
     const serve = tasks.find((t) => t.id === "serve")!;
     const ollamaCheck = await tasks.find((t) => t.id === "ollama")!.check!();
     expect(ollamaCheck.ok).toBe(false);
-    expect(ollamaCheck.detail).toContain("Ollama가 중지됨 상태입니다");
-    expect(await serve.check!()).toEqual({ ok: true, detail: "gbrain 서버 실행 중 (포트 3291)" });
+    expect(ollamaCheck.detail).toContain("Ollama is stopped");
+    expect(await serve.check!()).toEqual({ ok: true, detail: "gbrain server running (port 3291)" });
     const result = await serve.run(() => {});
     expect(result).toMatchObject({ ok: true });
-    expect(result.detail).toContain("Ollama 시작함 (실행 중)");
+    expect(result.detail).toContain("Ollama started (running)");
     expect((await tasks.find((t) => t.id === "ollama")!.check!()).ok).toBe(true);
   });
 
@@ -213,12 +213,12 @@ describe("flow tasks", () => {
     };
     const result = await buildFlowTasks(svc).find((t) => t.id === "serve")!.run(() => {});
     expect(result.ok).toBe(true);
-    expect(result.detail).toBe("gbrain 서버 실행 중 (포트 3291, 0.9); Ollama 시작 실패, 의미 검색 꺼짐: ollama.exe not found");
+    expect(result.detail).toBe("gbrain server running (port 3291, 0.9); Ollama failed to start, semantic search off: ollama.exe not found");
   });
 
   test("sign-in start is never registered in an isolated run", async () => {
     const result = await buildFlowTasks(services()).find((t) => t.id === "autostart")!.run(() => {});
-    expect(result).toEqual({ ok: true, detail: "등록하지 않음 (격리 실행)", skipped: true });
+    expect(result).toEqual({ ok: true, detail: "not registered (isolated run)", skipped: true });
   });
 });
 

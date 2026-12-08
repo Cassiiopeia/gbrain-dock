@@ -32,7 +32,7 @@ jobs:
       version: ${{ steps.tag.outputs.version }}
       skip: ${{ steps.tag.outputs.skip }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
           fetch-depth: 0
@@ -67,7 +67,7 @@ jobs:
     if: needs.resolve.outputs.skip != 'true'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.resolve.outputs.tag }}
       - uses: oven-sh/setup-bun@v2
@@ -81,7 +81,7 @@ jobs:
         run: bun scripts/build.ts
       - name: Smoke test
         run: dist/gbrain-dock.exe version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: windows-x64
           path: |
@@ -98,7 +98,7 @@ jobs:
         arch: [arm64, x64]
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.resolve.outputs.tag }}
       - uses: oven-sh/setup-bun@v2
@@ -107,7 +107,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Build GBrain-Dock.app and the dmg
         run: bash scripts/package-macos.sh "${{ needs.resolve.outputs.version }}" "${{ matrix.arch }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: macos-${{ matrix.arch }}
           path: |
@@ -122,13 +122,13 @@ jobs:
       group: release-${{ needs.resolve.outputs.tag }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.resolve.outputs.tag }}
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: dist
           merge-multiple: true

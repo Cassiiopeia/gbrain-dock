@@ -50,7 +50,10 @@ STAGE="$WORK/dmg"
 mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "$DISPLAY_NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+# hdiutil sizes the image from the folder and sometimes guesses too small ("No space left on device"):
+# give it the folder size plus 20% and 16 MB of headroom.
+STAGE_MB=$(du -sm "$STAGE" | cut -f1)
+hdiutil create -volname "$DISPLAY_NAME" -srcfolder "$STAGE" -size "$((STAGE_MB * 12 / 10 + 16))m" -ov -format UDZO "$DMG"
 (cd "$ROOT/dist" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
 
 # Smoke test: the bundled binary starts and reports the version (an x64 build on an Apple Silicon runner needs Rosetta).

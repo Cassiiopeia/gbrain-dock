@@ -61,7 +61,7 @@ function docsOfSource(config: AppConfig, source: string): string {
  * Lines tagged [omp]/[pi] are kept for that harness only, [recall]/[norecall] by config.recall.enabled.
  */
 export function rulesBody(kind: Kind, config: AppConfig, env: RulesEnv): string {
-  const isEnglish = config.language === "en";
+  const isEnglish = config.language !== "ko";
   const isOmp = kind === "omp";
   const values: Record<string, string> = {
     TOOLS: (env.tools.length ? env.tools : [kind]).join(isEnglish ? ", " : "·"),

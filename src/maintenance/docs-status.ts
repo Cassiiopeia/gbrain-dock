@@ -8,6 +8,7 @@ import type { DocsFolderStatus, DocsTargetStatus, MaintenanceRun } from "../core
 import { isDefaultDocsFolder } from "../core/docs-default.ts";
 import { expandDocsPath, isWildcard, pathKey } from "../core/docs-folders.ts";
 import { readIngestState, targetKey, type IngestStateEntry } from "./ingest.ts";
+import { m } from "../core/i18n.ts";
 
 const INGEST_STEPS = new Set(["import", "embed"]);
 
@@ -56,7 +57,7 @@ function targetStatus(state: IngestStateEntry | undefined, source: string, folde
   }
   if (!isFolderPresent(folder)) {
     row.status = "error";
-    row.error = "폴더를 찾을 수 없습니다.";
+    row.error = m("docs-status.01");
     return row;
   }
   if (state?.error && (!lastIndexedAt || (state.errorAt ?? "") >= lastIndexedAt)) {

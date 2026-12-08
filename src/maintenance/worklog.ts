@@ -3,6 +3,7 @@
 // Raw sessions are read from gbrain's default source folder on disk; pages are written and deleted through MCP.
 // Disk helpers are in worklog-files.ts; the read-only worklog view (list and read) for the web UI is in worklog-view.ts.
 
+import { m } from "../core/i18n.ts";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -196,7 +197,7 @@ export function jacksonQuote(value: string): string {
 export function renderWorklogPage(session: SessionDoc, summary: string, model: string): string {
   return (
     "---\n" +
-    `title: ${jacksonQuote("[업무] " + session.title)}\n` +
+    `title: ${jacksonQuote(`[${m("worklog.tag")}] ` + session.title)}\n` +
     "type: note\n" +
     `tags: ["worklog", ${jacksonQuote("repo:" + sessionRepo(session.cwd))}]\n` +
     `session_id: ${jacksonQuote(session.id)}\n` +
@@ -204,9 +205,9 @@ export function renderWorklogPage(session: SessionDoc, summary: string, model: s
     `date: ${session.firstDate}\n` +
     `summarized_by: ${model}\n` +
     "---\n\n" +
-    `# [업무] ${session.title}\n\n` +
-    `- 작업 폴더: ${session.cwd}\n` +
-    `- 원문: ${session.slugs.join(", ")}\n\n` +
+    `# [${m("worklog.tag")}] ${session.title}\n\n` +
+    `- ${m("worklog.cwd")}: ${session.cwd}\n` +
+    `- ${m("worklog.source")}: ${session.slugs.join(", ")}\n\n` +
     summary +
     "\n"
   );
@@ -214,7 +215,7 @@ export function renderWorklogPage(session: SessionDoc, summary: string, model: s
 
 /** Longer transcripts keep only their (most recent) tail. */
 export function truncateTranscript(transcript: string, max: number): string {
-  return transcript.length <= max ? transcript : "(앞부분 생략)\n" + transcript.slice(transcript.length - max);
+  return transcript.length <= max ? transcript : `${m("worklog.truncated")}\n` + transcript.slice(transcript.length - max);
 }
 
 export function readWorklogState(ctx: Ctx): Map<string, string> {
@@ -252,7 +253,7 @@ function writeWorklogState(ctx: Ctx, state: Map<string, string>): void {
 }
 
 export function worklogResultText(r: { summarized: number; unchanged: number; pruned: number }): string {
-  return `요약 ${r.summarized}건, 변화 없음 ${r.unchanged}건, 원문 정리 ${r.pruned}건`;
+  return m("worklog.result", { summarized: r.summarized, unchanged: r.unchanged, pruned: r.pruned });
 }
 
 /** Summarize changed sessions, then soft-delete raw pages of summarized sessions past the retention period. */
@@ -268,7 +269,7 @@ export async function runWorklog(ctx: Ctx, deps: WorklogDeps): Promise<WorklogRe
   let index = 0;
   for (const session of sessions) {
     index++;
-    progress(`요약 ${index}/${sessions.length}`);
+    progress(m("worklog.progress", { index, total: sessions.length }));
     const hash = sha256(session.transcript);
     if (hash === state.get(session.id)) {
       result.unchanged++;
@@ -288,12 +289,12 @@ export async function runWorklog(ctx: Ctx, deps: WorklogDeps): Promise<WorklogRe
       result.summarized++;
     } catch (e) {
       // One failing session must not stop the others; it is retried on the next run.
-      log(`[Worklog] 세션 ${session.id} 요약 실패: ${errorMessage(e)}`);
+      log(`[Worklog] session ${session.id} summary failed: ${errorMessage(e)}`);
       result.failures.push(`${session.title}: ${errorMessage(e)}`);
     }
   }
 
-  progress("오래된 원문 정리");
+  progress(m("worklog.prune"));
   if (cfg.retentionDays > 0) {
     const cutoff = minusDays(today, cfg.retentionDays);
     for (const session of sessions) {
@@ -304,7 +305,7 @@ export async function runWorklog(ctx: Ctx, deps: WorklogDeps): Promise<WorklogRe
         result.pruned++;
       } catch (e) {
         // Leave the rest of the session for the next run; report which one failed.
-        result.failures.push(`${session.title} 원문 정리: ${errorMessage(e)}`);
+        result.failures.push(`${session.title} ${m("worklog.pruneFailed")}: ${errorMessage(e)}`);
       }
     }
   }

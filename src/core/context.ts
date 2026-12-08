@@ -1,3 +1,4 @@
+import { setLanguage } from "./i18n.ts";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { loadConfig, type AppConfig } from "./config.ts";
@@ -54,6 +55,7 @@ export function makeCtx(opts: CtxOptions = {}): Ctx {
   if (opts.port) config.port = opts.port;
   // A real run (not a test with its own env) applies the proxy and certificate settings to this process.
   if (!isolated && !opts.env) applyNetworkSettings(config);
+  setLanguage(config.language);
   return {
     home,
     isolated,

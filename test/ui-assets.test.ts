@@ -30,7 +30,7 @@ function importsOf(path: string, body: string): string[] {
 
 describe("web UI assets", () => {
   test("every file under assets/ui is embedded", () => {
-    const files = listFiles(ASSET_DIR).filter((path) => path !== "/index.html");
+    const files = listFiles(ASSET_DIR).filter((path) => path !== "/index.html" && !path.startsWith("/locales/"));
     expect(Object.keys(UI_ASSETS).sort()).toEqual(files.sort());
     for (const path of files) expect(UI_ASSETS[path].body).toBe(readFileSync(join(ASSET_DIR, path), "utf8"));
   });

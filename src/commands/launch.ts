@@ -21,6 +21,7 @@ import { movePort, ownPorts, type PortAssignDeps } from "../serve/port-assign.ts
 import { findFreePort, isPortInUse } from "../serve/ports.ts";
 import { readSupervisor, serverLogPath } from "../serve/runtime.ts";
 import { openUiWindow, selfCommand, type OpenResult } from "../ui/window/open.ts";
+import { m } from "../core/i18n.ts";
 
 export { selfCommand };
 
@@ -68,7 +69,7 @@ export function uiUrl(uiPort: number, onboarding: boolean): string {
 
 /** The launch result's autostart part, with the line the installer and onboarding also show. */
 export function autostartSummary(result: DefaultAutostartResult): DefaultAutostartResult & { message: string } {
-  const message = result.enabled ? `로그인 시 자동 시작: 켜짐 (끄려면 gbrain-dock autostart off --apply, 관리 화면 설정 또는 트레이 메뉴)` : `로그인 시 자동 시작: 꺼짐 (켜려면 gbrain-dock autostart on --apply)`;
+  const message = result.enabled ? `${m("launch.01")}` : `${m("launch.02")}`;
   return { ...result, message };
 }
 

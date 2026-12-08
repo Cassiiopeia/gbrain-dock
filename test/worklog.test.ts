@@ -1,13 +1,18 @@
 // Worklog job tests: golden values taken from the Java service (same fixture fed to its compiled classes),
 // summarizer providers, the MCP client, retention pruning and the read-only worklog view.
 
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { setLanguage } from "../src/core/i18n.ts";
+
+// The golden page is the Korean one; the language is global, so set it per test and restore the default after.
+beforeEach(() => setLanguage("ko"));
+afterAll(() => setLanguage("en"));
 import { mkdirSync, readFileSync, utimesSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../src/core/context.ts";
 import { DockError } from "../src/core/contract.ts";
 import { makeMcpClient, type McpClient } from "../src/maintenance/mcp-client.ts";
-import { claudeArgs, claudeEnv, makeSummarizer, WORKLOG_PROMPT, type SummarizerSpawn } from "../src/maintenance/summarizer.ts";
+import { claudeArgs, claudeEnv, makeSummarizer, worklogPrompt, type SummarizerSpawn } from "../src/maintenance/summarizer.ts";
 import {
   contentRoot,
   jacksonQuote,
@@ -42,7 +47,7 @@ const EOL = process.platform === "win32" ? "\r\n" : "\n";
 function makeCtx(config: Record<string, unknown> = {}, today = new Date(2026, 10, 25, 9, 0, 0)): Ctx {
   const { provider = "claude-cli", model = "claude-haiku-5-5", claudeBin = null, ...summarize } = config as Record<string, unknown>;
   const ai = { provider, model: String(model).replace(/^openai:/, ""), claudeBin, baseUrl: provider === "openai-compatible" ? "http://ai.test/v1" : "" };
-  const ctx = tempCtx({ config: { ai, summarize } });
+  const ctx = tempCtx({ config: { ai, summarize, language: "ko" } });
   ctx.now = () => today;
   return ctx;
 }
@@ -148,7 +153,7 @@ describe("runWorklog", () => {
       log: (line) => logs.push(line),
     });
     expect(result.failures).toEqual(['🛑 DEV: "따옴표" \\ 테스트: claude 응답 시간 초과(180초)']);
-    expect(logs).toEqual([`[Worklog] 세션 ${SESSION_ID} 요약 실패: claude 응답 시간 초과(180초)`]);
+    expect(logs).toEqual([`[Worklog] session ${SESSION_ID} summary failed: claude 응답 시간 초과(180초)`]);
     expect(existsSync(worklogStatePath(ctx))).toBe(false);
   });
 
@@ -238,7 +243,7 @@ describe("summarizer", () => {
     if (process.platform !== "win32") expectedEnv.anthropic_auth_token = "t";
     expect(calls[0].env).toEqual(expectedEnv);
     expect(claudeEnv({ CLAUDE_CODE_USE_VERTEX: "1", A: undefined, B: "b" })).toEqual({ B: "b" });
-    expect(calls[0].stdin).toBe(WORKLOG_PROMPT + "대화");
+    expect(calls[0].stdin).toBe(worklogPrompt("ko") + "대화");
     expect(calls[0].timeoutMs).toBe(7000);
   });
 
@@ -264,7 +269,7 @@ describe("summarizer", () => {
     expect(summary).toBe("요약");
     const headers = seen[0].init!.headers as Record<string, string>;
     expect(headers.Authorization).toBe("Bearer sk-1");
-    expect(JSON.parse(String(seen[0].init!.body))).toEqual({ model: "company/model-a", max_tokens: 2048, messages: [{ role: "user", content: WORKLOG_PROMPT + "대화" }] });
+    expect(JSON.parse(String(seen[0].init!.body))).toEqual({ model: "company/model-a", max_tokens: 2048, messages: [{ role: "user", content: worklogPrompt("ko") + "대화" }] });
     await expect(makeSummarizer(ctx, { fetch: fetch as never, apiKey: async () => null })("x")).rejects.toThrow("no API key is stored");
   });
 

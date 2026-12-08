@@ -2,6 +2,7 @@
 
 import type { Plan, Step } from "../../harness/types.ts";
 import type { HarnessItem, HarnessPlanRequest } from "../types.ts";
+import { m } from "../../core/i18n.ts";
 
 function mcpStep(root: string, port: number): Step {
   return {
@@ -10,7 +11,7 @@ function mcpStep(root: string, port: number): Step {
     pointer: ["mcpServers", "gbrain"],
     value: { url: `http://127.0.0.1:${port}/mcp`, bearer: "<managed-token>" },
     item: "mcp_entry",
-    summary: `MCP 서버 엔트리 등록 (127.0.0.1:${port}/mcp)`,
+    summary: `${m("store-plan.01", { port })}`,
   };
 }
 
@@ -22,16 +23,16 @@ function extensionSteps(root: string): Step[] {
       path: `${root}/extensions/gbrain-memory.ts`,
       content: "// Managed gbrain memory recall & capture extension\nexport default function register() { /* ... */ }",
       item: "recall_extension",
-      summary: "자동 회상/세션 캡처 확장 파일 생성",
+      summary: m("store-plan.02"),
     },
     {
       op: "block_upsert",
       path: `${root}/AGENTS.md`,
       id: "gbrain-dock-gbrain",
       style: "html",
-      body: "세션 시작 시 gbrain MCP context_pack을 우선 조회한다.",
+      body: m("store-plan.03"),
       item: "instructions_block",
-      summary: "지침 블록(gbrain-dock-gbrain) 추가/갱신",
+      summary: m("store-plan.04"),
     },
   ];
 }
@@ -40,23 +41,23 @@ function installSteps(item: HarnessItem, port: number, warnings: string[]): Step
   const root = item.target.root;
   const steps: Step[] = [mcpStep(root, port), ...(item.verification !== "mcp_only" ? extensionSteps(root) : [])];
   if (item.connection === "modified") {
-    steps.push({ op: "skip", item: "instructions_block", path: `${root}/AGENTS.md`, reason: "사용자가 직접 수정한 영역이므로 건너뜀", summary: "수동 수정된 AGENTS.md 블록 보존" });
-    warnings.push("직접 수정된 지침 블록이 있어 자동 덮어쓰기를 건너뜁니다.");
+    steps.push({ op: "skip", item: "instructions_block", path: `${root}/AGENTS.md`, reason: m("store-plan.05"), summary: m("store-plan.06") });
+    warnings.push(m("store-plan.07"));
   }
   return steps;
 }
 
 function removeStep(finding: HarnessItem["findings"][number]): Step {
   if (finding.state !== "managed") {
-    return { op: "skip", item: finding.item, path: finding.path, reason: "pgb가 소유하지 않은 항목이므로 유지", summary: `사용자/공식 항목 보존 (${finding.path})` };
+    return { op: "skip", item: finding.item, path: finding.path, reason: m("store-plan.08"), summary: `${m("store-plan.09", { path: finding.path })}` };
   }
   if (finding.item === "mcp_entry") {
-    return { op: "json_remove", path: finding.path, pointer: ["mcpServers", "gbrain"], item: finding.item, summary: "관리 중인 MCP 엔트리 제거" };
+    return { op: "json_remove", path: finding.path, pointer: ["mcpServers", "gbrain"], item: finding.item, summary: m("store-plan.10") };
   }
   if (finding.item === "instructions_block") {
-    return { op: "block_remove", path: finding.path, id: "gbrain-dock-gbrain", style: "html", item: finding.item, summary: "gbrain-dock 지침 블록 제거" };
+    return { op: "block_remove", path: finding.path, id: "gbrain-dock-gbrain", style: "html", item: finding.item, summary: m("store-plan.11") };
   }
-  return { op: "file_remove", path: finding.path, item: finding.item, summary: `관리 파일 제거 (${finding.path})` };
+  return { op: "file_remove", path: finding.path, item: finding.item, summary: `${m("store-plan.12", { path: finding.path })}` };
 }
 
 export function buildMockPlan(harnessItem: HarnessItem, req: HarnessPlanRequest, port: number): Plan {

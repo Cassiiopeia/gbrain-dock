@@ -40,12 +40,12 @@ function mockUi(opts: { now?: () => number } = {}) {
 }
 
 describe("mock install flow", () => {
-  test("starts idle with the ten engine steps and their Korean labels", async () => {
+  test("starts idle with the ten engine steps and their English labels", async () => {
     const { adapter } = mockUi();
     const flow = await adapter.getFlow();
     expect(flow.status).toBe("idle");
     expect(flow.steps.map((step) => step.id)).toEqual(FLOW_IDS);
-    expect(flow.steps.map((step) => step.label)).toEqual(["점검", "포트 확정", "bun 런타임", "gbrain 설치", "brain 초기화·AI 설정", "Ollama", "임베딩 모델", "gbrain 서버 시작", "AI 도구 연결", "자동 시작"]);
+    expect(flow.steps.map((step) => step.label)).toEqual(["Check", "Ports", "bun runtime", "Install gbrain", "Brain and AI settings", "Ollama", "Embedding model", "Start the gbrain server", "Connect AI tools", "Autostart"]);
     expect(flow.steps.every((step) => step.status === "pending" && step.manual.length > 0)).toBe(true);
   });
 
@@ -179,7 +179,7 @@ describe("engine adapter for the flow and the health watch", () => {
     expect((await adapter.getFlow()).status).toBe("idle");
     const started = await adapter.startFlow();
     expect(started.status).toBe("running");
-    await expect(adapter.startFlow()).rejects.toMatchObject({ code: "already_running", message: expect.stringContaining("설치가 이미 진행 중") });
+    await expect(adapter.startFlow()).rejects.toMatchObject({ code: "already_running", message: expect.stringContaining("Setup is already running") });
     await expect(adapter.repairHealth()).rejects.toMatchObject({ code: "already_running" });
     release();
     await flow.idle();

@@ -14,7 +14,7 @@ English | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 - **Works on closed networks.** Proxy, custom CA, TLS verification switch, npm registry mirror and Ollama download mirror are all settings.
 - **No admin rights.** Everything installs into your user folder.
 
-> **Status: early.** The management page and tray are still in Korean; English and Simplified Chinese are the first item on the [issue list](https://github.com/Cassiiopeia/gbrain-dock/issues). On macOS there is no menu bar item yet: the page opens in your browser.
+> **Status: early.** The management page, tray and CLI speak English, Simplified Chinese and Korean (Settings → Language, or `gbrain-dock config --set language=zh-CN --apply`). On macOS there is no menu bar item yet: the page opens in your browser.
 
 ## What it does
 

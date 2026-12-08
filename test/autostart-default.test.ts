@@ -91,7 +91,7 @@ describe("sign-in start is on by default", () => {
     expect(result.code).toBe("opened");
     const autostart = (result.data as { autostart: { outcome: string; enabled: boolean; message: string } }).autostart;
     expect(autostart).toMatchObject({ outcome: "applied", enabled: true });
-    expect(autostart.message).toContain("로그인 시 자동 시작: 켜짐");
+    expect(autostart.message).toContain("Start at sign-in: on");
     expect(autostart.message).toContain("gbrain-dock autostart off --apply");
     expect(reg.value).toBe(autostartValue(ctx));
   });

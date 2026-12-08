@@ -25,6 +25,7 @@ import type { ServiceHealth } from "../ui/types.ts";
 import { computeStatus } from "./status.ts";
 import { errorMessage } from "../core/errors.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
+import { labels, m } from "../core/i18n.ts";
 
 export interface ServeDeps extends SupervisorDeps {
   fetch?: FetchLike;
@@ -41,14 +42,14 @@ export interface ServeDeps extends SupervisorDeps {
 }
 
 const HEALTH: Record<Supervisor["server"]["state"], ServiceHealth> = { running: "running", starting: "degraded", maintenance: "degraded", stopped: "stopped", failed: "error" };
-const STATE_LABEL: Record<Supervisor["server"]["state"], string> = { running: "실행 중", starting: "시작 중", maintenance: "정비 중", stopped: "중지됨", failed: "오류" };
+const STATE_LABEL: Record<Supervisor["server"]["state"], string> = labels({ running: "serve.01", starting: "serve.02", maintenance: "serve.03", stopped: "serve.04", failed: "serve.05" });
 
 /** Tray icon state for the current server state; a pending automatic port move is named in the tooltip. */
 export function trayState(supervisor: Pick<Supervisor, "server">, portChange: PortChangeNotice | null = null): TrayState {
   const { state, conflict } = supervisor.server.snapshot();
   if (conflict) {
-    const free = conflict.suggestedPort ? `, 빈 포트 ${conflict.suggestedPort}` : "";
-    return { health: "error", tooltip: `${DISPLAY_NAME}: 포트 ${conflict.port} 사용 중 (다른 프로그램${free})` };
+    const free = conflict.suggestedPort ? `${m("serve.06")}${conflict.suggestedPort}` : "";
+    return { health: "error", tooltip: m("serve.07", { product: DISPLAY_NAME, port: conflict.port, free }) };
   }
   return { health: HEALTH[state], tooltip: portChangeTooltip(`${DISPLAY_NAME}: ${STATE_LABEL[state]}`, portChange) };
 }

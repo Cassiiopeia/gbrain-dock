@@ -4,11 +4,17 @@ import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import type { WorklogEntry } from "../core/contract.ts";
+import { MESSAGES } from "../core/i18n.ts";
 import { contentRoot, DATE, isDirectory, isFile, JAVA_DOT, JAVA_LINE_END, JAVA_LINE_START, JAVA_WS, readUtf8 } from "./worklog-files.ts";
 
 const VIEW_FIELD = () => new RegExp(`${JAVA_LINE_START}(title|cwd|summarized_by):${JAVA_WS}*(${JAVA_DOT}*?)${JAVA_WS}*${JAVA_LINE_END}`, "g");
 const VIEW_ID = /^[a-z0-9]{1,12}$/;
-const WORKLOG_PREFIX = new RegExp(`^\\[업무\\]${JAVA_WS}*`);
+/** "[Work] " and its translations: the title tag of a worklog page in any language GBrain-Dock writes. */
+const WORKLOG_PREFIX = new RegExp(`^\\[(?:${Object.values(MESSAGES).map((strings) => strings["worklog.tag"]).filter(Boolean).map(escapeRegExp).join("|")})\\]${JAVA_WS}*`);
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 /** View-side front matter: title, cwd, summarized_by, with YAML quotes undone ('' is one '). */
 function viewFrontmatter(text: string): Map<string, string> {

@@ -205,7 +205,7 @@ describe("gbrain port held by another program", () => {
     expect(h.server.snapshot().lastError).toContain("another gbrain server (0.60.other) that gbrain-dock did not start");
     const tray = trayState({ server: h.server });
     expect(tray.health).toBe("error");
-    expect(tray.tooltip).toContain("포트 3293 사용 중");
+    expect(tray.tooltip).toContain("port 3293 in use");
     expect(tray.tooltip!.length).toBeLessThanOrEqual(63);
     const alert = portConflictAlert(conflict)!;
     expect(alert.title).toContain("3293");

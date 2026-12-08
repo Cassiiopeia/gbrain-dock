@@ -6,18 +6,40 @@ import { isTokenMatch } from "../core/token.ts";
 import { connectEngine, makeEngineClient } from "../serve/client.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { createUiApi } from "./api.ts";
-import { INDEX_HTML, UI_ASSETS } from "./assets.ts";
+import { INDEX_HTML, UI_ASSETS, UI_LOCALES } from "./assets.ts";
+import { interpolate, LANGUAGES, toLanguage, type Language } from "../core/i18n.ts";
 import { createEngineAdapter } from "./engine-adapter.ts";
 import type { EngineAdapter, FlowStepId, HarnessApplyRequest, HarnessPlanRequest, LlmForm, SettingsPatch } from "./types.ts";
 import { errorMessage } from "../core/errors.ts";
 import { VERSION } from "../version.ts";
 import { DISPLAY_NAME, PRODUCT_NAME } from "../core/product.ts";
+import { m } from "../core/i18n.ts";
 
 /** Placeholder in index.html replaced with the per-session token. */
 const TOKEN_PLACEHOLDER = "__GBRAIN_DOCK_TOKEN__";
 const TOKEN_HEADER_PLACEHOLDER = "__GBRAIN_DOCK_TOKEN_HEADER__";
 const VERSION_PLACEHOLDER = "__GBRAIN_DOCK_VERSION__";
 const PRODUCT_PLACEHOLDER = "__GBRAIN_DOCK_PRODUCT__";
+const LANG_PLACEHOLDER = "__GBRAIN_DOCK_LANG__";
+const I18N_PLACEHOLDER = "<!--__GBRAIN_DOCK_I18N__-->";
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/** index.html in one language: {{key}} filled in, and the strings handed to the page's modules (see assets/ui/i18n.js). */
+export function localizeIndex(html: string, lang: Language): string {
+  const strings = UI_LOCALES[lang];
+  const fallback = UI_LOCALES.en;
+  const text = (key: string) => interpolate(strings[key] ?? fallback[key] ?? key, { product: DISPLAY_NAME });
+  const boot = { lang, strings, fallback: lang === "en" ? {} : fallback, languages: LANGUAGES };
+  // "<" is escaped so no string can close the script element.
+  const script = `<script>window.__GBRAIN_DOCK_I18N__ = ${JSON.stringify(boot).replace(/</g, "\\u003c")};</script>`;
+  return html
+    .replaceAll(LANG_PLACEHOLDER, lang)
+    .replace(/\{\{([\w.-]+)\}\}/g, (_whole, key: string) => escapeHtml(text(key)))
+    .replace(I18N_PLACEHOLDER, () => script);
+}
 
 export interface UiHandlerOptions {
   api: EngineAdapter;
@@ -64,7 +86,7 @@ function isAllowedOrigin(origin: string | null, port: number): boolean {
 async function readJsonBody<T>(req: Request): Promise<T> {
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().includes("application/json")) {
-    throw new Error("Content-Type은 application/json이어야 합니다.");
+    throw new Error(m("server.01"));
   }
   return (await req.json()) as T;
 }
@@ -85,6 +107,10 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
   const renderedHtml = INDEX_HTML.replaceAll(PRODUCT_PLACEHOLDER, DISPLAY_NAME).replaceAll(TOKEN_PLACEHOLDER, token)
     .replaceAll(TOKEN_HEADER_PLACEHOLDER, ENGINE_TOKEN_HEADER)
     .replaceAll(VERSION_PLACEHOLDER, VERSION);
+  const pages = new Map<Language, string>();
+  const page = (lang: Language) => pages.get(lang) ?? pages.set(lang, localizeIndex(renderedHtml, lang)).get(lang)!;
+  // The page follows config.language on every load, so a language change applies on the next reload.
+  const pageLanguage = async (): Promise<Language> => toLanguage(await api.getSettings().then((settings) => settings.language).catch(() => "en"));
 
   return async (req) => {
     const port = opts.port();
@@ -97,7 +123,7 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
 
     if (method === "GET") {
       if (pathname === "/" || pathname === "/index.html") {
-        return new Response(renderedHtml, {
+        return new Response(page(await pageLanguage()), {
           headers: {
             "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "no-store",
@@ -117,11 +143,11 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
       return jsonResponse({ ok: false, code: "not_found", error: "Not found" }, 404);
     }
     if (!isTokenMatch(req.headers.get(ENGINE_TOKEN_HEADER), token)) {
-      return jsonResponse({ ok: false, code: "unauthorized", error: `${ENGINE_TOKEN_HEADER} 헤더가 없거나 올바르지 않습니다.` }, 401);
+      return jsonResponse({ ok: false, code: "unauthorized", error: `${ENGINE_TOKEN_HEADER} ${m("server.02")}` }, 401);
     }
     const isMutation = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
     if (isMutation && !isAllowedOrigin(req.headers.get("origin"), port)) {
-      return jsonResponse({ ok: false, code: "forbidden_origin", error: "허용되지 않은 Origin입니다." }, 403);
+      return jsonResponse({ ok: false, code: "forbidden_origin", error: m("server.03") }, 403);
     }
 
     try {
@@ -133,7 +159,7 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
       }
       if (method === "POST" && pathname === "/api/server/control") {
         const body = await readJsonBody<{ action: "start" | "stop" | "restart" }>(req);
-        if (!["start", "stop", "restart"].includes(body.action)) throw new Error("action은 start, stop, restart 중 하나여야 합니다.");
+        if (!["start", "stop", "restart"].includes(body.action)) throw new Error(m("server.04"));
         return jsonResponse({ ok: true, data: await api.controlServer(body.action) });
       }
 
@@ -171,7 +197,7 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
       }
       if (method === "POST" && pathname === "/api/onboarding/flow") {
         const body = await readJsonBody<{ from?: unknown }>(req);
-        if (body.from !== undefined && typeof body.from !== "string") throw new Error("from은 설치 단계 id여야 합니다.");
+        if (body.from !== undefined && typeof body.from !== "string") throw new Error(m("server.05"));
         return jsonResponse({ ok: true, data: await api.startFlow(body.from as FlowStepId | undefined) });
       }
 

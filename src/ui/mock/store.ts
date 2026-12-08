@@ -24,6 +24,7 @@ import { nextMockVersion, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-
 import { mockGbrainUpdateMethods } from "./store-gbrain-update.ts";
 import { mockFlowMethods } from "./store-flow.ts";
 import { buildMockPlan } from "./store-plan.ts";
+import { m } from "../../core/i18n.ts";
 
 /** Everything one mock adapter remembers between calls. */
 export interface MockState {
@@ -73,9 +74,9 @@ function buildComponents(state: MockState): SystemStatus["components"] {
   return [
     {
       id: "gbrain",
-      name: "gbrain 서버",
+      name: m("store.01"),
       health: serverState,
-      detail: isRunning ? `127.0.0.1:${settings.port} 응답 정상` : "중지됨",
+      detail: isRunning ? `${m("store.02", { port: settings.port })}` : m("store.03"),
       endpoint: `http://127.0.0.1:${settings.port}/mcp`,
       latencyMs: isRunning ? 4 : undefined,
     },
@@ -83,16 +84,16 @@ function buildComponents(state: MockState): SystemStatus["components"] {
       id: "ollama",
       name: "Ollama",
       health: isStopped ? "stopped" : "running",
-      detail: isStopped ? "대기 중" : "로컬 데몬 실행 중",
+      detail: isStopped ? m("store.04") : m("store.05"),
       endpoint: DEFAULT_CONFIG.ollama.url,
       latencyMs: isStopped ? undefined : 11,
     },
-    { id: "embedding", name: "임베딩 모델", health: isStopped ? "stopped" : "running", detail: `${DEFAULT_CONFIG.ollama.embeddingModel} (1024d)` },
+    { id: "embedding", name: m("store.06"), health: isStopped ? "stopped" : "running", detail: `${DEFAULT_CONFIG.ollama.embeddingModel} (1024d)` },
     {
       id: "workhorse",
       name: "Workhorse AI",
       health: storedApiKey ? "running" : "error",
-      detail: storedApiKey ? `${DEFAULT_CONFIG.ai.chatModel} 연결됨` : "API Key 미설정",
+      detail: storedApiKey ? `${DEFAULT_CONFIG.ai.chatModel} ${m("store.07")}` : m("store.08"),
       endpoint: DEFAULT_CONFIG.ai.baseUrl,
       latencyMs: storedApiKey ? 42 : undefined,
     },
@@ -150,7 +151,7 @@ function onboardingMethods(state: MockState): Pick<EngineAdapter, "getOnboarding
     },
     async saveApiKey(apiKey) {
       const trimmed = apiKey.trim();
-      if (trimmed.length < 8) throw new Error("유효한 사내 API Key를 입력해 주세요 (8자 이상).");
+      if (trimmed.length < 8) throw new Error(m("store.09"));
       state.storedApiKey = trimmed;
       state.settings.hasApiKey = true;
       state.settings.apiKeyMasked = maskSecret(trimmed);
@@ -158,20 +159,20 @@ function onboardingMethods(state: MockState): Pick<EngineAdapter, "getOnboarding
         ...state.onboarding,
         hasApiKey: true,
         apiKeyMasked: maskSecret(trimmed),
-        checks: state.onboarding.checks.map((c) => (c.id === "apikey" ? { ...c, ok: true, detail: "인증 확인됨" } : c)),
+        checks: state.onboarding.checks.map((c) => (c.id === "apikey" ? { ...c, ok: true, detail: m("store.10") } : c)),
       };
       pushLog(state, "info", "setup", "API key saved to secrets/ (value redacted)");
       return { ...state.onboarding };
     },
     async revealApiKey() {
-      if (!state.storedApiKey) throw new Error("저장된 API Key가 없습니다.");
+      if (!state.storedApiKey) throw new Error(m("store.11"));
       return { apiKey: state.storedApiKey };
     },
     async runDoctor() {
       const hasKey = !!state.storedApiKey;
       state.onboarding = {
         ...state.onboarding,
-        checks: state.onboarding.checks.map((c) => (c.id === "apikey" ? { ...c, ok: hasKey, detail: hasKey ? "인증 확인됨" : "API Key 필요" } : c)),
+        checks: state.onboarding.checks.map((c) => (c.id === "apikey" ? { ...c, ok: hasKey, detail: hasKey ? m("store.10") : m("store.12") } : c)),
       };
       const { checks } = state.onboarding;
       pushLog(state, "info", "doctor", `Environment check completed (${checks.filter((c) => c.ok).length}/${checks.length} passed)`);
@@ -182,7 +183,7 @@ function onboardingMethods(state: MockState): Pick<EngineAdapter, "getOnboarding
       state.onboarding = {
         ...state.onboarding,
         completed: true,
-        installSteps: state.onboarding.installSteps.map((s) => ({ ...s, status: "done", detail: "완료" })),
+        installSteps: state.onboarding.installSteps.map((s) => ({ ...s, status: "done", detail: m("store.13") })),
       };
       pushLog(state, "info", "setup", "Onboarding installation completed");
       return { ...state.onboarding };
@@ -210,14 +211,14 @@ function harnessMethods(state: MockState): Pick<EngineAdapter, "listHarnesses" |
       return describePlan(planFor(req));
     },
     async applyHarness(req: HarnessApplyRequest) {
-      if (!req.confirmed) throw new Error("적용 전 Plan 미리보기 확인이 필요합니다.");
+      if (!req.confirmed) throw new Error(m("store.14"));
       const plan = planFor(req);
       const harnessItem = findHarness(state, req.harness, req.targetId);
       const appliedSteps = plan.steps.filter((s) => s.op !== "skip").length;
       const isRemove = req.operation === "remove";
       harnessItem.connection = isRemove ? "not_connected" : "gbrain-dock";
       harnessItem.findings = appliedFindings(harnessItem, req.operation);
-      harnessItem.notes = [isRemove ? "gbrain 연결 해제됨" : "gbrain-dock 관리 연결 적용됨"];
+      harnessItem.notes = [isRemove ? m("store.15") : m("store.16")];
       // Like the engine: applying or removing one named profile records the user's on/off choice.
       harnessItem.optedOut = isRemove;
       harnessItem.isNew = false;
@@ -235,8 +236,8 @@ function folderMethods(state: MockState): Pick<EngineAdapter, "listFolders" | "a
     listFolders,
     async addFolder(path) {
       const clean = path.trim();
-      if (!clean) throw new Error("폴더 경로를 입력해 주세요.");
-      if (state.folders.some((f) => f.path.toLowerCase() === clean.toLowerCase())) throw new Error("이미 등록된 폴더입니다.");
+      if (!clean) throw new Error(m("store.17"));
+      if (state.folders.some((f) => f.path.toLowerCase() === clean.toLowerCase())) throw new Error(m("store.18"));
       const now = new Date().toISOString();
       const wildcard = clean.replace(/\\/g, "/").split("/").includes("*");
       const folders = (wildcard ? ["main", "feature-a"].map((name) => clean.replace("*", name)) : [clean]).map((sub) => ({ path: sub, docCount: 12, lastIndexedAt: now, status: "idle" as const }));
@@ -260,7 +261,7 @@ function folderMethods(state: MockState): Pick<EngineAdapter, "listFolders" | "a
       return listFolders();
     },
     async openFolder(path) {
-      if (!state.folders.some((f) => isNamed(f, path))) throw new Error("등록되지 않은 폴더입니다.");
+      if (!state.folders.some((f) => isNamed(f, path))) throw new Error(m("store.19"));
       pushLog(state, "info", "ingest", `Opened ${path} (mock: no window)`);
       return { opened: path };
     },
@@ -279,8 +280,8 @@ function captureMethods(state: MockState): Pick<EngineAdapter, "getCapture" | "u
     },
     async getWorklog(date, id) {
       const worklog = state.capture.worklogs.find((entry) => entry.date === date && entry.id === id);
-      if (!worklog) throw new Error(`worklog ${date}/${id} 없음`);
-      const markdown = [`# ${worklog.title}`, "", `- 세션: ${worklog.sessionCount}회 (${worklog.tools.join(", ")})`, "", worklog.summary, ""].join("\n");
+      if (!worklog) throw new Error(`${m("store.20", { date, id })}`);
+      const markdown = [`# ${worklog.title}`, "", `${m("store.21", { sessionCount: worklog.sessionCount, join: worklog.tools.join(", ") })}`, "", worklog.summary, ""].join("\n");
       return { date, id, markdown };
     },
   };
@@ -318,11 +319,11 @@ function settingsMethods(state: MockState): Pick<EngineAdapter, "getSettings" | 
     getSettings,
     async saveSettings(patch: SettingsPatch) {
       if (patch.port !== undefined) {
-        if (patch.port < 1024 || patch.port > 65535) throw new Error("포트는 1024~65535 범위여야 합니다.");
+        if (patch.port < 1024 || patch.port > 65535) throw new Error(m("store.22"));
         settings.port = patch.port;
       }
       if (patch.uiPort !== undefined) {
-        if (patch.uiPort < 1024 || patch.uiPort > 65535) throw new Error("UI 포트는 1024~65535 범위여야 합니다.");
+        if (patch.uiPort < 1024 || patch.uiPort > 65535) throw new Error(m("store.23"));
         settings.uiPort = patch.uiPort;
       }
       if (patch.dataDir !== undefined) settings.dataDir = patch.dataDir.trim();

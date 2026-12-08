@@ -9,6 +9,7 @@ import { readPortChange } from "../serve/port-assign.ts";
 import { readServerPid } from "../serve/runtime.ts";
 import { mapEngineStatus } from "./engine-mappers.ts";
 import { UiUnavailableError, type SystemStatus } from "./types.ts";
+import { m } from "../core/i18n.ts";
 
 /** An engine call that answered ok: false. */
 export class EngineCallError extends Error {
@@ -56,7 +57,7 @@ export function makeEngineCalls(ctx: Ctx, client: EngineClient): EngineCalls {
     const response = await callRaw<T>(method, path, body);
     if (!response.ok) {
       if (response.code === "not_implemented") throw new UiUnavailableError(path);
-      if (response.code === "already_running") throw new EngineCallError("already_running", "이미 정비 작업(색인·요약)이 실행 중입니다. 끝난 뒤 다시 시도해 주세요.");
+      if (response.code === "already_running") throw new EngineCallError("already_running", m("engine-calls.01"));
       const message = response.error?.message ?? response.code;
       throw new EngineCallError(response.code, response.error?.hint ? `${message} (${response.error.hint})` : message);
     }

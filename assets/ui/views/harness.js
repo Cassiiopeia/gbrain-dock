@@ -1,29 +1,30 @@
 import { apiFetch, closeModal, esc, openModal, renderCurrentView, runAction, showToast, withBusy } from "../core.js";
+import { t } from "../i18n.js";
 
 const CONNECTION_META = {
-  dock: { label: "연결됨 (관리됨)", cls: "pill-ok" },
-  not_connected: { label: "미연결", cls: "pill-muted" },
-  user: { label: "직접 만든 연결", cls: "pill-info" },
-  modified: { label: "수정됨 (보호)", cls: "pill-warn" },
-  official: { label: "공식 연결", cls: "pill-info" },
-  mixed: { label: "혼합 상태", cls: "pill-warn" },
+  dock: { label: t("harness.01"), cls: "pill-ok" },
+  not_connected: { label: t("harness.02"), cls: "pill-muted" },
+  user: { label: t("harness.03"), cls: "pill-info" },
+  modified: { label: t("harness.04"), cls: "pill-warn" },
+  official: { label: t("harness.05"), cls: "pill-info" },
+  mixed: { label: t("harness.06"), cls: "pill-warn" },
 };
 
 const VERIFICATION_LABEL = {
-  verified: "검증됨",
-  mcp_only: "MCP만 지원",
-  unverified: "미검증",
+  verified: t("harness.07"),
+  mcp_only: t("harness.08"),
+  unverified: t("harness.09"),
 };
 
 const OP_LABEL = {
-  file_write: "파일 쓰기",
-  file_remove: "파일 제거",
-  json_set: "설정 변경",
-  json_remove: "설정 제거",
-  block_upsert: "지침 추가/수정",
-  block_remove: "지침 제거",
-  run: "명령 실행",
-  skip: "건너뜀",
+  file_write: t("harness.10"),
+  file_remove: t("harness.11"),
+  json_set: t("harness.12"),
+  json_remove: t("harness.13"),
+  block_upsert: t("harness.14"),
+  block_remove: t("harness.15"),
+  run: t("harness.16"),
+  skip: t("harness.17"),
 };
 
 function renderStepDiff(step) {
@@ -40,9 +41,9 @@ function renderStepDiff(step) {
   let detail = "";
   if (step.op === "file_write") detail = `${step.bytes ?? "?"} bytes${step.sha256 ? `, sha256 ${step.sha256.slice(0, 12)}…` : ""}`;
   else if (step.op === "json_set") detail = `${step.pointer.join(".")} = ${JSON.stringify(step.value, null, 2)}`;
-  else if (step.op === "block_upsert") detail = `[block:${step.id}] ${step.lines ?? "?"}줄`;
+  else if (step.op === "block_upsert") detail = `${t("harness.18", { id: step.id, lines: step.lines ?? "?" })}`;
   else if (step.op === "run") detail = (step.argv ?? []).join(" ");
-  else if (step.op === "skip") detail = `사유: ${step.reason}`;
+  else if (step.op === "skip") detail = `${t("harness.19")}${step.reason}`;
 
   return `
     <div class="diff-step">
@@ -73,26 +74,26 @@ async function openHarnessPlanModal(harness, targetId, operation) {
       body: JSON.stringify({ harness, targetId, operation }),
     });
 
-    const opLabel = operation === "install" ? "연결 적용" : "연결 해제";
+    const opLabel = operation === "install" ? t("harness.20") : t("harness.21");
     openModal({
-      title: `변경 내역 미리보기 — ${plan.target.label} (${opLabel})`,
+      title: `${t("harness.22", { label: plan.target.label, opLabel })}`,
       bodyHtml: `
-        <div class="muted">적용 전 변경 내역을 확인하세요. 실제 반영은 아래 확인 버튼을 눌러야 실행됩니다.</div>
+        <div class="muted">${t("harness.23")}</div>
         ${planWarningsHtml(plan)}
         <div class="diff-list">
           ${plan.steps.map(renderStepDiff).join("")}
         </div>
       `,
       footerButtons: [
-        { label: "취소", cls: "btn-ghost", onClick: closeModal },
+        { label: t("harness.24"), cls: "btn-ghost", onClick: closeModal },
         {
-          label: `${opLabel} 확인 및 실행`,
+          label: `${opLabel} ${t("harness.25")}`,
           cls: operation === "remove" ? "btn-danger" : "btn-primary",
           onClick: () =>
             runAction("/api/harnesses/apply", {
               body: JSON.stringify({ harness, targetId, operation, confirmed: true }),
               onSuccess: closeModal,
-              successMessage: (result) => `${plan.target.label}: ${result.appliedSteps}개 단계 적용 완료`,
+              successMessage: (result) => `${plan.target.label}${t("harness.26", { appliedSteps: result.appliedSteps })}`,
             }),
         },
       ],
@@ -108,17 +109,17 @@ function harnessToggleHtml(item) {
   const targetId = esc(item.target.id);
   const previewOp = item.enabled ? "remove" : "install";
   return `
-                      <label class="switch" title="${item.enabled ? "끄면 pgb가 쓴 연결만 제거합니다" : "켜면 이 프로필에 gbrain 연결을 설치합니다"}">
+                      <label class="switch" title="${item.enabled ? t("harness.38") : t("harness.39")}">
                         <input class="harness-toggle" type="checkbox" data-h="${harnessId}" data-id="${targetId}" ${item.enabled ? "checked" : ""}>
                       </label>
-                      <button class="btn btn-sm harness-act" data-h="${harnessId}" data-id="${targetId}" data-op="${previewOp}">미리보기</button>`;
+                      <button class="btn btn-sm harness-act" data-h="${harnessId}" data-id="${targetId}" data-op="${previewOp}">${t("harness.27")}</button>`;
 }
 
 function harnessStateHtml(item) {
   const meta = CONNECTION_META[item.connection] ?? CONNECTION_META.not_connected;
   const extra = [
-    item.optedOut ? `<span class="pill pill-muted">사용자가 끔</span>` : "",
-    item.isNew ? `<span class="pill pill-info">새 프로필</span>` : "",
+    item.optedOut ? `<span class="pill pill-muted">${t("harness.28")}</span>` : "",
+    item.isNew ? `<span class="pill pill-info">${t("harness.29")}</span>` : "",
   ].join(" ");
   return `<span class="pill ${meta.cls}">${esc(meta.label)}</span> ${extra}`;
 }
@@ -133,7 +134,7 @@ function bindHarnessToggles(root) {
           method: "POST",
           body: JSON.stringify({ harness: input.dataset.h, targetId: input.dataset.id, operation, confirmed: true }),
         });
-        showToast(`${result.item.target.label}: ${input.checked ? "연결했습니다" : "연결을 해제했습니다"} (${result.appliedSteps}개 단계)`);
+        showToast(`${result.item.target.label}: ${input.checked ? t("harness.40") : t("harness.41")} ${t("harness.30", { appliedSteps: result.appliedSteps })}`);
       } catch (error) {
         showToast(error.message, "err");
       }
@@ -154,8 +155,8 @@ export async function renderHarnesses(root) {
     <div class="card">
       <div class="between">
         <div>
-          <div class="card-title">발견된 에이전트 하네스 프로필</div>
-          <div class="muted">프로필마다 연결을 켜고 끌 수 있습니다. 끈 프로필은 자동으로 다시 연결하지 않으며, pgb가 만들지 않은 설정은 표시만 하고 건드리지 않습니다.</div>
+          <div class="card-title">${t("harness.31")}</div>
+          <div class="muted">${t("harness.32")}</div>
         </div>
       </div>
     </div>
@@ -164,11 +165,11 @@ export async function renderHarnesses(root) {
       <table class="table">
         <thead>
           <tr>
-            <th>프로필</th>
-            <th>경로</th>
-            <th>상태</th>
-            <th>검증</th>
-            <th>연결</th>
+            <th>${t("harness.33")}</th>
+            <th>${t("harness.34")}</th>
+            <th>${t("harness.35")}</th>
+            <th>${t("harness.36")}</th>
+            <th>${t("harness.37")}</th>
           </tr>
         </thead>
         <tbody>
@@ -193,7 +194,7 @@ export async function renderHarnesses(root) {
                 </tr>`;
                   })
                   .join("")
-              : `<tr><td colspan="5" class="muted">발견된 AI 도구 프로필이 없습니다.</td></tr>`
+              : `<tr><td colspan="5" class="muted">${t("harness.42")}</td></tr>`
           }
         </tbody>
       </table>

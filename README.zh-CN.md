@@ -13,7 +13,7 @@
 - **可在内网使用。** 代理、自定义 CA、TLS 校验开关、npm 镜像和 Ollama 下载镜像都可以配置。
 - **无需管理员权限。** 全部安装在用户目录。
 
-> **状态：早期版本。** 管理页面和托盘目前只有韩语；英文和简体中文是[问题列表](https://github.com/Cassiiopeia/gbrain-dock/issues)中的第一项。macOS 暂无菜单栏图标，管理页面在浏览器中打开。
+> **状态：早期版本。** 管理页面、托盘和命令行支持英文、简体中文和韩语（设置 → 语言，或 `gbrain-dock config --set language=zh-CN --apply`）。macOS 暂无菜单栏图标，管理页面在浏览器中打开。
 
 ## 功能
 

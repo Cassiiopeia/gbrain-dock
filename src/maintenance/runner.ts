@@ -14,6 +14,7 @@ import { makeMcpClient, type McpClient } from "./mcp-client.ts";
 import { nextRunAt } from "./schedule.ts";
 import { makeSummarizer, type Summarizer } from "./summarizer.ts";
 import { runWorklog } from "./worklog.ts";
+import { m } from "../core/i18n.ts";
 
 export const ALL_STEPS: MaintenanceStepName[] = ["import", "embed", "summarize"];
 
@@ -116,7 +117,7 @@ export class MaintenanceRunner {
     markUnchanged(ctx, plan.unchanged);
     for (const target of plan.missing) {
       run.issues.push(`import: folder not found: ${target.folder} (${target.source})`);
-      markFailed(ctx, target, "폴더를 찾을 수 없습니다.");
+      markFailed(ctx, target, m("runner.01"));
     }
     if (steps.has("import") && !plan.changed.length) {
       const step = pushStep(run, "import");
@@ -171,14 +172,14 @@ export class MaintenanceRunner {
         describe: (value) => value.text,
       });
       const outcome = await result;
-      step.result = outcome.failures.length ? `실패 ${outcome.failures.length}건` : "ok";
+      step.result = outcome.failures.length ? `${m("runner.02", { length: outcome.failures.length })}` : "ok";
       step.detail = outcome.text;
-      for (const failure of outcome.failures) run.issues.push(`업무 요약: ${failure}`);
+      for (const failure of outcome.failures) run.issues.push(`${m("runner.03")}${failure}`);
     } catch (e) {
       // A failed summary run is reported; the next run retries every session whose hash is not stored.
       step.result = "failed";
       step.detail = errorMessage(e);
-      run.issues.push(`업무 요약: ${errorMessage(e)}`);
+      run.issues.push(`${m("runner.03")}${errorMessage(e)}`);
     } finally {
       step.seconds = seconds(started);
     }

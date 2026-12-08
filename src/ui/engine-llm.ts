@@ -12,6 +12,7 @@ import { realSummarizerSpawn, runClaude, type SummarizerSpawn } from "../mainten
 import type { ApiKeyAccess } from "./engine-apikey.ts";
 import { EngineCallError, type EngineCalls } from "./engine-calls.ts";
 import type { EngineAdapter, LlmForm, LlmState, NetworkSettings } from "./types.ts";
+import { m } from "../core/i18n.ts";
 
 export interface LlmDeps {
   /** fetch used by the connection test (tests pass a fake). */
@@ -35,8 +36,8 @@ export function networkView(config: ReturnType<typeof loadConfig>): NetworkSetti
 }
 
 function choiceOf(form: LlmForm): LlmChoice {
-  if (!isProvider(form.provider)) throw new EngineCallError("bad_request", "LLM 제공자를 선택해 주세요.");
-  if (typeof form.model !== "string" || !form.model.trim()) throw new EngineCallError("bad_request", "모델 이름을 입력해 주세요.");
+  if (!isProvider(form.provider)) throw new EngineCallError("bad_request", m("engine-llm.01"));
+  if (typeof form.model !== "string" || !form.model.trim()) throw new EngineCallError("bad_request", m("engine-llm.02"));
   return { provider: form.provider, baseUrl: form.baseUrl ?? "", model: form.model, claudeBin: form.claudeBin ?? null };
 }
 
@@ -80,7 +81,7 @@ export function llmMethods(ctx: Ctx, calls: EngineCalls, apiKey: ApiKeyAccess, d
       const choice = choiceOf(form);
       const next = applyLlmChoice(structuredClone(loadConfig(ctx.stateDir)), choice);
       const typed = typeof form.apiKey === "string" ? form.apiKey.trim() : "";
-      if (PROVIDERS[choice.provider].needsKey && !typed && !hasSecret(ctx, "api-key")) throw new EngineCallError("bad_request", "이 제공자는 API Key가 필요합니다.");
+      if (PROVIDERS[choice.provider].needsKey && !typed && !hasSecret(ctx, "api-key")) throw new EngineCallError("bad_request", m("engine-llm.03"));
       await calls.putConfig({
         ai: { provider: next.ai.provider, baseUrl: next.ai.baseUrl, model: next.ai.model, claudeBin: next.ai.claudeBin, chatModel: next.ai.chatModel, expansionModel: next.ai.expansionModel },
         ollama: { url: next.ollama.url },

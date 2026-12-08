@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
+import { m } from "../core/i18n.ts";
 
 /** Java regex pieces: \s is ASCII whitespace, . excludes every Java line terminator. */
 export const JAVA_WS = "[ \\t\\n\\x0B\\f\\r]";
@@ -40,11 +41,11 @@ export function contentRoot(ctx: Ctx): string {
     brains = readdirSync(content);
   } catch (e) {
     // No content folder means gbrain never wrote a page to disk; say which folder was expected.
-    throw new DockError("worklog_no_content", `gbrain content 폴더를 읽을 수 없음: ${content} (${errorMessage(e)})`);
+    throw new DockError("worklog_no_content", `${m("worklog-files.01", { content, e: errorMessage(e) })}`);
   }
   const roots = brains.map((brain) => join(content, brain, "default")).filter(isDirectory);
   if (roots.length !== 1) {
-    throw new DockError("worklog_no_content", `gbrain default 폴더를 하나로 정할 수 없음(${roots.length}개): ${content}`);
+    throw new DockError("worklog_no_content", `${m("worklog-files.02", { length: roots.length })}${content}`);
   }
   return roots[0];
 }

@@ -9,6 +9,7 @@ import type { MaintenanceStep } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
 import { readJsonObject, sha256, writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
+import { m } from "../core/i18n.ts";
 
 export interface IngestTarget {
   source: string;
@@ -268,15 +269,15 @@ export async function runCliStep(
     // Spawn failure (bun missing, access denied): the step fails, the run goes on to restart the server.
     const message = errorMessage(error);
     appendLog(logPath, `${message}\n`);
-    return { name, result: "failed", seconds: seconds(), detail: message, ok: false, issue: `${name}: 실행 실패 - ${message}` };
+    return { name, result: "failed", seconds: seconds(), detail: message, ok: false, issue: `${name}${m("ingest.01")}${message}` };
   }
   appendLog(logPath, run.stdout);
   appendLog(logPath, run.stderr);
   if (run.timedOut) {
-    return { name, result: "timeout", seconds: seconds(), detail: null, ok: false, issue: `${name}: ${minutesText(timeoutMs)}분 초과로 중단` };
+    return { name, result: "timeout", seconds: seconds(), detail: null, ok: false, issue: `${name}${m("ingest.02", { timeoutMs: minutesText(timeoutMs) })}` };
   }
   if (run.exitCode !== 0) {
-    return { name, result: `exit ${run.exitCode}`, seconds: seconds(), detail: null, ok: false, issue: `${name}: 종료 코드 ${run.exitCode} (로그 확인)` };
+    return { name, result: `exit ${run.exitCode}`, seconds: seconds(), detail: null, ok: false, issue: `${name}${m("ingest.03", { exitCode: run.exitCode })}` };
   }
   return { name, result: "ok", seconds: seconds(), detail: null, ok: true, issue: null };
 }

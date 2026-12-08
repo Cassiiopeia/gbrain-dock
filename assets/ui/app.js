@@ -8,15 +8,16 @@ import { renderHarnesses } from "./views/harness.js";
 import { renderOnboarding } from "./views/onboarding.js";
 import { renderSettings } from "./views/settings.js";
 import { renderUpdate } from "./views/update.js";
+import { t } from "./i18n.js";
 
 const VIEW_TITLES = {
-  dashboard: "상태 대시보드",
-  onboarding: "초기 설정 (온보딩)",
-  harnesses: "하네스 관리",
-  folders: "문서 폴더",
-  capture: "요약 / 세션",
-  update: "업데이트",
-  settings: "설정",
+  dashboard: t("app.01"),
+  onboarding: t("app.02"),
+  harnesses: t("app.03"),
+  folders: t("app.04"),
+  capture: t("app.05"),
+  update: t("app.06"),
+  settings: t("app.07"),
 };
 
 let currentView = "dashboard";
@@ -34,7 +35,7 @@ async function renderActiveView() {
     else if (currentView === "settings") await renderSettings(root);
   } catch (error) {
     // Any failure while loading or rendering a view is shown in place of the view instead of a blank page.
-    const title = error.code === "not_available" ? "사용할 수 없음" : "오류";
+    const title = error.code === "not_available" ? t("app.08") : t("app.09");
     root.innerHTML = `<div class="card"><div class="card-title">${title}</div><p>${esc(error.message)}</p></div>`;
   }
 }

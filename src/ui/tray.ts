@@ -1,5 +1,6 @@
 import type { ServiceHealth } from "./types.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
+import { labels } from "../core/i18n.ts";
 
 export type TrayAction = "open_ui" | "restart" | "toggle_autostart" | "quit";
 const TRAY_ACTIONS: readonly TrayAction[] = ["open_ui", "restart", "toggle_autostart", "quit"];
@@ -36,7 +37,7 @@ export type TrayFactory = (opts: TrayOptions) => TrayHandle;
  * non-ASCII characters of the bundle as \uXXXX escapes, which a String.raw template keeps as literal text, so the
  * compiled gbrain-dock.exe showed escapes instead of Korean in the menu. The rule no-non-ascii-in-string-raw keeps it that way.
  */
-export const TRAY_LABELS = { open: "관리 화면 열기", restart: "서버 재시작", autostart: "로그인 시 자동 시작", quit: "종료" } as const;
+export const TRAY_LABELS = labels({ open: "tray.01", restart: "tray.02", autostart: "tray.03", quit: "tray.04" });
 
 /** The helper script; ASCII only (see TRAY_LABELS). */
 export const PS_SCRIPT = String.raw`

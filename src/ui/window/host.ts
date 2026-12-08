@@ -21,8 +21,12 @@ import {
   writeWindowRecord,
   writeWindowState,
 } from "./state.ts";
+import { m } from "../../core/i18n.ts";
 
-export const WINDOW_TITLE = `${DISPLAY_NAME} 관리`;
+/** Window title in the current language. */
+export function windowTitle(): string {
+  return m("host.01", { product: DISPLAY_NAME });
+}
 const DEFAULT_SIZE = { width: 1180, height: 820 };
 const MIN_SIZE = { width: 760, height: 540 };
 /** Exit codes the opener reads to choose the next path. */
@@ -96,7 +100,7 @@ export async function runWindowHost(ctx: Ctx, url: string): Promise<HostResult> 
   if (!view) throw new DockError("webview2_runtime_missing", "WebView2 could not start (Microsoft Edge WebView2 Runtime missing or broken)");
 
   const { hwnd } = view;
-  view.setTitle(WINDOW_TITLE);
+  view.setTitle(windowTitle());
   const icon = windowIconPath(ctx);
   try {
     mkdirSync(dirname(icon), { recursive: true });

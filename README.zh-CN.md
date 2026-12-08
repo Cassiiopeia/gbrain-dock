@@ -15,6 +15,22 @@
 
 > **状态：早期版本。** 管理页面、托盘和命令行支持英文、简体中文和韩语（设置 → 语言，或 `gbrain-dock config --set language=zh-CN --apply`）。macOS 暂无菜单栏图标，管理页面在浏览器中打开。
 
+![状态面板：持续检查、gbrain 服务、Ollama、嵌入模型和 LLM](docs/images/dashboard-zh-CN.png)
+
+<details>
+<summary>更多截图（英文界面）</summary>
+
+<p><img src="docs/images/first-run.gif" alt="首次运行：自动安装过程" width="70%"></p>
+
+<p>
+<img src="docs/images/onboarding.png" alt="初始设置" width="49%">
+<img src="docs/images/harnesses.png" alt="AI 工具连接" width="49%">
+<img src="docs/images/folders.png" alt="文档目录" width="49%">
+<img src="docs/images/settings.png" alt="设置" width="49%">
+</p>
+
+</details>
+
 ## 功能
 
 首次启动时会询问使用哪个 LLM，然后自动完成以下步骤（5–10 分钟，大部分是下载）。已完成的步骤会跳过。

@@ -66,6 +66,17 @@ To add a language (use a BCP 47 tag such as `ja` or `pt-BR`):
 
 Missing keys fall back to English, so a partial translation is still useful.
 
+## Screenshots
+
+The pictures in `docs/images/` come from the mock UI, so no real keys, paths or names appear:
+
+```sh
+bun src/ui/server.ts --mock --port 39132
+chrome --headless=new --force-prefers-reduced-motion --hide-scrollbars --window-size=1280,1000   --screenshot=dashboard.png "http://127.0.0.1:39132/#dashboard"
+```
+
+Any view name works as the hash (`onboarding`, `harnesses`, `folders`, `settings`). Switch the mock to another language in **Settings** first for a localized picture.
+
 ## Reporting bugs
 
 Open an issue with the steps, what you expected, what happened, your OS and the GBrain-Dock version (`gbrain-dock version`). Attach the output of `gbrain-dock doctor`; it never contains keys. Report security problems privately as described in [SECURITY.md](SECURITY.md).

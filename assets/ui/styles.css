@@ -510,3 +510,7 @@ html, body {
   .app-shell { grid-template-columns: 1fr; }
   .sidebar { position: static; height: auto; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}

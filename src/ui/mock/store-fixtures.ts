@@ -35,7 +35,7 @@ type HarnessSeed = Omit<HarnessItem, "enabled" | "optedOut" | "isNew"> & { opted
 
 const HARNESSES: HarnessSeed[] = [
   {
-    target: { harness: "omp", id: "default", label: "omp (~/.omp)", root: "C:\\Users\\hong\\.omp" },
+    target: { harness: "omp", id: "default", label: "omp (~/.omp)", root: "C:\\Users\\me\\.omp" },
     connection: "gbrain-dock",
     verification: "verified",
     notes: [m("store-fixtures.15")],
@@ -46,7 +46,7 @@ const HARNESSES: HarnessSeed[] = [
     ],
   },
   {
-    target: { harness: "omp", id: "omp-work", label: "omp-work (~/.omp-work)", root: "C:\\Users\\hong\\.omp-work" },
+    target: { harness: "omp", id: "omp-work", label: "omp-work (~/.omp-work)", root: "C:\\Users\\me\\.omp-work" },
     connection: "user",
     verification: "verified",
     notes: [m("store-fixtures.16")],
@@ -56,7 +56,7 @@ const HARNESSES: HarnessSeed[] = [
     ],
   },
   {
-    target: { harness: "omp", id: "omp-lab", label: "omp-lab (~/.omp-lab)", root: "C:\\Users\\hong\\.omp-lab" },
+    target: { harness: "omp", id: "omp-lab", label: "omp-lab (~/.omp-lab)", root: "C:\\Users\\me\\.omp-lab" },
     connection: "not_connected",
     verification: "verified",
     notes: [m("store-fixtures.17")],
@@ -64,7 +64,7 @@ const HARNESSES: HarnessSeed[] = [
     findings: [{ item: "mcp_entry", path: "~/.omp-lab/agent/mcp.json", owner: "unknown", state: "absent" }],
   },
   {
-    target: { harness: "pi", id: "default", label: "pi (~/.pi)", root: "C:\\Users\\hong\\.pi" },
+    target: { harness: "pi", id: "default", label: "pi (~/.pi)", root: "C:\\Users\\me\\.pi" },
     connection: "modified",
     verification: "verified",
     notes: [m("store-fixtures.18")],
@@ -74,7 +74,7 @@ const HARNESSES: HarnessSeed[] = [
     ],
   },
   {
-    target: { harness: "claude-code", id: "default", label: "Claude Code (~/.claude)", root: "C:\\Users\\hong\\.claude" },
+    target: { harness: "claude-code", id: "default", label: "Claude Code (~/.claude)", root: "C:\\Users\\me\\.claude" },
     connection: "official",
     verification: "verified",
     notes: [m("store-fixtures.20")],
@@ -84,7 +84,7 @@ const HARNESSES: HarnessSeed[] = [
     ],
   },
   {
-    target: { harness: "claude-code", id: ".claude-work", label: "Claude Code (.claude-work)", root: "C:\\Users\\hong\\.claude-work" },
+    target: { harness: "claude-code", id: ".claude-work", label: "Claude Code (.claude-work)", root: "C:\\Users\\me\\.claude-work" },
     connection: "not_connected",
     verification: "verified",
     notes: [m("store-fixtures.21")],
@@ -92,14 +92,14 @@ const HARNESSES: HarnessSeed[] = [
     findings: [{ item: "mcp_entry", path: "~/.claude-work/settings.json", owner: "unknown", state: "absent" }],
   },
   {
-    target: { harness: "codex", id: "default", label: "Codex (~/.codex)", root: "C:\\Users\\hong\\.codex" },
+    target: { harness: "codex", id: "default", label: "Codex (~/.codex)", root: "C:\\Users\\me\\.codex" },
     connection: "not_connected",
     verification: "mcp_only",
     notes: [m("store-fixtures.22")],
     findings: [{ item: "mcp_entry", path: "~/.codex/config.toml", owner: "unknown", state: "absent" }],
   },
   {
-    target: { harness: "cursor", id: "default", label: "Cursor (~/.cursor)", root: "C:\\Users\\hong\\.cursor" },
+    target: { harness: "cursor", id: "default", label: "Cursor (~/.cursor)", root: "C:\\Users\\me\\.cursor" },
     connection: "gbrain-dock",
     verification: "unverified",
     notes: [m("store-fixtures.23")],
@@ -194,7 +194,7 @@ const UPDATE_STATE: UpdateState = {
 /** Log lines a fresh mock starts with: [level, source, message]. */
 export const SEED_LOGS: [level: "info" | "warn", source: string, message: string][] = [
   ["info", "gbrain-dock", "gbrain HTTP MCP server listening on 127.0.0.1:3131"],
-  ["info", "ollama", "Embedding model bge-m3 ready (1024 dims, GPU)"],
+  ["info", "ollama", "Embedding model embeddinggemma ready (768 dims, GPU)"],
   ["info", "workhorse", "Workhorse API health check passed (38ms)"],
   ["info", "ingest", "Indexed 97 pages from D:\\repo-worktree\\feature-a\\docs"],
   ["warn", "harness", "Detected user-modified instructions in ~/.omp/agent/AGENTS.md"],
@@ -225,7 +225,7 @@ export function seedMockData(): MockSeed {
     settings: {
       port: DEFAULT_CONFIG.port,
       uiPort: DEFAULT_CONFIG.uiPort,
-      dataDir: "C:\\Users\\hong\\.gbrain-dock",
+      dataDir: "C:\\Users\\me\\.gbrain-dock",
       updateSource: updateState.source,
       hasUpdateToken: false,
       hasApiKey: true,

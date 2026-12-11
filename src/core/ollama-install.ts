@@ -43,6 +43,16 @@ export function ollamaInstallDir(ctx: Ctx): string {
   return join(localAppData, "Programs", "Ollama");
 }
 
+/**
+ * True when the Ollama in the install folder is the zip gbrain-dock extracted, not one the user installed themselves:
+ * the official installer leaves unins000.exe and "ollama app.exe" next to ollama.exe, the zip has neither.
+ * Uninstall deletes only an Ollama gbrain-dock owns.
+ */
+export function isOllamaOwnedByDock(ctx: Ctx): boolean {
+  const dir = ollamaInstallDir(ctx);
+  return existsSync(join(dir, "ollama.exe")) && !existsSync(join(dir, "unins000.exe")) && !existsSync(join(dir, "ollama app.exe"));
+}
+
 export function ollamaManualText(ctx: Ctx): string {
   return (
     `Download ${ctx.config.ollama.releaseUrl}, extract it into %LOCALAPPDATA%\\Programs\\Ollama, ` +

@@ -10,6 +10,10 @@ GBrain-Dock downloads a few things on first setup and talks to an LLM afterwards
 | Verify TLS | `network.verifyTls` | `true` (default) |
 | npm registry mirror | `network.npmRegistry` | `https://npm.example.internal/` |
 | Ollama download | `ollama.releaseUrl` | `https://files.example.internal/ollama/ollama-windows-amd64.zip` |
+| Update feed | `update.source` | `https://files.example.internal/gbrain-dock/latest.json` |
+| Update feed token | secret `update-token` | `gbrain-dock secret set update-token --stdin --apply` |
+| Verify TLS for the update feed only | `update.verifyTls` | `true` (default) |
+| Ollama models folder | `ollama.modelsDir` | `D:\ollama-models` |
 
 Loopback addresses (`127.0.0.1`, `localhost`) never go through the proxy.
 
@@ -21,7 +25,11 @@ Loopback addresses (`127.0.0.1`, `localhost`) never go through the proxy.
 | gbrain and its packages | GitHub (`garrytan/gbrain`) and the npm registry | `network.npmRegistry` (GitHub must be reachable, or set `paths.gbrainCli` to an existing install) |
 | Ollama | GitHub releases of `ollama/ollama` | `ollama.releaseUrl` |
 | Embedding model | the Ollama model library | a remote Ollama (below), or pull the model into your Ollama by hand |
-| GBrain-Dock updates | this repo's GitHub releases | `update.source` |
+| GBrain-Dock updates (`latest.json` and the exe) | this repo's GitHub releases | `update.source` |
+
+## Updates
+
+GBrain-Dock reads `latest.json` from `update.source` (default: the newest GitHub Release), downloads the exe the feed names and checks its sha256 before replacing anything. To serve updates yourself, copy `latest.json` and the exe from a release to an internal web server, make the feed's `url` point there, and set `update.source` to the feed URL. If the server needs a token, store it with `gbrain-dock secret set update-token --stdin --apply`; it is sent only to the feed's own host. Automatic updates are switched on with `update.auto` (Settings → Updates). The feed format is in [release.md](release.md).
 
 ## TLS
 
@@ -48,7 +56,7 @@ Remote Ollama servers behind a token and OpenAI-compatible embeddings endpoints 
 ## A fully offline machine
 
 1. Copy `gbrain-dock.exe` (or the dmg) to the machine.
-2. Provide an npm mirror and set `network.npmRegistry`; GitHub must still be reachable for gbrain itself, or install gbrain on the machine by hand and set `paths.gbrainCli`.
+2. Provide an npm mirror and set `network.npmRegistry` (the install probes the mirror and `registry.npmjs.org`, tries the one that answers first and then the other, retries once when a slow registry fails to resolve a package, and resumes a cut download); GitHub must still be reachable for gbrain itself, or install gbrain on the machine by hand and set `paths.gbrainCli`.
 3. Put the Ollama archive on an internal web server and set `ollama.releaseUrl`, or install Ollama by hand and set `paths.ollama`.
 4. Pull the embedding model into that Ollama (`ollama pull embeddinggemma`) from a machine that can reach the library, or copy the `~/.ollama/models` folder.
 5. Choose an internal LLM.

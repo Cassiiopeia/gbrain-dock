@@ -3,6 +3,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { gbrainEnv, type Ctx } from "./context.ts";
+import { lowerPriority } from "./process-priority.ts";
 
 export interface GbrainRun {
   exitCode: number;
@@ -12,12 +13,16 @@ export interface GbrainRun {
   json: unknown;
   /** True when the timeout killed the child (optional so hand-written fakes stay valid; the real runner always sets it). */
   timedOut?: boolean;
+  /** True when the idle limit killed the child (no output for that long), as opposed to the total limit. */
+  stalled?: boolean;
+  /** True when the caller's abort signal killed the child (the user stopped the run). */
+  cancelled?: boolean;
 }
 
 export interface GbrainRunner {
   /** Absolute bun and cli.ts paths, or null when gbrain is not installed. */
   locate(): { bun: string; cli: string } | null;
-  run(args: string[], opts?: { timeoutMs?: number; env?: Record<string, string>; stdin?: string }): Promise<GbrainRun>;
+  run(args: string[], opts?: { timeoutMs?: number; env?: Record<string, string>; stdin?: string; onChunk?: (text: string) => void; idleTimeoutMs?: number; signal?: AbortSignal }): Promise<GbrainRun>;
 }
 
 export function findBun(ctx: Ctx): string | null {
@@ -59,6 +64,18 @@ export function decodeTrailingJson(text: string): unknown {
   return null;
 }
 
+/** Reads a stream to the end; each decoded chunk also goes to onChunk so a caller can follow progress while the child runs. */
+async function readText(stream: ReadableStream<Uint8Array>, onChunk?: (text: string) => void): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = "";
+  for await (const chunk of stream) {
+    const piece = decoder.decode(chunk, { stream: true });
+    text += piece;
+    onChunk?.(piece);
+  }
+  return text + decoder.decode();
+}
+
 export function makeGbrainRunner(ctx: Ctx): GbrainRunner {
   const locate = () => {
     const bun = findBun(ctx);
@@ -77,15 +94,43 @@ export function makeGbrainRunner(ctx: Ctx): GbrainRunner {
         stderr: "pipe",
         windowsHide: true,
       });
+      // Import, embed and the like run below the user's programs; the gbrain HTTP server is not started here and keeps its priority.
+      lowerPriority(child.pid);
       let timedOut = false;
+      let stalled = false;
+      let cancelled = false;
+      const stop = () => {
+        cancelled = true;
+        child.kill();
+      };
+      if (opts.signal?.aborted) stop();
+      else opts.signal?.addEventListener("abort", stop, { once: true });
       const timer = setTimeout(() => {
         timedOut = true;
         child.kill();
       }, opts.timeoutMs ?? 120_000);
-      const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+      // The idle limit restarts at every output; a job that keeps reporting progress may run up to the total limit.
+      let idleTimer: ReturnType<typeof setTimeout> | undefined;
+      const armIdle = () => {
+        if (!opts.idleTimeoutMs) return;
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          timedOut = true;
+          stalled = true;
+          child.kill();
+        }, opts.idleTimeoutMs);
+      };
+      armIdle();
+      const onChunk = (text: string) => {
+        armIdle();
+        opts.onChunk?.(text);
+      };
+      const [stdout, stderr] = await Promise.all([readText(child.stdout, onChunk), readText(child.stderr, onChunk)]);
       const exitCode = await child.exited;
       clearTimeout(timer);
-      return { exitCode, stdout, stderr, json: decodeTrailingJson(stdout), timedOut };
+      clearTimeout(idleTimer);
+      opts.signal?.removeEventListener("abort", stop);
+      return { exitCode, stdout, stderr, json: decodeTrailingJson(stdout), timedOut, stalled, cancelled };
     },
   };
 }

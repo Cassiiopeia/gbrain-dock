@@ -1,72 +1,152 @@
-// Web UI entry: the sidebar router. Each view lives in views/, shared helpers in core.js.
+// Web UI entry: the sidebar router. Each view lives in views/, shared helpers in core.js, loading in loader.js.
 
-import { apiFetch, closeModal, esc, initTheme, initVersionBadge, loadFeatures, renderCurrentView, setViewRenderer, updateTopStatus } from "./core.js";
-import { renderCapture } from "./views/capture.js";
+import { apiFetch, beginFirstRun, closeModal, esc, initTheme, initVersionBadge, loadFeatures, setNavigator, setViewRenderer, syncOnboardingNav, updateTopStatus } from "./core.js";
+import { createViewContext } from "./loader.js";
+import { mountNavSections } from "./views/nav-sections.js";
+import { initUpdateBanner } from "./update-banner.js";
 import { renderDashboard } from "./views/dashboard.js";
+import { setupState } from "./views/dashboard-state.js";
 import { renderFolders } from "./views/folders.js";
 import { renderHarnesses } from "./views/harness.js";
+import { maintenanceFrom } from "./views/maintenance-state.js";
+import { lastLogsSeen, markLogsSeen, renderLogs } from "./views/logs-view.js";
+import { renderMemory } from "./views/memory.js";
 import { renderOnboarding } from "./views/onboarding.js";
+import { renderSessions } from "./views/sessions.js";
 import { renderSettings } from "./views/settings.js";
+import { renderFeedback } from "./views/feedback.js";
 import { renderUpdate } from "./views/update.js";
 import { t } from "./i18n.js";
 
 const VIEW_TITLES = {
-  dashboard: t("app.01"),
-  onboarding: t("app.02"),
-  harnesses: t("app.03"),
-  folders: t("app.04"),
-  capture: t("app.05"),
-  update: t("app.06"),
-  settings: t("app.07"),
+  dashboard: t("nav.dashboard"),
+  onboarding: t("nav.onboarding"),
+  harnesses: t("nav.harnesses"),
+  folders: t("nav.folders"),
+  logs: t("nav.logs"),
+  sessions: t("nav.sessions"),
+  memory: t("nav.memory"),
+  update: t("nav.update"),
+  settings: t("nav.settings"),
+  feedback: t("nav.feedback"),
+};
+
+/** Names of screens that no longer exist: stored links with these hashes open the screen that took over. */
+const VIEW_ALIASES = { capture: "sessions" };
+
+const VIEW_RENDERERS = {
+  dashboard: renderDashboard,
+  onboarding: renderOnboarding,
+  harnesses: renderHarnesses,
+  folders: renderFolders,
+  logs: renderLogs,
+  sessions: renderSessions,
+  memory: renderMemory,
+  update: renderUpdate,
+  settings: renderSettings,
+  feedback: renderFeedback,
 };
 
 let currentView = "dashboard";
+/** Counts renders: an answer that belongs to an older render is discarded. */
+let renderToken = 0;
+let controller = null;
 
-async function renderActiveView() {
+/**
+ * Draws the current view. A navigation (refresh false) switches the content area at once to the view's frame;
+ * a refresh (after an action) keeps the view on screen and replaces its cards in place. A navigation also starts at the top of the page.
+ */
+async function renderActiveView({ refresh = false } = {}) {
   const root = document.getElementById("content");
   document.getElementById("page-title").textContent = VIEW_TITLES[currentView] ?? "";
+  controller?.abort();
+  // A view opened from the menu starts at its top; a refresh keeps where the user is.
+  if (!refresh) {
+    window.scrollTo(0, 0);
+    document.getElementById("view-actions").replaceChildren();
+  }
+  const own = new AbortController();
+  controller = own;
+  const token = ++renderToken;
+  const ctx = createViewContext({ root, view: currentView, refresh, signal: own.signal, isCurrent: () => token === renderToken });
   try {
-    if (currentView === "dashboard") await renderDashboard(root);
-    else if (currentView === "onboarding") await renderOnboarding(root);
-    else if (currentView === "harnesses") await renderHarnesses(root);
-    else if (currentView === "folders") await renderFolders(root);
-    else if (currentView === "capture") await renderCapture(root);
-    else if (currentView === "update") await renderUpdate(root);
-    else if (currentView === "settings") await renderSettings(root);
+    await VIEW_RENDERERS[currentView]?.(root, ctx);
   } catch (error) {
-    // Any failure while loading or rendering a view is shown in place of the view instead of a blank page.
-    const title = error.code === "not_available" ? t("app.08") : t("app.09");
+    if (!ctx.alive) return;
+    // Any failure while building a view is shown in place of the view instead of a blank page.
+    const title = error.code === "not_available" ? t("common.unavailable") : t("common.error");
+    root.dataset.view = "";
     root.innerHTML = `<div class="card"><div class="card-title">${title}</div><p>${esc(error.message)}</p></div>`;
+  }
+}
+
+const DAY_MS = 86_400_000;
+const LOG_DOT_REFRESH_MS = 60_000;
+
+/** The red dot of the log menu: an error was logged since the user last looked at the logs (within the last day). */
+async function refreshLogDot() {
+  const dot = document.getElementById("logs-nav-dot");
+  if (currentView === "logs") {
+    dot.classList.add("hidden");
+    return;
+  }
+  try {
+    const seen = lastLogsSeen();
+    const since = new Date(Math.max(seen ? Date.parse(seen) : 0, Date.now() - DAY_MS)).toISOString();
+    const { lastErrorAt } = await apiFetch(`/api/logs/problem?since=${encodeURIComponent(since)}`);
+    dot.classList.toggle("hidden", !lastErrorAt);
+  } catch {
+    // The dot only hints; a failing read leaves it as it was.
   }
 }
 
 function selectView(view) {
   currentView = view;
   document.querySelectorAll(".nav-item").forEach((other) => other.classList.toggle("active", other.dataset.view === view));
+  mountNavSections(view);
+  if (view === "logs") {
+    markLogsSeen();
+    document.getElementById("logs-nav-dot").classList.add("hidden");
+  } else void refreshLogDot();
+}
+
+async function navigate(requested, { focusId } = {}) {
+  const view = VIEW_ALIASES[requested] ?? requested;
+  if (!Object.hasOwn(VIEW_TITLES, view)) return;
+  selectView(view);
+  history.replaceState(null, "", `#${view}`);
+  await renderActiveView();
+  if (focusId) {
+    const target = document.getElementById(focusId);
+    target?.scrollIntoView({ block: target.matches("section") ? "start" : "center" });
+    target?.focus();
+  }
+}
+
+function hashViewName() {
+  const name = location.hash.slice(1);
+  return VIEW_ALIASES[name] ?? name;
 }
 
 function initNavigation() {
   document.querySelectorAll(".nav-item").forEach((navButton) => {
     navButton.addEventListener("click", () => {
-      const view = navButton.dataset.view;
-      selectView(view);
-      history.replaceState(null, "", `#${view}`);
-      renderCurrentView();
+      void navigate(navButton.dataset.view);
     });
   });
   const applyHash = () => {
-    const hashView = location.hash.slice(1);
+    const hashView = hashViewName();
     if (Object.hasOwn(VIEW_TITLES, hashView) && hashView !== currentView) {
       selectView(hashView);
-      renderCurrentView();
+      void renderActiveView();
     }
   };
   window.addEventListener("hashchange", applyHash);
   // The launcher opens #onboarding on first run; any view name works as the hash.
-  const hashView = location.hash.slice(1);
+  const hashView = hashViewName();
   if (Object.hasOwn(VIEW_TITLES, hashView)) selectView(hashView);
 
-  document.getElementById("quick-refresh").addEventListener("click", () => renderCurrentView());
+  document.getElementById("quick-refresh").addEventListener("click", () => void renderActiveView({ refresh: true }));
   document.getElementById("modal-close").addEventListener("click", closeModal);
   document.getElementById("modal-backdrop").addEventListener("click", (event) => {
     if (event.target.id === "modal-backdrop") closeModal();
@@ -76,13 +156,49 @@ function initNavigation() {
   });
 }
 
-setViewRenderer(renderActiveView);
+async function refreshOnboardingSidebar(statusPromise, progressPromise) {
+  const [flowRes, healthRes, statusRes, progressRes] = await Promise.allSettled([
+    apiFetch("/api/onboarding/flow"),
+    apiFetch("/api/health"),
+    statusPromise,
+    progressPromise,
+  ]);
+  const flow = flowRes.status === "fulfilled" ? flowRes.value : null;
+  const health = healthRes.status === "fulfilled" ? healthRes.value : null;
+  const status = statusRes.status === "fulfilled" ? statusRes.value : null;
+  const progress = progressRes.status === "fulfilled" ? progressRes.value : null;
+  // A new install without a language model yet starts the first-run steps (documents, sessions).
+  if (flow?.status === "needs_api_key") beginFirstRun();
+  if (flow || health || status) syncOnboardingNav(!setupState({ flow, health, status, maintenance: maintenanceFrom(status, progress) }).pending);
+}
+
+const VIEW_REQUEST_POLL_MS = 2000;
+
+/** The tray menu asks for a screen (feedback) while this window is already open: go there. */
+async function followViewRequest() {
+  try {
+    const { view } = await apiFetch("/api/ui/requested-view");
+    if (view) void navigate(view);
+  } catch {
+    // The request is a convenience; a failed poll is tried again on the next tick.
+  }
+}
+
+setInterval(() => void refreshLogDot(), LOG_DOT_REFRESH_MS);
+setInterval(() => void followViewRequest(), VIEW_REQUEST_POLL_MS);
+void refreshLogDot();
+setViewRenderer(() => renderActiveView({ refresh: true }));
+setNavigator(navigate);
 initTheme();
 initVersionBadge();
 initNavigation();
-Promise.all([
-  loadFeatures(),
-  apiFetch("/api/status").then(updateTopStatus).catch(() => {
-    // Status pill stays in checking state until dashboard or refresh succeeds.
-  }),
-]).then(() => renderCurrentView());
+const statusPromise = apiFetch("/api/status");
+const progressPromise = apiFetch("/api/maintenance/progress").catch(() => null);
+Promise.all([statusPromise, progressPromise]).then(([status, progress]) => updateTopStatus(status, { maintenance: Boolean(maintenanceFrom(status, progress)) })).catch(() => {
+  // Status pill stays in checking state until dashboard or refresh succeeds.
+});
+void refreshOnboardingSidebar(statusPromise, progressPromise);
+void loadFeatures().then(() => {
+  void renderActiveView();
+  void initUpdateBanner();
+});

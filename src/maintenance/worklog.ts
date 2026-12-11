@@ -1,5 +1,5 @@
 // Session -> summary -> worklog job, ported from the Java maintenance service so the results are identical:
-// same slugs, same page text, same worklog-state.json format and hashes (a copied state file re-summarizes nothing).
+// same slugs and page text; worklog-state.json keeps a text hash plus the summary layout version (an older layout summarizes again).
 // Raw sessions are read from gbrain's default source folder on disk; pages are written and deleted through MCP.
 // Disk helpers are in worklog-files.ts; the read-only worklog view (list and read) for the web UI is in worklog-view.ts.
 
@@ -8,13 +8,19 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
+import type { SummarizeProgress } from "../core/maintenance-progress.ts";
 import { errorMessage } from "../core/errors.ts";
-import { sha256, writeTextAtomic } from "../core/fsutil.ts";
+import { writeTextAtomic } from "../core/fsutil.ts";
 import type { McpClient } from "./mcp-client.ts";
-import { summaryModel, type Summarizer } from "./summarizer.ts";
+import type { Summarizer } from "./summarizer.ts";
 import { contentRoot, DATE, isDirectory, isFile, JAVA_DOT, JAVA_LINE_END, JAVA_LINE_START, JAVA_WS, readUtf8 } from "./worklog-files.ts";
 
 export { contentRoot } from "./worklog-files.ts";
+
+/** Reason text of a failure of removing an old raw page; core/failure-reason.ts classifies it by this prefix. */
+export const RETENTION_REASON_PREFIX = "retention cleanup:";
+/** Start of a run issue line that names a failed session. */
+export const WORKLOG_FAILURE_PREFIX = (): string => m("runner.03");
 export { listWorklogs, listWorklogsIn, readWorklog, readWorklogIn } from "./worklog-view.ts";
 
 export interface WorklogResult {
@@ -32,6 +38,18 @@ export interface WorklogDeps {
   summarize: Summarizer;
   log?: (line: string) => void;
   progress?: (text: string) => void;
+  /** Updated as each session is handled; the runner shows it in GET /maintenance/progress. */
+  track?: SummarizeProgress;
+  /** Called with the sessions handled so far and the total: once before the first session, then after each one. */
+  handled?: (done: number, total: number) => void;
+  /** True once the user stopped the run: the loop ends after the session being handled. */
+  shouldStop?: () => boolean;
+  /** A manual run tries sessions the job gave up on again. */
+  retryGivenUp?: boolean;
+  /** Only these sessions (a retry of the failed ones); every session when omitted. */
+  onlyIds?: ReadonlySet<string>;
+  /** Sessions with the most recent day first (the background summary: new work is summarized before an old backlog). */
+  newestFirst?: boolean;
 }
 
 const SESSION_FIELD = () =>
@@ -49,6 +67,15 @@ export function sessionFrontmatter(text: string): Map<string, string> {
   const end = text.indexOf("\n---", 3);
   const header = end > 0 ? text.slice(0, end) : "";
   for (const m of header.matchAll(SESSION_FIELD())) if (!fields.has(m[1])) fields.set(m[1], m[2]);
+  // A long value is stored as a YAML block scalar (">-" and the indented lines below it); the match above only saw the indicator.
+  const lines = header.split("\n");
+  for (const [key, value] of fields) {
+    if (!/^[>|][+-]?$/.test(value)) continue;
+    const at = lines.findIndex((line) => line.startsWith(`${key}:`));
+    const folded: string[] = [];
+    for (let i = at + 1; at >= 0 && i < lines.length && /^\s+\S/.test(lines[i]); i++) folded.push(lines[i].trim());
+    fields.set(key, folded.join(" "));
+  }
   return fields;
 }
 
@@ -67,7 +94,7 @@ export function localDate(date: Date): string {
   return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function minusDays(day: string, days: number): string {
+export function minusDays(day: string, days: number): string {
   const [y, m, d] = day.split("-").map(Number);
   const date = new Date(y, m - 1, d - days);
   date.setFullYear(y, m - 1, d - days);
@@ -248,7 +275,7 @@ export function formatWorklogState(state: Map<string, string>): string {
   return `{${eol}${entries.join(`,${eol}`)}${eol}}`;
 }
 
-function writeWorklogState(ctx: Ctx, state: Map<string, string>): void {
+export function writeWorklogState(ctx: Ctx, state: Map<string, string>): void {
   writeTextAtomic(worklogStatePath(ctx), formatWorklogState(state));
 }
 
@@ -256,59 +283,4 @@ export function worklogResultText(r: { summarized: number; unchanged: number; pr
   return m("worklog.result", { summarized: r.summarized, unchanged: r.unchanged, pruned: r.pruned });
 }
 
-/** Summarize changed sessions, then soft-delete raw pages of summarized sessions past the retention period. */
-export async function runWorklog(ctx: Ctx, deps: WorklogDeps): Promise<WorklogResult> {
-  const cfg = ctx.config.summarize;
-  const progress = deps.progress ?? (() => {});
-  const log = deps.log ?? (() => {});
-  const today = localDate(ctx.now());
-  const sessions = readSessions(contentRoot(ctx), today);
-  const state = readWorklogState(ctx);
-  const result: WorklogResult = { summarized: 0, unchanged: 0, pruned: 0, failures: [], text: "" };
-
-  let index = 0;
-  for (const session of sessions) {
-    index++;
-    progress(m("worklog.progress", { index, total: sessions.length }));
-    const hash = sha256(session.transcript);
-    if (hash === state.get(session.id)) {
-      result.unchanged++;
-      continue;
-    }
-    try {
-      // A deleted page can leave its file behind: only sessions still alive in gbrain are summarized.
-      const page = await deps.mcp.getPage(session.slugs[session.slugs.length - 1]);
-      if (page === null || page.revision === null || page.revision === undefined) {
-        result.unchanged++;
-        continue;
-      }
-      const summary = await deps.summarize(truncateTranscript(session.transcript, cfg.maxTranscriptChars));
-      await deps.mcp.putPage(worklogSlug(session), renderWorklogPage(session, summary, summaryModel(ctx)));
-      state.set(session.id, hash);
-      writeWorklogState(ctx, state);
-      result.summarized++;
-    } catch (e) {
-      // One failing session must not stop the others; it is retried on the next run.
-      log(`[Worklog] session ${session.id} summary failed: ${errorMessage(e)}`);
-      result.failures.push(`${session.title}: ${errorMessage(e)}`);
-    }
-  }
-
-  progress(m("worklog.prune"));
-  if (cfg.retentionDays > 0) {
-    const cutoff = minusDays(today, cfg.retentionDays);
-    for (const session of sessions) {
-      const isSummarized = sha256(session.transcript) === state.get(session.id);
-      if (!isSummarized || !(session.lastDate < cutoff)) continue;
-      try {
-        for (const slug of session.slugs) await deps.mcp.deletePage(slug);
-        result.pruned++;
-      } catch (e) {
-        // Leave the rest of the session for the next run; report which one failed.
-        result.failures.push(`${session.title} ${m("worklog.pruneFailed")}: ${errorMessage(e)}`);
-      }
-    }
-  }
-  result.text = worklogResultText(result);
-  return result;
-}
+export { runWorklog } from "./worklog-run.ts";

@@ -5,6 +5,7 @@
 import { inspectBrain } from "../core/brain.ts";
 import { loadConfig } from "../core/config.ts";
 import type { Ctx } from "../core/context.ts";
+import { listModels } from "../core/llm-models.ts";
 import { applyLlmChoice, effectiveBaseUrl, isProvider, PROVIDERS, testConnection, type ConnectionTest, type LlmChoice } from "../core/llm.ts";
 import { netFetch } from "../core/network.ts";
 import { getSecret, hasSecret } from "../core/secrets.ts";
@@ -43,7 +44,7 @@ function choiceOf(form: LlmForm): LlmChoice {
   return { provider: form.provider, baseUrl: form.baseUrl ?? "", model: form.model, claudeBin: form.claudeBin ?? null };
 }
 
-export function llmMethods(ctx: Ctx, calls: EngineCalls, apiKey: ApiKeyAccess, deps: LlmDeps = {}): Pick<EngineAdapter, "getLlm" | "testLlm" | "saveLlm"> {
+export function llmMethods(ctx: Ctx, calls: EngineCalls, apiKey: ApiKeyAccess, deps: LlmDeps = {}): Pick<EngineAdapter, "getLlm" | "testLlm" | "saveLlm" | "listLlmModels"> {
   async function state(): Promise<LlmState> {
     const config = loadConfig(ctx.stateDir);
     const hasApiKey = hasSecret(ctx, "api-key");
@@ -62,6 +63,8 @@ export function llmMethods(ctx: Ctx, calls: EngineCalls, apiKey: ApiKeyAccess, d
 
   return {
     getLlm: state,
+
+    listLlmModels: (request) => listModels(ctx, request, { fetch: deps.fetch }),
 
     async testLlm(form): Promise<ConnectionTest> {
       const config = structuredClone(loadConfig(ctx.stateDir));

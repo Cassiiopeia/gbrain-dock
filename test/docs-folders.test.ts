@@ -171,7 +171,7 @@ describe("legacy default docs folder (<home>\\Documents\\gbrain)", () => {
 });
 
 describe("docsFolderStatus", () => {
-  test("counts and times come from the state file; a running import marks its folders; missing folders are errors", () => {
+  test("counts and times come from the state file; a running import marks its folders; missing folders are muted, not failures", () => {
     const ctx = tempCtx();
     const docs = slash(join(ctx.home, "docs"));
     mkdirSync(docs);
@@ -184,12 +184,12 @@ describe("docsFolderStatus", () => {
     const idle = docsFolderStatus(ctx, ctx.config, null);
     expect(idle[0]).toMatchObject({ wildcard: false, isDefault: false, targets: [{ folder: docs, status: "idle", docCount: 7, error: null }] });
     expect(idle[0].targets[0].lastIndexedAt).toBeString();
-    expect(idle[1].targets[0]).toMatchObject({ status: "error", error: "Folder not found." });
+    expect(idle[1].targets[0]).toMatchObject({ status: "missing", error: "Folder not found." });
     expect(idle[2].isDefault).toBe(true);
 
     const run = { trigger: "manual" as const, startedAt: "", finishedAt: null, steps: [{ name: "import", result: "running", seconds: 0, detail: `common: ${docs}` }], issues: [], importing: [{ source: "common", folder: docs }] };
     const busy = docsFolderStatus(ctx, ctx.config, run);
-    expect(busy.map((entry) => entry.targets[0].status)).toEqual(["indexing", "error", "error"]);
+    expect(busy.map((entry) => entry.targets[0].status)).toEqual(["indexing", "missing", "missing"]);
     run.steps[0].result = "ok";
     expect(docsFolderStatus(ctx, ctx.config, run)[0].targets[0].status).toBe("idle");
   });

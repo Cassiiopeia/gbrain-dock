@@ -4,6 +4,7 @@
 import { isLanguage, LANGUAGES, setLanguage } from "../core/i18n.ts";
 import { isProvider, PROVIDERS } from "../core/llm.ts";
 import { DEFAULT_CONFIG, configPath, loadConfig, type AppConfig } from "../core/config.ts";
+import { DISCOVER_EXTENSIONS } from "../core/discover-defaults.ts";
 import { docsPathProblem, migrateDocsConfig, normalizeDocsFolder } from "../core/docs-folders.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -37,6 +38,8 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
   if (key === "docsFolders") return validateDocsFolders(value);
   if (Array.isArray(def)) {
     if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) throw new DockError("bad_config_value", `${key} takes a list of strings`);
+    if (key === "discover.extensions" && (!value.length || value.some((v) => !(DISCOVER_EXTENSIONS as readonly string[]).includes(v.toLowerCase())))) throw new DockError("bad_config_value", `discover.extensions takes ${DISCOVER_EXTENSIONS.join(", ")}`);
+    if (key === "discover.extraRoots" && value.some((v) => v.includes("*") || docsPathProblem(v) !== null)) throw new DockError("bad_config_value", "discover.extraRoots takes absolute folder paths");
     if (key === "schedule.times" && value.some((v) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(v))) throw new DockError("bad_config_value", "schedule.times takes HH:MM times, e.g. 12:00;17:20");
     if (key === "schedule.days" && value.some((v) => !WEEKDAYS.includes(v))) throw new DockError("bad_config_value", `schedule.days takes ${WEEKDAYS.join(", ")}`);
     return value;
@@ -50,7 +53,17 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
   if (typeof def === "number") {
     if (typeof value !== "number" || !Number.isFinite(value)) throw new DockError("bad_config_value", `${key} takes a number`);
     if ((key === "port" || key === "uiPort") && (!Number.isInteger(value) || value < 1 || value > 65535)) throw new DockError("bad_config_value", `${key} must be a TCP port`);
-    if (key === "gbrain.checkIntervalHours" && value < 1) throw new DockError("bad_config_value", "gbrain.checkIntervalHours is 1 or more");
+    const intRange = (name: string, min: number, max: number) => {
+      if (key === name && (!Number.isInteger(value) || value < min || value > max)) throw new DockError("bad_config_value", `${name} is an integer from ${min} to ${max}`);
+    };
+    intRange("update.checkIntervalHours", 1, 168);
+    intRange("gbrain.checkIntervalHours", 1, 168);
+    intRange("discover.aiTimeoutSeconds", 10, 900);
+    intRange("discover.aiBatchSize", 1, 30);
+    intRange("discover.aiParallel", 1, 4);
+    intRange("discover.maxDepth", 1, 8);
+    intRange("summarize.parallel", 1, 6);
+    if (key === "summarize.everyMinutes" && (!Number.isInteger(value) || value < 0)) throw new DockError("bad_config_value", "summarize.everyMinutes is 0 (off) or a positive integer; values under 10 run every 10 minutes");
     return value;
   }
   if (typeof def === "boolean") {
@@ -101,7 +114,12 @@ function readRaw(ctx: Ctx): Record<string, unknown> {
   const file = configPath(ctx.stateDir);
   const read = readJsonObject(file);
   if (read.state === "invalid") throw new DockError("config_invalid", `${file} is invalid: ${read.error}`, `fix or delete ${file}`);
-  if (read.state !== "ok") return structuredClone(DEFAULT_CONFIG) as unknown as Record<string, unknown>;
+  if (read.state !== "ok") {
+    // update.auto stays out of a new file: only a value the user set counts as explicit (isolated runs then do not auto update).
+    const { update, ...rest } = structuredClone(DEFAULT_CONFIG) as unknown as Record<string, unknown> & { update: Record<string, unknown> };
+    const { auto: _auto, ...updateRest } = update;
+    return { ...rest, update: updateRest };
+  }
   // A write always leaves the new docs folder form behind, never the older keys next to it.
   migrateDocsConfig(read.value);
   return read.value;

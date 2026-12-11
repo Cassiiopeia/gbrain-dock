@@ -28,6 +28,16 @@ export function gbrainOllamaBaseUrl(url: string): string {
   return `${url.replace(/\/+$/, "")}/v1`;
 }
 
+/** Saves ollama.cpuOnly for this PC (config.json) and applies it to the running config. */
+export function saveOllamaCpuOnly(ctx: Ctx): void {
+  ctx.config.ollama.cpuOnly = true;
+  const dockFile = configPath(ctx.stateDir);
+  const dock = readJsonObject(dockFile);
+  const dockConfig = dock.state === "ok" ? dock.value : { version: 1 };
+  const ollama = (dockConfig.ollama && typeof dockConfig.ollama === "object" ? dockConfig.ollama : {}) as Record<string, unknown>;
+  writeJsonAtomic(dockFile, { ...dockConfig, ollama: { ...ollama, cpuOnly: true } });
+}
+
 /** Save a moved Ollama URL: gbrain-dock config.json, the running ctx, and gbrain's file-plane provider_base_urls.ollama. */
 export function saveOllamaUrl(ctx: Ctx, url: string): void {
   ctx.config.ollama.url = url;

@@ -4,6 +4,7 @@
 //   Elsewhere (Linux, CI): "plain:<value>" in a 0600 file.
 // Values travel over stdin/stdout, never as command-line arguments, and are never logged.
 
+import { resetAiKeyHealth } from "./ai-key-health.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "./context.ts";
@@ -76,6 +77,7 @@ export async function setSecret(ctx: Ctx, name: SecretName, value: string): Prom
     payload = `keychain:${keychainService(name)}`;
   } else payload = `plain:${value}`;
   writeTextAtomic(secretPath(ctx, name), payload, { private: true });
+  if (name === "api-key") resetAiKeyHealth();
 }
 
 export async function getSecret(ctx: Ctx, name: SecretName): Promise<string | null> {

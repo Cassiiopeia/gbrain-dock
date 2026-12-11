@@ -7,7 +7,7 @@ import { errorMessage } from "../core/errors.ts";
 import type { EngineClient } from "../serve/client.ts";
 import { readPortChange } from "../serve/port-assign.ts";
 import { readServerPid } from "../serve/runtime.ts";
-import { mapEngineStatus } from "./engine-mappers.ts";
+import { mapEngineStatus, notInstalledAlert } from "./engine-mappers.ts";
 import { UiUnavailableError, type SystemStatus } from "./types.ts";
 import { m } from "../core/i18n.ts";
 
@@ -18,7 +18,7 @@ export class EngineCallError extends Error {
   }
 }
 
-export type HttpMethod = "GET" | "POST" | "PUT";
+export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
 /** Engine API calls shared by the adapter's method groups. */
 export interface EngineCalls {
@@ -30,6 +30,8 @@ export interface EngineCalls {
   getStatus(): Promise<SystemStatus>;
   /** null when this engine runs without the maintenance runner. */
   getMaintenance(): Promise<MaintenanceStatus | null>;
+  /** A file the engine streams (the log export); an error answer becomes an EngineCallError. */
+  download(method: "GET" | "POST", path: string): Promise<Response>;
 }
 
 /** The maintenance runner status, or null when this engine has no runner. */
@@ -75,7 +77,16 @@ export function makeEngineCalls(ctx: Ctx, client: EngineClient): EngineCalls {
     }
     const pidRecord = readServerPid(ctx);
     const startedAt = pidRecord && pidRecord.pid === engineStatus.server.pid ? pidRecord.startedAt : null;
-    return mapEngineStatus(engineStatus, loadConfig(ctx.stateDir), lines, startedAt, ctx.now(), readPortChange(ctx));
+    const status = mapEngineStatus(engineStatus, loadConfig(ctx.stateDir), lines, startedAt, ctx.now(), readPortChange(ctx));
+    if (status.alert) return status;
+    // An app that does not run from the installed executable is never replaced by the automatic update: say so instead of staying silent.
+    try {
+      const update = await call<{ auto: { notInstalled: string | null; notInstalledError: string | null; availableVersion: string | null } | null }>("GET", "/update/progress");
+      status.alert = notInstalledAlert(update.auto);
+    } catch {
+      // The update state is optional here: the status renders without the alert.
+    }
+    return status;
   }
 
   return {
@@ -85,5 +96,19 @@ export function makeEngineCalls(ctx: Ctx, client: EngineClient): EngineCalls {
     putConfig: (patch) => call<AppConfig>("PUT", "/config", patch),
     getStatus,
     getMaintenance: () => readMaintenance(call),
+    async download(method, path) {
+      if (!client.raw) throw new UiUnavailableError(path);
+      let response: Response;
+      try {
+        response = await client.raw(method, path);
+      } catch (error) {
+        throw new EngineCallError("engine_unreachable", `serve engine API did not answer (${errorMessage(error)})`);
+      }
+      if (!response.ok) {
+        const failed = (await response.json().catch(() => null)) as CommandResult | null;
+        throw new EngineCallError(failed?.code ?? "download_failed", failed?.error?.message ?? `HTTP ${response.status}`);
+      }
+      return response;
+    },
   };
 }

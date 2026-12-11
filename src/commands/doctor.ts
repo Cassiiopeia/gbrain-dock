@@ -1,6 +1,7 @@
 // gbrain-dock doctor: read-only checks of everything the personal gbrain needs. Never writes, never prints secrets.
 
 import { existsSync } from "node:fs";
+import { planBunPath, type BunPathDeps } from "../core/bun-path.ts";
 import { brainValue, desiredBrainAi, gbrainVersionFromCli, inspectBrain, SCHEMA_SIZING_KEYS, type BrainInfo } from "../core/brain.ts";
 import { configPath } from "../core/config.ts";
 import { ok, type CommandResult } from "../core/contract.ts";
@@ -9,6 +10,9 @@ import { findBun, findGbrainCli, makeGbrainRunner, type GbrainRunner } from "../
 import { readJsonObject } from "../core/fsutil.ts";
 import { hasSecret, SECRET_STORE } from "../core/secrets.ts";
 import { effectiveBaseUrl, isProvider, providerNeedsKey, PROVIDERS } from "../core/llm.ts";
+import { webviewRuntime, type WebviewRuntime } from "../ui/window/runtime.ts";
+import { readWindowFallback, readWindowRecord, windowLogPath } from "../ui/window/state.ts";
+import { CLI_NAME } from "../core/product.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { connectEngine } from "../serve/client.ts";
 import { probeHealth, probeOllama, probeReachable, type FetchLike } from "../serve/probes.ts";
@@ -33,6 +37,10 @@ export interface DoctorDeps {
   gbrain?: GbrainRunner;
   fetch?: FetchLike;
   bunVersion?: (bun: string) => Promise<string | null>;
+  /** The user PATH registry the bun-on-PATH check reads (tests pass an in-memory store). */
+  bunPath?: BunPathDeps;
+  /** The WebView2 Runtime check of the app-window check (defaults to the registry). */
+  windowRuntime?: () => Promise<WebviewRuntime>;
   /** Whether a supervisor answers the engine API (defaults to a real probe). */
   supervised?: () => Promise<boolean>;
 }
@@ -119,6 +127,39 @@ async function bunCheck(ctx: Ctx, deps: DoctorDeps): Promise<DoctorCheck> {
   return check("bun", "bun runtime", !!bun, bun ? `${bun}${bunVersion ? ` (${bunVersion})` : ""}` : "bun not found", "install bun (https://bun.sh) or set paths.bun: gbrain-dock config --set paths.bun=<bun.exe> --apply");
 }
 
+/** omp/pi start through bun from PATH; the app itself does not need it, so only a fixable gap fails the check. */
+async function bunPathCheck(ctx: Ctx, deps: DoctorDeps): Promise<DoctorCheck> {
+  const label = "bun on PATH (omp/pi)";
+  try {
+    const plan = await planBunPath(ctx, deps.bunPath);
+    return check("bun-path", label, plan.change !== "add", plan.change === "add" ? `bun is not on PATH (omp/pi cannot start it); ${plan.dir} would be added` : plan.detail, `${CLI_NAME} setup --apply  (adds the bun folder to the user PATH)`);
+  } catch (e) {
+    // The registry could not be read: report it without failing the whole doctor.
+    return check("bun-path", label, true, `not checked: ${e instanceof Error ? e.message : String(e)}`, null);
+  }
+}
+
+const RUNTIME_FIX = "install the Microsoft Edge WebView2 Runtime (Evergreen, from Microsoft or your software center), then open the app again";
+
+/** The management window: the WebView2 Runtime, and whether the last open ended in the app window or in a fallback. */
+async function appWindowCheck(ctx: Ctx, deps: DoctorDeps): Promise<DoctorCheck> {
+  const label = "app window";
+  if (process.platform !== "win32" && !deps.windowRuntime) return check("app-window", label, true, "not checked (Windows only)", null);
+  const runtime = await (deps.windowRuntime ?? (() => webviewRuntime()))();
+  const fallback = readWindowFallback(ctx);
+  if (runtime.state === "missing") {
+    const shown = fallback ? `; the UI is shown in the ${fallback.mode === "edge-app" ? "Edge app window" : "browser"}` : "";
+    return check("app-window", label, false, `the Microsoft Edge WebView2 Runtime is not installed${shown}`, RUNTIME_FIX);
+  }
+  if (fallback) {
+    const shown = fallback.mode === "edge-app" ? "Edge app window" : "browser";
+    return check("app-window", label, false, `the last open used the ${shown} (${fallback.at}): ${fallback.reason}`, `run "${CLI_NAME} ui-window" in a terminal to see the error, then open the app again; log: ${windowLogPath(ctx)}`);
+  }
+  const record = readWindowRecord(ctx);
+  const runtimeText = runtime.version ? `WebView2 Runtime ${runtime.version}` : "WebView2 Runtime not checked";
+  return check("app-window", label, true, record ? `${runtimeText}; last window: WebView2 (${record.startedAt})` : `${runtimeText}; no window opened yet`, null);
+}
+
 function gbrainCheck(ctx: Ctx, isLocated: boolean): DoctorCheck {
   const cli = findGbrainCli(ctx);
   const gbrainVersion = cli ? gbrainVersionFromCli(cli) : null;
@@ -184,12 +225,12 @@ function secretChecks(ctx: Ctx): DoctorCheck[] {
 export async function runDoctor(ctx: Ctx, deps: DoctorDeps = {}): Promise<DoctorReport> {
   const gbrain = deps.gbrain ?? makeGbrainRunner(ctx);
   const isLocated = !!gbrain.locate();
-  const checks: DoctorCheck[] = [configCheck(ctx), caFileCheck(ctx), await bunCheck(ctx, deps), gbrainCheck(ctx, isLocated)];
+  const checks: DoctorCheck[] = [configCheck(ctx), caFileCheck(ctx), await bunCheck(ctx, deps), await bunPathCheck(ctx, deps), gbrainCheck(ctx, isLocated)];
   const server = await serverCheck(ctx, deps);
   const brain = inspectBrain(ctx);
   checks.push(server.check, check("brain", "gbrain brain", brain.initialized, brain.detail, "gbrain-dock setup --apply  (runs gbrain init --pglite)"));
   checks.push(await aiCheck(ctx, gbrain, brain, isLocated, server.isAnswering));
-  checks.push(...(await networkChecks(ctx, deps.fetch)), ...secretChecks(ctx));
+  checks.push(...(await networkChecks(ctx, deps.fetch)), ...secretChecks(ctx), await appWindowCheck(ctx, deps));
   const failed = checks.filter((entry) => !entry.ok).length;
   return { ok: failed === 0, passed: checks.length - failed, failed, checks };
 }

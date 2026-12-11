@@ -12,6 +12,7 @@ import { errorMessage } from "../core/errors.ts";
 import { probeOllama, type FetchLike } from "./probes.ts";
 import { realProcessOps, type ProcessOps } from "./proc.ts";
 import { RedactedLog } from "./runtime.ts";
+import { throttleProcessTree } from "../core/process-priority.ts";
 import { realSpawn, type ChildHandle, type SpawnFn } from "./spawn.ts";
 import { findFreePort, isPortInUse, type PortInUse } from "./ports.ts";
 import { DEFAULT_OLLAMA_TIMING, type OllamaDeps, type OllamaSnapshot, type OllamaState, type OllamaTiming } from "./ollama-types.ts";
@@ -39,6 +40,8 @@ export class OllamaService {
 
   /** True while Ollama should be available (start called, stop not). */
   private desired = false;
+  private userStopped = false;
+  private readonly onMoved: (url: string) => void;
   private child: ChildHandle | null = null;
   /** Bumped on every launch/stop so callbacks of an old child or loop are ignored. */
   private generation = 0;
@@ -58,6 +61,7 @@ export class OllamaService {
     this.portInUse = deps.portInUse ?? ((port) => isPortInUse(port));
     this.freePort = deps.freePort ?? ((start, avoid) => findFreePort(start, avoid));
     this.log = deps.log ?? new RedactedLog(ollamaLogPath(ctx));
+    this.onMoved = deps.onMoved ?? (() => {});
   }
 
   private get url(): string {
@@ -92,11 +96,12 @@ export class OllamaService {
     const url = parsed.toString().replace(/\/+$/, "");
     saveOllamaUrl(this.ctx, url);
     this.log.write("gbrain-dock", `port ${port} is used by another program (not Ollama); Ollama moves to ${url} (saved in config.json and gbrain's provider_base_urls.ollama)`);
+    this.onMoved(url);
     return { error: null };
   }
 
   snapshot(): OllamaSnapshot {
-    return { state: this.state, pid: this.pid, lastError: this.lastError };
+    return { state: this.state, pid: this.pid, lastError: this.lastError, userStopped: this.userStopped };
   }
 
   /** GET <url>/api/version: the version string, or null when nothing (or not Ollama) answers. */
@@ -174,6 +179,7 @@ export class OllamaService {
   start(): Promise<void> {
     return this.serial(async () => {
       this.desired = true;
+      this.userStopped = false;
       if (this.restartTimer) {
         clearTimeout(this.restartTimer);
         this.restartTimer = null;
@@ -182,8 +188,9 @@ export class OllamaService {
     });
   }
 
-  /** Stop the Ollama gbrain-dock started. An external Ollama is left running. */
-  stop(): Promise<void> {
+  /** Stop the Ollama gbrain-dock started. An external Ollama is left running. byUser keeps the health watch from restarting it. */
+  stop(opts: { byUser?: boolean } = {}): Promise<void> {
+    this.userStopped = opts.byUser === true;
     // Invalidate a launch in progress right away so it does not hold the lock until its start deadline.
     this.desired = false;
     this.generation++;
@@ -258,6 +265,10 @@ export class OllamaService {
     for (const [name, value] of Object.entries(this.ctx.env)) if (value !== undefined) env[name] = value;
     env.OLLAMA_HOST = ollamaHostFromUrl(this.url);
     if (this.ctx.config.ollama.modelsDir) env.OLLAMA_MODELS = this.ctx.config.ollama.modelsDir;
+    // A GPU driver that crashes the embedding model (Vulkan on a small card) is left out; embeddinggemma is light enough for the CPU.
+    if (this.ctx.config.ollama.cpuOnly) Object.assign(env, { CUDA_VISIBLE_DEVICES: "-1", HIP_VISIBLE_DEVICES: "-1", GGML_VK_VISIBLE_DEVICES: "-1", OLLAMA_LLM_LIBRARY: "cpu" });
+    // One embedding request at a time: parallel ones only compete for the same cores.
+    env.OLLAMA_NUM_PARALLEL ??= "1";
     const cmd = [exe, "serve"];
     let child: ChildHandle;
     try {
@@ -269,6 +280,7 @@ export class OllamaService {
     }
     this.child = child;
     this.pid = child.pid;
+    throttleProcessTree(child.pid);
     writeOllamaPid(this.ctx, { pid: child.pid, exe, startedAt: this.ctx.now().toISOString() });
     this.log.write("gbrain-dock", `started ollama serve pid ${child.pid} (OLLAMA_HOST=${env.OLLAMA_HOST}${env.OLLAMA_MODELS ? `, OLLAMA_MODELS=${env.OLLAMA_MODELS}` : ""})`);
 
@@ -319,6 +331,8 @@ export class OllamaService {
       if (loopGeneration !== this.generation || (this.state !== "running" && this.state !== "external")) return;
       const version = await this.probeVersion();
       if (loopGeneration !== this.generation || (this.state !== "running" && this.state !== "external")) return;
+      // Only the Ollama gbrain-dock started is throttled; an Ollama the user runs themselves is left alone.
+      if (this.state === "running" && this.pid !== null) throttleProcessTree(this.pid);
       if (version !== null) {
         this.healthFails = 0;
         this.version = version;

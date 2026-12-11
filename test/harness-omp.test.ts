@@ -184,39 +184,52 @@ describe("omp install / remove", () => {
 });
 
 describe("pi", () => {
-  test("no mcp.json; extension + connection sidecar; remove cleans up", async () => {
+  test("mcp.json entry with exposure; extension; remove cleans up", async () => {
     const { home, hctx } = makeHome({ profiles: [], pi: true });
     const root = join(home, ".pi", "agent");
     const orca = join(root, "extensions", "orca-prefill.ts");
     writeFileSync(orca, ORCA);
     const [target] = piModule.detect(hctx);
     const plan = await piModule.plan(hctx, target, "install");
-    expect(plan.steps.map((s) => s.op)).toEqual(["file_write", "file_write", "block_upsert"]);
+    expect(plan.steps.map((s) => s.op)).toEqual(["json_set", "file_write", "block_upsert"]);
     expect(JSON.stringify(describePlan(plan))).not.toContain(TOKEN);
     await run(hctx, plan);
-    expect(existsSync(join(root, "mcp.json"))).toBe(false);
-    const conn = JSON.parse(readFileSync(join(root, "extensions", "gbrain-connection.json"), "utf8"));
-    expect(conn.mcpServers.gbrain.headers.Authorization).toBe(`Bearer ${TOKEN}`);
+    const entry = JSON.parse(readFileSync(join(root, "mcp.json"), "utf8")).mcpServers.gbrain;
+    expect(entry.headers.Authorization).toBe(`Bearer ${TOKEN}`);
+    expect(entry.exposure).toBe("deferred");
+    expect(entry.toolExposure.think).toBe("direct");
+    expect(entry.timeout).toBeGreaterThanOrEqual(120);
+    expect(existsSync(join(root, "extensions", "gbrain-connection.json"))).toBe(false);
     const ext = readFileSync(join(root, "extensions", "gbrain-memory.ts"), "utf8");
     expect(ext).toContain('from "@earendil-works/pi-coding-agent"');
     expect(ext).toContain('pi.on("agent_settled"');
     expect(ext).not.toContain("session_stop");
-    expect(readFileSync(join(root, "AGENTS.md"), "utf8")).toContain("gbrain_query");
+    expect(ext).not.toContain("registerTool");
+    expect(readFileSync(join(root, "AGENTS.md"), "utf8")).toContain("mcp__gbrain__query");
     const st = await piModule.status(hctx, target);
     expect(st.connection).toBe("gbrain-dock");
 
     await run(hctx, await piModule.plan(hctx, target, "remove"));
-    expect(existsSync(join(root, "extensions", "gbrain-connection.json"))).toBe(false);
     expect(existsSync(join(root, "extensions", "gbrain-memory.ts"))).toBe(false);
     expect(existsSync(join(root, "AGENTS.md"))).toBe(false);
     expect(readFileSync(orca, "utf8")).toBe(ORCA);
   });
 
-  test("no token: connection is skipped", async () => {
+  test("an unmanaged connection file is left alone", async () => {
+    const { home, hctx } = makeHome({ profiles: [], pi: true });
+    const root = join(home, ".pi", "agent");
+    const [target] = piModule.detect(hctx);
+    await run(hctx, await piModule.plan(hctx, target, "install"));
+    const sidecar = join(root, "extensions", "gbrain-connection.json");
+    writeFileSync(sidecar, "{}\n");
+    expect((await piModule.plan(hctx, target, "install")).steps.some((s) => s.op === "file_remove")).toBe(false);
+  });
+
+  test("no token: the mcp entry is skipped", async () => {
     const { hctx } = makeHome({ profiles: [], pi: true, token: null });
     const [target] = piModule.detect(hctx);
     const plan = await piModule.plan(hctx, target, "install");
-    expect(plan.steps[0]).toMatchObject({ op: "skip", item: "connection_file" });
+    expect(plan.steps[0]).toMatchObject({ op: "skip", item: "mcp_entry" });
   });
 });
 
@@ -251,10 +264,10 @@ describe("helpers", () => {
     expect(ko).toContain("확장(gbrain-memory)이 메시지마다 상위 결과를 자동으로 붙이지만");
     expect(ko).not.toMatch(/\{\{|\[(omp|pi|recall|norecall)\]|8083|utility-server/);
     const piNoRecall = rulesBody("pi", { ...cfg, language: "ko", docsFolders: [{ path: "X:/docs", source: "common", extensions: [".md"] }, { path: "Y:/team", source: "team", extensions: [".md"] }], recall: { ...cfg.recall, enabled: false } }, env);
-    expect(piNoRecall).toContain("`gbrain_query` 로 찾고");
+    expect(piNoRecall).toContain("`mcp__gbrain__query` 로 찾고");
     expect(piNoRecall).toContain("업무 문서(X:/docs)");
     expect(piNoRecall).not.toContain("Y:/team");
-    expect(piNoRecall).toContain("`gbrain_capture`");
+    expect(piNoRecall).toContain("`mcp__gbrain__capture`");
     expect(piNoRecall).not.toContain("MCP 서버 `gbrain`(");
   });
 });

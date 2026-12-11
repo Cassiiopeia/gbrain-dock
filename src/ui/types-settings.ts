@@ -1,0 +1,79 @@
+// The settings part of the UI types: the settings form, the summary and automatic-run values, storage and uninstall.
+
+import type { AppConfig } from "../core/config.ts";
+import type { StorageLocation } from "../core/contract.ts";
+import type { UninstallOptionView } from "../core/uninstall-launch.ts";
+
+/** Company network settings shown and edited in Settings (see core/network.ts). */
+export interface NetworkSettings {
+  proxy: string | null;
+  noProxy: string | null;
+  verifyTls: boolean;
+  caFile: string | null;
+  npmRegistry: string | null;
+  ollamaReleaseUrl: string;
+  /** The Ollama embeddings go to (config.ollama.url). */
+  ollamaUrl: string;
+  /** ollama.url is on another computer: never install, start or pull locally. */
+  ollamaRemote: boolean;
+}
+
+/** The automatic-run schedule as config.schedule keeps it: weekdays (mon..sun) and HH:MM times. */
+export interface ScheduleSettings {
+  enabled: boolean;
+  days: string[];
+  times: string[];
+}
+
+/** Summary run settings of the Settings screen (config.summarize). */
+export interface SummarySettings {
+  enabled: boolean;
+  retentionDays: number;
+  onStart: boolean;
+  everyMinutes: number;
+  parallel: number;
+}
+
+export interface SettingsView {
+  port: number;
+  uiPort: number;
+  /** Release feed override (config.update.source); null: the public GitHub Releases feed. */
+  updateSource: string | null;
+  hasUpdateToken: boolean;
+  hasApiKey: boolean;
+  /** Same masked form as OnboardingState.apiKeyMasked. */
+  apiKeyMasked: string | null;
+  autoStart: boolean;
+  language: AppConfig["language"];
+  network: NetworkSettings;
+  /** win32 | darwin | linux: the UI words autostart and paths per platform. */
+  platform: string;
+  schedule: ScheduleSettings;
+  ai: { summarize: SummarySettings };
+}
+
+export interface SettingsPatch {
+  port?: number;
+  uiPort?: number;
+  updateSource?: string | null;
+  /** Token for a private release feed; null removes it. */
+  updateToken?: string | null;
+  ai?: { summarize?: Partial<SummarySettings> };
+  autoStart?: boolean;
+  language?: AppConfig["language"];
+  network?: Partial<NetworkSettings>;
+  schedule?: Partial<ScheduleSettings>;
+}
+
+export interface UninstallOptions {
+  confirmName: string;
+  options: UninstallOptionView[];
+}
+
+export interface StorageView {
+  locations: StorageLocation[];
+  /** Sum of the existing locations' sizes. */
+  totalBytes: number;
+  /** true while some size is still being measured in the background; ask again shortly. */
+  sizesPending: boolean;
+}

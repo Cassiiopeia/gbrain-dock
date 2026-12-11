@@ -1,4 +1,5 @@
 import { errorMessage } from "./errors.ts";
+import type { SummarizeProgress } from "./maintenance-progress.ts";
 
 // CLI JSON contract shared by every command.
 // Every command prints exactly one JSON document on stdout:
@@ -52,7 +53,7 @@ export const ENGINE_API_PREFIX = "/api/v1";
 export const ENGINE_TOKEN_HEADER = "X-GBRAIN-DOCK-Token";
 
 export interface EngineRoute {
-  method: "GET" | "POST" | "PUT";
+  method: "GET" | "POST" | "PUT" | "DELETE";
   path: string;
   /** CLI equivalent, for the UI's "show command" and for docs. */
   cli: string;
@@ -79,15 +80,52 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "POST", path: "/api/v1/harness/apply", cli: "gbrain-dock harness <install|remove> ... --apply", body: "HarnessRequest", data: "HarnessApplyReport" },
   { method: "GET", path: "/api/v1/queue", cli: "gbrain-dock serve --status", data: "QueueSnapshot" },
   { method: "POST", path: "/api/v1/server/restart", cli: "(serve maintenance: restart)", data: "QueueJob" },
+  { method: "POST", path: "/api/v1/serve/stop", cli: "gbrain-dock serve --stop", data: "{ pid: number }" },
+  { method: "GET", path: "/api/v1/autostart", cli: "gbrain-dock autostart", data: "AutostartStatus" },
+  { method: "PUT", path: "/api/v1/autostart", cli: "gbrain-dock autostart <on|off> --apply", body: "{ enabled: boolean }", data: "AutostartStatus" },
+  { method: "GET", path: "/api/v1/secrets", cli: "gbrain-dock secret", data: "SecretsStatus" },
+  { method: "PUT", path: "/api/v1/secrets/update-token", cli: "gbrain-dock secret set update-token --stdin --apply", body: "{ value: string }", data: "SecretsStatus" },
+  { method: "DELETE", path: "/api/v1/secrets/update-token", cli: "(clear the update token)", data: "SecretsStatus" },
+  { method: "GET", path: "/api/v1/update/progress", cli: "gbrain-dock update --apply  (progress)", data: "SelfUpdateView" },
   { method: "GET", path: "/api/v1/update", cli: "gbrain-dock update", data: "UpdatePlan" },
   { method: "POST", path: "/api/v1/update/apply", cli: "gbrain-dock update --apply", data: "UpdateResult" },
+  { method: "GET", path: "/api/v1/uninstall/options", cli: "gbrain-dock uninstall", data: "UninstallOptions" },
+  { method: "POST", path: "/api/v1/uninstall/run", cli: "gbrain-dock uninstall --apply [--remove-data] [--remove-brain] [--remove-ollama]", body: "{ confirm: string; choices: UninstallChoices }", data: "{ started: true }" },
   { method: "GET", path: "/api/v1/logs", cli: "(serve log tail)", body: "?tail=200&file=server|maintenance|ollama", data: "{ lines: string[] }" },
   { method: "GET", path: "/api/v1/maintenance", cli: "gbrain-dock maintenance", data: "MaintenanceStatus" },
   { method: "POST", path: "/api/v1/maintenance/run", cli: "gbrain-dock maintenance --apply", body: "{ steps?: MaintenanceStepName[] }", data: "QueueJob" },
   { method: "POST", path: "/api/v1/ingest", cli: "gbrain-dock ingest [--source s] [--folder path] --apply", body: "{ source?: string; folder?: string }", data: "QueueJob" },
   { method: "GET", path: "/api/v1/docs", cli: "gbrain-dock ingest", data: "DocsFolderStatus[]" },
   { method: "POST", path: "/api/v1/docs/open", cli: "(open a docs folder in Explorer)", body: "{ path: string }", data: "{ opened: string }" },
+  { method: "POST", path: "/api/v1/docs/discover", cli: "(find document folder candidates)", body: "{ ai?: boolean }", data: "DiscoverView" },
+  { method: "GET", path: "/api/v1/docs/discover", cli: "(progress and result of the folder discovery)", data: "DiscoverView" },
+  { method: "DELETE", path: "/api/v1/docs/discover", cli: "(cancel the folder discovery)", data: "DiscoverView" },
+  { method: "POST", path: "/api/v1/docs/discover/retry-ai", cli: "(ask the AI again for the folders it did not answer)", data: "DiscoverView" },
+  { method: "GET", path: "/api/v1/storage", cli: "gbrain-dock storage", data: "StorageLocation[]" },
+  { method: "POST", path: "/api/v1/storage/open", cli: "(open a storage folder in the file manager)", body: "{ id: string }", data: "{ opened: string }" },
+  { method: "POST", path: "/api/v1/storage/cleanup", cli: "gbrain-dock storage cleanup --apply", data: "StorageCleanup" },
   { method: "POST", path: "/api/v1/summarize", cli: "gbrain-dock summarize --apply", data: "QueueJob" },
+  { method: "POST", path: "/api/v1/summarize/retry-failed", cli: "(retry the sessions the last summary failed on)", data: "MaintenanceRun" },
+  { method: "GET", path: "/api/v1/maintenance/progress", cli: "gbrain-dock maintenance", data: "MaintenanceProgress" },
+  { method: "GET", path: "/api/v1/captures/recent", cli: "(recent captured sessions)", body: "?limit", data: "{ items: CaptureItem[]; total: number }" },
+  { method: "GET", path: "/api/v1/sessions", cli: "(stored sessions overview)", body: "?tool&from&to&state&q&offset&limit", data: "SessionsOverview" },
+  { method: "GET", path: "/api/v1/memory", cli: "(search or list what gbrain holds)", body: "?q&filter&offset", data: "MemoryList" },
+  { method: "GET", path: "/api/v1/memory/page", cli: "(one stored page)", body: "?slug&source", data: "MemoryPage" },
+  { method: "POST", path: "/api/v1/memory/delete", cli: "(delete one page or fact)", body: "MemoryDeleteRequest", data: "MemoryDeleteResult" },
+  { method: "GET", path: "/api/v1/logs/merged", cli: "(merged log view)", body: "?limit&cursor&order&sources&level&since&until&q", data: "LogPage" },
+  { method: "GET", path: "/api/v1/logs/files", cli: "(log file list)", data: "LogFileList" },
+  { method: "POST", path: "/api/v1/ui/window/open", cli: "(open the app window)", data: "{ opened: boolean; mode: string; reason: string | null }" },
+  { method: "POST", path: "/api/v1/logs/open", cli: "(open the logs folder in the file manager)", data: "{ opened: string }" },
+  { method: "GET", path: "/api/v1/logs/problem", cli: "(red dot of the log menu)", body: "?since", data: "{ lastErrorAt: string | null }" },
+  { method: "POST", path: "/api/v1/logs/export", cli: "(support export)", data: "application/zip stream" },
+  { method: "GET", path: "/api/v1/feedback/defaults", cli: "(what the feedback form starts with)", data: "{ sender: string; listUrl: string; canAttachImages: boolean }" },
+  { method: "GET", path: "/api/v1/feedback/sent", cli: "(feedback reports this PC prepared)", data: "{ items: SentFeedback[] }" },
+  { method: "POST", path: "/api/v1/feedback/preview", cli: "(preview of what the feedback would contain)", body: "FeedbackInput", data: "FeedbackPreview" },
+  { method: "POST", path: "/api/v1/feedback/send", cli: "(prepare the GitHub issue page)", body: "FeedbackInput", data: "FeedbackResult" },
+  { method: "POST", path: "/api/v1/feedback/forget", cli: "(forget a prepared report)", body: "{ id: string }", data: "{ removed: boolean }" },
+  { method: "POST", path: "/api/v1/feedback/copy-image", cli: "(copy a saved screenshot to the clipboard)", body: "{ path: string }", data: "{ copied: boolean }" },
+  { method: "POST", path: "/api/v1/feedback/reveal", cli: "(show a saved file in the file manager)", body: "{ path: string }", data: "{ opened: boolean }" },
+  { method: "POST", path: "/api/v1/feedback/open", cli: "(open a feedback issue page in the browser)", body: "{ url: string }", data: "{ opened: boolean }" },
   { method: "GET", path: "/api/v1/worklogs", cli: "(worklog list)", data: "WorklogEntry[]" },
   { method: "GET", path: "/api/v1/worklogs/page", cli: "(worklog page)", body: "?date=YYYY-MM-DD&id=xxxx", data: "{ date, id, markdown }" },
   { method: "GET", path: "/api/v1/ollama", cli: "(ollama status)", data: "OllamaStatus" },
@@ -99,6 +137,8 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "POST", path: "/api/v1/gbrain/update/check", cli: "gbrain-dock gbrain-update --check", data: "GbrainUpdateState" },
   { method: "POST", path: "/api/v1/gbrain/update/apply", cli: "gbrain-dock gbrain-update --apply", body: "{ force?: boolean }", data: "GbrainUpdateState" },
   { method: "POST", path: "/api/v1/gbrain/update/rollback", cli: "gbrain-dock gbrain-update --rollback --apply", data: "GbrainUpdateState" },
+  { method: "GET", path: "/api/v1/activity", cli: "(management UI dashboard)", data: "ActivitySnapshot" },
+  { method: "POST", path: "/api/v1/activity/stop", cli: "(management UI dashboard)", body: "{ id: string }", data: "{ stopped: boolean }" },
 ];
 
 /** Steps of one maintenance run, in the order they run. */
@@ -110,17 +150,25 @@ export interface MaintenanceStep {
   result: string;
   seconds: number;
   detail: string | null;
+  /** Embed step: chunks done and total as gbrain last reported them; kept when the step ends early. */
+  progress?: { done: number; total: number; /** Expected finish, ISO, from the speed so far. */ etaAt?: string };
 }
 
 export interface MaintenanceRun {
   /** recovery: the health watch saw Ollama and the embedding model work again (embed only). */
-  trigger: "schedule" | "manual" | "recovery";
+  trigger: "schedule" | "manual" | "recovery" | "background";
   startedAt: string;
   finishedAt: string | null;
   steps: MaintenanceStep[];
   issues: string[];
   /** Docs folders this run imports (changed since their last import); set once the run has compared them. */
   importing?: { source: string; folder: string }[];
+  /** The steps this run was asked to do (import, embed, summarize), set when it starts. */
+  planned?: MaintenanceStepName[];
+  /** Progress of the session summaries (the summarize step), updated as each session is handled. */
+  summarize?: SummarizeProgress;
+  /** The user stopped the run; the steps that did not run are not in `steps`. */
+  cancelled?: boolean;
 }
 
 export interface MaintenanceStatus {
@@ -134,12 +182,14 @@ export interface MaintenanceStatus {
 export interface DocsTargetStatus {
   folder: string;
   /** idle: waiting for the next run; indexing: a run is importing it now; error: the last attempt failed or the folder is gone. */
-  status: "idle" | "indexing" | "error";
+  status: "idle" | "indexing" | "error" | "missing";
   /** Documents (files with the entry's extensions) counted at the last successful import or check; null before the first. */
   docCount: number | null;
   /** Last successful import, or the last run that found it unchanged. */
   lastIndexedAt: string | null;
   error: string | null;
+  /** Documents changed since the last import (the next run will import them); false while indexing, on error or when missing. */
+  changed: boolean;
 }
 
 /** A config.json docsFolders entry with the state of every folder it stands for. */
@@ -190,9 +240,42 @@ export interface EngineStatus {
   home: string;
   server: { state: "running" | "starting" | "stopped" | "maintenance" | "failed"; pid: number | null; port: number; version: string | null; lastError: string | null; conflict?: PortConflict | null };
   ollama: { reachable: boolean; model: boolean; managed?: boolean; state?: OllamaStatus["state"] };
-  apiKey: { stored: boolean };
+  /** rejected: the AI provider refused the stored key (HTTP 401/403) in its last answer. */
+  apiKey: { stored: boolean; rejected?: boolean };
   queue: QueueSnapshot;
   update: { auto: boolean; current: string; latest: string | null };
+  /** Why the management UI was last shown in the Edge app window or the browser instead of the WebView2 window; null when it was the WebView2 window. */
+  windowFallback: { mode: "edge-app" | "browser"; reason: string; runtimeMissing: boolean; at: string } | null;
+}
+
+/** Sign-in autostart as the engine reads it; isolated (--home) runs never change the registry. */
+export interface AutostartStatus {
+  enabled: boolean;
+  isolated: boolean;
+  /** Who last decided it (autostart.json), null before any choice. */
+  choice: { enabled: boolean; by: "user" | "default"; at: string } | null;
+}
+
+/** Which secrets are stored; values never leave the engine. */
+export type SecretsStatus = Record<"api-key" | "mcp-token" | "update-token", { stored: boolean }>;
+
+/** One place gbrain-dock puts things on the PC. */
+export interface StorageLocation {
+  id: "program" | "data" | "backups" | "brain" | "docs" | "ollama" | "ollama-models";
+  label: string;
+  path: string;
+  exists: boolean;
+  /** Bytes on disk; null when the folder is missing or sizes were not asked for. */
+  bytes: number | null;
+  /** true while the size is still being measured (GET /storage answers before the folders are walked). */
+  sizePending?: boolean;
+  /** What uninstall does with it. */
+  onUninstall: "removed" | "kept";
+}
+
+export interface StorageCleanup {
+  removed: string[];
+  freedBytes: number;
 }
 
 /** The gbrain port is held by a process gbrain-dock did not start; gbrain-dock never stops it and does not retry on its own. */

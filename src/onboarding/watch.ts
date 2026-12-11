@@ -1,12 +1,14 @@
 // Health watch for the dashboard: every few minutes it runs each flow step's check (bun, gbrain, brain, Ollama, model,
 // server, harness connections, sign-in start) and, when something is missing or dead, starts the install flow as a
-// repair. Things the user turned off are never brought back (the harness and autostart checks pass for them).
+// repair; things the user turned off are never brought back. A failure counts only after two checks in a row (Steady),
+// with another look after RECHECK_MS, so a busy moment neither flips the dashboard nor starts a repair.
 // A repair that fails (or ends partial, without Ollama or the embedding model) is not retried automatically for
 // repairBackoffMs; the dashboard's button repairs at any time. Once Ollama and the model work again after being seen
 // broken, onEmbeddingRestored runs once so the chunks written meanwhile get their embeddings.
 
 import { errorMessage } from "../core/errors.ts";
 import type { OnboardingFlow } from "./flow.ts";
+import { Steady } from "../serve/steady.ts";
 import type { FlowTask, HealthItem, HealthView } from "./types.ts";
 import { language, m } from "../core/i18n.ts";
 
@@ -21,6 +23,8 @@ export interface HealthWatchOptions {
   autoRepair?: boolean;
   /** Embedding works again after being seen broken: queue `gbrain embed --stale` (throw to retry on the next check). */
   onEmbeddingRestored?: () => void;
+  /** Shared with the status route so both report an unconfirmed failure the same way (default: log through `log`). */
+  steady?: Steady;
   now?: () => Date;
   log?: (line: string) => void;
 }
@@ -30,10 +34,18 @@ const EMBEDDING_STEPS: ReadonlySet<string> = new Set(["ollama", "ollama-model"])
 
 export const DEFAULT_WATCH_TICK_MS = 5 * 60_000;
 export const DEFAULT_REPAIR_BACKOFF_MS = 30 * 60_000;
+/** Delay of the next look at a failing item, and how many of those a run of failures gets before the periodic tick alone takes over. */
+const RECHECK_MS = 30_000;
+const MAX_RECHECKS = 10;
 
 export class HealthWatch {
+  /** Both this watch and the status route report failures through it (see HealthWatchOptions.steady). */
+  readonly steady: Steady;
   private state: HealthView = { checkedAt: null, items: [], ok: true, lastRepairAt: null, repairHeld: null };
   private timer: ReturnType<typeof setInterval> | null = null;
+  private recheckTimer: ReturnType<typeof setTimeout> | undefined;
+  private rechecks = 0;
+  private hasHeldItem = false;
   private checking: Promise<HealthView> | null = null;
   private lastRepairFailedAt: number | null = null;
   private isEmbeddingDown = false;
@@ -44,6 +56,7 @@ export class HealthWatch {
   constructor(private readonly opts: HealthWatchOptions) {
     this.now = opts.now ?? (() => new Date());
     this.log = opts.log ?? (() => {});
+    this.steady = opts.steady ?? new Steady(this.log);
     // A finished run (repair, onboarding or gbrain-dock onboard) changes what is installed: check again so the card is current.
     opts.flow.onFinished((final) => {
       const isBroken = final.status === "failed" || final.status === "partial";
@@ -62,6 +75,8 @@ export class HealthWatch {
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    clearTimeout(this.recheckTimer);
+    this.recheckTimer = undefined;
   }
 
   view(): HealthView {
@@ -70,11 +85,12 @@ export class HealthWatch {
     return structuredClone(this.state);
   }
 
-  /** Runs every check once (concurrent calls share the run); with repair, a failed check starts the flow. */
+  /** Runs every check once (concurrent calls share the run); with repair, a confirmed failure starts the flow. */
   check(opts: { repair?: boolean } = {}): Promise<HealthView> {
     if (!this.checking) this.checking = this.runChecks().finally(() => (this.checking = null));
     return this.checking.then((view) => {
       if (opts.repair && !view.ok) this.autoRepair(view);
+      this.scheduleRecheck(opts.repair === true);
       return this.view();
     });
   }
@@ -89,19 +105,41 @@ export class HealthWatch {
     const items: HealthItem[] = [];
     const hasKey = this.opts.hasApiKey();
     items.push({ id: "api-key", label: m("watch.apiKey"), ok: hasKey, detail: hasKey ? m("watch.stored") : m("watch.notStored") });
+    let hasHeld = false;
     for (const task of this.opts.tasks) {
       if (!task.check) continue;
+      const started = performance.now();
+      let checked: HealthItem;
       try {
         const result = await task.check();
-        items.push({ id: task.id, label: task.label, ok: result.ok, detail: result.detail });
+        checked = { id: task.id, label: task.label, ok: result.ok, detail: result.detail };
       } catch (e) {
         // A check that throws counts as a failed check; the message says why.
-        items.push({ id: task.id, label: task.label, ok: false, detail: errorMessage(e) });
+        checked = { id: task.id, label: task.label, ok: false, detail: errorMessage(e) };
       }
+      const settled = this.steady.hold(`check ${task.id}`, checked, checked.ok, checked.detail, Math.round(performance.now() - started));
+      hasHeld ||= settled.isHeld;
+      items.push(settled.shown);
     }
+    this.hasHeldItem = hasHeld;
     Object.assign(this.state, { checkedAt: this.now().toISOString(), items, ok: items.every((item) => item.ok) });
     this.trackEmbedding(items);
     return this.view();
+  }
+
+  /** Looks again in RECHECK_MS while an item is failing or its failure is still unconfirmed (a few times; then only the tick looks). */
+  private scheduleRecheck(isRepair: boolean): void {
+    if (!this.hasHeldItem && this.state.ok) {
+      this.rechecks = 0;
+      return;
+    }
+    if (this.recheckTimer || this.rechecks >= MAX_RECHECKS || (this.opts.tickMs ?? DEFAULT_WATCH_TICK_MS) <= 0) return;
+    this.rechecks += 1;
+    this.recheckTimer = setTimeout(() => {
+      this.recheckTimer = undefined;
+      void this.check({ repair: isRepair });
+    }, RECHECK_MS);
+    this.recheckTimer.unref?.();
   }
 
   private trackEmbedding(items: HealthItem[]): void {

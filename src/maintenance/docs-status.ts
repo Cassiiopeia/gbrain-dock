@@ -7,7 +7,7 @@ import type { Ctx } from "../core/context.ts";
 import type { DocsFolderStatus, DocsTargetStatus, MaintenanceRun } from "../core/contract.ts";
 import { isDefaultDocsFolder } from "../core/docs-default.ts";
 import { expandDocsPath, isWildcard, pathKey } from "../core/docs-folders.ts";
-import { readIngestState, targetKey, type IngestStateEntry } from "./ingest.ts";
+import { readIngestState, scanFolder, targetKey, type IngestStateEntry } from "./ingest.ts";
 import { m } from "../core/i18n.ts";
 
 const INGEST_STEPS = new Set(["import", "embed"]);
@@ -48,22 +48,27 @@ function isIndexingNow(run: MaintenanceRun | null, source: string, folder: strin
   return run.importing.some((item) => item.source === source && pathKey(item.folder) === pathKey(folder));
 }
 
-function targetStatus(state: IngestStateEntry | undefined, source: string, folder: string, running: MaintenanceRun | null): DocsTargetStatus {
+function targetStatus(state: IngestStateEntry | undefined, source: string, folder: string, running: MaintenanceRun | null, scan: { extensions: string[]; exclude?: string[] }): DocsTargetStatus {
   const lastIndexedAt = latest(state?.importedAt, state?.checkedAt);
-  const row: DocsTargetStatus = { folder, status: "idle", docCount: state?.docCount ?? null, lastIndexedAt, error: null };
+  const row: DocsTargetStatus = { folder, status: "idle", docCount: state?.docCount ?? null, lastIndexedAt, error: null, changed: false };
   if (isIndexingNow(running, source, folder)) {
     row.status = "indexing";
     return row;
   }
   if (!isFolderPresent(folder)) {
-    row.status = "error";
+    // A folder that is gone is not a failure: the entry stays registered, shown muted with a hint to remove it.
+    row.status = "missing";
     row.error = m("docs-status.01");
     return row;
   }
   if (state?.error && (!lastIndexedAt || (state.errorAt ?? "") >= lastIndexedAt)) {
     row.status = "error";
     row.error = state.error;
+    return row;
   }
+  // Same comparison the next run makes: a folder whose fingerprint differs from the last import has changes waiting.
+  const now = scanFolder(folder, scan);
+  row.changed = now !== null && state?.fingerprint !== now.fingerprint;
   return row;
 }
 
@@ -76,7 +81,7 @@ export function docsFolderStatus(ctx: Ctx, config: AppConfig, running: Maintenan
     extensions: entry.extensions,
     wildcard: isWildcard(entry.path),
     isDefault: isDefaultDocsFolder(ctx, entry.path),
-    targets: expandDocsPath(entry.path).map((folder) => targetStatus(state[targetKey({ source: entry.source, folder })], entry.source, folder, running)),
+    targets: expandDocsPath(entry.path).map((folder) => targetStatus(state[targetKey({ source: entry.source, folder })], entry.source, folder, running, { extensions: entry.extensions, exclude: entry.exclude })),
   }));
 }
 

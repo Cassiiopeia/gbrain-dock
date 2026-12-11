@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type { Ctx } from "../src/core/context.ts";
 import { isLocalUi, windowExitCode } from "../src/commands/ui-window.ts";
 import { FIRST_RUN_HINT, trayHints, WINDOW_CLOSED_HINT } from "../src/ui/tray-hints.ts";
-import { icoBytes, iconPixels } from "../src/ui/window/icon.ts";
+import { icoBytes } from "../src/ui/window/icon.ts";
 import { findEdge, openUiWindow, windowCommand, type OpenDeps, type StartedChild } from "../src/ui/window/open.ts";
 import {
   readTrayHints,
@@ -153,18 +153,16 @@ describe("ui-window command helpers", () => {
     expect(readWindowState(ctx)).toBeNull();
   });
 
-  test("the icon is a valid .ico with 16, 32 and 48 pixel images and opaque centre", () => {
+  test("the icon is a valid .ico with PNG images of 16, 32, 48 and 256 pixels", () => {
     const ico = icoBytes();
     const view = new DataView(ico.buffer);
     expect(view.getUint16(2, true)).toBe(1);
-    expect(view.getUint16(4, true)).toBe(3);
-    expect([ico[6], ico[22], ico[38]]).toEqual([16, 32, 48]);
-    const lastOffset = view.getUint32(38 + 12, true);
-    expect(lastOffset + view.getUint32(38 + 8, true)).toBe(ico.length);
-    const pixels = iconPixels(32);
-    const centre = (16 * 32 + 16) * 4;
-    expect(pixels[centre + 3]).toBe(255);
-    expect(pixels[3]).toBe(0);
+    expect(view.getUint16(4, true)).toBe(4);
+    expect([ico[6], ico[22], ico[38], ico[54]]).toEqual([16, 32, 48, 0]);
+    const lastOffset = view.getUint32(54 + 12, true);
+    expect(lastOffset + view.getUint32(54 + 8, true)).toBe(ico.length);
+    // Each entry holds a PNG image.
+    expect([...ico.slice(view.getUint32(6 + 12, true), view.getUint32(6 + 12, true) + 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
   });
 });
 

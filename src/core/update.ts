@@ -6,7 +6,8 @@ import { existsSync, lstatSync, renameSync, rmSync, mkdirSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { ENGINE_TOKEN_HEADER, DockError, type CommandResult, type QueueSnapshot } from "./contract.ts";
 import type { Ctx } from "./context.ts";
-import { engineApiUrl } from "./endpoints.ts";
+import { engineApiUrl, RELEASES_PAGE } from "./endpoints.ts";
+import { isSameFile } from "./same-file.ts";
 import { fetchFeed, fetchSetup, fileSha256Stream, httpGet, type ReleaseFeed } from "./feed.ts";
 import { readJsonObject, readText, writeJsonAtomic } from "./fsutil.ts";
 import { compareSemver } from "./semver.ts";
@@ -15,6 +16,7 @@ import { VERSION } from "../version.ts";
 export { compareSemver, isSemver } from "./semver.ts";
 export { DEFAULT_UPDATE_SOURCE, feedUrl, fetchFeed, validateFeed, type ReleaseFeed } from "./feed.ts";
 
+export const SWAP_EXE_NAME = "gbrain-dock.swap.exe";
 export const EXE_NAME = "gbrain-dock.exe";
 export const OLD_EXE_NAME = "gbrain-dock.old.exe";
 export const NEW_EXE_NAME = "gbrain-dock.new.exe";
@@ -63,6 +65,8 @@ export interface UpdateOptions {
   source?: string;
   /** Queue state supplier; serve passes its own queue so it does not call itself over HTTP. */
   queue?: () => Promise<QueueSnapshot | null>;
+  /** Timeout of the latest.json request in ms (default 15 s). */
+  timeoutMs?: number;
   /** Label written into gbrain-dock.release.json. */
   by?: string;
 }
@@ -77,8 +81,12 @@ export async function supervisorQueue(ctx: Ctx): Promise<QueueSnapshot | null> {
       headers: { [ENGINE_TOKEN_HEADER]: token },
       signal: AbortSignal.timeout(3000),
     });
-  } catch {
-    // Nothing answered on the UI port: no supervisor is running.
+  } catch (e) {
+    // A serve that is busy and too slow to answer is still running: its exe must not be swapped under it.
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
+      throw new DockError("queue_unknown", "gbrain-dock serve did not answer in time; refusing to update while its state is unknown", "retry in a minute, or stop gbrain-dock serve first");
+    }
+    // Nothing answered on the UI port (connection refused): no supervisor is running.
     return null;
   }
   let body: CommandResult<QueueSnapshot> | null = null;
@@ -101,7 +109,7 @@ export function queueState(snapshot: QueueSnapshot | null): QueueCheck {
   return { state: "busy", detail: pending.map((job) => `${job.kind}:${job.state}:${job.label}`).join(", ") };
 }
 
-interface Layout {
+export interface Layout {
   dir: string;
   exe: string;
   old: string;
@@ -124,7 +132,7 @@ export function installLayout(ctx: Ctx): Layout {
 }
 
 /** Links could redirect a rename outside the install dir: refuse them. */
-function assertPlainFiles(layout: Layout): void {
+export function assertPlainFiles(layout: Layout): void {
   for (const path of [layout.dir, layout.exe, layout.old, layout.next]) {
     let stats;
     try {
@@ -155,7 +163,7 @@ export async function planUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: bo
     installed: { exists: existsSync(layout.exe), marker },
     previous: { exists: existsSync(layout.old), version: marker?.previous?.version ?? null },
     runningExe,
-    runningInstalled: runningExe.toLowerCase() === layout.exe.toLowerCase(),
+    runningInstalled: isSameFile(runningExe, layout.exe),
   };
   const queue = queueState(await (opts.queue ?? (() => supervisorQueue(ctx)))());
   if (opts.rollback) {
@@ -167,11 +175,12 @@ export async function planUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: bo
   return { ...base, feedUrl: url, latest: feed, action, queue };
 }
 
-function writeMarker(layout: Layout, marker: ReleaseMarker): void {
+export function writeMarker(layout: Layout, marker: ReleaseMarker): void {
   writeJsonAtomic(layout.marker, marker);
 }
 
-async function download(ctx: Ctx, plan: UpdatePlan, layout: Layout): Promise<void> {
+/** Downloads the release next to gbrain-dock.exe as gbrain-dock.new.exe and verifies its sha256; a mismatch deletes the file. */
+export async function downloadRelease(ctx: Ctx, plan: UpdatePlan, layout: Layout): Promise<void> {
   const feed = plan.latest!;
   const setup = await fetchSetup(ctx, plan.feedUrl!);
   rmSync(layout.next, { force: true });
@@ -219,25 +228,8 @@ export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: b
 
   if (opts.rollback) {
     if (plan.action === "no_previous") throw new DockError("no_previous_version", `${layout.old} does not exist; nothing to roll back to`);
-    const swap = join(layout.dir, "gbrain-dock.swap.exe");
-    rmSync(swap, { force: true });
-    if (existsSync(layout.exe)) renameSync(layout.exe, swap);
-    try {
-      renameSync(layout.old, layout.exe);
-    } catch (e) {
-      // Put the current gbrain-dock.exe back before reporting so the install dir always has one.
-      if (existsSync(swap)) renameSync(swap, layout.exe);
-      throw new DockError("replace_failed", `cannot restore ${layout.old}: ${(e as Error).message}`);
-    }
-    if (existsSync(swap)) renameSync(swap, layout.old);
-    const installedMarker = plan.installed.marker;
-    const restored: ReleaseMarker = {
-      version: installedMarker?.previous?.version ?? "unknown",
-      sha256: installedMarker?.previous?.sha256 ?? "",
-      previous: installedMarker ? { version: installedMarker.version, sha256: installedMarker.sha256 } : null,
-      installedAt: now,
-      by: `${opts.by ?? "gbrain-dock update"} --rollback`,
-    };
+    swapBack(layout, true);
+    const restored = rollbackMarker(plan, opts.by ?? "gbrain-dock update", now);
     writeMarker(layout, restored);
     return { ...plan, applied: true, installedVersion: restored.version };
   }
@@ -246,17 +238,66 @@ export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: b
   if (plan.action === "downgrade_refused") {
     throw new DockError("downgrade_refused", `latest.json offers ${plan.latest!.version}, older than the running ${plan.current}; not downgrading`, "use gbrain-dock update --rollback --apply to go back one version");
   }
-  await download(ctx, plan, layout);
+  // Only the Windows exe is swapped in place; other platforms install the new version from the release page.
+  if (process.platform !== "win32") {
+    const entry = plan.latest!.platforms[`${process.platform}-${process.arch}`];
+    throw new DockError("manual_update", `version ${plan.latest!.version} is available; download it from ${entry?.url ?? RELEASES_PAGE}`, RELEASES_PAGE);
+  }
+  await downloadRelease(ctx, plan, layout);
   swapIn(layout);
-  const installedMarker = plan.installed.marker;
-  writeMarker(layout, {
+  writeMarker(layout, updateMarker(plan, opts.by ?? "gbrain-dock update", now));
+  return { ...plan, applied: true, installedVersion: plan.latest!.version };
+}
+
+/**
+ * Reverses swapIn (keepBoth false: the newer exe is dropped and gbrain-dock.old.exe becomes gbrain-dock.exe) or performs the
+ * rollback itself (keepBoth true: gbrain-dock.exe and gbrain-dock.old.exe trade places). The exe exists afterwards in every case.
+ */
+export function swapBack(layout: Layout, keepBoth: boolean): void {
+  const swap = join(layout.dir, SWAP_EXE_NAME);
+  rmSync(swap, { force: true });
+  if (existsSync(layout.exe)) renameSync(layout.exe, swap);
+  try {
+    renameSync(layout.old, layout.exe);
+  } catch (e) {
+    // Put the current exe back before reporting so the install dir always has one.
+    if (existsSync(swap)) renameSync(swap, layout.exe);
+    throw new DockError("replace_failed", `cannot restore ${layout.old}: ${(e as Error).message}`);
+  }
+  if (!existsSync(swap)) return;
+  if (!keepBoth) {
+    try {
+      rmSync(swap, { force: true });
+      return;
+    } catch {
+      // A process of the dropped version may still hold the file; it is kept under the rollback name instead.
+    }
+  }
+  renameSync(swap, layout.old);
+}
+
+/** The release marker content after installing the release the plan names. */
+export function updateMarker(plan: UpdatePlan, by: string, now: string): ReleaseMarker {
+  const installed = plan.installed.marker;
+  return {
     version: plan.latest!.version,
     sha256: plan.latest!.sha256,
-    previous: plan.installed.exists ? { version: installedMarker?.version ?? plan.current, sha256: installedMarker?.sha256 ?? "" } : null,
+    previous: plan.installed.exists ? { version: installed?.version ?? plan.current, sha256: installed?.sha256 ?? "" } : null,
     installedAt: now,
-    by: opts.by ?? "gbrain-dock update",
-  });
-  return { ...plan, applied: true, installedVersion: plan.latest!.version };
+    by,
+  };
+}
+
+/** The release marker content after going back to the previous version. */
+export function rollbackMarker(plan: UpdatePlan, by: string, now: string): ReleaseMarker {
+  const installed = plan.installed.marker;
+  return {
+    version: installed?.previous?.version ?? "unknown",
+    sha256: installed?.previous?.sha256 ?? "",
+    previous: installed ? { version: installed.version, sha256: installed.sha256 } : null,
+    installedAt: now,
+    by: `${by} --rollback`,
+  };
 }
 
 /** For `gbrain-dock serve` when config.update.auto is on: install a newer release when one exists and the queue is idle. */

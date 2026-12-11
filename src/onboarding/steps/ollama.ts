@@ -12,7 +12,7 @@ export const ollamaStep: OnboardingStep = {
   id: "ollama",
   label: "Ollama",
   async check(ctx) {
-    const probe = await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { timeoutMs: 1500 });
+    const probe = await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel);
     if (probe.reachable) return { ok: true, detail: `${m(ctx.config.ollama.remote ? "ollama.09" : "ollama.01", { url: ctx.config.ollama.url })}` };
     if (ctx.config.ollama.remote) return { ok: false, detail: m("ollama.10", { url: ctx.config.ollama.url }) };
     const exe = findOllamaExe(ctx);

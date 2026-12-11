@@ -101,7 +101,7 @@ describe("mock install flow", () => {
   test("repair runs the flow as repair; the next health view sees the started server", async () => {
     let now = 9_000_000;
     const { adapter } = mockUi({ now: () => now });
-    await adapter.controlServer("stop");
+    await adapter.stopServe();
     const broken = await adapter.checkHealth();
     expect(broken.ok).toBe(false);
     expect(broken.items.find((item) => item.id === "serve")!.ok).toBe(false);

@@ -10,11 +10,11 @@ English | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20arm64%20%7C%20macOS%20x64-lightgrey)
 
 - **One brain per computer.** Your notes and sessions stay on your machine; the gbrain server listens on `127.0.0.1` only.
-- **Any LLM.** OpenAI, Anthropic, Google Gemini, the `claude` CLI (`claude -p`), or your company's own OpenAI- or Gemini-compatible endpoint.
+- **Any LLM.** OpenAI first: paste a key, pick a model from the list, test the connection. Also Anthropic, Google Gemini, the `claude` CLI (`claude -p`), local or remote Ollama, or your own OpenAI- or Gemini-compatible gateway.
 - **Works on closed networks.** Proxy, custom CA, TLS verification switch, npm registry mirror and Ollama download mirror are all settings.
 - **No admin rights.** Everything installs into your user folder.
 
-> **Status: early.** The management page, tray and CLI speak English, Simplified Chinese and Korean (Settings → Language, or `gbrain-dock config --set language=zh-CN --apply`). On macOS there is no menu bar item yet: the page opens in your browser.
+> **Status: early.** Windows is the supported platform. A macOS build exists but is experimental: no menu bar item yet (the page opens in your browser), and the Ollama install and in-place update are Windows-only. The management page, tray and CLI speak English, Simplified Chinese and Korean (Settings → Language, or `gbrain-dock config --set language=zh-CN --apply`).
 
 ![Dashboard: health check, gbrain server, Ollama, embedding model and LLM](docs/images/dashboard.png)
 
@@ -49,6 +49,20 @@ On first start GBrain-Dock asks which LLM to use, then runs these steps on its o
 
 Afterwards it checks everything every 5 minutes and repairs what stopped. Restart your AI tools once after the first setup.
 
+## Features
+
+| Screen | What you get |
+|---|---|
+| **Memory** | Search everything the brain holds by meaning or by exact words, choose how many results, open a page and delete it. |
+| **Documents** | Index folders on a schedule. **Find recommended folders** scans the PC for document folders and groups them for you; only folder paths, counts and file names are looked at, never file contents. |
+| **Sessions** | Conversations from your AI tools are saved and summarized in the background (several at once, with a fallback model). Failed summaries are listed with the reason; old raw sessions are cleaned up. |
+| **Import past conversations** | Bring earlier omp, pi, Claude Code and Codex sessions into the brain as pages. |
+| **AI tools** | Finds the Claude Code, Codex, Cursor, omp and pi profiles on the PC, connects them with a preview first, and disconnects them again. |
+| **Updates** | GBrain-Dock updates itself from GitHub Releases (automatic, or on demand with a rollback); gbrain itself is updated with a backup and rollback. |
+| **Logs, tray** | One merged log view you can export with secrets masked; a tray icon with status, open, feedback and quit. |
+| **Feedback** | **Send feedback** opens a GitHub issue with your system details and screenshots filled in. |
+| **Uninstall** | From Windows **Settings → Apps**: remove the program only (recommended), or also your settings, brain and Ollama. |
+
 ## Quick start
 
 ### Windows 10/11 (x64)
@@ -59,7 +73,9 @@ Afterwards it checks everything every 5 minutes and repairs what stopped. Restar
 
 SmartScreen may warn because the exe is not code-signed: choose **More info → Run anyway**. Check the download against `gbrain-dock.exe.sha256` from the same release if you want to be sure.
 
-### macOS 12+ (Apple Silicon or Intel)
+### macOS 12+ (Apple Silicon or Intel, experimental)
+
+The macOS build is experimental while it is developed alongside the Windows version; expect rough edges.
 
 1. Download `GBrain-Dock-<version>-macos-arm64.dmg` (Apple Silicon) or `-macos-x64.dmg` (Intel) from the [latest release](https://github.com/Cassiiopeia/gbrain-dock/releases/latest).
 2. Open the dmg and drag **GBrain-Dock** into **Applications**.
@@ -88,11 +104,11 @@ The setup page and **Settings → LLM** list these providers. The API key is sho
 | Commercial | Anthropic | API key | `anthropic:` |
 | Commercial | Google Gemini | API key | `google:` |
 | Commercial | claude CLI | a logged-in `claude` | `claude-cli:` |
-| Internal | Custom OpenAI-compatible endpoint | base URL, usually a key | `openai:` + base URL |
-| Internal | Custom Google-compatible endpoint | base URL, usually a key | `google:` + base URL |
-| Local | Ollama | a running Ollama | `ollama:` |
+| Gateway | Custom OpenAI-compatible endpoint | base URL, usually a key | `openai:` + base URL |
+| Gateway | Custom Google-compatible endpoint | base URL, usually a key | `google:` + base URL |
+| Local or shared | Ollama | a running Ollama, on this or another computer | `ollama:` |
 
-**Test connection** sends one short prompt and shows the answer, the model and the time it took. See [docs/providers.md](docs/providers.md) for each provider.
+With a key entered, the model list is fetched from the provider. **Test connection** sends one short prompt and shows the answer, the model and the time it took. See [docs/providers.md](docs/providers.md) for each provider.
 
 ### Company-internal LLM (example)
 
@@ -112,9 +128,13 @@ If [Claude Code](https://docs.claude.com/en/docs/claude-code) is installed and l
 
 ## Everyday use
 
-- **Management page**: click the tray icon (Windows), or start GBrain-Dock again. It shows status, connected AI tools, document folders and settings.
-- **Add documents**: add folders in **Documents**, or drop files into `~/gbrain`.
+- **Management page**: click the tray icon (Windows), or start GBrain-Dock again.
+- **Find things**: **Memory** searches by meaning or by exact words.
+- **Add documents**: add folders in **Documents** (or use **Find recommended folders**), or drop files into `~/gbrain`.
+- **Bring in old conversations**: **Sessions → Import past conversations**.
 - **Disconnect an AI tool**: switch off that profile in **AI tools**; it will not be reconnected.
+- **Updates**: automatic when switched on in **Settings**; **gbrain-dock update --apply** does it by hand.
+- **Feedback**: **Send feedback** in the header or the tray menu opens a prefilled GitHub issue.
 - **Autostart**: switch it off in **Settings** or the tray menu.
 
 ### Command line
@@ -131,7 +151,7 @@ gbrain-dock harness remove --apply         # disconnect the AI tools (only what 
 gbrain-dock help
 ```
 
-Logs are in `~/.gbrain-dock/logs/`.
+Logs are in `~/.gbrain-dock/logs/`, or open the **Logs** page.
 
 ## Troubleshooting
 
@@ -146,13 +166,16 @@ Logs are in `~/.gbrain-dock/logs/`.
 
 ## Uninstall
 
-```sh
-gbrain-dock harness remove --apply
-gbrain-dock autostart off --apply
-gbrain-dock serve --stop
-```
+Windows: **Settings → Apps → Installed apps → GBrain-Dock → Uninstall**, or `gbrain-dock uninstall --apply`. A window asks what else to remove:
 
-Then delete `%LOCALAPPDATA%\gbrain-dock\` (Windows) or `/Applications/GBrain-Dock.app` (macOS). Your settings and brain (`~/.gbrain-dock/`, `~/.gbrain/`), Ollama and bun are kept; remove them yourself if you no longer need them.
+| Choice | Removed |
+|---|---|
+| Nothing extra (recommended) | the program, autostart, tray and Start menu entry; settings, brain and Ollama stay, so a reinstall picks up where you left off |
+| Settings and API key | `~/.gbrain-dock/` (`--remove-data`) |
+| Brain | `~/.gbrain/`, your saved pages and memories, cannot be undone (`--remove-brain`) |
+| Ollama and models | the Ollama GBrain-Dock installed (`--remove-ollama`) |
+
+`gbrain-dock uninstall` without `--apply` lists what would happen. On macOS, quit the app and delete `/Applications/GBrain-Dock.app`; run `gbrain-dock harness remove --apply` first to disconnect the AI tools.
 
 ## Safety
 
@@ -165,6 +188,7 @@ Then delete `%LOCALAPPDATA%\gbrain-dock\` (Windows) or `/Applications/GBrain-Doc
 
 - [LLM providers](docs/providers.md)
 - [Closed and internal networks](docs/closed-networks.md)
+- [Releases and the update feed](docs/release.md)
 - [Using the claude CLI](docs/claude-cli.md)
 - [Architecture](docs/architecture.md)
 - [Contributing](CONTRIBUTING.md), including how to add a language

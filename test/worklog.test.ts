@@ -37,7 +37,7 @@ const FILE2 =
 
 /** Values produced by the Java GbrainWorklogService (via reflection on its compiled classes) for FILE1 + FILE2. */
 const GOLDEN_TRANSCRIPT = "\n# 첫 답변\n\n탭\t제어\u0001문자\n\n\n\r\n# 두번째\r\n내용 끝\r\n\n\n";
-const GOLDEN_HASH = "e88780a4e6bd2dabbeac262327ada50fdc7d283f63da2737b81140315f847135";
+const GOLDEN_HASH = "e88780a4e6bd2dabbeac262327ada50fdc7d283f63da2737b81140315f847135:f2";
 const GOLDEN_SLUG = "worklog/2026-11-20/01a20ac5d646";
 const GOLDEN_PAGE =
   "---\ntitle: \"[업무] 🛑 DEV: \\\"따옴표\\\" \\\\ 테스트\"\ntype: note\ntags: [\"worklog\", \"repo:sample-repo\"]\nsession_id: \"01a20ac5-d646-75b3-8295-29d9a054ec8a\"\ncwd: \"D:\\\\work\\\\sample-repo\\\\\"\ndate: 2026-11-20\nsummarized_by: claude-cli:claude-haiku-5-5\n---\n\n# [업무] 🛑 DEV: \"따옴표\" \\ 테스트\n\n- 작업 폴더: D:\\work\\sample-repo\\\n- 원문: sessions/omp/2026-11-20/01a20ac5d646-0900, sessions/omp/2026-11-22/01a20ac5d646-1000\n\n## 일감\n없음\n";
@@ -153,7 +153,7 @@ describe("runWorklog", () => {
       log: (line) => logs.push(line),
     });
     expect(result.failures).toEqual(['🛑 DEV: "따옴표" \\ 테스트: claude 응답 시간 초과(180초)']);
-    expect(logs).toEqual([`[Worklog] session ${SESSION_ID} summary failed: claude 응답 시간 초과(180초)`]);
+    expect(logs).toEqual([`[Worklog] session ${SESSION_ID} summary failed (other): claude 응답 시간 초과(180초)`]);
     expect(existsSync(worklogStatePath(ctx))).toBe(false);
   });
 
@@ -322,7 +322,7 @@ describe("mcp client", () => {
     const calls = requests.map((r) => [r.body.params.name, r.body.params.arguments]);
     const put1 = calls[1][1] as Record<string, unknown>;
     expect(calls[1][0]).toBe("put_page");
-    expect(Object.keys(put1)).toEqual(["slug", "content", "ingested_via", "request_id", "expected_revision"]);
+    expect(Object.keys(put1)).toEqual(["slug", "content", "ingested_via", "expected_revision", "request_id"]);
     expect(put1).toMatchObject({ slug: "old", content: "body", ingested_via: "gbrain-dock", expected_revision: "r9" });
     expect(calls[3]).toEqual(["put_page", expect.not.objectContaining({ expected_revision: expect.anything() })]);
     expect(calls.slice(4)).toEqual([["get_page", { slug: "old" }], ["delete_page", { slug: "old", expected_revision: "r9" }], ["get_page", { slug: "new" }]]);

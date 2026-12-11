@@ -51,11 +51,13 @@ export async function hideConsole(): Promise<void> {
 export function showMessageBox(title: string, text: string): void {
   if (process.platform !== "win32") return;
   const script = "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show($env:GBRAIN_DOCK_MESSAGE_TEXT, $env:GBRAIN_DOCK_MESSAGE_TITLE)";
-  Bun.spawnSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], {
+  // No windowsHide: its SW_HIDE start flag would also hide the message box, which then waits forever unseen.
+  // A locked desktop or a disconnected remote session shows the box to nobody: the launcher must still end after a while.
+  Bun.spawnSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], {
     env: { ...process.env, GBRAIN_DOCK_MESSAGE_TEXT: text, GBRAIN_DOCK_MESSAGE_TITLE: title },
     stdin: "ignore",
     stdout: "ignore",
     stderr: "ignore",
-    windowsHide: true,
+    timeout: 120_000,
   });
 }

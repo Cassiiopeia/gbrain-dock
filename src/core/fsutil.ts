@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, chmodSync } from "node:fs";
+import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { errorMessage } from "./errors.ts";
 
@@ -70,19 +70,55 @@ export function readJsonObject(path: string, opts: { jsonc?: boolean } = {}): Js
   }
 }
 
-/** Write through a temp file and rename, so a crash never leaves a half-written config. */
+/** A file another program holds open (an AI tool reading its own config, a virus scanner) makes the rename fail for a moment. */
+const RENAME_WAITS_MS = [50, 100, 200, 300, 400];
+const TRANSIENT_RENAME_ERRORS: Record<string, true> = { EPERM: true, EBUSY: true, EACCES: true };
+
+function renameWithRetry(from: string, to: string): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (e) {
+      // Only a brief lock by another program is retried; any other error goes to the caller.
+      const code = (e as NodeJS.ErrnoException).code ?? "";
+      if (!TRANSIENT_RENAME_ERRORS[code]) throw e;
+      if (attempt >= RENAME_WAITS_MS.length) {
+        // A reader that allows writes but not replacing: overwrite in place. The temp file still holds the full text if this fails.
+        copyFileSync(from, to);
+        rmSync(from, { force: true });
+        return;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAITS_MS[attempt]);
+    }
+  }
+}
+
+/** Write through a temp file (flushed to disk) and rename, so a crash or power loss never leaves a half-written config. */
 export function writeTextAtomic(path: string, text: string, opts: { private?: boolean } = {}): void {
   mkdirSync(dirname(path), { recursive: true });
   const tempPath = `${path}.gbrain-dock-tmp-${process.pid}`;
-  writeFileSync(tempPath, text, "utf8");
-  if (opts.private) {
+  try {
+    const fd = openSync(tempPath, "w");
     try {
-      chmodSync(tempPath, 0o600);
-    } catch {
-      // chmod is advisory on Windows; the file lives under the user profile
+      writeSync(fd, text, null, "utf8");
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
     }
+    if (opts.private) {
+      try {
+        chmodSync(tempPath, 0o600);
+      } catch {
+        // chmod is advisory on Windows; the file lives under the user profile
+      }
+    }
+    renameWithRetry(tempPath, path);
+  } catch (e) {
+    // A failed write or rename must not leave the temp file behind.
+    rmSync(tempPath, { force: true });
+    throw e;
   }
-  renameSync(tempPath, path);
 }
 
 /** Detect the indentation a JSON file already uses so a rewrite keeps its look. */

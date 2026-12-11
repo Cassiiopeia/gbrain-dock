@@ -18,6 +18,29 @@ export interface McpClient {
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+const WRITE_PENDING_POLL_MS = 1_000;
+const WRITE_PENDING_LIMIT_MS = 60_000;
+
+/** A write is a single request_id for its whole life: while gbrain answers write_pending (accepted, not final) the same call is repeated with the same id until it settles or the limit passes. */
+export async function callWrite(
+  mcp: Pick<McpClient, "callTool">,
+  name: string,
+  args: Record<string, unknown>,
+  limitMs = WRITE_PENDING_LIMIT_MS,
+  pollMs = WRITE_PENDING_POLL_MS,
+): Promise<unknown> {
+  const withId = { ...args, request_id: randomUUID() };
+  const deadline = Date.now() + limitMs;
+  for (;;) {
+    try {
+      return await mcp.callTool(name, withId);
+    } catch (error) {
+      // Only an accepted-but-unfinished write is polled again; any other error ends the write.
+      if (!/write_pending/.test(errorMessage(error)) || Date.now() >= deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, pollMs));
+    }
+  }
+}
 
 /** Jackson JsonNode.asText(defaultValue): scalars as text, containers as "", null/missing as the default. */
 export function asTextOr(value: unknown, fallback: string | null): string | null {
@@ -129,10 +152,10 @@ export function makeMcpClient(opts: { url: string; token: string; fetch?: FetchL
       return { revision: asTextOr(isObject(page) ? page.revision : undefined, null) };
     },
     async putPage(slug, content) {
-      const args: Record<string, unknown> = { slug, content, ingested_via: PRODUCT_NAME, request_id: randomUUID() };
+      const args: Record<string, unknown> = { slug, content, ingested_via: PRODUCT_NAME };
       const revision = await revisionOf(slug);
       if (revision !== null) args.expected_revision = revision;
-      await callTool("put_page", args);
+      await callWrite({ callTool }, "put_page", args);
     },
     async deletePage(slug) {
       const revision = await revisionOf(slug);

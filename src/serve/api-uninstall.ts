@@ -1,0 +1,19 @@
+// Engine API routes of the settings screen's uninstall: the choices to show, and the start of the removal after the
+// product name was typed. Both need the UI token like every route; the name and the choices are checked here again.
+
+import type { Ctx } from "../core/context.ts";
+import { ok, DockError } from "../core/contract.ts";
+import { isUninstallConfirmed, parseUninstallChoices, startUninstall, UNINSTALL_CONFIRM_NAME, uninstallOptions } from "../core/uninstall-launch.ts";
+import { body, type RouteHandler } from "./api-system.ts";
+
+export function uninstallRoutes(deps: { requestCtx: (apply: boolean) => Ctx }): Record<string, RouteHandler> {
+  return {
+    "GET /uninstall/options": async () => ok("uninstall", "options", { confirmName: UNINSTALL_CONFIRM_NAME, options: await uninstallOptions(deps.requestCtx(false)) }),
+    "POST /uninstall/run": async (req) => {
+      const request = await body<{ confirm?: unknown; choices?: unknown }>(req);
+      if (!isUninstallConfirmed(request.confirm)) throw new DockError("bad_request", `confirm must be ${UNINSTALL_CONFIRM_NAME}`);
+      await startUninstall(deps.requestCtx(true), parseUninstallChoices(request.choices));
+      return ok("uninstall", "started", { started: true }, { apply: true });
+    },
+  };
+}

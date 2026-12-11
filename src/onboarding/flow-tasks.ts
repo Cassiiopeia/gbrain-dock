@@ -2,9 +2,10 @@
 // the engine-side work around them (ports, brain, server start, harness connections, sign-in start).
 // Each step checks first and reports skipped when there is nothing to do; check() is what the health watch runs.
 // Ollama and the embedding model are optional: gbrain serves keyword search without them, so their failure does not
-// stop the flow. Details are shown to the user as they are, so they are written in Korean.
+// stop the flow. Details are shown to the user as they are, in the configured language.
 
 import { ensureDefaultAutostart, isAutostartEnabled, readAutostartChoice, type RegRunner } from "../core/autostart.ts";
+import { applyBunPath, planBunPath, type BunPathDeps } from "../core/bun-path.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
 import type { CommandResult } from "../core/contract.ts";
@@ -30,8 +31,12 @@ export interface FlowServices {
   exclusive: Exclusive;
   server: { snapshot(): ServerSnapshot };
   restartServer: (label: string) => void;
-  ollama?: { start(): Promise<void>; snapshot(): { state: string } };
+  ollama?: { start(): Promise<void>; snapshot(): { state: string; userStopped: boolean } };
   reg?: RegRunner;
+  /** One line of the install log: what was tried, which registry answered, why an install failed (gbrain-server.log, tag onboarding). */
+  log?: (line: string) => void;
+  /** The user PATH the bun step registers the bun folder in (tests pass an in-memory store). */
+  bunPath?: BunPathDeps;
   /** Install steps (tests pass stubs). */
   steps?: Partial<Record<"bun" | "gbrain-install" | "ollama" | "ollama-model", OnboardingStep>>;
   harness?: (ctx: Ctx, apply: boolean) => Promise<CommandResult>;
@@ -62,6 +67,23 @@ interface InstallTaskOptions {
   optional?: boolean;
 }
 
+/**
+ * omp/pi start through `bun` from PATH: puts the managed bun folder on the user PATH when no bun is reachable.
+ * Never fails the bun step (the app itself runs without it): a problem is reported in the step's detail.
+ */
+async function ensureBunOnPath(svc: FlowServices, ctx: Ctx): Promise<string | null> {
+  try {
+    const plan = await planBunPath(ctx, svc.bunPath);
+    const result = await applyBunPath(ctx, plan, svc.bunPath);
+    if (result.changed) svc.log?.(`install: ${result.detail}`);
+    return result.changed ? m("flow-tasks.bunPathAdded", { dir: plan.dir }) : null;
+  } catch (e) {
+    // The app itself runs without PATH: the bun step still succeeds and the problem shows in its detail.
+    svc.log?.(`install: adding bun to the user PATH failed: ${errorMessage(e)}`);
+    return m("flow-tasks.bunPathFailed", { error: errorMessage(e) });
+  }
+}
+
 /** One install step: check, install with progress when missing, check again. */
 function installTask(svc: FlowServices, id: FlowTask["id"], label: string, step: OnboardingStep, opts: InstallTaskOptions = {}): FlowTask {
   const { after, alive } = opts;
@@ -79,7 +101,7 @@ function installTask(svc: FlowServices, id: FlowTask["id"], label: string, step:
       const before = await step.check(ctx);
       let detail = before.detail;
       if (!before.ok) {
-        const installed = await step.install(ctx, { onProgress: report });
+        const installed = await step.install(ctx, { onProgress: report, log: svc.log ? (line) => svc.log!(`install: ${line}`) : undefined });
         if (!installed.ok) return installed;
         const again = await step.check(applyCtx(svc));
         if (!again.ok) return { ok: false, detail: `${installed.detail}; ${m("flow-tasks.06")}${again.detail}` };
@@ -93,16 +115,16 @@ function installTask(svc: FlowServices, id: FlowTask["id"], label: string, step:
 
 /** Starts gbrain-dock's own Ollama when it manages one and nothing answers yet. */
 async function startOllama(svc: FlowServices, ctx: Ctx): Promise<string | null> {
-  if (!svc.ollama || !managesOllama(ctx.config)) return null;
-  if ((await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: svc.fetch, timeoutMs: 1500 })).reachable) return null;
+  if (!svc.ollama || !managesOllama(ctx.config) || svc.ollama.snapshot().userStopped) return null;
+  if ((await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: svc.fetch })).reachable) return null;
   await svc.ollama.start();
   return `${m("flow-tasks.07", { state: serverState(svc.ollama.snapshot().state) })}`;
 }
 
 /** gbrain-dock's own Ollama is installed but neither runs nor answers: the health watch repairs it (the flow starts it). */
 async function ollamaAlive(svc: FlowServices, ctx: Ctx): Promise<StepResult | null> {
-  if (!svc.ollama || !managesOllama(ctx.config) || svc.ollama.snapshot().state === "running") return null;
-  const probe = await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: svc.fetch, timeoutMs: 1500 });
+  if (!svc.ollama || !managesOllama(ctx.config) || svc.ollama.snapshot().state === "running" || svc.ollama.snapshot().userStopped) return null;
+  const probe = await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: svc.fetch });
   if (probe.reachable) return null;
   return { ok: false, detail: `${m("flow-tasks.08", { state: serverState(svc.ollama.snapshot().state), url: ctx.config.ollama.url })}` };
 }
@@ -180,6 +202,8 @@ function serveTask(svc: FlowServices): FlowTask {
       const running = (port: number, version: string | null) => `${m("flow-tasks.33")}${port}${version ? `, ${version}` : ""})${ollama ? `; ${ollama}` : ""}`;
       const before = svc.server.snapshot();
       if (before.state === "running") return { ok: true, detail: running(before.port, before.version), skipped: !ollama };
+      // A maintenance run holds the server on purpose; it starts again when the run ends, so this is not a failure.
+      if (before.state === "maintenance") return { ok: true, detail: m("flow-tasks.maintenanceHold"), skipped: true };
       if (before.state !== "starting") svc.restartServer("start gbrain server (install flow)");
       const deadline = Date.now() + (svc.serveTimeoutMs ?? 180_000);
       let isLeftStarting = false;
@@ -191,6 +215,7 @@ function serveTask(svc: FlowServices): FlowTask {
         if (now.state === "failed" && (now.conflict || isLeftStarting)) return { ok: false, detail: now.lastError ? `${m("flow-tasks.34")}${now.lastError}` : m("flow-tasks.35") };
       }
       const last = svc.server.snapshot();
+      if (last.state === "maintenance") return { ok: true, detail: m("flow-tasks.maintenanceHold"), skipped: true };
       return { ok: false, detail: `${m("flow-tasks.36", { seconds: Math.round((svc.serveTimeoutMs ?? 180_000) / 1000), state: serverState(last.state) })}${last.lastError ? `: ${last.lastError}` : ""}` };
     },
   };
@@ -267,7 +292,7 @@ export function buildFlowTasks(svc: FlowServices): FlowTask[] {
   return [
     checkTask(svc, [steps.bun, steps.gbrain, steps.ollama, steps.model]),
     portsTask(svc),
-    installTask(svc, "bun", m("flow-tasks.59"), steps.bun),
+    installTask(svc, "bun", m("flow-tasks.59"), steps.bun, { after: (ctx) => ensureBunOnPath(svc, ctx) }),
     installTask(svc, "gbrain-install", m("flow-tasks.60"), steps.gbrain),
     brainTask(svc),
     installTask(svc, "ollama", "Ollama", steps.ollama, { after: (ctx) => startOllama(svc, ctx), alive: (ctx) => ollamaAlive(svc, ctx), optional: true }),

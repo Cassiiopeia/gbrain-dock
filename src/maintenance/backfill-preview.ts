@@ -1,0 +1,47 @@
+// The preview of a past-conversation import: what each profile holds and what an import would bring in.
+
+import type { BackfillPreview } from "../core/contract-backfill.ts";
+import type { Ctx } from "../core/context.ts";
+import { hasSecret } from "../core/secrets.ts";
+import { inRange, rangeOf, type PreviewRequest } from "./backfill-support.ts";
+import { discoverBackfillProfiles, listProfileSessions, type ProfileSource } from "./backfill-profiles.ts";
+import type { SessionRef } from "./backfill-sources/index.ts";
+import { loadSessionRows } from "./captures.ts";
+
+export async function buildPreview(ctx: Ctx, request: PreviewRequest, emptyStamps: Record<string, string>): Promise<BackfillPreview> {
+  const { range, retention } = rangeOf(ctx, request.from, request.to);
+  const profiles = await discoverBackfillProfiles(ctx);
+  const existingIds = new Set(loadSessionRows(ctx)?.rows.map((row) => row.sessionId));
+  const scanned: { profile: ProfileSource; refs: SessionRef[] }[] = [];
+  for (const profile of profiles) scanned.push({ profile, refs: (await listProfileSessions(profile)).refs });
+  const selected = new Set(request.profileIds ?? profiles.map((profile) => profile.id));
+  const unique = new Map<string, SessionRef>();
+  for (const { profile, refs } of scanned) {
+    if (!selected.has(profile.id)) continue;
+    for (const ref of refs) if (inRange(ref, range) && (unique.get(ref.sessionId)?.size ?? -1) < ref.size) unique.set(ref.sessionId, ref);
+  }
+  const existing = [...unique.keys()].filter((id) => existingIds.has(id)).length;
+  const empty = [...unique.values()].filter((ref) => !existingIds.has(ref.sessionId) && emptyStamps[ref.sessionId] === ref.changeStamp).length;
+  return {
+    range,
+    retentionFrom: retention,
+    isReady: hasSecret(ctx, "mcp-token"),
+    isCaptureOn: ctx.config.capture.sessions,
+    totals: { sessions: unique.size, existing, pending: unique.size - existing - empty, empty },
+    profiles: scanned.map(({ profile, refs }) => {
+      const days = refs.map((ref) => ref.day).sort();
+      const own = refs.filter((ref) => inRange(ref, range));
+      return {
+        id: profile.id,
+        tool: profile.tool,
+        label: profile.label,
+        path: profile.path,
+        sessions: own.length,
+        existing: own.filter((ref) => existingIds.has(ref.sessionId)).length,
+        total: refs.length,
+        oldest: days[0] ?? null,
+        newest: days[days.length - 1] ?? null,
+      };
+    }),
+  };
+}

@@ -3,12 +3,25 @@ import { ENGINE_TOKEN_HEADER } from "../core/contract.ts";
 import { engineApiUrl, localUrl, LOOPBACK_HOST } from "../core/endpoints.ts";
 import { makeCtx, type Ctx } from "../core/context.ts";
 import { isTokenMatch } from "../core/token.ts";
+import type { AppLog } from "../core/app-log.ts";
 import { connectEngine, makeEngineClient } from "../serve/client.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { createUiApi } from "./api.ts";
 import { INDEX_HTML, UI_ASSETS, UI_LOCALES } from "./assets.ts";
 import { interpolate, LANGUAGES, toLanguage, type Language } from "../core/i18n.ts";
 import { createEngineAdapter } from "./engine-adapter.ts";
+import { uninstallLabels } from "../core/uninstall-dialog.ts";
+import { folderRoute } from "./server-folders.ts";
+import { opsRoute } from "./server-ops.ts";
+import { updateRoute } from "./server-update.ts";
+import { memoryRoute } from "./server-memory.ts";
+import { backfillRoute } from "./server-backfill.ts";
+import { activityRoute } from "./server-activity.ts";
+import { windowRoute } from "./server-window.ts";
+import { summaryRoute } from "./server-summary.ts";
+import { feedbackRoute } from "./server-feedback.ts";
+import { llmModelsRoute } from "./server-llm-models.ts";
+import { takeRequestedView } from "./view-request.ts";
 import type { EngineAdapter, FlowStepId, HarnessApplyRequest, HarnessPlanRequest, LlmForm, SettingsPatch } from "./types.ts";
 import { errorMessage } from "../core/errors.ts";
 import { VERSION } from "../version.ts";
@@ -47,6 +60,8 @@ export interface UiHandlerOptions {
   token: string;
   /** Port the handler is reached on (for Host and Origin checks). */
   port: () => number;
+  /** log writer: failed UI requests are recorded with their path and code. */
+  log?: AppLog;
 }
 
 export interface UiServerOptions {
@@ -133,6 +148,11 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
           },
         });
       }
+      if (pathname === "/uninstall-labels.js") {
+        return new Response(`export const UNINSTALL_LABELS = ${JSON.stringify(uninstallLabels())};\n`, {
+          headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" },
+        });
+      }
       const asset = Object.hasOwn(UI_ASSETS, pathname) ? UI_ASSETS[pathname] : undefined;
       if (asset) {
         return new Response(asset.body, { headers: { "Content-Type": asset.contentType, "Cache-Control": "no-store" } });
@@ -158,10 +178,30 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
         return jsonResponse({ ok: true, data: await api.getStatus() });
       }
       if (method === "POST" && pathname === "/api/server/control") {
-        const body = await readJsonBody<{ action: "start" | "stop" | "restart" }>(req);
-        if (!["start", "stop", "restart"].includes(body.action)) throw new Error(m("server.04"));
+        const body = await readJsonBody<{ action: "start" | "restart" }>(req);
+        if (!["start", "restart"].includes(body.action)) throw new Error(m("server-routes.start-restart"));
         return jsonResponse({ ok: true, data: await api.controlServer(body.action) });
       }
+      const ops = await opsRoute(api, method, pathname, new URL(req.url).searchParams, () => readJsonBody(req));
+      if (ops) return jsonResponse({ ok: true, ...ops });
+      if (method === "POST" && pathname === "/api/logs/export") {
+        await readJsonBody<Record<string, never>>(req);
+        const { filename, body } = await api.exportLogs();
+        return new Response(body, { headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+      }
+      const summary = await summaryRoute(api, method, pathname, new URL(req.url).searchParams, () => readJsonBody(req));
+      if (summary) return jsonResponse({ ok: true, ...summary });
+      const memory = await memoryRoute(api, method, pathname, new URL(req.url).searchParams, () => readJsonBody(req));
+      if (memory) return jsonResponse({ ok: true, ...memory });
+      const feedback = await feedbackRoute(api, method, pathname, () => readJsonBody(req));
+      if (feedback) return jsonResponse({ ok: true, ...feedback });
+      if (method === "GET" && pathname === "/api/ui/requested-view") return jsonResponse({ ok: true, data: { view: takeRequestedView() } });
+      const backfill = await backfillRoute(api, method, pathname, new URL(req.url).searchParams, () => readJsonBody(req));
+      if (backfill) return jsonResponse({ ok: true, ...backfill });
+      const activity = await activityRoute(api, method, pathname, () => readJsonBody(req));
+      if (activity) return jsonResponse({ ok: true, ...activity });
+      const appWindow = await windowRoute(api, method, pathname, () => readJsonBody(req));
+      if (appWindow) return jsonResponse({ ok: true, ...appWindow });
 
       if (method === "GET" && pathname === "/api/onboarding") {
         return jsonResponse({ ok: true, data: await api.getOnboarding() });
@@ -178,6 +218,8 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
       if (method === "GET" && pathname === "/api/llm") {
         return jsonResponse({ ok: true, data: await api.getLlm() });
       }
+      const llmModels = await llmModelsRoute(api, method, pathname, () => readJsonBody(req));
+      if (llmModels) return jsonResponse({ ok: true, ...llmModels });
       if (method === "POST" && pathname === "/api/llm/test") {
         return jsonResponse({ ok: true, data: await api.testLlm(await readJsonBody<LlmForm>(req)) });
       }
@@ -225,28 +267,17 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
         return jsonResponse({ ok: true, data: await api.applyHarness(body) });
       }
 
-      if (method === "GET" && pathname === "/api/folders") {
-        return jsonResponse({ ok: true, data: await api.listFolders() });
-      }
-      if (method === "POST" && pathname === "/api/folders") {
-        const body = await readJsonBody<{ path: string }>(req);
-        return jsonResponse({ ok: true, data: await api.addFolder(body.path) });
-      }
-      if (method === "DELETE" && pathname === "/api/folders") {
-        const body = await readJsonBody<{ path: string }>(req);
-        return jsonResponse({ ok: true, data: await api.removeFolder(body.path) });
-      }
-      if (method === "POST" && pathname === "/api/folders/ingest") {
-        const body = await readJsonBody<{ path?: string }>(req);
-        return jsonResponse({ ok: true, data: await api.ingestFolder(body.path) });
-      }
-      if (method === "POST" && pathname === "/api/folders/open") {
-        const body = await readJsonBody<{ path: string }>(req);
-        return jsonResponse({ ok: true, data: await api.openFolder(body.path) });
-      }
+      const folders = await folderRoute(api, method, pathname, () => readJsonBody(req));
+      if (folders) return jsonResponse({ ok: true, ...folders });
+
 
       if (method === "GET" && pathname === "/api/capture") {
-        return jsonResponse({ ok: true, data: await api.getCapture() });
+        return jsonResponse({ ok: true, data: await api.getCapture({ worklogs: new URL(req.url).searchParams.get("worklogs") !== "0" }) });
+      }
+      if (method === "GET" && pathname === "/api/worklogs") {
+        const params = new URL(req.url).searchParams;
+        const limit = Number(params.get("limit"));
+        return jsonResponse({ ok: true, data: await api.getWorklogs({ limit: limit > 0 ? limit : undefined, offset: Number(params.get("offset")) || 0 }) });
       }
       if (method === "GET" && pathname === "/api/worklogs/page") {
         const params = new URL(req.url).searchParams;
@@ -257,41 +288,9 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
         return jsonResponse({ ok: true, data: await api.updateCapture(body) });
       }
 
-      if (method === "GET" && pathname === "/api/update") {
-        return jsonResponse({ ok: true, data: await api.getUpdateState() });
-      }
-      if (method === "POST" && pathname === "/api/update/check") {
-        await readJsonBody<Record<string, never>>(req);
-        return jsonResponse({ ok: true, data: await api.checkUpdates() });
-      }
-      if (method === "POST" && pathname === "/api/update/settings") {
-        const body = await readJsonBody<{ auto?: boolean; channel?: "stable" | "beta" }>(req);
-        return jsonResponse({ ok: true, data: await api.updateUpdateSettings(body) });
-      }
-      if (method === "POST" && pathname === "/api/update/apply") {
-        await readJsonBody<Record<string, never>>(req);
-        return jsonResponse({ ok: true, data: await api.applyUpdate() });
-      }
+      const updates = await updateRoute(api, method, pathname, () => readJsonBody(req));
+      if (updates) return jsonResponse({ ok: true, ...updates });
 
-      if (method === "GET" && pathname === "/api/gbrain/update") {
-        return jsonResponse({ ok: true, data: await api.getGbrainUpdate() });
-      }
-      if (method === "POST" && pathname === "/api/gbrain/update/check") {
-        await readJsonBody<Record<string, never>>(req);
-        return jsonResponse({ ok: true, data: await api.checkGbrainUpdate() });
-      }
-      if (method === "POST" && pathname === "/api/gbrain/update/settings") {
-        const body = await readJsonBody<{ autoUpdate?: boolean; channel?: string }>(req);
-        return jsonResponse({ ok: true, data: await api.updateGbrainSettings(body) });
-      }
-      if (method === "POST" && pathname === "/api/gbrain/update/apply") {
-        await readJsonBody<Record<string, never>>(req);
-        return jsonResponse({ ok: true, data: await api.applyGbrainUpdate() });
-      }
-      if (method === "POST" && pathname === "/api/gbrain/update/rollback") {
-        await readJsonBody<Record<string, never>>(req);
-        return jsonResponse({ ok: true, data: await api.rollbackGbrainUpdate() });
-      }
 
       if (method === "GET" && pathname === "/api/settings") {
         return jsonResponse({ ok: true, data: await api.getSettings() });
@@ -303,7 +302,13 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
 
       return jsonResponse({ ok: false, code: "not_found", error: "Not found" }, 404);
     } catch (err) {
-      return errorResponse(err);
+      // The page gets the error as a result; the line in the log says what failed.
+      const failed = errorResponse(err);
+      // Bad input and coded engine answers are shown by the page (warn); a programming error keeps its stack (error).
+      const isBug = err instanceof TypeError || err instanceof ReferenceError || err instanceof RangeError;
+      if (!isBug) opts.log?.warn("ui", `${method} ${pathname} -> ${failed.status}: ${errorMessage(err)}`);
+      else opts.log?.error("ui", `${method} ${pathname} -> ${failed.status}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
+      return failed;
     }
   };
 }
@@ -312,12 +317,12 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
  * UI mount for `gbrain-dock serve`: the UI shares the engine API port (config.uiPort) and token,
  * and its adapter calls the engine handler in-process (no extra socket).
  */
-export function serveUiMount(ctx: Ctx, token: string): (engine: (req: Request) => Promise<Response>) => (req: Request) => Promise<Response> {
+export function serveUiMount(ctx: Ctx, token: string, log?: AppLog): (engine: (req: Request) => Promise<Response>) => (req: Request) => Promise<Response> {
   return (engine) => {
     const inProcess: FetchLike = (url, init) => engine(new Request(url, init));
     const client = makeEngineClient(engineApiUrl(ctx.config.uiPort), token, inProcess);
     const api = createUiApi(createEngineAdapter({ ctx, client }));
-    return createUiHandler({ api, token, port: () => ctx.config.uiPort });
+    return createUiHandler({ api, token, port: () => ctx.config.uiPort, log });
   };
 }
 
@@ -340,11 +345,11 @@ export function startUiServer(opts: UiServerOptions): UiServerHandle {
   };
 }
 
-/** Loads the mock store through a computed specifier so the bundler leaves it out of the compiled executable. */
-async function loadMockAdapter(): Promise<EngineAdapter> {
+/** Loads the mock store (--first-run starts it as a fresh install) through a computed specifier so the bundler leaves it out of the compiled executable. */
+async function loadMockAdapter(firstRun: boolean): Promise<EngineAdapter> {
   const mockStoreSpecifier = new URL("./mock/store.ts", import.meta.url).href;
   const { createMockAdapter } = (await import(mockStoreSpecifier)) as typeof import("./mock/store.ts");
-  return createMockAdapter();
+  return createMockAdapter({ firstRun });
 }
 
 if (import.meta.main) {
@@ -357,7 +362,7 @@ if (import.meta.main) {
   const isMock = args.includes("--mock");
   let adapter: EngineAdapter;
   if (isMock) {
-    adapter = await loadMockAdapter();
+    adapter = await loadMockAdapter(args.includes("--first-run"));
   } else {
     const ctx = makeCtx({ home: flag("--home") });
     const client = await connectEngine(ctx);

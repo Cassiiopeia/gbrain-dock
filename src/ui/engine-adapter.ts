@@ -1,7 +1,6 @@
-// EngineAdapter over the gbrain-dock engine API (ENGINE_ROUTES) via an EngineClient; autostart and the update token call core directly.
+// EngineAdapter over the gbrain-dock engine API (ENGINE_ROUTES) via an EngineClient.
 // Features the engine lacks throw UiUnavailableError instead of returning invented data.
 
-import { isAutostartEnabled, setAutostart, type RegRunner } from "../core/autostart.ts";
 import type { EngineStatus } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { redactText } from "../core/redact.ts";
@@ -9,15 +8,25 @@ import { deleteSecret, hasSecret, setSecret } from "../core/secrets.ts";
 import type { DoctorReport } from "../commands/doctor.ts";
 import type { SetupStep } from "../commands/setup.ts";
 import type { UpdatePlan, UpdateResult } from "../core/update.ts";
+import type { SelfUpdateView } from "../serve/self-update.ts";
 import type { EngineClient } from "../serve/client.ts";
 import { makeApiKeyAccess, type ApiKeyAccess } from "./engine-apikey.ts";
 import { EngineCallError, makeEngineCalls, type EngineCalls } from "./engine-calls.ts";
 import { harnessMethods } from "./engine-harness.ts";
-import { gbrainUpdateMethods } from "./engine-gbrain-update.ts";
-import { captureMethods, folderMethods } from "./engine-maintenance.ts";
+import { checkHours, gbrainUpdateMethods } from "./engine-gbrain-update.ts";
+import { captureMethods, folderMethods, scheduleSettingsPatch, summarySettingsPatch } from "./engine-maintenance.ts";
+import { discoverMethods } from "./engine-discover.ts";
+import { storageMethods } from "./engine-storage.ts";
+import { logMethods } from "./engine-logs.ts";
+import { memoryMethods } from "./engine-memory.ts";
+import { feedbackMethods } from "./engine-feedback.ts";
+import { backfillMethods } from "./engine-backfill.ts";
+import { activityMethods } from "./engine-activity.ts";
+import { windowMethods } from "./engine-window.ts";
 import { flowMethods } from "./engine-onboarding.ts";
+import { readAutostart, systemMethods, writeAutostart } from "./engine-system.ts";
 import { llmMethods, networkView, type LlmDeps } from "./engine-llm.ts";
-import { mapDoctorChecks, mapSetupSteps, mapUpdatePlan } from "./engine-mappers.ts";
+import { mapDoctorChecks, mapSetupSteps, mapUpdatePlan, withUpdateProgress } from "./engine-mappers.ts";
 import {
   UiUnavailableError,
   type DoctorCheck,
@@ -37,19 +46,17 @@ export { mapDoctorChecks, mapEngineStatus, mapSetupSteps, mapUpdatePlan, ollamaC
 
 export const ENGINE_FEATURES: UiFeatures = {
   mode: "engine",
-  serverStartStop: false,
+  serveStop: true,
+  ollamaControl: true,
   ingest: true,
   summarySchedule: true,
   worklogs: true,
   updateChannel: false,
-  dataDirEdit: false,
 };
 
 export interface EngineAdapterDeps {
   ctx: Ctx;
   client: EngineClient;
-  /** reg.exe runner for autostart (tests pass a stub). */
-  reg?: RegRunner;
   /** fetch and spawn for the LLM connection test (tests pass fakes). */
   llm?: LlmDeps;
 }
@@ -81,8 +88,7 @@ function serverMethods(calls: EngineCalls): Pick<EngineAdapter, "getFeatures" | 
 
     getStatus: calls.getStatus,
 
-    async controlServer(action) {
-      if (action === "stop") throw new UiUnavailableError(m("engine-adapter.01"));
+    async controlServer() {
       await calls.call("POST", "/server/restart");
       return calls.getStatus();
     },
@@ -109,7 +115,7 @@ function onboardingMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: 
       apiKeyMasked: hasApiKey ? await apiKey.masked() : null,
       checks,
       installSteps: installSteps ?? mapSetupSteps(planned.data?.steps ?? [], false),
-      autoStart: await isAutostartEnabled(ctx, deps.reg),
+      autoStart: (await readAutostart(calls)).enabled,
     };
   }
 
@@ -143,7 +149,22 @@ function onboardingMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: 
 function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUpdateState" | "checkUpdates" | "updateUpdateSettings" | "applyUpdate"> {
   let lastUpdate: UpdateState | null = null;
 
+  /** The self update progress; null when this engine has none or does not answer (it restarts during an update). */
+  async function readProgress(): Promise<SelfUpdateView | null> {
+    try {
+      const response = await calls.callRaw<SelfUpdateView>("GET", "/update/progress");
+      return response.ok ? (response.data ?? null) : null;
+    } catch {
+      // The engine is between two processes: the page keeps the "updating" banner and asks again.
+      return null;
+    }
+  }
+
   async function updateState(): Promise<UpdateState> {
+    return withUpdateProgress(await baseState(), await readProgress());
+  }
+
+  async function baseState(): Promise<UpdateState> {
     const config = await calls.getConfig();
     if (lastUpdate) return { ...lastUpdate, auto: config.update.auto };
     const current = (await calls.call<EngineStatus>("GET", "/status")).version;
@@ -172,24 +193,29 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
         if (response.code === "not_implemented") throw new UiUnavailableError(m("engine-adapter.03"));
         const base = await updateState();
         lastUpdate = { ...base, lastCheckedAt: checkedAt, status: "error", error: redactText(response.error?.message ?? response.code) };
-        return lastUpdate;
+        return updateState();
       }
       lastUpdate = mapUpdatePlan(response.data as UpdatePlan, config.update.auto, checkedAt);
-      return lastUpdate;
+      return updateState();
     },
 
     async updateUpdateSettings(patch) {
       if (patch.channel !== undefined) throw new UiUnavailableError(m("engine-adapter.04"));
-      if (typeof patch.auto === "boolean") await calls.putConfig({ update: { auto: patch.auto } });
+      const next: { auto?: boolean; checkIntervalHours?: number } = {};
+      if (typeof patch.auto === "boolean") next.auto = patch.auto;
+      if (patch.checkIntervalHours !== undefined) next.checkIntervalHours = checkHours(patch.checkIntervalHours);
+      if (Object.keys(next).length) await calls.putConfig({ update: next });
       return updateState();
     },
 
     async applyUpdate() {
-      const response = await calls.callRaw<UpdateResult>("POST", "/update/apply");
+      const response = await calls.callRaw<UpdateResult | SelfUpdateView>("POST", "/update/apply");
       if (!response.ok) {
         if (response.code === "not_implemented") throw new UiUnavailableError(m("engine-adapter.03"));
         throw new EngineCallError(response.code, response.error?.message ?? response.code);
       }
+      // "updating": the engine downloads, stops the app, swaps and starts the new version by itself; the page follows the progress.
+      if (response.code === "updating") return withUpdateProgress(await baseState(), response.data as SelfUpdateView);
       const result = response.data as UpdateResult;
       const config = await calls.getConfig();
       lastUpdate = {
@@ -199,7 +225,7 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
         progressPct: result.applied ? 100 : 0,
         releaseNotes: result.applied ? `${m("engine-adapter.05")}${result.installedVersion ?? "-"}${response.next ? ` — ${response.next}` : ""}` : "",
       };
-      return lastUpdate;
+      return updateState();
     },
   };
 }
@@ -212,15 +238,16 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
     return {
       port: config.port,
       uiPort: config.uiPort,
-      dataDir: ctx.stateDir,
-      updateSource: config.update.source,
-      hasUpdateToken: hasSecret(ctx, "update-token"),
       hasApiKey: hasSecret(ctx, "api-key"),
       apiKeyMasked: await apiKey.masked(),
-      autoStart: await isAutostartEnabled(ctx, deps.reg),
+      autoStart: (await readAutostart(calls)).enabled,
       language: config.language,
       network: networkView(config),
       platform: process.platform,
+      updateSource: config.update.source,
+      hasUpdateToken: hasSecret(ctx, "update-token"),
+      ai: { summarize: { enabled: config.summarize.enabled, retentionDays: config.summarize.retentionDays, onStart: config.summarize.onStart, everyMinutes: config.summarize.everyMinutes, parallel: config.summarize.parallel } },
+      schedule: { enabled: config.schedule.enabled, days: [...config.schedule.days], times: [...config.schedule.times] },
     };
   }
 
@@ -228,19 +255,20 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
     getSettings: settings,
 
     async saveSettings(patch) {
-      if (typeof patch.dataDir === "string" && patch.dataDir.trim() && patch.dataDir.trim() !== ctx.stateDir) throw new UiUnavailableError(m("engine-adapter.06"));
       const configPatch: Record<string, unknown> = {};
       if (patch.port !== undefined) configPatch.port = patch.port;
       if (patch.uiPort !== undefined) configPatch.uiPort = patch.uiPort;
       if (patch.language !== undefined) configPatch.language = patch.language;
-      if (patch.updateSource !== undefined) configPatch.update = { source: patch.updateSource ? patch.updateSource.trim() : null };
-      if (patch.network) Object.assign(configPatch, networkPatch(patch.network));
-      if (Object.keys(configPatch).length) await calls.putConfig(configPatch);
+      if (patch.updateSource !== undefined) configPatch.update = { ...(configPatch.update as object | undefined), source: patch.updateSource ? patch.updateSource.trim() : null };
       if (typeof patch.updateToken === "string" && patch.updateToken.trim()) await setSecret(ctx, "update-token", patch.updateToken.trim());
       else if (patch.updateToken === null) deleteSecret(ctx, "update-token");
-      if (typeof patch.autoStart === "boolean") {
-        await setAutostart(ctx, patch.autoStart, deps.reg);
-      }
+      const summary = summarySettingsPatch(patch.ai?.summarize);
+      if (summary) configPatch.summarize = summary;
+      const schedule = scheduleSettingsPatch(patch.schedule);
+      if (schedule) configPatch.schedule = schedule;
+      if (patch.network) Object.assign(configPatch, networkPatch(patch.network));
+      if (Object.keys(configPatch).length) await calls.putConfig(configPatch);
+      if (typeof patch.autoStart === "boolean") await writeAutostart(calls, patch.autoStart);
       return settings();
     },
   };
@@ -251,14 +279,23 @@ export function createEngineAdapter(deps: EngineAdapterDeps): EngineAdapter {
   const apiKey = makeApiKeyAccess(deps.ctx);
   return {
     ...serverMethods(calls),
+    ...systemMethods(calls),
     ...onboardingMethods(deps, calls, apiKey),
     ...flowMethods(calls),
     ...harnessMethods(calls),
     ...folderMethods(calls),
+    ...discoverMethods(calls),
     ...captureMethods(calls),
     ...updateMethods(deps.ctx, calls),
     ...gbrainUpdateMethods(calls),
     ...settingsMethods(deps, calls, apiKey),
     ...llmMethods(deps.ctx, calls, apiKey, deps.llm),
+    ...storageMethods(calls),
+    ...logMethods(calls),
+    ...memoryMethods(calls),
+    ...feedbackMethods(calls),
+    ...backfillMethods(calls),
+    ...activityMethods(calls),
+    ...windowMethods(calls),
   };
 }

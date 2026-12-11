@@ -1,0 +1,190 @@
+// gbrain-dock uninstall [--apply] [--ask] [--remove-data] [--remove-brain] [--remove-ollama]
+// Take gbrain-dock off this PC. Without --apply it lists what would happen. With --apply: the AI tool connections are removed,
+// sign-in start is turned off, the running gbrain-dock is stopped, the Apps & features entry is removed and the installed files are deleted.
+// The data stays unless chosen: --remove-data (gbrain-dock settings, API key, logs), --remove-brain (saved pages and memories),
+// --remove-ollama (Ollama and models). --ask opens a window to choose them (what the Uninstall button of Apps & features runs).
+
+import { spawn } from "node:child_process";
+import { existsSync, readdirSync, rmSync } from "node:fs";
+import { join, resolve, win32 } from "node:path";
+import { ok, DockError, type CommandResult } from "../core/contract.ts";
+import type { Ctx } from "../core/context.ts";
+import { errorMessage } from "../core/errors.ts";
+import { m } from "../core/i18n.ts";
+import { DISPLAY_NAME } from "../core/product.ts";
+import { autostartChoicePath, setAutostart, type RegRunner } from "../core/autostart.ts";
+import { bunPathRecordPath, removeBunPath, type BunPathDeps } from "../core/bun-path.ts";
+import { isSameFile } from "../core/same-file.ts";
+import { installLayout } from "../core/update.ts";
+import { headlessCommand } from "../core/headless.ts";
+import { removeUninstallEntry } from "../core/uninstall-entry.ts";
+import { removeStartMenuShortcut } from "../core/start-menu-shortcut.ts";
+import { isOllamaOwnedByDock, ollamaInstallDir } from "../core/ollama-install.ts";
+import { askUninstallChoices, type UninstallChoices } from "../core/uninstall-dialog.ts";
+import type { ParsedArgs } from "../cli.ts";
+import { harnessCommand } from "./harness.ts";
+import { serveCommand } from "./serve.ts";
+
+export interface UninstallDeps {
+  /** reg.exe runner for the sign-in start and the Apps & features entry (tests pass a recorder: the registry is the real user's). */
+  reg?: RegRunner;
+  /** The user PATH registry for removing the bun folder gbrain-dock added (tests pass an in-memory store). */
+  bunPath?: BunPathDeps;
+  /** Overrides the host platform for the registry steps (tests). */
+  platform?: string;
+  removeHarness?: (ctx: Ctx) => Promise<void>;
+  stopServe?: (ctx: Ctx) => Promise<void>;
+  /** The choice window (tests pass an answer). */
+  askChoices?: (showOllama: boolean) => Promise<UninstallChoices | null>;
+  /** Whether the Ollama on this PC is the one gbrain-dock extracted (tests pass an answer). */
+  ollamaOwned?: boolean;
+  /** Deletes a data folder (tests pass a recorder); Ollama is stopped first. */
+  removeDir?: (dir: string) => void;
+  /** Deletes the installed files; the default waits for this process to exit when it runs from the installed exe. */
+  deleteFiles?: (files: string[], dir: string) => void;
+}
+
+/** Runs a PowerShell script (UTF-16 encoded command: no quoting problems) with values handed over as environment variables. */
+function powershellArgs(script: string): string[] {
+  return ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")];
+}
+
+/**
+ * A hidden PowerShell waits for this process to end (Windows locks a running exe), then deletes the files and the install
+ * folder, retrying while something holds a file. Paths travel as environment variables, so none needs quoting.
+ */
+const DELETE_SCRIPT = [
+  "$ErrorActionPreference = 'SilentlyContinue'",
+  "Wait-Process -Id ([int]$env:GBRAIN_DOCK_DEL_PID) -Timeout 30",
+  "$files = $env:GBRAIN_DOCK_DEL_FILES | ConvertFrom-Json",
+  "$dir = $env:GBRAIN_DOCK_DEL_DIR",
+  "for ($try = 0; $try -lt 45; $try++) {",
+  "  foreach ($file in $files) { Remove-Item -LiteralPath $file -Force }",
+  "  if ($env:GBRAIN_DOCK_DEL_TREE -eq '1') { cmd.exe /c rmdir /s /q \"$dir\" 2>$null } else { Remove-Item -LiteralPath $dir -Force }",
+  "  if (-not (Test-Path -LiteralPath $dir)) { break }",
+  "  Start-Sleep -Seconds 1",
+  "}",
+].join("\n");
+
+function deleteAfterExit(ctx: Ctx, files: string[], dir: string): void {
+  const tree = win32.basename(dir).toLowerCase() === "gbrain-dock" ? "1" : "0";
+  const env = { ...process.env, GBRAIN_DOCK_DEL_PID: String(process.pid), GBRAIN_DOCK_DEL_FILES: JSON.stringify(files), GBRAIN_DOCK_DEL_DIR: dir, GBRAIN_DOCK_DEL_TREE: tree };
+  // Behind a windowless console host: a console program started plainly dies with this process's console.
+  const [command, ...args] = headlessCommand(ctx, powershellArgs(DELETE_SCRIPT));
+  spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true, env }).unref();
+}
+
+/** Every other gbrain-dock of this install (the window, the tray, an update helper running from gbrain-dock.old.exe) holds a file of it: end them, not this uninstall. */
+async function stopOtherInstances(ctx: Ctx, dir: string): Promise<void> {
+  if (process.platform !== "win32") return;
+  const script = "Get-Process -Name 'gbrain-dock*' -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne [int]$env:GBRAIN_DOCK_SELF -and $_.Path -and ((Split-Path -Parent $_.Path) -ieq $env:GBRAIN_DOCK_DIR) } | Stop-Process -Force";
+  const [command, ...args] = powershellArgs(script);
+  const child = Bun.spawn([command, ...args], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, env: { ...ctx.env, GBRAIN_DOCK_SELF: String(process.pid), GBRAIN_DOCK_DIR: dir } });
+  await child.exited;
+}
+
+/** Ollama keeps its files locked while it runs: end the ones that run from the folders being deleted (and its tray app); an Ollama elsewhere is not touched. */
+async function stopOllama(ctx: Ctx, dirs: string[]): Promise<void> {
+  if (process.platform !== "win32") return;
+  const script = "$dirs = $env:GBRAIN_DOCK_DIRS -split '\\|'; Get-Process -Name 'ollama*' -ErrorAction SilentlyContinue | Where-Object { $path = $_.Path; $path -and ($dirs | Where-Object { $path.StartsWith($_ + '\\', [StringComparison]::OrdinalIgnoreCase) }) } | Stop-Process -Force";
+  const [command, ...args] = powershellArgs(script);
+  const child = Bun.spawn([command, ...args], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, env: { ...ctx.env, GBRAIN_DOCK_DIRS: dirs.join("|") } });
+  await child.exited;
+}
+
+/** Deletes a folder; on Windows through cmd rmdir, which copes with the very long and deep paths the download caches have. */
+function removeFolder(dir: string): void {
+  if (process.platform === "win32" && existsSync(dir)) Bun.spawnSync(["cmd.exe", "/c", "rmdir", "/s", "/q", dir], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true });
+  rmSync(dir, { recursive: true, force: true });
+}
+
+export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: UninstallDeps = {}): Promise<CommandResult> {
+  const layout = installLayout(ctx);
+  const files = [layout.exe, layout.old, layout.next, layout.marker].filter((file) => existsSync(file));
+  let choices: UninstallChoices = { settings: args.flags["remove-data"] === true, brain: args.flags["remove-brain"] === true, ollama: args.flags["remove-ollama"] === true };
+  const brainDir = resolve(ctx.gbrainHome, ".gbrain");
+  // An Ollama the user installed themselves (other tools use it) is never deleted, whatever was asked.
+  const ollamaOwned = deps.ollamaOwned ?? isOllamaOwnedByDock(ctx);
+  const ollamaDirs = ollamaOwned ? [resolve(ollamaInstallDir(ctx)), resolve(ctx.home, ".ollama")] : [];
+  const describe = (c: UninstallChoices) => ({
+    steps: [
+      m("uninstall.step.harness"),
+      m("uninstall.step.autostart"),
+      ...(existsSync(bunPathRecordPath(ctx)) ? [m("uninstall.step.bunPath", { product: DISPLAY_NAME })] : []),
+      m("uninstall.step.stop", { product: DISPLAY_NAME }),
+      m("uninstall.step.registry"),
+      m("uninstall.step.files", { dir: layout.dir }),
+      ...(c.settings ? [m("uninstall.step.settings", { product: DISPLAY_NAME, dir: ctx.stateDir })] : []),
+      ...(c.brain ? [m("uninstall.step.brain", { dir: brainDir })] : []),
+      ...(c.ollama ? [m("uninstall.step.ollama", { dirs: ollamaDirs.join(", ") })] : []),
+    ],
+    keeps: [
+      c.settings ? null : m("uninstall.keep.settings", { product: DISPLAY_NAME, dir: ctx.stateDir }),
+      c.brain ? null : m("uninstall.keep.brain", { dir: brainDir }),
+      c.ollama ? null : ollamaOwned ? m("uninstall.keep.ollama") : m("uninstall.keep.ollamaOwn"),
+    ].filter((line): line is string => !!line),
+    files,
+  });
+  if (ctx.apply && args.flags.ask === true) {
+    const answer = await (deps.askChoices ?? askUninstallChoices)(ollamaOwned);
+    if (!answer) return ok("uninstall", "cancelled", describe(choices), { apply: false });
+    choices = answer;
+  }
+  choices = { ...choices, ollama: choices.ollama && ollamaOwned };
+  const plan = describe(choices);
+  if (!ctx.apply) return ok("uninstall", "plan", plan, { next: "gbrain-dock uninstall --apply" });
+  if (ctx.isolated) throw new DockError("isolated_registry", "uninstall is not applied in an isolated (--home) run: the registry is shared with the real user", "run without --home");
+
+  const problems: string[] = [];
+  const attempt = async (label: string, run: () => Promise<unknown>): Promise<void> => {
+    try {
+      await run();
+    } catch (e) {
+      // One failed step must not leave the PC half removed: the rest still runs and the failure is reported.
+      problems.push(`${label}: ${errorMessage(e)}`);
+    }
+  };
+  await attempt("harness", () => (deps.removeHarness ?? (async (c) => void (await harnessCommand({ ...c, apply: true }, { action: "remove" }))))(ctx));
+  // The recorded "off" is dropped too: a later reinstall starts at sign-in again like a first install.
+  await attempt("autostart", async () => {
+    await setAutostart(ctx, false, deps.reg);
+    rmSync(autostartChoicePath(ctx), { force: true });
+  });
+  // Only the folder gbrain-dock recorded adding goes; a bun the user put on PATH themselves stays.
+  await attempt("bun-path", async () => void (await removeBunPath(ctx, { platform: deps.platform, ...deps.bunPath })));
+  await attempt("serve", () => (deps.stopServe ?? (async (c) => void (await serveCommand({ ...c, apply: true }, { command: "serve", positionals: [], flags: { stop: true } } as unknown as ParsedArgs))))(ctx));
+  const fromInstalledExe = isSameFile(process.execPath, layout.exe) && !deps.deleteFiles;
+  // The management window, the tray and an update helper must be gone before any folder is deleted, or they keep files open.
+  if (!deps.deleteFiles) await attempt("windows", () => stopOtherInstances(ctx, layout.dir));
+  await attempt("registry", async () => {
+    await removeUninstallEntry(ctx, { reg: deps.reg, platform: deps.platform });
+    removeStartMenuShortcut(ctx, { platform: deps.platform });
+  });
+  const removeDir = deps.removeDir ?? removeFolder;
+  if (choices.ollama) await attempt("ollama", async () => (deps.removeDir ? undefined : await stopOllama(ctx, ollamaDirs)));
+  if (choices.ollama) for (const dir of ollamaDirs) await attempt(`ollama ${dir}`, async () => removeDir(dir));
+  if (choices.brain) await attempt("brain", async () => removeDir(brainDir));
+  if (choices.settings) await attempt("settings", async () => removeDir(ctx.stateDir));
+  await attempt("files", async () => {
+    if (deps.deleteFiles) return deps.deleteFiles(files, layout.dir);
+    // Everything but the exe this process runs from goes now, from here: cmd and PowerShell may not list a folder's content on some PCs.
+    const self = fromInstalledExe ? win32.basename(process.execPath).toLowerCase() : null;
+    for (const name of existsSync(layout.dir) ? readdirSync(layout.dir) : []) {
+      if (name.toLowerCase() === self) continue;
+      try {
+        removeFolder(join(layout.dir, name));
+      } catch {
+        // Held by a stray process: the helper below tries again.
+      }
+    }
+    if (fromInstalledExe) return deleteAfterExit(ctx, files, layout.dir);
+    // Run from another copy (Downloads, a checkout): nothing is locked by this process, so the folder goes now.
+    try {
+      removeFolder(layout.dir);
+    } catch {
+      // The folder is held by a process: the helper retries after this one exits.
+      deleteAfterExit(ctx, files, layout.dir);
+    }
+  });
+  return ok("uninstall", problems.length ? "partial" : "removed", { ...plan, problems }, { apply: true, next: problems.length ? "see problems; run gbrain-dock uninstall --apply again" : null });
+}

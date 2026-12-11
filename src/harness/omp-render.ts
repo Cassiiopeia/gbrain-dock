@@ -1,6 +1,6 @@
-// Rendering of the files gbrain-dock writes for omp and pi: the extension, pi's connection sidecar and the AGENTS.md rules block.
+// Rendering of the files gbrain-dock writes for omp and pi: the recall/capture extension, the omp MCP entry and the AGENTS.md rules block.
 
-import { DISPLAY_NAME } from "../core/product.ts";
+import { CLI_NAME, DISPLAY_NAME } from "../core/product.ts";
 import type { AppConfig } from "../core/config.ts";
 import { uiUrl } from "../core/endpoints.ts";
 import { MCP_SERVER_NAME, bearerHeaders } from "./shared.ts";
@@ -32,11 +32,6 @@ export function renderExtension(kind: Kind, config: AppConfig): string {
     .replace(/\r\n/g, "\n");
 }
 
-/** Connection sidecar for pi: same shape as an mcp.json gbrain entry so the extension reads both the same way. */
-export function renderConnection(url: string, token: string): string {
-  return JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: mcpEntry(url, token) } }, null, 2) + "\n";
-}
-
 export function mcpEntry(url: string, token: string) {
   return { type: "http", url, headers: bearerHeaders(token) };
 }
@@ -63,18 +58,23 @@ function docsOfSource(config: AppConfig, source: string): string {
 export function rulesBody(kind: Kind, config: AppConfig, env: RulesEnv): string {
   const isEnglish = config.language !== "ko";
   const isOmp = kind === "omp";
+  // pi names MCP tools mcp__<server>__<tool>; omp lists them by their plain names.
+  const tool = (name: string) => (isOmp ? `\`${name}\`` : `\`mcp__${MCP_SERVER_NAME}__${name}\``);
   const values: Record<string, string> = {
     TOOLS: (env.tools.length ? env.tools : [kind]).join(isEnglish ? ", " : "·"),
     SESSION_TOOLS: (env.sessionTools.length ? env.sessionTools : [kind]).join("/"),
     MCP_URL: env.mcpUrl,
     SERVER: DISPLAY_NAME,
+    CLI: CLI_NAME,
     UI_URL: uiUrl(config.uiPort),
     BIND: config.bind,
     DOCS: docsOfSource(config, "common"),
-    QUERY: isOmp ? "`query`" : "`gbrain_query`",
-    GET_PAGE: isOmp ? "`get_page`" : "`gbrain_get_page`",
-    REMEMBER: isOmp ? "`remember`" : "`gbrain_remember`",
-    PAGE_TOOLS: isOmp ? "`put_page`·`capture`" : "`gbrain_capture`",
+    QUERY: tool("query"),
+    GET_PAGE: tool("get_page"),
+    REMEMBER: tool("remember"),
+    THINK: tool("think"),
+    ENTITY_TOOLS: ["entity", "entity_timeline", "find_conflicts"].map(tool).join("·"),
+    PAGE_TOOLS: isOmp ? "`put_page`·`capture`" : tool("capture"),
   };
   const keep: Record<string, boolean> = { omp: isOmp, pi: !isOmp, recall: config.recall.enabled, norecall: !config.recall.enabled };
   const lines: string[] = [];

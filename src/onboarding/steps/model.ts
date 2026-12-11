@@ -14,7 +14,7 @@ export const modelStep: OnboardingStep = {
   },
   async check(ctx) {
     const model = ctx.config.ollama.embeddingModel;
-    const probe = await probeOllama(ctx.config.ollama.url, model, { timeoutMs: 1500 });
+    const probe = await probeOllama(ctx.config.ollama.url, model);
     if (probe.model) return { ok: true, detail: `${model} ${m("model.02")}` };
     if (!probe.reachable && !ctx.config.ollama.remote && existsSync(manifestPath(ollamaModelsDir(ctx), model))) return { ok: true, detail: `${model} ${m("model.03", { ctx: ollamaModelsDir(ctx) })}` };
     if (ctx.config.ollama.remote && probe.reachable) return { ok: false, detail: `${model} ${m("model.07", { url: ctx.config.ollama.url })}` };

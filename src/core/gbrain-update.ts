@@ -58,6 +58,12 @@ export interface GbrainUpdateState {
   rollbackTo: (GbrainBuild & { createdAt: string }) | null;
   /** Why the automatic check will not install the available build (it failed before, or the user rolled back from it). */
   autoHold: string | null;
+  /** Why the available build is not installed yet (the quiet-time gate); set by serve's status, null when it is not waiting for it. */
+  deferred?: string | null;
+  /** Hours between the automatic checks (gbrain.checkIntervalHours); set by serve's status. */
+  checkIntervalHours?: number;
+  /** When the automatic check looks again: the last check plus the interval; null when auto update is off or nothing was checked yet. */
+  nextCheckAt?: string | null;
   /** Set while an update or rollback job is queued or running. */
   inProgress: { action: "update" | "rollback"; phase: string; startedAt: string } | null;
 }
@@ -224,4 +230,12 @@ export async function recoverInterruptedUpdate(ctx: Ctx, isAlive: (pid: number) 
     lastResult: { action: marker.action === "rollback" ? "rollback" : "update", state: "rolled_back", from: null, to: null, at: ctx.now().toISOString(), error: "gbrain-dock stopped during the job; the backup was restored at the next start", steps: [`restored ${backup.manifest.build.version ?? "previous"} from ${backup.dir}${rebind ? ` (${rebind})` : ""}`] },
   });
   return `restored gbrain ${backup.manifest.build.version ?? ""} from ${backup.dir} after an interrupted ${marker.action ?? "update"}`;
+}
+
+/** The state with the automatic-check schedule and the reason an available build is deferred (the quiet-time gate). */
+export function scheduleOf(ctx: Pick<Ctx, "config">, state: Omit<GbrainUpdateState, "inProgress">, deferReason: string | null): Omit<GbrainUpdateState, "inProgress"> {
+  const hours = ctx.config.gbrain.checkIntervalHours;
+  const last = state.lastCheckAt ? Date.parse(state.lastCheckAt) : NaN;
+  const nextCheckAt = state.autoUpdate && Number.isFinite(last) ? new Date(last + hours * 3_600_000).toISOString() : null;
+  return { ...state, checkIntervalHours: hours, nextCheckAt, deferred: state.updateAvailable ? deferReason : null };
 }

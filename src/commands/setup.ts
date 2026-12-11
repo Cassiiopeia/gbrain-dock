@@ -20,7 +20,7 @@ import { isProvider, providerNeedsKey } from "../core/llm.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { connectEngine, type EngineClient } from "../serve/client.ts";
 import { probeHealth } from "../serve/probes.ts";
-import { applyInstalls, markStep, planGbrainInstall, planOllama, type InstallDeps, type SetupStep } from "./setup-install.ts";
+import { applyBunPathStep, applyInstalls, markStep, planBunPathStep, planGbrainInstall, planOllama, type InstallDeps, type SetupStep } from "./setup-install.ts";
 import { applyPorts, planPorts, type SetupPortDeps } from "./setup-ports.ts";
 import { aiDiff, brainInitArgs, initBrain, issueMcpToken, writeBrainAi } from "./setup-brain.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -273,6 +273,7 @@ export async function runSetup(ctx: Ctx, request: SetupRequest, deps: SetupDeps 
   const isGbrainLocated = !!gbrain.locate();
   steps.push(...planGbrainInstall(ctx, request, bun, isGbrainLocated));
   steps.push(...(await planOllama(ctx, request, deps)));
+  steps.push(await planBunPathStep(ctx, request, bun, deps));
   steps.push(...planBrain(ctx, isGbrainLocated || !!request.installMissing));
   const restart = planServerRestart(ctx, request, isSupervised, steps);
   if (restart) steps.push(restart);
@@ -298,6 +299,7 @@ export async function runSetup(ctx: Ctx, request: SetupRequest, deps: SetupDeps 
   await applyPorts(ctx, deps, config.step, taken);
   await applyApiKey(ctx, request, byId("api-key")!);
   await applyInstalls(ctx, deps, byId, bun);
+  await applyBunPathStep(ctx, deps, byId("bun-path"));
   await applyExclusive(ctx, deps, gbrain, steps, isSupervised);
   await applyAutostartStep(ctx, deps, byId("autostart"), autostartPlan);
 

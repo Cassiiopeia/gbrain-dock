@@ -1,0 +1,13 @@
+// The memory screen of the UI over the engine API.
+
+import type { MemoryList, MemoryPage, MemoryDeleteResult } from "../core/contract-memory.ts";
+import type { EngineCalls } from "./engine-calls.ts";
+import type { MemoryViewMethods } from "./types-memory.ts";
+
+export function memoryMethods(calls: EngineCalls): MemoryViewMethods {
+  return {
+    listMemory: (params) => calls.call<MemoryList>("GET", `/memory?${new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()}`),
+    getMemoryPage: (slug, sourceId) => calls.call<MemoryPage>("GET", `/memory/page?${new URLSearchParams({ slug, ...(sourceId ? { source: sourceId } : {}) }).toString()}`),
+    deleteMemory: (request) => calls.call<MemoryDeleteResult>("POST", "/memory/delete", request),
+  };
+}

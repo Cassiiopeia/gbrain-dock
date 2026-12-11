@@ -213,13 +213,16 @@ describe("automatic port move", () => {
   test("supervisor: a UI port held by another program moves the engine API and web UI to a free port", async () => {
     const ctx = tempCtx({ config: { port: 3293, uiPort: 3292 } });
     const free = (await findFreePort(3340, [3292, 3293]))!;
+    // The mock child ends when it is killed, like a real one.
+    let endChild: (code: number) => void = () => {};
+    const exited = new Promise<number>((resolve) => (endChild = resolve));
     const sup = await startSupervisor(ctx, {
       uiPortInUse: async (port) => port === 3292,
       freePort: async () => free,
       harnessCtx,
       server: {
-        proc: { isAlive: () => false, commandLine: async () => null, killTree: async () => {} },
-        spawn: () => ({ pid: 9002, exited: new Promise(() => {}) }),
+        proc: { isAlive: () => false, commandLine: async () => null, killTree: async () => endChild(0) },
+        spawn: () => ({ pid: 9002, exited }),
         health: async () => ({ ok: false, version: null, answered: false }),
         portInUse: async () => false,
         locate: () => ({ bun: "bun", cli: "cli.ts" }),

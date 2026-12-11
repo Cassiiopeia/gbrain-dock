@@ -12,3 +12,18 @@ export const openFolderInExplorer: FolderOpener = (folder) => {
   child.on("error", () => {});
   child.unref();
 };
+
+export type FileRevealer = (file: string) => void;
+
+/** Shows one file selected in its folder (Explorer's /select); elsewhere it shows the folder. */
+export const revealFileInExplorer: FileRevealer = (file) => {
+  if (process.platform !== "win32") {
+    openFolderInExplorer(file.replace(/[\\/][^\\/]*$/, ""));
+    return;
+  }
+  // Explorer wants /select,"path" as one argument with the quotes kept; Node would escape them without the verbatim flag.
+  const child = spawn("explorer.exe", [`/select,"${file.replace(/\//g, "\\")}"`], { detached: true, stdio: "ignore", windowsHide: false, windowsVerbatimArguments: true });
+  // Explorer exits with 1 even when it opened the window; nothing to wait for.
+  child.on("error", () => {});
+  child.unref();
+};

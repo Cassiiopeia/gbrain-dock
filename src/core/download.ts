@@ -93,11 +93,33 @@ export interface DownloadOptions {
   headers?: Record<string, string>;
 }
 
+/** Interrupted attempts resumed in one downloadFile call while each one adds bytes to the .part. */
+const RESUME_ATTEMPTS = 5;
+
 /**
  * GET url into dest through dest + ".part". A .part left by an earlier attempt is resumed with an HTTP Range request;
  * a server that ignores Range (200) restarts it. The .part is kept on failure so the next attempt resumes.
  */
-export async function downloadFile(url: string, dest: string, opts: DownloadOptions): Promise<{ bytes: number; resumedFrom: number }> {
+export async function downloadFile(url: string, dest: string, opts: DownloadOptions & { retryDelayMs?: number }): Promise<{ bytes: number; resumedFrom: number }> {
+  const part = `${dest}.part`;
+  const sizeOf = () => (existsSync(part) ? statSync(part).size : 0);
+  const firstOffset = sizeOf();
+  for (let attempt = 1; ; attempt++) {
+    const before = sizeOf();
+    try {
+      const result = await downloadOnce(url, dest, opts);
+      return { ...result, resumedFrom: Math.min(result.resumedFrom, firstOffset) };
+    } catch (e) {
+      // Only a cut that added bytes is resumed here; anything else (and the last attempt) goes to the caller.
+      const interrupted = e instanceof DockError && e.code === "download_interrupted";
+      if (!interrupted || attempt >= RESUME_ATTEMPTS || sizeOf() <= before) throw e;
+      opts.onProgress?.({ phase: `${opts.phase ?? "download"}: resuming at ${sizeOf()} bytes (${errorMessage(e)})`, pct: null, bytes: sizeOf(), total: null });
+      await Bun.sleep(opts.retryDelayMs ?? 2000);
+    }
+  }
+}
+
+async function downloadOnce(url: string, dest: string, opts: DownloadOptions): Promise<{ bytes: number; resumedFrom: number }> {
   const part = `${dest}.part`;
   mkdirSync(dirname(dest), { recursive: true });
   const phase = opts.phase ?? "download";

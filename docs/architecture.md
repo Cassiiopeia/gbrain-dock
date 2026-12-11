@@ -24,7 +24,8 @@ flowchart LR
 | `src/serve/` | The supervisor: owns the gbrain HTTP server, Ollama, the maintenance queue and the engine API |
 | `src/onboarding/` | The first-run flow: ordered steps, each retryable, with a manual fallback text |
 | `src/harness/` | Connecting AI tools: writes only marked blocks, keeps receipts and backups, never adopts what the user made |
-| `src/maintenance/` | Document import, embeddings and worklog summaries |
+| `src/maintenance/` | Document import and discovery, embeddings, session summaries, past-conversation import, memory search |
+| `src/feedback/`, `src/logs/` | Sending feedback as a GitHub issue; reading, merging and exporting logs |
 | `src/ui/`, `assets/ui/` | The management page: plain HTML/CSS/JS embedded into the binary, served next to the engine API |
 | `templates/` | Text written into AI-tool profiles |
 | `scripts/` | Build (`build.ts`), macOS packaging (`package-macos.sh`), release feed (`release-feed.ts`) |

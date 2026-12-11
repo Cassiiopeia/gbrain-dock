@@ -1,150 +1,300 @@
-// Dashboard "Health" card: the engine's health watch (refreshed every 30 seconds while the card is on screen),
-// a check-now button, and Install/repair, whose install flow progress is polled into the same card.
+// Mounts the dashboard hero card, the component card grid and the install card, and refreshes the status every 30 seconds.
+// Status evaluation lives in dashboard-state.js only; this file reads it and draws.
 
-import { UNAVAILABLE_TEXT, apiFetch, esc, fmtTime, renderCurrentView, showToast, withBusy } from "../core.js";
-import { SEMANTIC_OFF_TEXT, STEP_META, currentStepText, pollFlow, progressBarHtml } from "./flow.js";
 import { t } from "../i18n.js";
+import { UNAVAILABLE_TEXT, apiFetch, esc, navigateTo, renderCurrentView, showToast, syncOnboardingNav, updateTopStatus, withBusy } from "../core.js";
+import { icon } from "../icons.js";
+import { heroCardHtml } from "./dashboard-cards.js";
+import { evaluateDashboard } from "./dashboard-state.js";
+import { SEMANTIC_OFF_TEXT, pollFlow } from "./flow.js";
+import { componentCardHtml, componentIcon, handleRowClick, rowHtml } from "./status-rows.js";
 
 const HEALTH_REFRESH_MS = 30_000;
+/** A periodic refresh that does not finish within this time is dropped and retried on the next cycle. */
+const REFRESH_TIMEOUT_MS = 20_000;
 
 let refreshTimer = null;
 let stopFlowPoll = () => {};
+let isFollowingFlow = false;
+let isRefreshing = false;
 
-/** Placeholder the dashboard renders; mountHealthCard fills it. */
+/** Last fetched result, kept in memory so a revisit paints immediately. */
+let lastSnapshot = null;
+/** Read sequence: a late old response must not overwrite a newer one that is already painted. */
+let loadSeq = 0;
+let paintedSeq = 0;
+let extrasSeq = 0;
+/** Slow reads (document folders, sessions) batch: while in flight, new reads wait for the same batch. */
+let extrasBatch = null;
+
+/** Returns the skeleton placeholder HTML used in the dashboard frame. */
 export function healthCardHtml() {
-  return `<div id="health-card" class="card"><div class="card-title">${t("health.01")}</div><div class="muted" style="margin-top:6px;">${t("health.02")}</div></div>`;
-}
-
-function itemRowHtml(item) {
   return `
-    <li class="health-item ${item.ok ? "health-ok" : "health-bad"}">
-      <span class="flow-icon" aria-hidden="true">${item.ok ? "✓" : "✗"}</span>
-      <strong>${esc(item.label)}</strong>
-      <span class="${item.ok ? "muted" : ""} flow-detail" title="${esc(item.detail)}">${esc(item.detail)}</span>
-    </li>`;
+    <div id="health-card" aria-busy="true">
+      <div class="card" style="margin-bottom:18px;">
+        <span class="sr-only">${t("health.loading")}</span>
+        <span class="skel skel-title"></span>
+        <span class="skel skel-line" style="width:72%"></span>
+      </div>
+      <div class="dash-grid">
+        <div class="card"><span class="skel skel-title"></span><span class="skel skel-line" style="width:80%"></span></div>
+        <div class="card"><span class="skel skel-title"></span><span class="skel skel-line" style="width:80%"></span></div>
+        <div class="card"><span class="skel skel-title"></span><span class="skel skel-line" style="width:80%"></span></div>
+      </div>
+    </div>`;
 }
 
-function flowSectionHtml(flow) {
-  if (!flow || flow.status === "idle" || flow.status === "needs_api_key") return "";
-  if (flow.status === "running") {
-    return `
-      <div class="health-flow">
-        <div class="between"><strong>${flow.trigger === "repair" ? t("health.13") : t("health.14")}</strong><span class="muted">${flow.pct}%</span></div>
-        ${progressBarHtml(flow.pct)}
-        <div class="muted">${esc(currentStepText(flow))}</div>
-      </div>`;
-  }
-  if (flow.status === "failed") {
-    const step = flow.steps.find((candidate) => candidate.id === flow.failedStep);
-    return `
-      <div class="health-flow health-bad">
-        <div class="between">
-          <strong>${STEP_META.failed.icon} ${t("health.03")}${esc(step?.label ?? "-")}</strong>
-          <button class="btn btn-sm" type="button" data-health-action="onboarding">${t("health.04")}</button>
-        </div>
-        <div>${esc(step?.detail ?? "")}</div>
-      </div>`;
-  }
-  return "";
-}
-
-function cardInnerHtml(health, flow) {
-  const bad = health.items.filter((item) => !item.ok);
-  const isRunning = flow?.status === "running";
+function onboardingBannerHtml(text) {
   return `
-    <div class="card-header">
-      <div>
-        <span class="card-title">${t("health.01")}</span>
-        <span class="pill ${bad.length ? "pill-err" : "pill-ok"}" style="margin-left:8px;">${bad.length ? `${bad.length}${t("health.15")}` : t("health.16")}</span>
-        <div class="muted" style="margin-top:4px;">${t("health.05")}${esc(fmtTime(health.checkedAt))}${health.lastRepairAt ? ` ${t("health.17")}${esc(fmtTime(health.lastRepairAt))}` : ""}</div>
+    <div class="onboarding-banner" role="status">
+      <div class="onboarding-banner-text">
+        <span class="nav-badge">${t("health.required")}</span>
+        <span>${esc(text)}</span>
       </div>
-      <div class="row">
-        <button class="btn btn-sm" type="button" data-health-action="check">${t("health.06")}</button>
-        <button class="btn ${bad.length ? "btn-primary" : ""} btn-sm" type="button" data-health-action="repair" ${isRunning ? "disabled" : ""}>${t("health.07")}</button>
-      </div>
-    </div>
-    ${health.repairHeld ? `<div class="health-held">${esc(health.repairHeld)}</div>` : ""}
-    ${flowSectionHtml(flow)}
-    ${health.items.length ? `<ul class="health-items">${health.items.map(itemRowHtml).join("")}</ul>` : `<div class="muted">${t("health.18")}</div>`}`;
+      <button class="btn btn-primary btn-sm" type="button" id="dash-onboarding-resume" aria-label="${t("health.resumeSetupAria")}">${icon("arrowRight", { size: 16 })}<span>${t("health.resume")}</span></button>
+    </div>`;
+}
+
+function syncDashboardOnboarding({ setup }) {
+  syncOnboardingNav(!setup.pending);
+  const banner = document.getElementById("dash-onboarding");
+  if (!banner) return;
+  if (!setup.pending) {
+    banner.innerHTML = "";
+    return;
+  }
+  banner.innerHTML = onboardingBannerHtml(setup.text);
+  banner.querySelector("#dash-onboarding-resume")?.addEventListener("click", () => {
+    void navigateTo("onboarding");
+  });
+}
+
+function installCardHtml(extra, extraProblems) {
+  if (!extra.length) return "";
+  return `
+    <section class="card install-card ${extraProblems ? "comp-card-warn" : ""}" aria-label="${t("health.installItemsAria")}">
+      <details class="status-more install-details" ${extraProblems ? "open" : ""}>
+        <summary class="install-summary">
+          <span class="comp-card-head">
+            <span class="comp-icon ${extraProblems ? "comp-icon-warn" : ""}" aria-hidden="true">${componentIcon("install")}</span>
+            <span class="card-title">${t("health.installTitle")}</span>
+          </span>
+          <span class="install-summary-meta">
+            <span class="pill ${extraProblems ? "pill-warn" : "pill-ok"}">${extraProblems ? t("health.needsCheck", { problems: extraProblems, total: extra.length }) : t("health.allOk", { total: extra.length })}</span>
+          </span>
+        </summary>
+        <ul class="status-chip-list install-list">${extra.map(rowHtml).join("")}</ul>
+      </details>
+    </section>`;
+}
+
+function heroHtml(state, { status, health, flow }) {
+  return heroCardHtml({ status, health, flow, problemNames: state.problemNames, maintenance: state.maintenance, isKeyMissing: state.setup.kind === "key", isWaiting: state.isWaiting });
+}
+
+function dashboardMainHtml(state, snapshot) {
+  const cardsHtml = [...state.core.map((row) => componentCardHtml(row)), ...state.cards.map((card) => card.html)].join("");
+  return `
+    <div class="slot" id="dash-hero">${heroHtml(state, snapshot)}</div>
+    <section class="dash-grid" aria-label="${t("health.componentStatusAria")}">${cardsHtml}</section>
+    ${installCardHtml(state.extra, state.extraProblems)}`;
+}
+
+/** Evaluates and paints one snapshot. heroOnly: only the hero and banner change, e.g. install progress. */
+function paint(card, snapshot, hooks, { heroOnly = false } = {}) {
+  const state = evaluateDashboard(snapshot);
+  if (snapshot.status) {
+    updateTopStatus(snapshot.status, { maintenance: Boolean(state.maintenance) });
+    if (!heroOnly) hooks.onStatus?.(snapshot.status);
+  }
+  card.removeAttribute("aria-busy");
+  const heroSlot = heroOnly ? card.querySelector("#dash-hero") : null;
+  if (heroSlot) heroSlot.innerHTML = heroHtml(state, snapshot);
+  else card.innerHTML = dashboardMainHtml(state, snapshot);
+  hooks.onRendered?.();
+  syncDashboardOnboarding(state);
 }
 
 function clearTimers() {
-  if (refreshTimer) clearInterval(refreshTimer);
+  clearInterval(refreshTimer);
   refreshTimer = null;
   stopFlowPoll();
+  isFollowingFlow = false;
 }
 
-async function loadInto(card, { check = false } = {}) {
-  const [health, flow] = await Promise.all([apiFetch(check ? "/api/health/check" : "/api/health", check ? { method: "POST", body: "{}" } : {}), apiFetch("/api/onboarding/flow")]);
+async function readOptional(path, signal) {
+  try {
+    return { ok: true, data: await apiFetch(path, { signal }) };
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    return { ok: false, error: error.message };
+  }
+}
+
+async function readStatus(signal) {
+  try {
+    return await apiFetch("/api/status", { signal });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    return null;
+  }
+}
+
+/** The same read must fail this many times in a row before the screen shows an error (same rule as engine checks). */
+const FAILS_BEFORE_ERROR = 2;
+const failedReads = new Map();
+const isReadOk = (result) => result.ok;
+
+/** A single failed read is not shown right away: the previous good result stays until the second consecutive failure. */
+function steadyRead(name, next, isGood, previous) {
+  if (isGood(next)) {
+    failedReads.set(name, 0);
+    return next;
+  }
+  const fails = (failedReads.get(name) ?? 0) + 1;
+  failedReads.set(name, fails);
+  return previous && isGood(previous) && fails < FAILS_BEFORE_ERROR ? previous : next;
+}
+
+/** Document folder and session reads: slow when the engine is busy, so they are fetched separately without blocking the screen. */
+async function readExtras() {
+  const previous = lastSnapshot?.extras;
+  const [foldersResult, captureResult, sessionsResult] = await Promise.all([
+    readOptional("/api/folders"),
+    readOptional("/api/capture?worklogs=0"),
+    readOptional("/api/sessions?limit=1"),
+  ]);
+  return {
+    foldersResult: steadyRead("folders", foldersResult, isReadOk, previous?.foldersResult),
+    captureResult: steadyRead("capture", captureResult, isReadOk, previous?.captureResult),
+    sessionsResult: steadyRead("sessions", sessionsResult, isReadOk, previous?.sessionsResult),
+  };
+}
+
+/**
+ * Reads the status and paints it. Fast reads (check, install flow, system status) are painted at once; slow reads fill in as they arrive.
+ * `check`: run a check now instead of using the stored result. Late responses of an earlier read are dropped.
+ */
+async function loadInto(card, hooks, { check = false, signal } = {}) {
+  const seq = ++loadSeq;
+  extrasBatch ??= readExtras().finally(() => (extrasBatch = null));
+  const batch = extrasBatch;
+  const [health, flow, status, progressResult] = await Promise.all([
+    apiFetch(check ? "/api/health/check" : "/api/health", check ? { method: "POST", body: "{}", signal } : { signal }),
+    apiFetch("/api/onboarding/flow", { signal }),
+    readStatus(signal),
+    readOptional("/api/maintenance/progress", signal),
+  ]);
   if (!card.isConnected) return null;
-  card.innerHTML = cardInnerHtml(health, flow);
+  if (seq > paintedSeq) {
+    paintedSeq = seq;
+    lastSnapshot = {
+      health,
+      flow,
+      status: steadyRead("status", status, (value) => value !== null, lastSnapshot?.status),
+      progressResult: steadyRead("progress", progressResult, isReadOk, lastSnapshot?.progressResult),
+      extras: lastSnapshot?.extras ?? null,
+    };
+    paint(card, lastSnapshot, hooks);
+  }
+  void batch.then((extras) => {
+    if (!card.isConnected || !lastSnapshot || seq < extrasSeq || lastSnapshot.extras === extras) return;
+    extrasSeq = seq;
+    lastSnapshot = { ...lastSnapshot, extras };
+    paint(card, lastSnapshot, hooks);
+  });
   return { health, flow };
 }
 
-function followFlow(card) {
+/** While install/repair runs, only the progress is redrawn (not the whole screen). When it ends, the whole screen is reloaded. */
+function followFlow(card, hooks) {
   stopFlowPoll();
+  isFollowingFlow = true;
   stopFlowPoll = pollFlow(
     async (flow) => {
       if (flow.status === "running") {
-        const section = card.querySelector(".health-flow");
-        if (section) section.outerHTML = flowSectionHtml(flow);
-        else void loadInto(card);
+        if (lastSnapshot) {
+          lastSnapshot = { ...lastSnapshot, flow };
+          paint(card, lastSnapshot, hooks, { heroOnly: true });
+        }
         return;
       }
-      if (flow.status === "partial") showToast(`${t("health.08")}${SEMANTIC_OFF_TEXT}`);
-      else showToast(flow.status === "done" ? t("health.09") : t("health.10"), flow.status === "done" ? "ok" : "err");
+      isFollowingFlow = false;
+      if (flow.status === "partial") showToast(t("health.repairDonePartial", { note: SEMANTIC_OFF_TEXT }));
+      else showToast(flow.status === "done" ? t("health.repairDone") : t("health.repairStepFailed"), flow.status === "done" ? "ok" : "err");
       await renderCurrentView().catch((error) => showToast(error.message, "err"));
     },
     () => card.isConnected,
   );
 }
 
-async function runAction(card, action, button) {
-  if (action === "onboarding") {
-    document.querySelector('.nav-item[data-view="onboarding"]')?.click();
-    return;
-  }
+async function startRepair(card, hooks, button) {
   await withBusy(button, async () => {
     try {
-      if (action === "check") {
-        await loadInto(card, { check: true });
-        showToast(t("health.11"));
-        return;
+      const flow = await apiFetch("/api/health/repair", { method: "POST", body: "{}" });
+      showToast(t("health.repairStarted"));
+      if (lastSnapshot) {
+        lastSnapshot = { ...lastSnapshot, flow };
+        paint(card, lastSnapshot, hooks, { heroOnly: true });
       }
-      await apiFetch("/api/health/repair", { method: "POST", body: "{}" });
-      showToast(t("health.12"));
-      await loadInto(card);
-      followFlow(card);
+      followFlow(card, hooks);
     } catch (error) {
-      // already_running: a flow is going already (onboarding or automatic repair); show its progress here.
-      if (error.code === "already_running") return followFlow(card);
+      if (error.code === "already_running") return followFlow(card, hooks);
       showToast(error.message, "err");
     }
   });
 }
 
-/** Fills the placeholder and keeps it fresh until the card leaves the page. */
-export async function mountHealthCard() {
+/** When showing the stored state first, a flow that was running is dropped since it may no longer be running. */
+function cachedSnapshot() {
+  return { ...lastSnapshot, flow: lastSnapshot.flow?.status === "running" ? null : lastSnapshot.flow };
+}
+
+/**
+ * Fills the dashboard status card area and refreshes it periodically while the screen stays open.
+ * hooks.check: when the request redraws the screen (top refresh, redraw after an action), run a check now instead of using the stored result.
+ */
+export async function mountHealthCard(signal, hooks = {}) {
   clearTimers();
   const card = document.getElementById("health-card");
   if (!card) return;
-  card.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-health-action]");
-    if (button) void runAction(card, button.dataset.healthAction, button);
-  });
+  if (!card.dataset.mounted) {
+    card.dataset.mounted = "1";
+    card.addEventListener("click", (event) => {
+      const navButton = event.target.closest("[data-nav-view]");
+      if (navButton) return void navigateTo(navButton.dataset.navView);
+      const rowButton = event.target.closest("[data-row-check], [data-row-stop], [data-row-fix]");
+      if (rowButton) return void withBusy(rowButton, () => handleRowClick(rowButton));
+      const repairButton = event.target.closest('[data-health-action="repair"]');
+      if (repairButton) void startRepair(card, hooks, repairButton);
+    });
+  }
+  if (lastSnapshot && card.getAttribute("aria-busy") === "true") paint(card, cachedSnapshot(), hooks);
   try {
-    const loaded = await loadInto(card);
-    if (loaded?.flow.status === "running") followFlow(card);
+    let loaded = await loadInto(card, hooks, { check: hooks.check === true, signal });
+    // On the first visit with no check results, run one check right away.
+    if (loaded && loaded.health.items.length === 0 && hooks.check !== true) loaded = await loadInto(card, hooks, { check: true, signal });
+    if (loaded?.flow.status === "running") followFlow(card, hooks);
   } catch (error) {
-    // The dashboard still renders without the watch (an engine without the install flow answers not_available).
+    if (error.name === "AbortError") return;
     const text = error.code === "not_available" ? UNAVAILABLE_TEXT : error.message;
-    card.innerHTML = `<div class="card-title">${t("health.01")}</div><div class="muted" style="margin-top:6px;">${esc(text)}</div>`;
+    card.innerHTML = `<div class="card"><div class="card-title">${t("health.checkTitle")}</div><div class="muted" style="margin-top:6px;">${esc(text)}</div></div>`;
     return;
   }
   refreshTimer = setInterval(() => {
     if (!card.isConnected) return clearTimers();
-    loadInto(card).catch(() => {
-      // A failed refresh keeps the last result on screen; the next tick tries again.
-    });
+    if (isRefreshing) return;
+    isRefreshing = true;
+    loadInto(card, hooks, { signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS) })
+      .then((loaded) => {
+        // Also follow an install/repair started elsewhere (tray, auto repair) to the end.
+        if (loaded?.flow.status === "running" && !isFollowingFlow) followFlow(card, hooks);
+      })
+      .catch(() => {
+        // On a failed periodic refresh keep the current screen and retry on the next cycle.
+      })
+      .finally(() => {
+        isRefreshing = false;
+      });
   }, HEALTH_REFRESH_MS);
 }

@@ -1,9 +1,10 @@
 ## GBrain (knowledge brain shared by {{TOOLS}})
 [omp]- MCP server `gbrain` ({{MCP_URL}}), kept running by {{SERVER}}. Admin page: {{UI_URL}}
-[pi]- The gbrain server ({{MCP_URL}}) is kept running by {{SERVER}}. Admin page: {{UI_URL}}. pi has no MCP, so the gbrain-memory extension provides the `gbrain_query`, `gbrain_get_page`, `gbrain_remember` and `gbrain_capture` tools.
+[pi]- The gbrain server ({{MCP_URL}}) is kept running by {{SERVER}}. Admin page: {{UI_URL}}. pi uses its built-in MCP client for the gbrain tools (`mcp__gbrain__*`): the common ones are visible right away, the rest are found with tool_search. If the tools are missing, check `pi mcp list` (an authentication failure means the {{SERVER}} token changed) and tell the user to run `{{CLI}} harness apply --apply`. The gbrain-memory extension only does the automatic recall and conversation capture.
 [recall]- **Search first**: for incidents, troubleshooting, earlier work, issue numbers (#123456) and "what we did before" requests, search gbrain with {{QUERY}} before working. The gbrain-memory extension attaches the top results to every message; when that is not enough, use {{QUERY}}/{{GET_PAGE}} yourself.
 [norecall]- **Search first**: for incidents, troubleshooting, earlier work, issue numbers (#123456) and "what we did before" requests, search gbrain with {{QUERY}} before working, and read sources with {{GET_PAGE}} when needed.
   - sources: `common` = troubleshooting and work documents{{DOCS}}, `default` = memories (facts) and past {{SESSION_TOOLS}} conversations (slug `sessions/<tool>/<date>/...`).
+- **Complex questions go to {{THINK}}**: questions that span several documents or memories (tracing a cause, summarizing a decision history, checking documents for conflicts and gaps) get a cited answer from {{THINK}} (it calls the chat model and takes 30-120 s). Plain fact or document lookups use {{QUERY}}; one subject's card, history or conflicts use {{ENTITY_TOOLS}}.
 - **Remember**: save the following with {{REMEMBER}} without being asked. One fact per call; `entity` is the repo or issue slug (e.g. `<repo name>`, `issue-<number>`).
   - confirmed causes of failures and how they were fixed
   - the user's decisions, preferences and corrections ("don't do ~ from now on", "we go with ~")

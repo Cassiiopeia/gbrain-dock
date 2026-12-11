@@ -1,12 +1,13 @@
 // Document import pieces of maintenance: which folders go to which source, which changed, and running one gbrain CLI step.
 
-import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync } from "node:fs";
-import { dirname, extname, join, relative, resolve } from "node:path";
+import { readdirSync, statSync } from "node:fs";
+import { extname, join, relative, resolve } from "node:path";
 import type { AppConfig } from "../core/config.ts";
 import { expandDocsPath, pathKey } from "../core/docs-folders.ts";
 import type { Ctx } from "../core/context.ts";
 import type { MaintenanceStep } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
+import { appendRotating, rotateLogFile } from "../core/log-rotate.ts";
 import { readJsonObject, sha256, writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
@@ -214,14 +215,14 @@ export function importArgs(config: AppConfig, target: Pick<IngestTarget, "source
   return args;
 }
 
-export function maintenanceLogPath(ctx: Ctx): string {
+export function maintenanceLogPath(ctx: Pick<Ctx, "stateDir">): string {
   return join(ctx.stateDir, "logs", "maintenance.log");
 }
 
-/** Move the log to <path>.1 when it is larger than bytes. Returns the error text, or null. */
+/** Move the log to <path>.1 (older ones shift, 5 are kept) when it is larger than bytes. Returns the error text, or null. */
 export function rotateLog(path: string, bytes: number): string | null {
   try {
-    if (existsSync(path) && statSync(path).size > bytes) renameSync(path, `${path}.1`);
+    rotateLogFile(path, { maxBytes: bytes });
     return null;
   } catch (error) {
     // Rotation is best effort: the caller logs the reason and keeps appending.
@@ -229,14 +230,9 @@ export function rotateLog(path: string, bytes: number): string | null {
   }
 }
 
+/** The log is a diagnostic aid; a locked or full disk must not fail the step itself (appendRotating never throws). */
 function appendLog(path: string, text: string): void {
-  if (!text) return;
-  try {
-    mkdirSync(dirname(path), { recursive: true });
-    appendFileSync(path, text);
-  } catch {
-    // The log is a diagnostic aid; a locked or full disk must not fail the step itself.
-  }
+  appendRotating(path, text);
 }
 
 /** yyyy-MM-dd HH:mm:ss in local time. */
@@ -258,13 +254,16 @@ export async function runCliStep(
   timeoutMs: number,
   logPath: string,
   now: () => Date,
+  onChunk?: (text: string) => void,
+  idleMs?: number,
+  signal?: AbortSignal,
 ): Promise<MaintenanceStep & { ok: boolean; issue: string | null }> {
   const started = now();
   appendLog(logPath, `\n=== ${logTime(started)} gbrain ${args.join(" ")}\n`);
   const seconds = () => Math.max(0, Math.floor((now().getTime() - started.getTime()) / 1000));
   let run;
   try {
-    run = await gbrain.run(args, { timeoutMs });
+    run = await gbrain.run(args, { timeoutMs, onChunk, idleTimeoutMs: idleMs, signal });
   } catch (error) {
     // Spawn failure (bun missing, access denied): the step fails, the run goes on to restart the server.
     const message = errorMessage(error);
@@ -273,8 +272,11 @@ export async function runCliStep(
   }
   appendLog(logPath, run.stdout);
   appendLog(logPath, run.stderr);
+  // Stopped by the user: not a failure, nothing to report as an issue.
+  if (run.cancelled) return { name, result: "cancelled", seconds: seconds(), detail: m("ingest.cancelled"), ok: false, issue: null };
   if (run.timedOut) {
-    return { name, result: "timeout", seconds: seconds(), detail: null, ok: false, issue: `${name}${m("ingest.02", { timeoutMs: minutesText(timeoutMs) })}` };
+    const reason = run.stalled ? m("ingest.stalled", { minutes: minutesText(idleMs ?? timeoutMs) }) : m("ingest.02", { timeoutMs: minutesText(timeoutMs) });
+    return { name, result: "timeout", seconds: seconds(), detail: null, ok: false, issue: `${name}${reason}` };
   }
   if (run.exitCode !== 0) {
     return { name, result: `exit ${run.exitCode}`, seconds: seconds(), detail: null, ok: false, issue: `${name}${m("ingest.03", { exitCode: run.exitCode })}` };

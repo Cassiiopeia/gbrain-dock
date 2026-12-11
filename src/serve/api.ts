@@ -8,6 +8,7 @@ import type { Ctx } from "../core/context.ts";
 import { LOOPBACK_HOST } from "../core/endpoints.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { setSecret } from "../core/secrets.ts";
+import type { RegRunner } from "../core/autostart.ts";
 import { isTokenMatch } from "../core/token.ts";
 import { applyConfigPatch, configCommand, isRestartRequired } from "../commands/config.ts";
 import { doctorCommand } from "../commands/doctor.ts";
@@ -18,6 +19,23 @@ import { runSetup, setupResult, type Exclusive } from "../commands/setup.ts";
 import { buildEngineStatus } from "../commands/status.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { probeOllama, type FetchLike } from "./probes.ts";
+import { maintenanceViewRoutes } from "./api-maintenance-view.ts";
+import { logRoutes, logStreamRoutes, type LogRouteDeps } from "./api-logs.ts";
+import { storageRoutes } from "./api-storage.ts";
+import { uninstallRoutes } from "./api-uninstall.ts";
+import { docsDiscoverRoutes } from "./api-docs-discover.ts";
+import { backfillRoutes, type BackfillApi } from "./api-backfill.ts";
+import { activityRoutes } from "./api-activity.ts";
+import { memoryRoutes } from "./api-memory.ts";
+import { feedbackRoutes } from "./api-feedback.ts";
+import { windowRoutes } from "./api-window.ts";
+import type { OpenResult } from "../ui/window/open.ts";
+import { engineSystemSources } from "../feedback/system-sources.ts";
+import { openUrlInBrowser, revealFile } from "../core/open-url.ts";
+import type { DocDiscover } from "../maintenance/doc-discover.ts";
+import { body, systemRoutes } from "./api-system.ts";
+import { updateRoutes, type UpdateRouteDeps } from "./api-update.ts";
+import type { AppLog } from "../core/app-log.ts";
 import type { MaintenanceQueue } from "./queue.ts";
 import { serverLogPath, tailFile } from "./runtime.ts";
 import type { GbrainServer } from "./server.ts";
@@ -42,17 +60,33 @@ export interface EngineApiDeps {
   queue: MaintenanceQueue;
   server: Pick<GbrainServer, "snapshot">;
   ollama?: Pick<OllamaService, "start" | "stop" | "status" | "snapshot">;
-  maintenance?: Pick<MaintenanceRunner, "start" | "status">;
+  maintenance?: Pick<MaintenanceRunner, "start" | "status" | "cancel" | "retrySummaryFailures">;
+  /** Import of past conversations (absent: those routes answer not_implemented). */
+  backfill?: BackfillApi;
   /** Shows a docs folder in Explorer (tests pass a stub). */
   openFolder?: FolderOpener;
   gbrainUpdate?: Pick<GbrainUpdater, "status" | "check" | "apply" | "rollback">;
+  /** The document folder discovery job (default: one scanning this PC; tests pass their own). */
+  discover?: DocDiscover;
+  /** Feedback overrides (tests pass stubs): the browser and file manager openers. */
+  feedback?: { openUrl?: (url: string) => Promise<boolean>; revealFile?: (path: string) => void };
   fetch?: FetchLike;
+  /** Log writer: failed engine requests are recorded with their route and code. */
+  log?: AppLog;
   /** Builds the handler for every path outside /api/v1 from the engine handler (the web UI); 404 when absent. */
   ui?: UiMount;
   /** Automatic install flow and the dashboard's health watch (absent: those routes answer not_implemented). */
   onboarding?: { flow: OnboardingFlow; watch: HealthWatch };
-  /** Loads the update command; returns null when this build has none. */
-  loadUpdate?: () => Promise<((ctx: Ctx, args: ParsedArgs) => Promise<CommandResult>) | null>;
+  /** reg.exe runner for the autostart routes (tests pass a stub). */
+  reg?: RegRunner;
+  /** Starts the WebView2 app window for POST /ui/window/open (tests pass a fake; default: the window launcher). */
+  openWindow?: (url: string) => Promise<OpenResult>;
+  /** Stops the whole supervisor for POST /serve/stop (absent: that route answers not_implemented). */
+  shutdown?: (reason: string) => void;
+  /** Loads the update command for GET /update; returns null when this build has none. */
+  loadUpdate?: UpdateRouteDeps["loadUpdate"];
+  /** Self update behind POST /update/apply and GET /update/progress (absent: the update command swaps the files only). */
+  selfUpdate?: UpdateRouteDeps["selfUpdate"];
 }
 
 export type UiMount = (engine: (req: Request) => Promise<Response>) => (req: Request) => Promise<Response>;
@@ -62,26 +96,6 @@ const NO_ARGS = (command: string, flags: Record<string, string | boolean> = {}):
 function json(result: CommandResult, status?: number): Response {
   const code = status ?? (result.ok ? 200 : result.code === "internal_error" ? 500 : result.code === "not_found" ? 404 : result.code === "unauthorized" ? 401 : result.code === "already_running" ? 409 : 400);
   return new Response(JSON.stringify(result), { status: code, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
-}
-
-async function body<T>(req: Request): Promise<T> {
-  const text = await req.text();
-  if (!text.trim()) return {} as T;
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    throw new DockError("bad_request", "the request body is not valid JSON");
-  }
-}
-
-async function defaultLoadUpdate(): Promise<((ctx: Ctx, args: ParsedArgs) => Promise<CommandResult>) | null> {
-  try {
-    const mod = (await import("../commands/update.ts")) as Record<string, unknown>;
-    return typeof mod.updateCommand === "function" ? (mod.updateCommand as (ctx: Ctx, args: ParsedArgs) => Promise<CommandResult>) : null;
-  } catch {
-    // A build without the update module serves the other routes and answers not_implemented here.
-    return null;
-  }
 }
 
 export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Promise<Response> {
@@ -110,7 +124,12 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     if (!deps.onboarding) throw new DockError("not_implemented", "the install flow is not available in this engine");
     return deps.onboarding;
   };
+  const needBackfill = () => {
+    if (!deps.backfill) throw new DockError("not_implemented", "importing past conversations is not available in this engine");
+    return deps.backfill;
+  };
   const exclusive: Exclusive = (label, fn) => queue.submit({ kind: "gbrain_cli", label, run: fn }).result;
+  const statusDeps = () => ({ fetch: deps.fetch, ollamaState: deps.ollama?.snapshot().state, steady: deps.onboarding?.watch.steady });
   // Progress of the latest Ollama or model install job, for GET /ollama.
   let ollamaInstall: OllamaInstallProgress | null = null;
   const queueOllamaInstall = (label: string, work: (ctx: Ctx, onProgress: ProgressFn) => Promise<string>) =>
@@ -133,8 +152,43 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       describe: (detail) => detail,
     }).job;
 
+  const logDeps: LogRouteDeps = {
+    requestCtx,
+    openFolder: (path) => (deps.openFolder ?? openFolderInExplorer)(path),
+    token: deps.token,
+    diagnostics: async () => ({
+      status: await buildEngineStatus(requestCtx(false), deps.server.snapshot(), queue.snapshot(), { ...statusDeps(), steady: undefined }),
+      doctor: (await doctorCommand(requestCtx(false), NO_ARGS("doctor"), { fetch: deps.fetch, supervised: async () => true })).data,
+      maintenance: deps.maintenance?.status() ?? null,
+    }),
+  };
+  const streams = logStreamRoutes(logDeps);
   const routes: Record<string, (req: Request, url: URL) => Promise<CommandResult>> = {
-    "GET /status": async () => ok("status", "status", await buildEngineStatus(requestCtx(false), deps.server.snapshot(), queue.snapshot(), { fetch: deps.fetch, ollamaState: deps.ollama?.snapshot().state })),
+    ...systemRoutes({ ctx: deps.ctx, requestCtx, reg: deps.reg, shutdown: deps.shutdown }),
+    ...updateRoutes({ requestCtx, loadUpdate: deps.loadUpdate, selfUpdate: deps.selfUpdate }),
+    ...docsDiscoverRoutes({ requestCtx, fetch: deps.fetch, discover: deps.discover }),
+    ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),
+    ...backfillRoutes(needBackfill),
+    ...activityRoutes({ maintenance: deps.maintenance, backfill: deps.backfill, queue, gbrainUpdate: deps.gbrainUpdate, selfUpdate: deps.selfUpdate }),
+    ...storageRoutes({ requestCtx, openFolder: (path) => (deps.openFolder ?? openFolderInExplorer)(path) }),
+    ...uninstallRoutes({ requestCtx }),
+    ...logRoutes(logDeps),
+    ...windowRoutes({ ctx: deps.ctx, open: deps.openWindow, log: deps.log }),
+    ...feedbackRoutes({
+      requestCtx,
+      uiToken: deps.token,
+      system: engineSystemSources({
+        requestCtx: () => requestCtx(false),
+        gbrainVersion: () => deps.server.snapshot().version,
+        ollamaStatus: deps.ollama ? () => deps.ollama!.status() : null,
+      }),
+      diagnostics: logDeps.diagnostics,
+      openUrl: deps.feedback?.openUrl ?? ((url) => openUrlInBrowser(deps.ctx, url)),
+      revealFile: deps.feedback?.revealFile ?? ((path) => revealFile(deps.ctx, path)),
+      log: deps.log,
+    }),
+    ...maintenanceViewRoutes({ requestCtx, status: () => needMaintenance().status(), cancel: () => needMaintenance().cancel() }),
+    "GET /status": async () => ok("status", "status", await buildEngineStatus(requestCtx(false), deps.server.snapshot(), queue.snapshot(), statusDeps())),
     "GET /doctor": async () => doctorCommand(requestCtx(false), NO_ARGS("doctor"), { fetch: deps.fetch, supervised: async () => true }),
     "POST /setup/plan": async (req) => setupResult(await runSetup(requestCtx(false), await body<SetupRequest>(req), { fetch: deps.fetch, exclusive }), false),
     "POST /setup/apply": async (req) => setupResult(await runSetup(requestCtx(true), await body<SetupRequest>(req), { fetch: deps.fetch, exclusive }), true),
@@ -193,16 +247,6 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       const { job } = queue.restart();
       return ok("serve restart", "queued", job, { apply: true });
     },
-    "GET /update": async () => {
-      const cmd = await (deps.loadUpdate ?? defaultLoadUpdate)();
-      if (!cmd) throw new DockError("not_implemented", "update is not available in this build");
-      return cmd(requestCtx(false), NO_ARGS("update"));
-    },
-    "POST /update/apply": async () => {
-      const cmd = await (deps.loadUpdate ?? defaultLoadUpdate)();
-      if (!cmd) throw new DockError("not_implemented", "update is not available in this build");
-      return cmd(requestCtx(true), NO_ARGS("update", { apply: true }));
-    },
     "GET /logs": async (_req, url) => {
       const lineCount = Math.min(Math.max(Number(url.searchParams.get("tail") ?? 200) || 200, 1), 5000);
       const which = url.searchParams.get("file") ?? "server";
@@ -234,6 +278,10 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       if (!folder) throw new DockError("bad_request", "path is not a registered docs folder");
       (deps.openFolder ?? openFolderInExplorer)(folder);
       return ok("docs", "applied", { opened: folder }, { apply: true });
+    },
+    "POST /summarize/retry-failed": async () => {
+      const { run } = needMaintenance().retrySummaryFailures();
+      return ok("summarize", "started", run, { apply: true, next: "gbrain-dock maintenance  (progress)" });
     },
     "POST /summarize": async () => {
       const { run } = needMaintenance().start({ trigger: "manual", steps: ["summarize"] });
@@ -274,7 +322,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       return ok("ollama", "applied", await needOllama().status(), { apply: true });
     },
     "POST /ollama/stop": async () => {
-      await needOllama().stop();
+      await needOllama().stop({ byUser: true });
       return ok("ollama", "applied", await needOllama().status(), { apply: true });
     },
     "GET /gbrain/update": async () => ok("gbrain-update", "status", needGbrainUpdate().status()),
@@ -303,12 +351,28 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     if (!isTokenMatch(req.headers.get(ENGINE_TOKEN_HEADER), deps.token)) {
       return json(fail("api", new DockError("unauthorized", `missing or wrong ${ENGINE_TOKEN_HEADER} header`)), 401);
     }
+    const stream = streams[route];
+    if (stream) {
+      try {
+        return await stream(req, url);
+      } catch (e) {
+        // The failure goes to the caller as an error result; the stack is kept in the log.
+        deps.log?.error("api", `${route} -> ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+        return json(fail(route, e));
+      }
+    }
     const handler = routes[route];
     if (!handler) return json(fail("api", new DockError("not_found", `no route ${route}`)), 404);
     try {
-      return json(await handler(req, url));
+      const answer = await handler(req, url);
+      if (!answer.ok) deps.log?.warn("api", `${route} -> ${answer.code}: ${answer.error?.message ?? ""}`);
+      return json(answer);
     } catch (e) {
-      return json(fail(route, e));
+      // A coded DockError is an answer the caller can act on (warn); anything else is a bug worth a stack (error).
+      const failed = fail(route, e);
+      if (failed.code === "internal_error") deps.log?.error("api", `${route} -> internal_error: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+      else deps.log?.warn("api", `${route} -> ${failed.code}: ${failed.error?.message ?? ""}`);
+      return json(failed);
     }
   };
   const ui = deps.ui ? deps.ui(engine) : null;

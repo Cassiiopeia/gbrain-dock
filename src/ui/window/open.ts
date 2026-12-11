@@ -2,6 +2,10 @@
 //   1. the WebView2 window (`gbrain-dock ui-window`, a separate process so it outlives the launcher),
 //   2. an Edge app window (msedge --app=<url>: no tabs or address bar),
 //   3. the default browser.
+// The first start after install may be slow (cold WebView2 runtime, virus scan): it waits longer, and a WebView2 attempt
+// that timed out or ended for an unclear reason is retried once. A missing runtime (registry) skips the attempt.
+// When the UI is shown by 2 or 3, why is kept in run/ui-window-fallback.json (shown by the dashboard, status and
+// doctor); a later WebView2 window removes it.
 // Each attempt and its result go to logs/ui-window.log. Every process is started detached: bun ends the
 // non-detached children of a process when that process exits, which is what kept the browser from opening when
 // the launcher (gbrain-dock.exe double-clicked) handed the URL to rundll32 and exited right away.
@@ -14,7 +18,8 @@ import { appendFileSync, existsSync } from "node:fs";
 import { basename, win32 } from "node:path";
 import type { Ctx } from "../../core/context.ts";
 import { isHeadless } from "../../core/headless.ts";
-import { logWindow, readWindowRecord, type WindowMode } from "./state.ts";
+import { webviewRuntime, type WebviewRuntime } from "./runtime.ts";
+import { clearWindowFallback, logWindow, readWindowFailure, readWindowFallback, readWindowRecord, writeWindowFallback, type WindowMode } from "./state.ts";
 
 export interface OpenResult {
   /** "logged": GBRAIN_DOCK_OPEN_URL_LOG; "none": not on Windows, or GBRAIN_DOCK_HEADLESS=1. */
@@ -45,8 +50,16 @@ export interface OpenDeps {
   allowForeground?: () => void | Promise<void>;
   /** How long the WebView2 window may take to appear. */
   windowWaitMs?: number;
+  /** The same on the first start, when no window was ever recorded (cold runtime, virus scan). */
+  firstWindowWaitMs?: number;
+  /** Pause before the one retry of the WebView2 attempt. */
+  retryDelayMs?: number;
   pollMs?: number;
-  /** Extra log line sink (gbrain-dock serve also writes to its own log). */
+  /** The WebView2 Runtime check (default: the registry). */
+  runtime?: () => Promise<WebviewRuntime>;
+  /** Try the WebView2 window only and open nothing else when it fails (the dashboard's "Open in app window" button). */
+  webviewOnly?: boolean;
+  /** Extra log line sink (serve also writes to its own log). */
   log?: (message: string) => void;
 }
 
@@ -103,8 +116,22 @@ const EXIT_REASON: Record<number, string> = {
   4: "the WebView2 runtime is missing or broken",
   5: "another management window is still starting",
 };
+/** Exit codes that cannot change on a second try. */
+const FINAL_EXIT = new Set([3, 4]);
+const WINDOW_WAIT_MS = 20_000;
+const FIRST_WINDOW_WAIT_MS = 45_000;
+const RETRY_DELAY_MS = 1500;
 
-async function tryWebview(ctx: Ctx, url: string, deps: OpenDeps, start: (cmd: string[]) => StartedChild): Promise<{ result?: OpenResult; reason?: string }> {
+interface WebviewAttempt {
+  result?: OpenResult;
+  reason?: string;
+  /** A second try may work (timeout, another window starting, an unclear exit); false for a missing runtime or library. */
+  retry?: boolean;
+  /** `gbrain-dock ui-window` ended with the runtime-missing code. */
+  runtimeBroken?: boolean;
+}
+
+async function tryWebview(ctx: Ctx, url: string, deps: OpenDeps, start: (cmd: string[]) => StartedChild, waitMs: number): Promise<WebviewAttempt> {
   try {
     await (deps.allowForeground ?? defaultAllowForeground)();
   } catch {
@@ -114,22 +141,44 @@ async function tryWebview(ctx: Ctx, url: string, deps: OpenDeps, start: (cmd: st
   if (!(await child.started)) return { reason: "gbrain-dock ui-window could not be started" };
   let exitCode: number | null = null;
   void child.exited.then((code) => (exitCode = code));
-  const deadline = Date.now() + (deps.windowWaitMs ?? 20_000);
+  const deadline = Date.now() + waitMs;
   while (Date.now() < deadline) {
     const record = readWindowRecord(ctx);
     if (record && record.pid === child.pid && !record.closedAt) return { result: { mode: "webview2", pid: child.pid, fallbacks: [] } };
     if (exitCode === 0) return { result: { mode: "webview2", focused: true, pid: readWindowRecord(ctx)?.pid ?? null, fallbacks: [] } };
-    if (exitCode !== null) return { reason: EXIT_REASON[exitCode] ?? `gbrain-dock ui-window exited with code ${exitCode}` };
+    if (exitCode !== null) {
+      // gbrain-dock ui-window logs what failed before it exits (its output is not captured).
+      const detail = readWindowFailure(ctx, child.pid);
+      const reason = EXIT_REASON[exitCode] ?? `gbrain-dock ui-window exited with code ${exitCode}`;
+      return { reason: detail ? `${reason}: ${detail}` : reason, retry: !FINAL_EXIT.has(exitCode), runtimeBroken: exitCode === 4 };
+    }
     await Bun.sleep(deps.pollMs ?? 100);
   }
   child.kill();
-  return { reason: `the WebView2 window did not appear within ${Math.round((deps.windowWaitMs ?? 20_000) / 1000)}s` };
+  return { reason: `the WebView2 window did not appear within ${Math.round(waitMs / 1000)}s`, retry: true };
 }
 
 /** Loaded lazily: the FFI module is Windows-only. */
 async function defaultAllowForeground(): Promise<void> {
   if (process.platform !== "win32") return;
   (await import("./native.ts")).allowForegroundForChildren();
+}
+
+/** Remembers why the UI is not in the WebView2 window; a write failure only loses the dashboard hint. */
+function rememberFallback(ctx: Ctx, mode: "edge-app" | "browser", reason: string, runtimeMissing: boolean): void {
+  try {
+    writeWindowFallback(ctx, { mode, reason, runtimeMissing, at: ctx.now().toISOString() });
+  } catch {
+    // The log line already says why; only the dashboard notice is lost.
+  }
+}
+
+function forgetFallback(ctx: Ctx): void {
+  try {
+    clearWindowFallback(ctx);
+  } catch {
+    // A file that cannot be removed leaves a stale notice; the next successful open tries again.
+  }
 }
 
 /** Shows the management UI by the first path that works and says which one it was. */
@@ -158,17 +207,42 @@ export async function openUiWindow(ctx: Ctx, url: string, deps: OpenDeps = {}): 
   };
   const fallbacks: string[] = [];
   const first = ctx.env.GBRAIN_DOCK_UI_WINDOW;
-  const skipWebview = first === "edge-app" || first === "browser";
+  const skipWebview = !deps.webviewOnly && (first === "edge-app" || first === "browser");
   if (skipWebview) fallbacks.push(`WebView2 window skipped (GBRAIN_DOCK_UI_WINDOW=${first})`);
+  let webviewReason: string | null = null;
+  let isRuntimeMissing = false;
 
   if (!skipWebview) {
-    const attempt = await tryWebview(ctx, url, deps, start);
+    const runtime = await (deps.runtime ?? (() => webviewRuntime()))();
+    let attempt: WebviewAttempt;
+    if (runtime.state === "missing") {
+      // Not worth the wait: the window cannot open without the runtime.
+      attempt = { reason: "the Microsoft Edge WebView2 Runtime is not installed (no EdgeUpdate client entry in the registry)", runtimeBroken: true };
+    } else {
+      const isFirstStart = readWindowRecord(ctx) === null;
+      const wait = deps.windowWaitMs ?? WINDOW_WAIT_MS;
+      attempt = await tryWebview(ctx, url, deps, start, isFirstStart ? deps.firstWindowWaitMs ?? deps.windowWaitMs ?? FIRST_WINDOW_WAIT_MS : wait);
+      if (!attempt.result && attempt.retry) {
+        write(`WebView2 window not available: ${attempt.reason}; trying it once more`);
+        await Bun.sleep(deps.retryDelayMs ?? RETRY_DELAY_MS);
+        attempt = await tryWebview(ctx, url, deps, start, wait);
+      }
+    }
     if (attempt.result) {
+      forgetFallback(ctx);
       write(attempt.result.focused ? "opened by: WebView2 window (already open, brought to the front)" : `opened by: WebView2 window (pid ${attempt.result.pid})`);
       return attempt.result;
     }
-    fallbacks.push(`WebView2 window: ${attempt.reason}`);
-    write(`WebView2 window not available: ${attempt.reason}; trying the Edge app window`);
+    webviewReason = attempt.reason ?? "unknown";
+    isRuntimeMissing = runtime.state === "missing" || (!!attempt.runtimeBroken && runtime.state !== "present");
+    fallbacks.push(`WebView2 window: ${webviewReason}`);
+    if (deps.webviewOnly) {
+      // Keeps the mode the UI is already shown in; only the reason and time change.
+      write(`WebView2 window not available: ${webviewReason}`);
+      rememberFallback(ctx, readWindowFallback(ctx)?.mode ?? "browser", fallbacks.join("; "), isRuntimeMissing);
+      return { mode: "none", fallbacks };
+    }
+    write(`WebView2 window not available: ${webviewReason}; trying the Edge app window`);
   }
 
   if (first !== "browser") {
@@ -177,6 +251,7 @@ export async function openUiWindow(ctx: Ctx, url: string, deps: OpenDeps = {}): 
       const child = start([edge, `--app=${url}`, "--window-size=1180,820"]);
       if (await child.started) {
         write(`opened by: Edge app window (${edge})`);
+        if (webviewReason) rememberFallback(ctx, "edge-app", fallbacks.join("; "), isRuntimeMissing);
         return { mode: "edge-app", pid: child.pid, fallbacks };
       }
       fallbacks.push(`Edge app window: ${edge} could not be started`);
@@ -187,5 +262,7 @@ export async function openUiWindow(ctx: Ctx, url: string, deps: OpenDeps = {}): 
   const child = start(["rundll32.exe", "url.dll,FileProtocolHandler", url]);
   const isStarted = await child.started;
   write(isStarted ? "opened by: default browser (rundll32 url.dll)" : "default browser could not be started (rundll32)");
-  return { mode: "browser", pid: child.pid, fallbacks: isStarted ? fallbacks : [...fallbacks, "default browser: rundll32 could not be started"] };
+  if (!isStarted) fallbacks.push("default browser: rundll32 could not be started");
+  if (webviewReason) rememberFallback(ctx, "browser", fallbacks.join("; "), isRuntimeMissing);
+  return { mode: "browser", pid: child.pid, fallbacks };
 }

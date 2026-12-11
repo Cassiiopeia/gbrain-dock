@@ -2,7 +2,6 @@
 // PGLite lets only one process open the brain, so this class never runs two servers and never
 // touches a server it did not start: orphan cleanup only kills the pid recorded in our own pid file
 // when its command line is still a gbrain HTTP server on our port.
-
 import { mkdirSync } from "node:fs";
 import type { EngineStatus, PortConflict } from "../core/contract.ts";
 import { gbrainEnv, type Ctx } from "../core/context.ts";
@@ -14,14 +13,13 @@ import { findFreePort, isPortInUse, type PortInUse } from "./ports.ts";
 import { probeHealth, type HealthProbe } from "./probes.ts";
 import { isGbrainHttpServer, realProcessOps, type ProcessOps } from "./proc.ts";
 import { clearServerPid, readServerPid, RedactedLog, serverLogPath, writeServerPid } from "./runtime.ts";
+import { ServerActivity } from "./server-activity.ts";
 import { realSpawn, withBunOnPath, type ChildHandle, type SpawnFn } from "./spawn.ts";
 import { errorMessage } from "../core/errors.ts";
 import { DEFAULT_TIMING, portConflictMessage, readAdminToken, type ServerDeps, type ServerTiming } from "./server-options.ts";
 
 export { realSpawn, type ChildHandle, type SpawnFn } from "./spawn.ts";
-
 export type ServerState = EngineStatus["server"]["state"];
-
 export type { PortConflict };
 export type ServerSnapshot = EngineStatus["server"];
 
@@ -34,7 +32,6 @@ export class GbrainServer {
   lastError: string | null = null;
   startedAt: Date | null = null;
   conflict: PortConflict | null = null;
-
   port: number;
   readonly log: RedactedLog;
   private readonly timing: ServerTiming;
@@ -48,13 +45,13 @@ export class GbrainServer {
   private readonly relocate: (conflict: PortConflict) => Promise<number | null>;
   /** True once this instance has spawned a server (a busy port may then be our own one still closing). */
   private hasLaunched = false;
-  /** The last gbrain child this instance spawned. */
+  private readonly activity = new ServerActivity();
+  // The last gbrain child this instance spawned.
   private lastChild: { pid: number; port: number } | null = null;
-
   /** True while the server should be running (start called, stop/maintenance not). */
   private desired = false;
   private child: ChildHandle | null = null;
-  /** Bumped on every launch/stop so callbacks of an old child are ignored. */
+  // Bumped on every launch/stop so callbacks of an old child are ignored.
   private generation = 0;
   private failures = 0;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
@@ -89,6 +86,15 @@ export class GbrainServer {
         return moved?.change.to ?? null;
       });
     this.log = deps.log ?? new RedactedLog(serverLogPath(ctx));
+  }
+
+  private onOutput(source: string, text: string): void {
+    this.activity.noteOutput(text, this.ctx.now().getTime());
+    this.log.write(source, text);
+  }
+
+  lastActivityAt(): number | null {
+    return this.activity.lastActivityAt(this.startedAt?.getTime() ?? null);
   }
 
   private serial<T>(fn: () => Promise<T>): Promise<T> {
@@ -188,6 +194,7 @@ export class GbrainServer {
       this.stopHealthLoop();
       await this.killChild();
       this.state = opts.maintenance ? "maintenance" : "stopped";
+      this.activity.setNotice(opts.maintenance === true, this.ctx.config.bind, this.port);
       this.conflict = null;
       this.version = null;
       this.startedAt = null;
@@ -213,6 +220,7 @@ export class GbrainServer {
 
   private async launch(): Promise<void> {
     if (this.child && this.proc.isAlive(this.child.pid)) return;
+    this.activity.setNotice(false, this.ctx.config.bind, this.port);
     const launchGeneration = ++this.generation;
     this.state = "starting";
     this.version = null;
@@ -266,7 +274,7 @@ export class GbrainServer {
     let child: ChildHandle;
     try {
       mkdirSync(this.ctx.gbrainHome, { recursive: true });
-      child = this.spawnFn(cmd, { env, cwd: this.ctx.gbrainHome, onOutput: (source, text) => this.log.write(source, text) });
+      child = this.spawnFn(cmd, { env, cwd: this.ctx.gbrainHome, onOutput: (source, text) => this.onOutput(source, text) });
     } catch (e) {
       // fail() records the reason and schedules the retry like any other crash.
       this.fail(launchGeneration, `spawn failed: ${errorMessage(e)}`);

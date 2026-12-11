@@ -200,6 +200,6 @@ Windows: **Settings → Apps → Installed apps → GBrain-Dock → Uninstall**,
 ---
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v0.2.0 (2026-12-08)
+## Latest version : v0.2.0 (2026-12-11)
 
 [View the full version history](CHANGELOG.md)

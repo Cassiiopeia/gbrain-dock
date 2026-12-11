@@ -4,9 +4,12 @@
 
 [English](README.md) | 한국어 | [简体中文](README.zh-CN.md)
 
+**웹사이트와 문서: https://cassiiopeia.github.io/gbrain-dock/**
+
 [![CI](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml/badge.svg)](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Cassiiopeia/gbrain-dock?sort=semver)](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platforms](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20arm64%20%7C%20macOS%20x64-lightgrey)
 
 - **컴퓨터 한 대에 brain 하나.** 노트와 대화 기록은 내 컴퓨터에만 있고, gbrain 서버는 `127.0.0.1`에서만 열립니다.
 - **어떤 LLM이든.** OpenAI가 기본: 키를 붙여 넣고 목록에서 모델을 고른 뒤 연결을 테스트합니다. Anthropic, Google Gemini, `claude` CLI(`claude -p`), 로컬·원격 Ollama, 직접 운영하는 OpenAI·Gemini 호환 게이트웨이도 됩니다.
@@ -47,6 +50,25 @@
 | 자동 시작 | 로그인 때 시작(Windows Run 키, macOS LaunchAgent) |
 
 이후 5분마다 점검하고 멈춘 것을 복구합니다. 처음 설정 후 AI 도구를 한 번 다시 시작하세요.
+
+## 직접 설치하면 안 되나요?
+
+됩니다. gbrain은 일반 npm 패키지입니다. GBrain-Dock은 그중 틀리기 쉽고 계속 맞춰 두기 번거로운 부분을 대신합니다.
+
+| 직접 하면 | GBrain-Dock |
+|---|---|
+| 런타임과 gbrain 설치, brain 생성, 서버 시작, 재부팅·비정상 종료 뒤에도 계속 실행 | 파일 하나 내려받기. 위 단계를 진행하고 5분마다 점검해 멈춘 것을 복구 |
+| Ollama 설치, 임베딩 모델 받기, gbrain 연결 | 설정 과정에 포함. 사내망용 프록시·CA·다운로드 미러 설정 제공 |
+| AI 도구마다 MCP 설정을 편집하고 무엇을 바꿨는지 기억 | 먼저 미리보기, 표시된 블록 안에서만 편집, 백업과 수령 기록, 스위치로 다시 해제 |
+| API 키를 평문 설정 파일이나 셸 프로필에 보관 | Windows DPAPI 또는 macOS 키체인에 저장, 화면에서는 마스킹, 로그에는 남기지 않음 |
+
+## 나에게 맞을까요?
+
+컴퓨터 한 대에서 쓰는 AI 도구들이 로컬 기억을 함께 쓰게 하려는 한 사람을 위해 만들었습니다. 아래에 해당하면 맞지 않을 수 있습니다.
+
+- 팀이 brain 하나를 공유해야 한다: 서버는 `127.0.0.1`에서만 열립니다.
+- Linux를 쓴다: 아직 Linux 빌드가 없습니다([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)).
+- 지금 당장 서명된 바이너리가 필요하다: exe는 코드 서명이 없고 앱은 공증되지 않았습니다([#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)).
 
 ## 기능
 
@@ -185,11 +207,14 @@ Windows: **설정 → 앱 → 설치된 앱 → GBrain-Dock → 제거**, 또는
 
 ## 문서
 
+전체 사이트: **https://cassiiopeia.github.io/gbrain-dock/**
+
 - [LLM 제공자](docs/providers.md)
 - [폐쇄망·사내망](docs/closed-networks.md)
 - [릴리스와 업데이트 피드](docs/release.md)
 - [claude CLI 사용](docs/claude-cli.md)
 - [구조](docs/architecture.md)
+- [서드파티 고지(영어)](docs/third-party-notices.md)
 - [기여 안내](CONTRIBUTING.md)(언어 추가 방법 포함)
 
 ## 라이선스

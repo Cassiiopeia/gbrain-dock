@@ -1,0 +1,28 @@
+# Third-party notices
+
+GBrain-Dock itself is [MIT](../LICENSE). Release binaries contain, and the app downloads, the components below. Each keeps its own license.
+
+## Inside the release binaries
+
+| Component | What it is used for | License | Source |
+|---|---|---|---|
+| [Bun](https://bun.sh) runtime | `bun build --compile` embeds it, so the exe and the macOS app run without a separate install | MIT; Bun also bundles components under their own licenses, listed on [Bun's licensing page](https://bun.sh/docs/project/licensing) | https://github.com/oven-sh/bun |
+| [webview-bun](https://github.com/tr1ckydev/webview-bun) with [webview/webview](https://github.com/webview/webview) (`libwebview.dll`) | The native management window on Windows | MIT (Copyright 2017 Serge Zaitsev, 2022 Steffen André Langnes, 2024 Aritra Karak) | https://github.com/tr1ckydev/webview-bun |
+| Microsoft Edge WebView2 loader (inside `libwebview.dll`) | Finds the WebView2 runtime that Windows provides | Microsoft's own license, shipped with the WebView2 SDK | https://developer.microsoft.com/microsoft-edge/webview2/ |
+
+`webview-bun` is a development dependency, but its prebuilt `libwebview.dll` is embedded into the Windows exe at build time. `@types/bun` and `typescript` are development tools only and are not part of a release.
+
+## Downloaded at run time (not shipped by this project)
+
+GBrain-Dock fetches these from their own publishers when you set up. It does not redistribute them.
+
+| Component | License | Notes |
+|---|---|---|
+| [gbrain](https://github.com/garrytan/gbrain) | its own license, set by that project | GBrain-Dock is unofficial and not affiliated with it |
+| [Ollama](https://ollama.com) | MIT | Installed from the Ollama download (or your configured mirror) |
+| The embedding model you pull through Ollama | the model's own license | Check the model page before commercial use |
+| The LLM you choose (OpenAI, Anthropic, Google, a gateway, ...) | the provider's terms | GBrain-Dock only sends the requests you configure |
+
+## Corrections
+
+If a notice is missing or wrong, open an issue or a pull request that edits this file.

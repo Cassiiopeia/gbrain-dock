@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Cassiiopeia/gbrain-dock/security/advisories/new
+    about: Please do not open a public issue for vulnerabilities. Use private reporting.
+  - name: Documentation
+    url: https://cassiiopeia.github.io/gbrain-dock/
+    about: Install, providers, closed networks, architecture and releases.

@@ -22,11 +22,29 @@ Run the binary against a throwaway home so it never touches your real setup:
 bun src/cli.ts doctor --home ./.tmp/home
 ```
 
+## Where the code lives
+
+[docs/architecture.md](docs/architecture.md) explains the pieces and the principles. The short version:
+
+| To change | Look in |
+|---|---|
+| A command (`doctor`, `config`, `update`, ...) | `src/commands/` |
+| An LLM provider or its model list | `src/core/llm.ts`, `src/core/llm-models.ts` |
+| Network settings (proxy, CA, mirrors) | `src/core/network.ts`, `src/core/tls.ts` |
+| A first-run step | `src/onboarding/` |
+| How an AI tool is connected | `src/harness/` and `templates/` |
+| Documents, sessions, summaries | `src/maintenance/` |
+| The management page | `src/ui/` (server) and `assets/ui/` (HTML, CSS, JS); see `src/ui/README.md` |
+| Build, macOS packaging, release feed | `scripts/`, `.github/workflows/release.yml`, [docs/release.md](docs/release.md) |
+
+Tests are in `test/`, grouped by area (`harness-*.test.ts`, `engine-*.test.ts`, and so on).
+
 ## Branches and pull requests
 
 - Branch from `develop` and open the pull request against `develop`. `main` only receives release pull requests.
 - Keep one topic per pull request. Add or update tests for behaviour you change.
-- CI runs the tests and the type check on Windows, macOS and Linux.
+- Run `bun run typecheck` and the tests for the files you touched before you push; the pull request template has the full checklist.
+- CI runs the tests and the type check on Windows, macOS and Linux. A change that only works on one OS needs a guard and a test for the other.
 
 ## Commit messages
 
@@ -77,8 +95,8 @@ chrome --headless=new --force-prefers-reduced-motion --hide-scrollbars --window-
 
 Any view name works as the hash (`onboarding`, `harnesses`, `folders`, `settings`). Switch the mock to another language in **Settings** first for a localized picture.
 
-## Reporting bugs
+## Reporting bugs and asking questions
 
-Open an issue with the steps, what you expected, what happened, your OS and the GBrain-Dock version (`gbrain-dock version`). Attach the output of `gbrain-dock doctor`; it never contains keys. Report security problems privately as described in [SECURITY.md](SECURITY.md).
+Use the issue forms: **Bug report**, **Feature request** or **Question**. A bug report needs the steps, what you expected, what happened, your OS and the GBrain-Dock version (`gbrain-dock version`). Attach the output of `gbrain-dock doctor`; it never contains keys, but remove company host names and private paths. Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 By contributing you agree that your work is released under the [MIT License](LICENSE).

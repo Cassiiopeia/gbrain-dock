@@ -1,0 +1,15 @@
+name: Question
+description: Ask how something works or how to set it up
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [documentation](https://cassiiopeia.github.io/gbrain-dock/) and the README troubleshooting table first.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you are trying to do and where you got stuck. Include your OS and the output of `gbrain-dock doctor` if it is about setup. Remove API keys and private host names.
+    validations:
+      required: true

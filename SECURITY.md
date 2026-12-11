@@ -11,6 +11,8 @@ Please do not open a public issue. Use GitHub's private reporting instead:
 
 Include what you found, how to reproduce it, and which version and OS you used. You should get an answer within 7 days.
 
+If that page does not open for you, open a public issue that says only "I need a private security contact" and contains no details; a maintainer will arrange a private channel.
+
 ## What GBrain-Dock promises
 
 - The gbrain server, the engine API and the management page listen on `127.0.0.1` only. The page's API needs a per-install token and a loopback `Origin`.

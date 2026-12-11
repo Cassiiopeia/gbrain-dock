@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest an improvement or a new capability
+labels: ["enhancement", "status: todo"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: A concrete idea. If you know of alternatives or workarounds, mention why they are not enough.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Which platform is this for?
+      options:
+        - Windows
+        - macOS
+        - Both
+        - Not platform specific
+    validations:
+      required: false
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to work on this myself.
+          required: false

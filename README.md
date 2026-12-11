@@ -4,6 +4,8 @@
 
 English | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 
+**Website and docs: https://cassiiopeia.github.io/gbrain-dock/**
+
 [![CI](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml/badge.svg)](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Cassiiopeia/gbrain-dock?sort=semver)](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -48,6 +50,25 @@ On first start GBrain-Dock asks which LLM to use, then runs these steps on its o
 | Autostart | Starts GBrain-Dock at sign-in (Windows Run key, macOS LaunchAgent) |
 
 Afterwards it checks everything every 5 minutes and repairs what stopped. Restart your AI tools once after the first setup.
+
+## Why not set it up by hand?
+
+You can: gbrain is a normal npm package. GBrain-Dock does the parts that are easy to get wrong and tedious to keep right.
+
+| By hand | With GBrain-Dock |
+|---|---|
+| Install a runtime and gbrain, create the brain, start the server, keep it running after a reboot or a crash | One download; the steps above, then a check every 5 minutes that repairs what stopped |
+| Install Ollama, pull an embedding model, point gbrain at it | Part of the setup, with proxy, CA and download-mirror settings for company networks |
+| Edit the MCP configuration of each AI tool and remember what you changed | A preview first, edits only inside marked blocks, a backup and a receipt, and a switch that disconnects again |
+| Keep API keys in plain-text config files or shell profiles | Stored with Windows DPAPI or the macOS Keychain, masked in the UI, never logged |
+
+## Is it for you?
+
+It is built for one person on one computer who wants the AI tools on that computer to share a local memory. It is probably not what you want if:
+
+- you need one brain shared by a team: the server listens on `127.0.0.1` only;
+- you run Linux: there is no Linux build yet ([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13));
+- your policy requires signed binaries today: the exe is not code-signed and the app is not notarized ([#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)).
 
 ## Features
 
@@ -186,11 +207,14 @@ Windows: **Settings → Apps → Installed apps → GBrain-Dock → Uninstall**,
 
 ## Documentation
 
+Full site: **https://cassiiopeia.github.io/gbrain-dock/**
+
 - [LLM providers](docs/providers.md)
 - [Closed and internal networks](docs/closed-networks.md)
 - [Releases and the update feed](docs/release.md)
 - [Using the claude CLI](docs/claude-cli.md)
 - [Architecture](docs/architecture.md)
+- [Third-party notices](docs/third-party-notices.md)
 - [Contributing](CONTRIBUTING.md), including how to add a language
 
 ## License

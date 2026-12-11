@@ -4,9 +4,12 @@
 
 [English](README.md) | [한국어](README.ko.md) | 简体中文
 
+**网站与文档：https://cassiiopeia.github.io/gbrain-dock/**
+
 [![CI](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml/badge.svg)](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Cassiiopeia/gbrain-dock?sort=semver)](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platforms](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20arm64%20%7C%20macOS%20x64-lightgrey)
 
 - **一台电脑一个 brain。** 笔记和会话只保存在本机，gbrain 服务只监听 `127.0.0.1`。
 - **任意 LLM。** 以 OpenAI 为首选：粘贴密钥、从列表中选择模型、测试连接。也支持 Anthropic、Google Gemini、`claude` CLI（`claude -p`）、本机或远程 Ollama，以及自建的 OpenAI / Gemini 兼容网关。
@@ -31,7 +34,7 @@
 
 </details>
 
-## 功能
+## 它做什么
 
 首次启动时会询问使用哪个 LLM，然后自动完成以下步骤（5–10 分钟，大部分是下载）。已完成的步骤会跳过。
 
@@ -47,6 +50,25 @@
 | 开机启动 | 登录时启动（Windows Run 键、macOS LaunchAgent） |
 
 之后每 5 分钟检查一次并修复停止的组件。首次设置完成后请重启一次 AI 工具。
+
+## 为什么不手动安装？
+
+可以手动安装：gbrain 是普通的 npm 包。GBrain-Dock 负责其中容易出错、又需要长期维护的部分。
+
+| 手动 | 使用 GBrain-Dock |
+|---|---|
+| 安装运行时和 gbrain、创建 brain、启动服务，并在重启或崩溃后保持运行 | 下载一个文件；执行上述步骤，之后每 5 分钟检查并修复停止的组件 |
+| 安装 Ollama、拉取嵌入模型、让 gbrain 指向它 | 包含在设置流程中，并提供适用于公司网络的代理、CA 和下载镜像设置 |
+| 为每个 AI 工具编辑 MCP 配置，并记住改了什么 | 先预览，只在带标记的块内编辑，有备份和回执，可一键断开 |
+| 把 API 密钥放在明文配置文件或 shell 配置中 | 用 Windows DPAPI 或 macOS 钥匙串保存，界面中遮蔽，从不写入日志 |
+
+## 适合我吗？
+
+它面向在一台电脑上使用多个 AI 工具、希望共享本地记忆的个人。如果符合下列情况，它可能不适合你：
+
+- 需要团队共享一个 brain：服务只监听 `127.0.0.1`；
+- 使用 Linux：目前没有 Linux 构建（[#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)）；
+- 要求现在就使用已签名的二进制：exe 没有代码签名，应用也未经公证（[#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)）。
 
 ## 功能
 
@@ -185,11 +207,14 @@ Windows：**设置 → 应用 → 已安装的应用 → GBrain-Dock → 卸载*
 
 ## 文档
 
+完整站点：**https://cassiiopeia.github.io/gbrain-dock/**
+
 - [LLM 提供方](docs/providers.md)
 - [内网与离线环境](docs/closed-networks.md)
 - [发布与更新源](docs/release.md)
 - [使用 claude CLI](docs/claude-cli.md)
 - [架构](docs/architecture.md)
+- [第三方声明（英文）](docs/third-party-notices.md)
 - [贡献指南](CONTRIBUTING.md)（包括如何添加语言）
 
 ## 许可证

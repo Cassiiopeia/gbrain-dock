@@ -38,6 +38,7 @@ export function mockGbrainUpdateMethods(pushLog: (level: "info" | "warn", source
         state.channel = patch.channel.trim();
         if (state.latest) state.latest.ref = state.channel;
       }
+      if (typeof patch.checkIntervalHours === "number") state.checkIntervalHours = patch.checkIntervalHours;
       pushLog("info", "gbrain-update", `${m("store-gbrain-update.02", { channel: state.channel })}${state.autoUpdate}`);
       return structuredClone(state);
     },

@@ -185,7 +185,7 @@ describe("flow tasks", () => {
 
   test("gbrain-dock's own Ollama being down fails the Ollama check, not the server's; serve starts it again", async () => {
     let state = "stopped";
-    const ollama = { start: async () => void (state = "running"), snapshot: () => ({ state }) };
+    const ollama = { start: async () => void (state = "running"), snapshot: () => ({ state, userStopped: false }) };
     const present = fakeStep("ollama", { installed: true });
     const svc = services({ ollama, steps: { ollama: present }, fetch: async () => Promise.reject(new TypeError("ECONNREFUSED")) });
     svc.ctx.config.ollama.manage = true;
@@ -203,7 +203,7 @@ describe("flow tasks", () => {
   });
 
   test("serve starts the gbrain server even when Ollama cannot start (keyword search only)", async () => {
-    const ollama = { start: async () => Promise.reject(new Error("ollama.exe not found")), snapshot: () => ({ state: "failed" }) };
+    const ollama = { start: async () => Promise.reject(new Error("ollama.exe not found")), snapshot: () => ({ state: "failed", userStopped: false }) };
     const svc = services({ ollama, pollMs: 1, fetch: async () => Promise.reject(new TypeError("ECONNREFUSED")) });
     await Bun.write(`${svc.ctx.stateDir}/config.json`, JSON.stringify({ port: 3291, uiPort: 3292, ollama: { manage: true } }));
     svc.snapshot.state = "stopped";

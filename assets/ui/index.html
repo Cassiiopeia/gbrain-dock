@@ -7,6 +7,7 @@
   <meta name="gbrain-dock-token-header" content="__GBRAIN_DOCK_TOKEN_HEADER__">
   <meta name="gbrain-dock-version" content="__GBRAIN_DOCK_VERSION__">
   <title>{{index.title}}</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <!--__GBRAIN_DOCK_I18N__-->
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -14,7 +15,10 @@
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark" id="brand-dot" aria-hidden="true"></div>
+        <span class="brand-logo">
+          <img src="/logo.svg" width="32" height="32" alt="" class="brand-img">
+          <span class="brand-status" id="brand-dot" aria-hidden="true"></span>
+        </span>
         <div>
           <div class="brand-title">__GBRAIN_DOCK_PRODUCT__</div>
           <div class="brand-sub" id="sidebar-version">v__GBRAIN_DOCK_VERSION__</div>
@@ -22,47 +26,80 @@
       </div>
 
       <nav class="nav" aria-label="{{index.nav}}">
-        <button class="nav-item active" data-view="dashboard">
-          <span class="nav-dot"></span>{{app.01}}
+        <button class="nav-item nav-onboarding hidden" data-view="onboarding" type="button">
+          <span class="nav-dot" aria-hidden="true"></span>
+          <span class="nav-label">{{nav.onboarding}}</span>
+          <span class="nav-badge">{{nav.needed}}</span>
         </button>
-        <button class="nav-item" data-view="onboarding">
-          <span class="nav-dot"></span>{{app.02}}
+        <button class="nav-item active" data-view="dashboard" type="button">
+          <span class="nav-dot" aria-hidden="true"></span>
+          <span class="nav-label">{{nav.dashboard}}</span>
         </button>
-        <button class="nav-item" data-view="harnesses">
-          <span class="nav-dot"></span>{{app.03}}
+        <button class="nav-item" data-view="folders" type="button">
+          <span class="nav-dot" aria-hidden="true"></span>
+          <span class="nav-label">{{nav.folders}}</span>
         </button>
-        <button class="nav-item" data-view="folders">
-          <span class="nav-dot"></span>{{app.04}}
+        <button class="nav-item" data-view="sessions" type="button">
+          <span class="nav-dot" aria-hidden="true"></span>
+          <span class="nav-label">{{nav.sessions}}</span>
         </button>
-        <button class="nav-item" data-view="capture">
-          <span class="nav-dot"></span>{{app.05}}
+        <button class="nav-item" data-view="memory" type="button">
+          <span class="nav-dot" aria-hidden="true"></span>
+          <span class="nav-label">{{nav.memory}}</span>
         </button>
-        <button class="nav-item" data-view="update">
-          <span class="nav-dot"></span>{{app.06}}
+        <div class="nav-divider" aria-hidden="true"></div>
+        <button class="nav-item" data-view="harnesses" type="button">
+          <span class="nav-dot" aria-hidden="true"></span>
+          <span class="nav-label">{{nav.harnesses}}</span>
         </button>
-        <button class="nav-item" data-view="settings">
-          <span class="nav-dot"></span>{{app.07}}
+        <button class="nav-item" data-view="logs" type="button">
+          <span class="nav-dot" aria-hidden="true"></span>
+          <span class="nav-label">{{nav.logs}}</span>
+          <span id="logs-nav-dot" class="err-dot hidden" role="status" aria-label="{{nav.logsDot}}" title="{{nav.logsDot}}"></span>
         </button>
+
+        <div class="nav-bottom">
+          <div class="nav-divider" aria-hidden="true"></div>
+          <button class="nav-item" data-view="update" type="button">
+            <span class="nav-dot" aria-hidden="true"></span>
+            <span class="nav-label">{{nav.update}}</span>
+            <span id="update-nav-dot" class="update-dot hidden" role="status" aria-label="{{nav.updateDot}}" title="{{nav.updateDot}}"></span>
+          </button>
+          <button class="nav-item" data-view="settings" type="button">
+            <span class="nav-dot" aria-hidden="true"></span>
+            <span class="nav-label">{{nav.settings}}</span>
+          </button>
+          <button class="nav-item" data-view="feedback" type="button">
+            <span class="nav-dot" aria-hidden="true"></span>
+            <span class="nav-label">{{nav.feedback}}</span>
+          </button>
+        </div>
       </nav>
 
       <div class="sidebar-footer">
-        <div class="loopback-badge">{{index.loopback}}</div>
-        <button id="theme-toggle" class="btn btn-ghost btn-sm" type="button">{{core.15}}</button>
+        <span class="loopback-badge" title="{{nav.localOnlyTip}}">
+          <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+          <span>{{nav.localOnly}}</span>
+        </span>
+        <button id="theme-toggle" class="icon-btn" type="button"></button>
       </div>
     </aside>
 
     <div class="main-wrap">
       <header class="topbar">
         <div class="topbar-left">
-          <h1 id="page-title" class="page-title">{{app.01}}</h1>
+          <h1 id="page-title" class="page-title">{{nav.dashboard}}</h1>
           <span id="server-pill" class="pill pill-muted">{{index.checking}}</span>
         </div>
         <div class="topbar-actions">
+          <span id="view-actions" class="view-actions"></span>
           <button id="quick-refresh" class="btn btn-ghost btn-sm" type="button">{{index.refresh}}</button>
         </div>
       </header>
 
-      <main id="content" class="content" aria-live="polite"></main>
+      <main id="content" class="content" aria-live="polite">
+        <div class="card" aria-busy="true"><span class="sr-only">{{common.loading}}</span><span class="skel skel-title"></span><span class="skel skel-line" style="width:92%"></span><span class="skel skel-line" style="width:78%"></span><span class="skel skel-line" style="width:60%"></span></div>
+      </main>
     </div>
   </div>
 

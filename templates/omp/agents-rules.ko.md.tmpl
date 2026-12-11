@@ -1,9 +1,10 @@
 ## GBrain ({{TOOLS}} 공용 지식창고)
 [omp]- MCP 서버 `gbrain`({{MCP_URL}}). {{SERVER}}가 상시 띄운다. 관리 화면: {{UI_URL}}
-[pi]- gbrain 서버({{MCP_URL}})는 {{SERVER}}가 상시 띄운다. 관리 화면: {{UI_URL}}. pi 에는 MCP 가 없어 확장(gbrain-memory)이 `gbrain_query`·`gbrain_get_page`·`gbrain_remember`·`gbrain_capture` 도구를 제공한다.
+[pi]- gbrain 서버({{MCP_URL}})는 {{SERVER}}가 상시 띄운다. 관리 화면: {{UI_URL}}. pi 는 내장 MCP 클라이언트로 gbrain 도구(`mcp__gbrain__*`)를 쓴다: 자주 쓰는 도구는 바로 보이고 나머지는 tool_search 로 찾아 쓴다. 도구가 보이지 않으면 `pi mcp list` 로 연결 상태를 확인하고(인증 실패 = {{SERVER}} 토큰이 바뀜) 사용자에게 `{{CLI}} harness apply --apply` 를 안내한다. 확장(gbrain-memory)은 자동 검색과 대화 저장만 맡는다.
 [recall]- **먼저 찾기**: 장애·트러블슈팅·이전 작업·일감 번호(#123456)·"전에 했던" 류 요청은 작업 전에 gbrain {{QUERY}} 로 찾는다. 확장(gbrain-memory)이 메시지마다 상위 결과를 자동으로 붙이지만, 부족하면 직접 {{QUERY}}/{{GET_PAGE}} 한다.
 [norecall]- **먼저 찾기**: 장애·트러블슈팅·이전 작업·일감 번호(#123456)·"전에 했던" 류 요청은 작업 전에 gbrain {{QUERY}} 로 찾고, 필요하면 {{GET_PAGE}} 로 원문을 읽는다.
   - source: `common` = 트러블슈팅·업무 문서{{DOCS}}, `default` = 기억(facts)과 지난 {{SESSION_TOOLS}} 대화 기록(slug `sessions/<도구>/<날짜>/...`).
+- **복잡한 질문은 {{THINK}}**: 여러 문서·기억을 가로지르는 질문(원인 추적, 결정 이력 종합, 문서 간 충돌·빈틈 확인)은 {{THINK}} 로 근거 인용이 달린 답을 받는다(채팅 모델을 호출해 30~120초 걸린다). 단순한 사실·문서 찾기는 {{QUERY}}, 특정 대상의 카드·이력·충돌은 {{ENTITY_TOOLS}} 를 쓴다.
 - **기억하기**: 아래는 사용자가 시키지 않아도 {{REMEMBER}} 로 남긴다. 한 호출에 사실 하나, `entity` 는 레포·일감 slug(예: `<레포 이름>`, `issue-<일감 번호>`).
   - 원인이 확정된 장애 원인과 해결 방법
   - 사용자의 결정·선호·정정 ("앞으로 ~ 하지 마", "~ 방식으로 간다")

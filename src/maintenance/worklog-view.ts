@@ -1,6 +1,6 @@
 // The read-only worklog view the web UI shows: list the worklog pages on disk and read one page's body.
 
-import { readdirSync, statSync } from "node:fs";
+import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import type { WorklogEntry } from "../core/contract.ts";
@@ -38,39 +38,61 @@ function viewBody(text: string): string {
   return next < 0 ? "" : text.slice(next + 1).replace(new RegExp(`^${JAVA_WS}+`), "");
 }
 
-function mtimeMillis(path: string): number {
+/** The list only needs the front matter: read this much of a page, and the whole page only when the header is longer. */
+const HEADER_BYTES = 4096;
+
+/** Entries by file; a page that has the same modification time and size is not read again. */
+const entryCache = new Map<string, { signature: string; entry: WorklogEntry }>();
+
+function readHeader(path: string, size: number): string {
+  if (size <= HEADER_BYTES) return readUtf8(path);
+  const fd = openSync(path, "r");
   try {
-    return Math.floor(statSync(path).mtimeMs);
-  } catch {
-    // Vanished between listing and sorting: sort it last within its date.
-    return 0;
+    const buffer = Buffer.alloc(HEADER_BYTES);
+    const read = readSync(fd, buffer, 0, HEADER_BYTES, 0);
+    const head = buffer.toString("utf8", 0, read);
+    return head.startsWith("---") && head.indexOf("\n---", 3) < 0 ? readUtf8(path) : head;
+  } finally {
+    closeSync(fd);
   }
+}
+
+function entryOf(date: string, id: string, path: string, size: number, signature: string): WorklogEntry {
+  const cached = entryCache.get(path);
+  if (cached?.signature === signature) return cached.entry;
+  const front = viewFrontmatter(readHeader(path, size));
+  const entry: WorklogEntry = {
+    date,
+    id,
+    title: (front.get("title") ?? id).replace(WORKLOG_PREFIX, ""),
+    cwd: front.get("cwd") ?? null,
+    model: front.get("summarized_by") ?? null,
+  };
+  entryCache.set(path, { signature, entry });
+  return entry;
 }
 
 /** Worklog pages on disk: newest date first, and within a date the most recently written first. */
 export function listWorklogsIn(worklogDir: string): WorklogEntry[] {
   if (!isDirectory(worklogDir)) return [];
-  const files: { date: string; id: string; path: string; mtime: number }[] = [];
+  const files: { date: string; id: string; path: string; mtime: number; size: number }[] = [];
   for (const date of readdirSync(worklogDir)) {
     const dateDir = join(worklogDir, date);
     if (!DATE.test(date) || !isDirectory(dateDir)) continue;
     for (const name of readdirSync(dateDir)) {
-      const path = join(dateDir, name);
       const id = name.slice(0, -".md".length);
-      if (name.endsWith(".md") && VIEW_ID.test(id) && isFile(path)) files.push({ date, id, path, mtime: mtimeMillis(path) });
+      if (!name.endsWith(".md") || !VIEW_ID.test(id)) continue;
+      const path = join(dateDir, name);
+      try {
+        const info = statSync(path);
+        if (info.isFile()) files.push({ date, id, path, mtime: Math.floor(info.mtimeMs), size: info.size });
+      } catch {
+        // Vanished between listing and reading: not listed.
+      }
     }
   }
   files.sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.mtime - a.mtime));
-  return files.map((file) => {
-    const front = viewFrontmatter(readUtf8(file.path));
-    return {
-      date: file.date,
-      id: file.id,
-      title: (front.get("title") ?? file.id).replace(WORKLOG_PREFIX, ""),
-      cwd: front.get("cwd") ?? null,
-      model: front.get("summarized_by") ?? null,
-    };
-  });
+  return files.map((file) => entryOf(file.date, file.id, file.path, file.size, `${file.mtime}:${file.size}`));
 }
 
 /** Markdown body of one worklog page; null for a malformed date/id or a missing page. */

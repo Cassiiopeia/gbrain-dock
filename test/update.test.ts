@@ -178,11 +178,11 @@ describe("gbrain-dock update", () => {
       mkdirSync(join(h, ".gbrain-dock", "run"), { recursive: true });
       writeFileSync(join(h, ".gbrain-dock", "run", "ui-token"), "ui-tok\n");
       const src = publish("0.2.0", "V2");
-      const busy = await run(h, true, { source: src }, "0.1.0");
+      const busy = await run(h, true, { source: src, local: true }, "0.1.0");
       expect(busy.code).toBe("queue_busy");
       expect(readFileSync(join(installDir, "gbrain-dock.exe"), "utf8")).toBe("V1");
       snapshot = { running: null, queued: [], recent: [] };
-      const idle = await run(h, true, { source: src }, "0.1.0");
+      const idle = await run(h, true, { source: src, local: true }, "0.1.0");
       expect(idle.code).toBe("applied");
       expect(idle.next).toContain("restart");
     } finally {

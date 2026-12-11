@@ -1,8 +1,18 @@
 // Mock harness plans: the same step shapes the real modules return, built from the mock findings.
 
 import type { Plan, Step } from "../../harness/types.ts";
-import type { HarnessItem, HarnessPlanRequest } from "../types.ts";
 import { m } from "../../core/i18n.ts";
+import type { HarnessApplyRequest, HarnessItem, HarnessPlanRequest } from "../types.ts";
+
+/** Findings after a mock apply: none after remove, app-managed entries after install. */
+export function appliedFindings(harnessItem: HarnessItem, operation: HarnessApplyRequest["operation"]): HarnessItem["findings"] {
+  const root = harnessItem.target.root;
+  if (operation === "remove") return [{ item: "mcp_entry", path: `${root}/mcp.json`, owner: "unknown", state: "absent" }];
+  return [
+    { item: "mcp_entry", path: `${root}/mcp.json`, owner: "gbrain-dock", state: "managed" },
+    ...(harnessItem.verification === "mcp_only" ? [] : [{ item: "recall_extension", path: `${root}/extensions/gbrain-memory.ts`, owner: "gbrain-dock" as const, state: "managed" as const }]),
+  ];
+}
 
 function mcpStep(root: string, port: number): Step {
   return {

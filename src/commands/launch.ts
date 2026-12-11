@@ -6,9 +6,9 @@
 // Each start also applies the sign-in default (on) once, unless a choice is already recorded (see core/autostart.ts).
 // GBRAIN_DOCK_OPEN_URL_LOG=<file> appends the URL to that file instead of opening a window (for test runs).
 
-import { spawn } from "node:child_process";
-import { win32 } from "node:path";
-import { selfInstall } from "../core/self-install.ts";
+import { headlessCommand } from "../core/headless.ts";
+import { offerLatestOnLaunch, type LaunchUpdateOutcome } from "../core/launch-update.ts";
+import { ensureInstalled, type SelfInstallResult } from "../core/self-install.ts";
 import { ensureDefaultAutostart, type DefaultAutostartResult, type RegRunner } from "../core/autostart.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
@@ -19,17 +19,14 @@ import type { ParsedArgs } from "../cli.ts";
 import { connectEngine, type EngineClient } from "../serve/client.ts";
 import { movePort, ownPorts, type PortAssignDeps } from "../serve/port-assign.ts";
 import { findFreePort, isPortInUse } from "../serve/ports.ts";
+import { spawnDetached as realSpawnDetached, type DetachedChild } from "../serve/detached.ts";
 import { readSupervisor, serverLogPath } from "../serve/runtime.ts";
 import { openUiWindow, selfCommand, type OpenResult } from "../ui/window/open.ts";
 import { m } from "../core/i18n.ts";
 
 export { selfCommand };
 
-export interface DetachedChild {
-  pid: number;
-  /** Settles when the started process exits (it normally outlives the launcher). */
-  exited: Promise<number>;
-}
+export type { DetachedChild };
 
 export interface LaunchDeps {
   connect?: (ctx: Ctx) => Promise<EngineClient | null>;
@@ -40,6 +37,10 @@ export interface LaunchDeps {
   openUrl?: (url: string) => unknown;
   /** Command that runs this gbrain-dock (gbrain-dock.exe, or bun + cli.ts from a checkout). */
   self?: string[];
+  /** Puts a downloaded exe into the install folder (default: ensureInstalled; tests pass a stub). */
+  install?: (ctx: Ctx) => SelfInstallResult;
+  /** Asks to install the latest release before the launch (default: offerLatestOnLaunch; tests pass a stub). */
+  offerUpdate?: (ctx: Ctx) => Promise<LaunchUpdateOutcome>;
   waitTimeoutMs?: number;
   pollMs?: number;
   /** reg.exe runner and installed-exe check for the sign-in default (tests pass stubs). */
@@ -50,12 +51,10 @@ export interface LaunchDeps {
   harnessCtx?: PortAssignDeps["harnessCtx"];
 }
 
-/** The detached supervisor command: `serve --tray` behind `conhost.exe --headless` on Windows, so no window opens. */
-export function supervisorCommand(ctx: Pick<Ctx, "isolated" | "home" | "env">, self: string[], args: ParsedArgs, platform = process.platform): string[] {
-  const serve = [...self, "serve", "--tray", ...(ctx.isolated ? ["--home", ctx.home] : []), ...(typeof args.flags.port === "string" ? ["--port", args.flags.port] : [])];
-  if (platform !== "win32") return serve;
-  const systemRoot = ctx.env.SystemRoot || ctx.env.SYSTEMROOT || "C:\\Windows";
-  return [win32.join(systemRoot, "System32", "conhost.exe"), "--headless", ...serve];
+/** The detached supervisor command: `serve` (with --tray unless told otherwise) behind `conhost.exe --headless` on Windows. */
+export function supervisorCommand(ctx: Pick<Ctx, "isolated" | "home" | "env">, self: string[], args: ParsedArgs, platform = process.platform, tray = true, viaConhost = true): string[] {
+  const serve = [...self, "serve", ...(tray ? ["--tray"] : []), ...(ctx.isolated ? ["--home", ctx.home] : []), ...(typeof args.flags.port === "string" ? ["--port", args.flags.port] : [])];
+  return viaConhost ? headlessCommand(ctx, serve, platform) : serve;
 }
 
 /** First run goes to the onboarding view: no API key stored, or no brain yet. */
@@ -73,16 +72,6 @@ export function autostartSummary(result: DefaultAutostartResult): DefaultAutosta
   return { ...result, message };
 }
 
-const realSpawnDetached = (cmd: string[]): DetachedChild => {
-  const child = spawn(cmd[0], cmd.slice(1), { detached: true, stdio: "ignore", windowsHide: true });
-  const exited = new Promise<number>((resolve) => {
-    child.once("exit", (code) => resolve(code ?? -1));
-    child.once("error", () => resolve(-1));
-  });
-  child.unref();
-  return { pid: child.pid ?? -1, exited };
-};
-
 /** Opens the UI and returns how, for the launch result (null when a test opener does not say). */
 async function showUi(ctx: Ctx, deps: LaunchDeps, url: string): Promise<OpenResult | null> {
   const opened = deps.openUrl ? await deps.openUrl(url) : await openUiWindow(ctx, url, { self: deps.self });
@@ -90,14 +79,13 @@ async function showUi(ctx: Ctx, deps: LaunchDeps, url: string): Promise<OpenResu
 }
 
 export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps = {}): Promise<CommandResult> {
-  // A downloaded exe started from anywhere installs itself first and hands over to the installed copy.
-  if (!deps.self && !deps.connect) {
-    const installed = await selfInstall(ctx);
-    if (installed.outcome !== "skipped" && installed.exe.toLowerCase() !== process.execPath.toLowerCase()) {
-      const child = (deps.spawnDetached ?? realSpawnDetached)([installed.exe, ...process.argv.slice(2)]);
-      return ok("launch", installed.outcome === "installed" ? "installed" : "handed_over", { installedTo: installed.exe, handedOverPid: child.pid }, { apply: true });
-    }
-  }
+  // An exe downloaded from the release page is copied to the install folder first: the automatic update, the sign-in
+  // start entry and the tray all work on that copy, and the supervisor is started from it.
+  // A double-clicked exe that is older than the latest release first offers to install the latest one (once per launch).
+  if (!deps.self && !deps.install) await (deps.offerUpdate ?? ((c: Ctx) => offerLatestOnLaunch(c)))(ctx);
+  const installed = deps.self ? null : (deps.install ?? ensureInstalled)(ctx);
+  if (installed?.exe) deps = { ...deps, self: [installed.exe] };
+  const installNote = installed && installed.action !== "skipped" ? { action: installed.action, note: installed.note } : null;
   const connect = deps.connect ?? ((c: Ctx) => connectEngine(c));
   const onboarding = needsOnboarding(ctx);
   const autostart = await ensureDefaultAutostart(ctx, { reg: deps.reg, exeExists: deps.exeExists });
@@ -107,7 +95,7 @@ export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps
     const record = readSupervisor(ctx);
     const url = uiUrl(record?.uiPort && Number.isInteger(record.uiPort) ? record.uiPort : ctx.config.uiPort, onboarding);
     const window = await showUi(ctx, deps, url);
-    return ok("launch", "opened", { url, window, started: false, supervisorPid: record?.pid ?? null, view: onboarding ? "onboarding" : "dashboard", autostart: autostartSummary(autostart) });
+    return ok("launch", "opened", { url, window, started: false, supervisorPid: record?.pid ?? null, view: onboarding ? "onboarding" : "dashboard", autostart: autostartSummary(autostart), install: installNote });
   }
 
   let uiPort = ctx.config.uiPort;
@@ -133,19 +121,27 @@ export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps
   }
 
   let exitCode: number | null = null;
-  if (!isOwnStarting) {
-    const child = (deps.spawnDetached ?? realSpawnDetached)(supervisorCommand(ctx, deps.self ?? selfCommand(), args));
+  let triedDirect = false;
+  const startSupervisor = (viaConhost: boolean): void => {
+    exitCode = null;
+    const child = (deps.spawnDetached ?? realSpawnDetached)(supervisorCommand(ctx, deps.self ?? selfCommand(), args, process.platform, true, viaConhost));
     void child.exited.then((code) => (exitCode = code));
-  }
+  };
+  if (!isOwnStarting) startSupervisor(true);
   const deadline = Date.now() + (deps.waitTimeoutMs ?? 30_000);
   while (Date.now() < deadline) {
     if (await connect(ctx)) {
       const record = readSupervisor(ctx);
       const url = uiUrl(record?.uiPort && Number.isInteger(record.uiPort) ? record.uiPort : uiPort, onboarding);
       const window = await showUi(ctx, deps, url);
-      return ok("launch", "started", { url, window, started: !isOwnStarting, supervisorPid: record?.pid ?? null, view: onboarding ? "onboarding" : "dashboard", uiPortMoved: portMove, autostart: autostartSummary(autostart) }, { apply: true });
+      return ok("launch", "started", { url, window, started: !isOwnStarting, supervisorPid: record?.pid ?? null, view: onboarding ? "onboarding" : "dashboard", uiPortMoved: portMove, autostart: autostartSummary(autostart), install: installNote }, { apply: true });
     }
-    if (exitCode !== null) break;
+    if (exitCode !== null) {
+      // Some PCs end `conhost.exe --headless` at once (code 0) without starting the app: start it directly, still without a window.
+      if (triedDirect || isOwnStarting || process.platform !== "win32") break;
+      triedDirect = true;
+      startSupervisor(false);
+    }
     await Bun.sleep(deps.pollMs ?? 250);
   }
   const why = exitCode !== null ? `gbrain-dock serve exited with code ${exitCode} before the web UI answered` : `the web UI did not answer on 127.0.0.1:${uiPort} within ${Math.round((deps.waitTimeoutMs ?? 30_000) / 1000)}s`;

@@ -1,0 +1,107 @@
+// Dashboard concept cards: document index, session storage, session summary. Each card shows its own state.
+
+import { explainIssue, isOnlyResumable } from "./run-advice.js";
+import { LOCALE, t } from "../i18n.js";
+import { fmtTime } from "../core.js";
+import { actionButton, componentCardHtml } from "./status-rows.js";
+
+const navButton = (view, label, problem) => actionButton({ iconName: problem ? "wrench" : "arrowRight", ariaLabel: label, cls: problem ? "btn-primary" : "", attrs: `data-nav-view="${view}"` });
+
+function failedRow(id, concept, name, message, view, label) {
+  const row = { id, concept, name, health: "degraded", state: t("dashboardSessionCards.checkFailed"), note: message, fix: null, stop: false };
+  return { row, html: componentCardHtml(row, { extraActions: navButton(view, label, false) }) };
+}
+
+/** Short text for the index part of the last run (import and search preparation). */
+function indexRunText(run) {
+  const parts = [];
+  const imports = run.steps.filter((step) => step.name === "import");
+  if (imports.length) {
+    const done = imports.filter((step) => step.result === "ok" || step.result === "skipped").length;
+    parts.push(done === imports.length ? t("dashboardSessionCards.docsChecked", { count: done }) : t("dashboardSessionCards.docsImported", { done, total: imports.length }));
+  }
+  const embed = run.steps.find((step) => step.name === "embed");
+  if (embed) parts.push(embed.result === "ok" ? t("dashboardSessionCards.searchReady") : embed.result === "timeout" || embed.result.startsWith("exit") ? t("dashboardSessionCards.searchPrepStopped", { detail: embed.detail ? ` (${embed.detail})` : "" }) : t("dashboardSessionCards.searchPrepFailed"));
+  return parts.join(" · ");
+}
+
+/** Document index card: registered folders and the last import and search preparation result. */
+export function indexCard(folders, progress, errorMessage) {
+  if (errorMessage) return failedRow("index", "index", t("dashboardSessionCards.indexName"), errorMessage, "folders", t("dashboardSessionCards.openIndex"));
+  const list = Array.isArray(folders) ? folders : [];
+  const totalDocs = list.reduce((sum, folder) => sum + (folder.docCount ?? 0), 0);
+  const errorCount = list.filter((folder) => folder.status === "error").length;
+  const missingCount = list.filter((folder) => folder.status === "missing").length;
+  const indexingCount = list.filter((folder) => folder.status === "indexing").length;
+  const health = errorCount > 0 ? "error" : list.length === 0 || missingCount > 0 ? "degraded" : "running";
+  const state = errorCount > 0 ? t("dashboardSessionCards.errorCount", { count: errorCount }) : indexingCount > 0 ? t("dashboardSessionCards.indexing") : list.length === 0 ? t("dashboardSessionCards.noFolders") : missingCount > 0 ? t("dashboardSessionCards.missingCount", { count: missingCount }) : t("dashboardSessionCards.ok");
+  const run = progress?.run;
+  const last = run && !progress.isRunning ? indexRunText(run) : "";
+  const folderText = list.length === 0 ? t("dashboardSessionCards.noRegisteredFolders") : t("dashboardSessionCards.folderSummary", { folders: list.length, docs: totalDocs.toLocaleString(LOCALE), missing: missingCount ? t("dashboardSessionCards.missingSuffix", { count: missingCount }) : "" });
+  const note = `${folderText}${last ? ` · ${t("dashboardSessionCards.recent", { time: fmtTime(run.finishedAt ?? run.startedAt), text: last })}` : ""}`;
+  const row = { id: "index", concept: "index", name: t("dashboardSessionCards.indexName"), health, state, note, fix: null, stop: false };
+  return { row, html: componentCardHtml(row, { extraActions: navButton("folders", health !== "running" ? t("dashboardSessionCards.fixIndex") : t("dashboardSessionCards.openIndex"), health !== "running") }) };
+}
+
+/** Session storage card: whether live capture is on, how many sessions gbrain holds, latest save. */
+export function sessionStoreCard(capture, sessions, errorMessage) {
+  if (errorMessage) return failedRow("store", "store", t("dashboardSessionCards.storeName"), errorMessage, "sessions", t("dashboardSessionCards.openSessions"));
+  const totals = sessions?.totals;
+  const isOn = capture?.sessions !== false;
+  const isEmpty = totals && totals.sessions === 0;
+  const health = !isOn || isEmpty ? "degraded" : "running";
+  const state = !isOn ? t("dashboardSessionCards.off") : isEmpty ? t("dashboardSessionCards.noSessions") : t("dashboardSessionCards.liveSaving");
+  const note = !isOn ? t("dashboardSessionCards.captureOffNote") : !totals ? t("dashboardSessionCards.readFailedNote") : isEmpty ? t("dashboardSessionCards.emptyNote") : t("dashboardSessionCards.storeSummary", { count: totals.sessions.toLocaleString(LOCALE), time: fmtTime(totals.newestAt) });
+  const row = { id: "store", concept: "store", name: t("dashboardSessionCards.storeName"), health, state, note, soft: true, fix: null, stop: false };
+  return { row, html: componentCardHtml(row, { extraActions: navButton("sessions", t("dashboardSessionCards.openSessions"), health !== "running") }) };
+}
+
+const DAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const DAY_TEXT = { mon: t("dashboardSessionCards.dayMon"), tue: t("dashboardSessionCards.dayTue"), wed: t("dashboardSessionCards.dayWed"), thu: t("dashboardSessionCards.dayThu"), fri: t("dashboardSessionCards.dayFri"), sat: t("dashboardSessionCards.daySat"), sun: t("dashboardSessionCards.daySun") };
+
+function daysLabel(days) {
+  const picked = DAY_ORDER.filter((day) => days.includes(day));
+  if (picked.length === 7) return t("dashboardSessionCards.everyDay");
+  if (picked.join() === "mon,tue,wed,thu,fri") return t("dashboardSessionCards.weekdays");
+  return picked.map((day) => DAY_TEXT[day]).join("·");
+}
+
+/** Actual schedule days and times (there can be several). */
+function scheduleLabel(capture) {
+  if (!capture || capture.schedule === "manual") return t("dashboardSessionCards.manualRun");
+  const times = capture.scheduleTimes?.length ? capture.scheduleTimes : [capture.scheduleTime || "18:00"];
+  const days = capture.scheduleDays?.length ? `${daysLabel(capture.scheduleDays)} ` : "";
+  return capture.schedule === "hourly" ? t("dashboardSessionCards.hourly", { days }) : `${days}${[...times].sort().join("·")}`;
+}
+
+/** Short text for the summary part of the last run. */
+function summaryRunText(run) {
+  const summary = run.summarize;
+  return summary ? t("dashboardSessionCards.summaryResult", { count: summary.summarized, failed: summary.failed ? t("dashboardSessionCards.failedSuffix", { count: summary.failed }) : "" }) : "";
+}
+
+/** Turn a raw issue into readable text (embed interruptions belong to the index card). */
+function friendlyIssue(issue) {
+  return /^embed: /.test(issue) ? "" : explainIssue(issue).text;
+}
+
+/** Session summary card: summarized and pending counts, progress, schedule and last result. */
+export function sessionSummaryCard(capture, progress, sessions, errorMessage) {
+  if (errorMessage) return failedRow("summary", "summary", t("dashboardSessionCards.summaryName"), errorMessage, "sessions", t("dashboardSessionCards.openSessions"));
+  const run = progress?.run;
+  const summary = run?.summarize;
+  const failedCount = summary?.failed ?? 0;
+  const totals = sessions?.totals;
+  const isWorking = Boolean(progress?.isRunning && summary && (summary.phase === "reading" || summary.phase === "summarizing"));
+  const hasIssues = Boolean(run && !progress.isRunning && ((run.issues.length > 0 && !isOnlyResumable(run.issues)) || failedCount > 0));
+  const stop = summary?.stoppedBy;
+  const health = isWorking ? "maintenance" : hasIssues || stop ? "degraded" : "running";
+  const state = stop && !isWorking ? t("dashboardSessionCards.stoppedMidway") : isWorking ? (summary.total ? t("dashboardSessionCards.summarizingProgress", { done: summary.done, total: summary.total }) : t("dashboardSessionCards.startingSummary")) : hasIssues ? t("dashboardSessionCards.needsCheck") : capture?.schedule === "manual" ? t("dashboardSessionCards.manual") : t("dashboardSessionCards.auto");
+  const counts = totals ? t("dashboardSessionCards.counts", { summarized: totals.summarized.toLocaleString(LOCALE), pending: totals.pending.toLocaleString(LOCALE) }) : "";
+  const lastLine = !run ? t("dashboardSessionCards.noRunHistory") : isWorking ? t("dashboardSessionCards.processed", { done: summary.done, total: summary.total, current: summary.current ? ` · ${summary.current.title}` : "" }) : progress.isRunning ? t("dashboardSessionCards.summaryAfterIndex") : t("dashboardSessionCards.recent", { time: fmtTime(run.finishedAt ?? run.startedAt), text: summaryRunText(run) }).replace(/ · $/, "");
+  const friendly = hasIssues && run.issues.length ? friendlyIssue(run.issues[0]) : "";
+  const note = [counts, scheduleLabel(capture), lastLine, friendly, stop && !isWorking ? stop.action : ""].filter(Boolean).join(" · ");
+  const isProblem = hasIssues;
+  const row = { id: "summary", concept: "summary", name: t("dashboardSessionCards.summaryName"), health, state, note, soft: !hasIssues && !stop, fix: null, stop: false };
+  return { row, html: componentCardHtml(row, { extraActions: navButton("sessions", isProblem ? t("dashboardSessionCards.fixSessions") : t("dashboardSessionCards.openSessions"), isProblem) }) };
+}

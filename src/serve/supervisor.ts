@@ -1,10 +1,12 @@
 // `gbrain-dock serve` composition: one gbrain server, its maintenance queue and the engine API, plus clean shutdown.
 
 import { existsSync, rmSync } from "node:fs";
+import type { RegRunner } from "../core/autostart.ts";
 import { DockError } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { writeJsonAtomic } from "../core/fsutil.ts";
 import { serveUiMount } from "../ui/server.ts";
+import { makeAppLog } from "../core/app-log.ts";
 import { startEngineApi, type EngineApiDeps } from "./api.ts";
 import { connectEngine } from "./client.ts";
 import type { FetchLike } from "./probes.ts";
@@ -12,11 +14,19 @@ import { realProcessOps } from "./proc.ts";
 import { claimPortChange, movePort, type PortAssignDeps } from "./port-assign.ts";
 import { findFreePort, isPortInUse } from "./ports.ts";
 import { MaintenanceQueue } from "./queue.ts";
+import { acquireServeLock, type ServeLock } from "./instance-lock.ts";
+import { AutoUpdater, type AutoUpdaterDeps } from "./auto-update.ts";
+import { SelfUpdater, type SelfUpdateDeps } from "./self-update.ts";
+import { readUpdateResult } from "./update-job.ts";
 import { createUiToken, readSupervisor, stopRequestPath, supervisorPath, uiTokenPath } from "./runtime.ts";
 import { GbrainServer, type ServerDeps } from "./server.ts";
 import { OllamaService, type OllamaDeps } from "./ollama.ts";
-import { MaintenanceRunner, type MaintenanceDeps } from "../maintenance/runner.ts";
+import { saveOllamaCpuOnly } from "./ollama-url.ts";
+import { BackfillService } from "../maintenance/backfill.ts";
+import { BackgroundSummaries } from "../maintenance/background-summary.ts";
+import { lastRunStartedAt, MaintenanceRunner, type MaintenanceDeps } from "../maintenance/runner.ts";
 import { MaintenanceScheduler } from "../maintenance/schedule.ts";
+import { installGate } from "./quiet.ts";
 import { GbrainUpdater, type GbrainUpdaterDeps } from "./gbrain-updater.ts";
 import { recoverInterruptedUpdate } from "../core/gbrain-update.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
@@ -25,6 +35,8 @@ import { llmReady } from "../core/llm.ts";
 import { OnboardingFlow } from "../onboarding/flow.ts";
 import { buildFlowTasks, type FlowServices } from "../onboarding/flow-tasks.ts";
 import { HealthWatch } from "../onboarding/watch.ts";
+import { syncManagedHarnesses, type HarnessSyncDeps } from "./harness-sync.ts";
+import { Steady } from "./steady.ts";
 
 export interface SupervisorDeps {
   server?: ServerDeps;
@@ -42,13 +54,23 @@ export interface SupervisorDeps {
   /** Web UI mounted next to the engine API; defaults to the management UI, null serves the API only. */
   ui?: EngineApiDeps["ui"] | null;
   ollama?: OllamaDeps;
+  /** reg.exe runner for the autostart routes and the tray's sign-in item (tests pass a stub). */
+  reg?: RegRunner;
   maintenance?: Omit<MaintenanceDeps, "queue">;
   /** Scheduler tick; 0 turns the schedule off (tests). */
   scheduleTickMs?: number;
   /** gbrain update checks; tickMs 0 (the default when scheduleTickMs is 0) turns the automatic check off. */
   gbrainUpdate?: Omit<GbrainUpdaterDeps, "queue" | "server">;
   /** Install flow stubs and the health watch tick; watchTickMs 0 (the default when scheduleTickMs is 0) turns it off. */
-  onboarding?: Partial<Pick<FlowServices, "steps" | "harness" | "reg" | "serveTimeoutMs" | "pollMs">> & { watchTickMs?: number };
+  onboarding?: Partial<Pick<FlowServices, "steps" | "harness" | "reg" | "bunPath" | "serveTimeoutMs" | "pollMs">> & { watchTickMs?: number };
+  /** Command line that starts the new supervisor after a self update, like this one was started (default: `serve`, plus --home). */
+  relaunch?: SelfUpdateDeps["relaunch"];
+  /** Start-up re-apply of the managed omp/pi files; runs only when scheduleTickMs is not 0, or when this is given (tests). */
+  harnessSync?: Partial<Omit<HarnessSyncDeps, "log">>;
+  /** Self update stubs (tests): helper start, progress window, process ops, running exe, poll and timeout values. */
+  selfUpdate?: Partial<Omit<SelfUpdateDeps, "stop" | "relaunch">>;
+  /** Automatic release check stubs (tests): feed plan, interval and first-check delay. The check runs only when scheduleTickMs is not 0. */
+  autoUpdate?: Partial<Pick<AutoUpdaterDeps, "plan" | "intervalMs" | "firstDelayMs">>;
 }
 
 export interface Supervisor {
@@ -59,6 +81,8 @@ export interface Supervisor {
   gbrainUpdate: GbrainUpdater;
   flow: OnboardingFlow;
   watch: HealthWatch;
+  selfUpdate: SelfUpdater;
+  autoUpdate: AutoUpdater;
   token: string;
   uiPort: number;
   /** Stop the server (whole process tree) and the API; safe to call more than once. */
@@ -96,7 +120,7 @@ async function claimUiPort(ctx: Ctx, deps: SupervisorDeps, existing: SupervisorR
 }
 
 /** Everything the supervisor owns besides the engine API. */
-type Services = Pick<Supervisor, "server" | "queue" | "ollama" | "maintenance" | "gbrainUpdate" | "flow" | "watch"> & { scheduler: MaintenanceScheduler };
+type Services = Pick<Supervisor, "server" | "queue" | "ollama" | "maintenance" | "gbrainUpdate" | "flow" | "watch"> & { scheduler: MaintenanceScheduler; background: BackgroundSummaries; backfill: BackfillService };
 
 /**
  * Chunks written while Ollama or the embedding model was missing have no embedding yet: one maintenance run of
@@ -110,6 +134,7 @@ export function queueStaleEmbed(maintenance: Pick<MaintenanceRunner, "start">): 
 function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, queue: MaintenanceQueue, ollama: OllamaService, maintenance: MaintenanceRunner): Pick<Services, "flow" | "watch"> {
   const log = (line: string) => server.log.write("onboarding", line);
   const tasks = buildFlowTasks({
+    log,
     ...deps.onboarding,
     ctx,
     fetch: deps.fetch,
@@ -122,7 +147,7 @@ function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, qu
   const flow = new OnboardingFlow({ tasks, hasApiKey, now: ctx.now, log });
   const watchTickMs = deps.onboarding?.watchTickMs ?? (deps.scheduleTickMs === 0 ? 0 : undefined);
   const onEmbeddingRestored = () => queueStaleEmbed(maintenance);
-  const watch = new HealthWatch({ tasks, flow, hasApiKey, tickMs: watchTickMs, onEmbeddingRestored, now: ctx.now, log });
+  const watch = new HealthWatch({ tasks, flow, hasApiKey, tickMs: watchTickMs, onEmbeddingRestored, steady: new Steady((line) => server.log.write("health", line)), now: ctx.now, log });
   return { flow, watch };
 }
 
@@ -138,8 +163,15 @@ async function recoverGbrainUpdate(ctx: Ctx, server: GbrainServer): Promise<void
 
 function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Services {
   const queue = new MaintenanceQueue(server, { restartTimeoutMs: deps.restartTimeoutMs, onEvent: (message) => server.log.write("queue", message) });
-  const ollama = new OllamaService(ctx, deps.ollama);
-  const maintenance = new MaintenanceRunner(ctx, { ...deps.maintenance, queue, log: deps.maintenance?.log ?? ((line) => server.log.write("maintenance", line)) });
+  // A gbrain server already running (the install flow starts it before Ollama exists) took the old Ollama address
+  // from its environment: restart it so its embeddings go to the moved port.
+  const onMoved = (url: string) => {
+    deps.ollama?.onMoved?.(url);
+    if (server.snapshot().state !== "running") return;
+    void queue.restart(`restart gbrain server: Ollama moved to ${url}`).result.catch((e) => server.log.write("queue", `restart after the Ollama move failed: ${errorMessage(e)}`));
+  };
+  const ollama = new OllamaService(ctx, { ...deps.ollama, onMoved });
+  const maintenance = new MaintenanceRunner(ctx, { ...deps.maintenance, queue, serverReady: () => server.waitHealthy(120_000), useCpuOnly: async () => (saveOllamaCpuOnly(ctx), await ollama.stop(), await ollama.start()), log: deps.maintenance?.log ?? ((line) => server.log.write("maintenance", line)) });
   const scheduler = new MaintenanceScheduler(
     () => loadConfig(ctx.stateDir).schedule,
     () => {
@@ -149,7 +181,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
       }
       maintenance.start({ trigger: "schedule" });
     },
-    { now: ctx.now, tickMs: deps.scheduleTickMs },
+    { now: ctx.now, tickMs: deps.scheduleTickMs, lastRunAt: () => lastRunStartedAt(ctx) },
   );
   const gbrainUpdate = new GbrainUpdater(ctx, {
     fetch: deps.fetch,
@@ -157,9 +189,27 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
     tickMs: deps.gbrainUpdate?.tickMs ?? (deps.scheduleTickMs === 0 ? 0 : undefined),
     queue,
     server,
+    gate: deps.gbrainUpdate?.gate ?? (() => installGate({ ctx, queue, lastActivityAt: () => server.lastActivityAt() })),
     log: deps.gbrainUpdate?.log ?? ((line) => server.log.write("gbrain-update", line)),
   });
-  return { server, queue, ollama, maintenance, gbrainUpdate, scheduler, ...makeOnboarding(ctx, deps, server, queue, ollama, maintenance) };
+  const background = new BackgroundSummaries({
+    settings: () => loadConfig(ctx.stateDir).summarize,
+    isBusy: () => maintenance.isRunning,
+    summarize: () => void maintenance.start({ trigger: "background", steps: ["summarize"] }),
+  });
+  const backfill = new BackfillService({
+    requestCtx: () => {
+      const config = loadConfig(ctx.stateDir);
+      config.port = ctx.config.port;
+      config.bind = ctx.config.bind;
+      config.uiPort = ctx.config.uiPort;
+      return { ...ctx, config };
+    },
+    isServerUp: () => server.snapshot().state === "running",
+    fetch: deps.fetch,
+    log: (line) => server.log.write("backfill", line),
+  });
+  return { server, queue, ollama, maintenance, gbrainUpdate, scheduler, background, backfill, ...makeOnboarding(ctx, deps, server, queue, ollama, maintenance) };
 }
 
 /** Ollama first: the gbrain server embeds queries through it from its first request on. */
@@ -176,16 +226,23 @@ function startServices(ctx: Ctx, deps: SupervisorDeps, services: Services): void
     }
     await server.start();
   })();
-  if (deps.scheduleTickMs !== 0) services.scheduler.start();
+  if (deps.scheduleTickMs !== 0) {
+    services.scheduler.start();
+    services.background.start();
+    services.backfill.resumeIfInterrupted();
+  }
   services.gbrainUpdate.start();
   services.watch.start();
+  // Managed omp/pi files follow the running app: a new version brings new extension and MCP entry renders.
+  if (deps.scheduleTickMs !== 0 || deps.harnessSync) void syncManagedHarnesses(ctx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) });
 }
 
-async function openEngineApi(ctx: Ctx, deps: SupervisorDeps, token: string, services: Services): Promise<ReturnType<typeof startEngineApi>> {
+async function openEngineApi(ctx: Ctx, deps: SupervisorDeps, token: string, services: Services, selfUpdate: SelfUpdater, shutdown: (reason: string) => void): Promise<ReturnType<typeof startEngineApi>> {
   const { server, queue, ollama, maintenance, gbrainUpdate, flow, watch } = services;
   try {
-    const ui = deps.ui === undefined ? serveUiMount(ctx, token) : (deps.ui ?? undefined);
-    return startEngineApi({ ctx, token, queue, server, ollama, maintenance, gbrainUpdate, onboarding: { flow, watch }, fetch: deps.fetch, loadUpdate: deps.loadUpdate, ui }, ctx.config.uiPort);
+    const log = makeAppLog(ctx, () => [token]);
+    const ui = deps.ui === undefined ? serveUiMount(ctx, token, log) : (deps.ui ?? undefined);
+    return startEngineApi({ ctx, log, token, queue, server, ollama, maintenance, backfill: services.backfill, gbrainUpdate, onboarding: { flow, watch }, fetch: deps.fetch, reg: deps.reg, shutdown, loadUpdate: deps.loadUpdate, selfUpdate, ui }, ctx.config.uiPort);
   } catch (e) {
     // Bun.serve fails here only when it cannot bind the port; the message carries the OS detail.
     rmSync(uiTokenPath(ctx), { force: true });
@@ -194,7 +251,7 @@ async function openEngineApi(ctx: Ctx, deps: SupervisorDeps, token: string, serv
 }
 
 /** stop() for the supervisor, also triggered by the stop-request file (gbrain-dock serve --stop). */
-function makeShutdown(ctx: Ctx, deps: SupervisorDeps, services: Services, api: ReturnType<typeof startEngineApi>): Pick<Supervisor, "stop" | "stopped"> {
+function makeShutdown(ctx: Ctx, deps: SupervisorDeps, services: Services, api: ReturnType<typeof startEngineApi>, lock: ServeLock, autoUpdate: AutoUpdater): Pick<Supervisor, "stop" | "stopped"> {
   const { server, queue } = services;
   let resolveStopped!: () => void;
   const stopped = new Promise<void>((resolve) => (resolveStopped = resolve));
@@ -213,6 +270,9 @@ function makeShutdown(ctx: Ctx, deps: SupervisorDeps, services: Services, api: R
       clearInterval(poll);
       services.scheduler.stop();
       services.gbrainUpdate.stop();
+      services.background.stop();
+      await services.backfill.dispose();
+      autoUpdate.stop();
       services.watch.stop();
       if (services.flow.isRunning) await services.flow.idle();
       server.log.write("gbrain-dock", `shutting down: ${reason}`);
@@ -224,6 +284,7 @@ function makeShutdown(ctx: Ctx, deps: SupervisorDeps, services: Services, api: R
       const record = readSupervisor(ctx);
       if (record?.pid === process.pid) rmSync(supervisorPath(ctx), { force: true });
       rmSync(uiTokenPath(ctx), { force: true });
+      lock.release();
       server.log.write("gbrain-dock", "supervisor stopped");
       resolveStopped();
     })();
@@ -234,6 +295,18 @@ function makeShutdown(ctx: Ctx, deps: SupervisorDeps, services: Services, api: R
 }
 
 export async function startSupervisor(ctx: Ctx, deps: SupervisorDeps = {}): Promise<Supervisor> {
+  // The lock comes first: a second serve for this home is refused before it touches the server, ports or run files.
+  const lock = await acquireServeLock(ctx, deps.server?.proc);
+  try {
+    return await startOwned(ctx, deps, lock);
+  } catch (e) {
+    // Startup failed after the lock was taken: free it so the next start is not refused by a process that is gone.
+    lock.release();
+    throw e;
+  }
+}
+
+async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Promise<Supervisor> {
   await claimUiPort(ctx, deps, readSupervisor(ctx));
   claimPortChange(ctx, process.pid);
   rmSync(stopRequestPath(ctx), { force: true });
@@ -245,10 +318,22 @@ export async function startSupervisor(ctx: Ctx, deps: SupervisorDeps = {}): Prom
 
   const services = makeServices(ctx, deps, server);
   const token = createUiToken(ctx);
-  const api = await openEngineApi(ctx, deps, token, services);
+  // POST /serve/stop and the self update reach stop() through this holder: the API opens before the shutdown that closes it exists.
+  const control: Partial<Pick<Supervisor, "stop">> = {};
+  const stop = (reason: string) => control.stop!(reason);
+  const relaunch = deps.relaunch ?? ((c: Ctx, exe: string) => [exe, "serve", ...(c.isolated ? ["--home", c.home] : [])]);
+  const autoView = () => autoUpdate.view();
+  const selfUpdate = new SelfUpdater(ctx, services.queue, { serverState: () => server.snapshot().state, autoView, ...deps.selfUpdate, stop, relaunch });
+  const autoUpdate = new AutoUpdater({ ctx, queue: services.queue, selfUpdate, gate: (opts) => installGate({ ctx, queue: services.queue, lastActivityAt: () => server.lastActivityAt() }, opts), log: (line) => server.log.write("update", line), ...deps.autoUpdate });
+  const api = await openEngineApi(ctx, deps, token, services, selfUpdate, (reason) => void control.stop?.(reason));
   writeJsonAtomic(supervisorPath(ctx), { pid: process.pid, uiPort: ctx.config.uiPort, port: ctx.config.port, startedAt: ctx.now().toISOString() });
   server.log.write("gbrain-dock", `supervisor pid ${process.pid} started; engine API and web UI on 127.0.0.1:${ctx.config.uiPort}`);
+  const previous = readUpdateResult(ctx);
+  if (previous) server.log.write("gbrain-dock", `last self update: ${previous.outcome} ${previous.fromVersion} -> ${previous.targetVersion} (running ${previous.runningVersion ?? "none"})${previous.error ? `: ${previous.error}` : ""}`);
   startServices(ctx, deps, services);
-  const { scheduler: _scheduler, ...owned } = services;
-  return { ...owned, token, uiPort: ctx.config.uiPort, ...makeShutdown(ctx, deps, services, api) };
+  if (deps.scheduleTickMs !== 0) autoUpdate.start();
+  const { scheduler: _scheduler, background: _background, backfill: _backfill, ...owned } = services;
+  const shutdown = makeShutdown(ctx, deps, services, api, lock, autoUpdate);
+  control.stop = shutdown.stop;
+  return { ...owned, selfUpdate, autoUpdate, token, uiPort: ctx.config.uiPort, ...shutdown };
 }

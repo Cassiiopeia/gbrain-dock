@@ -35,6 +35,11 @@ function fakeMaintenance(ctx: Ctx) {
         last: state.last,
       };
     },
+    cancel: () => false,
+    retrySummaryFailures() {
+      const run: MaintenanceRun = { trigger: "manual", startedAt: "2026-12-04T00:00:00.000Z", finishedAt: null, steps: [], issues: [] };
+      return { run, done: Promise.resolve(run) };
+    },
     start(request: RunRequest) {
       if (state.busy) throw new DockError("already_running", "a maintenance run is still running");
       requests.push(request);
@@ -206,7 +211,7 @@ describe("engine adapter over the engine API", () => {
     const status = await adapter.getStatus();
     expect(status.serverState).toBe("running");
     expect(status.pid).toBe(4242);
-    expect(status.components.map((c) => c.id)).toEqual(["gbrain", "ollama", "embedding", "workhorse"]);
+    expect(status.components.map((c) => c.id)).toEqual(["gbrain", "ollama", "embedding", "llm"]);
 
     const folder = join(ctx.home, "docs");
     expect((await adapter.addFolder(folder)).map((f) => [f.path, f.docCount])).toEqual([[folder, null]]);
@@ -214,12 +219,10 @@ describe("engine adapter over the engine API", () => {
     await expect(adapter.ingestFolder()).rejects.toMatchObject({ code: "not_available" });
     expect((await adapter.updateCapture({ sessions: false })).sessions).toBe(false);
     await expect(adapter.updateUpdateSettings({ channel: "beta" })).rejects.toMatchObject({ code: "not_available" });
-    await expect(adapter.controlServer("stop")).rejects.toMatchObject({ code: "not_available" });
     await expect(adapter.checkUpdates()).rejects.toMatchObject({ code: "not_available" });
 
     const settings = await adapter.getSettings();
     expect(settings.autoStart).toBe(false);
-    expect(settings.dataDir).toBe(ctx.stateDir);
     await expect(adapter.saveSettings({ autoStart: true })).rejects.toThrow("isolated");
     expect((await adapter.saveSettings({ updateSource: "https://feed.example/latest.json" })).updateSource).toBe("https://feed.example/latest.json");
   });
@@ -237,7 +240,7 @@ describe("maintenance mapping", () => {
   });
 
   test("folder rows sum a pattern's folders and keep each folder's state", () => {
-    const target = (folder: string, over: Partial<DocsTargetStatus> = {}): DocsTargetStatus => ({ folder, status: "idle", docCount: null, lastIndexedAt: null, error: null, ...over });
+    const target = (folder: string, over: Partial<DocsTargetStatus> = {}): DocsTargetStatus => ({ folder, status: "idle", docCount: null, lastIndexedAt: null, error: null, changed: false, ...over });
     const rows = mapFolderEntries([
       { path: "D:/docs", source: "common", extensions: [".md"], wildcard: false, isDefault: true, targets: [target("D:/docs", { docCount: 3, lastIndexedAt: "2026-12-04T00:05:00.000Z" })] },
       {
@@ -257,7 +260,7 @@ describe("maintenance mapping", () => {
     expect(rows.map((row) => [row.status, row.docCount, row.lastIndexedAt])).toEqual([
       ["idle", 3, "2026-12-04T00:05:00.000Z"],
       ["error", 7, "2026-12-04T00:09:00.000Z"],
-      ["error", null, null],
+      ["missing", null, null],
       ["indexing", null, null],
     ]);
     expect(rows[0].isDefault).toBe(true);

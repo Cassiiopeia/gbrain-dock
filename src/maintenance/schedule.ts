@@ -6,8 +6,10 @@ type Schedule = AppConfig["schedule"];
 
 const DAY_INDEX: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
 
-/** A slot this long past its time still fires; older ones are not caught up. */
+/** A slot this long past its time still fires on time. */
 export const FIRE_WINDOW_MS = 2 * 60_000;
+/** A missed slot is caught up this long after it (a laptop that slept through the noon run), only when an earlier run is on record. */
+export const CATCH_UP_MS = 12 * 60 * 60_000;
 
 function parseSchedule(schedule: Schedule): { days: Set<number>; times: [number, number][] } | null {
   if (!schedule.enabled) return null;
@@ -56,20 +58,22 @@ export function previousRunAt(schedule: Schedule, at: Date): Date | null {
   return null;
 }
 
-/** Fires onFire once per slot, within FIRE_WINDOW_MS of the slot. The schedule is re-read on every tick. */
+/** Fires onFire once per slot, within FIRE_WINDOW_MS of the slot, or later once when the slot was missed. The schedule is re-read on every tick. */
 export class MaintenanceScheduler {
   private readonly now: () => Date;
   private readonly tickMs: number;
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastFiredSlot: number | null = null;
+  private readonly lastRunAt: (() => Date | null) | undefined;
 
   constructor(
     private readonly getSchedule: () => Schedule,
     private readonly onFire: () => void,
-    opts: { now?: () => Date; tickMs?: number } = {},
+    opts: { now?: () => Date; tickMs?: number; lastRunAt?: () => Date | null } = {},
   ) {
     this.now = opts.now ?? (() => new Date());
     this.tickMs = opts.tickMs ?? 20_000;
+    this.lastRunAt = opts.lastRunAt;
   }
 
   start(): void {
@@ -99,7 +103,14 @@ export class MaintenanceScheduler {
     }
     if (!slot) return;
     const slotTime = slot.getTime();
-    if (now.getTime() - slotTime >= FIRE_WINDOW_MS || slotTime === this.lastFiredSlot) return;
+    const age = now.getTime() - slotTime;
+    // A run that started at or after the slot (before a restart, or by hand) already served it.
+    const lastRun = this.lastRunAt?.() ?? null;
+    const isServed = lastRun !== null && lastRun.getTime() >= slotTime;
+    const isFresh = age < FIRE_WINDOW_MS && !isServed;
+    // A PC that was off or asleep at the slot runs it once when it is up again: the slot is recent and no run started after it.
+    const isMissed = !isFresh && !isServed && age < CATCH_UP_MS && lastRun !== null;
+    if ((!isFresh && !isMissed) || slotTime === this.lastFiredSlot) return;
     this.lastFiredSlot = slotTime;
     try {
       this.onFire();

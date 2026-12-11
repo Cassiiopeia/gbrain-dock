@@ -17,6 +17,8 @@ export interface StepResult {
 
 export interface StepInstallOptions {
   onProgress?(progress: StepProgress): void;
+  /** One line of the install log (what was tried and why it failed); steps hand it on to the installers. */
+  log?(line: string): void;
 }
 
 export interface OnboardingStep {

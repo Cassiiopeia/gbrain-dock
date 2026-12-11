@@ -3,11 +3,13 @@
 import type { AppConfig } from "../core/config.ts";
 import type { EngineStatus, PortConflict } from "../core/contract.ts";
 import type { UpdatePlan } from "../core/update.ts";
+import type { SelfUpdateView } from "../serve/self-update.ts";
 import { redactText } from "../core/redact.ts";
 import type { DoctorReport } from "../commands/doctor.ts";
 import type { SetupStep } from "../commands/setup.ts";
 import type { PortChangeNotice } from "../serve/port-assign.ts";
 import { portChangeAlert } from "./port-change-alert.ts";
+import { windowNotice } from "./window-notice.ts";
 import type { ComponentStatus, DoctorCheck, LogEntry, OnboardingState, ServiceHealth, StatusAlert, SystemStatus, UpdateState } from "./types.ts";
 import { m } from "../core/i18n.ts";
 
@@ -48,6 +50,15 @@ export function parseLogLine(line: string): LogEntry {
   return { ts: parts ? parts[1] : "", level, source: parts ? parts[2] : "gbrain-dock", message };
 }
 
+/** Dashboard alert shown only when the app could not move itself to the installed location (it retries at the next start). */
+export function notInstalledAlert(auto: { notInstalled: string | null; notInstalledError?: string | null; availableVersion: string | null } | null | undefined): StatusAlert | null {
+  if (!auto?.notInstalled || !auto.notInstalledError) return null;
+  return {
+    title: m("engine-mappers.not-installed-title", { version: auto.availableVersion ? ` (${auto.availableVersion})` : "" }),
+    detail: m("engine-mappers.not-installed-detail", { folder: auto.notInstalled, error: auto.notInstalledError }),
+  };
+}
+
 /** Dashboard alert for a gbrain port held by a program gbrain-dock did not start. */
 export function portConflictAlert(conflict: PortConflict | null | undefined): StatusAlert | null {
   if (!conflict) return null;
@@ -68,8 +79,14 @@ const OLLAMA_STATE: Record<NonNullable<EngineStatus["ollama"]["state"]>, { healt
   failed: { health: "error", detail: m("engine-mappers.11") },
 };
 
+/** Start/stop buttons only while the app manages Ollama (ollama.manage); one it did not start cannot be stopped from here. */
+function ollamaActions(ollama: EngineStatus["ollama"]): ComponentStatus["actions"] {
+  if (!ollama.state || !ollama.managed) return undefined;
+  return { start: ollama.state === "stopped" || ollama.state === "failed", stop: ollama.state === "running" || ollama.state === "starting" };
+}
+
 /** Ollama health; the managed state (ollama.manage) is finer than reachability when the engine reports it. */
-export function ollamaComponent(ollama: EngineStatus["ollama"]): Pick<ComponentStatus, "health" | "detail"> {
+export function ollamaComponent(ollama: EngineStatus["ollama"]): Pick<ComponentStatus, "health" | "detail" | "note"> {
   if (ollama.managed && ollama.state && OLLAMA_STATE[ollama.state]) return { ...OLLAMA_STATE[ollama.state] };
   return ollama.reachable ? { health: "running", detail: m("engine-mappers.12") } : { health: "stopped", detail: m("engine-mappers.13") };
 }
@@ -77,12 +94,15 @@ export function ollamaComponent(ollama: EngineStatus["ollama"]): Pick<ComponentS
 export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: string[], serverStartedAt: string | null, now: Date, portChange: PortChangeNotice | null = null): SystemStatus {
   const server = status.server;
   const health = SERVER_HEALTH[server.state] ?? "error";
+  const gbrainDetail = server.state === "running" ? m("engine-mappers.running") : server.state === "stopped" ? m("engine-mappers.stopped") : server.state === "starting" || server.state === "maintenance" ? m("engine-mappers.preparing") : m("engine-mappers.offline");
+  const gbrainNote = server.lastError ? redactText(server.lastError) : server.version ? `gbrain ${server.version}` : undefined;
   const components: ComponentStatus[] = [
     {
       id: "gbrain",
       name: m("engine-mappers.14"),
       health,
-      detail: server.lastError ? `${server.state}: ${redactText(server.lastError)}` : `${server.state}${server.version ? ` (gbrain ${server.version})` : ""}`,
+      detail: gbrainDetail,
+      ...(gbrainNote ? { note: gbrainNote } : {}),
       endpoint: `http://${config.bind}:${server.port}/mcp`,
     },
     {
@@ -90,6 +110,7 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
       name: "Ollama",
       ...ollamaComponent(status.ollama),
       endpoint: config.ollama.url,
+      actions: ollamaActions(status.ollama),
     },
     {
       id: "embedding",
@@ -98,7 +119,7 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
       detail: status.ollama.model ? m("engine-mappers.16") : status.ollama.reachable ? `${m("engine-mappers.17")}${config.ollama.embeddingModel}` : m("engine-mappers.18"),
     },
     {
-      id: "workhorse",
+      id: "llm",
       name: m("engine-mappers.llm"),
       health: status.apiKey.stored ? "running" : "degraded",
       detail: status.apiKey.stored ? m("engine-mappers.19") : m("engine-mappers.20"),
@@ -112,10 +133,12 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
     uptimeSec: Number.isFinite(started) ? Math.max(0, Math.floor((now.getTime() - started) / 1000)) : 0,
     pid: server.pid,
     serverState: health,
+    ...(server.state === "starting" ? { serverStarting: true } : {}),
     onboardingCompleted: status.apiKey.stored,
     components,
     logs: logs.map(parseLogLine),
     alert: portConflictAlert((server as { conflict?: PortConflict | null }).conflict) ?? portChangeAlert(portChange),
+    windowNotice: windowNotice(status.windowFallback),
   };
 }
 
@@ -132,4 +155,42 @@ export function mapUpdatePlan(plan: UpdatePlan, auto: boolean, checkedAt: string
     progressPct: 0,
     releaseNotes: plan.latest ? `channel ${plan.latest.channel}, published ${plan.latest.publishedAt}` : "",
   };
+}
+
+const UPDATE_PROGRESS_PCT: Record<string, number> = { downloading: 20, waiting_queue: 40, swapping: 60, stopping: 80, restarting: 90 };
+
+/** The update state with the engine's self update progress (GET /update/progress) merged in. */
+export function withUpdateProgress(state: UpdateState, view: SelfUpdateView | null): UpdateState {
+  if (!view) return state;
+  return withProgressPhase(withAutoCheck(state, view.auto), view);
+}
+
+/** The automatic check's schedule and held-back release; a version it saw fills in a page that never checked itself. */
+function withAutoCheck(state: UpdateState, auto: SelfUpdateView["auto"]): UpdateState {
+  if (!auto) return state;
+  const isUnchecked = state.latestVersion === "-";
+  const sawNewer = isUnchecked && auto.availableVersion;
+  // A check that found nothing newer means the running version is the latest one.
+  const sawCurrent = isUnchecked && !auto.availableVersion && auto.lastCheckAt && !auto.lastError;
+  return {
+    ...state,
+    auto: auto.auto,
+    ...(sawNewer ? { latestVersion: auto.availableVersion!, hasUpdate: true, lastCheckedAt: state.lastCheckedAt ?? auto.lastCheckAt } : {}),
+    ...(sawCurrent ? { latestVersion: state.currentVersion, lastCheckedAt: state.lastCheckedAt ?? auto.lastCheckAt } : {}),
+    autoCheck: {
+      intervalHours: auto.intervalHours,
+      nextCheckAt: auto.nextCheckAt,
+      lastCheckAt: auto.lastCheckAt,
+      explicit: auto.autoExplicit,
+      error: auto.lastError ? redactText(auto.lastError) : null,
+      hold: auto.hold ? { ...auto.hold, reason: redactText(auto.hold.reason) } : null,
+    },
+  };
+}
+
+function withProgressPhase(state: UpdateState, view: SelfUpdateView): UpdateState {
+  const last = view.last ? { outcome: view.last.outcome, fromVersion: view.last.fromVersion, targetVersion: view.last.targetVersion, finishedAt: view.last.finishedAt, error: view.last.error ? redactText(view.last.error) : null } : null;
+  if (view.phase === "idle") return { ...state, updating: null, lastUpdate: last };
+  if (view.phase === "failed") return { ...state, updating: null, lastUpdate: last, status: "error", error: redactText(view.error ?? m("engine-mappers.update-failed")) };
+  return { ...state, updating: { phase: view.phase, message: view.message ?? "", target: view.target }, lastUpdate: last, status: "updating", progressPct: UPDATE_PROGRESS_PCT[view.phase] ?? 10 };
 }

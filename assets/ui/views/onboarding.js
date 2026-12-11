@@ -1,17 +1,23 @@
-// Onboarding: the user picks the LLM (provider, model, key or none). Opening the view checks real system state
-// immediately; if everything is already installed it shows "Setup complete", if anything is missing with the LLM set up it
-// starts the automatic install flow without extra clicks, and saving the LLM choice starts the flow automatically.
+// Onboarding: the user only enters the model provider key. Opening the view checks real system state immediately;
+// if everything is already installed it shows "installed", if anything is missing with a key stored it starts
+// the automatic install flow without extra clicks, and saving a key starts the flow automatically.
 
-import { apiFetch, copyText, esc, showToast, withBusy } from "../core.js";
-import { bindLlmCard, llmCardHtml } from "./llm.js";
-import { SEMANTIC_OFF_TEXT, flowStepsHtml, pollFlow, progressBarHtml } from "./flow.js";
+import { apiFetch, beginFirstRun, copyText, esc, firstRunStep, navigateTo, productName, showToast, syncOnboardingNav, withBusy } from "../core.js";
 import { t } from "../i18n.js";
+import { bindLlmCard, llmCardHtml } from "./llm.js";
 import { bindLanguagePicker, languagePickerHtml } from "./language.js";
+import { discoverPromptHtml, goDiscover } from "./folders-discover.js";
+import { SEMANTIC_OFF_TEXT, flowStepsHtml, pollFlow, progressBarHtml } from "./flow.js";
+import { maintenanceSentence, readMaintenance } from "./maintenance-state.js";
+import { setupState } from "./dashboard-state.js";
+import { mountFinish, stepDotsHtml } from "./first-run.js";
 
 let stopPolling = () => {};
 /** Failed steps whose manual text is unfolded (kept across re-renders of the flow card). */
 const manualOpen = new Set();
 let lastFlow = null;
+/** Set while an automatic maintenance run holds the server down ({ stage, elapsedText }), so it does not look like a failed start. */
+let maintenance = null;
 /** The folder the done screen points at (the <home>\gbrain default, else the first plain folder); undefined until loaded. */
 let docsFolder;
 
@@ -26,11 +32,11 @@ function mergeHealthIntoFlow(flow, health) {
   const gbrainOk = byId.get("gbrain-install")?.ok === true;
   const steps = flow.steps.map((step) => {
     if (step.id === "check") {
-      return { ...step, status: "done", detail: health.ok ? t("onboarding.01") : t("onboarding.02") };
+      return { ...step, status: "done", detail: health.ok ? t("onboarding.allItemsOk") : t("onboarding.someItemsNeedRepair") };
     }
     if (step.id === "ports") {
       const ok = serveOk || gbrainOk;
-      return { ...step, status: ok ? "done" : "pending", detail: ok ? t("onboarding.03") : "" };
+      return { ...step, status: ok ? "done" : "pending", detail: ok ? t("onboarding.portsChecked") : "" };
     }
     const item = byId.get(step.id);
     if (!item) return step;
@@ -50,43 +56,50 @@ function mergeHealthIntoFlow(flow, health) {
   };
 }
 
+/** During automatic maintenance a failed server start is shown as a waiting step instead of a failure. */
+function withMaintenance(flow) {
+  if (!maintenance) return flow;
+  const steps = flow.steps.map((step) => (step.id === "serve" && step.status === "failed" ? { ...step, status: "pending", detail: t("onboarding.startsAfterMaintenance") } : step));
+  return { ...flow, steps, status: flow.status === "failed" && flow.failedStep === "serve" ? "idle" : flow.status };
+}
+
 function flowHeaderHtml(flow) {
+  if (maintenance) return `<div class="flow-maintenance-note" role="status"><strong>${t("onboarding.maintenanceRunning")}</strong><div>${esc(maintenanceSentence(maintenance))}</div><div class="muted">${t("onboarding.maintenanceWait")}</div></div>`;
   if (flow.status === "needs_api_key") {
-    return `<div class="muted">${t("onboarding.04")}</div>`;
+    return `<div class="muted">${t("onboarding.saveKeyToStart")}</div>`;
   }
   if (flow.status === "idle") {
-    return `<div class="muted">${t("onboarding.05")}</div>`;
+    return `<div class="muted">${t("onboarding.preparingInstall")}</div>`;
   }
-  if (flow.status === "done") {
+  if (flow.status === "done" || flow.status === "partial") {
+    // During first-run setup the steps below point the way, so the dashboard button and folder note are hidden.
+    const next = firstRunStep() !== null;
+    const title = flow.status === "done" ? t("onboarding.installDone") : t("onboarding.doneSomeOff");
+    const about = flow.status === "done"
+      ? t("onboarding.allDoneAbout")
+      : t("onboarding.partialAbout", { semanticOff: SEMANTIC_OFF_TEXT });
     return `
       <div class="between flow-done">
-        <div><strong>${t("onboarding.06")}</strong><div class="muted">${t("onboarding.07")}</div></div>
-        <button class="btn btn-primary" type="button" data-flow-action="dashboard">${t("onboarding.08")}</button>
+        <div><strong>${title}</strong><div class="muted">${about}</div></div>
+        ${next ? "" : `<button class="btn btn-primary" type="button" data-flow-action="dashboard">${t("onboarding.toDashboard")}</button>`}
       </div>
-      ${docsFolderNoteHtml()}`;
-  }
-  if (flow.status === "partial") {
-    return `
-      <div class="between flow-done">
-        <div><strong>${t("onboarding.09")}</strong><div class="muted">${t("onboarding.10", { SEMANTIC_OFF_TEXT })}</div></div>
-        <button class="btn btn-primary" type="button" data-flow-action="dashboard">${t("onboarding.08")}</button>
-      </div>
-      ${docsFolderNoteHtml()}`;
+      ${next ? "" : docsFolderNoteHtml()}`;
   }
   if (flow.status === "failed") {
     const failed = flow.steps.find((step) => step.id === flow.failedStep);
-    return `<div class="flow-failed-note">${t("onboarding.11")} <strong>${esc(failed?.label ?? t("onboarding.29"))}</strong>${t("onboarding.12")}</div>`;
+    return `<div class="flow-failed-note">${t("onboarding.installStoppedAt", { step: `<strong>${esc(failed?.label ?? t("onboarding.aStep"))}</strong>` })}</div>`;
   }
-  return `<div class="muted">${t("onboarding.13")}</div>`;
+  return `<div class="muted">${t("onboarding.installing")}</div>`;
 }
 
 function docsFolderNoteHtml() {
   if (!docsFolder) return "";
   return `
       <div class="between" style="margin-top:12px;">
-        <div><strong>${t("onboarding.14")}</strong><div class="muted mono">${esc(docsFolder)}</div></div>
-        <button class="btn btn-sm" type="button" data-flow-action="open-docs">${t("onboarding.15")}</button>
-      </div>`;
+        <div><strong>${t("onboarding.docsIndexedHere")}</strong><div class="muted mono">${esc(docsFolder)}</div></div>
+        <button class="btn btn-sm" type="button" data-flow-action="open-docs">${t("onboarding.openFolder")}</button>
+      </div>
+      ${discoverPromptHtml("data-flow-action")}`;
 }
 
 async function loadDocsFolder() {
@@ -115,12 +128,11 @@ function flowCardInnerHtml(flow) {
   return `
     <div class="card-header">
       <div class="row">
-        <span class="card-title">${t("onboarding.16")}</span>
+        <span class="card-title">${t("onboarding.installStatus")}</span>
         ${showBar ? `<span class="muted">${flow.pct}%</span>` : ""}
       </div>
       <div class="row">
-        <button class="btn btn-sm" type="button" data-flow-action="recheck" ${isRunning ? "disabled" : ""}>${t("onboarding.17")}</button>
-        ${flow.status === "failed" ? `<button class="btn btn-sm" type="button" data-flow-action="repair">${t("onboarding.30")}</button>` : ""}
+        <button class="btn btn-sm" type="button" data-flow-action="recheck" ${isRunning || maintenance ? "disabled" : ""} title="${maintenance ? t("onboarding.availableAfterMaintenance") : ""}">${t("onboarding.recheck")}</button>
       </div>
     </div>
     ${flowHeaderHtml(flow)}
@@ -129,28 +141,48 @@ function flowCardInnerHtml(flow) {
 }
 
 function autostartNoticeHtml(onboarding) {
-  const state = onboarding.autoStart ? t("onboarding.18") : t("onboarding.19");
+  const state = onboarding.autoStart ? t("onboarding.on") : t("onboarding.off");
   const howTo = onboarding.autoStart
-    ? t("onboarding.20")
-    : t("onboarding.21");
+    ? t("onboarding.autoStartOnHow")
+    : t("onboarding.autoStartOffHow");
   return `
     <div class="card">
       <div class="between">
         <div>
-          <div><strong>${t("onboarding.22")}${state}</strong></div>
+          <div><strong>${t("onboarding.autoStartAtLogin", { state })}</strong></div>
           <div class="muted">${howTo}</div>
         </div>
         <div class="row">
           <span class="pill ${onboarding.autoStart ? "pill-ok" : "pill-muted"}">${state}</span>
-          <button class="btn btn-sm" type="button" data-go-settings>${t("onboarding.23")}</button>
+          <button class="btn btn-sm" type="button" data-go-settings>${t("onboarding.changeInSettings")}</button>
         </div>
       </div>
     </div>`;
 }
 
+/** During first-run setup draws the step dots on top, and once installed draws the remaining steps (documents, session) once. */
+function paintFirstRun(flow) {
+  const dots = document.getElementById("first-run-dots");
+  const finish = document.getElementById("first-run-finish");
+  if (!dots || !finish) return;
+  const installed = flow.status === "done" || flow.status === "partial";
+  const repaint = () => paintFirstRun(lastFlow ?? flow);
+  if (firstRunStep() === null) {
+    dots.innerHTML = "";
+    finish.innerHTML = "";
+    return;
+  }
+  dots.innerHTML = stepDotsHtml({ hasKey: flow.status !== "needs_api_key", installed });
+  if (installed && !finish.firstChild) mountFinish(finish, { onStep: repaint });
+  else if (!installed) finish.innerHTML = "";
+}
+
 function showFlow(card, flow) {
-  lastFlow = flow;
-  card.innerHTML = flowCardInnerHtml(flow);
+  const shown = withMaintenance(flow);
+  lastFlow = shown;
+  if (!maintenance) syncOnboardingNav(!setupState({ flow }).pending);
+  card.innerHTML = flowCardInnerHtml(shown);
+  paintFirstRun(shown);
   const isFinished = flow.status === "done" || flow.status === "partial";
   if (isFinished && docsFolder === undefined) {
     docsFolder = null;
@@ -165,9 +197,9 @@ function watchFlow(card) {
   stopPolling = pollFlow(
     (flow) => {
       showFlow(card, flow);
-      if (flow.status === "done") showToast(t("onboarding.24"));
-      else if (flow.status === "partial") showToast(`${t("onboarding.25")}${SEMANTIC_OFF_TEXT}`);
-      else if (flow.status === "failed") showToast(t("onboarding.26"), "err");
+      if (flow.status === "done") showToast(t("onboarding.toastInstallDone"));
+      else if (flow.status === "partial") showToast(t("onboarding.toastInstallDonePartial", { semanticOff: SEMANTIC_OFF_TEXT }));
+      else if (flow.status === "failed") showToast(t("onboarding.toastStepFailed"), "err");
     },
     () => card.isConnected,
   );
@@ -178,7 +210,7 @@ async function startFlow(card, from) {
     if (from) manualOpen.delete(from);
     const flow = await apiFetch("/api/onboarding/flow", { method: "POST", body: JSON.stringify(from ? { from } : {}) });
     showFlow(card, flow);
-    if (flow.status === "needs_api_key") showToast(t("onboarding.27"), "err");
+    if (flow.status === "needs_api_key") showToast(t("onboarding.toastSaveKeyFirst"), "err");
     else watchFlow(card);
   } catch (error) {
     // already_running: the flow started elsewhere (tray, repair); follow it instead of failing.
@@ -192,7 +224,7 @@ async function copyManual(stepId) {
   if (!step) return;
   try {
     await copyText(step.manual);
-    showToast(t("onboarding.28"));
+    showToast(t("onboarding.toastManualCopied"));
   } catch (error) {
     showToast(error.message, "err");
   }
@@ -204,12 +236,12 @@ function bindFlowCard(root, card) {
     if (!button) return;
     const stepId = button.dataset.step;
     const action = button.dataset.flowAction;
-    if (action === "repair") void withBusy(button, () => startFlow(card));
-    else if (action === "retry") void withBusy(button, () => startFlow(card, stepId));
-    else if (action === "recheck") void withBusy(button, () => renderOnboarding(root));
+    if (action === "retry") void withBusy(button, () => startFlow(card, stepId));
+    else if (action === "recheck") void withBusy(button, () => loadAndDraw(root));
     else if (action === "copy-manual") void copyManual(stepId);
     else if (action === "open-docs") void withBusy(button, openDocsFolder);
-    else if (action === "dashboard") document.querySelector('.nav-item[data-view="dashboard"]')?.click();
+    else if (action === "discover") goDiscover();
+    else if (action === "dashboard") void navigateTo("dashboard");
     else if (action === "manual") {
       if (manualOpen.has(stepId)) manualOpen.delete(stepId);
       else manualOpen.add(stepId);
@@ -218,47 +250,82 @@ function bindFlowCard(root, card) {
   });
 }
 
-async function checkHealthSafely() {
+async function checkHealthSafely(signal) {
   try {
-    return await apiFetch("/api/health/check", { method: "POST", body: "{}" });
-  } catch {
+    return await apiFetch("/api/health/check", { method: "POST", body: "{}", signal });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
     // Engines without /health/check fall back to raw flow state.
     return null;
   }
 }
 
-export async function renderOnboarding(root, { skipAutoStart = false } = {}) {
+const FLOW_PLACEHOLDER = `<span class="sr-only">${t("onboarding.loading")}</span><span class="skel skel-title"></span><span class="skel skel-line" style="width:90%"></span><span class="skel skel-line" style="width:70%"></span><span class="skel skel-line" style="width:80%"></span>`;
+
+/**
+ * Draws the view. The key card appears as soon as the onboarding state is there; the install flow card follows when the
+ * flow and the health check have answered (the check can take a while). `alive` turns false once the user left.
+ */
+async function loadAndDraw(root, { skipAutoStart = false, signal, alive = () => true } = {}) {
   stopPolling();
   docsFolder = undefined;
-  const [onboarding, rawFlow, llm] = await Promise.all([apiFetch("/api/onboarding"), apiFetch("/api/onboarding/flow"), apiFetch("/api/llm")]);
-  const isInitial = rawFlow.status === "idle" || rawFlow.status === "needs_api_key";
-  const health = isInitial ? await checkHealthSafely() : null;
-  const flow = isInitial && health ? mergeHealthIntoFlow(rawFlow, health) : rawFlow;
-
+  const flowRequest = apiFetch("/api/onboarding/flow", { signal });
+  flowRequest.catch(() => {
+    // Handled where the answer is awaited; this keeps an aborted request from being reported twice.
+  });
+  const [onboarding, llm] = await Promise.all([apiFetch("/api/onboarding", { signal }), apiFetch("/api/llm", { signal })]);
+  if (!alive()) return;
   root.innerHTML = `
+    <div id="first-run-dots"></div>
+    <div id="first-run-finish"></div>
     <div class="card row" style="justify-content:space-between;align-items:center;"><span class="muted">${t("language.hint")}</span>${languagePickerHtml()}</div>
-    ${llmCardHtml(llm, t("onboarding.31"), { submitLabel: llm.provider ? t("onboarding.32") : t("onboarding.33") })}
-    <div id="flow-card" class="card"></div>
+    ${llmCardHtml(llm, t("onboarding.keyCardTitle"), { submitLabel: llm.provider ? t("onboarding.saveAndVerify") : t("onboarding.saveAndStartInstall") })}
+    <div id="flow-card" class="card" aria-busy="true">${FLOW_PLACEHOLDER}</div>
     ${autostartNoticeHtml(onboarding)}
   `;
-
-  const card = document.getElementById("flow-card");
-  showFlow(card, flow);
-  bindFlowCard(root, card);
+  // Saving a key starts the automatic install flow immediately without requiring another click.
   bindLanguagePicker();
-  // Saving the LLM choice starts the automatic install flow immediately without requiring another click.
   bindLlmCard({
     onSaved: async () => {
-      await renderOnboarding(root, { skipAutoStart: true });
+      await loadAndDraw(root, { skipAutoStart: true });
       await startFlow(document.getElementById("flow-card"));
     },
   });
   root.querySelector("[data-go-settings]")?.addEventListener("click", () => {
-    document.querySelector('.nav-item[data-view="settings"]')?.click();
+    void navigateTo("settings");
   });
-  if (flow.status === "running") {
+
+  const rawFlow = await flowRequest;
+  if (rawFlow.status === "needs_api_key") beginFirstRun();
+  paintFirstRun(rawFlow);
+  const isInitial = rawFlow.status === "idle" || rawFlow.status === "needs_api_key";
+  const health = isInitial ? await checkHealthSafely(signal) : null;
+  const card = document.getElementById("flow-card");
+  if (!alive() || !card?.isConnected) return;
+  const flow = isInitial && health ? mergeHealthIntoFlow(rawFlow, health) : rawFlow;
+  maintenance = await readMaintenance(signal);
+  card.removeAttribute("aria-busy");
+  showFlow(card, flow);
+  bindFlowCard(root, card);
+  if (maintenance) {
+    // The server comes back when maintenance ends, so redraw every 10 seconds until then.
+    const timer = setTimeout(() => {
+      if (card.isConnected) void loadAndDraw(root, { skipAutoStart: true });
+    }, 10_000);
+    stopPolling = () => clearTimeout(timer);
+  } else if (flow.status === "running") {
     watchFlow(card);
   } else if (!skipAutoStart && flow.status === "idle" && health && !health.ok) {
     void startFlow(card);
+  }
+}
+
+export async function renderOnboarding(root, ctx) {
+  ctx.frame(`<div class="card" aria-busy="true"><span class="sr-only">${t("onboarding.loading")}</span><span class="skel skel-title"></span><span class="skel skel-line" style="width:70%"></span><span class="skel skel-row"></span></div><div class="card" aria-busy="true">${FLOW_PLACEHOLDER}</div>`);
+  try {
+    await loadAndDraw(root, { signal: ctx.signal, alive: () => ctx.alive });
+  } catch (error) {
+    if (!ctx.alive || error.name === "AbortError") return;
+    throw error;
   }
 }

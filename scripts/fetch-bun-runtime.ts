@@ -14,12 +14,28 @@ const pkg = process.env.BUN_RUNTIME_PACKAGE || "bun-windows-x64";
 const dir = join(import.meta.dir, "..", ".cache", `${pkg}-${version}`);
 const exe = join(dir, "package", "bin", pkg.startsWith("bun-windows") ? "bun.exe" : "bun");
 
+/** GET with a per-attempt timeout and up to three attempts: a slow or flaky mirror gets more than one chance. */
+async function get(url: string): Promise<Response> {
+  let last: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+      if (response.status < 500) return response;
+      last = new Error(`registry answered ${response.status} for ${url}`);
+    } catch (e) {
+      last = e;
+    }
+    await Bun.sleep(attempt * 2000);
+  }
+  throw last;
+}
+
 if (!existsSync(exe)) {
-  const meta = await fetch(`${registry}/@oven%2f${pkg}/${version}`);
+  const meta = await get(`${registry}/@oven%2f${pkg}/${version}`);
   if (!meta.ok) throw new Error(`registry answered ${meta.status} for @oven/${pkg}@${version}`);
   const dist = ((await meta.json()) as { dist: { tarball: string; integrity: string } }).dist;
   const tarballUrl = `${registry}/@oven/${pkg}/-/${pkg}-${version}.tgz`;
-  const tarball = await fetch(tarballUrl);
+  const tarball = await get(tarballUrl);
   if (!tarball.ok) throw new Error(`registry answered ${tarball.status} for ${tarballUrl}`);
   const bytes = new Uint8Array(await tarball.arrayBuffer());
   const [algorithm, expected] = dist.integrity.split("-");

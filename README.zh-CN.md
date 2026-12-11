@@ -9,11 +9,11 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 - **一台电脑一个 brain。** 笔记和会话只保存在本机，gbrain 服务只监听 `127.0.0.1`。
-- **任意 LLM。** OpenAI、Anthropic、Google Gemini、`claude` CLI（`claude -p`），或公司内部的 OpenAI / Gemini 兼容端点。
+- **任意 LLM。** 以 OpenAI 为首选：粘贴密钥、从列表中选择模型、测试连接。也支持 Anthropic、Google Gemini、`claude` CLI（`claude -p`）、本机或远程 Ollama，以及自建的 OpenAI / Gemini 兼容网关。
 - **可在内网使用。** 代理、自定义 CA、TLS 校验开关、npm 镜像和 Ollama 下载镜像都可以配置。
 - **无需管理员权限。** 全部安装在用户目录。
 
-> **状态：早期版本。** 管理页面、托盘和命令行支持英文、简体中文和韩语（设置 → 语言，或 `gbrain-dock config --set language=zh-CN --apply`）。macOS 暂无菜单栏图标，管理页面在浏览器中打开。
+> **状态：早期版本。** 受支持的平台是 Windows。macOS 版本已有，但仍处于实验阶段：暂无菜单栏图标（管理页面在浏览器中打开），Ollama 安装和原地更新仅支持 Windows。管理页面、托盘和命令行支持英文、简体中文和韩语（设置 → 语言，或 `gbrain-dock config --set language=zh-CN --apply`）。
 
 ![状态面板：持续检查、gbrain 服务、Ollama、嵌入模型和 LLM](docs/images/dashboard-zh-CN.png)
 
@@ -48,6 +48,20 @@
 
 之后每 5 分钟检查一次并修复停止的组件。首次设置完成后请重启一次 AI 工具。
 
+## 功能
+
+| 页面 | 内容 |
+|---|---|
+| **记忆** | 按语义或精确词语搜索 brain 中的内容，可选择结果数量，打开并删除页面。 |
+| **文档目录** | 按计划索引目录。**查找推荐目录**会扫描电脑中的文档目录并自动归类，只查看目录路径、数量和文件名，不读取文件内容。 |
+| **会话** | 保存 AI 工具的对话并在后台生成摘要（可并行，支持备用模型）。失败的摘要会连同原因列出，旧的原始会话会被清理。 |
+| **导入过往对话** | 把以前的 omp、pi、Claude Code、Codex 会话导入 brain 作为页面。 |
+| **AI 工具** | 找出电脑上的 Claude Code、Codex、Cursor、omp、pi 配置，先预览再连接，也可再断开。 |
+| **更新** | GBrain-Dock 从 GitHub Releases 自动更新（自动或手动，可回滚）；gbrain 更新前会备份，失败则回滚。 |
+| **日志、托盘** | 合并的日志视图，可遮盖密钥后导出；托盘图标提供状态、打开、反馈和退出。 |
+| **反馈** | 打开已填好系统信息和截图的 GitHub issue。 |
+| **卸载** | 在 Windows **设置 → 应用**中：仅卸载程序（推荐），或同时删除设置、brain 和 Ollama。 |
+
 ## 快速开始
 
 ### Windows 10/11（x64）
@@ -58,7 +72,9 @@
 
 由于 exe 未做代码签名，SmartScreen 可能会警告：选择**更多信息 → 仍要运行**。可以用同一发布中的 `gbrain-dock.exe.sha256` 校验下载。
 
-### macOS 12+（Apple Silicon 或 Intel）
+### macOS 12+（Apple Silicon 或 Intel，实验阶段）
+
+macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可能有不完善之处。
 
 1. 从[最新发布](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)下载 `GBrain-Dock-<版本>-macos-arm64.dmg`（Apple Silicon）或 `-macos-x64.dmg`（Intel）。
 2. 打开 dmg，把 **GBrain-Dock** 拖到**应用程序**。
@@ -87,11 +103,11 @@
 | 商业 | Anthropic | API 密钥 | `anthropic:` |
 | 商业 | Google Gemini | API 密钥 | `google:` |
 | 商业 | claude CLI | 已登录的 `claude` | `claude-cli:` |
-| 内部 | 自定义 OpenAI 兼容端点 | Base URL，通常还需密钥 | `openai:` + Base URL |
-| 内部 | 自定义 Google 兼容端点 | Base URL，通常还需密钥 | `google:` + Base URL |
-| 本地 | Ollama | 运行中的 Ollama | `ollama:` |
+| 网关 | 自定义 OpenAI 兼容端点 | Base URL，通常还需密钥 | `openai:` + Base URL |
+| 网关 | 自定义 Google 兼容端点 | Base URL，通常还需密钥 | `google:` + Base URL |
+| 本地或共享 | Ollama | 本机或另一台电脑上运行的 Ollama | `ollama:` |
 
-**测试连接**会发送一条简短提示，并显示回答、模型和耗时。各提供方说明见 [docs/providers.md](docs/providers.md)。
+填入密钥后会从提供方获取模型列表。**测试连接**会发送一条简短提示，并显示回答、模型和耗时。各提供方说明见 [docs/providers.md](docs/providers.md)。
 
 ### 公司内部 LLM 示例
 
@@ -112,8 +128,12 @@
 ## 日常使用
 
 - **管理页面**：点击托盘图标（Windows），或再次启动 GBrain-Dock。
-- **添加文档**：在**文档目录**中添加目录，或把文件放入 `~/gbrain`。
+- **查找内容**：在**记忆**中按语义或精确词语搜索。
+- **添加文档**：在**文档目录**中添加目录（可用**查找推荐目录**），或把文件放入 `~/gbrain`。
+- **导入旧对话**：**会话 → 导入过往对话**。
 - **断开某个 AI 工具**：在 **AI 工具**中关闭该配置的开关，之后不会再自动连接。
+- **更新**：在**设置**中开启后自动更新；手动执行 `gbrain-dock update --apply`。
+- **反馈**：标题栏或托盘菜单中的**发送反馈**会打开已填好内容的 GitHub issue。
 - **关闭开机启动**：在**设置**或托盘菜单中关闭。
 
 ### 命令行
@@ -130,7 +150,7 @@ gbrain-dock harness remove --apply         # 断开 AI 工具（只移除 GBrain
 gbrain-dock help
 ```
 
-日志位于 `~/.gbrain-dock/logs/`。
+日志位于 `~/.gbrain-dock/logs/`，也可在**日志**页面查看。
 
 ## 故障排查
 
@@ -145,13 +165,16 @@ gbrain-dock help
 
 ## 卸载
 
-```sh
-gbrain-dock harness remove --apply
-gbrain-dock autostart off --apply
-gbrain-dock serve --stop
-```
+Windows：**设置 → 应用 → 已安装的应用 → GBrain-Dock → 卸载**，或 `gbrain-dock uninstall --apply`。弹出的窗口会询问还要删除什么：
 
-然后删除 `%LOCALAPPDATA%\gbrain-dock\`（Windows）或 `/Applications/GBrain-Dock.app`（macOS）。设置和 brain（`~/.gbrain-dock/`、`~/.gbrain/`）、Ollama、bun 会保留，不需要时请自行删除。
+| 选择 | 删除内容 |
+|---|---|
+| 不选额外项（推荐） | 程序、开机启动、托盘和开始菜单项。设置、brain 和 Ollama 保留，重装后可继续使用 |
+| 设置和 API 密钥 | `~/.gbrain-dock/`（`--remove-data`） |
+| Brain | `~/.gbrain/`，已保存的页面和记忆，无法恢复（`--remove-brain`） |
+| Ollama 和模型 | GBrain-Dock 安装的 Ollama（`--remove-ollama`） |
+
+不带 `--apply` 运行 `gbrain-dock uninstall` 只会列出将要执行的操作。macOS 上请退出应用并删除 `/Applications/GBrain-Dock.app`；先运行 `gbrain-dock harness remove --apply` 断开 AI 工具。
 
 ## 安全
 
@@ -164,6 +187,7 @@ gbrain-dock serve --stop
 
 - [LLM 提供方](docs/providers.md)
 - [内网与离线环境](docs/closed-networks.md)
+- [发布与更新源](docs/release.md)
 - [使用 claude CLI](docs/claude-cli.md)
 - [架构](docs/architecture.md)
 - [贡献指南](CONTRIBUTING.md)（包括如何添加语言）

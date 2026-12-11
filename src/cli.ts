@@ -54,13 +54,16 @@ const HELP = {
     brain: "brain restore --from <brain folder> [--apply]: put an existing brain (an earlier setup or a backup) in place of the current one, which is set aside; sources are re-stamped, a new MCP token is issued and the AI tools reconnected",
     "gbrain-update": "gbrain version on GitHub vs installed (--check asks now; --apply installs with backup, verification and rollback; --rollback --apply restores the previous version)",
     config: "show config.json (--set key=value --apply to change one value)",
-    update: "check for a new gbrain-dock release (--apply to install it)",
+    uninstall: "uninstall [--apply] [--ask] [--remove-data] [--remove-brain] [--remove-ollama]: remove gbrain-dock from this PC (--ask opens the choice window Apps & features shows); data stays unless chosen",
+    storage: "storage [cleanup] [--apply]: where gbrain-dock keeps things on this PC and how big they are; cleanup removes old backups and download leftovers",
+    update: "check for a new gbrain-dock release (--apply to install it; a running gbrain-dock serve is stopped, replaced and started again by itself, and the old version comes back if the new one does not start; --rollback --apply goes back one version)",
+    "update-run": "internal: carries out a self update after gbrain-dock serve stopped (started by serve, not by hand)",
     version: "print the gbrain-dock version",
   },
   global: { "--home <dir>": "use <dir> as the user home (isolated test run)", "--port <n>": "gbrain HTTP port", "--apply": "perform the plan" },
 };
 
-type Handler = (ctx: Ctx, args: ParsedArgs) => Promise<CommandResult>;
+type Handler = (ctx: Ctx, args: ParsedArgs, deps?: { shouldRecordCrashes?: boolean }) => Promise<CommandResult>;
 
 // Literal import() calls so bun build --compile bundles every command.
 async function lazy(load: () => Promise<Record<string, unknown>>, name: string): Promise<Handler> {
@@ -88,7 +91,7 @@ async function dispatch(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
     case "onboard":
       return (await lazy(() => import("./commands/onboard.ts"), "onboardCommand"))(ctx, args);
     case "serve":
-      return (await lazy(() => import("./commands/serve.ts"), "serveCommand"))(ctx, args);
+      return (await lazy(() => import("./commands/serve.ts"), "serveCommand"))(ctx, args, { shouldRecordCrashes: true });
     case "ui-window":
       return (await lazy(() => import("./commands/ui-window.ts"), "uiWindowCommand"))(ctx, args);
     case "launch":
@@ -99,8 +102,14 @@ async function dispatch(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
       return (await lazy(() => import("./commands/config.ts"), "configCommand"))(ctx, args);
     case "status":
       return (await lazy(() => import("./commands/status.ts"), "statusCommand"))(ctx, args);
+    case "uninstall":
+      return (await lazy(() => import("./commands/uninstall.ts"), "uninstallCommand"))(ctx, args);
+    case "storage":
+      return (await lazy(() => import("./commands/storage.ts"), "storageCommand"))(ctx, args);
     case "update":
       return (await lazy(() => import("./commands/update.ts"), "updateCommand"))(ctx, args);
+    case "update-run":
+      return (await lazy(() => import("./commands/update-run.ts"), "updateRunCommand"))(ctx, args);
     case "secret":
       return (await lazy(() => import("./commands/secret.ts"), "secretCommand"))(ctx, args);
     case "maintenance":
@@ -153,7 +162,9 @@ async function runLauncher(argv: string[]): Promise<{ result: CommandResult; exi
 
 if (import.meta.main) {
   const argv = process.argv.slice(2);
-  const isLaunch = parseArgs(argv).command === "launch";
+  const parsed = parseArgs(argv);
+  // Apps & features starts "uninstall --ask" in a console of its own: hidden, so only the choice window shows.
+  const isLaunch = parsed.command === "launch" || (parsed.command === "uninstall" && parsed.flags.ask === true);
   const { result, exitCode } = isLaunch ? await runLauncher(argv) : await run(argv);
   // The window opener reads the exit code of ui-window to pick the next way to show the UI.
   const code = parseArgs(argv).command === "ui-window" ? (await import("./commands/ui-window.ts")).windowExitCode(result.code, result.ok) : exitCode;

@@ -1,30 +1,31 @@
-import { apiFetch, closeModal, esc, openModal, renderCurrentView, runAction, showToast, withBusy } from "../core.js";
+import { apiFetch, closeModal, esc, openModal, productName, renderCurrentView, runAction, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
+import { skelTable, slot } from "../loader.js";
 
 const CONNECTION_META = {
-  dock: { label: t("harness.01"), cls: "pill-ok" },
-  not_connected: { label: t("harness.02"), cls: "pill-muted" },
-  user: { label: t("harness.03"), cls: "pill-info" },
-  modified: { label: t("harness.04"), cls: "pill-warn" },
-  official: { label: t("harness.05"), cls: "pill-info" },
-  mixed: { label: t("harness.06"), cls: "pill-warn" },
+  managed: { label: t("harness.connManaged"), cls: "pill-ok" },
+  not_connected: { label: t("harness.connNone"), cls: "pill-muted" },
+  user: { label: t("harness.connUser"), cls: "pill-info" },
+  modified: { label: t("harness.connModified"), cls: "pill-warn" },
+  official: { label: t("harness.connOfficial"), cls: "pill-info" },
+  mixed: { label: t("harness.connMixed"), cls: "pill-warn" },
 };
 
 const VERIFICATION_LABEL = {
-  verified: t("harness.07"),
-  mcp_only: t("harness.08"),
-  unverified: t("harness.09"),
+  verified: t("harness.verVerified"),
+  mcp_only: t("harness.verMcpOnly"),
+  unverified: t("harness.verUnverified"),
 };
 
 const OP_LABEL = {
-  file_write: t("harness.10"),
-  file_remove: t("harness.11"),
-  json_set: t("harness.12"),
-  json_remove: t("harness.13"),
-  block_upsert: t("harness.14"),
-  block_remove: t("harness.15"),
-  run: t("harness.16"),
-  skip: t("harness.17"),
+  file_write: t("harness.opFileWrite"),
+  file_remove: t("harness.opFileRemove"),
+  json_set: t("harness.opJsonSet"),
+  json_remove: t("harness.opJsonRemove"),
+  block_upsert: t("harness.opBlockUpsert"),
+  block_remove: t("harness.opBlockRemove"),
+  run: t("harness.opRun"),
+  skip: t("harness.opSkip"),
 };
 
 function renderStepDiff(step) {
@@ -41,9 +42,9 @@ function renderStepDiff(step) {
   let detail = "";
   if (step.op === "file_write") detail = `${step.bytes ?? "?"} bytes${step.sha256 ? `, sha256 ${step.sha256.slice(0, 12)}…` : ""}`;
   else if (step.op === "json_set") detail = `${step.pointer.join(".")} = ${JSON.stringify(step.value, null, 2)}`;
-  else if (step.op === "block_upsert") detail = `${t("harness.18", { id: step.id, lines: step.lines ?? "?" })}`;
+  else if (step.op === "block_upsert") detail = t("harness.blockLines", { id: step.id, lines: step.lines ?? "?" });
   else if (step.op === "run") detail = (step.argv ?? []).join(" ");
-  else if (step.op === "skip") detail = `${t("harness.19")}${step.reason}`;
+  else if (step.op === "skip") detail = t("harness.skipReason", { reason: step.reason });
 
   return `
     <div class="diff-step">
@@ -74,26 +75,26 @@ async function openHarnessPlanModal(harness, targetId, operation) {
       body: JSON.stringify({ harness, targetId, operation }),
     });
 
-    const opLabel = operation === "install" ? t("harness.20") : t("harness.21");
+    const opLabel = operation === "install" ? t("harness.opApply") : t("harness.opDisconnect");
     openModal({
-      title: `${t("harness.22", { label: plan.target.label, opLabel })}`,
+      title: t("harness.planTitle", { target: plan.target.label, op: opLabel }),
       bodyHtml: `
-        <div class="muted">${t("harness.23")}</div>
+        <div class="muted">${t("harness.planIntro")}</div>
         ${planWarningsHtml(plan)}
         <div class="diff-list">
           ${plan.steps.map(renderStepDiff).join("")}
         </div>
       `,
       footerButtons: [
-        { label: t("harness.24"), cls: "btn-ghost", onClick: closeModal },
+        { label: t("harness.cancel"), cls: "btn-ghost", onClick: closeModal },
         {
-          label: `${opLabel} ${t("harness.25")}`,
+          label: t("harness.confirmRun", { op: opLabel }),
           cls: operation === "remove" ? "btn-danger" : "btn-primary",
           onClick: () =>
             runAction("/api/harnesses/apply", {
               body: JSON.stringify({ harness, targetId, operation, confirmed: true }),
               onSuccess: closeModal,
-              successMessage: (result) => `${plan.target.label}${t("harness.26", { appliedSteps: result.appliedSteps })}`,
+              successMessage: (result) => t("harness.appliedToast", { target: plan.target.label, count: result.appliedSteps }),
             }),
         },
       ],
@@ -107,19 +108,34 @@ async function openHarnessPlanModal(harness, targetId, operation) {
 function harnessToggleHtml(item) {
   const harnessId = esc(item.target.harness);
   const targetId = esc(item.target.id);
-  const previewOp = item.enabled ? "remove" : "install";
   return `
-                      <label class="switch" title="${item.enabled ? t("harness.38") : t("harness.39")}">
+                      <label class="switch" title="${esc(item.enabled ? t("harness.toggleOffTitle", { product: productName() }) : t("harness.toggleOnTitle"))}">
                         <input class="harness-toggle" type="checkbox" data-h="${harnessId}" data-id="${targetId}" ${item.enabled ? "checked" : ""}>
-                      </label>
-                      <button class="btn btn-sm harness-act" data-h="${harnessId}" data-id="${targetId}" data-op="${previewOp}">${t("harness.27")}</button>`;
+                      </label>`;
+}
+
+/** The main line under the profile name: whether the connection format was verified. */
+function harnessSummaryHtml(item) {
+  return `<div class="muted" style="margin-top:3px;">${esc(VERIFICATION_LABEL[item.verification] ?? item.verification)}</div>`;
+}
+
+/** Collapsed details: the engine's notes and the list of changes a switch would make. */
+function harnessDetailsHtml(item) {
+  const op = item.enabled ? "remove" : "install";
+  const notes = (item.notes ?? []).map((note) => `<li>${esc(note)}</li>`).join("");
+  return `
+    <details class="harness-more">
+      <summary class="muted">${t("harness.details")}</summary>
+      ${notes ? `<ul class="muted harness-notes">${notes}</ul>` : ""}
+      <button class="btn btn-ghost btn-xs harness-act" type="button" data-h="${esc(item.target.harness)}" data-id="${esc(item.target.id)}" data-op="${op}">${item.enabled ? t("harness.previewOff") : t("harness.previewOn")}</button>
+    </details>`;
 }
 
 function harnessStateHtml(item) {
   const meta = CONNECTION_META[item.connection] ?? CONNECTION_META.not_connected;
   const extra = [
-    item.optedOut ? `<span class="pill pill-muted">${t("harness.28")}</span>` : "",
-    item.isNew ? `<span class="pill pill-info">${t("harness.29")}</span>` : "",
+    item.optedOut ? `<span class="pill pill-muted">${t("harness.userOff")}</span>` : "",
+    item.isNew ? `<span class="pill pill-info">${t("harness.newProfile")}</span>` : "",
   ].join(" ");
   return `<span class="pill ${meta.cls}">${esc(meta.label)}</span> ${extra}`;
 }
@@ -134,7 +150,11 @@ function bindHarnessToggles(root) {
           method: "POST",
           body: JSON.stringify({ harness: input.dataset.h, targetId: input.dataset.id, operation, confirmed: true }),
         });
-        showToast(`${result.item.target.label}: ${input.checked ? t("harness.40") : t("harness.41")} ${t("harness.30", { appliedSteps: result.appliedSteps })}`);
+        showToast(t("harness.toggleResult", {
+          target: result.item.target.label,
+          state: input.checked ? t("harness.stateConnected") : t("harness.stateDisconnected"),
+          count: result.appliedSteps,
+        }));
       } catch (error) {
         showToast(error.message, "err");
       }
@@ -148,28 +168,16 @@ function bindHarnessToggles(root) {
   });
 }
 
-export async function renderHarnesses(root) {
-  const items = await apiFetch("/api/harnesses");
-
-  root.innerHTML = `
-    <div class="card">
-      <div class="between">
-        <div>
-          <div class="card-title">${t("harness.31")}</div>
-          <div class="muted">${t("harness.32")}</div>
-        </div>
-      </div>
-    </div>
-
+export function harnessTableHtml(items) {
+  return `
     <div class="card table-wrap" style="padding:0;">
       <table class="table">
         <thead>
           <tr>
-            <th>${t("harness.33")}</th>
-            <th>${t("harness.34")}</th>
-            <th>${t("harness.35")}</th>
-            <th>${t("harness.36")}</th>
-            <th>${t("harness.37")}</th>
+            <th>${t("harness.colProfile")}</th>
+            <th>${t("harness.colPath")}</th>
+            <th>${t("harness.colState")}</th>
+            <th>${t("harness.colConnection")}</th>
           </tr>
         </thead>
         <tbody>
@@ -181,11 +189,11 @@ export async function renderHarnesses(root) {
                 <tr>
                   <td>
                     <strong>${esc(item.target.label)}</strong>
-                    ${item.notes?.length ? `<div class="muted" style="margin-top:3px;">${esc(item.notes[0])}</div>` : ""}
+                    ${harnessSummaryHtml(item)}
+                    ${harnessDetailsHtml(item)}
                   </td>
                   <td class="mono muted">${esc(item.target.root)}</td>
                   <td>${harnessStateHtml(item)}</td>
-                  <td><span class="pill pill-muted">${esc(VERIFICATION_LABEL[item.verification] ?? item.verification)}</span></td>
                   <td>
                     <div class="row" style="flex-wrap:nowrap;">
                       ${harnessToggleHtml(item)}
@@ -194,12 +202,33 @@ export async function renderHarnesses(root) {
                 </tr>`;
                   })
                   .join("")
-              : `<tr><td colspan="5" class="muted">${t("harness.42")}</td></tr>`
+              : `<tr><td colspan="4" class="muted">${t("harness.noProfiles")}</td></tr>`
           }
         </tbody>
       </table>
-    </div>
-  `;
+    </div>`;
+}
 
-  bindHarnessToggles(root);
+export async function renderHarnesses(root, ctx) {
+  ctx.frame(`
+    <div class="card">
+      <div class="between">
+        <div>
+          <div class="card-title">${t("harness.pageTitle")}</div>
+          <div class="muted">${t("harness.pageDesc", { product: productName() })}</div>
+        </div>
+      </div>
+    </div>
+    ${slot("harness-table", skelTable(4))}
+  `);
+
+  await ctx.card(root.querySelector("#harness-table"), {
+    key: "harnesses:list",
+    label: t("harness.cardLabel"),
+    load: (signal) => apiFetch("/api/harnesses", { signal }),
+    render: (items, element) => {
+      element.innerHTML = harnessTableHtml(items);
+      bindHarnessToggles(root);
+    },
+  });
 }

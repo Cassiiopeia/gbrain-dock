@@ -1,5 +1,6 @@
-// Shared helpers for the web UI views: API calls, toasts, the modal, the theme and formatting.
+// Shared helpers for the web UI views: API calls, toasts, the modal, the theme, first-run state and formatting.
 
+import { icon } from "./icons.js";
 import { LOCALE, t } from "./i18n.js";
 
 const dockToken = document.querySelector('meta[name="gbrain-dock-token"]')?.getAttribute("content") ?? "";
@@ -8,7 +9,7 @@ const TOKEN_HEADER = document.querySelector('meta[name="gbrain-dock-token-header
 
 export const UNAVAILABLE_TEXT = t("core.01");
 
-export let features = { mode: "mock", serverStartStop: true, ingest: true, summarySchedule: true, worklogs: true, updateChannel: true, dataDirEdit: true };
+export let features = { mode: "mock", serveStop: true, ollamaControl: true, ingest: true, summarySchedule: true, worklogs: true, updateChannel: true };
 
 export function esc(value) {
   return String(value ?? "")
@@ -26,6 +27,18 @@ export function fmtTime(iso) {
   return date.toLocaleString(LOCALE, { hour12: false });
 }
 
+/** Locale-grouped integer ("1,234"). */
+export function fmtNumber(value) {
+  return Number(value ?? 0).toLocaleString(LOCALE);
+}
+
+/** Rough time of the first index (import and search preparation) from the document count; an estimate from measured speed. */
+export function estimateIndexText(docCount) {
+  if (!docCount || docCount <= 0) return "";
+  const minutes = Math.max(1, Math.round((docCount * 0.9) / 60));
+  return minutes >= 90 ? t("core.estimateHours", { n: (minutes / 60).toFixed(1) }) : t("core.estimateMinutes", { n: minutes });
+}
+
 export function fmtUptime(totalSeconds) {
   if (!totalSeconds || totalSeconds <= 0) return "-";
   const hours = Math.floor(totalSeconds / 3600);
@@ -38,7 +51,10 @@ export function showToast(message, kind = "ok") {
   const root = document.getElementById("toast-root");
   const toast = document.createElement("div");
   toast.className = `toast ${kind}`;
-  toast.textContent = message;
+  toast.innerHTML = icon(kind === "err" ? "statusErr" : kind === "ok" ? "statusOk" : "statusInfo", { size: 16 });
+  const text = document.createElement("span");
+  text.textContent = message;
+  toast.appendChild(text);
   root.appendChild(toast);
   setTimeout(() => toast.remove(), 3500);
 }
@@ -65,7 +81,7 @@ export async function copyText(text) {
 }
 
 /** Product name the server wrote into the page (one place to rename it: src/core/product.ts). */
-function productName() {
+export function productName() {
   return document.querySelector(".brand-title")?.textContent?.trim() || "gbrain";
 }
 
@@ -83,6 +99,34 @@ export async function apiFetch(path, options = {}) {
     throw error;
   }
   return payload.data;
+}
+
+/** Size as "3.2 MB". */
+export function fmtBytes(bytes) {
+  if (bytes === null || bytes === undefined) return "-";
+  if (bytes === 0) return "0 KB";
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/** Saves a file the engine streams (POST `path`): the browser's download, named by the answer's Content-Disposition. */
+export async function downloadFromApi(path) {
+  const response = await fetch(path, { method: "POST", headers: { [TOKEN_HEADER]: dockToken, "Content-Type": "application/json" }, body: "{}" });
+  if (!response.ok) {
+    const failed = await response.json().catch(() => null);
+    throw new Error(failed?.error || t("core.06", { status: response.status }));
+  }
+  const blob = await response.blob();
+  const filename = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "download.zip";
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  return { filename, size: blob.size };
 }
 
 /** Sends a mutating request, then toasts and re-renders; any failure is shown as an error toast. */
@@ -111,6 +155,9 @@ const HEALTH_META = {
   stopped: { label: t("core.08"), cls: "pill-muted" },
   degraded: { label: t("core.09"), cls: "pill-warn" },
   error: { label: t("core.10"), cls: "pill-err" },
+  maintenance: { label: t("core.maintenance"), cls: "pill-info" },
+  starting: { label: t("core.starting"), cls: "pill-info" },
+  setup: { label: t("core.setup"), cls: "pill-info" },
 };
 
 export function formatVersionText(version) {
@@ -118,17 +165,18 @@ export function formatVersionText(version) {
   return version.startsWith("v") ? version : `v${version}`;
 }
 
-export function updateTopStatus(status) {
+/** `maintenance`: a stopped server during an automatic run shows as "Running automatically", not as a fault. */
+export function updateTopStatus(status, { maintenance = false } = {}) {
   if (!status) return;
   const dot = document.getElementById("brand-dot");
-  if (dot) dot.className = `brand-mark ${status.serverState}`;
+  if (dot) dot.className = `brand-status ${maintenance ? "maintenance" : status.serverState}`;
   const verText = formatVersionText(status.dockVersion);
   const verEl = document.getElementById("sidebar-version");
   if (verEl) verEl.textContent = verText;
   document.title = status.dockVersion ? `${productName()} ${t("core.12", { verText })}` : `${productName()} ${t("core.13")}`;
   const pill = document.getElementById("server-pill");
   if (pill) {
-    const meta = HEALTH_META[status.serverState] ?? HEALTH_META.stopped;
+    const meta = maintenance ? HEALTH_META.maintenance : status.onboardingCompleted === false ? HEALTH_META.setup : status.serverStarting ? HEALTH_META.starting : (HEALTH_META[status.serverState] ?? HEALTH_META.stopped);
     pill.className = `pill ${meta.cls}`;
     pill.textContent = meta.label;
   }
@@ -162,7 +210,11 @@ function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   localStorage.setItem("gbrain-dock-theme", theme);
   const button = document.getElementById("theme-toggle");
-  button.textContent = theme === "dark" ? t("core.14") : t("core.15");
+  // The icon shows what a click switches to: a moon in the light theme, a sun in the dark one.
+  const label = theme === "dark" ? t("core.14") : t("core.15");
+  button.innerHTML = icon(theme === "dark" ? "sun" : "moon", { size: 16 });
+  button.setAttribute("aria-label", label);
+  button.title = label;
 }
 
 export function initTheme() {
@@ -197,10 +249,60 @@ export function openModal({ title, bodyHtml, footerButtons = [] }) {
 }
 
 let viewRenderer = async () => {};
+let viewNavigator = (view) => {
+  location.hash = `#${view}`;
+};
+let onboardingDoneState = null;
+
+const FIRST_RUN_KEY = "gbrain-dock-first-run";
+
+/** The first-run step after the install ("docs", "sessions"), or null when none is left. Remembered by this browser only. */
+export function firstRunStep() {
+  return localStorage.getItem(FIRST_RUN_KEY);
+}
+
+function paintOnboardingNav() {
+  if (onboardingDoneState === null) return;
+  document.querySelector(".nav-onboarding")?.classList.toggle("hidden", onboardingDoneState && !firstRunStep());
+}
+
+/** Moves the step. null ends it (skipping included); once the install is done the setup menu entry goes away. */
+export function setFirstRunStep(step) {
+  if (step) localStorage.setItem(FIRST_RUN_KEY, step);
+  else localStorage.removeItem(FIRST_RUN_KEY);
+  paintOnboardingNav();
+}
+
+/** Starts the first-run steps on a new install (no language model yet); an install that already worked is left alone. */
+export function beginFirstRun() {
+  if (firstRunStep() === null) setFirstRunStep("docs");
+}
+
+/** Keeps the sidebar setup entry and the dashboard banner in step with the onboarding state. */
+export function syncOnboardingNav(done) {
+  onboardingDoneState = Boolean(done);
+  paintOnboardingNav();
+  const banner = document.getElementById("dash-onboarding");
+  if (banner && onboardingDoneState) banner.innerHTML = "";
+}
+
+/** A small dot beside the update menu while a new version waits. */
+export function updateNavBadge(hasUpdate) {
+  const dot = document.getElementById("update-nav-dot");
+  if (dot) dot.classList.toggle("hidden", !hasUpdate);
+}
 
 /** The router registers itself here so views and actions can re-render without importing it. */
 export function setViewRenderer(render) {
   viewRenderer = render;
+}
+
+export function setNavigator(navigate) {
+  viewNavigator = navigate;
+}
+
+export function navigateTo(view, opts) {
+  return viewNavigator(view, opts);
 }
 
 export function renderCurrentView() {

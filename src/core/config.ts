@@ -1,10 +1,11 @@
 import type { Language } from "./i18n.ts";
-import { copyFileSync, existsSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { defaultDiscoverConfig, type DiscoverConfig } from "./discover-defaults.ts";
 import { migrateDocsConfig, normalizeDocsFolders, type DocsFolder } from "./docs-folders.ts";
 import { OLLAMA_DEFAULT_URL, ollamaReleaseUrl } from "./endpoints.ts";
 import type { LlmProvider } from "./llm.ts";
-import { detectIndent, readText, writeJsonAtomic } from "./fsutil.ts";
+import { detectIndent, readJsonObject, readText, writeJsonAtomic } from "./fsutil.ts";
 import { PRODUCT_NAME } from "./product.ts";
 
 export type { DocsFolder } from "./docs-folders.ts";
@@ -45,6 +46,8 @@ export interface AppConfig {
     remote: boolean;
     /** OLLAMA_MODELS for the Ollama gbrain-dock starts; null keeps Ollama's default (~/.ollama/models). */
     modelsDir: string | null;
+    /** true (default): the Ollama gbrain-dock starts ignores every GPU. Most PCs have none, and a small card's driver can crash the embedding model; false lets Ollama use the GPU. */
+    cpuOnly: boolean;
   };
   gbrain: {
     /** Version pinned by this gbrain-dock build. */
@@ -102,8 +105,11 @@ export interface AppConfig {
     workers: number;
     /** Pass --allow-noncanonical-root (the source root registered in gbrain is not the folder itself). */
     allowNoncanonicalRoot: boolean;
+    /** Upper limits of one run; a step that keeps reporting progress may use all of it. */
     importTimeoutMinutes: number;
     embedTimeoutMinutes: number;
+    /** A step that prints nothing for this long is stopped (it is stuck, not slow). */
+    stallMinutes: number;
   };
   summarize: {
     /** Summarize captured sessions into worklog pages during maintenance. */
@@ -114,6 +120,14 @@ export interface AppConfig {
     maxTranscriptChars: number;
     /** Raw session pages of summarized sessions older than this many days are deleted (soft); 0 keeps them. */
     retentionDays: number;
+    /** Model tried once when the main one fails (timeout, error, empty answer); empty turns it off. Same provider as ai. */
+    fallbackModel: string;
+    /** Also summarize sessions once when gbrain-dock starts (the gbrain server stays up: only changed sessions are read). */
+    onStart: boolean;
+    /** Summarize changed sessions again every this many minutes while gbrain-dock runs; 0 turns it off. */
+    everyMinutes: number;
+    /** Sessions sent to the model at the same time (1 to 6). */
+    parallel: number;
   };
   schedule: {
     /** Run maintenance (import, embed, summarize) on the days and times below while gbrain-dock serve runs. */
@@ -124,12 +138,20 @@ export interface AppConfig {
     times: string[];
   };
   update: {
+    /**
+     * Install a newer release by itself while gbrain-dock serve runs. On unless config.json says otherwise; isolated (--home)
+     * and headless runs apply it only when config.json sets it (see core/update-auto.ts).
+     */
     auto: boolean;
+    /** Hours between release checks of gbrain-dock serve (the first check comes after two minutes at most). */
+    checkIntervalHours: number;
     /** Release feed URL (latest.json); null: the GitHub Releases of this project. */
     source: string | null;
     /** false: accept the feed host's certificate unverified (network.verifyTls=false does it for every request). */
     verifyTls: boolean;
   };
+  /** Document folder discovery: scan limits, exclusions and AI use. */
+  discover: DiscoverConfig;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -154,6 +176,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     manage: false,
     remote: false,
     modelsDir: null,
+    cpuOnly: true,
   },
   gbrain: {
     pinnedRef: "github:garrytan/gbrain#stable",
@@ -173,17 +196,23 @@ export const DEFAULT_CONFIG: AppConfig = {
     source: "common",
     workers: 4,
     allowNoncanonicalRoot: true,
-    importTimeoutMinutes: 15,
-    embedTimeoutMinutes: 30,
+    importTimeoutMinutes: 120,
+    embedTimeoutMinutes: 240,
+    stallMinutes: 10,
   },
   summarize: {
     enabled: true,
-    timeoutSeconds: 180,
+    timeoutSeconds: 600,
     maxTranscriptChars: 60000,
-    retentionDays: 14,
+    retentionDays: 0,
+    fallbackModel: "",
+    onStart: true,
+    everyMinutes: 60,
+    parallel: 3,
   },
   schedule: { enabled: false, days: ["mon", "tue", "wed", "thu", "fri"], times: ["12:00", "17:20"] },
-  update: { auto: false, source: null, verifyTls: true },
+  update: { auto: true, checkIntervalHours: 1, source: null, verifyTls: true },
+  discover: defaultDiscoverConfig(),
 };
 
 function merge<T>(base: T, over: unknown): T {
@@ -215,13 +244,10 @@ export function loadConfig(stateDir: string): AppConfig {
   const file = configPath(stateDir);
   const base = structuredClone(DEFAULT_CONFIG);
   if (!existsSync(file)) return base;
-  let raw: Record<string, unknown>;
-  try {
-    raw = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    // An unreadable config falls back to defaults; doctor reports the broken file.
-    return base;
-  }
+  // A UTF-8 BOM (Notepad, PowerShell 5) is accepted; an unreadable config falls back to defaults and doctor reports the broken file.
+  const read = readJsonObject(file);
+  if (read.state !== "ok") return base;
+  const raw = read.value;
   if (raw && typeof raw === "object" && !Array.isArray(raw) && migrateDocsConfig(raw)) saveMigrated(file, raw);
   const config = merge(base, raw);
   config.docsFolders = normalizeDocsFolders(config.docsFolders, config.ingest.source);

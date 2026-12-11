@@ -41,10 +41,17 @@ jobs:
             os: windows-latest
             target: bun-windows-x64
             out: dist/gbrain-dock.exe
+            run: true
+          - name: windows-x64-cross
+            os: ubuntu-latest
+            target: bun-windows-x64
+            out: dist/gbrain-dock.exe
+            run: false
           - name: macos-arm64
             os: macos-latest
             target: bun-darwin-arm64
             out: dist/gbrain-dock
+            run: true
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -59,8 +66,14 @@ jobs:
           GBRAIN_DOCK_OUTFILE: ${{ matrix.out }}
         run: bun scripts/build.ts
       - name: Smoke test
+        if: matrix.run
         shell: bash
         run: ./${{ matrix.out }} version
+      - name: Check the exe icon
+        if: matrix.target == 'bun-windows-x64'
+        run: bun -e 'const {brandPng}=await import("./src/core/brand-icon.ts");const exe=Buffer.from(await Bun.file(process.env.OUT).arrayBuffer());if(exe.indexOf(Buffer.from(brandPng(256)))<0){console.error("brand icon missing in the exe");process.exit(1)}'
+        env:
+          OUT: ${{ matrix.out }}
 
   package-macos:
     name: package (macos-${{ matrix.arch }})

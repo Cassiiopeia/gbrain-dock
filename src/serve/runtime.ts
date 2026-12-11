@@ -1,8 +1,9 @@
 // Runtime files of `gbrain-dock serve` under <stateDir>: pid files, UI token, stop request and the redacted server log.
 
 import { randomBytes } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { appendRotating, rotateLogFile } from "../core/log-rotate.ts";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic, writeTextAtomic } from "../core/fsutil.ts";
 import { redactText } from "../core/redact.ts";
@@ -82,9 +83,7 @@ export function readUiToken(ctx: Pick<Ctx, "stateDir">): string | null {
   }
 }
 
-const LOG_ROTATE_BYTES = 5 * 1024 * 1024;
-
-/** Append-only, redacted log. Known secret values are masked in addition to the generic patterns. */
+/** Append-only, redacted log that rotates at 5 MB (5 files kept). Known secret values are masked in addition to the generic patterns. */
 export class RedactedLog {
   private known: string[] = [];
   constructor(public readonly path: string) {}
@@ -94,11 +93,7 @@ export class RedactedLog {
   }
 
   rotateIfLarge(): void {
-    try {
-      if (existsSync(this.path) && statSync(this.path).size > LOG_ROTATE_BYTES) renameSync(this.path, `${this.path}.1`);
-    } catch {
-      // rotation is best effort
-    }
+    rotateLogFile(this.path);
   }
 
   write(source: string, text: string): void {
@@ -106,12 +101,8 @@ export class RedactedLog {
     const lines = text.replace(/\r/g, "").split("\n").filter((line) => line.length > 0);
     if (!lines.length) return;
     const out = lines.map((line) => `${timestamp} [${source}] ${redactText(line, this.known)}`).join("\n") + "\n";
-    try {
-      mkdirSync(dirname(this.path), { recursive: true });
-      appendFileSync(this.path, out, "utf8");
-    } catch {
-      // logging must never take the supervisor down
-    }
+    // Rotates at 5 MB (5 files kept); a failure only loses the line, logging must never take the supervisor down.
+    appendRotating(this.path, out);
   }
 }
 

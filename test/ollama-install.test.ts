@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { downloadFile, findSha256, type FetchFn, type SpawnRun } from "../src/core/download.ts";
 import { blobPath, installModel, installOllama, manifestPath, ollamaInstallDir, ollamaModelsDir, parseModelName } from "../src/core/ollama-install.ts";
-import { bunAssetName, bunReleaseUrl, embeddedBunPath, installBun, installGbrainPackage, pickNpmRegistry } from "../src/core/runtime-install.ts";
+import { bunAssetName, bunReleaseUrl, embeddedBunPath, installBun, installGbrainPackage, planNpmRegistries } from "../src/core/runtime-install.ts";
 import { probeOllama } from "../src/serve/probes.ts";
 import { fakeFetch, jsonResponse, tempCtx } from "./engine-helpers.ts";
 
@@ -305,7 +305,7 @@ describe("installBun and installGbrainPackage", () => {
     expect(runs.length).toBe(1);
   });
 
-  test("gbrain: without a configured registry bun's own default is kept and a failure is reported once", async () => {
+  test("gbrain: without a configured registry only npmjs is tried, twice for a failed resolve, and the failure is reported once", async () => {
     const ctx = noBunCtx();
     ctx.env = { ...ctx.env, BUN_CONFIG_REGISTRY: undefined, npm_config_registry: undefined, NPM_CONFIG_REGISTRY: undefined };
     const registries: (string | undefined)[] = [];
@@ -316,17 +316,18 @@ describe("installBun and installGbrainPackage", () => {
     const result = await installGbrainPackage(ctx, "C:\\b\\bun.exe", { spawn });
     expect(result.ok).toBe(false);
     expect(result.detail).toContain("failed to resolve");
-    expect(registries).toEqual([undefined]);
+    expect(registries).toEqual(["https://registry.npmjs.org", "https://registry.npmjs.org"]);
   });
 
-  test("npm registry choice: network.npmRegistry when set, nothing when the user set one in the environment", async () => {
+  test("npm registry order: a user-set registry first, then the configured mirror, then npmjs", async () => {
     const ctx = tempCtx();
     ctx.env = { ...ctx.env, BUN_CONFIG_REGISTRY: undefined, npm_config_registry: undefined, NPM_CONFIG_REGISTRY: undefined };
-    expect(await pickNpmRegistry(ctx)).toBeNull();
+    const answers = (async () => jsonResponse({ name: "zod" })) as unknown as FetchFn;
+    expect((await planNpmRegistries(ctx, answers)).order).toEqual(["https://registry.npmjs.org"]);
     ctx.config.network.npmRegistry = "http://mirror.example/";
-    expect(await pickNpmRegistry(ctx)).toBe("http://mirror.example");
+    expect((await planNpmRegistries(ctx, answers)).order).toEqual(["http://mirror.example", "https://registry.npmjs.org"]);
     ctx.env = { ...ctx.env, BUN_CONFIG_REGISTRY: "http://mine" };
-    expect(await pickNpmRegistry(ctx)).toBeNull();
+    expect((await planNpmRegistries(ctx, answers)).order[0]).toBe("http://mine");
   });
 });
 

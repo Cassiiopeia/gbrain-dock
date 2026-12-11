@@ -1,11 +1,13 @@
 // Files of the management window, all under the gbrain-dock state folder:
 //   run/ui-window.json   the open window (pid, window handle, how it opened; closedAt once it is closed)
 //   ui-window-state.json the last size and position, restored on the next start
+//   run/ui-window-fallback.json  why the last open did not end in the WebView2 window (absent once it did)
 //   logs/ui-window.log   one line per open: which path (WebView2 window, Edge app window, browser) and why
 //   tray-hints.json      which one-time tray balloons were already shown
 
-import { appendFileSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { appendRotating } from "../../core/log-rotate.ts";
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import type { Ctx } from "../../core/context.ts";
 import { readJsonObject, sha256, writeJsonAtomic } from "../../core/fsutil.ts";
 import type { Placement } from "./native.ts";
@@ -23,6 +25,15 @@ export interface WindowRecord {
   closedAt?: string;
 }
 
+/** The management UI was shown by something other than the WebView2 window, and why. */
+export interface WindowFallback {
+  mode: Exclude<WindowMode, "webview2">;
+  reason: string;
+  /** The registry says the Microsoft Edge WebView2 Runtime is not installed. */
+  runtimeMissing: boolean;
+  at: string;
+}
+
 export interface TrayHints {
   firstRunShownAt?: string;
   windowClosedShownAt?: string;
@@ -31,6 +42,7 @@ export interface TrayHints {
 type StateCtx = Pick<Ctx, "stateDir">;
 
 export const windowRecordPath = (ctx: StateCtx) => join(ctx.stateDir, "run", "ui-window.json");
+export const windowFallbackPath = (ctx: StateCtx) => join(ctx.stateDir, "run", "ui-window-fallback.json");
 export const windowStatePath = (ctx: StateCtx) => join(ctx.stateDir, "ui-window-state.json");
 export const windowLogPath = (ctx: StateCtx) => join(ctx.stateDir, "logs", "ui-window.log");
 export const trayHintsPath = (ctx: StateCtx) => join(ctx.stateDir, "tray-hints.json");
@@ -52,6 +64,22 @@ export function readWindowRecord(ctx: StateCtx): WindowRecord | null {
 
 export function writeWindowRecord(ctx: StateCtx, record: WindowRecord): void {
   writeJsonAtomic(windowRecordPath(ctx), record);
+}
+
+export function readWindowFallback(ctx: StateCtx): WindowFallback | null {
+  const read = readJsonObject(windowFallbackPath(ctx));
+  if (read.state !== "ok") return null;
+  const { mode, reason, runtimeMissing, at } = read.value as Partial<WindowFallback>;
+  if ((mode !== "edge-app" && mode !== "browser") || typeof reason !== "string" || typeof at !== "string") return null;
+  return { mode, reason, runtimeMissing: runtimeMissing === true, at };
+}
+
+export function writeWindowFallback(ctx: StateCtx, fallback: WindowFallback): void {
+  writeJsonAtomic(windowFallbackPath(ctx), fallback);
+}
+
+export function clearWindowFallback(ctx: StateCtx): void {
+  rmSync(windowFallbackPath(ctx), { force: true });
 }
 
 const isFiniteInt = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value);
@@ -85,11 +113,25 @@ export function markTrayHint(ctx: StateCtx, hint: keyof TrayHints, at: Date): vo
 
 /** Appends one timestamped line to logs/ui-window.log; logging never stops a window from opening. */
 export function logWindow(ctx: StateCtx, message: string, now = new Date()): void {
-  const file = windowLogPath(ctx);
+  // A read-only or missing log folder only loses the log line (appendRotating never throws); the window still opens.
+  appendRotating(windowLogPath(ctx), `${now.toISOString()} [window] ${message}\n`);
+}
+
+const FAILURE_LINE = /\[window\] ui-window \(pid (\d+)\) failed: (.*)$/;
+
+/** What `ui-window` of this pid logged when it failed (its stderr is not captured), or null. */
+export function readWindowFailure(ctx: StateCtx, pid: number | null): string | null {
+  if (pid === null) return null;
+  let tail: string;
   try {
-    mkdirSync(dirname(file), { recursive: true });
-    appendFileSync(file, `${now.toISOString()} [window] ${message}\n`, "utf8");
+    tail = readFileSync(windowLogPath(ctx), "utf8").slice(-16_384);
   } catch {
-    // A read-only or missing log folder only loses the log line; the window still opens.
+    // No log yet: the opener reports the exit code alone.
+    return null;
   }
+  for (const line of tail.split("\n").reverse()) {
+    const match = FAILURE_LINE.exec(line.trimEnd());
+    if (match && Number(match[1]) === pid) return match[2];
+  }
+  return null;
 }

@@ -47,6 +47,23 @@ export function docsPathProblem(path: string): string | null {
   return null;
 }
 
+/** Path up to the "*" (the whole path without one), as a comparison key. */
+function prefixKey(path: string): string {
+  const key = pathKey(path);
+  const star = key.indexOf("*");
+  return (star < 0 ? key : key.slice(0, star)).replace(/\/+$/, "");
+}
+
+/** Why registering path would index documents twice (a registered folder lies below it or holds it), or null. */
+export function overlapProblem(path: string, registered: string[]): string | null {
+  const mine = prefixKey(path);
+  if (!mine) return null;
+  const below = registered.filter((entry) => prefixKey(entry).startsWith(`${mine}/`)).length;
+  if (below) return m("docs-folders.overlapBelow", { count: below });
+  const inside = registered.find((entry) => !isWildcard(entry) && mine.startsWith(`${prefixKey(entry)}/`));
+  return inside ? m("docs-folders.overlapInside", { folder: inside }) : null;
+}
+
 function cleanExtensions(value: unknown): string[] {
   if (!Array.isArray(value)) return [...DEFAULT_DOC_EXTENSIONS];
   const out: string[] = [];

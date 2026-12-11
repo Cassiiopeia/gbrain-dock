@@ -1,12 +1,13 @@
-// Build dist/gbrain-dock.exe (bun --compile) with the version injected, plus dist/gbrain-dock.exe.sha256.
+// Build dist/gbrain-dock.exe (bun --compile) with the version injected and the brand icon set, plus dist/gbrain-dock.exe.sha256.
 //   GBRAIN_DOCK_VERSION              version to inject (default: package.json version)
 //   GBRAIN_DOCK_TARGET               compile target (default: bun-windows-x64)
-//   GBRAIN_DOCK_COMPILE_EXECUTABLE   bun runtime to embed instead of letting bun download it (cross-compiling)
+//   GBRAIN_DOCK_COMPILE_EXECUTABLE   windows bun runtime to embed instead of the host's or a downloaded one
 //   GBRAIN_DOCK_OUTFILE              output path (default: dist/gbrain-dock.exe on Windows targets, dist/gbrain-dock otherwise)
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { exeName } from "../src/core/product.ts";
+import { CLI_NAME, exeName } from "../src/core/product.ts";
+import { setExeIcon } from "./set-exe-icon.ts";
 
 const root = join(import.meta.dir, "..");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string };
@@ -28,11 +29,33 @@ const args = [
   "--outfile",
   outfile,
 ];
-if (process.env.GBRAIN_DOCK_COMPILE_EXECUTABLE) args.push(`--compile-executable-path=${process.env.GBRAIN_DOCK_COMPILE_EXECUTABLE}`);
+
+/** The windows bun runtime that --compile embeds: the override, this bun on a Windows x64 host, else the npm package. */
+async function windowsRuntime(): Promise<string> {
+  if (process.env.GBRAIN_DOCK_COMPILE_EXECUTABLE) return resolve(process.env.GBRAIN_DOCK_COMPILE_EXECUTABLE);
+  if (process.platform === "win32" && process.arch === "x64") return process.execPath;
+  const fetched = Bun.spawn([process.execPath, join(root, "scripts", "fetch-bun-runtime.ts")], { stdout: "pipe", stderr: "inherit", cwd: root, env: { ...process.env, BUN_RUNTIME_PACKAGE: "bun-windows-x64" } });
+  const out = await new Response(fetched.stdout).text();
+  if ((await fetched.exited) !== 0) throw new Error("could not fetch the windows bun runtime (see scripts/fetch-bun-runtime.ts)");
+  return out.trim().split(/\r?\n/).pop()!;
+}
 
 mkdirSync(dirname(outfile), { recursive: true });
+// The exe icon (Explorer, taskbar, Apps & features) is the brand icon. bun appends the program to the runtime exe
+// behind its resources, so the icon goes into a copy of the runtime first; a finished exe cannot be edited.
+const brandedRuntime = join(dirname(outfile), `${CLI_NAME}-runtime.exe`);
+const windows = target.startsWith("bun-windows");
+if (windows) {
+  copyFileSync(await windowsRuntime(), brandedRuntime);
+  setExeIcon(brandedRuntime);
+  args.push(`--compile-executable-path=${brandedRuntime}`);
+} else if (process.env.GBRAIN_DOCK_COMPILE_EXECUTABLE) {
+  args.push(`--compile-executable-path=${process.env.GBRAIN_DOCK_COMPILE_EXECUTABLE}`);
+}
 const build = Bun.spawn([process.execPath, ...args], { stdout: "inherit", stderr: "inherit", cwd: root });
-if ((await build.exited) !== 0) process.exit(1);
+const code = await build.exited;
+rmSync(brandedRuntime, { force: true });
+if (code !== 0) process.exit(1);
 
 // A String.raw template in the bundle keeps unicode escapes as text (bun writes non-ASCII that way): a PowerShell
 // script there would show escapes instead of Korean (the tray menu bug up to 0.4.2). Fail the build if the exe has one.
@@ -44,4 +67,4 @@ const hash = createHash("sha256");
 for await (const chunk of Bun.file(outfile).stream()) hash.update(chunk);
 const hex = hash.digest("hex");
 writeFileSync(`${outfile}.sha256`, `${hex}  ${basename(outfile)}\n`);
-console.log(JSON.stringify({ version, target, outfile, sha256: hex }));
+console.log(JSON.stringify({ version, target, outfile, sha256: hex, icon: windows ? "brand" : "none" }));

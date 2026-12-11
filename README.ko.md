@@ -9,11 +9,11 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 - **컴퓨터 한 대에 brain 하나.** 노트와 대화 기록은 내 컴퓨터에만 있고, gbrain 서버는 `127.0.0.1`에서만 열립니다.
-- **어떤 LLM이든.** OpenAI, Anthropic, Google Gemini, `claude` CLI(`claude -p`), 또는 회사의 OpenAI·Gemini 호환 엔드포인트.
+- **어떤 LLM이든.** OpenAI가 기본: 키를 붙여 넣고 목록에서 모델을 고른 뒤 연결을 테스트합니다. Anthropic, Google Gemini, `claude` CLI(`claude -p`), 로컬·원격 Ollama, 직접 운영하는 OpenAI·Gemini 호환 게이트웨이도 됩니다.
 - **폐쇄망에서도 동작.** 프록시, 사내 CA, TLS 검증 끄기, npm 레지스트리 미러, Ollama 다운로드 미러를 설정할 수 있습니다.
 - **관리자 권한 불필요.** 모두 사용자 폴더에 설치됩니다.
 
-> **상태: 초기 버전.** 관리 화면, 트레이, CLI는 영어·중국어 간체·한국어를 지원합니다(설정 → 언어, 또는 `gbrain-dock config --set language=ko --apply`). macOS에는 아직 메뉴 막대 아이콘이 없어 관리 화면이 브라우저로 열립니다.
+> **상태: 초기 버전.** 지원 플랫폼은 Windows입니다. macOS 빌드도 있지만 실험 단계입니다: 메뉴 막대 아이콘이 아직 없어 관리 화면이 브라우저로 열리고, Ollama 설치와 제자리 업데이트는 Windows에서만 됩니다. 관리 화면, 트레이, CLI는 영어·중국어 간체·한국어를 지원합니다(설정 → 언어, 또는 `gbrain-dock config --set language=ko --apply`).
 
 ![상태 대시보드: 상시 점검, gbrain 서버, Ollama, 임베딩 모델, LLM](docs/images/dashboard-ko.png)
 
@@ -48,6 +48,20 @@
 
 이후 5분마다 점검하고 멈춘 것을 복구합니다. 처음 설정 후 AI 도구를 한 번 다시 시작하세요.
 
+## 기능
+
+| 화면 | 내용 |
+|---|---|
+| **기억** | brain에 쌓인 내용을 뜻으로 찾거나 정확한 낱말로 찾고, 개수를 고르고, 페이지를 열어 지울 수 있습니다. |
+| **문서 폴더** | 폴더를 일정에 맞춰 색인합니다. **추천 폴더 찾기**는 PC의 문서 폴더를 찾아 묶어 줍니다. 폴더 경로·개수·파일 이름만 보며 파일 내용은 읽지 않습니다. |
+| **세션** | AI 도구의 대화를 저장하고 백그라운드에서 요약합니다(여러 개 동시, 대체 모델 지원). 실패한 요약은 이유와 함께 표시되고, 오래된 원본 세션은 정리됩니다. |
+| **지난 대화 불러오기** | 예전 omp, pi, Claude Code, Codex 세션을 brain 페이지로 가져옵니다. |
+| **AI 도구** | PC의 Claude Code, Codex, Cursor, omp, pi 프로필을 찾아 미리 보기 후 연결하고, 다시 끊을 수 있습니다. |
+| **업데이트** | GBrain-Dock은 GitHub Releases에서 스스로 업데이트하고(자동 또는 수동, 롤백 지원), gbrain은 백업 후 업데이트하며 실패하면 되돌립니다. |
+| **로그, 트레이** | 합쳐 보는 로그와 비밀을 가린 내보내기, 상태·열기·의견·종료가 있는 트레이 아이콘. |
+| **의견 보내기** | 시스템 정보와 스크린샷이 채워진 GitHub 이슈를 엽니다. |
+| **제거** | Windows **설정 → 앱**에서: 프로그램만 제거(권장) 또는 설정·brain·Ollama까지 제거. |
+
 ## 빠른 시작
 
 ### Windows 10/11 (x64)
@@ -58,7 +72,9 @@
 
 코드 서명이 없어 SmartScreen이 경고할 수 있습니다. **추가 정보 → 실행**을 누르세요. 같은 릴리스의 `gbrain-dock.exe.sha256`으로 확인할 수 있습니다.
 
-### macOS 12 이상 (Apple Silicon, Intel)
+### macOS 12 이상 (Apple Silicon, Intel, 실험 단계)
+
+macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 부분이 있을 수 있습니다.
 
 1. [최신 릴리스](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)에서 `GBrain-Dock-<버전>-macos-arm64.dmg`(Apple Silicon) 또는 `-macos-x64.dmg`(Intel)를 받습니다.
 2. dmg를 열고 **GBrain-Dock**을 **응용 프로그램**으로 끕니다.
@@ -87,11 +103,11 @@
 | 상용 | Anthropic | API 키 | `anthropic:` |
 | 상용 | Google Gemini | API 키 | `google:` |
 | 상용 | claude CLI | 로그인된 `claude` | `claude-cli:` |
-| 사내 | OpenAI 호환 엔드포인트 | 기본 URL, 대개 키 | `openai:` + 기본 URL |
-| 사내 | Google 호환 엔드포인트 | 기본 URL, 대개 키 | `google:` + 기본 URL |
-| 로컬 | Ollama | 실행 중인 Ollama | `ollama:` |
+| 게이트웨이 | OpenAI 호환 엔드포인트 | 기본 URL, 대개 키 | `openai:` + 기본 URL |
+| 게이트웨이 | Google 호환 엔드포인트 | 기본 URL, 대개 키 | `google:` + 기본 URL |
+| 로컬·공유 | Ollama | 이 컴퓨터 또는 다른 컴퓨터의 Ollama | `ollama:` |
 
-**연결 테스트**는 짧은 프롬프트를 하나 보내 답, 모델, 걸린 시간을 보여 줍니다. 제공자별 설명: [docs/providers.md](docs/providers.md).
+키를 넣으면 제공자에서 모델 목록을 가져옵니다. **연결 테스트**는 짧은 프롬프트를 하나 보내 답, 모델, 걸린 시간을 보여 줍니다. 제공자별 설명: [docs/providers.md](docs/providers.md).
 
 ### 사내 LLM 예시
 
@@ -112,8 +128,12 @@
 ## 사용
 
 - **관리 화면**: 트레이 아이콘 클릭(Windows) 또는 GBrain-Dock을 다시 실행.
-- **문서 추가**: **문서 폴더**에서 폴더를 추가하거나 `~/gbrain`에 파일을 넣습니다.
+- **찾기**: **기억**에서 뜻으로, 또는 정확한 낱말로 찾습니다.
+- **문서 추가**: **문서 폴더**에서 폴더를 추가하거나(**추천 폴더 찾기** 사용 가능) `~/gbrain`에 파일을 넣습니다.
+- **지난 대화 가져오기**: **세션 → 지난 대화 불러오기**.
 - **AI 도구 연결 끄기**: **AI 도구**에서 프로필 스위치를 끕니다. 다시 연결하지 않습니다.
+- **업데이트**: **설정**에서 켜면 자동, 수동은 `gbrain-dock update --apply`.
+- **의견 보내기**: 머리글이나 트레이 메뉴의 **의견 보내기**가 내용이 채워진 GitHub 이슈를 엽니다.
 - **자동 시작 끄기**: **설정** 또는 트레이 메뉴.
 
 ### 명령줄
@@ -130,7 +150,7 @@ gbrain-dock harness remove --apply         # AI 도구 연결 해제(GBrain-Dock
 gbrain-dock help
 ```
 
-로그는 `~/.gbrain-dock/logs/`에 있습니다.
+로그는 `~/.gbrain-dock/logs/`에 있고, **로그** 화면에서도 볼 수 있습니다.
 
 ## 문제 해결
 
@@ -145,13 +165,16 @@ gbrain-dock help
 
 ## 제거
 
-```sh
-gbrain-dock harness remove --apply
-gbrain-dock autostart off --apply
-gbrain-dock serve --stop
-```
+Windows: **설정 → 앱 → 설치된 앱 → GBrain-Dock → 제거**, 또는 `gbrain-dock uninstall --apply`. 창에서 함께 지울 것을 고릅니다.
 
-그다음 `%LOCALAPPDATA%\gbrain-dock\`(Windows) 또는 `/Applications/GBrain-Dock.app`(macOS)을 지웁니다. 설정과 brain(`~/.gbrain-dock/`, `~/.gbrain/`), Ollama, bun은 남으니 필요 없으면 직접 지우세요.
+| 선택 | 지워지는 것 |
+|---|---|
+| 추가 항목 없음(권장) | 프로그램, 자동 시작, 트레이, 시작 메뉴 항목. 설정·brain·Ollama는 남아 다시 설치하면 이어서 쓸 수 있습니다 |
+| 설정과 API 키 | `~/.gbrain-dock/` (`--remove-data`) |
+| brain | `~/.gbrain/`, 저장된 페이지와 기억. 되돌릴 수 없습니다 (`--remove-brain`) |
+| Ollama와 모델 | GBrain-Dock이 설치한 Ollama (`--remove-ollama`) |
+
+`--apply` 없이 `gbrain-dock uninstall`을 실행하면 무엇을 지우는지 미리 보여 줍니다. macOS에서는 앱을 종료하고 `/Applications/GBrain-Dock.app`을 지우세요. 먼저 `gbrain-dock harness remove --apply`로 AI 도구 연결을 해제합니다.
 
 ## 안전
 
@@ -164,6 +187,7 @@ gbrain-dock serve --stop
 
 - [LLM 제공자](docs/providers.md)
 - [폐쇄망·사내망](docs/closed-networks.md)
+- [릴리스와 업데이트 피드](docs/release.md)
 - [claude CLI 사용](docs/claude-cli.md)
 - [구조](docs/architecture.md)
 - [기여 안내](CONTRIBUTING.md)(언어 추가 방법 포함)

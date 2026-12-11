@@ -1,5 +1,6 @@
-// LLM provider card shared by onboarding and settings: pick a provider, base URL, model and key (or none), test the
-// connection with the unsaved values, then save. The stored key is shown masked; the eye button reveals it on demand.
+// LLM card shared by onboarding and settings. OpenAI comes first with a compact flow (key, load models, pick, test);
+// every other provider and the custom gateways sit in a collapsed "Other providers" section. The stored key is shown
+// masked; the eye button reveals it on demand. A connection test uses the unsaved form values.
 
 import { apiFetch, copyText, esc, renderCurrentView, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
@@ -12,7 +13,6 @@ const COPY_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 
 /** Short help under the form, per provider. */
 const PROVIDER_HELP = {
-  openai: t("llm.01"),
   anthropic: t("llm.02"),
   google: t("llm.03"),
   "openai-compatible": t("llm.04"),
@@ -21,66 +21,90 @@ const PROVIDER_HELP = {
   "claude-cli": t("llm.07"),
 };
 
+/** Providers whose public API lists models for a key. */
+const LISTS_MODELS = new Set(["anthropic", "google", "openai-compatible", "google-compatible"]);
+
 let state = null;
 
 function providerOf(id) {
   return state?.providers.find((provider) => provider.id === id) ?? null;
 }
 
-function formFieldsHtml(providerId) {
+/** True when the "Other providers" section is the active choice. */
+const otherActive = () => Boolean(document.getElementById("llm-other")?.open && document.getElementById("llm-provider")?.value);
+
+function storedKeyHtml(prefix) {
+  const masked = state.apiKeyMasked || t("llm.34");
+  return `<div class="field"><label>${t("llm.35")}</label><div class="row apikey-view">
+        <code id="${prefix}key-value" class="input mono apikey-value" data-masked="${esc(masked)}">${esc(masked)}</code>
+        <button id="${prefix}key-reveal" class="btn btn-sm btn-icon" type="button" aria-pressed="false" aria-label="${t("llm.36")}" title="${t("llm.36")}">${EYE_ICON}</button>
+        <button id="${prefix}key-copy" class="btn btn-sm" type="button" title="${t("llm.37")}">${COPY_ICON}${t("llm.38")}</button>
+      </div></div>`;
+}
+
+function keyInputHtml(prefix, keyStored) {
+  return `<div class="field">
+        <label for="${prefix}key-input">${keyStored ? t("llm.39") : t("llm.apiKey")}</label>
+        <div class="row" style="flex-wrap:nowrap;">
+          <input id="${prefix}key-input" class="input mono" style="flex:1;" type="password" autocomplete="off" placeholder="${keyStored ? t("llm.40") : "sk-..."}">
+          <button id="${prefix}key-toggle" class="btn btn-sm btn-icon" type="button" aria-pressed="false" aria-label="${t("llm.41")}" title="${t("llm.41")}">${EYE_ICON}</button>
+        </div>
+      </div>`;
+}
+
+/** OpenAI: key, Load models, model select (the suggested one preselected). */
+function openAiPanelHtml(showStored) {
+  const info = providerOf("openai");
+  const current = state.provider === "openai" && state.model ? state.model : info.exampleModel;
+  const keyStored = state.hasApiKey && showStored;
+  return `
+    <div class="llm-openai">
+      ${keyStored ? storedKeyHtml("llm-oa-") : ""}
+      ${keyInputHtml("llm-oa-", keyStored)}
+      <div class="field">
+        <label for="llm-oa-model">${t("llm.09")}</label>
+        <div class="row" style="flex-wrap:nowrap;">
+          <select id="llm-oa-model" class="select mono" style="flex:1;"><option value="${esc(current)}" selected>${esc(current)}</option></select>
+          <button id="llm-oa-load" class="btn btn-sm" type="button">${t("llm.loadModels")}</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+/** Fields of one provider in the "Other providers" section. */
+function otherFieldsHtml(providerId) {
   const info = providerOf(providerId);
   if (!info) return `<div class="muted">${t("llm.08")}</div>`;
   const same = state.provider === providerId;
-  const baseUrl = same ? state.baseUrl : "";
-  const model = same ? state.model : "";
   const isClaude = providerId === "claude-cli";
   const isOllama = providerId === "ollama";
-  const keyStored = state.hasApiKey && info.needsKey;
+  const keyStored = state.hasApiKey && info.needsKey && state.provider !== "openai";
   return `
     <div class="muted" style="margin-bottom:12px;">${esc(PROVIDER_HELP[providerId] ?? "")}</div>
     <div class="grid-2">
       ${
         isClaude
-          ? `<div class="field">
-        <label for="llm-claude-bin">${t("llm.29")}</label>
-        <input id="llm-claude-bin" class="input mono" type="text" value="${esc(state.claudeBin ?? "")}" placeholder="${t("llm.30")}">
-      </div>`
-          : `<div class="field">
-        <label for="llm-base-url">${isOllama ? t("llm.31") : info.needsBaseUrl ? t("llm.32") : t("llm.33")}</label>
-        <input id="llm-base-url" class="input mono" type="url" value="${esc(baseUrl)}" placeholder="${esc(isOllama ? "http://127.0.0.1:11434" : info.defaultBaseUrl ?? "")}">
-      </div>`
+          ? `<div class="field"><label for="llm-claude-bin">${t("llm.29")}</label>
+        <input id="llm-claude-bin" class="input mono" type="text" value="${esc(state.claudeBin ?? "")}" placeholder="${t("llm.30")}"></div>`
+          : `<div class="field"><label for="llm-base-url">${isOllama ? t("llm.31") : info.needsBaseUrl ? t("llm.32") : t("llm.33")}</label>
+        <input id="llm-base-url" class="input mono" type="url" value="${esc(same ? state.baseUrl : "")}" placeholder="${esc(isOllama ? "http://127.0.0.1:11434" : info.defaultBaseUrl ?? "")}"></div>`
       }
       <div class="field">
         <label for="llm-model">${t("llm.09")}</label>
-        <input id="llm-model" class="input mono" type="text" value="${esc(model)}" placeholder="${esc(info.exampleModel)}">
+        <div class="row" style="flex-wrap:nowrap;">
+          <input id="llm-model" class="input mono" style="flex:1;" type="text" list="llm-model-list" value="${esc(same ? state.model : "")}" placeholder="${esc(info.exampleModel)}">
+          ${LISTS_MODELS.has(providerId) ? `<button id="llm-load" class="btn btn-sm" type="button">${t("llm.loadModels")}</button>` : ""}
+        </div>
+        <datalist id="llm-model-list"></datalist>
       </div>
     </div>
-    ${
-      info.needsKey
-        ? `${
-            keyStored
-              ? `<div class="field"><label>${t("llm.35")}</label><div class="row apikey-view">
-        <code id="llm-key-value" class="input mono apikey-value" data-masked="${esc(state.apiKeyMasked || t("llm.34"))}">${esc(state.apiKeyMasked || t("llm.34"))}</code>
-        <button id="llm-key-reveal" class="btn btn-sm btn-icon" type="button" aria-pressed="false" aria-label="${t("llm.36")}" title="${t("llm.36")}">${EYE_ICON}</button>
-        <button id="llm-key-copy" class="btn btn-sm" type="button" title="${t("llm.37")}">${COPY_ICON}${t("llm.38")}</button>
-      </div></div>`
-              : ""
-          }
-      <div class="field">
-        <label for="llm-key-input">${keyStored ? t("llm.39") : t("llm.apiKey")}</label>
-        <div class="row" style="flex-wrap:nowrap;">
-          <input id="llm-key-input" class="input mono" style="flex:1;" type="password" autocomplete="off" placeholder="${keyStored ? t("llm.40") : "sk-..."}">
-          <button id="llm-key-toggle" class="btn btn-sm btn-icon" type="button" aria-pressed="false" aria-label="${t("llm.41")}" title="${t("llm.41")}">${EYE_ICON}</button>
-        </div>
-      </div>`
-        : `<div class="muted" style="margin-bottom:12px;">${t("llm.42")}</div>`
-    }
-    <div id="llm-test-result" class="muted" style="margin-bottom:12px;"></div>`;
+    ${info.needsKey ? `${keyStored ? storedKeyHtml("llm-") : ""}${keyInputHtml("llm-", keyStored)}` : `<div class="muted" style="margin-bottom:12px;">${t("llm.42")}</div>`}`;
 }
 
 /** The card; `title` and the save label differ between onboarding and settings. */
 export function llmCardHtml(view, title, { submitLabel = t("llm.10") } = {}) {
   state = view;
+  const isOther = Boolean(view.provider && view.provider !== "openai");
   const groups = [
     ["commercial", t("llm.11")],
     ["custom", t("llm.12")],
@@ -89,29 +113,35 @@ export function llmCardHtml(view, title, { submitLabel = t("llm.10") } = {}) {
   const options = groups
     .map(([group, label]) => {
       const items = view.providers
-        .filter((provider) => provider.group === group)
+        .filter((provider) => provider.group === group && provider.id !== "openai")
         .map((provider) => `<option value="${esc(provider.id)}" ${view.provider === provider.id ? "selected" : ""}>${esc(provider.label)}</option>`)
         .join("");
       return items ? `<optgroup label="${esc(label)}">${items}</optgroup>` : "";
     })
     .join("");
   return `
-    <form id="llm-form" class="card">
+    <form id="llm-form" class="card ${isOther ? "llm-mode-other" : ""}" tabindex="-1">
       <div class="card-header">
         <div>
           <div class="card-title">${esc(title)}</div>
           <div class="muted">${t("llm.14")}</div>
         </div>
-        <span class="pill ${view.provider ? "pill-ok" : "pill-warn"}">${view.provider ? t("llm.43") : t("llm.44")}</span>
+        <span id="llm-status" class="pill ${view.provider ? "pill-ok" : "pill-warn"}">${view.provider ? t("llm.43") : t("llm.44")}</span>
       </div>
-      <div class="field">
-        <label for="llm-provider">${t("llm.15")}</label>
-        <select id="llm-provider" class="select">
-          <option value="" ${view.provider ? "" : "selected"} disabled>${t("llm.16")}</option>
-          ${options}
-        </select>
-      </div>
-      <div id="llm-fields">${formFieldsHtml(view.provider)}</div>
+      <div class="llm-openai-head"><strong>OpenAI</strong></div>
+      ${openAiPanelHtml(!isOther)}
+      <details id="llm-other" class="set-more" ${isOther ? "open" : ""}>
+        <summary class="muted">${t("llm.otherProviders")}</summary>
+        <div class="field" style="margin-top:10px;">
+          <label for="llm-provider">${t("llm.15")}</label>
+          <select id="llm-provider" class="select">
+            <option value="" ${isOther ? "" : "selected"} disabled>${t("llm.16")}</option>
+            ${options}
+          </select>
+        </div>
+        <div id="llm-fields">${isOther ? otherFieldsHtml(view.provider) : ""}</div>
+      </details>
+      <div id="llm-test-result" class="muted" style="margin:12px 0;"></div>
       <div class="row" style="justify-content:flex-end;">
         <button id="llm-test" class="btn" type="button">${t("llm.17")}</button>
         <button class="btn btn-primary" type="submit">${esc(submitLabel)}</button>
@@ -120,24 +150,34 @@ export function llmCardHtml(view, title, { submitLabel = t("llm.10") } = {}) {
 }
 
 function readForm() {
-  const provider = document.getElementById("llm-provider").value;
   const value = (id) => document.getElementById(id)?.value.trim() ?? "";
-  return {
-    provider,
-    baseUrl: value("llm-base-url") || null,
-    model: value("llm-model"),
-    claudeBin: provider === "claude-cli" ? value("llm-claude-bin") || null : undefined,
-    apiKey: value("llm-key-input") || undefined,
-  };
+  if (otherActive()) {
+    const provider = document.getElementById("llm-provider").value;
+    return {
+      provider,
+      baseUrl: value("llm-base-url") || null,
+      model: value("llm-model"),
+      claudeBin: provider === "claude-cli" ? value("llm-claude-bin") || null : undefined,
+      apiKey: value("llm-key-input") || undefined,
+    };
+  }
+  return { provider: "openai", baseUrl: null, model: value("llm-oa-model"), apiKey: value("llm-oa-key-input") || undefined };
 }
 
 function validate(form) {
   if (!form.provider) return t("llm.18");
   if (!form.model) return t("llm.19");
-  if (providerOf(form.provider)?.needsBaseUrl && !form.baseUrl) return t("llm.20");
   const info = providerOf(form.provider);
-  if (info?.needsKey && !form.apiKey && !(state.hasApiKey && info.needsKey)) return t("llm.21");
+  if (info?.needsBaseUrl && !form.baseUrl) return t("llm.20");
+  if (info?.needsKey && !form.apiKey && !state.hasApiKey) return t("llm.21");
   return null;
+}
+
+function setChip(kind, text) {
+  const chip = document.getElementById("llm-status");
+  if (!chip) return;
+  chip.className = `pill ${kind}`;
+  chip.textContent = text;
 }
 
 function showResult(result) {
@@ -147,13 +187,14 @@ function showResult(result) {
   el.innerHTML = result.ok
     ? `<span class="pill pill-ok">${t("llm.22")}</span> ${esc(result.baseUrl ?? "")} ${t("llm.23", { model: esc(result.model), ms: esc(String(result.ms)) })} <span class="mono">${esc(result.detail)}</span>`
     : `<strong>${t("llm.24")}</strong>: ${esc(result.detail)}`;
+  setChip(result.ok ? "pill-ok" : "pill-err", result.ok ? t("llm.chipConnected", { ms: result.ms }) : t("llm.24"));
 }
 
-function bindKeyButtons() {
+function bindKeyButtons(prefix) {
   // The full stored key lives only in this closure while shown; a re-render drops it.
   let revealed = null;
-  const valueEl = document.getElementById("llm-key-value");
-  const revealBtn = document.getElementById("llm-key-reveal");
+  const valueEl = document.getElementById(`${prefix}key-value`);
+  const revealBtn = document.getElementById(`${prefix}key-reveal`);
   const fetchKey = async () => (await apiFetch("/api/apikey/reveal", { method: "POST", body: "{}" })).apiKey;
   revealBtn?.addEventListener("click", () =>
     withBusy(revealBtn, async () => {
@@ -167,7 +208,7 @@ function bindKeyButtons() {
       }
     }),
   );
-  const copyBtn = document.getElementById("llm-key-copy");
+  const copyBtn = document.getElementById(`${prefix}key-copy`);
   copyBtn?.addEventListener("click", () =>
     withBusy(copyBtn, async () => {
       try {
@@ -178,9 +219,9 @@ function bindKeyButtons() {
       }
     }),
   );
-  const toggle = document.getElementById("llm-key-toggle");
+  const toggle = document.getElementById(`${prefix}key-toggle`);
   toggle?.addEventListener("click", () => {
-    const input = document.getElementById("llm-key-input");
+    const input = document.getElementById(`${prefix}key-input`);
     const show = input.type === "password";
     input.type = show ? "text" : "password";
     toggle.innerHTML = show ? EYE_OFF_ICON : EYE_ICON;
@@ -188,16 +229,61 @@ function bindKeyButtons() {
   });
 }
 
+/** Asks for the provider's model list with the typed key; fills `fill(models, suggested)`. */
+async function loadModels(button, form, fill) {
+  const needsKey = providerOf(form.provider)?.needsKey;
+  if (needsKey && !form.apiKey && !state.hasApiKey) return showToast(t("llm.21"), "err");
+  if (providerOf(form.provider)?.needsBaseUrl && !form.baseUrl) return showToast(t("llm.20"), "err");
+  await withBusy(button, async () => {
+    try {
+      const list = await apiFetch("/api/llm/models", { method: "POST", body: JSON.stringify({ provider: form.provider, apiKey: form.apiKey, baseUrl: form.baseUrl }) });
+      fill(list.models, list.suggested);
+      showToast(t("llm.modelsLoaded", { n: list.models.length }));
+    } catch (error) {
+      showToast(error.message, "err");
+      setChip("pill-err", error.message);
+    }
+  });
+}
+
+function bindOtherFields() {
+  bindKeyButtons("llm-");
+  const load = document.getElementById("llm-load");
+  load?.addEventListener("click", () =>
+    loadModels(load, readForm(), (models, suggested) => {
+      document.getElementById("llm-model-list").innerHTML = models.map((id) => `<option value="${esc(id)}"></option>`).join("");
+      const input = document.getElementById("llm-model");
+      if (!input.value && suggested) input.value = suggested;
+    }),
+  );
+}
+
 /** onSaved runs after a successful save (onboarding starts the install flow there). */
 export function bindLlmCard({ onSaved } = {}) {
   const form = document.getElementById("llm-form");
   if (!form) return;
   const select = document.getElementById("llm-provider");
+  // While another provider is the active choice only its fields show; closing the section brings OpenAI back.
+  const syncMode = () => form.classList.toggle("llm-mode-other", otherActive());
+  document.getElementById("llm-other").addEventListener("toggle", syncMode);
   select.addEventListener("change", () => {
-    document.getElementById("llm-fields").innerHTML = formFieldsHtml(select.value);
-    bindKeyButtons();
+    document.getElementById("llm-fields").innerHTML = otherFieldsHtml(select.value);
+    bindOtherFields();
+    syncMode();
   });
-  bindKeyButtons();
+  bindKeyButtons("llm-oa-");
+  if (select.value) bindOtherFields();
+
+  const modelSelect = document.getElementById("llm-oa-model");
+  const loadBtn = document.getElementById("llm-oa-load");
+  loadBtn.addEventListener("click", () =>
+    loadModels(loadBtn, { provider: "openai", baseUrl: null, apiKey: document.getElementById("llm-oa-key-input").value.trim() || undefined }, (models, suggested) => {
+      const keep = modelSelect.value;
+      const pick = state.provider === "openai" && keep && models.includes(keep) ? keep : (suggested ?? models[0]);
+      modelSelect.innerHTML = models.map((id) => `<option value="${esc(id)}" ${id === pick ? "selected" : ""}>${esc(id)}${id === suggested ? ` · ${esc(t("llm.suggested"))}` : ""}</option>`).join("");
+      setChip("pill-info", t("llm.modelsLoaded", { n: models.length }));
+    }),
+  );
 
   const testBtn = document.getElementById("llm-test");
   testBtn.addEventListener("click", () =>

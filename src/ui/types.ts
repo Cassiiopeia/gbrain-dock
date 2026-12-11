@@ -1,9 +1,31 @@
 import type { ConnectionTest, LlmProvider } from "../core/llm.ts";
+import type { ModelList, ModelListRequest } from "../core/llm-models.ts";
 import type { AppConfig } from "../core/config.ts";
 import type { describePlan } from "../harness/executor.ts";
 import type { HarnessId, Operation, TargetStatus } from "../harness/types.ts";
 import type { FlowStepId, FlowView, HealthView } from "../onboarding/types.ts";
 import type { GbrainUpdateState } from "../core/gbrain-update.ts";
+import type { DiscoverView } from "../core/contract-discover.ts";
+import type { StorageLocation } from "../core/contract.ts";
+import type { AddFoldersRequestItem, AddFoldersResult, DocsFolderEntry } from "./types-folders.ts";
+import type { LogViewMethods } from "./types-logs.ts";
+import type { FeedbackViewMethods } from "./types-feedback.ts";
+import type { MemoryViewMethods } from "./types-memory.ts";
+import type { BackfillViewMethods } from "./types-backfill.ts";
+import type { ActivityViewMethods } from "./types-activity.ts";
+import type { WindowViewMethods } from "./types-window.ts";
+
+export type { DiscoverCandidate, DiscoverView } from "../core/contract-discover.ts";
+export type { StorageLocation } from "../core/contract.ts";
+import type { UninstallOptionView } from "../core/uninstall-launch.ts";
+import type { UninstallChoices } from "../core/uninstall-dialog.ts";
+export type { UninstallChoices, UninstallOptionView };
+import type { NetworkSettings, SettingsPatch, SettingsView, StorageView, UninstallOptions } from "./types-settings.ts";
+export type { NetworkSettings, ScheduleSettings, SettingsPatch, SettingsView, StorageView, SummarySettings, UninstallOptions } from "./types-settings.ts";
+export type { CaptureItem, MaintenanceProgress } from "../core/maintenance-progress.ts";
+export type { AddFoldersRequestItem, AddFoldersResult, DocsFolderEntry, DocsFolderState, DocsSubfolder } from "./types-folders.ts";
+export type { LogFileList } from "../logs/files.ts";
+export type { LogPage } from "../logs/merge.ts";
 
 export type { FlowStatus, FlowStepId, FlowStepStatus, FlowStepView, FlowView, HealthItem, HealthView, StepProgress } from "../onboarding/types.ts";
 export type { GbrainUpdateState } from "../core/gbrain-update.ts";
@@ -22,26 +44,36 @@ export class UiUnavailableError extends Error {
 /** Which UI features the adapter backs with real engine functions. */
 export interface UiFeatures {
   mode: "engine" | "mock";
-  /** Start/stop of the gbrain server (restart is always available). */
-  serverStartStop: boolean;
+  /** Stopping the whole serve process (restart of the gbrain server is always available). */
+  serveStop: boolean;
+  /** Start/stop buttons of the Ollama this app supervises. */
+  ollamaControl: boolean;
   ingest: boolean;
   summarySchedule: boolean;
   worklogs: boolean;
   updateChannel: boolean;
-  /** Moving the data folder (stateDir / gbrainHome). */
-  dataDirEdit: boolean;
 }
 
 export type ServiceHealth = "running" | "stopped" | "degraded" | "error";
 
 export interface ComponentStatus {
-  id: "gbrain" | "ollama" | "embedding" | "workhorse";
+  id: "gbrain" | "ollama" | "embedding" | "llm";
   name: string;
   health: ServiceHealth;
   detail: string;
+  /** Secondary text shown in small grey type or a tooltip. */
+  note?: string;
   endpoint?: string;
   latencyMs?: number;
+  /** Which start/stop buttons make sense now (Ollama only). */
+  actions?: { start: boolean; stop: boolean };
 }
+
+/**
+ * The logs the management UI can tail: server (everything serve writes), maintenance (the maintenance runs' own
+ * lines, taken from it), maintenance-output (what the gbrain import and embed commands printed) and ollama.
+ */
+export type LogFile = "server" | "maintenance" | "maintenance-output" | "ollama";
 
 export interface LogEntry {
   ts: string;
@@ -56,11 +88,23 @@ export interface SystemStatus {
   uptimeSec: number;
   pid: number | null;
   serverState: ServiceHealth;
+  /** The gbrain server is starting (after an update, a restart or a stopped maintenance run): shown as "starting", not as a problem. */
+  serverStarting?: boolean;
   onboardingCompleted: boolean;
   components: ComponentStatus[];
   logs: LogEntry[];
   /** A problem the dashboard shows above everything else (for example the gbrain port held by another program). */
   alert?: StatusAlert | null;
+  /** The management UI is shown in the browser or the Edge app window because the WebView2 window did not open; the page hides it inside the app window. */
+  windowNotice?: WindowNotice | null;
+}
+
+export interface WindowNotice {
+  title: string;
+  /** Shown as it is, for a missing WebView2 Runtime. */
+  hint?: string;
+  /** Technical reason (the ui-window.log line), shown folded. */
+  reason: string;
 }
 
 export interface StatusAlert {
@@ -114,37 +158,7 @@ export interface HarnessApplyRequest extends HarnessPlanRequest {
   confirmed: boolean;
 }
 
-export type DocsFolderState = "idle" | "indexing" | "error";
-
-/** One folder on disk: a plain entry's own folder, or one folder a "*" entry expands to. */
-export interface DocsSubfolder {
-  path: string;
-  /** Documents counted at the last import or check; null before the first run reached the folder. */
-  docCount: number | null;
-  lastIndexedAt: string | null;
-  status: DocsFolderState;
-  error?: string;
-}
-
-/** A registered docs folder (config.docsFolders entry) with its state summed over its folders. */
-export interface DocsFolderEntry {
-  /** As registered; may hold one "*" segment. */
-  path: string;
-  source: string;
-  extensions: string[];
-  wildcard: boolean;
-  /** The <home>\gbrain folder created on the first install. */
-  isDefault: boolean;
-  /** Sum over the folders; null when no run has counted any of them yet. */
-  docCount: number | null;
-  /** Latest over the folders. */
-  lastIndexedAt: string | null;
-  /** indexing when any folder is, else error when any folder failed (or a pattern matches none), else idle. */
-  status: DocsFolderState;
-  error?: string;
-  folders: DocsSubfolder[];
-}
-
+/** missing: the folder does not exist (muted, with a hint to remove it); not a failure. */
 export type SummarySchedule = "manual" | "hourly" | "daily";
 
 export interface WorklogEntry {
@@ -163,11 +177,25 @@ export interface WorklogPage {
   markdown: string;
 }
 
+export interface SummarizeLastRun {
+  startedAt: string;
+  finishedAt: string | null;
+  trigger: string;
+  result: string;
+  detail: string | null;
+  issues: string[];
+}
+
 export interface CaptureState {
   sessions: boolean;
   maskSecrets: boolean;
   schedule: SummarySchedule;
   scheduleTime: string;
+  scheduleDays: string[];
+  scheduleTimes: string[];
+  nextRunAt: string | null;
+  summarizeRunning: boolean;
+  lastSummarize: SummarizeLastRun | null;
   worklogs: WorklogEntry[];
 }
 
@@ -186,20 +214,21 @@ export interface UpdateState {
   releaseNotes: string;
   /** Last check failure (feed unreachable, invalid feed), redacted. */
   error?: string;
-}
-
-/** Company network settings shown and edited in Settings (see core/network.ts). */
-export interface NetworkSettings {
-  proxy: string | null;
-  noProxy: string | null;
-  verifyTls: boolean;
-  caFile: string | null;
-  npmRegistry: string | null;
-  ollamaReleaseUrl: string;
-  /** The Ollama embeddings go to (config.ollama.url). */
-  ollamaUrl: string;
-  /** ollama.url is on another computer: never install, start or pull locally. */
-  ollamaRemote: boolean;
+  /** A self update is running: the app is about to stop and start again by itself. */
+  updating?: { phase: string; message: string; target: string | null } | null;
+  /** How the previous self update ended; a rolled-back update is reported here once the old version is back. */
+  lastUpdate?: { outcome: "updated" | "rolled_back" | "failed"; fromVersion: string; targetVersion: string; finishedAt: string; error: string | null } | null;
+  /** The automatic release check of serve: "auto" above is the setting that counts now (default included). */
+  autoCheck?: {
+    intervalHours: number;
+    nextCheckAt: string | null;
+    lastCheckAt: string | null;
+    /** The setting comes from config.json (otherwise it is the default for this kind of run). */
+    explicit: boolean;
+    error: string | null;
+    /** A release that is not retried for now (it failed to install), and why. */
+    hold: { version: string; until: string; reason: string } | null;
+  } | null;
 }
 
 /** The provider form: unsaved values for a connection test, or the values to save. apiKey is only sent when typed. */
@@ -226,38 +255,17 @@ export interface LlmState {
   network: NetworkSettings;
 }
 
-export interface SettingsView {
-  port: number;
-  uiPort: number;
-  dataDir: string;
-  updateSource: string | null;
-  hasUpdateToken: boolean;
-  hasApiKey: boolean;
-  /** Same masked form as OnboardingState.apiKeyMasked. */
-  apiKeyMasked: string | null;
-  autoStart: boolean;
-  language: AppConfig["language"];
-  network: NetworkSettings;
-  /** win32 | darwin | linux: the UI words autostart and paths per platform. */
-  platform: string;
-}
-
-export interface SettingsPatch {
-  port?: number;
-  uiPort?: number;
-  dataDir?: string;
-  updateSource?: string | null;
-  updateToken?: string | null;
-  autoStart?: boolean;
-  language?: AppConfig["language"];
-  network?: Partial<NetworkSettings>;
-}
-
 /** Contract implemented by either the live engine or the in-memory mock store. */
-export interface EngineAdapter {
+export interface EngineAdapter extends LogViewMethods, MemoryViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods {
   getFeatures(): Promise<UiFeatures>;
   getStatus(): Promise<SystemStatus>;
-  controlServer(action: "start" | "stop" | "restart"): Promise<SystemStatus>;
+  controlServer(action: "start" | "restart"): Promise<SystemStatus>;
+  /** Stops the whole serve process (and with it this UI); the answer comes before the process is gone. */
+  stopServe(): Promise<{ stopping: true }>;
+  /** Starts or stops the Ollama this app supervises; an Ollama this app did not start is left running. */
+  controlOllama(action: "start" | "stop"): Promise<SystemStatus>;
+  /** Tail of one log file, newest last, secrets masked. */
+  getLogs(file: LogFile, tail?: number): Promise<LogEntry[]>;
   getOnboarding(): Promise<OnboardingState>;
   saveApiKey(apiKey: string): Promise<OnboardingState>;
   /** Full stored key, only for the explicit reveal/copy action. */
@@ -280,16 +288,27 @@ export interface EngineAdapter {
   ingestFolder(path?: string): Promise<DocsFolderEntry[]>;
   /** Shows a registered docs folder (or a folder a "*" entry expands to) in Explorer. */
   openFolder(path: string): Promise<{ opened: string }>;
-  getCapture(): Promise<CaptureState>;
-  updateCapture(patch: Partial<Pick<CaptureState, "sessions" | "maskSecrets" | "schedule" | "scheduleTime">>): Promise<CaptureState>;
+  /** Folder discovery: starts a job (ai: false skips the model), reads its progress and result, cancels it. */
+  startDiscover(opts?: { ai?: boolean }): Promise<DiscoverView>;
+  getDiscover(): Promise<DiscoverView>;
+  cancelDiscover(): Promise<DiscoverView>;
+  /** Asks the AI again for the folders it did not answer (failed requests of the finished search). */
+  retryDiscoverAi(): Promise<DiscoverView>;
+  /** Adds the proposals the user ticked to config.docsFolders (nothing is ever added by the discovery itself). */
+  addFolders(items: AddFoldersRequestItem[]): Promise<AddFoldersResult>;
+  /** worklogs: false leaves the (slow to list) worklog table out; the page asks for it with getWorklogs. */
+  getCapture(opts?: { worklogs?: boolean }): Promise<CaptureState>;
+  getWorklogs(opts?: { limit?: number; offset?: number }): Promise<{ items: WorklogEntry[]; total: number }>;
+  updateCapture(patch: Partial<Pick<CaptureState, "sessions" | "maskSecrets" | "schedule" | "scheduleTime" | "scheduleDays" | "scheduleTimes">>): Promise<CaptureState>;
+  runSummarize(): Promise<CaptureState>;
   getWorklog(date: string, id: string): Promise<WorklogPage>;
   getUpdateState(): Promise<UpdateState>;
   checkUpdates(): Promise<UpdateState>;
-  updateUpdateSettings(patch: { auto?: boolean; channel?: UpdateChannel }): Promise<UpdateState>;
+  updateUpdateSettings(patch: { auto?: boolean; channel?: UpdateChannel; checkIntervalHours?: number }): Promise<UpdateState>;
   applyUpdate(): Promise<UpdateState>;
   getGbrainUpdate(): Promise<GbrainUpdateState>;
   checkGbrainUpdate(): Promise<GbrainUpdateState>;
-  updateGbrainSettings(patch: { autoUpdate?: boolean; channel?: string }): Promise<GbrainUpdateState>;
+  updateGbrainSettings(patch: { autoUpdate?: boolean; channel?: string; checkIntervalHours?: number }): Promise<GbrainUpdateState>;
   applyGbrainUpdate(): Promise<GbrainUpdateState>;
   rollbackGbrainUpdate(): Promise<GbrainUpdateState>;
   getSettings(): Promise<SettingsView>;
@@ -297,5 +316,17 @@ export interface EngineAdapter {
   getLlm(): Promise<LlmState>;
   testLlm(form: LlmForm): Promise<ConnectionTest>;
   saveLlm(form: LlmForm): Promise<LlmState>;
+  /** Model list of a provider for the typed (or stored) key. */
+  listLlmModels(request: ModelListRequest): Promise<ModelList>;
   saveSettings(patch: SettingsPatch): Promise<SettingsView>;
+  /** Where the app keeps things on this PC, with sizes (settings view). */
+  getStorage(): Promise<StorageView>;
+  openStorage(id: string): Promise<{ opened: string }>;
+  /** Removes old backups and download leftovers; returns what was freed and the new sizes. */
+  cleanupStorage(): Promise<{ freedBytes: number; removed: number; storage: StorageView }>;
+  /** What the uninstall dialog offers besides the program, with the folders and sizes each deletes. */
+  getUninstallOptions(): Promise<UninstallOptions>;
+  /** Starts the removal with the chosen data (after `confirm` matches the product name). This engine is stopped by it, so the answer may never arrive. */
+  runUninstall(confirm: string, choices: UninstallChoices): Promise<{ started: true }>;
 }
+

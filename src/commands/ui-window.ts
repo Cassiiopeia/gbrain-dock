@@ -8,6 +8,7 @@ import type { ParsedArgs } from "../cli.ts";
 import { LOOPBACK_HOST } from "../core/endpoints.ts";
 import { readSupervisor } from "../serve/runtime.ts";
 import { runWindowHost, WINDOW_EXIT } from "../ui/window/host.ts";
+import { logWindow } from "../ui/window/state.ts";
 import { needsOnboarding, uiUrl } from "./launch.ts";
 
 /** Process exit code for a ui-window result, so the opener can tell why the window did not open. */
@@ -38,6 +39,13 @@ export async function uiWindowCommand(ctx: Ctx, args: ParsedArgs): Promise<Comma
     url = uiUrl(Number.isInteger(record.uiPort) ? record.uiPort : ctx.config.uiPort, needsOnboarding(ctx));
   }
   if (!isLocalUi(url)) throw new DockError("bad_arguments", `the management window shows only the local web UI (http://${LOOPBACK_HOST}:<port>/), not ${url}`);
-  const result = await runWindowHost(ctx, url);
+  let result: Awaited<ReturnType<typeof runWindowHost>>;
+  try {
+    result = await runWindowHost(ctx, url);
+  } catch (error) {
+    // The opener does not capture this process's output: the log carries the reason (it reads this line back).
+    logWindow(ctx, `ui-window (pid ${process.pid}) failed: ${error instanceof DockError ? `${error.code}: ` : ""}${error instanceof Error ? error.message : String(error)}`);
+    throw error;
+  }
   return ok("ui-window", result.outcome, { url, hwnd: result.hwnd, pid: process.pid });
 }

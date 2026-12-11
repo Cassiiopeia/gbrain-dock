@@ -1,0 +1,62 @@
+// Types of the sessions overview (GET /sessions): the sessions gbrain stored, which of them a worklog page summarizes,
+// and a filtered page of them.
+
+/** Counts of the stored sessions. pending = stored but no worklog page yet. */
+export interface SessionCounts {
+  sessions: number;
+  summarized: number;
+  pending: number;
+  /** When the newest session page was written (ISO); null with no sessions. */
+  newestAt: string | null;
+}
+
+export interface SessionToolCounts extends SessionCounts {
+  /** The AI tool that stored them (the folder under sessions/). */
+  tool: string;
+}
+
+export interface SessionListItem {
+  sessionId: string;
+  tool: string;
+  title: string;
+  cwd: string | null;
+  /** Session start date, yyyy-MM-dd (from the page slug). */
+  date: string;
+  /** When the newest page of the session was written (ISO). */
+  capturedAt: string;
+  /** How many pages (answer cycles) gbrain holds for the session. */
+  cycles: number;
+  isSummarized: boolean;
+  /** summarized_by of the worklog page. */
+  model: string | null;
+  /** The worklog page that summarizes it (opens the existing viewer). */
+  worklog: { date: string; id: string } | null;
+  /** Set when summarizing gave up on this session after repeated failures; the list shows it as "cannot summarize". */
+  giveUp?: { reason: string } | null;
+}
+
+export type SessionStateFilter = "all" | "summarized" | "pending";
+
+export interface SessionsQuery {
+  tool?: string;
+  /** yyyy-MM-dd, both ends included. */
+  from?: string;
+  to?: string;
+  state?: SessionStateFilter;
+  /** Words that all must appear in the title or the work folder. */
+  q?: string;
+  offset?: number;
+  limit?: number;
+}
+
+export interface SessionsOverview {
+  totals: SessionCounts;
+  /** Most sessions first. */
+  tools: SessionToolCounts[];
+  /** The filtered page, newest first. */
+  items: SessionListItem[];
+  /** Sessions that match the filter (all pages). */
+  matched: number;
+  offset: number;
+  limit: number;
+}

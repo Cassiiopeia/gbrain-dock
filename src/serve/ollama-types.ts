@@ -13,6 +13,8 @@ export interface OllamaSnapshot {
   state: OllamaState;
   pid: number | null;
   lastError: string | null;
+  /** Stopped on purpose (the UI's stop button): the health watch leaves it stopped until the next start. */
+  userStopped: boolean;
 }
 
 export interface OllamaTiming {
@@ -51,4 +53,6 @@ export interface OllamaDeps {
   locate?: () => string | null;
   log?: RedactedLog;
   timing?: Partial<OllamaTiming>;
+  /** Called after Ollama moved to another port: a gbrain server started before still embeds through the old address. */
+  onMoved?: (url: string) => void;
 }

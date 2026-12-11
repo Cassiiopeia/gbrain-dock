@@ -1,9 +1,10 @@
+import { BRAND_PNG_BASE64 } from "../core/brand-icon.ts";
 import type { ServiceHealth } from "./types.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
 import { labels } from "../core/i18n.ts";
 
-export type TrayAction = "open_ui" | "restart" | "toggle_autostart" | "quit";
-const TRAY_ACTIONS: readonly TrayAction[] = ["open_ui", "restart", "toggle_autostart", "quit"];
+export type TrayAction = "open_ui" | "restart" | "toggle_autostart" | "menu_opening" | "feedback" | "quit";
+const TRAY_ACTIONS: readonly TrayAction[] = ["open_ui", "restart", "toggle_autostart", "menu_opening", "feedback", "quit"];
 
 export interface TrayState {
   health: ServiceHealth;
@@ -37,7 +38,7 @@ export type TrayFactory = (opts: TrayOptions) => TrayHandle;
  * non-ASCII characters of the bundle as \uXXXX escapes, which a String.raw template keeps as literal text, so the
  * compiled gbrain-dock.exe showed escapes instead of Korean in the menu. The rule no-non-ascii-in-string-raw keeps it that way.
  */
-export const TRAY_LABELS = labels({ open: "tray.01", restart: "tray.02", autostart: "tray.03", quit: "tray.04" });
+export const TRAY_LABELS = labels({ open: "tray.01", restart: "tray.02", autostart: "tray.03", feedback: "tray.feedback", quit: "tray.04" });
 
 /** The helper script; ASCII only (see TRAY_LABELS). */
 export const PS_SCRIPT = String.raw`
@@ -46,6 +47,7 @@ Add-Type -AssemblyName System.Drawing
 [Console]::InputEncoding = [System.Text.Encoding]::UTF8
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
+$script:brand = [System.Drawing.Image]::FromStream((New-Object System.IO.MemoryStream (,[Convert]::FromBase64String($env:GBRAIN_DOCK_TRAY_ICON))))
 $script:iconCache = @{}
 function Get-StatusIcon([string]$health) {
   if ($script:iconCache.ContainsKey($health)) { return $script:iconCache[$health] }
@@ -59,13 +61,17 @@ function Get-StatusIcon([string]$health) {
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
   $g.Clear([System.Drawing.Color]::Transparent)
+  $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+  $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+  $g.DrawImage($script:brand, 0, 0, 16, 16)
+  # Health badge in the lower right corner.
   $brush = New-Object System.Drawing.SolidBrush $color
-  $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::White), 1.5
-  $g.FillEllipse($brush, 1, 1, 14, 14)
-  $g.DrawEllipse($pen, 1, 1, 14, 14)
+  $badgePen = New-Object System.Drawing.Pen ([System.Drawing.Color]::White), 1
+  $g.FillEllipse($brush, 9.5, 9.5, 6, 6)
+  $g.DrawEllipse($badgePen, 9.5, 9.5, 6, 6)
   $hIcon = $bmp.GetHicon()
   $icon = [System.Drawing.Icon]::FromHandle($hIcon)
-  $brush.Dispose(); $pen.Dispose(); $g.Dispose(); $bmp.Dispose()
+  $brush.Dispose(); $badgePen.Dispose(); $g.Dispose(); $bmp.Dispose()
   $script:iconCache[$health] = $icon
   return $icon
 }
@@ -87,6 +93,7 @@ $miOpen.Font = New-Object System.Drawing.Font($miOpen.Font, [System.Drawing.Font
 $menu.Items.Add("-") | Out-Null
 $miRestart = $menu.Items.Add([string]$labels.restart)
 $miAutostart = $menu.Items.Add([string]$labels.autostart)
+$miFeedback = $menu.Items.Add([string]$labels.feedback)
 $menu.Items.Add("-") | Out-Null
 $miQuit = $menu.Items.Add([string]$labels.quit)
 
@@ -96,6 +103,9 @@ $notify.Add_MouseClick({ param($sender, $e) if ($e.Button -eq [System.Windows.Fo
 $notify.Add_BalloonTipClicked({ Send-Action "open_ui" })
 $miRestart.Add_Click({ Send-Action "restart" })
 $miAutostart.Add_Click({ Send-Action "toggle_autostart" })
+# The server re-reads the real state each time the menu opens; the check mark follows while the menu is shown.
+$menu.Add_Opening({ Send-Action "menu_opening" })
+$miFeedback.Add_Click({ Send-Action "feedback" })
 $miQuit.Add_Click({
   Send-Action "quit"
   $notify.Visible = $false
@@ -105,26 +115,40 @@ $miQuit.Add_Click({
 
 $notify.ContextMenuStrip = $menu
 
-$queue = [System.Collections.Concurrent.ConcurrentQueue[string]]::new()
-$readerTask = [System.Threading.Tasks.Task]::Run([Action]{
-  while ($true) {
-    $line = [Console]::In.ReadLine()
-    if ($null -eq $line) {
-      $queue.Enqueue('{"type":"eof"}')
-      break
-    }
-    $queue.Enqueue($line)
+# stdin is read on a background thread into a queue that the UI timer drains. Console.In.ReadLineAsync blocks the
+# calling thread on .NET Framework (PowerShell 5), and a PowerShell script block on another thread has no runspace.
+Add-Type -TypeDefinition @"
+using System;
+using System.Collections.Concurrent;
+using System.Threading;
+public static class TrayInput {
+  public static readonly ConcurrentQueue<string> Lines = new ConcurrentQueue<string>();
+  public static volatile bool Closed;
+  public static void Start() {
+    var reader = new Thread(() => {
+      try {
+        string line;
+        while ((line = Console.In.ReadLine()) != null) Lines.Enqueue(line);
+      } catch (Exception) {
+        // A broken pipe ends input the same way as end of stream.
+      }
+      Closed = true;
+    });
+    reader.IsBackground = true;
+    reader.Start();
   }
-})
+}
+"@
+[TrayInput]::Start()
 
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 150
 $timer.Add_Tick({
   $raw = $null
-  while ($queue.TryDequeue([ref]$raw)) {
+  while ([TrayInput]::Lines.TryDequeue([ref]$raw)) {
     try {
       $message = $raw | ConvertFrom-Json
-      if ($message.type -eq "eof" -or $message.type -eq "quit") {
+      if ($message.type -eq "quit") {
         $notify.Visible = $false
         $notify.Dispose()
         [System.Windows.Forms.Application]::Exit()
@@ -145,6 +169,12 @@ $timer.Add_Tick({
     } catch {
       # Skip a malformed line so one bad message does not stop the tray loop.
     }
+  }
+  if ([TrayInput]::Closed -and [TrayInput]::Lines.IsEmpty) {
+    # serve closed the pipe: it stopped, so the icon goes too.
+    $notify.Visible = $false
+    $notify.Dispose()
+    [System.Windows.Forms.Application]::Exit()
   }
 })
 $timer.Start()
@@ -193,7 +223,7 @@ export function startTray(opts: TrayOptions): TrayHandle {
   const encoded = Buffer.from(PS_SCRIPT, "utf16le").toString("base64");
   const child = Bun.spawn(
     ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
-    { stdin: "pipe", stdout: "pipe", stderr: "ignore", windowsHide: true, env: { ...process.env, GBRAIN_DOCK_TRAY_LABELS: JSON.stringify(TRAY_LABELS) } },
+    { stdin: "pipe", stdout: "pipe", stderr: "ignore", windowsHide: true, env: { ...process.env, GBRAIN_DOCK_TRAY_LABELS: JSON.stringify(TRAY_LABELS), GBRAIN_DOCK_TRAY_ICON: BRAND_PNG_BASE64[32] } },
   );
 
   const sendLine = (payload: unknown) => {

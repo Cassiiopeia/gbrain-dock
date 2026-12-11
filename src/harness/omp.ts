@@ -1,5 +1,6 @@
-// omp (oh-my-pi) and pi harnesses. Per agent folder gbrain-dock manages the gbrain MCP entry in mcp.json (omp only; pi gets a
-// connection sidecar instead), a gbrain extension in extensions/, and the brain-first rules block in AGENTS.md.
+// omp (oh-my-pi) and pi harnesses. Per agent folder gbrain-dock manages the gbrain MCP entry in mcp.json (both harnesses have an
+// MCP client; pi's entry adds a long timeout and tool exposure), a gbrain extension in extensions/ (recall + session
+// capture), and the brain-first rules block in AGENTS.md.
 // Anything else in the folder (Orca extensions, user files) is reported and never touched.
 
 import { existsSync, readdirSync } from "node:fs";
@@ -8,16 +9,19 @@ import { findBlock, normalizeBody } from "../core/blocks.ts";
 import { getPointer, jsonEqual, readJsonObject, readText, sha256 } from "../core/fsutil.ts";
 import { blockState, fileState, findFileItem, jsonState, planRemoveFromReceipt } from "./executor.ts";
 import { findForeignRulesSection, type ForeignSection } from "./omp-foreign.ts";
-import { mcpEntry, renderConnection, renderExtension, rulesBody, type Kind, type RulesEnv } from "./omp-render.ts";
+import { mcpEntry, renderExtension, rulesBody, type Kind, type RulesEnv } from "./omp-render.ts";
+import { PI_MCP_UPDATE_HINT, piMcpEntry, probePiMcp } from "./pi-mcp.ts";
 import { readReceipt, type Receipt } from "./receipts.ts";
-import { BRAIN_FIRST_BLOCK_ID, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_POINTER, isDir } from "./shared.ts";
+import { BRAIN_FIRST_BLOCK_ID, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_POINTER, UP_TO_DATE, isDir } from "./shared.ts";
 import type { Finding, HarnessCtx, HarnessId, HarnessModule, ItemState, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
 
 export { findForeignRulesSection, type ForeignSection } from "./omp-foreign.ts";
-export { mcpEntry, renderConnection, renderExtension, rulesBody, type RulesEnv } from "./omp-render.ts";
+export { mcpEntry, renderExtension, rulesBody, type RulesEnv } from "./omp-render.ts";
+export { piMcpEntry } from "./pi-mcp.ts";
 
 export const EXTENSION_FILE = "gbrain-memory.ts";
-export const CONNECTION_FILE = "gbrain-connection.json";
+/** Connection file older gbrain-dock versions wrote next to pi's extension (pi had no MCP then); replaced by mcp.json. */
+export const LEGACY_CONNECTION_FILE = "gbrain-connection.json";
 
 const ITEM = {
   mcp: ITEM_MCP,
@@ -160,11 +164,12 @@ function inspect(ctx: HarnessCtx, target: Target): Inspection {
   const extDir = join(root, "extensions");
   const mcpPath = join(root, "mcp.json");
   const agentsPath = join(root, "AGENTS.md");
-  const connectionPath = join(extDir, CONNECTION_FILE);
+  const connectionPath = join(extDir, LEGACY_CONNECTION_FILE);
   const recorded = receipt?.items.find((item) => item.kind === "file" && item.item === ITEM.extension);
   const extensionPath = recorded && recorded.kind === "file" ? recorded.path : join(extDir, EXTENSION_FILE);
-  const mcp: Inspection["mcp"] = kind === "omp" ? inspectMcp(receipt, mcpPath) : { state: "absent", current: undefined };
-  const connection: Inspection["connection"] = { state: kind === "pi" ? (fileState(receipt, connectionPath) ?? (existsSync(connectionPath) ? "foreign" : "absent")) : "absent" };
+  const mcp = inspectMcp(receipt, mcpPath);
+  // The sidecar older gbrain-dock versions wrote for pi: only a receipt-managed one counts (and is removed by the next install).
+  const connection: Inspection["connection"] = { state: kind === "pi" ? (fileState(receipt, connectionPath) ?? "absent") : "absent" };
   const desiredRules = rulesBody(kind, ctx.config, rulesEnv(ctx));
   return {
     kind,
@@ -197,17 +202,13 @@ async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   const findings: Finding[] = [];
   const notes: string[] = [];
 
-  if (inspection.kind === "omp") {
-    let detail: string | undefined;
-    if (inspection.mcp.state === "managed" && ctx.mcp.token && !jsonEqual(inspection.mcp.current, mcpEntry(ctx.mcp.url, ctx.mcp.token))) detail = "update available (url or token changed): run harness install";
-    if (inspection.mcp.state === "foreign") detail = "gbrain entry not written by gbrain-dock: left alone";
-    if (inspection.mcp.state === "modified") detail = "edited by hand since gbrain-dock wrote it: left alone";
-    findings.push({ item: ITEM.mcp, path: inspection.mcpPath, owner: inspection.mcp.state === "foreign" ? "user" : inspection.mcp.state === "absent" ? "unknown" : "gbrain-dock", state: inspection.mcp.state, detail });
-  } else {
-    let detail: string | undefined;
-    if (inspection.connection.state === "foreign") detail = "not written by gbrain-dock: left alone";
-    if (inspection.connection.state === "managed" && ctx.mcp.token && readText(inspection.connectionPath) !== renderConnection(ctx.mcp.url, ctx.mcp.token)) detail = "update available (url or token changed): run harness install";
-    findings.push({ item: ITEM.connection, path: inspection.connectionPath, owner: inspection.connection.state === "foreign" ? "user" : inspection.connection.state === "absent" ? "unknown" : "gbrain-dock", state: inspection.connection.state, detail });
+  let mcpDetail: string | undefined;
+  if (inspection.mcp.state === "managed" && ctx.mcp.token && !jsonEqual(inspection.mcp.current, entryFor(inspection.kind, ctx.mcp.url, ctx.mcp.token))) mcpDetail = "update available (url, token or exposure changed): run harness install";
+  if (inspection.mcp.state === "foreign") mcpDetail = "gbrain entry not written by gbrain-dock: left alone";
+  if (inspection.mcp.state === "modified") mcpDetail = "edited by hand since gbrain-dock wrote it: left alone";
+  findings.push({ item: ITEM.mcp, path: inspection.mcpPath, owner: inspection.mcp.state === "foreign" ? "user" : inspection.mcp.state === "absent" ? "unknown" : "gbrain-dock", state: inspection.mcp.state, detail: mcpDetail });
+  if (inspection.connection.state !== "absent") {
+    findings.push({ item: ITEM.connection, path: inspection.connectionPath, owner: "gbrain-dock", state: inspection.connection.state, detail: "old pi connection file: removed by the next harness install (the extension reads mcp.json now)" });
   }
 
   const managedExtension = inspection.extensions.find((extension) => extension.owner === "gbrain-dock" && extension.file.path.toLowerCase() === inspection.extensionPath.toLowerCase());
@@ -242,7 +243,9 @@ async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   if (inspection.kind === "omp") {
     notes.push("format checked against the installed @oh-my-pi/pi-coding-agent extension API (before_agent_start reason/agent.kind, session_stop, setLabel) and user-level mcp.json discovery");
   } else {
-    notes.push("pi has no MCP client: no mcp.json is written; the extension reads its connection from extensions/gbrain-connection.json and registers gbrain_query/gbrain_get_page/gbrain_remember/gbrain_capture tools");
+    const support = await probePiMcp();
+    if (support === "unsupported") notes.push(PI_MCP_UPDATE_HINT);
+    notes.push("pi connects to gbrain through its built-in MCP client (mcp.json, tools mcp__gbrain__*; ~10 tools direct, the rest via tool_search); the extension only adds recall and session capture and reads the connection from the same mcp.json");
     notes.push("pi extension API differs from omp (no session_stop, no before_agent_start reason, no subagents, setLabel labels entries): a pi-specific template uses before_agent_start + agent_settled, checked against the installed @earendil-works/pi-coding-agent types");
   }
   return { target, connection: connectionOf(gbrainStates), findings, verification: VERIFICATION[inspection.kind], notes };
@@ -252,8 +255,10 @@ const VERIFICATION: Record<Kind, TargetStatus["verification"]> = { omp: "verifie
 
 const FOREIGN_HINT = "not written by gbrain-dock; left alone";
 const NO_TOKEN = "no MCP token yet: run gbrain-dock setup --apply first";
-/** A managed item identical to what gbrain-dock would write: nothing to do, so the profile counts as connected. */
-const UP_TO_DATE = "already in place";
+
+function entryFor(kind: Kind, url: string, token: string): unknown {
+  return kind === "pi" ? piMcpEntry(url, token) : mcpEntry(url, token);
+}
 
 function mcpStep(ctx: HarnessCtx, inspection: Inspection): Step {
   const token = ctx.mcp.token;
@@ -261,18 +266,9 @@ function mcpStep(ctx: HarnessCtx, inspection: Inspection): Step {
   if (token === null) return { op: "skip", item: ITEM.mcp, path, reason: NO_TOKEN, summary: "gbrain MCP entry not written" };
   if (inspection.mcp.state === "foreign") return { op: "skip", item: ITEM.mcp, path, reason: `existing mcpServers.gbrain ${FOREIGN_HINT}`, summary: "existing gbrain MCP entry left alone" };
   if (inspection.mcp.state === "modified") return { op: "skip", item: ITEM.mcp, path, reason: "edited by hand since gbrain-dock wrote it", summary: "gbrain MCP entry left alone" };
-  if (inspection.mcp.state === "managed" && jsonEqual(inspection.mcp.current, mcpEntry(ctx.mcp.url, token))) return { op: "skip", item: ITEM.mcp, path, reason: UP_TO_DATE, summary: "gbrain MCP entry already in place" };
-  return { op: "json_set", path, pointer: MCP_POINTER, value: mcpEntry(ctx.mcp.url, token), item: ITEM.mcp, summary: "set mcpServers.gbrain to the local gbrain HTTP server" };
-}
-
-function connectionStep(ctx: HarnessCtx, inspection: Inspection): Step {
-  const token = ctx.mcp.token;
-  const path = inspection.connectionPath;
-  if (token === null) return { op: "skip", item: ITEM.connection, path, reason: NO_TOKEN, summary: "gbrain connection file not written" };
-  if (inspection.connection.state === "foreign") return { op: "skip", item: ITEM.connection, path, reason: `${CONNECTION_FILE} ${FOREIGN_HINT}`, summary: "existing connection file left alone" };
-  if (inspection.connection.state === "modified") return { op: "skip", item: ITEM.connection, path, reason: "edited by hand since gbrain-dock wrote it", summary: "connection file left alone" };
-  if (inspection.connection.state === "managed" && readText(path) === renderConnection(ctx.mcp.url, token)) return { op: "skip", item: ITEM.connection, path, reason: UP_TO_DATE, summary: "connection file already in place" };
-  return { op: "file_write", path, content: renderConnection(ctx.mcp.url, token), item: ITEM.connection, summary: "write the gbrain connection the pi extension reads (pi has no MCP)" };
+  const entry = entryFor(inspection.kind, ctx.mcp.url, token);
+  if (inspection.mcp.state === "managed" && jsonEqual(inspection.mcp.current, entry)) return { op: "skip", item: ITEM.mcp, path, reason: UP_TO_DATE, summary: "gbrain MCP entry already in place" };
+  return { op: "json_set", path, pointer: MCP_POINTER, value: entry, item: ITEM.mcp, summary: "set mcpServers.gbrain to the local gbrain HTTP server" };
 }
 
 function extensionStep(inspection: Inspection): Step {
@@ -292,7 +288,7 @@ function extensionStep(inspection: Inspection): Step {
   if (extensionState === "managed" && readText(inspection.extensionPath) === inspection.desiredExtension) {
     return { op: "skip", item: ITEM.extension, path: inspection.extensionPath, reason: UP_TO_DATE, summary: "managed extension already in place" };
   }
-  const summary = inspection.kind === "omp" ? "write the gbrain extension (recall + session capture)" : "write the gbrain extension (recall, session capture, gbrain tools)";
+  const summary = "write the gbrain extension (recall + session capture)";
   return { op: "file_write", path: inspection.extensionPath, content: inspection.desiredExtension, item: ITEM.extension, summary };
 }
 
@@ -309,7 +305,9 @@ function rulesStep(inspection: Inspection): Step {
 
 function planInstall(ctx: HarnessCtx, target: Target): Plan {
   const inspection = inspect(ctx, target);
-  const steps = [inspection.kind === "omp" ? mcpStep(ctx, inspection) : connectionStep(ctx, inspection), extensionStep(inspection), rulesStep(inspection)];
+  const steps = [mcpStep(ctx, inspection), extensionStep(inspection), rulesStep(inspection)];
+  // The connection file of older gbrain-dock versions goes away (an unchanged one) now that the extension reads mcp.json.
+  if (inspection.connection.state !== "absent") steps.push({ op: "file_remove", path: inspection.connectionPath, item: ITEM.connection, summary: "remove the old pi connection file (the extension reads mcp.json now)" });
   return { harness: target.harness, target, operation: "install", steps, warnings: [] };
 }
 
@@ -319,7 +317,12 @@ function makeModule(id: "omp" | "pi", label: string, detect: (ctx: HarnessCtx) =
     label,
     detect,
     status,
-    plan: async (ctx, target, op) => (op === "remove" ? planRemoveFromReceipt(ctx, target) : planInstall(ctx, target)),
+    plan: async (ctx, target, op) => {
+      if (op === "remove") return planRemoveFromReceipt(ctx, target);
+      const plan = planInstall(ctx, target);
+      if (id === "pi" && (await probePiMcp()) === "unsupported") plan.warnings.push(PI_MCP_UPDATE_HINT);
+      return plan;
+    },
   };
 }
 

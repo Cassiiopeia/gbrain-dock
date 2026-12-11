@@ -4,6 +4,12 @@ import { LOOPBACK_HOST } from "../core/endpoints.ts";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
+/**
+ * How long a loopback probe (gbrain /health, Ollama /api/tags) waits for an answer. Generous on purpose: while a
+ * maintenance run keeps the machine busy an answer can take seconds, and a refused connection fails at once anyway.
+ */
+export const PROBE_TIMEOUT_MS = 10_000;
+
 async function timed(fetchImpl: FetchLike, url: string, timeoutMs: number, init: RequestInit = {}): Promise<Response | null> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
@@ -27,7 +33,7 @@ export interface HealthProbe {
 /** GET /health of a gbrain HTTP server on the loopback host (or opts.host). */
 export async function probeHealth(port: number, opts: { fetch?: FetchLike; timeoutMs?: number; host?: string } = {}): Promise<HealthProbe> {
   const host = !opts.host || opts.host === "0.0.0.0" ? LOOPBACK_HOST : opts.host;
-  const response = await timed(opts.fetch ?? fetch, `http://${host}:${port}/health`, opts.timeoutMs ?? 2000);
+  const response = await timed(opts.fetch ?? fetch, `http://${host}:${port}/health`, opts.timeoutMs ?? PROBE_TIMEOUT_MS);
   if (!response) return { ok: false, version: null, answered: false };
   try {
     const body = (await response.json()) as { status?: string; version?: string };
@@ -52,7 +58,7 @@ export function hasOllamaModel(models: string[], wanted: string): boolean {
 
 /** GET <ollama>/api/tags and look for the embedding model. */
 export async function probeOllama(url: string, model: string, opts: { fetch?: FetchLike; timeoutMs?: number } = {}): Promise<OllamaProbe> {
-  const response = await timed(opts.fetch ?? fetch, `${url.replace(/\/+$/, "")}/api/tags`, opts.timeoutMs ?? 2000);
+  const response = await timed(opts.fetch ?? fetch, `${url.replace(/\/+$/, "")}/api/tags`, opts.timeoutMs ?? PROBE_TIMEOUT_MS);
   // Ollama answers /api/tags with 200 and { models: [...] }. Anything else on that port is another program: counting
   // it as Ollama would skip the install and leave the model step waiting on a server that never lists the model.
   if (!response || !response.ok) return { reachable: false, model: false, models: [] };

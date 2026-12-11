@@ -1,12 +1,12 @@
 // Docs folders, the summary schedule and worklogs: config.json plus the engine's maintenance runner and docs state.
 
+import { m } from "../core/i18n.ts";
 import type { AppConfig, DocsFolder } from "../core/config.ts";
 import type { DocsFolderStatus, MaintenanceRun, WorklogEntry as EngineWorklogEntry } from "../core/contract.ts";
 import { DEFAULT_DOC_EXTENSIONS, docsPathProblem, pathKey } from "../core/docs-folders.ts";
 import { redactText } from "../core/redact.ts";
 import { EngineCallError, type EngineCalls } from "./engine-calls.ts";
-import { UiUnavailableError, type CaptureState, type DocsFolderEntry, type DocsSubfolder, type EngineAdapter, type SummarySchedule, type WorklogEntry, type WorklogPage } from "./types.ts";
-import { m } from "../core/i18n.ts";
+import { UiUnavailableError, type CaptureState, type DocsFolderEntry, type DocsSubfolder, type EngineAdapter, type ScheduleSettings, type SummarizeLastRun, type SummarySettings, type SummarySchedule, type WorklogEntry, type WorklogPage } from "./types.ts";
 
 /** UI rows from the engine's per-folder state: a "*" entry sums the folders it expands to. */
 export function mapFolderEntries(statuses: DocsFolderStatus[]): DocsFolderEntry[] {
@@ -16,6 +16,7 @@ export function mapFolderEntries(statuses: DocsFolderStatus[]): DocsFolderEntry[
       docCount: target.docCount,
       lastIndexedAt: target.lastIndexedAt,
       status: target.status,
+      ...(target.changed ? { changed: true } : {}),
       ...(target.error ? { error: redactText(target.error) } : {}),
     }));
     const counts = folders.map((folder) => folder.docCount).filter((count): count is number => count !== null);
@@ -29,12 +30,14 @@ export function mapFolderEntries(statuses: DocsFolderStatus[]): DocsFolderEntry[
       isDefault: entry.isDefault,
       docCount: counts.length ? counts.reduce((sum, count) => sum + count, 0) : null,
       lastIndexedAt: times.length ? times[times.length - 1] : null,
-      status: folders.some((folder) => folder.status === "indexing") ? "indexing" : failed ? "error" : "idle",
+      status: folders.some((folder) => folder.status === "indexing") ? "indexing" : failed ? "error" : folders.length > 0 && folders.every((folder) => folder.status === "missing") ? "missing" : "idle",
+      changedCount: folders.filter((folder) => folder.changed).length,
       folders,
     };
     if (failed?.error) row.error = folders.length > 1 ? `${failed.path}: ${failed.error}` : failed.error;
+    else if (row.status === "missing") row.error = folders[0].error;
     if (entry.wildcard && !folders.length) {
-      row.status = "error";
+      row.status = "missing";
       row.error = m("engine-maintenance.01");
     }
     return row;
@@ -78,6 +81,52 @@ export function schedulePatch(config: AppConfig, patch: { schedule?: SummarySche
   else if (patch.scheduleTime !== undefined) schedule.times = [patch.scheduleTime];
   else if (current.schedule === "hourly" || !current.scheduleTime) schedule.times = [DEFAULT_SUMMARY_TIME];
   return { schedule, summarize: { enabled: true } };
+}
+
+/** The settings screen's summary run values checked like `config` checks summarize.*; null when the patch holds none. */
+export function summarySettingsPatch(patch: Partial<SummarySettings> | undefined): Partial<SummarySettings> | null {
+  if (!patch) return null;
+  const out: Partial<SummarySettings> = {};
+  if (patch.enabled !== undefined) {
+    if (typeof patch.enabled !== "boolean") throw new EngineCallError("bad_request", m("engine-maintenance.13"));
+    out.enabled = patch.enabled;
+  }
+  if (patch.onStart !== undefined) {
+    if (typeof patch.onStart !== "boolean") throw new EngineCallError("bad_request", m("engine-maintenance.13"));
+    out.onStart = patch.onStart;
+  }
+  if (patch.retentionDays !== undefined) {
+    if (!Number.isInteger(patch.retentionDays) || patch.retentionDays < 0) throw new EngineCallError("bad_request", m("engine-maintenance.14"));
+    out.retentionDays = patch.retentionDays;
+  }
+  if (patch.everyMinutes !== undefined) {
+    if (!Number.isInteger(patch.everyMinutes) || patch.everyMinutes < 0) throw new EngineCallError("bad_request", m("engine-maintenance.15"));
+    out.everyMinutes = patch.everyMinutes;
+  }
+  if (patch.parallel !== undefined) {
+    if (!Number.isInteger(patch.parallel) || patch.parallel < 1 || patch.parallel > 6) throw new EngineCallError("bad_request", m("engine-maintenance.16"));
+    out.parallel = patch.parallel;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** The settings screen's automatic-run values checked like `config` checks schedule.*; null when the patch holds none. */
+export function scheduleSettingsPatch(patch: Partial<ScheduleSettings> | undefined): Partial<ScheduleSettings> | null {
+  if (!patch) return null;
+  const out: Partial<ScheduleSettings> = {};
+  if (patch.enabled !== undefined) {
+    if (typeof patch.enabled !== "boolean") throw new EngineCallError("bad_request", m("engine-maintenance.08"));
+    out.enabled = patch.enabled;
+  }
+  if (patch.days !== undefined) {
+    if (!Array.isArray(patch.days) || patch.days.some((day) => !ALL_DAYS.includes(day))) throw new EngineCallError("bad_request", m("engine-maintenance.09"));
+    out.days = patch.days;
+  }
+  if (patch.times !== undefined) {
+    if (!Array.isArray(patch.times) || patch.times.some((time) => typeof time !== "string" || !TIME_PATTERN.test(time))) throw new EngineCallError("bad_request", m("engine-maintenance.10"));
+    out.times = patch.times;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /** Worklog pages, newest first; each page summarizes one session. */
@@ -148,7 +197,21 @@ export function folderMethods(calls: EngineCalls): Pick<EngineAdapter, "listFold
   };
 }
 
-export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapture" | "updateCapture" | "getWorklog"> {
+function mapLastSummarize(run: MaintenanceRun | null): SummarizeLastRun | null {
+  if (!run) return null;
+  const step = run.steps.find((s) => s.name === "summarize");
+  if (!step && !run.issues.length) return null;
+  return {
+    startedAt: run.startedAt,
+    finishedAt: run.finishedAt,
+    trigger: run.trigger,
+    result: step?.result ?? (run.issues.length ? m("engine-maintenance.11") : m("engine-maintenance.12")),
+    detail: step?.detail ? redactText(step.detail) : null,
+    issues: run.issues.map((item) => redactText(item)),
+  };
+}
+
+export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapture" | "getWorklogs" | "updateCapture" | "runSummarize" | "getWorklog"> {
   async function worklogs(): Promise<WorklogEntry[]> {
     try {
       return mapWorklogs(await calls.call<EngineWorklogEntry[]>("GET", "/worklogs"));
@@ -159,20 +222,34 @@ export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapt
     }
   }
 
-  async function capture(config: AppConfig): Promise<CaptureState> {
+  async function capture(config: AppConfig, withWorklogs = true): Promise<CaptureState> {
     const maintenance = await calls.getMaintenance();
     const schedule = maintenance ? { enabled: maintenance.schedule.enabled, days: maintenance.schedule.days, times: maintenance.schedule.times } : config.schedule;
+    const summarizeRunning = !!maintenance?.running?.steps.some((s) => s.name === "summarize") || (!!maintenance?.running && !maintenance.running.finishedAt);
+    const lastSummarize = mapLastSummarize(maintenance?.last ?? null);
     return {
       sessions: config.capture.sessions,
       maskSecrets: config.capture.maskSecrets,
       ...mapSchedule(schedule, maintenance ? maintenance.summarize.enabled : config.summarize.enabled),
-      worklogs: await worklogs(),
+      scheduleDays: [...schedule.days],
+      scheduleTimes: [...schedule.times],
+      nextRunAt: maintenance?.schedule.nextRunAt ?? null,
+      summarizeRunning,
+      lastSummarize,
+      worklogs: withWorklogs ? await worklogs() : [],
     };
   }
 
   return {
-    async getCapture() {
-      return capture(await calls.getConfig());
+    async getCapture(opts) {
+      return capture(await calls.getConfig(), opts?.worklogs !== false);
+    },
+
+    async getWorklogs(opts) {
+      const all = await worklogs();
+      const offset = Math.max(0, Math.floor(opts?.offset ?? 0));
+      const limit = opts?.limit === undefined ? all.length : Math.max(1, Math.floor(opts.limit));
+      return { items: all.slice(offset, offset + limit), total: all.length };
     },
 
     async updateCapture(patch) {
@@ -183,6 +260,11 @@ export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapt
       if (typeof patch.maskSecrets === "boolean") captureNext.maskSecrets = patch.maskSecrets;
       if (Object.keys(captureNext).length) next.capture = captureNext;
       return capture(Object.keys(next).length ? await calls.putConfig(next) : config);
+    },
+
+    async runSummarize() {
+      await calls.call<MaintenanceRun>("POST", "/summarize", {});
+      return capture(await calls.getConfig());
     },
 
     async getWorklog(date, id) {

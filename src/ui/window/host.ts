@@ -32,6 +32,9 @@ const MIN_SIZE = { width: 760, height: 540 };
 /** Exit codes the opener reads to choose the next path. */
 export const WINDOW_EXIT = { webviewUnavailable: 3, runtimeMissing: 4, otherWindowStarting: 5 } as const;
 
+/** The page can tell it runs in this window (the dashboard hides its "app window not opened" notice there). */
+const APP_WINDOW_FLAG = "__dockAppWindow";
+
 /** Page script: report the window placement on resize, every few seconds (moves have no event) and before unload. */
 const SAVE_SCRIPT = `(() => {
   const save = () => { try { window.__dockSaveWindow && window.__dockSaveWindow(); } catch (e) { return; /* the window is closing */ } };
@@ -128,7 +131,7 @@ export async function runWindowHost(ctx: Ctx, url: string): Promise<HostResult> 
       logWindow(ctx, `window size not saved: ${error instanceof Error ? error.message : String(error)}`);
     }
   });
-  view.init(SAVE_SCRIPT);
+  view.init(`window.${APP_WINDOW_FLAG} = true;\n${SAVE_SCRIPT}`);
   view.navigate(url);
 
   const record = { pid: process.pid, hwnd, mode: "webview2" as const, url, startedAt: ctx.now().toISOString() };

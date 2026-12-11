@@ -1,0 +1,32 @@
+// One-line "Next run: ..." shown on the document index and session cleanup screens; the schedule link goes to the automatic run schedule in settings.
+
+import { apiFetch, esc, fmtTime, navigateTo } from "../core.js";
+import { icon } from "../icons.js";
+import { t } from "../i18n.js";
+
+/** The line's place: it keeps its height while the answer is on its way, so the screen does not jump. */
+export function nextRunSlotHtml() {
+  return `<div id="next-run" class="next-run" aria-live="polite"><span class="muted">${t("nextRun.label")}</span><span class="skel skel-line next-run-skel"></span></div>`;
+}
+
+function lineHtml(capture) {
+  const text = capture.nextRunAt ? fmtTime(capture.nextRunAt) : t("nextRun.none");
+  return `<span class="muted">${t("nextRun.label")}</span><strong class="mono">${esc(text)}</strong><button class="btn btn-ghost btn-xs" type="button" data-schedule-link><span>${t("nextRun.changeSchedule")}</span>${icon("chevronRight", { size: 13 })}</button>`;
+}
+
+/** Fills the line from the capture state (next run comes from the engine's schedule) and wires the link to the settings section. */
+export async function mountNextRun(slot, signal) {
+  if (!slot) return;
+  let capture;
+  try {
+    capture = await apiFetch("/api/capture?worklogs=0", { signal });
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    // The line only hints; without it the screen still works.
+    slot.innerHTML = `<span class="muted">${t("nextRun.unavailable")}</span>`;
+    return;
+  }
+  if (!slot.isConnected) return;
+  slot.innerHTML = lineHtml(capture);
+  slot.querySelector("[data-schedule-link]").addEventListener("click", () => void navigateTo("settings", { focusId: "set-sec-schedule" }));
+}

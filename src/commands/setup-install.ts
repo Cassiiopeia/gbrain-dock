@@ -1,5 +1,6 @@
 // Setup steps that install what is missing: bun, gbrain, Ollama and the embedding model.
 
+import { applyBunPath, planBunPath, type BunPathDeps } from "../core/bun-path.ts";
 import { managesOllama } from "../core/config.ts";
 import { existsSync } from "node:fs";
 import type { SetupRequest } from "../core/contract.ts";
@@ -25,6 +26,8 @@ export interface SetupStep {
 
 /** Installers setup calls (tests pass stubs). */
 export interface InstallDeps {
+  /** The user PATH registry (tests pass an in-memory store: the real one is the user's). */
+  bunPath?: BunPathDeps;
   fetch?: FetchLike;
   installGbrain?: (bun: string, ref: string) => Promise<{ ok: boolean; detail: string }>;
   installBun?: () => Promise<{ bun: string; via: string; note?: string }>;
@@ -122,4 +125,30 @@ export async function applyInstalls(ctx: Ctx, deps: InstallDeps, byId: (id: stri
     const result = await (deps.installModel ?? (() => installModel(ctx, { fetch: deps.fetch })))();
     return `${result.via}${result.bytes ? `, ${result.bytes} bytes` : ""}`;
   });
+}
+
+/** bun on the user PATH (omp/pi start through bun from PATH): a step that is planned always, written only when no bun is reachable. */
+export async function planBunPathStep(ctx: Ctx, request: SetupRequest, bun: string | null, deps: InstallDeps): Promise<SetupStep> {
+  const base = { id: "bun-path", label: "bun on PATH (omp/pi)" } as const;
+  try {
+    const plan = await planBunPath(ctx, deps.bunPath, { willInstallBun: !bun && !!request.installMissing });
+    if (plan.change !== "add") return { ...base, kind: "none", detail: plan.detail };
+    return { ...base, kind: "write", detail: plan.detail };
+  } catch (e) {
+    // The registry could not be read: the rest of setup does not depend on it, doctor reports the PATH state.
+    return { ...base, kind: "none", detail: `the user PATH could not be read: ${errorMessage(e)}` };
+  }
+}
+
+/** Plans again after the installs (bun may have been downloaded, or replaced by the embedded runtime), then writes. */
+export async function applyBunPathStep(ctx: Ctx, deps: InstallDeps, step: SetupStep | undefined): Promise<void> {
+  if (step?.kind !== "write") return;
+  try {
+    const result = await applyBunPath(ctx, await planBunPath(ctx, deps.bunPath), deps.bunPath);
+    step.detail = result.detail;
+    markStep(step, result.changed ? "done" : "skipped");
+  } catch (e) {
+    // Reported in the step's outcome; the remaining steps still run.
+    markStep(step, "failed", errorMessage(e));
+  }
 }

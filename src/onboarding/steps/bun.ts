@@ -17,7 +17,7 @@ export const bunStep: OnboardingStep = {
   },
   async install(ctx, opts = {}) {
     try {
-      const result = await installBun(ctx, { onProgress: opts.onProgress });
+      const result = await installBun(ctx, { onProgress: opts.onProgress, log: opts.log });
       return { ok: true, detail: `${m("bun.04", { bun: result.bun })}${result.via}${result.note ? `; ${result.note}` : ""})` };
     } catch (e) {
       // Reported to the flow, which shows `manual`.

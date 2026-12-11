@@ -4,23 +4,65 @@
 import appJs from "../../assets/ui/app.js" with { type: "text" };
 import coreJs from "../../assets/ui/core.js" with { type: "text" };
 import i18nJs from "../../assets/ui/i18n.js" with { type: "text" };
+import iconsJs from "../../assets/ui/icons.js" with { type: "text" };
+import loaderJs from "../../assets/ui/loader.js" with { type: "text" };
+import logoSvg from "../../assets/ui/logo.svg" with { type: "text" };
+import stylesCss from "../../assets/ui/styles.css" with { type: "text" };
+import updateBannerJs from "../../assets/ui/update-banner.js" with { type: "text" };
+import updateSummaryJs from "../../assets/ui/update-summary.js" with { type: "text" };
+import viewsBackfillJs from "../../assets/ui/views/backfill.js" with { type: "text" };
+import viewsConceptsJs from "../../assets/ui/views/concepts.js" with { type: "text" };
+import viewsDashboardActivityJs from "../../assets/ui/views/dashboard-activity.js" with { type: "text" };
+import viewsDashboardCardsJs from "../../assets/ui/views/dashboard-cards.js" with { type: "text" };
+import viewsDashboardSessionCardsJs from "../../assets/ui/views/dashboard-session-cards.js" with { type: "text" };
+import viewsDashboardStateJs from "../../assets/ui/views/dashboard-state.js" with { type: "text" };
+import viewsDashboardWindowNoticeJs from "../../assets/ui/views/dashboard-window-notice.js" with { type: "text" };
+import viewsDashboardJs from "../../assets/ui/views/dashboard.js" with { type: "text" };
+import viewsFailureGroupJs from "../../assets/ui/views/failure-group.js" with { type: "text" };
+import viewsFeedbackFormJs from "../../assets/ui/views/feedback-form.js" with { type: "text" };
+import viewsFeedbackImagesJs from "../../assets/ui/views/feedback-images.js" with { type: "text" };
+import viewsFeedbackJs from "../../assets/ui/views/feedback.js" with { type: "text" };
+import viewsFirstRunDocsJs from "../../assets/ui/views/first-run-docs.js" with { type: "text" };
+import viewsFirstRunSessionsJs from "../../assets/ui/views/first-run-sessions.js" with { type: "text" };
+import viewsFirstRunJs from "../../assets/ui/views/first-run.js" with { type: "text" };
+import viewsFlowJs from "../../assets/ui/views/flow.js" with { type: "text" };
+import viewsFoldersDiscoverViewJs from "../../assets/ui/views/folders-discover-view.js" with { type: "text" };
+import viewsFoldersDiscoverJs from "../../assets/ui/views/folders-discover.js" with { type: "text" };
+import viewsFoldersStatusJs from "../../assets/ui/views/folders-status.js" with { type: "text" };
+import viewsFoldersJs from "../../assets/ui/views/folders.js" with { type: "text" };
+import viewsHarnessJs from "../../assets/ui/views/harness.js" with { type: "text" };
+import viewsHealthJs from "../../assets/ui/views/health.js" with { type: "text" };
+import viewsLanguageJs from "../../assets/ui/views/language.js" with { type: "text" };
+import viewsLlmJs from "../../assets/ui/views/llm.js" with { type: "text" };
+import viewsLogFormatJs from "../../assets/ui/views/log-format.js" with { type: "text" };
+import viewsLogPreviewJs from "../../assets/ui/views/log-preview.js" with { type: "text" };
+import viewsLogsFilesJs from "../../assets/ui/views/logs-files.js" with { type: "text" };
+import viewsLogsViewJs from "../../assets/ui/views/logs-view.js" with { type: "text" };
+import viewsMaintenanceStateJs from "../../assets/ui/views/maintenance-state.js" with { type: "text" };
+import viewsMemoryDetailJs from "../../assets/ui/views/memory-detail.js" with { type: "text" };
+import viewsMemoryJs from "../../assets/ui/views/memory.js" with { type: "text" };
+import viewsNavSectionsJs from "../../assets/ui/views/nav-sections.js" with { type: "text" };
+import viewsNextRunJs from "../../assets/ui/views/next-run.js" with { type: "text" };
+import viewsOnboardingJs from "../../assets/ui/views/onboarding.js" with { type: "text" };
+import viewsRunAdviceJs from "../../assets/ui/views/run-advice.js" with { type: "text" };
+import viewsRunHistoryJs from "../../assets/ui/views/run-history.js" with { type: "text" };
+import viewsSessionsListJs from "../../assets/ui/views/sessions-list.js" with { type: "text" };
+import viewsSessionsJs from "../../assets/ui/views/sessions.js" with { type: "text" };
+import viewsSetRowsJs from "../../assets/ui/views/set-rows.js" with { type: "text" };
+import viewsSettingsNetworkJs from "../../assets/ui/views/settings-network.js" with { type: "text" };
+import viewsSettingsSectionsJs from "../../assets/ui/views/settings-sections.js" with { type: "text" };
+import viewsSettingsSummaryJs from "../../assets/ui/views/settings-summary.js" with { type: "text" };
+import viewsSettingsUninstallJs from "../../assets/ui/views/settings-uninstall.js" with { type: "text" };
+import viewsSettingsJs from "../../assets/ui/views/settings.js" with { type: "text" };
+import viewsStatusRowsJs from "../../assets/ui/views/status-rows.js" with { type: "text" };
+import viewsSummarizeProgressJs from "../../assets/ui/views/summarize-progress.js" with { type: "text" };
+import viewsUpdateJs from "../../assets/ui/views/update.js" with { type: "text" };
+import viewsWorklogModalJs from "../../assets/ui/views/worklog-modal.js" with { type: "text" };
 import indexHtml from "../../assets/ui/index.html" with { type: "text" };
 import localeEn from "../../assets/ui/locales/en.json";
 import localeKo from "../../assets/ui/locales/ko.json";
 import localeZhCn from "../../assets/ui/locales/zh-CN.json";
 import type { Language } from "../core/i18n.ts";
-import stylesCss from "../../assets/ui/styles.css" with { type: "text" };
-import captureJs from "../../assets/ui/views/capture.js" with { type: "text" };
-import dashboardJs from "../../assets/ui/views/dashboard.js" with { type: "text" };
-import flowJs from "../../assets/ui/views/flow.js" with { type: "text" };
-import foldersJs from "../../assets/ui/views/folders.js" with { type: "text" };
-import harnessJs from "../../assets/ui/views/harness.js" with { type: "text" };
-import healthJs from "../../assets/ui/views/health.js" with { type: "text" };
-import llmJs from "../../assets/ui/views/llm.js" with { type: "text" };
-import onboardingJs from "../../assets/ui/views/onboarding.js" with { type: "text" };
-import settingsJs from "../../assets/ui/views/settings.js" with { type: "text" };
-import languageJs from "../../assets/ui/views/language.js" with { type: "text" };
-import updateJs from "../../assets/ui/views/update.js" with { type: "text" };
 
 export interface UiAsset {
   body: string;
@@ -38,19 +80,61 @@ export const INDEX_HTML = text(indexHtml);
 
 /** Served path -> file, every path relative to assets/ui. */
 export const UI_ASSETS: Record<string, UiAsset> = {
-  "/styles.css": { body: text(stylesCss), contentType: "text/css; charset=utf-8" },
   "/app.js": { body: text(appJs), contentType: JS },
   "/core.js": { body: text(coreJs), contentType: JS },
   "/i18n.js": { body: text(i18nJs), contentType: JS },
-  "/views/capture.js": { body: text(captureJs), contentType: JS },
-  "/views/dashboard.js": { body: text(dashboardJs), contentType: JS },
-  "/views/flow.js": { body: text(flowJs), contentType: JS },
-  "/views/folders.js": { body: text(foldersJs), contentType: JS },
-  "/views/harness.js": { body: text(harnessJs), contentType: JS },
-  "/views/health.js": { body: text(healthJs), contentType: JS },
-  "/views/llm.js": { body: text(llmJs), contentType: JS },
-  "/views/onboarding.js": { body: text(onboardingJs), contentType: JS },
-  "/views/settings.js": { body: text(settingsJs), contentType: JS },
-  "/views/language.js": { body: text(languageJs), contentType: JS },
-  "/views/update.js": { body: text(updateJs), contentType: JS },
+  "/icons.js": { body: text(iconsJs), contentType: JS },
+  "/loader.js": { body: text(loaderJs), contentType: JS },
+  "/logo.svg": { body: text(logoSvg), contentType: "image/svg+xml; charset=utf-8" },
+  "/styles.css": { body: text(stylesCss), contentType: "text/css; charset=utf-8" },
+  "/update-banner.js": { body: text(updateBannerJs), contentType: JS },
+  "/update-summary.js": { body: text(updateSummaryJs), contentType: JS },
+  "/views/backfill.js": { body: text(viewsBackfillJs), contentType: JS },
+  "/views/concepts.js": { body: text(viewsConceptsJs), contentType: JS },
+  "/views/dashboard-activity.js": { body: text(viewsDashboardActivityJs), contentType: JS },
+  "/views/dashboard-cards.js": { body: text(viewsDashboardCardsJs), contentType: JS },
+  "/views/dashboard-session-cards.js": { body: text(viewsDashboardSessionCardsJs), contentType: JS },
+  "/views/dashboard-state.js": { body: text(viewsDashboardStateJs), contentType: JS },
+  "/views/dashboard-window-notice.js": { body: text(viewsDashboardWindowNoticeJs), contentType: JS },
+  "/views/dashboard.js": { body: text(viewsDashboardJs), contentType: JS },
+  "/views/failure-group.js": { body: text(viewsFailureGroupJs), contentType: JS },
+  "/views/feedback-form.js": { body: text(viewsFeedbackFormJs), contentType: JS },
+  "/views/feedback-images.js": { body: text(viewsFeedbackImagesJs), contentType: JS },
+  "/views/feedback.js": { body: text(viewsFeedbackJs), contentType: JS },
+  "/views/first-run-docs.js": { body: text(viewsFirstRunDocsJs), contentType: JS },
+  "/views/first-run-sessions.js": { body: text(viewsFirstRunSessionsJs), contentType: JS },
+  "/views/first-run.js": { body: text(viewsFirstRunJs), contentType: JS },
+  "/views/flow.js": { body: text(viewsFlowJs), contentType: JS },
+  "/views/folders-discover-view.js": { body: text(viewsFoldersDiscoverViewJs), contentType: JS },
+  "/views/folders-discover.js": { body: text(viewsFoldersDiscoverJs), contentType: JS },
+  "/views/folders-status.js": { body: text(viewsFoldersStatusJs), contentType: JS },
+  "/views/folders.js": { body: text(viewsFoldersJs), contentType: JS },
+  "/views/harness.js": { body: text(viewsHarnessJs), contentType: JS },
+  "/views/health.js": { body: text(viewsHealthJs), contentType: JS },
+  "/views/language.js": { body: text(viewsLanguageJs), contentType: JS },
+  "/views/llm.js": { body: text(viewsLlmJs), contentType: JS },
+  "/views/log-format.js": { body: text(viewsLogFormatJs), contentType: JS },
+  "/views/log-preview.js": { body: text(viewsLogPreviewJs), contentType: JS },
+  "/views/logs-files.js": { body: text(viewsLogsFilesJs), contentType: JS },
+  "/views/logs-view.js": { body: text(viewsLogsViewJs), contentType: JS },
+  "/views/maintenance-state.js": { body: text(viewsMaintenanceStateJs), contentType: JS },
+  "/views/memory-detail.js": { body: text(viewsMemoryDetailJs), contentType: JS },
+  "/views/memory.js": { body: text(viewsMemoryJs), contentType: JS },
+  "/views/nav-sections.js": { body: text(viewsNavSectionsJs), contentType: JS },
+  "/views/next-run.js": { body: text(viewsNextRunJs), contentType: JS },
+  "/views/onboarding.js": { body: text(viewsOnboardingJs), contentType: JS },
+  "/views/run-advice.js": { body: text(viewsRunAdviceJs), contentType: JS },
+  "/views/run-history.js": { body: text(viewsRunHistoryJs), contentType: JS },
+  "/views/sessions-list.js": { body: text(viewsSessionsListJs), contentType: JS },
+  "/views/sessions.js": { body: text(viewsSessionsJs), contentType: JS },
+  "/views/set-rows.js": { body: text(viewsSetRowsJs), contentType: JS },
+  "/views/settings-network.js": { body: text(viewsSettingsNetworkJs), contentType: JS },
+  "/views/settings-sections.js": { body: text(viewsSettingsSectionsJs), contentType: JS },
+  "/views/settings-summary.js": { body: text(viewsSettingsSummaryJs), contentType: JS },
+  "/views/settings-uninstall.js": { body: text(viewsSettingsUninstallJs), contentType: JS },
+  "/views/settings.js": { body: text(viewsSettingsJs), contentType: JS },
+  "/views/status-rows.js": { body: text(viewsStatusRowsJs), contentType: JS },
+  "/views/summarize-progress.js": { body: text(viewsSummarizeProgressJs), contentType: JS },
+  "/views/update.js": { body: text(viewsUpdateJs), contentType: JS },
+  "/views/worklog-modal.js": { body: text(viewsWorklogModalJs), contentType: JS },
 };

@@ -1,0 +1,21 @@
+// Routes of the summary and sessions screens: the maintenance progress, its cancel, and the sessions overview.
+// Returns the data to answer with, or undefined when the request is not one of them.
+
+import type { EngineAdapter } from "./types.ts";
+
+export async function summaryRoute(api: EngineAdapter, method: string, pathname: string, query: URLSearchParams, readBody: <T>() => Promise<T>): Promise<{ data: unknown } | undefined> {
+  switch (`${method} ${pathname}`) {
+    case "GET /api/maintenance/progress":
+      return { data: await api.getMaintenanceProgress() };
+    case "POST /api/maintenance/cancel":
+      await readBody<Record<string, never>>();
+      return { data: await api.cancelMaintenance() };
+    case "POST /api/maintenance/retry-failed":
+      await readBody<Record<string, never>>();
+      return { data: await api.retrySummaryFailures() };
+    case "GET /api/sessions":
+      return { data: await api.getSessions(Object.fromEntries(query)) };
+    default:
+      return undefined;
+  }
+}

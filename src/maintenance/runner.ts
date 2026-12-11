@@ -4,21 +4,34 @@
 
 import { loadConfig, type AppConfig } from "../core/config.ts";
 import { DockError, type MaintenanceRun, type MaintenanceStatus, type MaintenanceStep, type MaintenanceStepName } from "../core/contract.ts";
+import type { SummarizeProgress } from "../core/maintenance-progress.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
-import { getSecret } from "../core/secrets.ts";
+import { localMcp } from "./mcp-local.ts";
+import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
+import { statSync } from "node:fs";
+import { join } from "node:path";
 import type { MaintenanceQueue } from "../serve/queue.ts";
-import { changedTargets, EMBED_ARGS, importArgs, ingestTargets, maintenanceLogPath, markFailed, markImported, markUnchanged, rotateLog, runCliStep } from "./ingest.ts";
-import { makeMcpClient, type McpClient } from "./mcp-client.ts";
+import { changedTargets, EMBED_ARGS, importArgs, ingestTargets, maintenanceLogPath, markFailed, markImported, markUnchanged, runCliStep } from "./ingest.ts";
+import type { McpClient } from "./mcp-client.ts";
 import { nextRunAt } from "./schedule.ts";
-import { makeSummarizer, type Summarizer } from "./summarizer.ts";
-import { runWorklog } from "./worklog.ts";
-import { m } from "../core/i18n.ts";
+import { ensureSources } from "./sources.ts";
+import { makeSummarizer, withFormatCheck, type Summarizer } from "./summarizer.ts";
+import { failedSessionIds, reconcileSummaryFailures } from "./summary-failure-reconcile.ts";
+import { runWorklog, WORKLOG_FAILURE_PREFIX, worklogStatePath } from "./worklog.ts";
+import { language, m } from "../core/i18n.ts";
 
 export const ALL_STEPS: MaintenanceStepName[] = ["import", "embed", "summarize"];
 
-const LOG_ROTATE_BYTES = 10 * 1024 * 1024;
+/** Output of a crashed embedding model on a GPU driver problem (llama-server died: stack overrun, Vulkan queue error). */
+const GPU_CRASH = /0xc0000409|vkQueueSubmit|llama-server process has terminated/;
+
+/** Exit code of `gbrain embed` when its own wall-clock budget ended the pass; a rerun continues. */
+const EMBED_BUDGET_EXIT = 11;
+
+/** A background summary pass stops after this long; the next pass goes on, so a backlog of thousands of imported sessions never holds the queue for hours. */
+const BACKGROUND_SUMMARY_BUDGET_MS = 20 * 60_000;
 
 export interface MaintenanceDeps {
   queue: MaintenanceQueue;
@@ -27,6 +40,10 @@ export interface MaintenanceDeps {
   mcp?: (config: AppConfig) => Promise<McpClient | null>;
   summarizer?: (ctx: Ctx) => Summarizer;
   log?: (line: string) => void;
+  /** Resolves when the gbrain server answers (the summaries go through its MCP endpoint); the server was just started after a stopped-server step. */
+  serverReady?: () => Promise<void>;
+  /** Switches Ollama to CPU-only and restarts it (called once when the embedding model crashed on the GPU); resolves when it answers again. */
+  useCpuOnly?: () => Promise<void>;
 }
 
 export interface RunRequest {
@@ -36,11 +53,16 @@ export interface RunRequest {
   source?: string;
   /** Import only this docs folder (a docsFolders path, or one folder a "*" pattern expanded to). */
   folder?: string;
+  /** Summarize only these sessions (a retry of the failed ones). */
+  sessionIds?: string[];
 }
 
 export class MaintenanceRunner {
   private current: MaintenanceRun | null = null;
+  private abort: AbortController | null = null;
   private last: MaintenanceRun | null = null;
+  /** What the last run's failures were checked against: its start and the stamp of worklog-state.json. */
+  private reconciledKey = "";
   private readonly gbrain: GbrainRunner;
   private readonly log: (line: string) => void;
 
@@ -61,23 +83,61 @@ export class MaintenanceRunner {
   status(): MaintenanceStatus {
     const { config } = this.freshCtx();
     const next = nextRunAt(config.schedule, this.ctx.now());
+    const last = this.lastRun();
     return {
       schedule: { enabled: config.schedule.enabled, days: config.schedule.days, times: config.schedule.times, nextRunAt: next ? next.toISOString() : null },
       summarize: { enabled: config.summarize.enabled, provider: config.ai.provider ?? "none", model: config.ai.model, retentionDays: config.summarize.retentionDays },
       running: this.current ? structuredClone(this.current) : null,
-      last: this.last ? structuredClone(this.last) : null,
+      last: last ? structuredClone(last) : null,
     };
+  }
+
+  /** The last run without the failures that are resolved (the session was summarized since); re-read only when a run or worklog-state.json changed. */
+  private lastRun(): MaintenanceRun | null {
+    const last = this.last ?? readLastRun(this.ctx);
+    if (!last?.summarize?.failures.length) return last;
+    let stamp = 0;
+    try {
+      stamp = statSync(worklogStatePath(this.ctx)).mtimeMs;
+    } catch {
+      // No state file yet: nothing was summarized, so nothing is resolved.
+    }
+    const key = `${last.startedAt}|${stamp}`;
+    if (key === this.reconciledKey) return last;
+    this.reconciledKey = key;
+    if (reconcileSummaryFailures(this.freshCtx(), last)) {
+      this.last = last;
+      writeLastRun(this.ctx, last);
+    }
+    return last;
   }
 
   get isRunning(): boolean {
     return this.current !== null;
   }
 
+  /** Stops the run in progress: the gbrain command running now is ended, later steps are skipped. False when nothing runs. */
+  cancel(): boolean {
+    if (!this.current || !this.abort) return false;
+    this.current.cancelled = true;
+    this.abort.abort();
+    this.log("maintenance run stopped by the user");
+    return true;
+  }
+
+  /** Summarizes again only the sessions the last run failed on; refused when none is left. */
+  retrySummaryFailures(): { run: MaintenanceRun; done: Promise<MaintenanceRun> } {
+    const sessionIds = [...failedSessionIds(this.lastRun())];
+    if (!sessionIds.length) throw new DockError("bad_request", m("runner.noFailedSessions"));
+    return this.start({ trigger: "manual", steps: ["summarize"], sessionIds });
+  }
+
   /** Start a run in the background; the returned promise settles when the whole run ends. */
   start(request: RunRequest): { run: MaintenanceRun; done: Promise<MaintenanceRun> } {
     if (this.current) throw new DockError("already_running", `a maintenance run started at ${this.current.startedAt} is still running`, "wait for it to finish (gbrain-dock maintenance)");
-    const run: MaintenanceRun = { trigger: request.trigger, startedAt: this.ctx.now().toISOString(), finishedAt: null, steps: [], issues: [] };
+    const run: MaintenanceRun = { trigger: request.trigger, startedAt: this.ctx.now().toISOString(), finishedAt: null, steps: [], issues: [], planned: [...(request.steps ?? ALL_STEPS)] };
     this.current = run;
+    this.abort = new AbortController();
     const done = this.execute(run, request)
       .catch((e) => {
         // Every step reports its own failure; this only catches a bug between steps so the run still closes.
@@ -86,8 +146,10 @@ export class MaintenanceRunner {
       .finally(() => {
       run.finishedAt = this.ctx.now().toISOString();
       this.last = run;
+      writeLastRun(this.ctx, run);
       this.current = null;
-      this.log(`maintenance run finished: ${run.steps.map((s) => `${s.name}=${s.result}`).join(", ")}${run.issues.length ? `; issues: ${run.issues.join(" | ")}` : ""}`);
+      this.abort = null;
+      this.log(`maintenance run finished: ${stepsText(run.steps)}${run.issues.length ? `; issues: ${run.issues.join(" | ")}` : ""}`);
     });
     return { run: structuredClone(run), done: done.then(() => structuredClone(run)) };
   }
@@ -96,7 +158,6 @@ export class MaintenanceRunner {
     const ctx = this.freshCtx();
     const steps = new Set(request.steps ?? ALL_STEPS);
     const logPath = maintenanceLogPath(ctx);
-    rotateLog(logPath, LOG_ROTATE_BYTES);
     this.log(`maintenance run started (${request.trigger}: ${[...steps].join(", ")})`);
 
     if (steps.has("import") || steps.has("embed")) {
@@ -107,7 +168,7 @@ export class MaintenanceRunner {
         run.issues.push(`server: ${errorMessage(e)}`);
       }
     }
-    if (steps.has("summarize")) await this.summarizeStep(ctx, run);
+    if (steps.has("summarize") && !run.cancelled) await this.summarizeStep(ctx, run, request.sessionIds);
   }
 
   /** The part that needs the brain to itself: one queue job, so the server stops once for every import and the embed. */
@@ -116,7 +177,7 @@ export class MaintenanceRunner {
     run.importing = plan.changed.map(({ source, folder }) => ({ source, folder }));
     markUnchanged(ctx, plan.unchanged);
     for (const target of plan.missing) {
-      run.issues.push(`import: folder not found: ${target.folder} (${target.source})`);
+      // The folder list shows it as missing; a folder that is gone is not a problem of this run.
       markFailed(ctx, target, m("runner.01"));
     }
     if (steps.has("import") && !plan.changed.length) {
@@ -126,23 +187,53 @@ export class MaintenanceRunner {
     }
     if (!plan.changed.length && !steps.has("embed")) return;
 
-    const { importTimeoutMinutes, embedTimeoutMinutes } = ctx.config.ingest;
+    const { importTimeoutMinutes, embedTimeoutMinutes, stallMinutes } = ctx.config.ingest;
+    const stallMs = stallMinutes * 60_000;
     const { result } = this.deps.queue.submit({
       kind: "maintenance",
       label: `${plan.changed.length ? `import ${plan.changed.length} folder(s)` : "no import"}${steps.has("embed") ? " + embed" : ""}`,
       run: async () => {
+        const signal = this.abort?.signal;
+        if (plan.changed.length) {
+          // gbrain refuses an import into a source it does not know (unknown_source), so the sources the folders name are created first.
+          const sources = await ensureSources(ctx, this.gbrain, plan.changed.map((target) => target.source));
+          if (sources.created.length) this.log(`created gbrain source(s): ${sources.created.join(", ")}`);
+          if (sources.issue) run.issues.push(sources.issue);
+        }
         for (const target of plan.changed) {
+          if (signal?.aborted) break;
           const step = pushStep(run, "import");
-          const outcome = await runCliStep(this.gbrain, "import", importArgs(ctx.config, target), importTimeoutMinutes * 60_000, logPath, ctx.now);
+          let outcome = await runCliStep(this.gbrain, "import", importArgs(ctx.config, target), importTimeoutMinutes * 60_000, logPath, ctx.now, undefined, stallMs, signal);
+          // A failure that is neither a timeout nor a stop by the user is often transient (the brain was still starting or stopping), so it gets one more try.
+          if (!outcome.ok && outcome.result !== "timeout" && outcome.result !== "cancelled") outcome = await runCliStep(this.gbrain, "import", importArgs(ctx.config, target), importTimeoutMinutes * 60_000, logPath, ctx.now, undefined, stallMs, signal);
           Object.assign(step, stepView(outcome), { detail: `${target.source}: ${target.folder}${outcome.detail ? ` (${outcome.detail})` : ""}` });
           if (outcome.ok) markImported(ctx, target, target.fingerprint, target.docCount);
           else markFailed(ctx, target, outcome.issue ?? outcome.result);
           if (outcome.issue) run.issues.push(outcome.issue);
         }
-        if (steps.has("embed")) {
+        if (steps.has("embed") && !signal?.aborted) {
           const step = pushStep(run, "embed");
-          const outcome = await runCliStep(this.gbrain, "embed", EMBED_ARGS, embedTimeoutMinutes * 60_000, logPath, ctx.now);
+          const embedStarted = Date.now();
+          let crashed = false;
+          const watched = (text: string) => {
+            if (GPU_CRASH.test(text)) crashed = true;
+          };
+          const progress = embedProgress(step, ctx.now);
+          const onChunk = (text: string) => (watched(text), progress(text));
+          let outcome = await runCliStep(this.gbrain, "embed", EMBED_ARGS, embedTimeoutMinutes * 60_000, logPath, ctx.now, onChunk, stallMs, signal);
+          // The embedding model died on the GPU: Ollama goes CPU-only once and the pass is tried again.
+          if (!outcome.ok && crashed && this.deps.useCpuOnly && !ctx.config.ollama.cpuOnly && !signal?.aborted) {
+            this.log("embedding model crashed (GPU); switching Ollama to CPU-only and trying again");
+            await this.deps.useCpuOnly();
+            outcome = await runCliStep(this.gbrain, "embed", EMBED_ARGS, embedTimeoutMinutes * 60_000, logPath, ctx.now, onChunk, stallMs, signal);
+          }
+          // gbrain ends one embed pass with exit 11 after its own 30-minute budget ("re-run picks up"): that is not a failure, the next pass goes on until the total limit.
+          while (outcome.result === `exit ${EMBED_BUDGET_EXIT}` && !signal?.aborted && Date.now() - embedStarted < embedTimeoutMinutes * 60_000) {
+            outcome = await runCliStep(this.gbrain, "embed", EMBED_ARGS, embedTimeoutMinutes * 60_000 - (Date.now() - embedStarted), logPath, ctx.now, embedProgress(step, ctx.now), stallMs, signal);
+          }
           Object.assign(step, stepView(outcome));
+          // A step that ended early (time limit) keeps how far it got.
+          if (step.detail === null && step.progress) step.detail = progressText(step.progress);
           if (outcome.issue) run.issues.push(outcome.issue);
         }
         return null;
@@ -151,10 +242,12 @@ export class MaintenanceRunner {
     await result;
   }
 
-  private async summarizeStep(ctx: Ctx, run: MaintenanceRun): Promise<void> {
+  private async summarizeStep(ctx: Ctx, run: MaintenanceRun, sessionIds?: string[]): Promise<void> {
     if (!ctx.config.summarize.enabled) return;
     const step = pushStep(run, "summarize");
     const started = Date.now();
+    const track: SummarizeProgress = { provider: ctx.config.ai.provider ?? "none", model: ctx.config.ai.model, phase: "reading", startedAt: ctx.now().toISOString(), total: 0, done: 0, summarized: 0, unchanged: 0, failed: 0, current: null, failures: [], created: [], pruned: 0, stoppedBy: null, givenUp: 0, fallbackUsed: 0 };
+    run.summarize = track;
     try {
       const mcp = await (this.deps.mcp ?? defaultMcp(ctx))(ctx.config);
       if (!mcp) {
@@ -162,24 +255,31 @@ export class MaintenanceRunner {
         step.detail = "no MCP token (gbrain-dock setup --apply issues one)";
         return;
       }
-      const summarize = (this.deps.summarizer ?? ((c: Ctx) => makeSummarizer(c)))(ctx);
+      // The server was started again right after the embed; wait until it answers before the first page is written.
+      await this.deps.serverReady?.();
+      const summarize = (this.deps.summarizer ?? ((c: Ctx) => withFormatCheck(makeSummarizer(c), c.config.language)))(ctx);
       // Serialized with the other queue jobs, but the server keeps running: the summaries go through MCP.
       const { result } = this.deps.queue.submit({
         kind: "summarize",
         label: "summarize sessions into worklog pages",
         stopServer: false,
-        run: () => runWorklog(ctx, { mcp, summarize, log: this.log, progress: (text) => (step.detail = text) }),
+        run: () => {
+          // The background budget counts from the moment the job runs, not from the wait for the queue.
+          const began = Date.now();
+          const isBackground = run.trigger === "background";
+          return runWorklog(ctx, { mcp, summarize, log: this.log, progress: (text) => (step.detail = text), track, handled: (done, total) => (step.progress = { done, total }), shouldStop: () => run.cancelled === true || (isBackground && Date.now() - began > BACKGROUND_SUMMARY_BUDGET_MS), retryGivenUp: run.trigger === "manual", onlyIds: sessionIds && new Set(sessionIds), newestFirst: isBackground });
+        },
         describe: (value) => value.text,
       });
       const outcome = await result;
       step.result = outcome.failures.length ? `${m("runner.02", { length: outcome.failures.length })}` : "ok";
       step.detail = outcome.text;
-      for (const failure of outcome.failures) run.issues.push(`${m("runner.03")}${failure}`);
+      for (const failure of outcome.failures) run.issues.push(`${WORKLOG_FAILURE_PREFIX()}${failure}`);
     } catch (e) {
       // A failed summary run is reported; the next run retries every session whose hash is not stored.
       step.result = "failed";
       step.detail = errorMessage(e);
-      run.issues.push(`${m("runner.03")}${errorMessage(e)}`);
+      run.issues.push(`${WORKLOG_FAILURE_PREFIX()}${errorMessage(e)}`);
     } finally {
       step.seconds = seconds(started);
     }
@@ -187,12 +287,57 @@ export class MaintenanceRunner {
 }
 
 function defaultMcp(ctx: Ctx): (config: AppConfig) => Promise<McpClient | null> {
-  return async (config) => {
-    const token = await getSecret(ctx, "mcp-token");
-    if (!token) return null;
-    const host = !config.bind || config.bind === "0.0.0.0" ? "127.0.0.1" : config.bind;
-    return makeMcpClient({ url: `http://${host}:${config.port}/mcp`, token });
+  return (config) => localMcp(ctx, config);
+}
+
+export function progressText(progress: { done: number; total: number; etaAt?: string }): string {
+  const pct = progress.total ? Math.floor((progress.done / progress.total) * 100) : 0;
+  const base = m("runner.progress", { done: progress.done.toLocaleString("en-US"), total: progress.total.toLocaleString("en-US"), pct });
+  if (!progress.etaAt) return base;
+  const clock = new Date(progress.etaAt).toLocaleTimeString(language(), { hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${base} · ${m("runner.eta", { clock })}`;
+}
+
+/** gbrain embed prints "[embed.pages] done/total (pct%)" while it works; the step shows the latest as its detail. */
+function embedProgress(step: MaintenanceStep, now: () => Date): (text: string) => void {
+  let tail = "";
+  let first: { at: number; done: number } | null = null;
+  return (text) => {
+    tail = (tail + text).slice(-400);
+    const found = [...tail.matchAll(/\[embed\.pages\] (\d+)\/(\d+) \((\d+)%\)/g)].pop();
+    if (found) {
+      const done = Number(found[1]);
+      const total = Number(found[2]);
+      const at = now().getTime();
+      first ??= { at, done };
+      // Speed since the first report; the estimate waits until there is a minute of data to avoid wild guesses.
+      const seconds = (at - first.at) / 1000;
+      const speed = seconds >= 60 && done > first.done ? (done - first.done) / seconds : 0;
+      step.progress = { done, total, ...(speed ? { etaAt: new Date(at + ((total - done) / speed) * 1000).toISOString() } : {}) };
+      step.detail = progressText(step.progress);
+    }
   };
+}
+
+/** "import=ok x47, embed=ok": equal consecutive steps (one import per folder) are counted instead of repeated. */
+export function stepsText(steps: MaintenanceStep[]): string {
+  const parts: string[] = [];
+  let last = "";
+  let count = 0;
+  const flush = () => {
+    if (count) parts.push(count > 1 ? `${last} x${count}` : last);
+  };
+  for (const step of steps) {
+    const text = `${step.name}=${step.result}`;
+    if (text === last) count++;
+    else {
+      flush();
+      last = text;
+      count = 1;
+    }
+  }
+  flush();
+  return parts.join(", ");
 }
 
 function pushStep(run: MaintenanceRun, name: MaintenanceStepName): MaintenanceStep {
@@ -207,4 +352,27 @@ function stepView(outcome: MaintenanceStep): Pick<MaintenanceStep, "result" | "s
 
 function seconds(startedMs: number): number {
   return Math.round((Date.now() - startedMs) / 1000);
+}
+
+const lastRunPath = (ctx: Ctx) => join(ctx.stateDir, "maintenance-last.json");
+
+/** The last run, kept on disk so the progress view still has it after a restart. */
+function readLastRun(ctx: Ctx): MaintenanceRun | null {
+  const read = readJsonObject(lastRunPath(ctx));
+  return read.state === "ok" && typeof read.value.startedAt === "string" && Array.isArray(read.value.steps) ? (read.value as unknown as MaintenanceRun) : null;
+}
+
+/** When the last maintenance run started (any trigger); null before the first run. The scheduler uses it to catch up a missed slot. */
+export function lastRunStartedAt(ctx: Ctx): Date | null {
+  const run = readLastRun(ctx);
+  const started = run ? new Date(run.startedAt) : null;
+  return started && !Number.isNaN(started.getTime()) ? started : null;
+}
+
+function writeLastRun(ctx: Ctx, run: MaintenanceRun): void {
+  try {
+    writeJsonAtomic(lastRunPath(ctx), run);
+  } catch {
+    // The record only feeds the progress view; a locked state folder must not fail the run.
+  }
 }

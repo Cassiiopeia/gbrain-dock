@@ -7,6 +7,8 @@ GBrain-Dock asks for one LLM during setup and can change it later in **Settings 
 
 Embeddings are separate: by default a local Ollama runs `embeddinggemma` (768 dimensions). See [closed-networks.md](closed-networks.md#embeddings) for the options.
 
+Setup is the same for every provider: pick it, paste the key (OpenAI is the first choice and the default), pick a model from the list the provider returns for that key, and press **Test connection**.
+
 Every form has **Test connection**. It sends one short prompt with the values in the form (a typed key, or the stored one), and reports the answer, the model and the time. Nothing is saved until you press **Save**.
 
 ## Commercial providers
@@ -61,4 +63,4 @@ gbrain-dock secret set api-key --stdin --apply < key.txt   # then delete key.txt
 
 ## Local: Ollama
 
-Choose **Ollama** to run the chat model locally too. The base URL is your Ollama (`http://127.0.0.1:11434` by default) and the model is any model you have pulled, for example `llama3.2`. No key is needed.
+Choose **Ollama** to run the chat model locally too. For a shared Ollama on another computer, set `ollama.url` and `ollama.remote=true` (see [closed-networks.md](closed-networks.md#embeddings)). The base URL is your Ollama (`http://127.0.0.1:11434` by default) and the model is any model you have pulled, for example `llama3.2`. No key is needed.

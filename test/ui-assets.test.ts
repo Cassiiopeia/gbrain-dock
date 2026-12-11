@@ -9,7 +9,7 @@ import { createUiHandler } from "../src/ui/server.ts";
 const ASSET_DIR = join(import.meta.dir, "..", "assets", "ui");
 const PORT = 39133;
 const host = `127.0.0.1:${PORT}`;
-const EXPECTED_TYPE: Record<string, string> = { ".js": "application/javascript", ".css": "text/css", ".html": "text/html" };
+const EXPECTED_TYPE: Record<string, string> = { ".js": "application/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml" };
 
 function listFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

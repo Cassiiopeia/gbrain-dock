@@ -37,7 +37,7 @@ export interface CtxOptions {
 }
 
 /** Environment variables that point at harness or gbrain folders: dropped in isolated runs. */
-const LOCATION_ENV = ["CLAUDE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "CODEX_HOME", "GBRAIN_HOME", "CURSOR_CONFIG_DIR"];
+const LOCATION_ENV = ["CLAUDE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "CODEX_HOME", "GBRAIN_HOME", "CURSOR_CONFIG_DIR", "BUN_INSTALL"];
 
 export function makeCtx(opts: CtxOptions = {}): Ctx {
   const isolated = !!opts.home;
@@ -77,9 +77,22 @@ export function installDirFor(home: string, env: Record<string, string | undefin
 }
 
 /** Environment for a gbrain child process: GBRAIN_HOME pinned, isolated home applied. */
+/**
+ * Variables npm and npx put into the environment of what they start. They describe that one npx run, not the user's
+ * setup: `npm_config_registry` there is the registry the installer package came from, and bun reads it for its own installs.
+ */
+const INHERITED_NPM_ENV = /^npm_(?:config|package|lifecycle)_|^npm_(?:command|execpath|node_execpath)$/i;
+
+/** The npm/npx variables in an environment (name -> value): what gbrainEnv leaves out of child processes. */
+export function inheritedNpmEnv(env: Record<string, string | undefined>): Record<string, string> {
+  const found: Record<string, string> = {};
+  for (const [name, value] of Object.entries(env)) if (value !== undefined && INHERITED_NPM_ENV.test(name)) found[name] = value;
+  return found;
+}
+
 export function gbrainEnv(ctx: Ctx, extra: Record<string, string> = {}): Record<string, string> {
   const env: Record<string, string> = {};
-  for (const [name, value] of Object.entries(ctx.env)) if (value !== undefined) env[name] = value;
+  for (const [name, value] of Object.entries(ctx.env)) if (value !== undefined && !INHERITED_NPM_ENV.test(name)) env[name] = value;
   env.GBRAIN_HOME = ctx.gbrainHome;
   Object.assign(env, networkEnv(ctx.config));
   // gbrain embeds through the Ollama gbrain-dock manages; its address may have moved off the default port.

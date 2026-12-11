@@ -26,6 +26,6 @@ describe("tray helper script", () => {
     writeFileSync(file, bundle);
     const loaded = (await import(file)) as typeof import("../src/ui/tray.ts");
     expect(ESCAPE.test(loaded.PS_SCRIPT)).toBe(false);
-    expect(JSON.parse(JSON.stringify(loaded.TRAY_LABELS))).toEqual({ open: "Open console", restart: "Restart server", autostart: "Start at sign-in", quit: "Quit" });
+    expect(JSON.parse(JSON.stringify(loaded.TRAY_LABELS))).toEqual({ open: "Open console", restart: "Restart server", autostart: "Start at sign-in", feedback: "Send feedback", quit: "Quit" });
   });
 });

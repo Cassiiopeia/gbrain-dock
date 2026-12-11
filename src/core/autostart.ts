@@ -22,7 +22,7 @@ export const RUN_VALUE = PRODUCT_NAME;
 
 export type RegRunner = (args: string[]) => Promise<{ code: number; stdout: string }>;
 
-const realReg: RegRunner = async (args) => {
+export const realReg: RegRunner = async (args) => {
   const child = Bun.spawn(["reg.exe", ...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
   const stdout = await new Response(child.stdout).text();
   await new Response(child.stderr).text();

@@ -1,5 +1,9 @@
 import { mockLlmMethods } from "./store-llm.ts";
 import { DEFAULT_CONFIG } from "../../core/config.ts";
+import { mockOpsMethods } from "./store-ops.ts";
+import { mockStorageMethods } from "./store-storage.ts";
+import { mockViewMethods } from "./store-views.ts";
+import { withMockDiscover } from "./store-discover.ts";
 import { maskSecret, redactText } from "../../core/redact.ts";
 import { hasDockConnection } from "../../harness/choices.ts";
 import { describePlan } from "../../harness/executor.ts";
@@ -20,7 +24,7 @@ import type {
   UpdateChannel,
   UpdateState,
 } from "../types.ts";
-import { nextMockVersion, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-fixtures.ts";
+import { applyScheduleSettings, nextMockVersion, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-fixtures.ts";
 import { mockGbrainUpdateMethods } from "./store-gbrain-update.ts";
 import { mockFlowMethods } from "./store-flow.ts";
 import { buildMockPlan } from "./store-plan.ts";
@@ -29,11 +33,11 @@ import { m, setLanguage } from "../../core/i18n.ts";
 /** Everything one mock adapter remembers between calls. */
 export interface MockState {
   serverState: ServiceHealth;
+  ollamaRunning: boolean;
   pid: number | null;
   startedAt: number;
   onboardingCompleted: boolean;
   storedApiKey: string | null;
-  storedUpdateToken: string | null;
   logs: LogEntry[];
   onboarding: OnboardingState;
   harnesses: HarnessItem[];
@@ -44,7 +48,7 @@ export interface MockState {
 }
 
 function makeLog(state: MockState, level: LogEntry["level"], source: string, message: string): LogEntry {
-  return { ts: new Date().toISOString(), level, source, message: redactText(message, [state.storedApiKey, state.storedUpdateToken]) };
+  return { ts: new Date().toISOString(), level, source, message: redactText(message, [state.storedApiKey]) };
 }
 
 export function pushLog(state: MockState, level: LogEntry["level"], source: string, message: string): void {
@@ -52,23 +56,23 @@ export function pushLog(state: MockState, level: LogEntry["level"], source: stri
   if (state.logs.length > 80) state.logs.shift();
 }
 
-function createMockState(): MockState {
+function createMockState(firstRun = false): MockState {
   const state: MockState = {
     serverState: "running",
+    ollamaRunning: true,
     pid: 18420,
     startedAt: Date.now() - 42 * 60 * 1000,
-    onboardingCompleted: true,
-    storedApiKey: SEED_API_KEY,
-    storedUpdateToken: null,
+    onboardingCompleted: !firstRun,
+    storedApiKey: firstRun ? null : SEED_API_KEY,
     logs: [],
-    ...seedMockData(),
+    ...seedMockData(firstRun),
   };
   state.logs = SEED_LOGS.map(([level, source, message]) => makeLog(state, level, source, message));
   return state;
 }
 
 function buildComponents(state: MockState): SystemStatus["components"] {
-  const { serverState, storedApiKey, settings } = state;
+  const { serverState, storedApiKey, settings, ollamaRunning } = state;
   const isRunning = serverState === "running";
   const isStopped = serverState === "stopped";
   return [
@@ -90,7 +94,7 @@ function buildComponents(state: MockState): SystemStatus["components"] {
     },
     { id: "embedding", name: m("store.06"), health: isStopped ? "stopped" : "running", detail: `${DEFAULT_CONFIG.ollama.embeddingModel} (${DEFAULT_CONFIG.ai.embeddingDimensions}d)` },
     {
-      id: "workhorse",
+      id: "llm",
       name: m("engine-mappers.llm"),
       health: storedApiKey ? "running" : "error",
       detail: storedApiKey ? `${DEFAULT_CONFIG.ai.chatModel} ${m("store.07")}` : m("store.08"),
@@ -126,19 +130,13 @@ function serverMethods(state: MockState): Pick<EngineAdapter, "getStatus" | "get
       return buildStatus(state);
     },
     async getFeatures() {
-      return { mode: "mock" as const, serverStartStop: true, ingest: true, summarySchedule: true, worklogs: true, updateChannel: true, dataDirEdit: true };
+      return { mode: "mock" as const, serveStop: true, ollamaControl: true, ingest: true, summarySchedule: true, worklogs: true, updateChannel: true };
     },
     async controlServer(action) {
-      if (action === "stop") {
-        state.serverState = "stopped";
-        state.pid = null;
-        pushLog(state, "info", "gbrain-dock", "gbrain HTTP MCP server stopped by user");
-      } else {
-        state.serverState = "running";
-        state.pid = 18420 + Math.floor(Math.random() * 500);
-        state.startedAt = Date.now();
-        pushLog(state, "info", "gbrain-dock", `gbrain HTTP MCP server ${action === "start" ? "started" : "restarted"} on 127.0.0.1:${state.settings.port}`);
-      }
+      state.serverState = "running";
+      state.pid = 18420 + Math.floor(Math.random() * 500);
+      state.startedAt = Date.now();
+      pushLog(state, "info", "gbrain-dock", `gbrain HTTP MCP server ${action === "start" ? "started" : "restarted"} on 127.0.0.1:${state.settings.port}`);
       return buildStatus(state);
     },
   };
@@ -268,10 +266,21 @@ function folderMethods(state: MockState): Pick<EngineAdapter, "listFolders" | "a
   };
 }
 
-function captureMethods(state: MockState): Pick<EngineAdapter, "getCapture" | "updateCapture" | "getWorklog"> {
-  const getCapture = async () => ({ ...state.capture, worklogs: [...state.capture.worklogs] });
+function captureMethods(state: MockState): Pick<EngineAdapter, "getCapture" | "getWorklogs" | "updateCapture" | "runSummarize" | "getWorklog"> {
+  const getCapture = async (opts?: { worklogs?: boolean }) => ({
+    ...state.capture,
+    scheduleDays: [...state.capture.scheduleDays],
+    scheduleTimes: [...state.capture.scheduleTimes],
+    lastSummarize: state.capture.lastSummarize ? { ...state.capture.lastSummarize, issues: [...state.capture.lastSummarize.issues] } : null,
+    worklogs: opts?.worklogs === false ? [] : [...state.capture.worklogs],
+  });
   return {
     getCapture,
+    getWorklogs: async (opts) => ({ items: state.capture.worklogs.slice(opts?.offset ?? 0, opts?.limit === undefined ? undefined : (opts.offset ?? 0) + opts.limit), total: state.capture.worklogs.length }),
+    async runSummarize() {
+      pushLog(state, "info", "capture", "Summarize run requested");
+      return getCapture();
+    },
     async updateCapture(patch) {
       state.capture = { ...state.capture, ...patch };
       const { sessions, maskSecrets, schedule } = state.capture;
@@ -297,10 +306,11 @@ function updateMethods(state: MockState): Pick<EngineAdapter, "getUpdateState" |
       pushLog(state, "info", "update", `Checked updates on ${state.updateState.channel} channel (latest: ${state.updateState.latestVersion})`);
       return { ...state.updateState };
     },
-    async updateUpdateSettings(patch: { auto?: boolean; channel?: UpdateChannel }) {
+    async updateUpdateSettings(patch: { auto?: boolean; channel?: UpdateChannel; checkIntervalHours?: number }) {
+      const { checkIntervalHours: _hours, ...rest } = patch;
       const channel = patch.channel ?? state.updateState.channel;
       const latestVersion = nextMockVersion(state.updateState.currentVersion, channel === "beta" ? "beta.1" : "");
-      state.updateState = { ...state.updateState, ...patch, latestVersion, hasUpdate: true };
+      state.updateState = { ...state.updateState, ...rest, latestVersion, hasUpdate: true };
       pushLog(state, "info", "update", `Updated channel=${state.updateState.channel}, auto=${state.updateState.auto}`);
       return { ...state.updateState };
     },
@@ -326,17 +336,14 @@ function settingsMethods(state: MockState): Pick<EngineAdapter, "getSettings" | 
         if (patch.uiPort < 1024 || patch.uiPort > 65535) throw new Error(m("store.23"));
         settings.uiPort = patch.uiPort;
       }
-      if (patch.dataDir !== undefined) settings.dataDir = patch.dataDir.trim();
-      if (patch.updateSource !== undefined) settings.updateSource = patch.updateSource ? patch.updateSource.trim() : null;
-      if (patch.updateToken !== undefined && patch.updateToken !== null && patch.updateToken.trim() !== "") {
-        state.storedUpdateToken = patch.updateToken.trim();
-        settings.hasUpdateToken = true;
-      }
       if (patch.autoStart !== undefined) settings.autoStart = patch.autoStart;
       if (patch.language !== undefined) {
         settings.language = patch.language;
         setLanguage(patch.language);
       }
+      if (patch.updateSource !== undefined) settings.updateSource = patch.updateSource ? patch.updateSource.trim() : null;
+      if (patch.updateToken !== undefined) settings.hasUpdateToken = !!patch.updateToken;
+      if (patch.ai?.summarize) Object.assign(settings.ai.summarize, patch.ai.summarize);
       if (patch.network) settings.network = { ...settings.network, ...patch.network };
       pushLog(state, "info", "settings", "Settings saved (secrets redacted)");
       return getSettings();
@@ -345,8 +352,8 @@ function settingsMethods(state: MockState): Pick<EngineAdapter, "getSettings" | 
 }
 
 /** Stateful in-memory mock adapter so UI flows work without touching real user files or gbrain. */
-export function createMockAdapter(opts: { now?: () => number } = {}): EngineAdapter {
-  const state = createMockState();
+export function createMockAdapter(opts: { now?: () => number; firstRun?: boolean } = {}): EngineAdapter {
+  const state = createMockState(opts.firstRun);
   const flowHost = {
     hasApiKey: () => !!state.storedApiKey,
     failStep: () => (state.storedApiKey?.includes("fail") ? ("ollama-model" as const) : null),
@@ -359,14 +366,24 @@ export function createMockAdapter(opts: { now?: () => number } = {}): EngineAdap
   };
   return {
     ...serverMethods(state),
+    ...mockOpsMethods({
+      serverLogs: () => [...state.logs],
+      log: (level, source, message) => pushLog(state, level, source, message),
+      isOllamaRunning: () => state.ollamaRunning,
+      setOllamaRunning: (running) => void (state.ollamaRunning = running),
+      stopServer: () => Object.assign(state, { serverState: "stopped", pid: null }),
+      status: async () => buildStatus(state),
+    }),
     ...onboardingMethods(state),
     ...mockFlowMethods(flowHost, opts.now),
     ...harnessMethods(state),
-    ...folderMethods(state),
+    ...withMockDiscover(folderMethods(state)),
     ...captureMethods(state),
     ...updateMethods(state),
     ...mockGbrainUpdateMethods((level, source, message) => pushLog(state, level, source, message)),
     ...settingsMethods(state),
     ...mockLlmMethods(state),
+    ...mockStorageMethods(),
+    ...mockViewMethods(opts.now),
   };
 }

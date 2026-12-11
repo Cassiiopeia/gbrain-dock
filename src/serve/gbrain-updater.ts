@@ -12,41 +12,19 @@ import { gbrainEnv, type Ctx } from "../core/context.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { tlsFetch } from "../core/download.ts";
 import { errorMessage } from "../core/errors.ts";
-import { findBun, makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
+import { findBun, findGbrainCli, makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
+import { SingleFlight } from "../core/single-flight.ts";
+import { isInside } from "../maintenance/doc-discover-paths.ts";
 import { getSecret } from "../core/secrets.ts";
 import {
-  checkGbrainUpdate,
-  clearInProgressMarker,
-  createBackup,
-  fetchLatestGbrain,
-  installGbrainRef,
-  installSpec,
-  isUpdateWanted,
-  listBackups,
-  locateGbrainPackage,
-  otherGlobalDependencies,
-  pruneBackups,
-  readInstalledGbrain,
-  readUpdateState,
-  realExec,
-  repoOf,
-  restoreBackup,
-  runGbrainMigrations,
-  withAvailability,
-  writeUpdateState,
-  writeInProgressMarker,
-  writeVersionRecord,
-  KEEP_BACKUPS,
-  STABLE_CHANNEL,
-  type ExecFn,
-  type GbrainBackup,
-  type GbrainBuild,
-  type GbrainUpdateResult,
-  type GbrainUpdateState,
-  type LatestGbrain,
+  checkGbrainUpdate, clearInProgressMarker, createBackup, fetchLatestGbrain, installGbrainRef, installSpec, isUpdateWanted, listBackups,
+  locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, repoOf, restoreBackup,
+  runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, writeInProgressMarker, writeVersionRecord, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
+  type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
 } from "../core/gbrain-update.ts";
 import { defaultHarnessSnapshot, reapplyHarness, verifyGbrain, type VerifyInput } from "./gbrain-verify.ts";
 import { probeHealth, type FetchLike } from "./probes.ts";
+import type { InstallGate } from "./quiet.ts";
 import type { MaintenanceQueue, QueueServer } from "./queue.ts";
 
 export { defaultHarnessSnapshot, verifyGbrain, type VerifyInput } from "./gbrain-verify.ts";
@@ -78,7 +56,11 @@ export interface GbrainUpdaterDeps {
   /** Delay before the first automatic check after start. */
   firstTickMs?: number;
   healthTimeoutMs?: number;
+  /** Whether an automatic install may start now (see quiet.ts); the check itself always runs. Absent: always. */
+  gate?: () => InstallGate;
 }
+
+const startingError = () => new DockError("already_running", "a gbrain update or rollback is already being started", "gbrain-dock gbrain-update  (progress)");
 
 type Phase = "queued" | "backup" | "install" | "migrate" | "start" | "verify" | "harness" | "restore" | "done";
 
@@ -87,6 +69,11 @@ export class GbrainUpdater {
   private timer: ReturnType<typeof setInterval> | null = null;
   private firstTimer: ReturnType<typeof setTimeout> | null = null;
   private ticking = false;
+  /** Covers the checks before `progress` is set, so an update and a rollback (or two clicks) cannot both get queued. */
+  private readonly starting = new SingleFlight();
+  /** The deferral already logged, so each tick does not repeat it. */
+  private deferNote = "";
+  private deferReason: string | null = null;
   private readonly log: (line: string) => void;
 
   constructor(private readonly ctx: Ctx, private readonly deps: GbrainUpdaterDeps) {
@@ -107,14 +94,18 @@ export class GbrainUpdater {
   }
 
   status(): GbrainUpdateState {
-    const state = withAvailability(readUpdateState(this.freshCtx()));
-    return { ...state, inProgress: this.progress ? { ...this.progress } : null };
+    const ctx = this.freshCtx();
+    return this.withSchedule(ctx, withAvailability(readUpdateState(ctx)));
+  }
+
+  private withSchedule(ctx: Ctx, state: Omit<GbrainUpdateState, "inProgress">): GbrainUpdateState {
+    return { ...scheduleOf(ctx, state, this.deferReason), inProgress: this.progress ? { ...this.progress } : null };
   }
 
   async check(): Promise<GbrainUpdateState> {
     const state = await checkGbrainUpdate(this.freshCtx(), { fetch: this.deps.fetch });
     this.log(state.lastCheckError ? `gbrain check failed: ${state.lastCheckError}` : `gbrain check: installed ${state.current?.version ?? "none"}, ${state.channel} is ${state.latest?.version ?? "?"}${state.updateAvailable ? " (update available)" : ""}`);
-    return { ...state, inProgress: this.progress ? { ...this.progress } : null };
+    return this.withSchedule(this.freshCtx(), state);
   }
 
   private async preflight(ctx: Ctx): Promise<{ token: string; bun: string }> {
@@ -132,7 +123,11 @@ export class GbrainUpdater {
    * Install the channel's build (or `target`) as one queue job. Resolves `started` at once; `done` settles with the
    * recorded result. Throws up_to_date when nothing newer is there (unless force).
    */
-  async apply(opts: { trigger: "manual" | "auto"; force?: boolean } = { trigger: "manual" }): Promise<{ started: GbrainUpdateState; done: Promise<GbrainUpdateResult> }> {
+  apply(opts: { trigger: "manual" | "auto"; force?: boolean } = { trigger: "manual" }): Promise<{ started: GbrainUpdateState; done: Promise<GbrainUpdateResult> }> {
+    return this.starting.run(() => this.queueUpdate(opts), startingError);
+  }
+
+  private async queueUpdate(opts: { trigger: "manual" | "auto"; force?: boolean }): Promise<{ started: GbrainUpdateState; done: Promise<GbrainUpdateResult> }> {
     const ctx = this.freshCtx();
     const { token, bun } = await this.preflight(ctx);
     const channel = ctx.config.gbrain.channel;
@@ -142,7 +137,6 @@ export class GbrainUpdater {
     if (!opts.force && !isUpdateWanted(channel, installed, latest)) {
       throw new DockError("up_to_date", `gbrain ${installed?.version ?? "?"} is current for channel ${channel} (${latest.version ?? latest.commit})`);
     }
-    if (this.progress) throw new DockError("already_running", "a gbrain update is already running");
     this.progress = { action: "update", phase: "queued", startedAt: ctx.now().toISOString() };
     let harnessBefore: string;
     try {
@@ -164,7 +158,11 @@ export class GbrainUpdater {
   }
 
   /** Restore the newest kept backup (code and brain) as one queue job; the current state is backed up first. */
-  async rollback(): Promise<{ started: GbrainUpdateState; done: Promise<GbrainUpdateResult> }> {
+  rollback(): Promise<{ started: GbrainUpdateState; done: Promise<GbrainUpdateResult> }> {
+    return this.starting.run(() => this.queueRollback(), startingError);
+  }
+
+  private async queueRollback(): Promise<{ started: GbrainUpdateState; done: Promise<GbrainUpdateResult> }> {
     const ctx = this.freshCtx();
     const { token } = await this.preflight(ctx);
     const target = listBackups(ctx)[0];
@@ -339,24 +337,41 @@ export class GbrainUpdater {
     return result("rollback_done", null);
   }
 
-  /** One automatic check; installs when the channel names another build and that build did not fail before. */
-  async tick(): Promise<void> {
+  /** One automatic check (force: ignore the interval, used once after start); installs when the channel names another build and that build did not fail before. */
+  async tick(force = false): Promise<void> {
     if (this.ticking || this.progress) return;
     this.ticking = true;
     try {
       const ctx = this.freshCtx();
       const settings = ctx.config.gbrain;
       if (!settings.autoUpdate) return;
+      // An isolated (--home) run never updates a gbrain that lives outside its home (the real user's install).
+      const cli = findGbrainCli(ctx);
+      if (ctx.isolated && cli && !isInside(cli, ctx.home)) {
+        this.log(`gbrain auto-update skipped: isolated run, ${cli} is outside ${ctx.home}`);
+        return;
+      }
       const saved = readUpdateState(ctx);
       const last = saved.lastCheckAt ? Date.parse(saved.lastCheckAt) : 0;
       const isChannelChanged = !saved.latest || saved.latest.ref !== settings.channel;
-      if (!isChannelChanged && ctx.now().getTime() - last < settings.checkIntervalHours * 3_600_000) return;
-      const state = await this.check();
+      const isDue = force || isChannelChanged || ctx.now().getTime() - last >= settings.checkIntervalHours * 3_600_000;
+      // Between checks the saved result decides, so a deferred install is retried at every tick.
+      const state = isDue ? await this.check() : this.status();
       if (!state.updateAvailable || !state.latest) return;
       if (state.autoHold) {
         this.log(`gbrain auto-update: ${state.autoHold}`);
         return;
       }
+      const gate = this.deps.gate?.() ?? { ok: true as const };
+      if (!gate.ok) {
+        const note = `${state.latest.version ?? state.latest.commit}: ${gate.reason}`;
+        if (note !== this.deferNote) this.log(`gbrain update ${note}; installing at the next quiet moment`);
+        this.deferNote = note;
+        this.deferReason = gate.reason;
+        return;
+      }
+      this.deferNote = "";
+      this.deferReason = null;
       if (settings.channel !== STABLE_CHANNEL) this.log(`gbrain channel pinned to ${settings.channel}: installing it once`);
       const { done } = await this.apply({ trigger: "auto" });
       await done;
@@ -371,7 +386,7 @@ export class GbrainUpdater {
   start(): void {
     const tickMs = this.deps.tickMs ?? 10 * 60_000;
     if (tickMs === 0 || this.timer) return;
-    this.firstTimer = setTimeout(() => void this.tick(), this.deps.firstTickMs ?? 60_000);
+    this.firstTimer = setTimeout(() => void this.tick(true), this.deps.firstTickMs ?? 60_000);
     this.timer = setInterval(() => void this.tick(), tickMs);
   }
 

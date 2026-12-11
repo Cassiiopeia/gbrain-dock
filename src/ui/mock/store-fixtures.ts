@@ -4,7 +4,8 @@ import { DEFAULT_CONFIG } from "../../core/config.ts";
 import { maskSecret } from "../../core/redact.ts";
 import { VERSION } from "../../version.ts";
 import { hasDockConnection } from "../../harness/choices.ts";
-import type { CaptureState, DocsFolderEntry, HarnessItem, OnboardingState, SettingsView, UpdateState } from "../types.ts";
+import { scheduleSettingsPatch } from "../engine-maintenance.ts";
+import type { CaptureState, DocsFolderEntry, HarnessItem, OnboardingState, ScheduleSettings, SettingsPatch, SettingsView, UpdateState } from "../types.ts";
 import { m } from "../../core/i18n.ts";
 
 /** API key a fresh mock starts with. */
@@ -143,7 +144,12 @@ const CAPTURE: CaptureState = {
   sessions: DEFAULT_CONFIG.capture.sessions,
   maskSecrets: DEFAULT_CONFIG.capture.maskSecrets,
   schedule: "daily",
-  scheduleTime: "18:30",
+  scheduleTime: "12:00",
+  scheduleDays: ["mon", "tue", "wed", "thu", "fri"],
+  scheduleTimes: ["12:00", "17:20"],
+  nextRunAt: null,
+  summarizeRunning: false,
+  lastSummarize: null,
   worklogs: [
     {
       id: "wl-2026-12-03",
@@ -195,7 +201,7 @@ const UPDATE_STATE: UpdateState = {
 export const SEED_LOGS: [level: "info" | "warn", source: string, message: string][] = [
   ["info", "gbrain-dock", "gbrain HTTP MCP server listening on 127.0.0.1:3131"],
   ["info", "ollama", "Embedding model embeddinggemma ready (768 dims, GPU)"],
-  ["info", "workhorse", "Workhorse API health check passed (38ms)"],
+  ["info", "llm", "LLM API health check passed (38ms)"],
   ["info", "ingest", "Indexed 97 pages from D:\\repo-worktree\\feature-a\\docs"],
   ["warn", "harness", "Detected user-modified instructions in ~/.omp/agent/AGENTS.md"],
 ];
@@ -214,18 +220,18 @@ export interface MockSeed {
   settings: SettingsView;
 }
 
-export function seedMockData(): MockSeed {
+/** firstRun: a fresh install without an API key (the key card starts empty). */
+export function seedMockData(firstRun = false): MockSeed {
   const updateState = structuredClone(UPDATE_STATE);
   return {
-    onboarding: structuredClone(ONBOARDING),
+    onboarding: firstRun ? { ...structuredClone(ONBOARDING), completed: false, hasApiKey: false, apiKeyMasked: null } : structuredClone(ONBOARDING),
     harnesses: structuredClone(HARNESSES).map(toHarnessItem),
     folders: structuredClone(FOLDERS),
-    capture: structuredClone(CAPTURE),
+    capture: { ...structuredClone(CAPTURE), nextRunAt: nextMockRun({ enabled: true, days: CAPTURE.scheduleDays, times: CAPTURE.scheduleTimes }, new Date()) },
     updateState,
     settings: {
       port: DEFAULT_CONFIG.port,
       uiPort: DEFAULT_CONFIG.uiPort,
-      dataDir: "C:\\Users\\me\\.gbrain-dock",
       updateSource: updateState.source,
       hasUpdateToken: false,
       hasApiKey: true,
@@ -234,6 +240,39 @@ export function seedMockData(): MockSeed {
       language: DEFAULT_CONFIG.language,
       network: { proxy: null, noProxy: null, verifyTls: true, caFile: null, npmRegistry: null, ollamaReleaseUrl: DEFAULT_CONFIG.ollama.releaseUrl, ollamaUrl: DEFAULT_CONFIG.ollama.url, ollamaRemote: false },
       platform: "win32",
+      ai: { summarize: { enabled: DEFAULT_CONFIG.summarize.enabled, retentionDays: DEFAULT_CONFIG.summarize.retentionDays, onStart: DEFAULT_CONFIG.summarize.onStart, everyMinutes: DEFAULT_CONFIG.summarize.everyMinutes, parallel: DEFAULT_CONFIG.summarize.parallel } },
+      schedule: { enabled: true, days: [...CAPTURE.scheduleDays], times: [...CAPTURE.scheduleTimes] },
     },
   };
+}
+
+const DAY_ORDER = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+/** The next scheduled run after `now`: the earliest allowed time on the first allowed day; null when nothing is scheduled. */
+function nextMockRun(schedule: ScheduleSettings, now: Date): string | null {
+  if (!schedule.enabled || !schedule.days.length || !schedule.times.length) return null;
+  const times = [...schedule.times].sort();
+  for (let offset = 0; offset < 8; offset++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    if (!schedule.days.includes(DAY_ORDER[day.getDay()])) continue;
+    for (const time of times) {
+      const [hour, minute] = time.split(":").map(Number);
+      const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute);
+      if (at > now) return at.toISOString();
+    }
+  }
+  return null;
+}
+
+/** The automatic-run fields of a settings patch (checked like the engine does); the capture state follows so the screen shows the new schedule. */
+export function applyScheduleSettings(settings: SettingsView, capture: CaptureState, patch: SettingsPatch["schedule"]): void {
+  const next = scheduleSettingsPatch(patch);
+  if (!next) return;
+  Object.assign(settings.schedule, next);
+  const { enabled, days, times } = settings.schedule;
+  capture.scheduleDays = [...days];
+  capture.scheduleTimes = [...times];
+  capture.scheduleTime = [...times].sort()[0] ?? "";
+  capture.schedule = enabled && times.length ? "daily" : "manual";
+  capture.nextRunAt = nextMockRun(settings.schedule, new Date());
 }

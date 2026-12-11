@@ -1,0 +1,78 @@
+// The progress view of a maintenance run: its stages (import, embed, session summary, retention) in order with a state
+// each, derived from the run record the runner keeps up to date.
+
+import { labels, m } from "../core/i18n.ts";
+import { WORKLOG_FAILURE_PREFIX } from "./worklog.ts";
+import type { MaintenanceRun, MaintenanceStatus } from "../core/contract.ts";
+import { explainFailure } from "../core/failure-reason.ts";
+import type { MaintenanceProgress, MaintenanceStage, StageState, SummarizeProgress } from "../core/maintenance-progress.ts";
+
+// The stage names carry the concept they belong to: documents (import, embed) or sessions (summarize, retention).
+const LABELS = labels({ import: "progress.import", embed: "progress.embed", summarize: "progress.summarize", retention: "progress.retention" });
+
+function stepState(result: string): StageState {
+  if (result === "running") return "running";
+  if (result === "skipped" || result === "cancelled") return "skipped";
+  return result === "ok" ? "done" : "failed";
+}
+
+/** A stage the run was asked for but has not reached is pending while the run goes on, skipped once it ended. */
+function unreached(run: MaintenanceRun): StageState {
+  return run.finishedAt ? "skipped" : "pending";
+}
+
+function cliStage(run: MaintenanceRun, id: "import" | "embed"): MaintenanceStage {
+  const steps = run.steps.filter((step) => step.name === id);
+  if (!run.planned?.includes(id) && !steps.length) return { id, label: LABELS[id], state: "skipped", detail: m("progress.notInRun") };
+  if (!steps.length) return { id, label: LABELS[id], state: unreached(run), detail: null };
+  const states = steps.map((step) => stepState(step.result));
+  const state: StageState = states.includes("running") ? "running" : states.includes("failed") ? "failed" : states.every((s) => s === "skipped") ? "skipped" : "done";
+  const done = steps.filter((step) => step.result !== "running").length;
+  const detail = id === "import" && steps.length > 1 ? m("progress.folders", { done, total: steps.length }) : (steps.find((step) => stepState(step.result) === "failed")?.result ?? steps[steps.length - 1].detail);
+  return { id, label: LABELS[id], state, detail };
+}
+
+function retentionStage(run: MaintenanceRun, own: StageState, progress: SummarizeProgress | undefined, retentionDays: number): MaintenanceStage {
+  const base = { id: "retention" as const, label: LABELS.retention };
+  if (own === "skipped" || (own === "failed" && !progress)) return { ...base, state: "skipped", detail: null };
+  if (retentionDays <= 0) return { ...base, state: "skipped", detail: m("progress.noRetention") };
+  if (progress?.phase === "retention") return { ...base, state: "running", detail: null };
+  if (progress?.phase === "done") return { ...base, state: "done", detail: m("progress.pruned", { count: progress.pruned }) };
+  return { ...base, state: unreached(run), detail: null };
+}
+
+function summaryStages(run: MaintenanceRun, retentionDays: number, isSummaryEnabled: boolean): MaintenanceStage[] {
+  const planned = run.planned?.includes("summarize") || run.steps.some((step) => step.name === "summarize");
+  const off = (id: "summarize" | "retention", detail: string): MaintenanceStage => ({ id, label: LABELS[id], state: "skipped", detail });
+  if (!planned) return [off("summarize", m("progress.notInRun")), off("retention", m("progress.notInRun"))];
+  const step = run.steps.find((candidate) => candidate.name === "summarize");
+  const progress = run.summarize;
+  if (!step && !progress) return isSummaryEnabled ? [{ id: "summarize", label: LABELS.summarize, state: unreached(run), detail: null }, { id: "retention", label: LABELS.retention, state: unreached(run), detail: null }] : [off("summarize", m("progress.summaryOff")), off("retention", m("progress.summaryOff"))];
+  const own = stepState(step?.result ?? "running");
+  const summarize: MaintenanceStage = {
+    id: "summarize",
+    label: LABELS.summarize,
+    state: progress && (progress.phase === "reading" || progress.phase === "summarizing") ? "running" : own === "running" && progress?.phase === "retention" ? "done" : own,
+    detail: progress ? m(progress.failed ? "progress.sessionsFailed" : "progress.sessions", { done: progress.done, total: progress.total, failed: progress.failed }) : (step?.detail ?? null),
+  };
+  return [summarize, retentionStage(run, own, progress, retentionDays)];
+}
+
+/** The run with a readable reason on each failed session (the raw text stays as it is, for the details). */
+function explained(run: MaintenanceRun): MaintenanceRun {
+  if (!run.summarize?.failures.length) return run;
+  const failures = run.summarize.failures.map((failure) => {
+    const { text, hint } = explainFailure(failure.reason);
+    return { ...failure, text, hint };
+  });
+  // The run's issue lines name the same failures with their raw text (the dashboard card shows the first one).
+  const readable = new Map(failures.map((failure) => [`${WORKLOG_FAILURE_PREFIX()}${failure.title}: ${failure.reason}`, `${WORKLOG_FAILURE_PREFIX()}${failure.title}: ${failure.text}`]));
+  return { ...run, issues: run.issues.map((issue) => readable.get(issue) ?? issue), summarize: { ...run.summarize, failures } };
+}
+
+export function buildProgress(status: MaintenanceStatus): MaintenanceProgress {
+  const run = status.running ?? status.last;
+  if (!run) return { isRunning: false, run: null, stages: [] };
+  const stages = [cliStage(run, "import"), cliStage(run, "embed"), ...summaryStages(run, status.summarize.retentionDays, status.summarize.enabled)];
+  return { isRunning: status.running !== null, run: explained(run), stages };
+}

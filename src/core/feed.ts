@@ -20,6 +20,8 @@ export interface ReleaseFeed {
   sha256: string;
   channel: string;
   publishedAt: string;
+  /** Other platforms' downloads, keyed "<process.platform>-<process.arch>" (win32-x64, darwin-arm64, darwin-x64); the top-level url is the Windows exe. */
+  platforms: Record<string, { url: string; sha256: string }>;
 }
 
 export function feedUrl(ctx: Ctx, opts: { source?: string } = {}): string {
@@ -35,7 +37,8 @@ export interface FetchSetup {
   tokenOrigin: string;
 }
 
-export async function fetchSetup(ctx: Ctx, feed: string): Promise<FetchSetup> {
+/** TLS options of own downloads: the extra CA (config.paths.caFile) and the verify switches. */
+export function tlsSetup(ctx: Ctx): FetchSetup["tls"] {
   let tls: FetchSetup["tls"];
   const caFile = ctx.config.paths.caFile;
   if (caFile) {
@@ -45,6 +48,11 @@ export async function fetchSetup(ctx: Ctx, feed: string): Promise<FetchSetup> {
     tls = { ca: [...rootCertificates, pem] };
   }
   if (ctx.config.update.verifyTls === false || ctx.config.network.verifyTls === false) tls = { ...(tls ?? {}), rejectUnauthorized: false };
+  return tls;
+}
+
+export async function fetchSetup(ctx: Ctx, feed: string): Promise<FetchSetup> {
+  const tls = tlsSetup(ctx);
   // No readable token: the feed is fetched anonymously (it is public by default).
   const token = await getSecret(ctx, "update-token").catch(() => null);
   return { tls, token: token || null, tokenOrigin: new URL(feed).origin };
@@ -77,6 +85,17 @@ export async function httpGet(url: string, setup: FetchSetup, timeoutMs: number)
   throw new DockError("feed_unreachable", `too many redirects from ${url}`);
 }
 
+/** The valid entries of the optional platforms table; an entry without an http(s) url or a sha256 is ignored. */
+function parsePlatforms(value: unknown): ReleaseFeed["platforms"] {
+  const out: ReleaseFeed["platforms"] = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    const item = entry as { url?: unknown; sha256?: unknown } | null;
+    if (typeof item?.url === "string" && /^https?:\/\//i.test(item.url) && typeof item.sha256 === "string" && /^[0-9a-f]{64}$/i.test(item.sha256)) out[key] = { url: item.url, sha256: item.sha256.toLowerCase() };
+  }
+  return out;
+}
+
 export function validateFeed(value: unknown): ReleaseFeed {
   const feed = value as Record<string, unknown> | null;
   const bad = (why: string) => new DockError("feed_invalid", `latest.json is invalid: ${why}`);
@@ -92,13 +111,14 @@ export function validateFeed(value: unknown): ReleaseFeed {
     sha256: (feed.sha256 as string).toLowerCase(),
     channel: typeof feed.channel === "string" ? feed.channel : "stable",
     publishedAt: typeof feed.publishedAt === "string" ? feed.publishedAt : "",
+    platforms: parsePlatforms(feed.platforms),
   };
 }
 
-export async function fetchFeed(ctx: Ctx, opts: { source?: string } = {}): Promise<{ url: string; feed: ReleaseFeed }> {
+export async function fetchFeed(ctx: Ctx, opts: { source?: string; timeoutMs?: number } = {}): Promise<{ url: string; feed: ReleaseFeed }> {
   const url = feedUrl(ctx, opts);
   const setup = await fetchSetup(ctx, url);
-  const response = await httpGet(url, setup, 15000);
+  const response = await httpGet(url, setup, opts.timeoutMs ?? 15000);
   if (!response.ok) {
     throw new DockError(
       "feed_unreachable",

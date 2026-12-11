@@ -1,0 +1,43 @@
+// Process-level routes of the UI server: stop serve, Ollama start/stop, the log views, storage and uninstall.
+// Returns the data to answer with, or undefined when the request is not one of them.
+
+import { m } from "../core/i18n.ts";
+import type { EngineAdapter, LogFile, UninstallChoices } from "./types.ts";
+
+export async function opsRoute(api: EngineAdapter, method: string, pathname: string, query: URLSearchParams, readBody: <T>() => Promise<T>): Promise<{ data: unknown } | undefined> {
+  switch (`${method} ${pathname}`) {
+    case "POST /api/serve/stop":
+      await readBody<Record<string, never>>();
+      return { data: await api.stopServe() };
+    case "POST /api/ollama/control": {
+      const body = await readBody<{ action: "start" | "stop" }>();
+      if (!["start", "stop"].includes(body.action)) throw new Error(m("server-routes.start-stop"));
+      return { data: await api.controlOllama(body.action) };
+    }
+    case "GET /api/logs":
+      return { data: await api.getLogs((query.get("file") ?? "server") as LogFile, Number(query.get("tail")) || undefined) };
+    case "GET /api/logs/merged":
+      return { data: await api.getMergedLogs(Object.fromEntries(query)) };
+    case "GET /api/logs/files":
+      return { data: await api.getLogFiles() };
+    case "GET /api/logs/problem":
+      return { data: await api.getLogProblem(query.get("since") ?? undefined) };
+    case "POST /api/logs/open":
+      await readBody<Record<string, never>>();
+      return { data: await api.openLogsFolder() };
+    case "GET /api/storage":
+      return { data: await api.getStorage() };
+    case "POST /api/storage/open":
+      return { data: await api.openStorage((await readBody<{ id: string }>()).id) };
+    case "POST /api/storage/cleanup":
+      return { data: await api.cleanupStorage() };
+    case "GET /api/uninstall/options":
+      return { data: await api.getUninstallOptions() };
+    case "POST /api/uninstall/run": {
+      const body = await readBody<{ confirm: string; choices: UninstallChoices }>();
+      return { data: await api.runUninstall(body.confirm, body.choices) };
+    }
+    default:
+      return undefined;
+  }
+}

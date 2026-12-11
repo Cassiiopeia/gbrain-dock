@@ -1,0 +1,91 @@
+import { defineConfig } from "vitepress";
+import { withMermaid } from "vitepress-plugin-mermaid";
+
+const repo = "https://github.com/Cassiiopeia/gbrain-dock";
+
+const docsSidebar = (prefix: string, t: Record<string, string>) => [
+  {
+    text: t.docs,
+    items: [
+      { text: t.providers, link: `${prefix}/docs/providers` },
+      { text: t.closed, link: `${prefix}/docs/closed-networks` },
+      { text: t.claude, link: `${prefix}/docs/claude-cli` },
+      { text: t.arch, link: `${prefix}/docs/architecture` },
+      { text: t.release, link: `${prefix}/docs/release` },
+    ],
+  },
+];
+
+const en = {
+  docs: "Documentation",
+  providers: "LLM providers",
+  closed: "Closed networks",
+  claude: "Using the claude CLI",
+  arch: "Architecture",
+  release: "Releases and update feed",
+};
+
+export default withMermaid(
+  defineConfig({
+    title: "GBrain-Dock",
+    base: "/gbrain-dock/",
+    cleanUrls: true,
+    lastUpdated: true,
+    head: [
+      ["link", { rel: "icon", type: "image/svg+xml", href: "/gbrain-dock/logo.svg" }],
+      ["meta", { name: "theme-color", content: "#4f46e5" }],
+      ["meta", { property: "og:title", content: "GBrain-Dock" }],
+      ["meta", { property: "og:image", content: "https://cassiiopeia.github.io/gbrain-dock/images/dashboard.png" }],
+    ],
+    themeConfig: {
+      logo: "/logo.svg",
+      socialLinks: [{ icon: "github", link: repo }],
+      search: { provider: "local" },
+      editLink: { pattern: `${repo}/edit/main/site/:path` },
+      footer: { message: "Released under the MIT License. Not affiliated with the gbrain project.", copyright: "GBrain-Dock contributors" },
+    },
+    locales: {
+      root: {
+        label: "English",
+        lang: "en",
+        themeConfig: {
+          nav: [
+            { text: "Docs", link: "/docs/providers" },
+            { text: "Download", link: `${repo}/releases/latest` },
+            { text: "Changelog", link: `${repo}/blob/main/CHANGELOG.md` },
+          ],
+          sidebar: { "/docs/": docsSidebar("", en) },
+        },
+      },
+      ko: {
+        label: "한국어",
+        lang: "ko",
+        link: "/ko/",
+        themeConfig: {
+          nav: [
+            { text: "문서", link: "/docs/providers" },
+            { text: "다운로드", link: `${repo}/releases/latest` },
+            { text: "변경 내역", link: `${repo}/blob/main/CHANGELOG.md` },
+          ],
+          docFooter: { prev: "이전", next: "다음" },
+          outlineTitle: "이 페이지",
+        },
+      },
+      zh: {
+        label: "简体中文",
+        lang: "zh-CN",
+        link: "/zh/",
+        themeConfig: {
+          nav: [
+            { text: "文档", link: "/docs/providers" },
+            { text: "下载", link: `${repo}/releases/latest` },
+            { text: "更新日志", link: `${repo}/blob/main/CHANGELOG.md` },
+          ],
+          docFooter: { prev: "上一页", next: "下一页" },
+          outlineTitle: "本页内容",
+        },
+      },
+    },
+    mermaid: {},
+  }),
+);

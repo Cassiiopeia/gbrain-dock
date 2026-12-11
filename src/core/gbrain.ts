@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { gbrainEnv, type Ctx } from "./context.ts";
 import { lowerPriority } from "./process-priority.ts";
+import { hostPlatform, type Platform } from "./platform.ts";
 
 export interface GbrainRun {
   exitCode: number;
@@ -25,17 +26,17 @@ export interface GbrainRunner {
   run(args: string[], opts?: { timeoutMs?: number; env?: Record<string, string>; stdin?: string; onChunk?: (text: string) => void; idleTimeoutMs?: number; signal?: AbortSignal }): Promise<GbrainRun>;
 }
 
-export function findBun(ctx: Ctx): string | null {
+export function findBun(ctx: Ctx, platform: Platform = hostPlatform, exists: (path: string) => boolean = existsSync): string | null {
+  const { join: joinPath } = platform.path;
   const candidates = [
     ctx.config.paths.bun,
-    ctx.env.BUN_INSTALL ? join(ctx.env.BUN_INSTALL, "bin", "bun.exe") : null,
-    join(ctx.home, ".bun", "bin", "bun.exe"),
+    ...platform.bunCandidates(ctx),
     Bun.which("bun", { PATH: ctx.env.PATH ?? ctx.env.Path ?? "" }),
-    // Installed by gbrain-dock setup: the release bun, else gbrain-dock.exe linked as bun.exe (acts as bun with BUN_BE_BUN=1).
-    join(ctx.installDir, "bun", "bun.exe"),
-    join(ctx.installDir, "bun-embedded", "bun.exe"),
+    // Installed by gbrain-dock setup: the release bun, else the app binary linked as bun (acts as bun with BUN_BE_BUN=1).
+    joinPath(ctx.installDir, "bun", platform.bunExe),
+    joinPath(ctx.installDir, "bun-embedded", platform.bunExe),
   ];
-  for (const candidate of candidates) if (candidate && existsSync(candidate)) return candidate;
+  for (const candidate of candidates) if (candidate && exists(candidate)) return candidate;
   return null;
 }
 

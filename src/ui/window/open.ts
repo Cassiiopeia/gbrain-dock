@@ -19,6 +19,7 @@ import { basename, win32 } from "node:path";
 import type { Ctx } from "../../core/context.ts";
 import { isHeadless } from "../../core/headless.ts";
 import { webviewRuntime, type WebviewRuntime } from "./runtime.ts";
+import { hostPlatform, type Platform } from "../../core/platform.ts";
 import { clearWindowFallback, logWindow, readWindowFailure, readWindowFallback, readWindowRecord, writeWindowFallback, type WindowMode } from "./state.ts";
 
 export interface OpenResult {
@@ -61,6 +62,8 @@ export interface OpenDeps {
   webviewOnly?: boolean;
   /** Extra log line sink (serve also writes to its own log). */
   log?: (message: string) => void;
+  /** Platform description (tests pass platformFor("darwin")). */
+  platform?: Platform;
 }
 
 export function selfCommand(execPath = process.execPath, argv = process.argv): string[] {
@@ -192,14 +195,17 @@ export async function openUiWindow(ctx: Ctx, url: string, deps: OpenDeps = {}): 
     logWindow(ctx, `not opened (GBRAIN_DOCK_HEADLESS=1): ${url}`);
     return { mode: "none", fallbacks: ["GBRAIN_DOCK_HEADLESS=1"] };
   }
-  // macOS: the default browser for now (a native window is tracked as a follow-up); other platforms: nothing.
-  if (process.platform === "darwin" && !deps.start) {
-    const child = startDetached(["/usr/bin/open", url]);
+  // Without a native window (macOS) the launcher opens the default browser; a dashboard click asks for the app window only, so no extra tab opens for it.
+  const platform = deps.platform ?? hostPlatform;
+  if (!platform.nativeWindow && !deps.start) {
+    const argv = platform.openUrlCommand(url);
+    if (deps.webviewOnly) return { mode: "none", fallbacks: [`native window: not available on ${platform.id}`] };
+    if (!argv) return { mode: "none", fallbacks: [] };
+    const child = startDetached(argv);
     const isStarted = await child.started;
     logWindow(ctx, isStarted ? "opened by: default browser (open)" : "default browser could not be started (open)");
-    return { mode: "browser", pid: child.pid, fallbacks: ["native window: not available on macOS yet"] };
+    return { mode: "browser", pid: child.pid, fallbacks: [`native window: not available on ${platform.id}`] };
   }
-  if (process.platform !== "win32" && !deps.start) return { mode: "none", fallbacks: [] };
   const start = deps.start ?? startDetached;
   const write = (message: string) => {
     logWindow(ctx, message);

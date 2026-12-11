@@ -120,7 +120,7 @@ export function listRecentCaptures(ctx: Ctx, limit: number): { items: CaptureIte
       cwd: row.cwd || null,
       isSummarized: worklog !== undefined,
       model: worklog?.model ?? null,
-      isMadeBySgb: worklog ? Object.hasOwn(origins, `${date}/${id}`) : null,
+      isMadeByDock: worklog ? Object.hasOwn(origins, `${date}/${id}`) : null,
       worklog: worklog ? { date, id } : null,
     };
   });

@@ -1,4 +1,4 @@
-// Harness module contract. One module per agent harness (omp, pi, claude-code, codex, cursor).
+// Harness module contract. One module per agent harness (omp, pi, claude-code, codex, antigravity, cursor).
 // A module only describes: it finds targets, reports status and returns plan steps.
 // Writing, backups, receipts and removal safety live in executor.ts so every harness obeys the same rules.
 
@@ -6,7 +6,7 @@ import type { Ctx } from "../core/context.ts";
 import type { CommentStyle } from "../core/blocks.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 
-export type HarnessId = "omp" | "pi" | "claude-code" | "codex" | "cursor";
+export type HarnessId = "omp" | "pi" | "claude-code" | "codex" | "antigravity" | "cursor";
 
 /** Who owns a piece of harness configuration. */
 export type Owner = "gbrain-dock" | "gbrain" | "user" | "orca" | "unknown";

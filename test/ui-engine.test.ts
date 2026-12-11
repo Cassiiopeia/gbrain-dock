@@ -93,13 +93,13 @@ describe("engine result mapping", () => {
       failed: 1,
       checks: [
         { id: "bun", label: "bun runtime", ok: true, detail: "C:/bun.exe (1.4.5)", fix: null },
-        { id: "api-key", label: "genai API key", ok: false, detail: "not stored", fix: "gbrain-dock setup --api-key-stdin --apply" },
+        { id: "api-key", label: "API key", ok: false, detail: "not stored", fix: "gbrain-dock setup --api-key-stdin --apply" },
       ],
     };
     const checks = mapDoctorChecks(report);
     expect(checks).toEqual([
       { id: "bun", label: "bun runtime", ok: true, detail: "C:/bun.exe (1.4.5)" },
-      { id: "api-key", label: "genai API key", ok: false, detail: "not stored", fixHint: "gbrain-dock setup --api-key-stdin --apply" },
+      { id: "api-key", label: "API key", ok: false, detail: "not stored", fixHint: "gbrain-dock setup --api-key-stdin --apply" },
     ]);
   });
 

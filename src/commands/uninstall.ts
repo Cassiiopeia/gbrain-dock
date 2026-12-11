@@ -19,7 +19,8 @@ import { installLayout } from "../core/update.ts";
 import { headlessCommand } from "../core/headless.ts";
 import { removeUninstallEntry } from "../core/uninstall-entry.ts";
 import { removeStartMenuShortcut } from "../core/start-menu-shortcut.ts";
-import { isOllamaOwnedByDock, ollamaInstallDir } from "../core/ollama-install.ts";
+import { isOllamaOwnedByDock } from "../core/ollama-install.ts";
+import { hostPlatform, macBundlePaths, parseProcessList, platformFor, type Platform } from "../core/platform.ts";
 import { askUninstallChoices, type UninstallChoices } from "../core/uninstall-dialog.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { harnessCommand } from "./harness.ts";
@@ -32,6 +33,10 @@ export interface UninstallDeps {
   bunPath?: BunPathDeps;
   /** Overrides the host platform for the registry steps (tests). */
   platform?: string;
+  /** File existence check (tests pass a fake for macOS paths). */
+  exists?: (path: string) => boolean;
+  /** Ends macOS processes by command-line prefix (tests pass a recorder). */
+  stopProcesses?: (prefixes: string[]) => Promise<void>;
   removeHarness?: (ctx: Ctx) => Promise<void>;
   stopServe?: (ctx: Ctx) => Promise<void>;
   /** The choice window (tests pass an answer). */
@@ -74,9 +79,31 @@ function deleteAfterExit(ctx: Ctx, files: string[], dir: string): void {
   spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true, env }).unref();
 }
 
+type ProcessStopper = (prefixes: string[]) => Promise<void>;
+
+/** macOS: ends the processes whose command line starts with one of the prefixes (never this process). */
+async function stopMacProcesses(prefixes: string[]): Promise<void> {
+  const ps = Bun.spawn(["ps", "-axo", "pid=,args="], { stdin: "ignore", stdout: "pipe", stderr: "ignore" });
+  for (const row of parseProcessList(await new Response(ps.stdout).text())) {
+    if (row.pid === process.pid || !prefixes.some((prefix) => row.args.startsWith(prefix))) continue;
+    try {
+      process.kill(row.pid, "SIGTERM");
+    } catch {
+      // Already gone: nothing left to end.
+    }
+  }
+}
+
+/** macOS: the app bundles, and the program folder minus the Ollama folder (it goes only when the user chose to remove Ollama). */
+function removeMacFiles(dir: string, keepName: string, bundles: string[], removeDir: (dir: string) => void): void {
+  for (const name of existsSync(dir) ? readdirSync(dir) : []) if (name !== keepName) removeDir(join(dir, name));
+  for (const bundle of bundles) removeDir(bundle);
+}
+
 /** Every other gbrain-dock of this install (the window, the tray, an update helper running from gbrain-dock.old.exe) holds a file of it: end them, not this uninstall. */
-async function stopOtherInstances(ctx: Ctx, dir: string): Promise<void> {
-  if (process.platform !== "win32") return;
+async function stopOtherInstances(ctx: Ctx, dir: string, platform: Platform, bundles: string[], stopProcesses: ProcessStopper): Promise<void> {
+  if (platform.isMac) return stopProcesses(bundles.map((bundle) => `${bundle}/Contents/MacOS/`));
+  if (!platform.isWindows) return;
   const script = "Get-Process -Name 'gbrain-dock*' -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne [int]$env:GBRAIN_DOCK_SELF -and $_.Path -and ((Split-Path -Parent $_.Path) -ieq $env:GBRAIN_DOCK_DIR) } | Stop-Process -Force";
   const [command, ...args] = powershellArgs(script);
   const child = Bun.spawn([command, ...args], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, env: { ...ctx.env, GBRAIN_DOCK_SELF: String(process.pid), GBRAIN_DOCK_DIR: dir } });
@@ -84,8 +111,9 @@ async function stopOtherInstances(ctx: Ctx, dir: string): Promise<void> {
 }
 
 /** Ollama keeps its files locked while it runs: end the ones that run from the folders being deleted (and its tray app); an Ollama elsewhere is not touched. */
-async function stopOllama(ctx: Ctx, dirs: string[]): Promise<void> {
-  if (process.platform !== "win32") return;
+async function stopOllama(ctx: Ctx, dirs: string[], platform: Platform, stopProcesses: ProcessStopper): Promise<void> {
+  if (platform.isMac) return stopProcesses(dirs.map((dir) => `${dir}/`));
+  if (!platform.isWindows) return;
   const script = "$dirs = $env:GBRAIN_DOCK_DIRS -split '\\|'; Get-Process -Name 'ollama*' -ErrorAction SilentlyContinue | Where-Object { $path = $_.Path; $path -and ($dirs | Where-Object { $path.StartsWith($_ + '\\', [StringComparison]::OrdinalIgnoreCase) }) } | Stop-Process -Force";
   const [command, ...args] = powershellArgs(script);
   const child = Bun.spawn([command, ...args], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, env: { ...ctx.env, GBRAIN_DOCK_DIRS: dirs.join("|") } });
@@ -99,21 +127,25 @@ function removeFolder(dir: string): void {
 }
 
 export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: UninstallDeps = {}): Promise<CommandResult> {
+  const platform = platformFor(deps.platform ?? hostPlatform.id);
   const layout = installLayout(ctx);
-  const files = [layout.exe, layout.old, layout.next, layout.marker].filter((file) => existsSync(file));
+  // macOS: the app bundle in an Applications folder is what gets deleted; the exe files below are the Windows layout.
+  const bundles = platform.isMac ? macBundlePaths(ctx.home).filter((bundle) => (deps.exists ?? existsSync)(bundle)) : [];
+  const files = platform.isMac ? bundles : [layout.exe, layout.old, layout.next, layout.marker].filter((file) => existsSync(file));
   let choices: UninstallChoices = { settings: args.flags["remove-data"] === true, brain: args.flags["remove-brain"] === true, ollama: args.flags["remove-ollama"] === true };
   const brainDir = resolve(ctx.gbrainHome, ".gbrain");
   // An Ollama the user installed themselves (other tools use it) is never deleted, whatever was asked.
-  const ollamaOwned = deps.ollamaOwned ?? isOllamaOwnedByDock(ctx);
-  const ollamaDirs = ollamaOwned ? [resolve(ollamaInstallDir(ctx)), resolve(ctx.home, ".ollama")] : [];
+  const ollamaDir = platform.ollamaDir(ctx);
+  const ollamaOwned = deps.ollamaOwned ?? isOllamaOwnedByDock(ctx, platform, deps.exists);
+  const ollamaDirs = ollamaOwned ? [platform.path.resolve(ollamaDir), platform.path.resolve(ctx.home, ".ollama")] : [];
   const describe = (c: UninstallChoices) => ({
     steps: [
       m("uninstall.step.harness"),
       m("uninstall.step.autostart"),
       ...(existsSync(bunPathRecordPath(ctx)) ? [m("uninstall.step.bunPath", { product: DISPLAY_NAME })] : []),
       m("uninstall.step.stop", { product: DISPLAY_NAME }),
-      m("uninstall.step.registry"),
-      m("uninstall.step.files", { dir: layout.dir }),
+      ...(platform.isMac ? [] : [m("uninstall.step.registry")]),
+      m("uninstall.step.files", { dir: platform.isMac ? [...bundles, layout.dir].join(", ") : layout.dir }),
       ...(c.settings ? [m("uninstall.step.settings", { product: DISPLAY_NAME, dir: ctx.stateDir })] : []),
       ...(c.brain ? [m("uninstall.step.brain", { dir: brainDir })] : []),
       ...(c.ollama ? [m("uninstall.step.ollama", { dirs: ollamaDirs.join(", ") })] : []),
@@ -155,18 +187,20 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   await attempt("serve", () => (deps.stopServe ?? (async (c) => void (await serveCommand({ ...c, apply: true }, { command: "serve", positionals: [], flags: { stop: true } } as unknown as ParsedArgs))))(ctx));
   const fromInstalledExe = isSameFile(process.execPath, layout.exe) && !deps.deleteFiles;
   // The management window, the tray and an update helper must be gone before any folder is deleted, or they keep files open.
-  if (!deps.deleteFiles) await attempt("windows", () => stopOtherInstances(ctx, layout.dir));
+  const stopProcesses = deps.stopProcesses ?? stopMacProcesses;
+  if (!deps.deleteFiles) await attempt("windows", () => stopOtherInstances(ctx, layout.dir, platform, bundles, stopProcesses));
   await attempt("registry", async () => {
     await removeUninstallEntry(ctx, { reg: deps.reg, platform: deps.platform });
     removeStartMenuShortcut(ctx, { platform: deps.platform });
   });
   const removeDir = deps.removeDir ?? removeFolder;
-  if (choices.ollama) await attempt("ollama", async () => (deps.removeDir ? undefined : await stopOllama(ctx, ollamaDirs)));
+  if (choices.ollama) await attempt("ollama", async () => (deps.removeDir ? undefined : await stopOllama(ctx, ollamaDirs, platform, stopProcesses)));
   if (choices.ollama) for (const dir of ollamaDirs) await attempt(`ollama ${dir}`, async () => removeDir(dir));
   if (choices.brain) await attempt("brain", async () => removeDir(brainDir));
   if (choices.settings) await attempt("settings", async () => removeDir(ctx.stateDir));
   await attempt("files", async () => {
     if (deps.deleteFiles) return deps.deleteFiles(files, layout.dir);
+    if (platform.isMac) return removeMacFiles(layout.dir, platform.path.basename(ollamaDir), bundles, removeDir);
     // Everything but the exe this process runs from goes now, from here: cmd and PowerShell may not list a folder's content on some PCs.
     const self = fromInstalledExe ? win32.basename(process.execPath).toLowerCase() : null;
     for (const name of existsSync(layout.dir) ? readdirSync(layout.dir) : []) {

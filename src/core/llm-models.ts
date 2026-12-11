@@ -85,11 +85,6 @@ function anthropicIds(body: unknown): string[] {
   return rows.filter((row) => typeof row?.id === "string").map((row) => row.id as string);
 }
 
-/** OpenAI (or an OpenAI-compatible base URL): GET {base}/models with the key, chat models only. */
-export async function listOpenAiModels(ctx: Ctx, key?: string | null, deps: ModelListDeps & { baseUrl?: string | null } = {}): Promise<ModelList> {
-  return listModels(ctx, { provider: "openai", apiKey: key ?? undefined, baseUrl: deps.baseUrl }, deps);
-}
-
 export interface ModelListRequest {
   provider: LlmProvider;
   apiKey?: string;

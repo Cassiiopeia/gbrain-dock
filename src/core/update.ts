@@ -7,6 +7,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { ENGINE_TOKEN_HEADER, DockError, type CommandResult, type QueueSnapshot } from "./contract.ts";
 import type { Ctx } from "./context.ts";
 import { engineApiUrl, RELEASES_PAGE } from "./endpoints.ts";
+import { hostPlatform, type Platform } from "./platform.ts";
 import { isSameFile } from "./same-file.ts";
 import { fetchFeed, fetchSetup, fileSha256Stream, httpGet, type ReleaseFeed } from "./feed.ts";
 import { readJsonObject, readText, writeJsonAtomic } from "./fsutil.ts";
@@ -45,6 +46,8 @@ export interface UpdatePlan {
   runningExe: string;
   runningInstalled: boolean;
   queue: QueueCheck;
+  /** supported: the exe can be replaced in place; otherwise manualUrl is where the new version is downloaded (macOS dmg). */
+  selfUpdate: { supported: boolean; manualUrl: string | null };
 }
 
 export interface UpdateResult extends UpdatePlan {
@@ -151,7 +154,8 @@ export function readMarker(layout: Layout): ReleaseMarker | null {
   return stored.value as unknown as ReleaseMarker;
 }
 
-export async function planUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: boolean } = {}): Promise<UpdatePlan> {
+export async function planUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: boolean; platform?: Platform } = {}): Promise<UpdatePlan> {
+  const platform = opts.platform ?? hostPlatform;
   const current = opts.currentVersion ?? VERSION;
   const layout = installLayout(ctx);
   const marker = readMarker(layout);
@@ -167,12 +171,12 @@ export async function planUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: bo
   };
   const queue = queueState(await (opts.queue ?? (() => supervisorQueue(ctx)))());
   if (opts.rollback) {
-    return { ...base, feedUrl: null, latest: null, action: base.previous.exists ? "rollback" : "no_previous", queue };
+    return { ...base, feedUrl: null, latest: null, action: base.previous.exists ? "rollback" : "no_previous", queue, selfUpdate: { supported: platform.canSelfUpdate, manualUrl: null } };
   }
   const { url, feed } = await fetchFeed(ctx, opts);
   const order = compareSemver(feed.version, current);
   const action: UpdateAction = order > 0 ? "update" : order === 0 ? "up_to_date" : "downgrade_refused";
-  return { ...base, feedUrl: url, latest: feed, action, queue };
+  return { ...base, feedUrl: url, latest: feed, action, queue, selfUpdate: { supported: platform.canSelfUpdate, manualUrl: platform.canSelfUpdate ? null : platform.manualDownloadUrl(feed) } };
 }
 
 export function writeMarker(layout: Layout, marker: ReleaseMarker): void {
@@ -216,7 +220,8 @@ export function swapIn(layout: Layout): void {
   }
 }
 
-export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: boolean } = {}): Promise<UpdateResult> {
+export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: boolean; platform?: Platform } = {}): Promise<UpdateResult> {
+  const platform = opts.platform ?? hostPlatform;
   const plan = await planUpdate(ctx, opts);
   const layout = installLayout(ctx);
   if (plan.queue.state === "busy") {
@@ -239,9 +244,8 @@ export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: b
     throw new DockError("downgrade_refused", `latest.json offers ${plan.latest!.version}, older than the running ${plan.current}; not downgrading`, "use gbrain-dock update --rollback --apply to go back one version");
   }
   // Only the Windows exe is swapped in place; other platforms install the new version from the release page.
-  if (process.platform !== "win32") {
-    const entry = plan.latest!.platforms[`${process.platform}-${process.arch}`];
-    throw new DockError("manual_update", `version ${plan.latest!.version} is available; download it from ${entry?.url ?? RELEASES_PAGE}`, RELEASES_PAGE);
+  if (!platform.canSelfUpdate) {
+    throw new DockError("manual_update", `version ${plan.latest!.version} is available; download it from ${plan.selfUpdate.manualUrl}`, RELEASES_PAGE);
   }
   await downloadRelease(ctx, plan, layout);
   swapIn(layout);
@@ -298,11 +302,4 @@ export function rollbackMarker(plan: UpdatePlan, by: string, now: string): Relea
     installedAt: now,
     by: `${by} --rollback`,
   };
-}
-
-/** For `gbrain-dock serve` when config.update.auto is on: install a newer release when one exists and the queue is idle. */
-export async function checkAndApplyUpdate(ctx: Ctx, opts: UpdateOptions = {}): Promise<UpdateResult> {
-  const plan = await planUpdate(ctx, opts);
-  if (plan.action !== "update") return { ...plan, applied: false, installedVersion: null };
-  return applyUpdate(ctx, { ...opts, by: opts.by ?? "gbrain-dock serve (auto update)" });
 }

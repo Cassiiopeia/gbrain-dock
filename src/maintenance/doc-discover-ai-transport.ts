@@ -2,6 +2,7 @@
 // way a gateway that refuses an optional field is asked again without it. Shared by the folder classification
 // (doc-discover-ai) and the pattern proposal (doc-discover-merge-ai).
 
+import { noteAiStatus } from "../core/ai-key-health.ts";
 import type { DiscoverAiInfo } from "../core/contract-discover.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -77,6 +78,7 @@ async function post(transport: Transport, messages: { role: string; content: str
       body: JSON.stringify(body),
       signal: controller.signal,
     });
+    noteAiStatus(response.status);
     return { status: response.status, text: await response.text(), generation };
   } catch (error) {
     // A cancel passes through as it is; a timeout and a connection failure become the reason shown for this batch.

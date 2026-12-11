@@ -9,6 +9,7 @@ import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { autostartExe, autostartValue, planAutostart, readAutostart, readAutostartChoice, RUN_KEY, RUN_VALUE, setAutostart, type RegRunner } from "../core/autostart.ts";
 import type { ParsedArgs } from "../cli.ts";
+import { hostPlatform } from "../core/platform.ts";
 
 export interface AutostartDeps {
   reg?: RegRunner;
@@ -36,7 +37,7 @@ export async function autostartCommand(ctx: Ctx, args: ParsedArgs, deps: Autosta
     throw new DockError("isolated_registry", "autostart is not applied in an isolated (--home) run: the registry is shared with the real user", "run without --home to change autostart");
   }
   if (action === "on" && ctx.apply && !exeExists) {
-    throw new DockError("not_installed", `the installed gbrain-dock.exe was not found: ${exe}`, "run the downloaded gbrain-dock.exe once: it installs itself");
+    throw new DockError("not_installed", `the installed ${hostPlatform.appExe} was not found: ${exe}`, hostPlatform.isMac ? "move the app into /Applications and start it from there once" : "run the downloaded gbrain-dock.exe once: it installs itself");
   }
   const plan = await planAutostart(ctx, action === "on", deps.reg);
   if (!ctx.apply) return ok("autostart", plan.change === "none" ? "up_to_date" : "plan", { ...base, ...plan }, { next: plan.change === "none" ? null : `gbrain-dock autostart ${action} --apply` });

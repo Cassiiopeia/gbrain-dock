@@ -271,3 +271,38 @@ describe("helpers", () => {
     expect(piNoRecall).not.toContain("MCP 서버 `gbrain`(");
   });
 });
+
+describe("pi profiles", () => {
+  test("~/.pi and ~/.pi-NAME profiles are separate targets; look-alike folders are not", () => {
+    const { home, hctx } = makeHome({ pi: true });
+    mkdirSync(join(home, ".pi-work", "agent"), { recursive: true });
+    mkdirSync(join(home, ".pip", "agent"), { recursive: true });
+    mkdirSync(join(home, ".pi-empty"), { recursive: true }); // no agent folder
+    const targets = piModule.detect(hctx);
+    expect(targets.map((t) => t.id)).toEqual([".pi", ".pi-work"]);
+    expect(targets[1].root).toBe(join(home, ".pi-work", "agent"));
+    expect(ompModule.detect(hctx).map((t) => t.id)).toEqual([".omp"]);
+  });
+
+  test("PI_CODING_AGENT_DIR pointing into a ~/.pi-NAME profile marks that pi target and is not an omp target", () => {
+    const { home, hctx } = makeHome({ pi: true });
+    const work = join(home, ".pi-work", "agent");
+    mkdirSync(work, { recursive: true });
+    const live = { ...hctx, isolated: false, env: { ...hctx.env, PI_CODING_AGENT_DIR: work } };
+    const pi = piModule.detect(live);
+    expect(pi.map((t) => t.id)).toEqual([".pi", ".pi-work"]);
+    expect(pi[1].meta?.fromEnv).toBe("PI_CODING_AGENT_DIR");
+    expect(ompModule.detect(live).map((t) => t.root)).not.toContain(work);
+  });
+
+  test("install into a second pi profile writes only there and keeps its own receipt", async () => {
+    const { home, hctx } = makeHome({ pi: true });
+    mkdirSync(join(home, ".pi-work", "agent"), { recursive: true });
+    const [first, second] = piModule.detect(hctx);
+    await run(hctx, await piModule.plan(hctx, second, "install"));
+    expect(existsSync(join(second.root, "mcp.json"))).toBe(true);
+    expect(existsSync(join(first.root, "mcp.json"))).toBe(false);
+    await run(hctx, await piModule.plan(hctx, second, "remove"));
+    expect(JSON.parse(readFileSync(join(second.root, "mcp.json"), "utf8")).mcpServers?.gbrain).toBeUndefined();
+  });
+});

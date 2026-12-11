@@ -38,6 +38,7 @@ export function rulesEnv(ctx: HarnessCtx): RulesEnv {
   if (isDir(join(ctx.home, ".claude"))) others.push("Claude Code");
   if (isDir(join(ctx.home, ".codex"))) others.push("Codex");
   if (isDir(join(ctx.home, ".cursor"))) others.push("Cursor");
+  if (isDir(join(ctx.home, ".gemini", "antigravity")) || existsSync(join(ctx.home, ".gemini", "config", "mcp_config.json"))) others.push("Antigravity");
   return { tools: [...agentIds, ...others], sessionTools: agentIds, mcpUrl: ctx.mcp.url };
 }
 
@@ -64,15 +65,46 @@ function detectOmp(ctx: HarnessCtx): Target[] {
     if (isDir(root)) out.push(makeTarget("omp", root));
   }
   const envDir = ctx.isolated ? undefined : ctx.env.PI_CODING_AGENT_DIR;
-  if (envDir && isDir(envDir) && !out.some((target) => target.root.toLowerCase() === envDir.replace(/[\\/]+$/, "").toLowerCase())) {
+  // A variable pointing into a ~/.pi* profile belongs to pi (detectPi); any other folder stays with omp.
+  if (envDir && isDir(envDir) && !isPiProfileAgentDir(ctx, envDir) && !out.some((target) => target.root.toLowerCase() === envDir.replace(/[\\/]+$/, "").toLowerCase())) {
     out.push(makeTarget("omp", envDir.replace(/[\\/]+$/, ""), { fromEnv: "PI_CODING_AGENT_DIR" }));
   }
   return out;
 }
 
+/** Folder names of pi profiles in the home folder: ~/.pi and ~/.pi-work style siblings (not ~/.pip, ~/.pixi). */
+const PI_PROFILE_NAME = /^\.pi(?:[-_.][\w.-]*)?$/i;
+
+function isPiProfileAgentDir(ctx: HarnessCtx, dir: string): boolean {
+  const root = dir.replace(/[\\/]+$/, "");
+  const normalized = (path: string) => path.replace(/\\/g, "/").toLowerCase();
+  const wanted = normalized(root);
+  return listHome(ctx).some((name) => PI_PROFILE_NAME.test(name) && normalized(join(ctx.home, name, "agent")) === wanted);
+}
+
+function listHome(ctx: HarnessCtx): string[] {
+  try {
+    return readdirSync(ctx.home);
+  } catch {
+    // home not listable: no profile folders can be found by name
+    return [];
+  }
+}
+
+/** ~/.pi/agent and the agent folder of every ~/.pi-NAME profile; PI_CODING_AGENT_DIR (also `pi --agent-dir`) when it points at one of them. */
 function detectPi(ctx: HarnessCtx): Target[] {
-  const root = join(ctx.home, ".pi", "agent");
-  return isDir(root) ? [makeTarget("pi", root)] : [];
+  const out: Target[] = [];
+  for (const name of listHome(ctx).filter((entry) => PI_PROFILE_NAME.test(entry)).sort()) {
+    const root = join(ctx.home, name, "agent");
+    if (isDir(root)) out.push(makeTarget("pi", root));
+  }
+  const envDir = ctx.isolated ? undefined : ctx.env.PI_CODING_AGENT_DIR;
+  if (envDir && isDir(envDir) && isPiProfileAgentDir(ctx, envDir)) {
+    const root = envDir.replace(/[\\/]+$/, "");
+    const known = out.find((target) => target.root.replace(/\\/g, "/").toLowerCase() === root.replace(/\\/g, "/").toLowerCase());
+    if (known) known.meta = { ...known.meta, fromEnv: "PI_CODING_AGENT_DIR" };
+  }
+  return out;
 }
 
 interface ExtFile {

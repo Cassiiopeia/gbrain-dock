@@ -38,9 +38,6 @@ export interface IngestStateEntry {
 
 export const EMBED_ARGS = ["embed", "--stale"];
 
-/** maintenance.log is moved to maintenance.log.1 past this size, before a run writes to it. */
-export const LOG_ROTATE_BYTES = 10 * 1024 * 1024;
-
 const isWindows = process.platform === "win32";
 
 function folderKey(folder: string): string {

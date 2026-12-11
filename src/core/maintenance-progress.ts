@@ -68,8 +68,8 @@ export interface CaptureItem {
   isSummarized: boolean;
   /** summarized_by of the worklog page. */
   model: string | null;
-  /** true: gbrain-dock wrote the page (see worklog-origin.json); false: an older service did; null: not summarized. */
-  isMadeBySgb: boolean | null;
+  /** true: gbrain-dock wrote the page (see worklog-origin.json); false: another tool wrote it; null: not summarized. */
+  isMadeByDock: boolean | null;
   worklog: { date: string; id: string } | null;
 }
 

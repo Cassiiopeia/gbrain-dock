@@ -97,9 +97,6 @@ export function worklogPrompt(language: Language): string {
   return PROMPTS[language] ?? PROMPTS.en;
 }
 
-/** English prompt, kept as a named export for callers and tests. */
-export const WORKLOG_PROMPT = PROMPTS.en;
-
 const HAN = /\p{Script=Han}/gu;
 const HANGUL = /\p{Script=Hangul}/gu;
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/gu;

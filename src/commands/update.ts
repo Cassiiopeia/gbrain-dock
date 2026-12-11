@@ -5,6 +5,7 @@
 // new version like the old one was started, rolls back when it is not healthy) and this command waits for the outcome.
 
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -59,8 +60,10 @@ export async function updateCommand(ctx: Ctx, args: Args, extra: UpdateOptions &
 
   if (!ctx.apply) {
     const plan = await planUpdate(ctx, opts);
-    const next =
-      plan.action === "update"
+    const manual = plan.action === "update" && !plan.selfUpdate.supported;
+    const next = manual
+      ? `this platform installs updates by hand: download ${plan.selfUpdate.manualUrl}`
+      : plan.action === "update"
         ? "gbrain-dock update --apply"
         : plan.action === "rollback"
           ? "gbrain-dock update --rollback --apply"
@@ -77,8 +80,9 @@ export async function updateCommand(ctx: Ctx, args: Args, extra: UpdateOptions &
     const started = await client.call<UpdateResult>("POST", "/update/apply", { rollback, source: opts.source });
     if (!started.ok || started.code !== "updating") return started;
     const result = await waitForOutcome(ctx, client, startedAt, extra);
-    if (result.outcome === "rolled_back") throw new DockError("update_rolled_back", `gbrain-dock ${result.targetVersion} did not start (${result.error}); gbrain-dock ${result.runningVersion} runs again`, `check the log: ${ctx.stateDir}\\logs\\gbrain-server.log`);
-    if (result.outcome === "failed") throw new DockError("update_failed", result.error ?? "the update failed", `check the log: ${ctx.stateDir}\\logs\\gbrain-server.log`);
+    const logHint = `check the log: ${join(ctx.stateDir, "logs", "gbrain-server.log")}`;
+    if (result.outcome === "rolled_back") throw new DockError("update_rolled_back", `gbrain-dock ${result.targetVersion} did not start (${result.error}); gbrain-dock ${result.runningVersion} runs again`, logHint);
+    if (result.outcome === "failed") throw new DockError("update_failed", result.error ?? "the update failed", logHint);
     return ok("update", rollback ? "rolled_back" : "applied", { ...result, applied: true, installedVersion: result.runningVersion, restarted: true }, { apply: true });
   }
 

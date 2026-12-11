@@ -2,6 +2,7 @@
 // session summaries here and, through gbrain's provider recipes, for gbrain's chat_model and expansion_model.
 // Embeddings are configured apart from this (config.ollama / config.embedding).
 
+import { noteAiStatus } from "./ai-key-health.ts";
 import { loadConfig, type AppConfig } from "./config.ts";
 import type { Ctx } from "./context.ts";
 import { hasSecret } from "./secrets.ts";
@@ -221,6 +222,7 @@ async function postJson(fetchImpl: NetFetch, url: string, headers: Record<string
   try {
     const response = await fetchImpl(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), signal: ac.signal });
     status = response.status;
+    noteAiStatus(status);
     raw = await response.text();
   } catch (e) {
     // An abort is our timeout; anything else (DNS, refused, TLS) is shown as it came.

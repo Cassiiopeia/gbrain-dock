@@ -15,8 +15,7 @@ import { DockError } from "./contract.ts";
 import { errorMessage } from "./errors.ts";
 import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 import { bunInstallDir, embeddedBunPath } from "./runtime-install.ts";
-
-export const USER_ENV_KEY = "HKCU\\Environment";
+import { hostPlatform } from "./platform.ts";
 
 export type PathKind = "String" | "ExpandString";
 
@@ -41,7 +40,7 @@ export interface BunPathDeps {
   platform?: string;
 }
 
-export type BunPathReason = "on_path" | "registered" | "needs_entry" | "isolated" | "not_windows" | "embedded_only" | "no_bun";
+export type BunPathReason = "on_path" | "registered" | "needs_entry" | "isolated" | "not_supported" | "embedded_only" | "no_bun";
 
 export interface BunPathPlan {
   /** add: the folder goes onto the user PATH; none: bun is reachable already; skip: gbrain-dock leaves PATH alone (see reason). */
@@ -52,6 +51,8 @@ export interface BunPathPlan {
   /** The bun.exe PATH reaches already. */
   found: string | null;
   detail: string;
+  /** not_supported (macOS, Linux): the step the user takes by hand. */
+  manual?: string;
 }
 
 const PS_ARGS = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand"];
@@ -72,9 +73,9 @@ $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
 $key.SetValue($env:GBRAIN_DOCK_NAME, $env:GBRAIN_DOCK_VALUE, [Microsoft.Win32.RegistryValueKind]$env:GBRAIN_DOCK_KIND)`;
 
 const BROADCAST_SCRIPT = `${PS_PREAMBLE}
-Add-Type -Namespace SgbNative -Name Broadcast -MemberDefinition '[DllImport("user32.dll", SetLastError=true, CharSet=CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
+Add-Type -Namespace DockNative -Name Broadcast -MemberDefinition '[DllImport("user32.dll", SetLastError=true, CharSet=CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
 $sent = [UIntPtr]::Zero
-[void][SgbNative.Broadcast]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$sent)`;
+[void][DockNative.Broadcast]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$sent)`;
 
 async function powershell(script: string, env: Record<string, string>): Promise<string> {
   const argv = ["powershell.exe", ...PS_ARGS, Buffer.from(script, "utf16le").toString("base64")];
@@ -127,10 +128,21 @@ function processPath(env: Record<string, string | undefined>): string | null {
   return name ? (env[name] ?? null) : null;
 }
 
-/** The folder that holds the gbrain-dock-managed release bun.exe, or null (embedded runtime or nothing installed). */
+/** The folder that holds the gbrain-dock-managed release bun, or null (embedded runtime or nothing installed). */
 export function managedBunDir(ctx: Ctx, exists: (path: string) => boolean = existsSync): string | null {
   const dir = bunInstallDir(ctx);
-  return exists(join(dir, "bun.exe")) ? dir : null;
+  return exists(join(dir, hostPlatform.bunExe)) ? dir : null;
+}
+
+/**
+ * macOS and Linux: the user PATH is not edited (which shell profile applies is the user's choice). A bun already on PATH is
+ * fine; otherwise the plan says so and carries the line to add, which doctor shows.
+ */
+function unixPathPlan(ctx: Ctx, target: string | null, exists: (path: string) => boolean): BunPathPlan {
+  const onPath = (ctx.env.PATH ?? "").split(":").filter(Boolean).map((dir) => join(dir, hostPlatform.bunExe)).find((file) => exists(file));
+  if (onPath) return { change: "none", reason: "on_path", dir: target, found: onPath, detail: `bun is on PATH already: ${onPath}` };
+  const manual = target ? `add this line to ~/.zprofile (or your shell profile): export PATH="${target}:$PATH"` : "install bun: curl -fsSL https://bun.sh/install | bash";
+  return { change: "skip", reason: "not_supported", dir: target, found: null, detail: `bun is not on PATH, so omp/pi cannot start it; gbrain-dock does not edit shell profiles: ${manual}`, manual };
 }
 
 /** Where gbrain-dock recorded the folder it added, so uninstall removes exactly that entry. */
@@ -154,7 +166,7 @@ export async function planBunPath(ctx: Ctx, deps: BunPathDeps = {}, opts: { will
   if (ctx.isolated) {
     return { change: "skip", reason: "isolated", dir: target, found: null, detail: `isolated (--home) run: the user PATH is shared with the real user, so it is not changed${target ? ` (a real run adds ${target} when no bun is on PATH)` : ""}` };
   }
-  if ((deps.platform ?? process.platform) !== "win32" && !deps.store) return { change: "skip", reason: "not_windows", dir: target, found: null, detail: "the user PATH is a Windows setting" };
+  if ((deps.platform ?? hostPlatform.id) !== "win32" && !deps.store) return unixPathPlan(ctx, target, exists);
   const store = deps.store ?? realStore;
   const [user, machine] = await Promise.all([store.readUser(), store.readMachine()]);
   const folders = [processPath(ctx.env), user.value, machine.value].flatMap((value) => pathEntries(value, ctx.env).map((entry) => entry.dir));

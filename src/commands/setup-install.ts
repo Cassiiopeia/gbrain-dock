@@ -7,7 +7,8 @@ import type { SetupRequest } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { installModel, installOllama, manifestPath, modelManualText, ollamaInstallDir, ollamaManualText, ollamaModelsDir, type ModelInstallResult, type OllamaInstallResult } from "../core/ollama-install.ts";
-import { BUN_MANUAL, installBun } from "../core/runtime-install.ts";
+import { BUN_MANUAL, bunAssetName, installBun } from "../core/runtime-install.ts";
+import { hostPlatform } from "../core/platform.ts";
 import { probeOllama, type FetchLike } from "../serve/probes.ts";
 import { findOllamaExe, realInstallGbrain } from "./setup-brain.ts";
 
@@ -46,7 +47,7 @@ export function planGbrainInstall(ctx: Ctx, request: SetupRequest, bun: string |
   if (!bun) {
     steps.push(
       request.installMissing
-        ? { id: "bun", label: "bun runtime", kind: "run", detail: "bun not found; download bun-windows-x64.zip (else use the runtime inside gbrain-dock.exe)", command: BUN_MANUAL }
+        ? { id: "bun", label: "bun runtime", kind: "run", detail: `bun not found; download ${bunAssetName()}.zip (else use the runtime inside ${hostPlatform.appExe})`, command: BUN_MANUAL }
         : { id: "bun", label: "bun runtime", kind: "manual", detail: "bun not found", command: "gbrain-dock setup --install --apply" },
     );
   }

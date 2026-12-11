@@ -229,4 +229,40 @@ describe("codex harness", () => {
     await applyPlan(s.hctx, await codexModule.plan(s.hctx, s.target, "remove"));
     expect(readFileSync(override, "utf8")).toBe("# override\n");
   });
+  test("detect: ~/.codex-* profiles with Codex files, CODEX_HOME as its own target", () => {
+    const home = mkdtempSync(join(tmpdir(), "gbrain-dock-codex-"));
+    const ctx = makeCtx({ home });
+    const hctx: HarnessCtx = { ...ctx, mcp: { url: URL, token: TOKEN }, gbrain: mockGbrain(true) };
+    mkdirSync(join(home, ".codex"));
+    mkdirSync(join(home, ".codex-work"));
+    writeFileSync(join(home, ".codex-work", "config.toml"), "");
+    mkdirSync(join(home, ".codex-empty")); // no Codex file: not a profile
+    const targets = codexModule.detect(hctx);
+    expect(targets.map((t) => t.id)).toEqual(["default", ".codex-work"]);
+    expect(targets[1].root).toBe(join(home, ".codex-work"));
+
+    const custom = join(home, "elsewhere", "codex");
+    mkdirSync(custom, { recursive: true });
+    const live = { ...hctx, isolated: false, env: { ...hctx.env, CODEX_HOME: custom } };
+    expect(codexModule.detect(live).map((t) => t.id)).toEqual(["default", ".codex-work", "CODEX_HOME"]);
+    const sameAsDefault = { ...live, env: { ...live.env, CODEX_HOME: join(home, ".codex") } };
+    const [def] = codexModule.detect(sameAsDefault);
+    expect(def.label).toBe("Codex (CODEX_HOME)");
+  });
+
+  test("a second profile gets its own config and receipt, and gbrain's setup is aimed at it with CODEX_HOME", async () => {
+    const s = setup();
+    const work = join(s.home, ".codex-work");
+    mkdirSync(work);
+    writeFileSync(join(work, "config.toml"), BASE_CONFIG);
+    const target = codexModule.detect(s.hctx).find((t) => t.id === ".codex-work")!;
+    const plan = await codexModule.plan(s.hctx, target, "install");
+    const run = plan.steps.find((x) => x.op === "run");
+    expect(run && run.op === "run" ? run.env : null).toEqual({ CODEX_HOME: work });
+    await applyPlan(s.hctx, plan, s.runOfficial);
+    expectValidSingleTable(readFileSync(join(work, "config.toml"), "utf8"));
+    expect(existsSync(s.config) && readFileSync(s.config, "utf8").includes("mcp_servers")).toBe(false);
+    const rm = await codexModule.plan(s.hctx, target, "remove");
+    expect(rm.steps.find((x) => x.op === "run" && x.env?.CODEX_HOME === work)).toBeDefined();
+  });
 });

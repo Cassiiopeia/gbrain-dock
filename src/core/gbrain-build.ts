@@ -72,13 +72,6 @@ export function locateGbrainPackage(ctx: Ctx): GbrainPackageLocation | null {
   return { bunInstall: dirname(installDir), globalDir, packageDir };
 }
 
-/** The location a fresh install goes to when gbrain is missing: BUN_INSTALL or ~/.bun. */
-export function defaultPackageLocation(ctx: Ctx): GbrainPackageLocation {
-  const bunInstall = ctx.env.BUN_INSTALL || join(ctx.home, ".bun");
-  const globalDir = join(bunInstall, "install", "global");
-  return { bunInstall, globalDir, packageDir: join(globalDir, "node_modules", "gbrain") };
-}
-
 export function readVersionFile(packageDir: string): string | null {
   const pkg = readJsonObject(join(packageDir, "package.json"));
   if (pkg.state === "ok" && typeof pkg.value.version === "string") return pkg.value.version;

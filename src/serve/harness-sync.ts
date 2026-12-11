@@ -1,7 +1,7 @@
 // Keeps the managed omp and pi files (MCP entry, gbrain-memory.ts extension, AGENTS.md rules block) at the version of the
 // running gbrain-dock. `gbrain-dock serve` runs it once at start: it applies the omp and pi harnesses, which only rewrites what gbrain-dock wrote
 // and nobody edited. Hand-edited files, foreign entries, profiles the user turned off and other extensions (orca-*.ts)
-// are left as they are, and the receipts and backups are the ones `gbrain-dock harness apply` makes. Claude Code, Codex and
+// are left as they are, and the receipts and backups are the ones `gbrain-dock harness apply` makes. Claude Code, Codex, Antigravity and
 // Cursor are not touched. The version and the render hash of the last run are kept in <stateDir>/harness-sync.json.
 
 import { join } from "node:path";
@@ -25,7 +25,7 @@ export interface HarnessSyncDeps {
 
 interface SyncState {
   schema: 1;
-  sgbVersion: string;
+  appVersion: string;
   /** Hash of the extensions this gbrain-dock renders from the current config. */
   renderHash: string;
   at: string;
@@ -54,9 +54,11 @@ export async function syncManagedHarnesses(ctx: Ctx, deps: HarnessSyncDeps): Pro
   const version = deps.version ?? VERSION;
   const apply = deps.apply ?? ((c, args) => harnessCommand(c, args));
   const previous = readJsonObject(harnessSyncPath(ctx));
-  const last = previous.state === "ok" ? (previous.value as Partial<SyncState>) : {};
+  const last = previous.state === "ok" ? (previous.value as Partial<SyncState> & { sgbVersion?: string }) : {};
   const hash = renderHash(ctx);
-  const reason = last.sgbVersion && last.sgbVersion !== version ? `gbrain-dock ${last.sgbVersion} -> ${version}` : last.renderHash !== hash ? "settings or templates changed" : "start check";
+  // State files written before the key was renamed hold the version under sgbVersion.
+  const lastVersion = last.appVersion ?? last.sgbVersion;
+  const reason = lastVersion && lastVersion !== version ? `gbrain-dock ${lastVersion} -> ${version}` : last.renderHash !== hash ? "settings or templates changed" : "start check";
   let touched = 0;
   let failed = false;
   for (const harness of SYNCED_HARNESSES) {
@@ -88,7 +90,7 @@ export async function syncManagedHarnesses(ctx: Ctx, deps: HarnessSyncDeps): Pro
   if (!touched && !failed) deps.log(`omp/pi managed files already current (gbrain-dock ${version})`);
   if (failed) return;
   try {
-    writeJsonAtomic(harnessSyncPath(ctx), { schema: 1, sgbVersion: version, renderHash: hash, at: ctx.now().toISOString() } satisfies SyncState);
+    writeJsonAtomic(harnessSyncPath(ctx), { schema: 1, appVersion: version, renderHash: hash, at: ctx.now().toISOString() } satisfies SyncState);
   } catch (e) {
     // The state file is only a record: a failed write costs nothing but the next start logging its reason again.
     deps.log(`could not record the sync state: ${errorMessage(e)}`);

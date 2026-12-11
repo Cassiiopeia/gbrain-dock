@@ -16,6 +16,7 @@ import type { Ctx } from "./context.ts";
 import { errorMessage } from "./errors.ts";
 import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 import { BUNDLE_ID, CLI_NAME, DISPLAY_NAME, PRODUCT_NAME, STATE_DIR_NAME } from "./product.ts";
+import { hostPlatform, type Platform } from "./platform.ts";
 
 export const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 export const RUN_VALUE = PRODUCT_NAME;
@@ -31,16 +32,6 @@ export const realReg: RegRunner = async (args) => {
 
 /** Arguments the sign-in entry passes to gbrain-dock.exe. */
 export const AUTOSTART_ARGS = ["serve", "--tray"] as const;
-
-/** The platform whose autostart is used; tests switch it to exercise the macOS path. */
-let platform: string = process.platform;
-export function setAutostartPlatform(next: string): string {
-  const previous = platform;
-  platform = next;
-  return previous;
-}
-
-const isMac = () => platform === "darwin";
 
 /** macOS: the binary inside the app bundle this process runs from, else where the bundle normally lives. */
 export function macAppExe(execPath = process.execPath): string {
@@ -89,26 +80,26 @@ function launchAgentCommand(plist: string): string | null {
   return `"${args[0]}" ${args.slice(1).join(" ")}`;
 }
 
-export function autostartExe(ctx: Pick<Ctx, "installDir">): string {
-  if (isMac()) return macAppExe();
-  return join(ctx.installDir, "gbrain-dock.exe");
+export function autostartExe(ctx: Pick<Ctx, "installDir">, platform: Platform = hostPlatform, execPath: string = process.execPath): string {
+  if (platform.isMac) return macAppExe(execPath);
+  return join(ctx.installDir, platform.appExe);
 }
 
 /** The Run value: the installed gbrain-dock.exe with `serve --tray`, behind a windowless console host (macOS: the agent's command). */
-export function autostartValue(ctx: Pick<Ctx, "installDir"> & Partial<Pick<Ctx, "env">>): string {
-  if (isMac()) return `"${autostartExe(ctx)}" ${AUTOSTART_ARGS.join(" ")}`;
+export function autostartValue(ctx: Pick<Ctx, "installDir"> & Partial<Pick<Ctx, "env">>, platform: Platform = hostPlatform): string {
+  if (platform.isMac) return `"${autostartExe(ctx, platform)}" ${AUTOSTART_ARGS.join(" ")}`;
   const systemRoot = ctx.env?.SystemRoot || ctx.env?.SYSTEMROOT || process.env.SystemRoot || "C:\\Windows";
-  return `"${join(systemRoot, "System32", "conhost.exe")}" --headless "${autostartExe(ctx)}" ${AUTOSTART_ARGS.join(" ")}`;
+  return `"${join(systemRoot, "System32", "conhost.exe")}" --headless "${autostartExe(ctx, platform)}" ${AUTOSTART_ARGS.join(" ")}`;
 }
 
 /** Current Run value, or null when unset. Isolated runs report null without reading the real registry. */
-export async function readAutostart(ctx: Pick<Ctx, "isolated"> & Partial<Pick<Ctx, "home">>, reg: RegRunner = realReg): Promise<string | null> {
+export async function readAutostart(ctx: Pick<Ctx, "isolated"> & Partial<Pick<Ctx, "home">>, reg: RegRunner = realReg, platform: Platform = hostPlatform): Promise<string | null> {
   if (ctx.isolated) return null;
-  if (isMac() && reg === realReg) {
+  if (platform.isMac && reg === realReg) {
     const file = launchAgentPath(ctx);
     return existsSync(file) ? launchAgentCommand(readFileSync(file, "utf8")) : null;
   }
-  if (reg === realReg && process.platform !== "win32") return null;
+  if (reg === realReg && !platform.isWindows) return null;
   const query = await reg(["query", RUN_KEY, "/v", RUN_VALUE]);
   if (query.code !== 0) return null;
   const match = query.stdout.match(new RegExp(`${RUN_VALUE}\\s+REG_(?:EXPAND_)?SZ\\s+(.*)`));
@@ -116,8 +107,8 @@ export async function readAutostart(ctx: Pick<Ctx, "isolated"> & Partial<Pick<Ct
 }
 
 /** True when the Run value is exactly this install's value. */
-export async function isAutostartEnabled(ctx: Pick<Ctx, "isolated" | "installDir"> & Partial<Pick<Ctx, "env">>, reg: RegRunner = realReg): Promise<boolean> {
-  return (await readAutostart(ctx, reg)) === autostartValue(ctx);
+export async function isAutostartEnabled(ctx: Pick<Ctx, "isolated" | "installDir"> & Partial<Pick<Ctx, "env" | "home">>, reg: RegRunner = realReg, platform: Platform = hostPlatform): Promise<boolean> {
+  return (await readAutostart(ctx, reg, platform)) === autostartValue(ctx, platform);
 }
 
 export interface AutostartPlan {
@@ -129,37 +120,41 @@ export interface AutostartPlan {
   change: "none" | "set" | "delete";
   /** The equivalent reg.exe command line. */
   command: string | null;
+  /** Why the entry cannot be registered (macOS: the app is not in an Applications folder); applying it is refused. */
+  blocked: string | null;
 }
 
-export async function planAutostart(ctx: Pick<Ctx, "isolated" | "installDir"> & Partial<Pick<Ctx, "env">>, enable: boolean, reg: RegRunner = realReg): Promise<AutostartPlan> {
-  const current = await readAutostart(ctx, reg);
-  const desired = enable ? autostartValue(ctx) : null;
+export async function planAutostart(ctx: Pick<Ctx, "isolated" | "installDir"> & Partial<Pick<Ctx, "env" | "home">>, enable: boolean, reg: RegRunner = realReg, platform: Platform = hostPlatform): Promise<AutostartPlan> {
+  const current = await readAutostart(ctx, reg, platform);
+  const desired = enable ? autostartValue(ctx, platform) : null;
   const change = enable ? (current === desired ? "none" : "set") : current === null ? "none" : "delete";
-  if (isMac() && reg === realReg) {
-    const file = launchAgentPath(ctx as Partial<Pick<Ctx, "home">>);
+  if (platform.isMac && reg === realReg) {
+    const file = launchAgentPath(ctx);
+    const location = enable ? platform.autostart.checkLocation(macAppExe(), ctx.home ?? homedir()) : { ok: true as const };
     const macCommand = change === "set" ? `write ${file} (runs ${desired} at login)` : change === "delete" ? `rm ${file}` : null;
-    return { where: file, enable, current, desired, change, command: macCommand };
+    return { where: file, enable, current, desired, change, command: macCommand, blocked: location.ok ? null : location.message };
   }
   const command =
     change === "set" ? `reg add "${RUN_KEY}" /v ${RUN_VALUE} /t REG_SZ /d "${desired!.replace(/"/g, '\\"')}" /f` : change === "delete" ? `reg delete "${RUN_KEY}" /v ${RUN_VALUE} /f` : null;
-  return { where: `HKCU Run value ${RUN_VALUE}`, enable, current, desired, change, command };
+  return { where: `HKCU Run value ${RUN_VALUE}`, enable, current, desired, change, command, blocked: null };
 }
 
-export async function applyAutostart(ctx: Pick<Ctx, "isolated">, plan: AutostartPlan, reg: RegRunner = realReg): Promise<void> {
+export async function applyAutostart(ctx: Pick<Ctx, "isolated">, plan: AutostartPlan, reg: RegRunner = realReg, platform: Platform = hostPlatform): Promise<void> {
   if (plan.change === "none") return;
   if (ctx.isolated) throw new DockError("isolated_registry", "autostart is not applied in an isolated (--home) run: the registry is shared with the real user", "run without --home to change autostart");
-  if (isMac() && reg === realReg) {
+  if (platform.isMac && reg === realReg) {
     const file = plan.where;
     if (plan.change === "delete") {
       rmSync(file, { force: true });
       return;
     }
+    if (plan.blocked) throw new DockError("autostart_location", plan.blocked, "move the app into /Applications (or ~/Applications), start it from there, then run gbrain-dock autostart on --apply");
     mkdirSync(nodeJoin(file, ".."), { recursive: true });
     const stateDir = (ctx as Partial<Pick<Ctx, "stateDir">>).stateDir ?? nodeJoin(homedir(), STATE_DIR_NAME);
     writeFileSync(file, launchAgentPlist(macAppExe(), nodeJoin(stateDir, "logs")));
     return;
   }
-  if (reg === realReg && process.platform !== "win32") throw new DockError("unsupported_platform", "autostart works on Windows and macOS");
+  if (reg === realReg && !platform.isWindows) throw new DockError("unsupported_platform", "autostart works on Windows and macOS");
   const regOutput = plan.change === "set" ? await reg(["add", RUN_KEY, "/v", RUN_VALUE, "/t", "REG_SZ", "/d", plan.desired!, "/f"]) : await reg(["delete", RUN_KEY, "/v", RUN_VALUE, "/f"]);
   if (regOutput.code !== 0) throw new DockError("registry_failed", `reg.exe exited with ${regOutput.code}`);
 }
@@ -191,9 +186,9 @@ function recordAutostartChoice(ctx: Pick<Ctx, "stateDir" | "now">, enabled: bool
 type AutostartCtx = Pick<Ctx, "isolated" | "installDir" | "stateDir" | "now"> & Partial<Pick<Ctx, "env">>;
 
 /** Turns sign-in start on or off and records the choice; the one entry point for the command, web UI, tray and installer. */
-export async function setAutostart(ctx: AutostartCtx, enable: boolean, reg: RegRunner = realReg, by: AutostartDecider = "user"): Promise<AutostartPlan> {
-  const plan = await planAutostart(ctx, enable, reg);
-  await applyAutostart(ctx, plan, reg);
+export async function setAutostart(ctx: AutostartCtx, enable: boolean, reg: RegRunner = realReg, by: AutostartDecider = "user", platform: Platform = hostPlatform): Promise<AutostartPlan> {
+  const plan = await planAutostart(ctx, enable, reg, platform);
+  await applyAutostart(ctx, plan, reg, platform);
   recordAutostartChoice(ctx, enable, by);
   return plan;
 }
@@ -202,22 +197,27 @@ export interface DefaultAutostartResult {
   /** applied: the default was just registered; kept: a recorded choice wins; skipped: nothing was read or written. */
   outcome: "applied" | "kept" | "skipped";
   enabled: boolean;
-  reason?: "isolated" | "not_windows" | "not_installed" | "failed";
+  /** bad_location: the macOS app runs from a disk image or a Gatekeeper temporary copy; a later start from /Applications registers it. */
+  reason?: "isolated" | "not_windows" | "not_installed" | "bad_location" | "failed";
   error?: string;
 }
 
 /**
  * First run turns sign-in start on unless a choice is already recorded. Never throws: a failure only means the default
- * is tried again on the next start. Isolated runs, non-Windows hosts and a missing installed gbrain-dock.exe are skipped.
+ * is tried again on the next start. Isolated runs, unsupported hosts, an app outside /Applications (macOS) and a missing
+ * installed executable are skipped.
  */
-export async function ensureDefaultAutostart(ctx: AutostartCtx, deps: { reg?: RegRunner; exeExists?: (path: string) => boolean; platform?: string } = {}): Promise<DefaultAutostartResult> {
+export async function ensureDefaultAutostart(ctx: AutostartCtx, deps: { reg?: RegRunner; exeExists?: (path: string) => boolean; platform?: Platform; execPath?: string } = {}): Promise<DefaultAutostartResult> {
   const reg = deps.reg ?? realReg;
+  const platform = deps.platform ?? hostPlatform;
   if (ctx.isolated) return { outcome: "skipped", enabled: false, reason: "isolated" };
-  const os = deps.platform ?? platform;
-  if (!deps.reg && os !== "win32" && os !== "darwin") return { outcome: "skipped", enabled: false, reason: "not_windows" };
+  if (!deps.reg && platform.autostart.kind === "none") return { outcome: "skipped", enabled: false, reason: "not_windows" };
   const choice = readAutostartChoice(ctx);
-  if (choice) return { outcome: "kept", enabled: await isAutostartEnabled(ctx, reg) };
-  if (!(deps.exeExists ?? existsSync)(autostartExe(ctx))) return { outcome: "skipped", enabled: false, reason: "not_installed" };
+  if (choice) return { outcome: "kept", enabled: await isAutostartEnabled(ctx, reg, platform) };
+  const exe = autostartExe(ctx, platform, deps.execPath);
+  const location = platform.autostart.checkLocation(exe, (ctx as Partial<Pick<Ctx, "home">>).home ?? homedir());
+  if (!location.ok) return { outcome: "skipped", enabled: false, reason: "bad_location", error: location.message };
+  if (!(deps.exeExists ?? existsSync)(exe)) return { outcome: "skipped", enabled: false, reason: "not_installed" };
   try {
     await setAutostart(ctx, true, reg, "default");
     return { outcome: "applied", enabled: true };

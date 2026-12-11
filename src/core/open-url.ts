@@ -7,8 +7,6 @@ import type { Ctx } from "./context.ts";
 import { isHeadless } from "./headless.ts";
 import { revealFileInExplorer, type FileRevealer } from "./open-folder.ts";
 
-export type UrlOpener = (url: string) => Promise<boolean>;
-
 /** True when a browser was told to open it (or the test log got it). */
 export async function openUrlInBrowser(ctx: Pick<Ctx, "env">, url: string): Promise<boolean> {
   const testLog = ctx.env.GBRAIN_DOCK_OPEN_URL_LOG;

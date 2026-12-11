@@ -23,6 +23,27 @@ GBRAIN_DOCK_VERSION="$VERSION" GBRAIN_DOCK_TARGET="bun-darwin-$ARCH" GBRAIN_DOCK
   bun "$ROOT/scripts/build.ts"
 rm -f "$APP/Contents/MacOS/$CLI_NAME.sha256"
 
+# App icon: the brand PNG at every iconset size, folded into AppIcon.icns (iconutil ships with macOS).
+ICONSET="$WORK/AppIcon.iconset"
+mkdir -p "$ICONSET"
+bun -e '
+import { brandPng } from "./src/core/brand-icon.ts";
+import { writeFileSync } from "node:fs";
+for (const size of [16, 32, 64, 128, 256, 512, 1024]) writeFileSync(`'"$ICONSET"'/size-${size}.png`, brandPng(size));
+'
+cp "$ICONSET/size-16.png" "$ICONSET/icon_16x16.png"
+cp "$ICONSET/size-32.png" "$ICONSET/icon_16x16@2x.png"
+cp "$ICONSET/size-32.png" "$ICONSET/icon_32x32.png"
+cp "$ICONSET/size-64.png" "$ICONSET/icon_32x32@2x.png"
+cp "$ICONSET/size-128.png" "$ICONSET/icon_128x128.png"
+cp "$ICONSET/size-256.png" "$ICONSET/icon_128x128@2x.png"
+cp "$ICONSET/size-256.png" "$ICONSET/icon_256x256.png"
+cp "$ICONSET/size-512.png" "$ICONSET/icon_256x256@2x.png"
+cp "$ICONSET/size-512.png" "$ICONSET/icon_512x512.png"
+cp "$ICONSET/size-1024.png" "$ICONSET/icon_512x512@2x.png"
+rm -f "$ICONSET"/size-*.png
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+rm -rf "$ICONSET"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -38,6 +59,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
 </dict>
 </plist>
 PLIST

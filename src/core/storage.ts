@@ -9,6 +9,7 @@ import type { Ctx } from "./context.ts";
 import { m } from "./i18n.ts";
 import { defaultDocsFolderPath } from "./docs-default.ts";
 import { downloadDir } from "./download.ts";
+import { hostPlatform } from "./platform.ts";
 import { gbrainBackupRoot, KEEP_BACKUPS, listBackups, pruneBackups } from "./gbrain-backup.ts";
 import { ollamaInstallDir, ollamaModelsDir } from "./ollama-install.ts";
 import { listReceipts } from "../harness/receipts.ts";
@@ -71,10 +72,9 @@ export function storageFolder(ctx: Ctx, id: string): string | null {
   return row?.exists ? row.path : null;
 }
 
+/** `child` is `parent` or inside it; case-sensitive off Windows, where a lowercase-and-backslash rewrite would match the wrong folder. */
 function isInside(parent: string, child: string): boolean {
-  const p = parent.replace(/[\\/]+$/, "").toLowerCase().replace(/\//g, "\\");
-  const c = child.toLowerCase().replace(/\//g, "\\");
-  return c === p || c.startsWith(`${p}\\`);
+  return hostPlatform.contains(parent, child);
 }
 
 /**

@@ -46,6 +46,8 @@ export interface AutoUpdateView {
   notInstalled: string | null;
   /** Why the automatic move to the installed copy failed. */
   notInstalledError: string | null;
+  /** Where to download the available release when this platform cannot update itself (macOS dmg), else null. */
+  manualUrl: string | null;
 }
 
 export interface AutoUpdaterDeps {
@@ -90,6 +92,7 @@ export class AutoUpdater {
   /** A release that is waiting for the install gate, and since when. */
   private pending: { plan: UpdatePlan; since: number; reason: string } | null = null;
   private checking = false;
+  private manualUrl: string | null = null;
 
   constructor(private readonly deps: AutoUpdaterDeps) {}
 
@@ -122,6 +125,7 @@ export class AutoUpdater {
       deferred: this.available && this.pending ? this.pending.reason : null,
       notInstalled: this.available && this.notInstalledError ? this.notInstalledTarget : null,
       notInstalledError: this.available ? this.notInstalledError : null,
+      manualUrl: this.available ? this.manualUrl : null,
     };
   }
 
@@ -218,6 +222,12 @@ export class AutoUpdater {
     const { phase, error: failure } = this.deps.selfUpdate.progress();
     if (phase === "failed" && !plan.runningInstalled && failure) this.notInstalledError = failure;
     if (phase !== "idle" && phase !== "failed") return;
+    // A platform that cannot replace its own app (macOS) only reports the new version and where to download it: no attempt, no daily failure.
+    if (!plan.selfUpdate.supported) {
+      this.manualUrl = plan.selfUpdate.manualUrl;
+      this.note(`manual:${version}`, `gbrain-dock ${version} is available; this platform installs updates by hand: download ${plan.selfUpdate.manualUrl}`);
+      return;
+    }
     if (!autoUpdateSetting(ctx).enabled) {
       this.note(`off:${version}`, `gbrain-dock ${version} is available; automatic update is off, nothing is installed`);
       return;

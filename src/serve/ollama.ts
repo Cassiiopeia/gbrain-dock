@@ -6,6 +6,7 @@
 import { managesOllama } from "../core/config.ts";
 import { dirname } from "node:path";
 import { findOllamaExe } from "../commands/setup-brain.ts";
+import { hostPlatform } from "../core/platform.ts";
 import type { OllamaStatus } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -247,8 +248,10 @@ export class OllamaService {
       this.fail(
         launchGeneration,
         configured
-          ? `ollama.exe not found at paths.ollama (${configured}); fix the path (gbrain-dock config --set paths.ollama=<path>) or install Ollama`
-          : `ollama.exe not found (not in paths.ollama, %LOCALAPPDATA%\\Programs\\Ollama or PATH); install Ollama or set paths.ollama`,
+          ? `${hostPlatform.ollamaExe} not found at paths.ollama (${configured}); fix the path (gbrain-dock config --set paths.ollama=<path>) or install Ollama`
+          : hostPlatform.isWindows
+            ? `ollama.exe not found (not in paths.ollama, %LOCALAPPDATA%\\Programs\\Ollama or PATH); install Ollama or set paths.ollama`
+            : `ollama not found (not in paths.ollama, ${hostPlatform.ollamaDir(this.ctx)}, /Applications/Ollama.app, /usr/local/bin, /opt/homebrew/bin or PATH); install Ollama or set paths.ollama`,
       );
       return;
     }

@@ -150,7 +150,7 @@ const gbrainUpdate: ActivitySource = {
 
 const SELF_PHASE_TEXT: Record<string, string> = labels({ downloading: "activity.self.downloading", waiting_queue: "activity.self.waiting", swapping: "activity.self.swapping", stopping: "activity.self.stopping", restarting: "activity.self.restarting" });
 
-const sgbUpdate: ActivitySource = {
+const selfUpdate: ActivitySource = {
   id: "gbrain-dock-update",
   read({ selfUpdate: view }, now) {
     if (!view) return [];
@@ -179,4 +179,4 @@ const queue: ActivitySource = {
 };
 
 /** Registration order is the order of the rows within a state. */
-export const ACTIVITY_SOURCES: ActivitySource[] = [backfill, docIndex, embedding, sessionSummary, gbrainUpdate, sgbUpdate, queue];
+export const ACTIVITY_SOURCES: ActivitySource[] = [backfill, docIndex, embedding, sessionSummary, gbrainUpdate, selfUpdate, queue];

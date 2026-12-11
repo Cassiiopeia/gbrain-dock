@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { findBlock, normalizeBody, upsertBlock } from "../core/blocks.ts";
 import { readJsonObject, readText } from "../core/fsutil.ts";
+import { codexPaths, codexTargets, type CodexPaths } from "./codex-profile.ts";
 import { blockState, planRemoveFromReceipt } from "./executor.ts";
 import { readReceipt, type Receipt } from "./receipts.ts";
 import { BRAIN_FIRST_BLOCK_ID, GBRAIN_BRAIN_FIRST_BEGIN, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_SERVER_NAME, bearerValue } from "./shared.ts";
@@ -16,30 +17,6 @@ export const MCP_BLOCK_ID = "mcp";
 const GBRAIN_BOOTSTRAP_BEGIN = "# gbrain:bootstrap-harness-v1 begin";
 const GBRAIN_SETUP_COMMENT = /^#\s*gbrain setup \(gbrain\)/;
 const GBRAIN_RECEIPT = ".gbrain-connection-codex-gbrain.json";
-
-export interface CodexPaths {
-  root: string;
-  config: string;
-  hooks: string;
-  /** AGENTS.override.md when it is non-empty (Codex reads it instead of AGENTS.md), else AGENTS.md. */
-  instructions: string;
-}
-
-export function codexRoot(ctx: HarnessCtx): string {
-  const env = ctx.isolated ? undefined : ctx.env.CODEX_HOME?.trim();
-  return env ? env : join(ctx.home, ".codex");
-}
-
-export function codexPaths(root: string): CodexPaths {
-  const override = join(root, "AGENTS.override.md");
-  const overrideText = readText(override);
-  return {
-    root,
-    config: join(root, "config.toml"),
-    hooks: join(root, "hooks.json"),
-    instructions: overrideText !== null && overrideText.trim() ? override : join(root, "AGENTS.md"),
-  };
-}
 
 const NAME = `(?:${MCP_SERVER_NAME}|"${MCP_SERVER_NAME}"|'${MCP_SERVER_NAME}')`;
 const HEADER = `[ \\t]*mcp_servers[ \\t]*\\.[ \\t]*${NAME}[ \\t]*`;
@@ -345,6 +322,7 @@ function instructionSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
         maintenance: false,
         item: ITEM_INSTRUCTIONS,
         undoArgv: officialArgv(true),
+        env: { CODEX_HOME: ins.paths.root },
         summary: "gbrain setup codex --instructions-only: gbrain's brain-first block in AGENTS.md (MCP entry and hooks unchanged)",
       },
     ];
@@ -353,7 +331,11 @@ function instructionSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
 }
 
 async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Plan> {
-  if (op === "remove") return planRemoveFromReceipt(ctx, target);
+  if (op === "remove") {
+    // gbrain reads CODEX_HOME, so the undo is aimed at this profile whatever environment gbrain-dock itself runs in.
+    const base = planRemoveFromReceipt(ctx, target);
+    return { ...base, steps: base.steps.map((step) => (step.op === "run" ? { ...step, env: { CODEX_HOME: target.root } } : step)) };
+  }
   const ins = inspect(ctx, target);
   const steps = [...mcpSteps(ctx, ins), ...instructionSteps(ctx, ins)];
   return { harness: "codex", target, operation: op, steps, warnings: [] };
@@ -362,12 +344,7 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
 export const codexModule: HarnessModule = {
   id: "codex",
   label: "Codex",
-  detect(ctx) {
-    const root = codexRoot(ctx);
-    if (!existsSync(root)) return [];
-    const fromEnv = !ctx.isolated && !!ctx.env.CODEX_HOME?.trim();
-    return [{ harness: "codex", id: "default", label: fromEnv ? "Codex (CODEX_HOME)" : "Codex", root, meta: { fromEnv } }];
-  },
+  detect: codexTargets,
   status,
   plan,
 };

@@ -3,13 +3,14 @@
 // /api/pull or, when Ollama cannot reach its registry, by fetching the manifest and blobs from registry.ollama.ai.
 // An Ollama that already answers or is installed elsewhere is used as is.
 
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { findOllamaExe } from "../commands/setup-brain.ts";
 import { DockError } from "./contract.ts";
 import type { Ctx } from "./context.ts";
 import { downloadDir, downloadFile, extractZip, fetchText, findSha256, realSpawnRun, saveConfigValues, tlsFetch, type FetchFn, type ProgressFn, type SpawnRun } from "./download.ts";
+import { hostPlatform, type Platform } from "./platform.ts";
 import { errorMessage } from "./errors.ts";
 import { hasOllamaModel, probeOllama } from "../serve/probes.ts";
 
@@ -38,22 +39,29 @@ export interface ModelInstallResult {
 
 export const OLLAMA_REGISTRY = "https://registry.ollama.ai";
 
-export function ollamaInstallDir(ctx: Ctx): string {
-  const localAppData = ctx.env.LOCALAPPDATA || join(ctx.home, "AppData", "Local");
-  return join(localAppData, "Programs", "Ollama");
+export function ollamaInstallDir(ctx: Ctx, platform: Platform = hostPlatform): string {
+  return platform.ollamaDir(ctx);
 }
 
-/**
- * True when the Ollama in the install folder is the zip gbrain-dock extracted, not one the user installed themselves:
- * the official installer leaves unins000.exe and "ollama app.exe" next to ollama.exe, the zip has neither.
- * Uninstall deletes only an Ollama gbrain-dock owns.
- */
-export function isOllamaOwnedByDock(ctx: Ctx): boolean {
-  const dir = ollamaInstallDir(ctx);
-  return existsSync(join(dir, "ollama.exe")) && !existsSync(join(dir, "unins000.exe")) && !existsSync(join(dir, "ollama app.exe"));
+/** The Ollama binary in the install folder: directly in it, or one level down (archives differ in layout). */
+function findExtractedOllama(dir: string, platform: Platform): string | null {
+  const direct = platform.path.join(dir, platform.ollamaExe);
+  if (existsSync(direct)) return direct;
+  for (const name of existsSync(dir) ? readdirSync(dir) : []) {
+    for (const nested of [platform.path.join(dir, name, platform.ollamaExe), platform.path.join(dir, name, "bin", platform.ollamaExe)]) if (existsSync(nested)) return nested;
+  }
+  return null;
 }
 
-export function ollamaManualText(ctx: Ctx): string {
+/** True when the Ollama in the install folder is the archive gbrain-dock extracted, not one the user installed (Platform.ollamaOwnedByDock). Uninstall deletes only an Ollama gbrain-dock owns. */
+export function isOllamaOwnedByDock(ctx: Ctx, platform: Platform = hostPlatform, exists: (path: string) => boolean = existsSync): boolean {
+  return platform.ollamaOwnedByDock(ctx, exists);
+}
+
+export function ollamaManualText(ctx: Ctx, platform: Platform = hostPlatform): string {
+  if (!platform.isWindows) {
+    return `Download ${ctx.config.ollama.releaseUrl}, extract it into ${ollamaInstallDir(ctx, platform)}, then run gbrain-dock config --set ollama.manage=true --apply (gbrain-dock serve then starts it), or install Ollama from https://ollama.com and start it yourself`;
+  }
   return (
     `Download ${ctx.config.ollama.releaseUrl}, extract it into %LOCALAPPDATA%\\Programs\\Ollama, ` +
     `then run gbrain-dock config --set ollama.manage=true --apply (gbrain-dock serve then starts it), or start "%LOCALAPPDATA%\\Programs\\Ollama\\ollama.exe" serve yourself`
@@ -98,8 +106,9 @@ export async function installOllama(ctx: Ctx, opts: InstallOpts = {}): Promise<O
   const target = ollamaInstallDir(ctx);
   opts.onProgress?.({ phase: "ollama: extract", pct: null, bytes: statSync(zip).size, total: null });
   await extractZip(zip, target, opts.spawn ?? realSpawnRun, ctx.env);
-  const exe = join(target, "ollama.exe");
-  if (!existsSync(exe)) throw new DockError("ollama_install_failed", `${fileName} was extracted into ${target} but has no ollama.exe`);
+  const exe = findExtractedOllama(target, hostPlatform);
+  if (!exe) throw new DockError("ollama_install_failed", `${fileName} was extracted into ${target} but has no ${hostPlatform.ollamaExe}`);
+  if (!hostPlatform.isWindows) chmodSync(exe, 0o755);
   rmSync(zip, { force: true });
   saveConfigValues(ctx, [[["paths", "ollama"], exe], [["ollama", "manage"], true]]);
   opts.onProgress?.({ phase: "ollama: installed", pct: 100, bytes: 0, total: null });

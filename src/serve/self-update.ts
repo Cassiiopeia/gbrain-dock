@@ -4,10 +4,12 @@
 // The steps before the swap leave everything running when they fail; the swap is undone if the helper cannot start.
 
 import { mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { DockError, ok, type CommandResult, type QueueSnapshot } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { m } from "../core/i18n.ts";
+import type { Platform } from "../core/platform.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
 import { isCompiledDock } from "../core/runtime-install.ts";
 import { isSameFile } from "../core/same-file.ts";
@@ -54,6 +56,8 @@ export interface SelfUpdateDeps {
   autoView?: () => AutoUpdateView;
   /** The binary this process runs from; defaults to process.execPath. */
   runningExe?: string;
+  /** Platform description (tests pass platformFor("darwin")); defaults to the host. */
+  platform?: Platform;
   pollMs?: number;
   queueWaitMs?: number;
   stopTimeoutMs?: number;
@@ -120,9 +124,11 @@ export class SelfUpdater {
   private async begin(ctx: Ctx, opts: StartOptions): Promise<CommandResult> {
     if (this.active || ((hasUpdateJob(this.ctx) || readUpdatingFlag(this.ctx)) && !clearStaleUpdateState(this.ctx))) throw inProgress();
     const mode: UpdateMode = opts.rollback ? "rollback" : "update";
-    const plan = await planUpdate(ctx, { rollback: opts.rollback, source: opts.source, queue: async () => this.queue.snapshot(), by: "gbrain-dock serve" });
-    if (opts.rollback && plan.action === "no_previous") throw new DockError("no_previous_version", `${plan.installDir}\\gbrain-dock.old.exe does not exist; nothing to roll back to`);
+    const plan = await planUpdate(ctx, { rollback: opts.rollback, source: opts.source, queue: async () => this.queue.snapshot(), by: "gbrain-dock serve", platform: this.deps.platform });
+    if (opts.rollback && plan.action === "no_previous") throw new DockError("no_previous_version", `${join(plan.installDir, "gbrain-dock.old.exe")} does not exist; nothing to roll back to`);
     if (!opts.rollback && plan.action === "up_to_date") return ok("update", "up_to_date", { ...plan, applied: false, installedVersion: plan.current });
+    // No in-place replacement here (macOS): nothing is started; the caller shows where to download the new version.
+    if (!opts.rollback && plan.action === "update" && !plan.selfUpdate.supported) return ok("update", "manual", { ...plan, applied: false, installedVersion: null }, { next: `download ${plan.selfUpdate.manualUrl}` });
     if (!opts.rollback && plan.action === "downgrade_refused") {
       throw new DockError("downgrade_refused", `latest.json offers ${plan.latest!.version}, older than the running ${plan.current}; not downgrading`, "use gbrain-dock update --rollback --apply to go back one version");
     }

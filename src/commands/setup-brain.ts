@@ -10,6 +10,7 @@ import { backupFile, detectIndent, readJsonObject, readText, setPointer, stamp, 
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { installGbrainPackage } from "../core/runtime-install.ts";
 import { setSecret } from "../core/secrets.ts";
+import { hostPlatform, type Platform } from "../core/platform.ts";
 
 /** `bun install -g <ref>` without git; picks an npm registry that answers and applies the update TLS settings. */
 export async function realInstallGbrain(ctx: Ctx, bun: string, ref: string): Promise<{ ok: boolean; detail: string }> {
@@ -17,13 +18,9 @@ export async function realInstallGbrain(ctx: Ctx, bun: string, ref: string): Pro
   return { ok: result.ok, detail: result.detail };
 }
 
-export function findOllamaExe(ctx: Ctx): string | null {
-  const candidates = [
-    ctx.config.paths.ollama,
-    ctx.env.LOCALAPPDATA ? join(ctx.env.LOCALAPPDATA, "Programs", "Ollama", "ollama.exe") : null,
-    ctx.isolated ? null : Bun.which("ollama", { PATH: ctx.env.PATH ?? ctx.env.Path ?? "" }),
-  ];
-  for (const candidate of candidates) if (candidate && existsSync(candidate)) return candidate;
+export function findOllamaExe(ctx: Ctx, platform: Platform = hostPlatform, exists: (path: string) => boolean = existsSync): string | null {
+  const candidates = [ctx.config.paths.ollama, ...platform.ollamaCandidates(ctx), ctx.isolated ? null : Bun.which("ollama", { PATH: ctx.env.PATH ?? ctx.env.Path ?? "" })];
+  for (const candidate of candidates) if (candidate && exists(candidate)) return candidate;
   return null;
 }
 

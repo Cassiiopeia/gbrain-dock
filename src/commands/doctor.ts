@@ -132,6 +132,8 @@ async function bunPathCheck(ctx: Ctx, deps: DoctorDeps): Promise<DoctorCheck> {
   const label = "bun on PATH (omp/pi)";
   try {
     const plan = await planBunPath(ctx, deps.bunPath);
+    // macOS and Linux: the PATH is not edited by gbrain-dock, so the plan carries the step to do by hand.
+    if (plan.reason === "not_supported") return check("bun-path", label, false, plan.detail, plan.manual ?? null);
     return check("bun-path", label, plan.change !== "add", plan.change === "add" ? `bun is not on PATH (omp/pi cannot start it); ${plan.dir} would be added` : plan.detail, `${CLI_NAME} setup --apply  (adds the bun folder to the user PATH)`);
   } catch (e) {
     // The registry could not be read: report it without failing the whole doctor.

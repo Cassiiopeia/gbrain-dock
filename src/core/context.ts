@@ -4,7 +4,8 @@ import { join, resolve } from "node:path";
 import { loadConfig, type AppConfig } from "./config.ts";
 import { mcpUrlFor } from "./endpoints.ts";
 import { networkEnv, applyNetworkSettings } from "./network.ts";
-import { PRODUCT_NAME, STATE_DIR_NAME } from "./product.ts";
+import { STATE_DIR_NAME } from "./product.ts";
+import { platformFor } from "./platform.ts";
 
 /** Where a command runs. With --home every path moves under that folder, so test runs never touch the real profile. */
 export interface Ctx {
@@ -69,11 +70,9 @@ export function makeCtx(opts: CtxOptions = {}): Ctx {
   };
 }
 
-/** Per-platform folder for the installed binary (Windows), the bun runtime and downloads. */
+/** Per-platform folder for the installed binary (Windows), the bun runtime and downloads (see Platform.installDir). */
 export function installDirFor(home: string, env: Record<string, string | undefined>, platform: string = process.platform): string {
-  if (platform === "win32") return join(env.LOCALAPPDATA || join(home, "AppData", "Local"), PRODUCT_NAME);
-  if (platform === "darwin") return join(home, "Library", "Application Support", PRODUCT_NAME);
-  return join(env.XDG_DATA_HOME || join(home, ".local", "share"), PRODUCT_NAME);
+  return platformFor(platform).installDir(home, env);
 }
 
 /** Environment for a gbrain child process: GBRAIN_HOME pinned, isolated home applied. */

@@ -29,8 +29,6 @@ export function bunReleaseUrl(platform: string = process.platform, arch: string 
   return `https://github.com/oven-sh/bun/releases/latest/download/${bunAssetName(platform, arch)}.zip`;
 }
 
-/** Kept for callers that name the Windows asset directly. */
-export const BUN_RELEASE_URL = bunReleaseUrl();
 const BUN_EXE = process.platform === "win32" ? "bun.exe" : "bun";
 
 export interface RuntimeInstallOpts {
@@ -195,8 +193,6 @@ export function bunInstallEnv(ctx: Ctx, registry: string | null): Record<string,
   if (ctx.config.update.verifyTls === false || ctx.config.network.verifyTls === false) env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
   return env;
 }
-
-export const GBRAIN_MANUAL = (ctx: Ctx) => `bun install -g ${ctx.config.gbrain.pinnedRef}  (behind TLS interception set NODE_EXTRA_CA_CERTS or NODE_TLS_REJECT_UNAUTHORIZED=0; without npmjs access set network.npmRegistry to an npm mirror: ${CLI_NAME} config --set network.npmRegistry=<url> --apply)`;
 
 /** Names whose values must not reach a log even though they were inherited from npm (auth tokens, passwords, certificates). */
 const SECRET_NPM_NAME = /auth|token|secret|password|passwd|cert|key/i;

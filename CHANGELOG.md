@@ -1,7 +1,33 @@
 # Changelog
 
-**Current version:** 0.2.0  
-**Last updated:** 2026-12-08T08:00:53Z  
+**Current version:** 0.4.0  
+**Last updated:** 2026-12-11T03:26:33Z  
+
+---
+
+## [0.4.0] - 2026-12-11
+
+**PR:** #32  
+
+**New features**
+- Much larger console: backfill, concepts, feedback form, dashboard cards and update banner
+- Session summaries, logs view and background maintenance
+- Connect Antigravity, plus several profiles for Codex and pi
+- macOS gets a manual update link, a safe sign-in start check and Ollama install support
+- Project site on GitHub Pages in English, Korean and Chinese
+
+**Bug fixes**
+- Automatic update no longer retries every day on macOS
+- Sign-in start refuses a temporary app location on macOS
+
+**Improvements**
+- One shared layer decides OS-specific names, folders and commands
+
+**Documentation**
+- New issue forms, contributing guide, security notes and third-party notices
+
+**Other**
+- Project tooling updated to the latest template
 
 ---
 

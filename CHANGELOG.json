@@ -1,14 +1,62 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-08T08:00:53Z",
-    "currentVersion": "0.2.0",
+    "lastUpdated": "2026-12-11T03:26:33Z",
+    "currentVersion": "0.4.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 2
+    "totalReleases": 3
   },
   "releases": [
+    {
+      "version": "0.4.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-11",
+      "pr_number": 32,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Much larger console: backfill, concepts, feedback form, dashboard cards and update banner\n  * Session summaries, logs view and background maintenance\n  * Connect Antigravity, plus several profiles for Codex and pi\n  * macOS gets a manual update link, a safe sign-in start check and Ollama install support\n  * Project site on GitHub Pages in English, Korean and Chinese\n\n* **Bug fixes**\n  * Automatic update no longer retries every day on macOS\n  * Sign-in start refuses a temporary app location on macOS\n\n* **Improvements**\n  * One shared layer decides OS-specific names, folders and commands\n\n* **Documentation**\n  * New issue forms, contributing guide, security notes and third-party notices\n\n* **Other**\n  * Project tooling updated to the latest template",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Much larger console: backfill, concepts, feedback form, dashboard cards and update banner",
+            "Session summaries, logs view and background maintenance",
+            "Connect Antigravity, plus several profiles for Codex and pi",
+            "macOS gets a manual update link, a safe sign-in start check and Ollama install support",
+            "Project site on GitHub Pages in English, Korean and Chinese"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Automatic update no longer retries every day on macOS",
+            "Sign-in start refuses a temporary app location on macOS"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "One shared layer decides OS-specific names, folders and commands"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "New issue forms, contributing guide, security notes and third-party notices"
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "Project tooling updated to the latest template"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.2.0",
       "project_type": "node",

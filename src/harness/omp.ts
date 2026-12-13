@@ -348,6 +348,7 @@ function makeModule(id: "omp" | "pi", label: string, detect: (ctx: HarnessCtx) =
     id,
     label,
     detect,
+    mcpFile: (target) => ({ kind: "json", path: join(target.root, "mcp.json") }),
     status,
     plan: async (ctx, target, op) => {
       if (op === "remove") return planRemoveFromReceipt(ctx, target);

@@ -26,7 +26,7 @@ export function brainRoutes(deps: { requestCtx: (apply: boolean) => Ctx; fetch?:
       const request = await body<{ id: string; tools: boolean }>(req);
       const ctx = deps.requestCtx(true);
       setBrainTools(ctx, request.id, request.tools === true);
-      return ok("team", "applied", { changes: await syncTeamTools(ctx) }, { apply: true });
+      return ok("team", "applied", { changes: await syncTeamTools(ctx, { isOffering: request.tools === true }) }, { apply: true });
     },
     "POST /brains/remove": async (req) => {
       const { id } = await body<{ id: string }>(req);

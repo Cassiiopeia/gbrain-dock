@@ -7,6 +7,7 @@ import { makeCtx } from "../src/core/context.ts";
 import { writeJsonAtomic } from "../src/core/fsutil.ts";
 import { setSecret } from "../src/core/secrets.ts";
 import { codexModule, mcpBlockBody } from "../src/harness/codex.ts";
+import { setHarnessChoice } from "../src/harness/choices.ts";
 import { applyPlan, planRemoveFromReceipt } from "../src/harness/executor.ts";
 import type { HarnessCtx, Target } from "../src/harness/types.ts";
 
@@ -80,6 +81,62 @@ test("a team brain is added to connected AI tools beside the local entry, and re
     await syncTeamTools(ctx);
     await applyPlan(hctx, planRemoveFromReceipt(hctx, claude));
     expect(Object.keys(JSON.parse(readFileSync(claudeFile, "utf8")).mcpServers)).toEqual(["other"]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("with no local connection, offering a team store reaches the detected tools the user did not turn off", async () => {
+  const home = mkdtempSync(join(tmpdir(), "dock-join-"));
+  try {
+    const ctx = makeCtx({ home, apply: true });
+    mkdirSync(ctx.stateDir, { recursive: true });
+    const brains = (tools: boolean) => writeJsonAtomic(join(ctx.stateDir, "config.json"), { teamBrains: [{ id: "team", name: "Team", url: "http://team.test/mcp", enabled: true, tools }] });
+    await setSecret(ctx, "brain-team-key", "team-key-123");
+    for (const dir of [".claude", ".codex", join(".omp", "agent"), join(".pi", "agent")]) mkdirSync(join(home, dir), { recursive: true });
+    const hctx: HarnessCtx = { ...ctx, mcp: { url: LOCAL, token: null }, gbrain: { locate: () => null, run: async () => ({ exitCode: 0, stdout: "", stderr: "", json: {} }) } };
+    setHarnessChoice(ctx, { harness: "pi", root: join(home, ".pi", "agent") }, false);
+    const files = [join(home, ".claude.json"), join(home, ".codex", "config.toml"), join(home, ".omp", "agent", "mcp.json"), join(home, ".pi", "agent", "mcp.json")];
+    const holding = () => files.map((file) => existsSync(file) && readFileSync(file, "utf8").includes("gbrain-team-team"));
+
+    // Previewing the switch names the tools; an automatic run after it was saved reaches no new profile.
+    brains(false);
+    expect((await planTeamTools(ctx, { id: "team", tools: true })).map((change) => change.harness).sort()).toEqual(["claude-code", "codex", "omp"]);
+    brains(true);
+    expect(await syncTeamTools(ctx)).toEqual([]);
+
+    const changes = await syncTeamTools(ctx, { isOffering: true });
+    expect(changes.map((change) => change.problem)).toEqual([undefined, undefined, undefined]);
+    expect(holding()).toEqual([true, true, true, false]);
+    expect(await syncTeamTools(ctx, { isOffering: true })).toEqual([]);
+
+    // Disconnecting one tool removes its entry for good; switching the store off removes the rest.
+    const codex: Target = { harness: "codex", id: "default", label: "default", root: join(home, ".codex") };
+    await applyPlan(hctx, planRemoveFromReceipt(hctx, codex));
+    setHarnessChoice(ctx, codex, false);
+    expect(await syncTeamTools(ctx, { isOffering: true })).toEqual([]);
+    expect(holding()).toEqual([true, false, true, false]);
+    brains(false);
+    await syncTeamTools(ctx);
+    expect(holding()).toEqual([false, false, false, false]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("an entry of the same name the user added is left alone", async () => {
+  const home = mkdtempSync(join(tmpdir(), "dock-own-"));
+  try {
+    const ctx = makeCtx({ home, apply: true });
+    mkdirSync(ctx.stateDir, { recursive: true });
+    writeJsonAtomic(join(ctx.stateDir, "config.json"), { teamBrains: [{ id: "team", name: "Team", url: "http://team.test/mcp", enabled: true, tools: true }] });
+    await setSecret(ctx, "brain-team-key", "team-key-123");
+    mkdirSync(join(home, ".claude"));
+    const own = JSON.stringify({ mcpServers: { "gbrain-team-team": { url: "http://mine.test" } } });
+    writeFileSync(join(home, ".claude.json"), own);
+    const [change] = await syncTeamTools(ctx, { isOffering: true });
+    expect(change?.problem).toContain("not written by gbrain-dock");
+    expect(readFileSync(join(home, ".claude.json"), "utf8")).toBe(own);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

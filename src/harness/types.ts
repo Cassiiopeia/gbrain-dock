@@ -90,11 +90,20 @@ export interface HarnessCtx extends Ctx {
   refreshOfficial?: boolean;
 }
 
+/** Where a profile keeps its MCP servers: a JSON file, or a TOML file written as a marked block. */
+export interface McpFile {
+  kind: "json" | "block";
+  path: string;
+  jsonc?: boolean;
+}
+
 export interface HarnessModule {
   id: HarnessId;
   label: string;
   /** Targets present on this machine; empty when the harness is not installed. */
   detect(ctx: HarnessCtx): Target[];
+  /** Set for tools that can take a team store on its own, without gbrain-dock's local entry. */
+  mcpFile?(target: Target): McpFile;
   status(ctx: HarnessCtx, target: Target): Promise<TargetStatus>;
   /** Steps for one target. remove is usually planRemoveFromReceipt(); install must never touch foreign items. */
   plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Plan>;

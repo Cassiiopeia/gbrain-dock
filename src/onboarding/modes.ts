@@ -124,7 +124,7 @@ const teamToolsStep: SetupStep = {
   verify: teamToolsState,
   async apply(env) {
     for (const brain of listBrains(env.ctx)) if (brain.enabled) setBrainTools(env.ctx, brain.id, true);
-    await syncTeamTools(env.ctx);
+    await syncTeamTools(env.ctx, { isOffering: true });
     return result(true, "setup.detail.teamToolsReady");
   },
 };

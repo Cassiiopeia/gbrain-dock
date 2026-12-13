@@ -34,7 +34,7 @@ export async function teamCommand(ctx: Ctx, args: ParsedArgs, deps: { fetch?: Fe
     if (on === (args.flags.off === true)) throw new DockError("bad_arguments", "team tools takes --on or --off");
     if (!ctx.apply) return ok("team", "plan", { changes: await planTeamTools(ctx, { id, tools: on }) }, next(`--id ${id} --${on ? "on" : "off"}`));
     setBrainTools(ctx, id, on);
-    return ok("team", "applied", { changes: await syncTeamTools(ctx) }, { apply: true });
+    return ok("team", "applied", { changes: await syncTeamTools(ctx, { isOffering: on }) }, { apply: true });
   }
   if (!["enable", "disable", "remove"].includes(action) || !id) throw new DockError("bad_arguments", "team list|connect|enable|disable|remove|search (enable, disable and remove take --id)");
   if (!ctx.apply) return ok("team", "plan", { action, id }, next(`--id ${id}`));

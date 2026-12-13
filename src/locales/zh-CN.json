@@ -649,7 +649,7 @@
   "setup.step.invite.title": "邀请",
   "setup.step.invite.body": "打开或粘贴收到的邀请文件。",
   "setup.step.teamTools.title": "AI 工具",
-  "setup.step.teamTools.body": "让已连接的 AI 工具也能读取团队知识库。可选。",
+  "setup.step.teamTools.body": "让这台电脑上的 AI 工具读取团队知识库。可选。",
   "setup.field.apiKey": "从 AI 服务获得的密钥",
   "setup.field.invite": "邀请文件",
   "setup.field.device": "这台电脑的名称",
@@ -661,6 +661,6 @@
   "setup.detail.joined": "已加入：{names}",
   "setup.detail.notJoined": "尚未加入任何团队知识库。",
   "setup.detail.teamToolsReady": "AI 工具可以读取团队知识库。",
-  "setup.detail.teamToolsNone": "还没有 AI 工具可读取团队知识库。请先连接 AI 工具。",
+  "setup.detail.teamToolsNone": "没有找到可以添加团队知识库的 AI 工具。",
   "settings-guide.body": "## Changing {product} settings\n\nWhen the user asks to change a setting, run `{cli} config --set key=value` yourself to see the change, then run it with `--apply`. If `{cli}` is not on PATH, use `%LOCALAPPDATA%\\gbrain-dock\\gbrain-dock.exe` (Windows), `/Applications/GBrain-Dock.app/Contents/MacOS/gbrain-dock` (macOS). Never ask the user to edit config.json or to type a command. Do not take keys or passwords in the chat; send the user to the management page ({ui}) for those."
 }

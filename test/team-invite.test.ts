@@ -60,7 +60,7 @@ test("a manager writes an invite, another home joins with it, and a revoked one 
   await connectBrain(manager, { name: "Team", url: "http://team.test", key: "owner-key-0000", adminKey: ADMIN }, server.fetch);
 
   const out = join(manager.home, "invite.json");
-  const argv = ["team", "invite", "create", "--id", "team", "--person", "kim laptop", "--out", out];
+  const argv = ["team", "invite", "create", "--id", "team", "--person", "teammate laptop", "--out", out];
   const created = await teamCommand(manager, parseArgs(argv), { fetch: server.fetch });
   expect(created.code).toBe("applied");
   const text = readFileSync(out, "utf8");

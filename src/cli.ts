@@ -42,7 +42,7 @@ const HELP = {
     "(none)": "start gbrain-dock serve --tray in the background if it is not running, then open the management window (what a double-click does)",
     doctor: "check bun, gbrain, Ollama, the embedding model, the LLM provider, the API key and the server",
     onboard: "run the automatic install flow in gbrain-dock serve and wait (--api-key-file/--api-key-stdin stores the key first, --from <step> retries, --status shows it, --open opens the web UI)",
-    setup: "plan (or --apply) first-run setup: config.json, API key, gbrain AI settings, MCP token",
+    setup: "plan (or --apply) first-run setup: config.json, API key, gbrain AI settings, MCP token (setup detect: what this PC already has; setup modes: the ways to use it)",
     "ui-window": "open the management window (WebView2 on Windows, the default browser on macOS) on the running gbrain-dock serve's web UI; one window per user, a second start brings it to the front",
     serve: "run the supervisor: owns the gbrain HTTP server, the maintenance queue and the engine API (--tray adds the tray icon on Windows)",
     autostart: "autostart [status|on|off] [--apply]: start gbrain-dock serve --tray at sign-in (Windows: HKCU Run, macOS: LaunchAgent)",
@@ -88,6 +88,7 @@ async function dispatch(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
     case "doctor":
       return (await lazy(() => import("./commands/doctor.ts"), "doctorCommand"))(ctx, args);
     case "setup":
+      if (["detect", "modes"].includes(args.positionals[0])) return (await lazy(() => import("./commands/setup-guide.ts"), "setupGuideCommand"))(ctx, args);
       return (await lazy(() => import("./commands/setup.ts"), "setupCommand"))(ctx, args);
     case "onboard":
       return (await lazy(() => import("./commands/onboard.ts"), "onboardCommand"))(ctx, args);

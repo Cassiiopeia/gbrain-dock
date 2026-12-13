@@ -10,11 +10,9 @@ import { headlessCommand } from "../core/headless.ts";
 import { offerLatestOnLaunch, type LaunchUpdateOutcome } from "../core/launch-update.ts";
 import { ensureInstalled, type SelfInstallResult } from "../core/self-install.ts";
 import { ensureDefaultAutostart, type DefaultAutostartResult, type RegRunner } from "../core/autostart.ts";
-import { inspectBrain } from "../core/brain.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { uiUrl as uiPageUrl } from "../core/endpoints.ts";
-import { llmReady } from "../core/llm.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { connectEngine, type EngineClient } from "../serve/client.ts";
 import { movePort, ownPorts, type PortAssignDeps } from "../serve/port-assign.ts";
@@ -23,6 +21,7 @@ import { spawnDetached as realSpawnDetached, type DetachedChild } from "../serve
 import { readSupervisor, serverLogPath } from "../serve/runtime.ts";
 import { openUiWindow, selfCommand, type OpenResult } from "../ui/window/open.ts";
 import { m } from "../core/i18n.ts";
+import { isSetUp } from "../onboarding/set-up-state.ts";
 
 export { selfCommand };
 
@@ -57,9 +56,9 @@ export function supervisorCommand(ctx: Pick<Ctx, "isolated" | "home" | "env">, s
   return viaConhost ? headlessCommand(ctx, serve, platform) : serve;
 }
 
-/** First run goes to the onboarding view: no API key stored, or no brain yet. */
+/** First run goes to the onboarding view: neither a ready local store nor a connected team store. */
 export function needsOnboarding(ctx: Ctx): boolean {
-  return !llmReady(ctx) || !inspectBrain(ctx).initialized;
+  return !isSetUp(ctx);
 }
 
 export function uiUrl(uiPort: number, onboarding: boolean): string {

@@ -3,6 +3,7 @@
 
 import { closeSync, existsSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
+import { loadConfig } from "../core/config.ts";
 import type { Ctx } from "../core/context.ts";
 import { m } from "../core/i18n.ts";
 import { PRODUCT_NAME } from "../core/product.ts";
@@ -11,7 +12,8 @@ import { VERSION } from "../version.ts";
 import { makeMasker, type Masker } from "./mask.ts";
 import { formatEntry, isoToEpoch, type LogEntry } from "./parse.ts";
 import { MAX_LIMIT, queryLogs } from "./merge.ts";
-import { listChain, logSources, strayLogFiles } from "./sources.ts";
+import { pruneOldLogs } from "./retention.ts";
+import { listChain, LOG_SOURCE_IDS, logSources, strayLogFiles } from "./sources.ts";
 import { ZipWriter } from "./zip.ts";
 
 /** Entries of merged.log (the newest ones; the single files hold the rest). */
@@ -65,11 +67,11 @@ export function removeStaleExports(ctx: Pick<Ctx, "stateDir">, now: number): num
   return removed;
 }
 
-function mergedLog(ctx: Pick<Ctx, "stateDir">, mask: Masker): string {
+function mergedLog(ctx: Pick<Ctx, "stateDir">, mask: Masker, sources: string[]): string {
   const lines: string[] = [];
   let cursor: string | null = null;
   while (lines.length < MERGED_EXPORT_ENTRIES) {
-    const page = queryLogs(ctx, { limit: MAX_LIMIT, cursor, order: "desc", maxScan: 200_000 });
+    const page = queryLogs(ctx, { limit: MAX_LIMIT, cursor, order: "desc", sources, maxScan: 200_000 });
     for (const view of page.entries) {
       const entry: LogEntry = { ts: isoToEpoch(view.ts), level: view.level, source: view.source, tag: view.tag, message: view.message };
       lines.push(formatEntry(entry));
@@ -107,11 +109,16 @@ export async function exportLogs(ctx: Pick<Ctx, "stateDir" | "home" | "installDi
   const zip = new ZipWriter(path);
   try {
     zip.add("README.txt", readme(), now);
-    zip.add("merged.log", mergedLog(ctx, mask), now);
+    pruneOldLogs(ctx, now.getTime());
+    const sources = loadConfig(ctx.stateDir).logs.exportSources;
+    zip.add("merged.log", mergedLog(ctx, mask, sources), now);
     zip.add("config.json", configText(ctx, mask), now);
     const diagnostics = { createdAt: now.toISOString(), version: VERSION, platform: process.platform, bun: Bun.version, ...(await deps.diagnostics()) };
     zip.add("diagnostics.json", mask(`${JSON.stringify(diagnostics, null, 2)}\n`), now);
-    const files = [...logSources(ctx).flatMap((source) => listChain(source)), ...strayLogFiles(ctx)];
+    const chosen = logSources(ctx).filter((source) => sources.includes(source.id));
+    // Files of no known source go along only when nothing was left out.
+    const stray = chosen.length === LOG_SOURCE_IDS.length ? strayLogFiles(ctx) : [];
+    const files = [...chosen.flatMap((source) => listChain(source)), ...stray];
     for (const file of files) zip.add(`logs/${basename(file.path)}`, mask(tailText(file.path, FILE_EXPORT_BYTES)), new Date(file.mtimeMs));
     if (!files.length) zip.add("logs/(empty).txt", m("logs.empty") + "\n", now);
   } catch (error) {

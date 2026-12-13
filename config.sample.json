@@ -214,5 +214,9 @@
     "settings": false
   },
   "teamBrains": [],
-  "management": null
+  "management": null,
+  "logs": {
+    "retentionDays": 0,
+    "exportSources": ["app", "gbrain", "maintenance", "ollama", "window", "update"]
+  }
 }

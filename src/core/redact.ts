@@ -18,9 +18,11 @@ export function redactText(text: string, known: (string | null | undefined)[] = 
   for (const secret of known) if (secret && secret.length >= 6) out = out.split(secret).join("<secret>");
   return out
     .replace(/(bearer\s+)[A-Za-z0-9._~+\/=-]{8,}/gi, "$1<secret>")
-    .replace(/(https?:\/\/)[^\s\/@:]+:[^\s\/@]+@/gi, "$1<secret>@")
+    // Any scheme (postgres://, redis://, https://); the user part may be empty
+    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s\/@:"']*:[^\s\/@"']+@/gi, "$1<secret>@")
     .replace(/([?&](?:token|key|secret|password|api_key)=)[^&\s"']+/gi, "$1<secret>")
-    .replace(/((?:api[_-]?key|token|secret|password|passwd)\s*[:=]\s*["']?)[^\s"',;]{6,}/gi, "$1<secret>")
+    // key=value, key: value, "key": "value", also escaped inside a JSON string; a quoted value is masked whole
+    .replace(/((?:api[_-]?key|token|secret|password|passwd)(?:\\?["'])?\s*[:=]\s*)(?:(\\?["'])[^"'\n]{4,}?\2|[^\s"',;]{6,})/gi, (_, key: string, quote = "") => `${key}${quote}<secret>${quote}`)
     .replace(/\b(sk|pk|ghp|gho|glpat|xox[abps])[-_][A-Za-z0-9_-]{12,}/g, "<secret>")
     .replace(/\bgbrain_[A-Za-z0-9_-]{16,}/g, "<secret>");
 }

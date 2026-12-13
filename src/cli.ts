@@ -53,6 +53,7 @@ const HELP = {
     summarize: "summarize captured sessions into worklog pages (--apply starts it in gbrain-dock serve)",
     brain: "brain restore --from <brain folder> [--apply]: put an existing brain (an earlier setup or a backup) in place of the current one, which is set aside; sources are re-stamped, a new MCP token is issued and the AI tools reconnected",
     "gbrain-update": "gbrain version on GitHub vs installed (--check asks now; --apply installs with backup, verification and rollback; --rollback --apply restores the previous version)",
+    team: "team brains read over MCP: team [list|connect --name n --url u --key-stdin|enable|disable|remove --id x|search --q words] [--apply]",
     config: "show config.json (--set key=value --apply to change one value)",
     uninstall: "uninstall [--apply] [--ask] [--remove-data] [--remove-brain] [--remove-ollama]: remove gbrain-dock from this PC (--ask opens the choice window Apps & features shows); data stays unless chosen",
     storage: "storage [cleanup] [--apply]: where gbrain-dock keeps things on this PC and how big they are; cleanup removes old backups and download leftovers",
@@ -98,6 +99,8 @@ async function dispatch(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
       return (await lazy(() => import("./commands/launch.ts"), "launchCommand"))(ctx, args);
     case "autostart":
       return (await lazy(() => import("./commands/autostart.ts"), "autostartCommand"))(ctx, args);
+    case "team":
+      return (await lazy(() => import("./commands/team.ts"), "teamCommand"))(ctx, args);
     case "config":
       return (await lazy(() => import("./commands/config.ts"), "configCommand"))(ctx, args);
     case "status":

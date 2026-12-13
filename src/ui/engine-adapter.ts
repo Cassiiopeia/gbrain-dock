@@ -18,6 +18,7 @@ import { captureMethods, folderMethods, scheduleSettingsPatch, summarySettingsPa
 import { discoverMethods } from "./engine-discover.ts";
 import { storageMethods } from "./engine-storage.ts";
 import { logMethods } from "./engine-logs.ts";
+import { brainMethods } from "./engine-brains.ts";
 import { memoryMethods } from "./engine-memory.ts";
 import { feedbackMethods } from "./engine-feedback.ts";
 import { backfillMethods } from "./engine-backfill.ts";
@@ -295,6 +296,7 @@ export function createEngineAdapter(deps: EngineAdapterDeps): EngineAdapter {
     ...storageMethods(calls),
     ...logMethods(calls),
     ...memoryMethods(calls),
+    ...brainMethods(calls),
     ...feedbackMethods(calls),
     ...backfillMethods(calls),
     ...activityMethods(calls),

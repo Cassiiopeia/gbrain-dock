@@ -36,6 +36,7 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
     throw new DockError("bad_config_value", `${key} takes a string or null`);
   }
   if (key === "docsFolders") return validateDocsFolders(value);
+  if (key === "teamBrains") throw new DockError("bad_config_key", "teamBrains is changed with: gbrain-dock team");
   if (Array.isArray(def)) {
     if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) throw new DockError("bad_config_value", `${key} takes a list of strings`);
     if (key === "discover.extensions" && (!value.length || value.some((v) => !(DISCOVER_EXTENSIONS as readonly string[]).includes(v.toLowerCase())))) throw new DockError("bad_config_value", `discover.extensions takes ${DISCOVER_EXTENSIONS.join(", ")}`);

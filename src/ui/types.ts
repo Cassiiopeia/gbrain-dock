@@ -10,6 +10,7 @@ import type { StorageLocation } from "../core/contract.ts";
 import type { AddFoldersRequestItem, AddFoldersResult, DocsFolderEntry } from "./types-folders.ts";
 import type { LogViewMethods } from "./types-logs.ts";
 import type { FeedbackViewMethods } from "./types-feedback.ts";
+import type { BrainViewMethods } from "./types-brains.ts";
 import type { MemoryViewMethods } from "./types-memory.ts";
 import type { BackfillViewMethods } from "./types-backfill.ts";
 import type { ActivityViewMethods } from "./types-activity.ts";
@@ -256,7 +257,7 @@ export interface LlmState {
 }
 
 /** Contract implemented by either the live engine or the in-memory mock store. */
-export interface EngineAdapter extends LogViewMethods, MemoryViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods {
+export interface EngineAdapter extends LogViewMethods, MemoryViewMethods, BrainViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods {
   getFeatures(): Promise<UiFeatures>;
   getStatus(): Promise<SystemStatus>;
   controlServer(action: "start" | "restart"): Promise<SystemStatus>;

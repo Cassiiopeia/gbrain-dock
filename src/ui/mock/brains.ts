@@ -1,0 +1,48 @@
+// Mock team brains for the UI preview: two connected brains, one of them managed from this PC.
+
+import type { AccessKey, Project } from "../../brains/admin.ts";
+import type { BrainView } from "../../brains/brains.ts";
+import type { BrainViewMethods } from "../types-brains.ts";
+
+export function mockBrainMethods(): BrainViewMethods {
+  let brains: BrainView[] = [
+    { id: "platform", name: "Platform team", url: "https://brain.example.com/mcp", enabled: true, hasKey: true, hasAdminKey: true },
+    { id: "design", name: "Design team", url: "https://design.example.com/mcp", enabled: false, hasKey: true, hasAdminKey: false },
+  ];
+  const projects: Project[] = ["common", "mobile-app", "server", "website"].map((id) => ({ id, name: id }));
+  let keys: AccessKey[] = [
+    { id: "k1", name: "owner", projects: projects.map((p) => p.id), write: "common", lastUsedAt: "2026-12-12T09:00:00Z" },
+    { id: "k2", name: "member-a", projects: ["mobile-app", "common"], write: "mobile-app", lastUsedAt: null },
+    { id: "k3", name: "member-b", projects: ["common"], write: null, lastUsedAt: "2026-12-10T02:30:00Z" },
+  ];
+  let next = 4;
+  const find = (id: string) => brains.find((brain) => brain.id === id)!;
+  return {
+    listBrains: async () => ({ brains }),
+    connectBrain: async (request) => {
+      const brain = { id: `team-${next++}`, name: request.name, url: request.url, enabled: true, hasKey: true, hasAdminKey: !!request.adminKey };
+      brains = [...brains, brain];
+      return brain;
+    },
+    setBrainEnabled: async ({ id, enabled }) => Object.assign(find(id), { enabled }),
+    removeBrain: async ({ id }) => {
+      brains = brains.filter((brain) => brain.id !== id);
+      return { removed: id };
+    },
+    searchBrains: async (q, wanted) => {
+      const ids = ["local", ...brains.filter((brain) => brain.enabled).map((brain) => brain.id)].filter((id) => wanted === null || wanted.split(",").includes(id));
+      return { hits: q ? ids.map((brainId) => ({ id: `${brainId}-1`, kind: "doc" as const, slug: "guide", sourceId: "common", factId: null, title: `${q} — ${brainId}`, date: "2026-12-01", hint: "guide.md", snippet: `${q} …`, text: null, deletable: false, brainId })) : [], failed: [] };
+    },
+    brainAccess: async () => ({ projects, keys }),
+    saveBrainKey: async (change) => {
+      const id = `k${next++}`;
+      const read = [...new Set([...(change.write ? [change.write] : []), ...change.read])];
+      keys = [...keys.filter((key) => key.id !== change.replace), { id, name: change.name, projects: read, write: change.write, lastUsedAt: null }];
+      return { id, key: `gbrain_mock_${id}_shown_once` };
+    },
+    revokeBrainKey: async ({ keyId }) => {
+      keys = keys.filter((key) => key.id !== keyId);
+      return { revoked: keyId };
+    },
+  };
+}

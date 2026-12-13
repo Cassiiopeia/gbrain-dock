@@ -1,0 +1,33 @@
+// gbrain-dock team                                          list the team brains
+// gbrain-dock team connect --name <n> --url <u> --key-stdin [--apply]   the access key is read from stdin, never from an argument
+// gbrain-dock team enable|disable|remove --id <id> [--apply]
+// gbrain-dock team search --q <words> [--brains local;dev]
+
+import { connectBrain, listBrains, removeBrain, searchBrains, setBrainEnabled } from "../brains/brains.ts";
+import type { ParsedArgs } from "../cli.ts";
+import type { Ctx } from "../core/context.ts";
+import { DockError, ok, type CommandResult } from "../core/contract.ts";
+
+export async function teamCommand(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
+  const action = args.positionals[0] ?? "list";
+  const flag = (name: string) => (typeof args.flags[name] === "string" ? (args.flags[name] as string) : "");
+  const next = (extra: string) => ({ next: `gbrain-dock team ${action} ${extra} --apply` });
+  if (action === "list") return ok("team", "status", { brains: listBrains(ctx) });
+  if (action === "search") {
+    const ids = flag("brains").split(/[;,]/).filter(Boolean);
+    return ok("team", "status", await searchBrains(ctx, flag("q"), ids.length ? ids : undefined));
+  }
+  if (action === "connect") {
+    if (!ctx.apply) return ok("team", "plan", { name: flag("name"), url: flag("url") }, next(`--name "${flag("name")}" --url ${flag("url")} --key-stdin`));
+    if (args.flags["key-stdin"] !== true) throw new DockError("bad_arguments", "give the access key on stdin with --key-stdin");
+    return ok("team", "applied", await connectBrain(ctx, { name: flag("name"), url: flag("url"), key: await Bun.stdin.text() }), { apply: true });
+  }
+  const id = flag("id");
+  if (!["enable", "disable", "remove"].includes(action) || !id) throw new DockError("bad_arguments", "team list|connect|enable|disable|remove|search (enable, disable and remove take --id)");
+  if (!ctx.apply) return ok("team", "plan", { action, id }, next(`--id ${id}`));
+  if (action === "remove") {
+    removeBrain(ctx, id);
+    return ok("team", "applied", { removed: id }, { apply: true });
+  }
+  return ok("team", "applied", setBrainEnabled(ctx, id, action === "enable"), { apply: true });
+}

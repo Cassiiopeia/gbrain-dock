@@ -4,7 +4,7 @@
 // when its command line is still a gbrain HTTP server on our port.
 import { mkdirSync } from "node:fs";
 import type { EngineStatus, PortConflict } from "../core/contract.ts";
-import { gbrainEnv, type Ctx } from "../core/context.ts";
+import { gbrainEnv, withSavedConfig, type Ctx } from "../core/context.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
 import { gbrainLlmEnv } from "../core/llm.ts";
 import { getSecret } from "../core/secrets.ts";
@@ -262,14 +262,15 @@ export class GbrainServer {
       return null;
     }
     const key = await this.apiKey();
-    const admin = readAdminToken(this.ctx.config.gbrain.adminTokenFile);
+    const saved = withSavedConfig(this.ctx);
+    const admin = readAdminToken(saved.config.gbrain.adminTokenFile);
     if (admin.error) this.log.write("gbrain-dock", admin.error);
     this.log.setKnownSecrets([key, admin.token]);
     this.log.rotateIfLarge();
     const extra: Record<string, string> = {};
-    Object.assign(extra, gbrainLlmEnv(this.ctx.config, key));
+    Object.assign(extra, gbrainLlmEnv(saved.config, key));
     if (admin.token) extra.GBRAIN_ADMIN_BOOTSTRAP_TOKEN = admin.token;
-    const env = withBunOnPath(gbrainEnv(this.ctx, extra), where.bun);
+    const env = withBunOnPath(gbrainEnv(saved, extra), where.bun);
     const cmd = [where.bun, where.cli, "serve", "--http", "--port", String(this.port), "--bind", this.ctx.config.bind, "--suppress-bootstrap-token"];
     let child: ChildHandle;
     try {

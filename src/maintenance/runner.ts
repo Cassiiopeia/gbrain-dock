@@ -2,10 +2,10 @@
 // embed stale chunks, then the session summaries (worklog), written through the running server's MCP endpoint.
 // Runs never overlap: a trigger while one runs is refused (manual) or skipped (schedule).
 
-import { loadConfig, type AppConfig } from "../core/config.ts";
+import { type AppConfig } from "../core/config.ts";
 import { DockError, type MaintenanceRun, type MaintenanceStatus, type MaintenanceStep, type MaintenanceStepName } from "../core/contract.ts";
 import type { SummarizeProgress } from "../core/maintenance-progress.ts";
-import type { Ctx } from "../core/context.ts";
+import { withSavedConfig, type Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { localMcp } from "./mcp-local.ts";
@@ -63,21 +63,19 @@ export class MaintenanceRunner {
   private last: MaintenanceRun | null = null;
   /** What the last run's failures were checked against: its start and the stamp of worklog-state.json. */
   private reconciledKey = "";
-  private readonly gbrain: GbrainRunner;
   private readonly log: (line: string) => void;
 
   constructor(private readonly ctx: Ctx, private readonly deps: MaintenanceDeps) {
-    this.gbrain = deps.gbrain ?? makeGbrainRunner(ctx);
     this.log = deps.log ?? (() => {});
   }
 
-  /** config.json as saved now; port, bind and uiPort stay those the supervisor runs with. */
   private freshCtx(): Ctx {
-    const config = loadConfig(this.ctx.stateDir);
-    config.port = this.ctx.config.port;
-    config.bind = this.ctx.config.bind;
-    config.uiPort = this.ctx.config.uiPort;
-    return { ...this.ctx, config };
+    return withSavedConfig(this.ctx);
+  }
+
+  /** Made for each use: its environment (Ollama address, proxy) comes from the settings saved now. */
+  private get gbrain(): GbrainRunner {
+    return this.deps.gbrain ?? makeGbrainRunner(this.freshCtx());
   }
 
   status(): MaintenanceStatus {

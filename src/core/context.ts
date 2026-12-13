@@ -1,7 +1,8 @@
+import { existsSync } from "node:fs";
 import { setLanguage } from "./i18n.ts";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { loadConfig, type AppConfig } from "./config.ts";
+import { loadConfig, type AppConfig, configPath } from "./config.ts";
 import { mcpUrlFor } from "./endpoints.ts";
 import { networkEnv, applyNetworkSettings } from "./network.ts";
 import { STATE_DIR_NAME } from "./product.ts";
@@ -73,6 +74,16 @@ export function makeCtx(opts: CtxOptions = {}): Ctx {
 /** Per-platform folder for the installed binary (Windows), the bun runtime and downloads (see Platform.installDir). */
 export function installDirFor(home: string, env: Record<string, string | undefined>, platform: string = process.platform): string {
   return platformFor(platform).installDir(home, env);
+}
+
+/**
+ * `ctx` with config.json as saved now, for a long-running process: gbrain must see settings changed after it started.
+ * port, bind and uiPort stay those the process runs with. Without a settings file `ctx` is returned as it is.
+ */
+export function withSavedConfig(ctx: Ctx): Ctx {
+  if (!existsSync(configPath(ctx.stateDir))) return ctx;
+  const { port, bind, uiPort } = ctx.config;
+  return { ...ctx, config: { ...loadConfig(ctx.stateDir), port, bind, uiPort } };
 }
 
 /** Environment for a gbrain child process: GBRAIN_HOME pinned, isolated home applied. */

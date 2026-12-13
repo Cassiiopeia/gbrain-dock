@@ -97,12 +97,16 @@ const logTail = (box: Box) => {
 const docsDir = (box: Box) => join(box.home, "e2e-docs 문서");
 
 /** Settings the way an agent makes them: through `config --set`, never by editing the file. */
-async function configure(box: Box): Promise<void> {
+async function setPorts(box: Box): Promise<void> {
+  for (const key of ["port", "uiPort"]) await run(box, ["config", "--set", `${key}=${freePort()}`, "--apply"]);
+}
+
+async function configure(box: Box, { ports = true } = {}): Promise<void> {
+  // The real install keeps the default ports: its program is already running when the settings are made.
+  if (ports && !box.real) await setPorts(box);
   mkdirSync(docsDir(box), { recursive: true });
   writeFileSync(join(docsDir(box), "guide.md"), "# 배포 절차\n\n배포 전에 체크리스트를 확인한다.\n");
   const settings: [string, unknown][] = [
-    // The real install keeps the default ports: its program is already running when the settings are made.
-    ...(box.real ? [] : ([["port", freePort()], ["uiPort", freePort()]] as [string, unknown][])),
     ["ai.provider", "ollama"],
     ["ai.model", "fake-llm"],
     ["ollama.url", `http://127.0.0.1:${model.port}`],
@@ -245,10 +249,14 @@ const cases: Record<string, () => Promise<void>> = {
   async "started-before-setup"() {
     const box = sandbox("startfirst");
     try {
-      await configure(box);
+      // The ports are chosen before the start (changing them needs a restart); everything else is set while it runs.
+      await setPorts(box);
       await run(box, []);
+      await configure(box, { ports: false });
       await install(box);
       await healthy(box);
+      const last = await maintain(box);
+      check(!last.issues.length, `settings saved while running reach gbrain (${last.issues.join("; ")})`);
     } finally {
       await removeSandbox(box);
     }

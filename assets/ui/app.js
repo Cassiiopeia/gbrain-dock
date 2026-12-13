@@ -5,6 +5,7 @@ import { createViewContext } from "./loader.js";
 import { mountNavSections } from "./views/nav-sections.js";
 import { initUpdateBanner } from "./update-banner.js";
 import { renderBrains } from "./views/brains.js";
+import { renderServer, showServerMenu } from "./views/server.js";
 import { paintBrainSwitch } from "./views/brains-switch.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { setupState } from "./views/dashboard-state.js";
@@ -30,6 +31,7 @@ const VIEW_TITLES = {
   sessions: t("nav.sessions"),
   memory: t("nav.memory"),
   brains: t("nav.brains"),
+  server: t("nav.server"),
   update: t("nav.update"),
   settings: t("nav.settings"),
   feedback: t("nav.feedback"),
@@ -48,6 +50,7 @@ const VIEW_RENDERERS = {
   sessions: renderSessions,
   memory: renderMemory,
   brains: renderBrains,
+  server: renderServer,
   update: renderUpdate,
   settings: renderSettings,
   feedback: renderFeedback,
@@ -212,6 +215,7 @@ Promise.all([statusPromise, progressPromise]).then(([status, progress]) => updat
   // Status pill stays in checking state until dashboard or refresh succeeds.
 });
 void refreshOnboardingSidebar(statusPromise, progressPromise);
+void showServerMenu();
 /** Screens the launcher opens; only these give way to the first-run guide. */
 const START_VIEWS = ["", "onboarding", "dashboard"];
 

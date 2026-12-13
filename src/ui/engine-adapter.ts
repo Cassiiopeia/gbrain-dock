@@ -305,6 +305,7 @@ export function createEngineAdapter(deps: EngineAdapterDeps): EngineAdapter {
     ...storageMethods(calls),
     ...logMethods(calls),
     ...memoryMethods(calls),
+    adminRequest: (method, path, body) => calls.call(method, path, body),
     ...brainMethods(calls),
     ...setupMethods(calls),
     ...feedbackMethods(calls),

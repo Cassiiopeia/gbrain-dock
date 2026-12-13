@@ -384,6 +384,8 @@ export function createMockAdapter(opts: { now?: () => number; firstRun?: boolean
     ...withMockDiscover(folderMethods(state)),
     ...captureMethods(state),
     ...updateMethods(state),
+    // The preview is a normal install: no management connection, so no server menu.
+    adminRequest: async () => ({ enabled: false, url: null }),
     ...mockGbrainUpdateMethods((level, source, message) => pushLog(state, level, source, message)),
     ...settingsMethods(state),
     ...mockLlmMethods(state),

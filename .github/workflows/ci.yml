@@ -105,11 +105,13 @@ jobs:
         run: |
           set -euo pipefail
           DMG="dist/GBrain-Dock-0.0.0-ci-macos-${{ matrix.arch }}.dmg"
-          hdiutil verify "$DMG"
+          # The hosted runner can still be holding the new image: "Resource temporarily unavailable".
+          retry() { for attempt in 1 2 3 4; do "$@" && return 0; echo "attempt $attempt failed: $*"; sleep $((attempt * 5)); done; "$@"; }
+          retry hdiutil verify "$DMG"
           MNT="$(mktemp -d)"
-          hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG"
+          retry hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG"
           test -x "$MNT/GBrain-Dock.app/Contents/MacOS/gbrain-dock"
           test -L "$MNT/Applications"
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$MNT/GBrain-Dock.app/Contents/Info.plist"
           codesign --verify --verbose=2 "$MNT/GBrain-Dock.app"
-          hdiutil detach "$MNT"
+          retry hdiutil detach "$MNT"

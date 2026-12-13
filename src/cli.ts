@@ -75,6 +75,8 @@ async function lazy(load: () => Promise<Record<string, unknown>>, name: string):
 }
 
 async function dispatch(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
+  // --help / -h on any command: print the list, run nothing
+  if (args.flags.help === true) return { ok: true, command: "help", code: "help", apply: false, data: HELP, next: null, contract_version: 1 };
   switch (args.command) {
     case "harness": {
       const action = (args.positionals[0] ?? "status") as "status" | "apply" | "install" | "remove";

@@ -193,6 +193,12 @@ export class AutoUpdater {
 
   private async fetchPlan(): Promise<void> {
     const ctx = freshCtx(this.deps.ctx);
+    if (!ctx.config.update.check) {
+      this.available = null;
+      this.pending = null;
+      this.lastError = null;
+      return;
+    }
     const queue = async () => this.deps.queue.snapshot();
     let plan: UpdatePlan;
     try {

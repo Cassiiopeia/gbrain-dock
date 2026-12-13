@@ -1,5 +1,7 @@
 # Closed and internal networks
 
+> You never have to edit `config.json` or type these commands yourself: change settings on the Settings screen, or ask your AI agent, which runs the command for you. The commands are listed for agents and scripts. Enter keys and tokens on the screen, not in a chat.
+
 GBrain-Dock downloads a few things on first setup and talks to an LLM afterwards. On a network with a proxy, TLS inspection, or no direct internet, set the values below in **Settings → Network** (or with `gbrain-dock config --set <key>=<value> --apply`). They apply to GBrain-Dock's own requests, to gbrain, and to the bun and Ollama processes it starts.
 
 | Setting | Config key | Example |
@@ -54,6 +56,8 @@ gbrain needs an embedding model for search. The default is `ollama:embeddinggemm
 Remote Ollama servers behind a token and OpenAI-compatible embeddings endpoints are still open in [#3](https://github.com/Cassiiopeia/gbrain-dock/issues/3).
 
 ## A fully offline machine
+
+In **Settings → Network**, turn off *Check the internet for new versions* (`update.check=false`). GBrain-Dock then asks for a newer GBrain-Dock or gbrain only when you press the check button. Every setting and its default is listed in [`config.sample.json`](../config.sample.json).
 
 1. Copy `gbrain-dock.exe` (or the dmg) to the machine.
 2. Provide an npm mirror and set `network.npmRegistry` (the install probes the mirror and `registry.npmjs.org`, tries the one that answers first and then the other, retries once when a slow registry fails to resolve a package, and resumes a cut download); GitHub must still be reachable for gbrain itself, or install gbrain on the machine by hand and set `paths.gbrainCli`.

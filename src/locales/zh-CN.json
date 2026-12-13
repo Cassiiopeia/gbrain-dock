@@ -317,6 +317,7 @@
   "ingest.cancelled": "已被用户停止",
   "ingest.stalled": "：{minutes} 分钟没有进展，已中止",
   "runner.noFailedSessions": "没有可重试的失败会话。",
+  "runner.summaryOff": "会话摘要已关闭。请先在设置中开启。",
   "runner.progress": "{done}/{total}（{pct}%）",
   "runner.eta": "预计 {clock} 完成",
   "worklog.stopped": "摘要已中止：{action}",

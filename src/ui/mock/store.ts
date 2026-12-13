@@ -341,6 +341,7 @@ function settingsMethods(state: MockState): Pick<EngineAdapter, "getSettings" | 
         settings.language = patch.language;
         setLanguage(patch.language);
       }
+      if (patch.externalChecks !== undefined) settings.externalChecks = patch.externalChecks;
       if (patch.updateSource !== undefined) settings.updateSource = patch.updateSource ? patch.updateSource.trim() : null;
       if (patch.updateToken !== undefined) settings.hasUpdateToken = !!patch.updateToken;
       if (patch.ai?.summarize) Object.assign(settings.ai.summarize, patch.ai.summarize);

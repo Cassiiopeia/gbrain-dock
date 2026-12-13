@@ -135,6 +135,8 @@ export class MaintenanceRunner {
   /** Start a run in the background; the returned promise settles when the whole run ends. */
   start(request: RunRequest): { run: MaintenanceRun; done: Promise<MaintenanceRun> } {
     if (this.current) throw new DockError("already_running", `a maintenance run started at ${this.current.startedAt} is still running`, "wait for it to finish (gbrain-dock maintenance)");
+    const isSummaryOnly = request.steps?.length === 1 && request.steps[0] === "summarize";
+    if (request.trigger === "manual" && isSummaryOnly && !this.freshCtx().config.summarize.enabled) throw new DockError("bad_request", m("runner.summaryOff"));
     const run: MaintenanceRun = { trigger: request.trigger, startedAt: this.ctx.now().toISOString(), finishedAt: null, steps: [], issues: [], planned: [...(request.steps ?? ALL_STEPS)] };
     this.current = run;
     this.abort = new AbortController();
@@ -274,16 +276,22 @@ export class MaintenanceRunner {
       const outcome = await result;
       step.result = outcome.failures.length ? `${m("runner.02", { length: outcome.failures.length })}` : "ok";
       step.detail = outcome.text;
-      for (const failure of outcome.failures) run.issues.push(`${WORKLOG_FAILURE_PREFIX()}${failure}`);
+      for (const failure of outcome.failures) addSummaryIssue(run, failure);
     } catch (e) {
       // A failed summary run is reported; the next run retries every session whose hash is not stored.
       step.result = "failed";
       step.detail = errorMessage(e);
-      run.issues.push(`${WORKLOG_FAILURE_PREFIX()}${errorMessage(e)}`);
+      addSummaryIssue(run, errorMessage(e));
     } finally {
       step.seconds = seconds(started);
     }
   }
+}
+
+function addSummaryIssue(run: MaintenanceRun, text: string): void {
+  const issue = `${WORKLOG_FAILURE_PREFIX()}${text}`;
+  run.issues.push(issue);
+  (run.summaryIssues ??= []).push(issue);
 }
 
 function defaultMcp(ctx: Ctx): (config: AppConfig) => Promise<McpClient | null> {

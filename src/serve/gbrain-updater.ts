@@ -344,7 +344,7 @@ export class GbrainUpdater {
     try {
       const ctx = this.freshCtx();
       const settings = ctx.config.gbrain;
-      if (!settings.autoUpdate) return;
+      if (!settings.autoUpdate || !ctx.config.update.check) return;
       // An isolated (--home) run never updates a gbrain that lives outside its home (the real user's install).
       const cli = findGbrainCli(ctx);
       if (ctx.isolated && cli && !isInside(cli, ctx.home)) {

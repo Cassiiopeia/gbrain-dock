@@ -161,6 +161,8 @@ export interface MaintenanceRun {
   finishedAt: string | null;
   steps: MaintenanceStep[];
   issues: string[];
+  /** The entries of `issues` that come from the session summaries. Their text is translated, so screens cannot tell them apart by it. */
+  summaryIssues?: string[];
   /** Docs folders this run imports (changed since their last import); set once the run has compared them. */
   importing?: { source: string; folder: string }[];
   /** The steps this run was asked to do (import, embed, summarize), set when it starts. */

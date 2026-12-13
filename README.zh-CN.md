@@ -162,6 +162,8 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 
 同一个可执行文件也是 CLI。Windows 为 `%LOCALAPPDATA%\gbrain-dock\gbrain-dock.exe`，macOS 为 `/Applications/GBrain-Dock.app/Contents/MacOS/gbrain-dock`。
 
+> 无需手动编辑 `config.json` 或亲自输入这些命令：在设置界面中修改，或让 AI 代理代为执行。这些命令是给代理和脚本用的。密钥和令牌请在界面中输入，不要发在对话里。
+
 ```sh
 gbrain-dock doctor                         # 全面检查，每个失败项都会给出下一步命令
 gbrain-dock config                         # 查看 config.json

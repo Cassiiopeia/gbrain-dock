@@ -57,6 +57,7 @@ import viewsNextRunJs from "../../assets/ui/views/next-run.js" with { type: "tex
 import viewsOnboardingJs from "../../assets/ui/views/onboarding.js" with { type: "text" };
 import viewsRunAdviceJs from "../../assets/ui/views/run-advice.js" with { type: "text" };
 import viewsRunHistoryJs from "../../assets/ui/views/run-history.js" with { type: "text" };
+import viewsServerJs from "../../assets/ui/views/server.js" with { type: "text" };
 import viewsSessionsListJs from "../../assets/ui/views/sessions-list.js" with { type: "text" };
 import viewsSessionsJs from "../../assets/ui/views/sessions.js" with { type: "text" };
 import viewsSetRowsJs from "../../assets/ui/views/set-rows.js" with { type: "text" };
@@ -147,6 +148,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/onboarding.js": { body: text(viewsOnboardingJs), contentType: JS },
   "/views/run-advice.js": { body: text(viewsRunAdviceJs), contentType: JS },
   "/views/run-history.js": { body: text(viewsRunHistoryJs), contentType: JS },
+  "/views/server.js": { body: text(viewsServerJs), contentType: JS },
   "/views/sessions-list.js": { body: text(viewsSessionsListJs), contentType: JS },
   "/views/sessions.js": { body: text(viewsSessionsJs), contentType: JS },
   "/views/set-rows.js": { body: text(viewsSetRowsJs), contentType: JS },

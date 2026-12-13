@@ -70,6 +70,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     listMemory: (params) => impl.listMemory(params),
     getMemoryPage: (slug, sourceId) => impl.getMemoryPage(slug, sourceId),
     deleteMemory: (request) => impl.deleteMemory(request),
+    adminRequest: (method, path, body) => impl.adminRequest(method, path, body),
     listBrains: () => impl.listBrains(),
     previewBrainTools: (id, tools) => impl.previewBrainTools(id, tools),
     setBrainTools: (request) => impl.setBrainTools(request),

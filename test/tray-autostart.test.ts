@@ -6,11 +6,10 @@ import { autostartCommand } from "../src/commands/autostart.ts";
 import { serveCommand, trayState } from "../src/commands/serve.ts";
 import { run } from "../src/cli.ts";
 import type { ProcessOps } from "../src/serve/proc.ts";
-import { probeHealth } from "../src/serve/probes.ts";
 import { supervisorPath } from "../src/serve/runtime.ts";
 import type { ChildHandle, SpawnFn } from "../src/serve/server.ts";
 import { parseTrayLine, type TrayAction, type TrayOptions, type TrayState } from "../src/ui/tray.ts";
-import { tempCtx } from "./engine-helpers.ts";
+import { tempCtx, freeLoopbackPorts } from "./engine-helpers.ts";
 
 const args = (positionals: string[] = [], flags: Record<string, string | boolean> = {}) => ({ command: "x", positionals, flags });
 
@@ -114,23 +113,10 @@ describe("tray protocol", () => {
   });
 });
 
-async function freePort(): Promise<number> {
-  for (let p = 3292; p <= 3299; p++) {
-    try {
-      const s = Bun.serve({ hostname: "127.0.0.1", port: p, fetch: () => new Response("") });
-      s.stop(true);
-      if (!(await probeHealth(p, { timeoutMs: 300 })).answered) return p;
-    } catch {
-      // in use
-    }
-  }
-  throw new Error("no free port in 3292-3299");
-}
-
 /** Fake gbrain server process plus a fake tray that records what serve does with it. */
 async function trayHarness() {
-  const uiPort = await freePort();
-  const ctx = tempCtx({ config: { port: 3298 === uiPort ? 3299 : 3298, uiPort } });
+  const [port, uiPort] = await freeLoopbackPorts(2);
+  const ctx = tempCtx({ config: { port, uiPort } });
   // tempCtx is an isolated (--home) run, which hides the tray unless GBRAIN_DOCK_HEADLESS=0.
   ctx.env = { ...ctx.env, GBRAIN_DOCK_HEADLESS: "0" };
   const alive = new Set<number>();

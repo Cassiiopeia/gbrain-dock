@@ -1,7 +1,25 @@
 # Changelog
 
-**Current version:** 0.7.0  
-**Last updated:** 2026-12-13T17:37:34Z  
+**Current version:** 0.7.1  
+**Last updated:** 2026-12-13T18:31:20Z  
+
+---
+
+## [0.7.1] - 2026-12-13
+
+**PR:** #108  
+
+**Bug fixes**
+- Access keys are no longer copied into the app's own records
+- Backups of AI tool files can be read only by you
+- Joining a team without a local store no longer asks for setup
+
+**Improvements**
+- Corners and short animations are consistent across screens
+- Reduced motion now stops animations too
+
+**Other**
+- More reliable automated tests and macOS build checks
 
 ---
 

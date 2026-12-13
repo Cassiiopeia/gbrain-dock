@@ -1,38 +1,71 @@
+<div align="center">
+
 # GBrain-Dock
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
+  <img src="docs/images/dashboard-zh-CN.png" alt="状态面板：健康检查、gbrain 服务器、Ollama、嵌入模型和 LLM" width="100%">
+</picture>
+
 **[gbrain](https://github.com/garrytan/gbrain) 的非官方桌面控制台。** 它在一台电脑上安装 gbrain、保持其运行，并把这台电脑上的 AI 编程工具连接到 gbrain。本项目与 gbrain 项目无隶属关系。
+
+适合想让本机上的 AI 编程工具记住同一批笔记和对话、又不想手动搭建知识服务器的人。
 
 [English](README.md) | [한국어](README.ko.md) | 简体中文
 
 **网站与文档：https://cassiiopeia.github.io/gbrain-dock/**
 
-[![CI](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml/badge.svg)](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Cassiiopeia/gbrain-dock?sort=semver)](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Platforms](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20arm64%20%7C%20macOS%20x64-lightgrey)
+[![CI](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml/badge.svg)](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Cassiiopeia/gbrain-dock?sort=semver)](https://github.com/Cassiiopeia/gbrain-dock/releases/latest) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-- **一台电脑一个 brain。** 笔记和会话只保存在本机，gbrain 服务只监听 `127.0.0.1`。
-- **任意 LLM。** 以 OpenAI 为首选：粘贴密钥、从列表中选择模型、测试连接。也支持 Anthropic、Google Gemini、`claude` CLI（`claude -p`）、本机或远程 Ollama，以及自建的 OpenAI / Gemini 兼容网关。
-- **可在内网使用。** 代理、自定义 CA、TLS 校验开关、npm 镜像和 Ollama 下载镜像都可以配置。
-- **无需管理员权限。** 全部安装在用户目录。
+</div>
 
-> **状态：早期版本。** 受支持的平台是 Windows。macOS 版本已有，但仍处于实验阶段：暂无菜单栏图标（管理页面在浏览器中打开），Ollama 安装和原地更新仅支持 Windows。管理页面、托盘和命令行支持英文、简体中文和韩语（设置 → 语言，或 `gbrain-dock config --set language=zh-CN --apply`）。
 
-![状态面板：持续检查、gbrain 服务、Ollama、嵌入模型和 LLM](docs/images/dashboard-zh-CN.png)
 
-<details>
-<summary>更多截图（英文界面）</summary>
+## 开始使用
 
-<p><img src="docs/images/first-run.gif" alt="首次运行：自动安装过程" width="70%"></p>
+| 我想要…… | 这样做 |
+|---|---|
+| 在自己的电脑上单独使用 | 按下面步骤安装，然后选择**在这台电脑上单独使用** |
+| 加入团队知识库 | 安装后选择**加入团队知识库**，打开管理员发来的邀请文件 |
+| 邀请团队成员 | 在你管理的团队 brain 上使用 **Brain → 邀请组员** |
+| 什么都不改，先看看 | 用模拟数据运行管理页面：`bun src/ui/server.ts --mock` |
 
-<p>
-<img src="docs/images/onboarding.png" alt="初始设置" width="49%">
-<img src="docs/images/harnesses.png" alt="AI 工具连接" width="49%">
-<img src="docs/images/folders.png" alt="文档目录" width="49%">
-<img src="docs/images/settings.png" alt="设置" width="49%">
-</p>
+### Windows 10/11（x64）
 
-</details>
+1. 从[最新发布](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)下载 `gbrain-dock.exe`。
+2. 双击运行。它会把自己复制到 `%LOCALAPPDATA%\gbrain-dock\` 并打开设置页面。
+3. 选择 LLM 提供方，点击**测试连接**，然后**保存**。
+
+由于 exe 未做代码签名，SmartScreen 可能会警告：选择**更多信息 → 仍要运行**。可以用同一发布中的 `gbrain-dock.exe.sha256` 校验下载。
+
+### macOS 12+（Apple Silicon 或 Intel，实验阶段）
+
+macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可能有不完善之处。
+
+1. 从[最新发布](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)下载 `GBrain-Dock-<版本>-macos-arm64.dmg`（Apple Silicon）或 `-macos-x64.dmg`（Intel）。
+2. 打开 dmg，把 **GBrain-Dock** 拖到**应用程序**。
+3. 启动后，设置页面会在默认浏览器中打开。
+4. 目前请自行安装 [Ollama](https://ollama.com/download)；Ollama 自动安装暂时只支持 Windows。
+
+#### macOS：首次启动（Gatekeeper）
+
+应用只有 ad-hoc 签名，未经 Apple 公证，首次启动会提示"无法验证开发者"。任选其一执行一次：
+
+- 在访达中**右键点击 GBrain-Dock → 打开**，再在对话框中点**打开**；
+- **系统设置 → 隐私与安全性 → 仍要打开**；
+- 或在终端执行：
+
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app
+  ```
+
+## 首次运行
+
+简短的引导会先介绍知识库，询问使用方式，然后逐步完成设置，已经完成的步骤会直接确认。
+
+<p><img src="docs/images/first-run.gif" alt="首次运行引导：知识库说明与使用方式选择" width="80%"></p>
+
+目前还不能用本应用把电脑设为团队知识库：团队知识库是由某人运行的 gbrain HTTP 服务器。
 
 ## 它做什么
 
@@ -64,9 +97,9 @@
 
 ## 适合我吗？
 
-它面向在一台电脑上使用多个 AI 工具、希望共享本地记忆的个人。如果符合下列情况，它可能不适合你：
+它让一台电脑上的多个 AI 工具共享本地记忆，需要时还能同时搜索团队知识库。如果符合下列情况，它可能不适合你：
 
-- 需要团队共享一个 brain：服务只监听 `127.0.0.1`；
+- 需要用本应用安装并运行团队知识库：目前可以加入，但还不能创建（[#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63)）；
 - 使用 Linux：目前没有 Linux 构建（[#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)）；
 - 要求现在就使用已签名的二进制：exe 没有代码签名，应用也未经公证（[#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)）。
 
@@ -84,37 +117,6 @@
 | **日志、托盘** | 合并的日志视图，可遮盖密钥后导出；托盘图标提供状态、打开、反馈和退出。 |
 | **反馈** | 打开已填好系统信息和截图的 GitHub issue。 |
 | **卸载** | 在 Windows **设置 → 应用**中：仅卸载程序（推荐），或同时删除设置、brain 和 Ollama。 |
-
-## 快速开始
-
-### Windows 10/11（x64）
-
-1. 从[最新发布](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)下载 `gbrain-dock.exe`。
-2. 双击运行。它会把自己复制到 `%LOCALAPPDATA%\gbrain-dock\` 并打开设置页面。
-3. 选择 LLM 提供方，点击**测试连接**，然后**保存**。
-
-由于 exe 未做代码签名，SmartScreen 可能会警告：选择**更多信息 → 仍要运行**。可以用同一发布中的 `gbrain-dock.exe.sha256` 校验下载。
-
-### macOS 12+（Apple Silicon 或 Intel，实验阶段）
-
-macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可能有不完善之处。
-
-1. 从[最新发布](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)下载 `GBrain-Dock-<版本>-macos-arm64.dmg`（Apple Silicon）或 `-macos-x64.dmg`（Intel）。
-2. 打开 dmg，把 **GBrain-Dock** 拖到**应用程序**。
-3. 启动后，设置页面会在默认浏览器中打开。
-4. 目前请自行安装 [Ollama](https://ollama.com/download)；Ollama 自动安装暂时只支持 Windows。
-
-#### macOS：首次启动（Gatekeeper）
-
-应用只有 ad-hoc 签名，未经 Apple 公证，首次启动会提示"无法验证开发者"。任选其一执行一次：
-
-- 在访达中**右键点击 GBrain-Dock → 打开**，再在对话框中点**打开**；
-- **系统设置 → 隐私与安全性 → 仍要打开**；
-- 或在终端执行：
-
-  ```sh
-  xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app
-  ```
 
 ## 选择 LLM
 

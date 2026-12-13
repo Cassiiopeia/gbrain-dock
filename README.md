@@ -1,38 +1,71 @@
+<div align="center">
+
 # GBrain-Dock
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
+  <img src="docs/images/dashboard.png" alt="Dashboard: health check, gbrain server, Ollama, embedding model and LLM" width="100%">
+</picture>
+
 **An unofficial desktop console for [gbrain](https://github.com/garrytan/gbrain).** It installs gbrain on one computer, keeps it running, and connects the AI coding tools on that computer to it. It is not affiliated with the gbrain project.
+
+For people who want the AI coding tools on their computer to remember the same notes and conversations, without setting up a knowledge server by hand.
 
 English | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 
 **Website and docs: https://cassiiopeia.github.io/gbrain-dock/**
 
-[![CI](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml/badge.svg)](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Cassiiopeia/gbrain-dock?sort=semver)](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Platforms](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20arm64%20%7C%20macOS%20x64-lightgrey)
+[![CI](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml/badge.svg)](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Cassiiopeia/gbrain-dock?sort=semver)](https://github.com/Cassiiopeia/gbrain-dock/releases/latest) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-- **One brain per computer.** Your notes and sessions stay on your machine; the gbrain server listens on `127.0.0.1` only.
-- **Any LLM.** OpenAI first: paste a key, pick a model from the list, test the connection. Also Anthropic, Google Gemini, the `claude` CLI (`claude -p`), local or remote Ollama, or your own OpenAI- or Gemini-compatible gateway.
-- **Works on closed networks.** Proxy, custom CA, TLS verification switch, npm registry mirror and Ollama download mirror are all settings.
-- **No admin rights.** Everything installs into your user folder.
+</div>
 
-> **Status: early.** Windows is the supported platform. A macOS build exists but is experimental: no menu bar item yet (the page opens in your browser), and the Ollama install and in-place update are Windows-only. The management page, tray and CLI speak English, Simplified Chinese and Korean (Settings → Language, or `gbrain-dock config --set language=zh-CN --apply`).
 
-![Dashboard: health check, gbrain server, Ollama, embedding model and LLM](docs/images/dashboard.png)
 
-<details>
-<summary>More screenshots</summary>
+## Get started
 
-<p><img src="docs/images/first-run.gif" alt="First run: the automatic install, step by step" width="70%"></p>
+| I want to... | Do this |
+|---|---|
+| Use it on my own computer | Install below, then choose **Use it alone on this PC** |
+| Join my team's knowledge store | Install below, choose **Join a team store** and open the invite file your manager sent |
+| Invite a teammate | **Brains → Invite a teammate** on a team brain you manage |
+| Try it without touching anything | Run the management page with mock data: `bun src/ui/server.ts --mock` |
 
-<p>
-<img src="docs/images/onboarding.png" alt="Setup: LLM choice and the automatic install" width="49%">
-<img src="docs/images/harnesses.png" alt="AI tools: every profile found, with a preview before any change" width="49%">
-<img src="docs/images/folders.png" alt="Documents: folders indexed on a schedule" width="49%">
-<img src="docs/images/settings.png" alt="Settings: ports, language and company network" width="49%">
-</p>
+### Windows 10/11 (x64)
 
-</details>
+1. Download `gbrain-dock.exe` from the [latest release](https://github.com/Cassiiopeia/gbrain-dock/releases/latest).
+2. Double-click it. It copies itself to `%LOCALAPPDATA%\gbrain-dock\` and opens the setup page.
+3. Choose your LLM provider, press **Test connection**, then **Save**.
+
+SmartScreen may warn because the exe is not code-signed: choose **More info → Run anyway**. Check the download against `gbrain-dock.exe.sha256` from the same release if you want to be sure.
+
+### macOS 12+ (Apple Silicon or Intel, experimental)
+
+The macOS build is experimental while it is developed alongside the Windows version; expect rough edges.
+
+1. Download `GBrain-Dock-<version>-macos-arm64.dmg` (Apple Silicon) or `-macos-x64.dmg` (Intel) from the [latest release](https://github.com/Cassiiopeia/gbrain-dock/releases/latest).
+2. Open the dmg and drag **GBrain-Dock** into **Applications**.
+3. Start it. The setup page opens in your default browser.
+4. Install [Ollama](https://ollama.com/download) yourself for now; the automatic Ollama install is Windows-only so far.
+
+#### macOS: first start (Gatekeeper)
+
+The app is ad-hoc signed but not notarized by Apple, so the first start is blocked with "cannot be opened because the developer cannot be verified". Use one of these once:
+
+- In Finder, **right-click GBrain-Dock → Open**, then **Open** in the dialog; or
+- **System Settings → Privacy & Security → Open Anyway**; or
+- in Terminal:
+
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app
+  ```
+
+## First run
+
+A short guide explains the knowledge store, asks how you want to use it, and then does each step, checking what is already there.
+
+<p><img src="docs/images/first-run.gif" alt="First run guide: what a knowledge store is, then how you want to use it" width="80%"></p>
+
+Making a computer the team's store from this app is not available yet: a team store is a gbrain HTTP server that someone runs.
 
 ## What it does
 
@@ -64,9 +97,9 @@ You can: gbrain is a normal npm package. GBrain-Dock does the parts that are eas
 
 ## Is it for you?
 
-It is built for one person on one computer who wants the AI tools on that computer to share a local memory. It is probably not what you want if:
+It is built for the AI tools on one computer to share a local memory, with optional team stores to search beside it. It is probably not what you want if:
 
-- you need one brain shared by a team: the server listens on `127.0.0.1` only;
+- you want this app to install and serve a team's store: you can join one, but not host one yet ([#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63));
 - you run Linux: there is no Linux build yet ([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13));
 - your policy requires signed binaries today: the exe is not code-signed and the app is not notarized ([#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)).
 
@@ -84,37 +117,6 @@ It is built for one person on one computer who wants the AI tools on that comput
 | **Logs, tray** | One merged log view you can export with secrets masked; a tray icon with status, open, feedback and quit. |
 | **Feedback** | **Send feedback** opens a GitHub issue with your system details and screenshots filled in. |
 | **Uninstall** | From Windows **Settings → Apps**: remove the program only (recommended), or also your settings, brain and Ollama. |
-
-## Quick start
-
-### Windows 10/11 (x64)
-
-1. Download `gbrain-dock.exe` from the [latest release](https://github.com/Cassiiopeia/gbrain-dock/releases/latest).
-2. Double-click it. It copies itself to `%LOCALAPPDATA%\gbrain-dock\` and opens the setup page.
-3. Choose your LLM provider, press **Test connection**, then **Save**.
-
-SmartScreen may warn because the exe is not code-signed: choose **More info → Run anyway**. Check the download against `gbrain-dock.exe.sha256` from the same release if you want to be sure.
-
-### macOS 12+ (Apple Silicon or Intel, experimental)
-
-The macOS build is experimental while it is developed alongside the Windows version; expect rough edges.
-
-1. Download `GBrain-Dock-<version>-macos-arm64.dmg` (Apple Silicon) or `-macos-x64.dmg` (Intel) from the [latest release](https://github.com/Cassiiopeia/gbrain-dock/releases/latest).
-2. Open the dmg and drag **GBrain-Dock** into **Applications**.
-3. Start it. The setup page opens in your default browser.
-4. Install [Ollama](https://ollama.com/download) yourself for now; the automatic Ollama install is Windows-only so far.
-
-#### macOS: first start (Gatekeeper)
-
-The app is ad-hoc signed but not notarized by Apple, so the first start is blocked with "cannot be opened because the developer cannot be verified". Use one of these once:
-
-- In Finder, **right-click GBrain-Dock → Open**, then **Open** in the dialog; or
-- **System Settings → Privacy & Security → Open Anyway**; or
-- in Terminal:
-
-  ```sh
-  xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app
-  ```
 
 ## Choosing an LLM
 
@@ -227,6 +229,7 @@ Full site: **https://cassiiopeia.github.io/gbrain-dock/**
 ---
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
+
 ## Latest version : v0.5.1 (2026-12-13)
 
 [View the full version history](CHANGELOG.md)

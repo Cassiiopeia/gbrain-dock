@@ -1,38 +1,71 @@
+<div align="center">
+
 # GBrain-Dock
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
+  <img src="docs/images/dashboard-ko.png" alt="상태 대시보드: 상시 점검, gbrain 서버, Ollama, 임베딩 모델, LLM" width="100%">
+</picture>
+
 **[gbrain](https://github.com/garrytan/gbrain)용 비공식 데스크톱 콘솔입니다.** 컴퓨터 한 대에 gbrain을 설치하고 계속 실행되게 관리하며, 그 컴퓨터의 AI 코딩 도구를 gbrain에 연결합니다. gbrain 프로젝트와는 관계가 없습니다.
+
+지식 서버를 손으로 꾸리지 않고, 내 컴퓨터의 AI 코딩 도구들이 같은 노트와 대화를 기억하게 하고 싶은 사람을 위한 도구입니다.
 
 [English](README.md) | 한국어 | [简体中文](README.zh-CN.md)
 
 **웹사이트와 문서: https://cassiiopeia.github.io/gbrain-dock/**
 
-[![CI](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml/badge.svg)](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Cassiiopeia/gbrain-dock?sort=semver)](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Platforms](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20arm64%20%7C%20macOS%20x64-lightgrey)
+[![CI](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml/badge.svg)](https://github.com/Cassiiopeia/gbrain-dock/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Cassiiopeia/gbrain-dock?sort=semver)](https://github.com/Cassiiopeia/gbrain-dock/releases/latest) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-- **컴퓨터 한 대에 brain 하나.** 노트와 대화 기록은 내 컴퓨터에만 있고, gbrain 서버는 `127.0.0.1`에서만 열립니다.
-- **어떤 LLM이든.** OpenAI가 기본: 키를 붙여 넣고 목록에서 모델을 고른 뒤 연결을 테스트합니다. Anthropic, Google Gemini, `claude` CLI(`claude -p`), 로컬·원격 Ollama, 직접 운영하는 OpenAI·Gemini 호환 게이트웨이도 됩니다.
-- **폐쇄망에서도 동작.** 프록시, 사내 CA, TLS 검증 끄기, npm 레지스트리 미러, Ollama 다운로드 미러를 설정할 수 있습니다.
-- **관리자 권한 불필요.** 모두 사용자 폴더에 설치됩니다.
+</div>
 
-> **상태: 초기 버전.** 지원 플랫폼은 Windows입니다. macOS 빌드도 있지만 실험 단계입니다: 메뉴 막대 아이콘이 아직 없어 관리 화면이 브라우저로 열리고, Ollama 설치와 제자리 업데이트는 Windows에서만 됩니다. 관리 화면, 트레이, CLI는 영어·중국어 간체·한국어를 지원합니다(설정 → 언어, 또는 `gbrain-dock config --set language=ko --apply`).
 
-![상태 대시보드: 상시 점검, gbrain 서버, Ollama, 임베딩 모델, LLM](docs/images/dashboard-ko.png)
 
-<details>
-<summary>화면 더 보기 (영어 화면)</summary>
+## 시작하기
 
-<p><img src="docs/images/first-run.gif" alt="첫 실행: 자동 설치 진행 과정" width="70%"></p>
+| 하고 싶은 것 | 이렇게 하세요 |
+|---|---|
+| 내 컴퓨터에서 혼자 쓰기 | 아래대로 설치한 뒤 **이 PC에서 혼자 쓰기** 선택 |
+| 팀 저장소 참여 | 설치 뒤 **팀 저장소 참여**를 고르고 관리자가 보낸 초대 파일 열기 |
+| 팀원 초대 | 관리하는 팀 brain에서 **Brain → 팀원 초대** |
+| 아무것도 바꾸지 않고 둘러보기 | 목 데이터로 관리 화면 실행: `bun src/ui/server.ts --mock` |
 
-<p>
-<img src="docs/images/onboarding.png" alt="초기 설정" width="49%">
-<img src="docs/images/harnesses.png" alt="AI 도구 연결" width="49%">
-<img src="docs/images/folders.png" alt="문서 폴더" width="49%">
-<img src="docs/images/settings.png" alt="설정" width="49%">
-</p>
+### Windows 10/11 (x64)
 
-</details>
+1. [최신 릴리스](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)에서 `gbrain-dock.exe`를 받습니다.
+2. 더블클릭합니다. `%LOCALAPPDATA%\gbrain-dock\`에 자신을 복사하고 설정 화면을 엽니다.
+3. LLM 제공자를 고르고 **연결 테스트** 후 **저장**합니다.
+
+코드 서명이 없어 SmartScreen이 경고할 수 있습니다. **추가 정보 → 실행**을 누르세요. 같은 릴리스의 `gbrain-dock.exe.sha256`으로 확인할 수 있습니다.
+
+### macOS 12 이상 (Apple Silicon, Intel, 실험 단계)
+
+macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 부분이 있을 수 있습니다.
+
+1. [최신 릴리스](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)에서 `GBrain-Dock-<버전>-macos-arm64.dmg`(Apple Silicon) 또는 `-macos-x64.dmg`(Intel)를 받습니다.
+2. dmg를 열고 **GBrain-Dock**을 **응용 프로그램**으로 끕니다.
+3. 실행하면 기본 브라우저에 설정 화면이 열립니다.
+4. 지금은 [Ollama](https://ollama.com/download)를 직접 설치하세요. Ollama 자동 설치는 아직 Windows만 지원합니다.
+
+#### macOS: 처음 실행 (Gatekeeper)
+
+앱은 ad-hoc 서명만 되어 있고 Apple 공증을 받지 않아 처음 실행이 "확인되지 않은 개발자" 메시지로 막힙니다. 아래 중 하나를 한 번 하세요.
+
+- Finder에서 **GBrain-Dock 우클릭 → 열기**, 대화상자에서 **열기**
+- **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**
+- 터미널에서:
+
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app
+  ```
+
+## 첫 실행
+
+짧은 안내가 지식 저장소를 설명하고 사용 방식을 물은 뒤, 이미 된 것은 확인하면서 단계를 하나씩 진행합니다.
+
+<p><img src="docs/images/first-run.gif" alt="첫 실행 안내: 지식 저장소 설명과 사용 방식 선택" width="80%"></p>
+
+이 앱으로 컴퓨터를 팀 저장소로 만드는 기능은 아직 없습니다. 팀 저장소는 누군가 운영하는 gbrain HTTP 서버입니다.
 
 ## 하는 일
 
@@ -64,9 +97,9 @@
 
 ## 나에게 맞을까요?
 
-컴퓨터 한 대에서 쓰는 AI 도구들이 로컬 기억을 함께 쓰게 하려는 한 사람을 위해 만들었습니다. 아래에 해당하면 맞지 않을 수 있습니다.
+컴퓨터 한 대의 AI 도구들이 로컬 기억을 함께 쓰고, 필요하면 팀 저장소도 같이 검색하도록 만들었습니다. 아래에 해당하면 맞지 않을 수 있습니다.
 
-- 팀이 brain 하나를 공유해야 한다: 서버는 `127.0.0.1`에서만 열립니다.
+- 이 앱으로 팀 저장소를 설치하고 운영해야 한다: 참여는 되지만 만들기는 아직 안 됩니다([#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63)).
 - Linux를 쓴다: 아직 Linux 빌드가 없습니다([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)).
 - 지금 당장 서명된 바이너리가 필요하다: exe는 코드 서명이 없고 앱은 공증되지 않았습니다([#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)).
 
@@ -84,37 +117,6 @@
 | **로그, 트레이** | 합쳐 보는 로그와 비밀을 가린 내보내기, 상태·열기·의견·종료가 있는 트레이 아이콘. |
 | **의견 보내기** | 시스템 정보와 스크린샷이 채워진 GitHub 이슈를 엽니다. |
 | **제거** | Windows **설정 → 앱**에서: 프로그램만 제거(권장) 또는 설정·brain·Ollama까지 제거. |
-
-## 빠른 시작
-
-### Windows 10/11 (x64)
-
-1. [최신 릴리스](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)에서 `gbrain-dock.exe`를 받습니다.
-2. 더블클릭합니다. `%LOCALAPPDATA%\gbrain-dock\`에 자신을 복사하고 설정 화면을 엽니다.
-3. LLM 제공자를 고르고 **연결 테스트** 후 **저장**합니다.
-
-코드 서명이 없어 SmartScreen이 경고할 수 있습니다. **추가 정보 → 실행**을 누르세요. 같은 릴리스의 `gbrain-dock.exe.sha256`으로 확인할 수 있습니다.
-
-### macOS 12 이상 (Apple Silicon, Intel, 실험 단계)
-
-macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 부분이 있을 수 있습니다.
-
-1. [최신 릴리스](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)에서 `GBrain-Dock-<버전>-macos-arm64.dmg`(Apple Silicon) 또는 `-macos-x64.dmg`(Intel)를 받습니다.
-2. dmg를 열고 **GBrain-Dock**을 **응용 프로그램**으로 끕니다.
-3. 실행하면 기본 브라우저에 설정 화면이 열립니다.
-4. 지금은 [Ollama](https://ollama.com/download)를 직접 설치하세요. Ollama 자동 설치는 아직 Windows만 지원합니다.
-
-#### macOS: 처음 실행 (Gatekeeper)
-
-앱은 ad-hoc 서명만 되어 있고 Apple 공증을 받지 않아 처음 실행이 "확인되지 않은 개발자" 메시지로 막힙니다. 아래 중 하나를 한 번 하세요.
-
-- Finder에서 **GBrain-Dock 우클릭 → 열기**, 대화상자에서 **열기**
-- **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**
-- 터미널에서:
-
-  ```sh
-  xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app
-  ```
 
 ## LLM 고르기
 

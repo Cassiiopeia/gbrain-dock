@@ -167,6 +167,8 @@ export interface TeamBrain {
   enabled: boolean;
   /** Also offered to the AI tools gbrain-dock connected, as their own MCP entry. */
   tools?: boolean;
+  /** What this PC was called when it joined with an invite. */
+  device?: string;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {

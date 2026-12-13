@@ -15,8 +15,7 @@ export interface ParsedArgs {
   flags: Record<string, string | boolean>;
 }
 
-const VALUE_FLAGS = new Set(["home", "port", "harness", "target", "profile", "api-key-file", "docs", "ca-file", "set", "tail", "source", "channel", "steps", "from", "url",
-  "store", "name", "scope", "project", "handle", "display-name", "contact", "memo", "member", "token-id", "lines", "id"]);
+const VALUE_FLAGS = new Set(["home", "port", "harness", "target", "profile", "api-key-file", "docs", "ca-file", "set", "tail", "source", "channel", "steps", "from", "url", "store", "name", "scope", "project", "handle", "display-name", "contact", "memo", "member", "token-id", "lines", "id", "q", "brains", "person", "read", "write", "out", "file", "device"]);
 
 export function parseArgs(argv: string[]): ParsedArgs {
   const positionals: string[] = [];
@@ -43,7 +42,7 @@ const HELP = {
     "(none)": "start gbrain-dock serve --tray in the background if it is not running, then open the management window (what a double-click does)",
     doctor: "check bun, gbrain, Ollama, the embedding model, the LLM provider, the API key and the server",
     onboard: "run the automatic install flow in gbrain-dock serve and wait (--api-key-file/--api-key-stdin stores the key first, --from <step> retries, --status shows it, --open opens the web UI)",
-    setup: "plan (or --apply) first-run setup: config.json, API key, gbrain AI settings, MCP token",
+    setup: "plan (or --apply) first-run setup: config.json, API key, gbrain AI settings, MCP token (setup detect: what this PC already has; setup modes: the ways to use it)",
     "ui-window": "open the management window (WebView2 on Windows, the default browser on macOS) on the running gbrain-dock serve's web UI; one window per user, a second start brings it to the front",
     serve: "run the supervisor: owns the gbrain HTTP server, the maintenance queue and the engine API (--tray adds the tray icon on Windows)",
     autostart: "autostart [status|on|off] [--apply]: start gbrain-dock serve --tray at sign-in (Windows: HKCU Run, macOS: LaunchAgent)",
@@ -54,7 +53,7 @@ const HELP = {
     summarize: "summarize captured sessions into worklog pages (--apply starts it in gbrain-dock serve)",
     brain: "brain restore --from <brain folder> [--apply]: put an existing brain (an earlier setup or a backup) in place of the current one, which is set aside; sources are re-stamped, a new MCP token is issued and the AI tools reconnected",
     "gbrain-update": "gbrain version on GitHub vs installed (--check asks now; --apply installs with backup, verification and rollback; --rollback --apply restores the previous version)",
-    team: "team brains read over MCP: team [list|connect --name n --url u --key-stdin|enable|disable|remove --id x|search --q words] [--apply]",
+    team: "team brains read over MCP: team [list|connect --name n --url u --key-stdin|enable|disable|remove --id x|search --q words|invite create --id x --person n --out file|invite accept --file f (or --stdin) [--device n]] [--apply]",
     admin: "for whoever runs the shared gbrain server: admin [connect --url u --key-stdin|disconnect|server [start|stop|restart|logs|dashboard]|config|team|token|member|key <action>] (changes need --apply)",
     config: "show config.json (--set key=value --apply to change one value)",
     uninstall: "uninstall [--apply] [--ask] [--remove-data] [--remove-brain] [--remove-ollama]: remove gbrain-dock from this PC (--ask opens the choice window Apps & features shows); data stays unless chosen",
@@ -90,6 +89,7 @@ async function dispatch(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
     case "doctor":
       return (await lazy(() => import("./commands/doctor.ts"), "doctorCommand"))(ctx, args);
     case "setup":
+      if (["detect", "modes"].includes(args.positionals[0])) return (await lazy(() => import("./commands/setup-guide.ts"), "setupGuideCommand"))(ctx, args);
       return (await lazy(() => import("./commands/setup.ts"), "setupCommand"))(ctx, args);
     case "onboard":
       return (await lazy(() => import("./commands/onboard.ts"), "onboardCommand"))(ctx, args);

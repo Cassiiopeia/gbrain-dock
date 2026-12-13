@@ -18,6 +18,7 @@ export function networkSectionHtml(settings) {
     rowHtml({ label: t("settings.08"), forId: "set-ollama-src", control: input("set-ollama-src", network.ollamaReleaseUrl, { type: "url" }) }),
     rowHtml({ label: t("settings.ollamaUrl"), forId: "set-ollama-url", control: input("set-ollama-url", network.ollamaUrl, { type: "url", placeholder: "http://127.0.0.1:11434" }) }),
     rowHtml({ label: t("settings.ollamaRemote"), help: t("settings.ollamaRemoteHint"), control: toggleHtml("set-ollama-remote", network.ollamaRemote, t("settings.ollamaRemote")) }),
+    rowHtml({ label: t("settings.externalChecks"), help: t("settings.externalChecksHint"), control: toggleHtml("set-external", settings.externalChecks, t("settings.externalChecks")) }),
     rowHtml({ label: t("settings.15"), forId: "set-upd-src", control: input("set-upd-src", settings.updateSource, { type: "url", placeholder: t("settings.16") }) }),
     rowHtml({ label: `${t("settings.17")} ${settings.hasUpdateToken ? t("settings.25") : t("settings.26")}`, forId: "set-upd-tok", control: `<input id="set-upd-tok" class="input mono wide" type="password" autocomplete="off" placeholder="${esc(settings.hasUpdateToken ? t("settings.27") : t("settings.28"))}">` }),
     `<div class="set-row set-row-end"><button id="set-network-save" class="btn btn-primary btn-sm" type="button">${t("settings.19")}</button></div>`,
@@ -32,6 +33,7 @@ export function bindNetworkSection(root) {
       runAction("/api/settings", {
         body: JSON.stringify({
           updateSource: value("#set-upd-src") || null,
+          externalChecks: root.querySelector("#set-external").checked,
           updateToken: value("#set-upd-tok") || undefined,
           network: {
             proxy: value("#set-proxy"),

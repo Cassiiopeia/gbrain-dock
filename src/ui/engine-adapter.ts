@@ -245,6 +245,7 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
       network: networkView(config),
       platform: process.platform,
       updateSource: config.update.source,
+      externalChecks: config.update.check,
       hasUpdateToken: hasSecret(ctx, "update-token"),
       ai: { summarize: { enabled: config.summarize.enabled, retentionDays: config.summarize.retentionDays, onStart: config.summarize.onStart, everyMinutes: config.summarize.everyMinutes, parallel: config.summarize.parallel } },
       schedule: { enabled: config.schedule.enabled, days: [...config.schedule.days], times: [...config.schedule.times] },
@@ -260,6 +261,7 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
       if (patch.uiPort !== undefined) configPatch.uiPort = patch.uiPort;
       if (patch.language !== undefined) configPatch.language = patch.language;
       if (patch.updateSource !== undefined) configPatch.update = { ...(configPatch.update as object | undefined), source: patch.updateSource ? patch.updateSource.trim() : null };
+      if (typeof patch.externalChecks === "boolean") configPatch.update = { ...(configPatch.update as object | undefined), check: patch.externalChecks };
       if (typeof patch.updateToken === "string" && patch.updateToken.trim()) await setSecret(ctx, "update-token", patch.updateToken.trim());
       else if (patch.updateToken === null) deleteSecret(ctx, "update-token");
       const summary = summarySettingsPatch(patch.ai?.summarize);

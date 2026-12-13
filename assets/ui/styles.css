@@ -1059,6 +1059,8 @@ html, body {
 .set-control .select, .set-control .input { width: auto; min-width: 110px; padding: 5px 9px; font-size: 13px; }
 .set-control .input.num { width: 84px; text-align: right; }
 .set-control .input.time { width: 170px; }
+.set-control .input.wide { width: min(420px, 45vw); }
+@media (max-width: 720px) { .set-control, .set-control .input.wide { width: 100%; } }
 .set-value { font-weight: 700; font-size: 14px; }
 .set-more { margin-top: 4px; font-size: 12px; }
 .set-more summary { cursor: pointer; width: fit-content; }

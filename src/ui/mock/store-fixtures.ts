@@ -233,6 +233,7 @@ export function seedMockData(firstRun = false): MockSeed {
       port: DEFAULT_CONFIG.port,
       uiPort: DEFAULT_CONFIG.uiPort,
       updateSource: updateState.source,
+      externalChecks: true,
       hasUpdateToken: false,
       hasApiKey: true,
       apiKeyMasked: maskSecret(SEED_API_KEY),

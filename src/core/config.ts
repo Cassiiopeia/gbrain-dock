@@ -138,6 +138,8 @@ export interface AppConfig {
     times: string[];
   };
   update: {
+    /** false: gbrain-dock never asks the internet by itself whether a newer GBrain-Dock or gbrain exists (closed networks). */
+    check: boolean;
     /**
      * Install a newer release by itself while gbrain-dock serve runs. On unless config.json says otherwise; isolated (--home)
      * and headless runs apply it only when config.json sets it (see core/update-auto.ts).
@@ -211,7 +213,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     parallel: 3,
   },
   schedule: { enabled: false, days: ["mon", "tue", "wed", "thu", "fri"], times: ["12:00", "17:20"] },
-  update: { auto: true, checkIntervalHours: 1, source: null, verifyTls: true },
+  update: { check: true, auto: true, checkIntervalHours: 1, source: null, verifyTls: true },
   discover: defaultDiscoverConfig(),
 };
 

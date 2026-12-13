@@ -39,6 +39,7 @@ export interface SettingsView {
   uiPort: number;
   /** Release feed override (config.update.source); null: the public GitHub Releases feed. */
   updateSource: string | null;
+  externalChecks: boolean;
   hasUpdateToken: boolean;
   hasApiKey: boolean;
   /** Same masked form as OnboardingState.apiKeyMasked. */
@@ -56,6 +57,7 @@ export interface SettingsPatch {
   port?: number;
   uiPort?: number;
   updateSource?: string | null;
+  externalChecks?: boolean;
   /** Token for a private release feed; null removes it. */
   updateToken?: string | null;
   ai?: { summarize?: Partial<SummarySettings> };

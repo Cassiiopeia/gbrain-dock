@@ -55,6 +55,8 @@ Remote Ollama servers behind a token and OpenAI-compatible embeddings endpoints 
 
 ## A fully offline machine
 
+In **Settings → Network**, turn off *Check the internet for new versions* (`update.check=false`). GBrain-Dock then asks for a newer GBrain-Dock or gbrain only when you press the check button. Every setting and its default is listed in [`config.sample.json`](../config.sample.json).
+
 1. Copy `gbrain-dock.exe` (or the dmg) to the machine.
 2. Provide an npm mirror and set `network.npmRegistry` (the install probes the mirror and `registry.npmjs.org`, tries the one that answers first and then the other, retries once when a slow registry fails to resolve a package, and resumes a cut download); GitHub must still be reachable for gbrain itself, or install gbrain on the machine by hand and set `paths.gbrainCli`.
 3. Put the Ollama archive on an internal web server and set `ollama.releaseUrl`, or install Ollama by hand and set `paths.ollama`.

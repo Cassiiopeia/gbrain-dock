@@ -4,6 +4,8 @@
 import appJs from "../../assets/ui/app.js" with { type: "text" };
 import coreJs from "../../assets/ui/core.js" with { type: "text" };
 import i18nJs from "../../assets/ui/i18n.js" with { type: "text" };
+import pretendardWoff2 from "../../assets/ui/fonts/PretendardVariable.woff2" with { type: "file" };
+import pretendardLicense from "../../assets/ui/fonts/PretendardVariable.LICENSE.txt" with { type: "text" };
 import iconsJs from "../../assets/ui/icons.js" with { type: "text" };
 import loaderJs from "../../assets/ui/loader.js" with { type: "text" };
 import logoSvg from "../../assets/ui/logo.svg" with { type: "text" };
@@ -68,7 +70,7 @@ import localeZhCn from "../../assets/ui/locales/zh-CN.json";
 import type { Language } from "../core/i18n.ts";
 
 export interface UiAsset {
-  body: string;
+  body: string | Blob;
   contentType: string;
 }
 
@@ -86,6 +88,8 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/app.js": { body: text(appJs), contentType: JS },
   "/core.js": { body: text(coreJs), contentType: JS },
   "/i18n.js": { body: text(i18nJs), contentType: JS },
+  "/fonts/PretendardVariable.woff2": { body: Bun.file(pretendardWoff2), contentType: "font/woff2" },
+  "/fonts/PretendardVariable.LICENSE.txt": { body: text(pretendardLicense), contentType: "text/plain; charset=utf-8" },
   "/icons.js": { body: text(iconsJs), contentType: JS },
   "/loader.js": { body: text(loaderJs), contentType: JS },
   "/logo.svg": { body: text(logoSvg), contentType: "image/svg+xml; charset=utf-8" },

@@ -4,9 +4,7 @@
 
 import { findBlock } from "../core/blocks.ts";
 import { uiUrl } from "../core/endpoints.ts";
-import { uiUrl } from "../core/endpoints.ts";
 import { readText } from "../core/fsutil.ts";
-import { m } from "../core/i18n.ts";
 import { m } from "../core/i18n.ts";
 import { CLI_NAME, PRODUCT_NAME } from "../core/product.ts";
 import { findBlockItem } from "./receipt-items.ts";

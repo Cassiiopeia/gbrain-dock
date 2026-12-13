@@ -1284,6 +1284,8 @@ html, body {
 .brain-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .brain-switch { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
 .brain-switch.hidden { display: none; }
+.brain-files { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+.brain-files span { display: block; }
 .brain-switch-label { font-size: 11px; color: var(--text-muted); }
 .key-scroll { overflow-x: auto; }
 .key-table { width: 100%; border-collapse: collapse; font-size: 13px; }

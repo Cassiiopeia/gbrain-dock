@@ -17,7 +17,16 @@ export function mockBrainMethods(): BrainViewMethods {
   ];
   let next = 4;
   const find = (id: string) => brains.find((brain) => brain.id === id)!;
+  const changes = (id: string, tools: boolean) => [
+    { harness: "claude-code", target: "default", path: "~/.claude.json", add: tools ? [`gbrain-team-${id}`] : [], remove: tools ? [] : [`gbrain-team-${id}`] },
+    { harness: "codex", target: "default", path: "~/.codex/config.toml", add: tools ? [`gbrain-team-${id}`] : [], remove: tools ? [] : [`gbrain-team-${id}`] },
+  ];
   return {
+    previewBrainTools: async (id, tools) => ({ changes: changes(id, tools) }),
+    setBrainTools: async ({ id, tools }) => {
+      Object.assign(find(id), { tools });
+      return { changes: changes(id, tools) };
+    },
     listBrains: async () => ({ brains }),
     connectBrain: async (request) => {
       const brain = { id: `team-${next++}`, name: request.name, url: request.url, enabled: true, hasKey: true, hasAdminKey: !!request.adminKey };

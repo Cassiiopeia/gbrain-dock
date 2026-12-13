@@ -12,6 +12,10 @@ export async function brainRoute(api: EngineAdapter, method: string, pathname: s
       return { data: await api.setBrainEnabled(await readBody()) };
     case "POST /api/brains/remove":
       return { data: await api.removeBrain(await readBody()) };
+    case "GET /api/brains/tools":
+      return { data: await api.previewBrainTools(query.get("id") ?? "", query.get("tools") === "true") };
+    case "POST /api/brains/tools":
+      return { data: await api.setBrainTools(await readBody()) };
     case "GET /api/brains/search":
       return { data: await api.searchBrains(query.get("q") ?? "", query.get("brains")) };
     case "GET /api/brains/access":

@@ -121,6 +121,12 @@ export function setBrainEnabled(ctx: Ctx, id: string, enabled: boolean): BrainVi
   return listBrains(ctx).find((brain) => brain.id === id)!;
 }
 
+export function setBrainTools(ctx: Ctx, id: string, tools: boolean): BrainView {
+  findBrain(ctx, id);
+  write(ctx, saved(ctx).map((brain) => (brain.id === id ? { ...brain, tools } : brain)));
+  return listBrains(ctx).find((brain) => brain.id === id)!;
+}
+
 export function removeBrain(ctx: Ctx, id: string): void {
   findBrain(ctx, id);
   deleteSecret(ctx, keyName(id));

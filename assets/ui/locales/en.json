@@ -1251,5 +1251,13 @@
   "brains.keyReady": "The new key",
   "brains.keyOnce": "Copy it now and send it to the person. It cannot be shown again.",
   "brains.copy": "Copy",
-  "brains.copied": "Copied"
+  "brains.copied": "Copied",
+  "brains.inTools": "In AI tools",
+  "brains.toolsOn": "Add to AI tools",
+  "brains.toolsOff": "Remove from AI tools",
+  "brains.toolsOnBody": "Claude Code, Codex, OMP and pi get {name} as its own connection, so they can search it. The access key is written into these files; each is backed up first.",
+  "brains.toolsOffBody": "The entry of {name} is removed from these files; each is backed up first.",
+  "brains.toolsNone": "No file to change. Connect an AI tool in “AI tools” first; it then gets this brain.",
+  "brains.apply": "Apply",
+  "brains.toolsDone": "Saved. Restart the AI tool sessions to load it."
 }

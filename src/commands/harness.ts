@@ -4,6 +4,7 @@
 // every profile skips the profiles the user turned off.
 
 import { join, resolve } from "node:path";
+import { syncTeamTools } from "../brains/tools.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import { mcpUrl, type Ctx } from "../core/context.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
@@ -133,6 +134,8 @@ export async function harnessCommand(
   const results = [];
   const runOfficial = deps.runOfficial ?? gbrainOfficialRunner(hctx.gbrain);
   for (const plan of pending) results.push(await applyPlan(hctx, plan, runOfficial));
+  // A profile connected just now also gets the team brains that are offered to the AI tools.
+  await syncTeamTools(ctx);
   // Only a named profile records a choice; a bulk remove must not turn every profile off.
   if (named) for (const plan of plans) setHarnessChoice(ctx, plan.target, action === "install");
   const failed = results.some((r) => r.results.some((s) => s.outcome === "failed"));

@@ -163,6 +163,8 @@ export interface TeamBrain {
   name: string;
   url: string;
   enabled: boolean;
+  /** Also offered to the AI tools gbrain-dock connected, as their own MCP entry. */
+  tools?: boolean;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {

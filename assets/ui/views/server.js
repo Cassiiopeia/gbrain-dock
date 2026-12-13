@@ -3,6 +3,7 @@
 import { apiFetch, esc, openModal, closeModal, renderCurrentView, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { skelCard, slot } from "../loader.js";
+import { mountTokens } from "./server-tokens.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 
 const LOG_LINES = 200;
@@ -92,6 +93,7 @@ export async function renderServer(root, ctx) {
   ctx.frame(`
     ${slot("server-status", skelCard(4))}
     ${slot("server-config", skelCard(5))}
+    ${slot("server-tokens", skelCard(3))}
     ${slot("server-logs", skelCard(5))}
   `);
   const card = (id, path, label, html, bind) =>
@@ -105,6 +107,7 @@ export async function renderServer(root, ctx) {
       },
     });
   await Promise.all([
+    mountTokens(root.querySelector("#server-tokens"), ctx.signal),
     card("#server-status", "server", t("server.status"), statusHtml, (element) => {
       for (const button of element.querySelectorAll("[data-server-action]")) button.addEventListener("click", () => onAction(button));
     }),

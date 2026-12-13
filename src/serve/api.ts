@@ -3,6 +3,7 @@
 // Paths outside /api/v1 go to the optional UI mount (the management web UI), which shares the port and token.
 
 import { loadConfig, managesOllama } from "../core/config.ts";
+import { adminRoutes } from "./api-admin.ts";
 import { brainRoutes } from "./api-brains.ts";
 import { ENGINE_API_PREFIX, ENGINE_TOKEN_HEADER, fail, ok, DockError, type CommandResult, type HarnessRequest, type SetupRequest } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -170,6 +171,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...docsDiscoverRoutes({ requestCtx, fetch: deps.fetch, discover: deps.discover }),
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),
     ...brainRoutes({ requestCtx, fetch: deps.fetch }),
+    ...adminRoutes({ requestCtx, fetch: deps.fetch }),
     ...backfillRoutes(needBackfill),
     ...activityRoutes({ maintenance: deps.maintenance, backfill: deps.backfill, queue, gbrainUpdate: deps.gbrainUpdate, selfUpdate: deps.selfUpdate }),
     ...storageRoutes({ requestCtx, openFolder: (path) => (deps.openFolder ?? openFolderInExplorer)(path) }),

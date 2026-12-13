@@ -3,7 +3,7 @@
 // shows it immediately and refreshes in the background), a card that fails shows an inline error with a retry button,
 // and a render the user already left (a newer view render started) discards its answers and cancels its requests.
 
-import { apiFetch, esc, renderCurrentView, showToast } from "./core.js";
+import { apiFetch, esc, renderCurrentView, reportProblem, showToast } from "./core.js";
 import { t } from "./i18n.js";
 
 /** key -> { data, json } of the last answer of a card. */
@@ -23,9 +23,11 @@ export function skelBody(widths, { label = t("common.loading"), ...shape } = {})
 }
 
 /** Failed card: optional title, message, optional retry button (the caller binds `retryAttr`). */
-export function errorCard(message, { title = "", retryLabel = "", retryAttr = "data-retry", extraClass = "" } = {}) {
+export function errorCard(message, { title = "", retryLabel = "", retryAttr = "data-retry", extraClass = "", canReport = false } = {}) {
   const head = title ? `<div class="card-title">${esc(title)}</div>` : "";
-  const button = retryLabel ? `<button class="btn btn-sm" type="button" ${retryAttr}>${esc(retryLabel)}</button>` : "";
+  const retry = retryLabel ? `<button class="btn btn-sm" type="button" ${retryAttr}>${esc(retryLabel)}</button>` : "";
+  const report = canReport ? ` <button class="btn btn-sm" type="button" data-report>${t("common.report")}</button>` : "";
+  const button = `${retry}${report}`;
   return `<div class="card card-error${extraClass ? ` ${extraClass}` : ""}">${head}<p>${esc(message)}</p>${button}</div>`;
 }
 
@@ -58,7 +60,7 @@ export function slot(id, placeholderHtml) {
 
 function errorCardHtml(label, error) {
   const note = error.code === "not_available" ? t("common.unavailable") : t("common.loadFailed");
-  return errorCard(error.message, { title: `${label} — ${note}`, retryLabel: t("common.retry") });
+  return errorCard(error.message, { title: `${label} — ${note}`, retryLabel: t("common.retry"), canReport: true });
 }
 
 /**
@@ -126,6 +128,7 @@ export function createViewContext({ root, view, refresh, signal, isCurrent }) {
         }
         for (const other of alsoFills) other.innerHTML = "";
         element.innerHTML = errorCardHtml(label, error);
+        element.querySelector("[data-report]")?.addEventListener("click", () => reportProblem({ title: `${label || t("common.screen")} — ${t("common.loadFailed")}`, body: error.message }));
         element.querySelector("[data-retry]")?.addEventListener("click", () => {
           if (!ctx.alive) return void renderCurrentView();
           element.innerHTML = placeholder;

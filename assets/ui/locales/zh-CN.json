@@ -408,7 +408,7 @@
   "feedback.writeNew": "撰写新反馈",
   "feedbackForm.anonymous": "匿名",
   "feedbackForm.bodyAria": "内容",
-  "feedbackForm.bodyPlaceholderBug": "你在做什么时发生了什么?",
+  "feedbackForm.bodyPlaceholderBug": "您做了什么、期望什么、实际发生了什么？",
   "feedbackForm.bodyPlaceholderSuggestion": "你希望它如何改进?",
   "feedbackForm.close": "关闭",
   "feedbackForm.done": "完成",
@@ -1386,5 +1386,6 @@
   "server.ready": "已就绪",
   "server.missing": "未设置",
   "server.logs": "服务器日志",
-  "server.noLogs": "暂无日志。"
+  "server.noLogs": "暂无日志。",
+  "common.report": "报告问题"
 }

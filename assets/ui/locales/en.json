@@ -408,7 +408,7 @@
   "feedback.writeNew": "Write new feedback",
   "feedbackForm.anonymous": "Anonymous",
   "feedbackForm.bodyAria": "Details",
-  "feedbackForm.bodyPlaceholderBug": "What were you doing, and what happened?",
+  "feedbackForm.bodyPlaceholderBug": "What did you do, what did you expect, and what happened instead?",
   "feedbackForm.bodyPlaceholderSuggestion": "How would you like it to change?",
   "feedbackForm.close": "Close",
   "feedbackForm.done": "Done",
@@ -1386,5 +1386,6 @@
   "server.ready": "Ready",
   "server.missing": "Not set",
   "server.logs": "Server log",
-  "server.noLogs": "No log lines yet."
+  "server.noLogs": "No log lines yet.",
+  "common.report": "Report this"
 }

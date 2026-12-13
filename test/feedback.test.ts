@@ -7,6 +7,7 @@ import { MAX_URL_LENGTH, isFeedbackUrl } from "../src/feedback/constants.ts";
 import { decodeImages } from "../src/feedback/images.ts";
 import { forgetFeedback, isInsideReports, listSentFeedback, parseFeedbackInput, sendFeedback, type FeedbackDeps } from "../src/feedback/send.ts";
 import type { FeedbackInput } from "../src/core/contract-feedback.ts";
+import { makeMasker } from "../src/logs/mask.ts";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 const input = (over: Partial<FeedbackInput> = {}): FeedbackInput => ({ kind: "bug", title: "Title", body: "Body", attachLogs: false, includeSystem: false, anonymous: true, sender: "", ...over });
@@ -106,5 +107,24 @@ describe("sending feedback", () => {
     const result = await sendFeedback(d, input());
     expect(result.folder).toBeNull();
     expect(listSentFeedback(d)[0]!.folder).toBeNull();
+  });
+});
+
+describe("feedback without leaking or losing anything", () => {
+  test("a stored key, a key-like line and the home folder never reach the address", () => {
+    const secret = "gbrain_" + "Zq7".repeat(12);
+    const mask = makeMasker({ home: "/Users/someone", installDir: "/opt/dock", stateDir: "/Users/someone/.gbrain-dock" }, [secret]);
+    const body = `key was ${secret}\nAuthorization: Bearer abcdef0123456789abcdef0123456789\nat /Users/someone/notes.txt`;
+    const { url } = fitForUrl({ input: input({ title: `failed ${secret}`, body }), system: null, attachments: [] }, mask);
+    const text = decodeURIComponent(url);
+    for (const leak of [secret, "abcdef0123456789abcdef0123456789", "/Users/someone"]) expect(text).not.toContain(leak);
+  });
+
+  test("a browser that cannot open keeps the log file and says so", async () => {
+    const world = { ...deps(), openUrl: async () => false };
+    const result = await sendFeedback(world, input({ attachLogs: true }));
+    expect(result.isBrowserOpened).toBe(false);
+    expect(existsSync(result.zipPath!)).toBe(true);
+    expect(result.url).toContain("/issues/new");
   });
 });

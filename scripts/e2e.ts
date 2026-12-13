@@ -18,7 +18,7 @@ const value = (name: string) => (argv.includes(name) ? argv[argv.indexOf(name) +
 const exe = resolve(value("--exe") ?? "dist/gbrain-dock.exe");
 const only = value("--only")?.split(",");
 
-// ---------- stand-in model server (the Ollama endpoints gbrain-dock and gbrain use) ----------
+// Stand-in model server (the Ollama endpoints gbrain-dock and gbrain use).
 let isChatDown = false;
 function vector(text: string, size: number): number[] {
   const seed = new Bun.CryptoHasher("sha256").update(text).digest();
@@ -52,7 +52,7 @@ const model = Bun.serve({
   },
 });
 
-// ---------- running the program ----------
+// Running the program.
 type Reply = { ok?: boolean; code?: string; data?: any; summary?: string; next?: string; error?: { message?: string } };
 interface Box {
   home: string;
@@ -101,8 +101,8 @@ async function configure(box: Box): Promise<void> {
   mkdirSync(docsDir(box), { recursive: true });
   writeFileSync(join(docsDir(box), "guide.md"), "# 배포 절차\n\n배포 전에 체크리스트를 확인한다.\n");
   const settings: [string, unknown][] = [
-    ["port", freePort()],
-    ["uiPort", freePort()],
+    // The real install keeps the default ports: its program is already running when the settings are made.
+    ...(box.real ? [] : ([["port", freePort()], ["uiPort", freePort()]] as [string, unknown][])),
     ["ai.provider", "ollama"],
     ["ai.model", "fake-llm"],
     ["ollama.url", `http://127.0.0.1:${model.port}`],
@@ -179,7 +179,7 @@ async function removeSandbox(box: Box): Promise<void> {
   console.log(`    note: could not delete ${box.home}`);
 }
 
-// ---------- cases ----------
+// Cases.
 const cases: Record<string, () => Promise<void>> = {
   /** A clean home whose path has spaces and Korean letters, then wiped completely and done again. */
   async "fresh-twice"() {
@@ -241,6 +241,19 @@ const cases: Record<string, () => Promise<void>> = {
     }
   },
 
+  /** The order of a real first run: the program is started (double-click) before anything is set up. */
+  async "started-before-setup"() {
+    const box = sandbox("startfirst");
+    try {
+      await configure(box);
+      await run(box, []);
+      await install(box);
+      await healthy(box);
+    } finally {
+      await removeSandbox(box);
+    }
+  },
+
   async "model-down"() {
     const box = sandbox("modeldown");
     try {
@@ -257,7 +270,7 @@ const cases: Record<string, () => Promise<void>> = {
   },
 };
 
-// ---------- the real install ----------
+// The real install.
 async function realInstall(): Promise<void> {
   if (process.platform !== "win32") throw new Error("--real is for Windows");
   if (process.env.GBRAIN_DOCK_E2E_REAL !== "1") throw new Error("--real changes this user profile: set GBRAIN_DOCK_E2E_REAL=1 on a throwaway machine");

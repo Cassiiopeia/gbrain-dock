@@ -16,6 +16,7 @@ import type { SetupViewMethods } from "./types-setup.ts";
 import type { MemoryViewMethods } from "./types-memory.ts";
 import type { BackfillViewMethods } from "./types-backfill.ts";
 import type { ActivityViewMethods } from "./types-activity.ts";
+import type { MetricsViewMethods } from "./types-metrics.ts";
 import type { WindowViewMethods } from "./types-window.ts";
 
 export type { DiscoverCandidate, DiscoverView } from "../core/contract-discover.ts";
@@ -261,7 +262,7 @@ export interface LlmState {
 }
 
 /** Contract implemented by either the live engine or the in-memory mock store. */
-export interface EngineAdapter extends AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods {
+export interface EngineAdapter extends AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods {
   getFeatures(): Promise<UiFeatures>;
   getStatus(): Promise<SystemStatus>;
   controlServer(action: "start" | "restart"): Promise<SystemStatus>;

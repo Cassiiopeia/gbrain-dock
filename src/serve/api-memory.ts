@@ -9,6 +9,7 @@ import { m } from "../core/i18n.ts";
 import type { AppLog } from "../core/app-log.ts";
 import type { McpClient } from "../maintenance/mcp-client.ts";
 import { localMcp } from "../maintenance/mcp-local.ts";
+import { recordSearch } from "../metrics/collect.ts";
 import { deleteMemory, listMemory, parseMemoryQuery, readMemoryPage } from "../maintenance/memory-store.ts";
 import { WRITE_SOURCE } from "../maintenance/memory-text.ts";
 import { body, type RouteHandler } from "./api-system.ts";
@@ -41,7 +42,10 @@ export function memoryRoutes(deps: MemoryRouteDeps): Record<string, RouteHandler
   return {
     "GET /memory": async (_req, url) => {
       const query = parseMemoryQuery(Object.fromEntries(url.searchParams));
-      return ok("memory", "status", await withMcp(deps, (mcp, docSources) => listMemory(mcp, docSources, query)));
+      const started = performance.now();
+      const found = await withMcp(deps, (mcp, docSources) => listMemory(mcp, docSources, query));
+      if (query.q) recordSearch(performance.now() - started);
+      return ok("memory", "status", found);
     },
     "GET /memory/page": async (_req, url) => {
       const slug = url.searchParams.get("slug") ?? "";

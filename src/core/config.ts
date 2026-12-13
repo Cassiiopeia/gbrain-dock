@@ -172,6 +172,13 @@ export interface AppConfig {
     /** Log sources the support export holds (src/logs/sources.ts ids). */
     exportSources: string[];
   };
+  metrics: {
+    /** Minutes between measurements; 0 turns measuring off. */
+    intervalMinutes: number;
+    keepDays: number;
+    /** A warning shows when the latest value is over the limit; 0 turns that warning off. */
+    warn: { serverMs: number; searchMs: number; brainGb: number; pendingSummaries: number };
+  };
 }
 
 export interface TeamBrain {
@@ -249,6 +256,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   teamBrains: [],
   management: null,
   logs: { retentionDays: 0, exportSources: ["app", "gbrain", "maintenance", "ollama", "window", "update"] },
+  metrics: { intervalMinutes: 15, keepDays: 30, warn: { serverMs: 2000, searchMs: 5000, brainGb: 0, pendingSummaries: 0 } },
 };
 
 function merge<T>(base: T, over: unknown): T {

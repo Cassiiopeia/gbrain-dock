@@ -2,6 +2,7 @@
 // CommandResult envelope. Every /api request must carry X-GBRAIN-DOCK-Token with the content of <stateDir>/run/ui-token.
 // Paths outside /api/v1 go to the optional UI mount (the management web UI), which shares the port and token.
 
+import { metricsRoutes } from "./api-metrics.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
 import { storeRoutes } from "./api-stores.ts";
 import { ENGINE_API_PREFIX, ENGINE_TOKEN_HEADER, fail, ok, DockError, type CommandResult, type HarnessRequest, type SetupRequest } from "../core/contract.ts";
@@ -169,6 +170,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...updateRoutes({ requestCtx, loadUpdate: deps.loadUpdate, selfUpdate: deps.selfUpdate }),
     ...docsDiscoverRoutes({ requestCtx, fetch: deps.fetch, discover: deps.discover }),
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),
+    ...metricsRoutes({ requestCtx }),
     ...storeRoutes({ requestCtx, fetch: deps.fetch, exclusive, isFlowRunning: () => deps.onboarding?.flow.isRunning === true }),
     ...backfillRoutes(needBackfill),
     ...activityRoutes({ maintenance: deps.maintenance, backfill: deps.backfill, queue, gbrainUpdate: deps.gbrainUpdate, selfUpdate: deps.selfUpdate }),

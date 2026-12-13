@@ -2,12 +2,13 @@
 
 import { apiFetch, closeModal, esc, features, openModal, productName, renderCurrentView, runAction, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
-import { slot } from "../loader.js";
+import { skelCard, slot } from "../loader.js";
 import { mountActivity } from "./dashboard-activity.js";
 import { renderWindowNotice } from "./dashboard-window-notice.js";
 import { mountDiscoverPrompt } from "./folders-discover.js";
 import { healthCardHtml, mountHealthCard } from "./health.js";
 import { logPreviewHtml, mountLogPreview } from "./log-preview.js";
+import { renderPerformance } from "./performance.js";
 
 const SERVER_ACTION_LABEL = { start: t("dashboard.actionStart"), restart: t("dashboard.actionRestart") };
 
@@ -105,12 +106,19 @@ export async function renderDashboard(root, ctx) {
     <div id="dash-discover"></div>
     ${healthCardHtml()}
     ${slot("dash-activity", "")}
+    ${slot("dash-performance", skelCard(3))}
     ${logPreviewHtml()}
   `);
 
   void mountDiscoverPrompt(root.querySelector("#dash-discover"), ctx.signal);
   void mountLogPreview(root.querySelector("#log-preview"), ctx.signal);
   mountActivity(root.querySelector("#dash-activity"), ctx.signal);
+  void ctx.card(root.querySelector("#dash-performance"), {
+    key: "performance",
+    label: t("performance.title"),
+    load: () => ctx.fetch("/api/metrics"),
+    render: renderPerformance,
+  });
   // Top refresh and post-action redraws (ctx.refresh) run a live check instead of using the stored result.
   await mountHealthCard(ctx.signal, {
     check: ctx.refresh,

@@ -1,4 +1,4 @@
-import { apiFetch, esc, productName, runAction, showToast, withBusy } from "../core.js";
+import { apiFetch, esc, navigateTo, productName, runAction, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { skelCard, skelTable, slot } from "../loader.js";
 import { bindLlmCard, llmCardHtml } from "./llm.js";
@@ -142,6 +142,7 @@ async function pollStorage(root, ctx, first) {
 export async function renderSettings(root, ctx) {
   ctx.frame(`
     ${slot("settings-language", skelCard(1))}
+    <div id="settings-guide">${sectionHtml({ title: t("guide.settingsTitle") }, [rowHtml({ label: t("guide.settingsLabel"), help: t("guide.settingsHelp"), control: `<button class="btn btn-sm" type="button" data-open-guide>${t("guide.settingsOpen")}</button>` })])}</div>
     ${slot("settings-llm", skelCard(4))}
     ${slot("settings-store", skelCard(2))}
     ${slot("settings-summary", skelCard(5))}
@@ -152,6 +153,7 @@ export async function renderSettings(root, ctx) {
     <div id="settings-uninstall">${uninstallSectionHtml()}</div>
   `);
   bindUninstallSection(root);
+  root.querySelector("[data-open-guide]")?.addEventListener("click", () => void navigateTo("guide"));
 
   const llmLoaded = ctx.card(root.querySelector("#settings-llm"), {
     key: "settings:llm",

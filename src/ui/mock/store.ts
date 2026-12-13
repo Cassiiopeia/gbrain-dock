@@ -1,4 +1,4 @@
-import { mockBrainMethods } from "./brains.ts";
+import { mockSetupAndBrains } from "./setup.ts";
 import { mockLlmMethods } from "./store-llm.ts";
 import { DEFAULT_CONFIG } from "../../core/config.ts";
 import { mockOpsMethods } from "./store-ops.ts";
@@ -367,7 +367,7 @@ export function createMockAdapter(opts: { now?: () => number; firstRun?: boolean
     },
   };
   return {
-    ...mockBrainMethods(),
+    ...mockSetupAndBrains(!!opts.firstRun, harnessMethods(state).listHarnesses),
     ...serverMethods(state),
     ...mockOpsMethods({
       serverLogs: () => [...state.logs],

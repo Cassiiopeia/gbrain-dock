@@ -24,6 +24,10 @@ export async function brainRoute(api: EngineAdapter, method: string, pathname: s
       return { data: await api.saveBrainKey(await readBody()) };
     case "POST /api/brains/keys/revoke":
       return { data: await api.revokeBrainKey(await readBody()) };
+    case "POST /api/brains/invite":
+      return { data: await api.createBrainInvite(await readBody()) };
+    case "POST /api/brains/invite/check":
+      return { data: await api.checkBrainInvite(await readBody()) };
     default:
       return undefined;
   }

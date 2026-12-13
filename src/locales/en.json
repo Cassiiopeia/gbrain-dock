@@ -650,7 +650,7 @@
   "setup.step.invite.body": "Open or paste the invite file you received.",
   "setup.step.teamTools.title": "AI tools",
   "setup.step.teamTools.body": "Let the connected AI tools read the team store too. Optional.",
-  "setup.field.apiKey": "API key of the AI service",
+  "setup.field.apiKey": "Key from your AI service",
   "setup.field.invite": "Invite file",
   "setup.field.device": "Name of this PC",
   "setup.detail.installed": "Installed.",

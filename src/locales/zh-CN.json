@@ -650,7 +650,7 @@
   "setup.step.invite.body": "打开或粘贴收到的邀请文件。",
   "setup.step.teamTools.title": "AI 工具",
   "setup.step.teamTools.body": "让已连接的 AI 工具也能读取团队知识库。可选。",
-  "setup.field.apiKey": "AI 服务的 API 密钥",
+  "setup.field.apiKey": "从 AI 服务获得的密钥",
   "setup.field.invite": "邀请文件",
   "setup.field.device": "这台电脑的名称",
   "setup.detail.installed": "已安装。",

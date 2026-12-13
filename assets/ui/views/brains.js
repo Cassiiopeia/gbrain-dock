@@ -6,6 +6,7 @@ import { skelCard } from "../loader.js";
 import { t } from "../i18n.js";
 import { dayText, kindChipHtml, openMemoryDetail } from "./memory-detail.js";
 import { bindKeys, paintKeys } from "./brains-keys.js";
+import { openInviteDialog } from "./invite-dialog.js";
 
 export const LOCAL_BRAIN = "local";
 
@@ -37,6 +38,7 @@ function cardHtml(brain) {
         ${brain.tools && brain.enabled ? `<span class="pill pill-info">${t("brains.inTools")}</span>` : ""}
       </div>
       <div class="row brain-actions">
+        ${brain.hasAdminKey ? `<button class="btn btn-sm btn-primary" type="button" data-invite="${esc(brain.id)}">${t("invite.action")}</button>` : ""}
         ${brain.hasAdminKey ? `<button class="btn btn-sm" type="button" data-keys="${esc(brain.id)}" aria-expanded="${state.keysOf === brain.id}">${t("brains.keys")}</button>` : ""}
         ${brain.enabled ? `<button class="btn btn-sm" type="button" data-tools="${esc(brain.id)}">${brain.tools ? t("brains.toolsOff") : t("brains.toolsOn")}</button>` : ""}
         <button class="btn btn-sm btn-ghost" type="button" data-remove="${esc(brain.id)}">${t("brains.disconnect")}</button>
@@ -241,6 +243,8 @@ function bind(root) {
   });
   cards.addEventListener("click", (event) => {
     if (event.target.closest('[data-act="add"]')) return connectDialog();
+    const invite = event.target.closest("[data-invite]");
+    if (invite) return void openInviteDialog(state.brains.find((brain) => brain.id === invite.dataset.invite), () => void renderCurrentView());
     const remove = event.target.closest("[data-remove]");
     if (remove) return removeDialog(remove.dataset.remove);
     const tools = event.target.closest("[data-tools]");

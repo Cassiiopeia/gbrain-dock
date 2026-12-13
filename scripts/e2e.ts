@@ -90,6 +90,10 @@ const freePort = () => {
 };
 
 const stateDir = (box: Box) => join(box.home, ".gbrain-dock");
+const logTail = (box: Box) => {
+  const log = join(stateDir(box), "logs", "gbrain-dock.log");
+  return existsSync(log) ? readFileSync(log, "utf8").split("\n").slice(-30).join("\n") : "(no log)";
+};
 const docsDir = (box: Box) => join(box.home, "e2e-docs 문서");
 
 /** Settings the way an agent makes them: through `config --set`, never by editing the file. */
@@ -279,6 +283,9 @@ async function realInstall(): Promise<void> {
     check(existsSync(installed), "the program copied itself to the install folder");
     check(registry(RUN_KEY, "gbrain-dock"), "it starts at sign-in");
     check(registry(APPS_KEY), "it is listed in Apps & features");
+    // The background program writes the shortcut through PowerShell a moment after it starts.
+    for (let i = 0; i < 60 && !existsSync(shortcut); i++) await Bun.sleep(1000);
+    if (!existsSync(shortcut)) console.log(logTail(box));
     check(existsSync(shortcut), "it has a Start menu entry");
   };
   const uninstall = async (extra: string[]) => {

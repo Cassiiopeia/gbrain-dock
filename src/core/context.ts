@@ -107,6 +107,8 @@ export function gbrainEnv(ctx: Ctx, extra: Record<string, string> = {}): Record<
   Object.assign(env, networkEnv(ctx.config));
   // gbrain embeds through the Ollama gbrain-dock manages; its address may have moved off the default port.
   env.OLLAMA_BASE_URL = `${ctx.config.ollama.url.replace(/\/+$/, "")}/v1`;
+  // "Do not check for new versions" covers gbrain's own start-up check too (it reads GitHub).
+  if (!ctx.config.update.check) env.GBRAIN_SELF_UPGRADE_MODE = "off";
   return { ...env, ...extra };
 }
 

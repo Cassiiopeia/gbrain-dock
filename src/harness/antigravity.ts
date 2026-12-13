@@ -14,6 +14,7 @@ import { instructionsBody } from "./codex.ts";
 import { blockState, jsonState, planRemoveFromReceipt } from "./executor.ts";
 import { readReceipt } from "./receipts.ts";
 import { BRAIN_FIRST_BLOCK_ID, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_POINTER, MCP_SERVER_NAME, bearerHeaders, hasOfficialBrainFirstBlock, isDir } from "./shared.ts";
+import { settingsGuideSteps } from "./settings-guide.ts";
 import type { Finding, HarnessCtx, HarnessModule, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
 
 /** Antigravity's own folders inside a profile folder, newest layout first. */
@@ -185,7 +186,7 @@ function rulesSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
 async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Plan> {
   if (op === "remove") return planRemoveFromReceipt(ctx, target);
   const ins = inspect(ctx, target);
-  return { harness: "antigravity", target, operation: op, steps: [...mcpSteps(ctx, ins), ...rulesSteps(ctx, ins)], warnings: [] };
+  return { harness: "antigravity", target, operation: op, steps: [...mcpSteps(ctx, ins), ...rulesSteps(ctx, ins), ...settingsGuideSteps(ctx, target, ins.paths.rules)], warnings: [] };
 }
 
 export const antigravityModule: HarnessModule = {

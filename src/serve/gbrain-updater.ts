@@ -10,15 +10,14 @@ import { loadConfig } from "../core/config.ts";
 import { DockError } from "../core/contract.ts";
 import { gbrainEnv, type Ctx } from "../core/context.ts";
 import { inspectBrain } from "../core/brain.ts";
-import { tlsFetch } from "../core/download.ts";
 import { errorMessage } from "../core/errors.ts";
 import { findBun, findGbrainCli, makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { SingleFlight } from "../core/single-flight.ts";
 import { isInside } from "../maintenance/doc-discover-paths.ts";
 import { getSecret } from "../core/secrets.ts";
 import {
-  checkGbrainUpdate, clearInProgressMarker, createBackup, fetchLatestGbrain, installGbrainRef, installSpec, isUpdateWanted, listBackups,
-  locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, repoOf, restoreBackup,
+  checkGbrainUpdate, clearInProgressMarker, createBackup, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
+  locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, restoreBackup,
   runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, writeInProgressMarker, writeVersionRecord, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
 } from "../core/gbrain-update.ts";
@@ -131,7 +130,7 @@ export class GbrainUpdater {
     const ctx = this.freshCtx();
     const { token, bun } = await this.preflight(ctx);
     const channel = ctx.config.gbrain.channel;
-    const latest = await fetchLatestGbrain(repoOf(ctx.config.gbrain.pinnedRef), channel, { fetch: this.deps.fetch ?? (await tlsFetch(ctx)) });
+    const { latest, spec } = await gbrainTarget(ctx, this.deps.fetch);
     writeUpdateState(ctx, { latest, lastCheckAt: ctx.now().toISOString(), lastCheckError: null });
     const installed = readInstalledGbrain(ctx);
     if (!opts.force && !isUpdateWanted(channel, installed, latest)) {
@@ -150,7 +149,7 @@ export class GbrainUpdater {
     const { result } = this.deps.queue.submit({
       kind: "gbrain_upgrade",
       label: `update gbrain to ${latest.version ?? latest.commit} (${channel})`,
-      run: () => this.runUpdate(ctx, { token, bun, latest, from: installed, harnessBefore }),
+      run: () => this.runUpdate(ctx, { token, bun, latest, spec, from: installed, harnessBefore }),
       describe: (r: GbrainUpdateResult) => `${r.state}: ${r.steps.join(", ")}`,
     });
     const done = this.settle(ctx, result);
@@ -255,7 +254,7 @@ export class GbrainUpdater {
 
   private async runUpdate(
     ctx: Ctx,
-    job: { token: string; bun: string; latest: LatestGbrain; from: (GbrainBuild & { ref: string | null }) | null; harnessBefore: string },
+    job: { token: string; bun: string; latest: LatestGbrain; spec: string; from: (GbrainBuild & { ref: string | null }) | null; harnessBefore: string },
   ): Promise<GbrainUpdateResult> {
     const steps: string[] = [];
     const to: GbrainBuild = { version: job.latest.version, commit: job.latest.commit };
@@ -276,7 +275,7 @@ export class GbrainUpdater {
     }
     try {
       this.setPhase("install", steps);
-      const spec = installSpec(repoOf(ctx.config.gbrain.pinnedRef), job.latest.commit ?? job.latest.ref);
+      const spec = job.spec;
       const env = gbrainEnv(ctx, { BUN_BE_BUN: "1" });
       const version = await installGbrainRef(location, spec, { bun: job.bun, env, exec: this.deps.exec ?? realExec, otherDependencies: otherGlobalDependencies(join(backup.dir, "package")) });
       if (to.version && version !== to.version) throw new Error(`installed ${spec} reports version ${version}, expected ${to.version}`);

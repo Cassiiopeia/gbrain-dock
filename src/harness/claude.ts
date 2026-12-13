@@ -21,6 +21,7 @@ import {
   hasOfficialBrainFirstBlock,
   hasSameBearer,
 } from "./shared.ts";
+import { settingsGuideSteps } from "./settings-guide.ts";
 import type { Finding, HarnessCtx, HarnessModule, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
 
 export { discoverProfiles, gbrainLauncher, officialEnv, profileFor, profileOf, toPosixPath, type ClaudeProfile } from "./claude-profile.ts";
@@ -293,6 +294,7 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
       steps.push({ op: "block_upsert", path: profile.claudeMd, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: "add gbrain-dock's brain-first block (gbrain is not installed)" });
     }
   }
+  steps.push(...settingsGuideSteps(ctx, target, profile.claudeMd));
   return { harness: "claude-code", target, operation: op, steps, warnings: [] };
 }
 

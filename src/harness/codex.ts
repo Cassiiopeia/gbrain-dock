@@ -348,4 +348,5 @@ export const codexModule: HarnessModule = {
   detect: codexTargets,
   status,
   plan,
+  mcpFile: (target) => ({ kind: "block", path: codexPaths(target.root).config }),
 };

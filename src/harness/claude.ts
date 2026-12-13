@@ -315,4 +315,5 @@ export const claudeModule: HarnessModule = {
   },
   status,
   plan,
+  mcpFile: (target) => ({ kind: "json", path: profileOf(target).userConfig }),
 };

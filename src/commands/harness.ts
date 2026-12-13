@@ -135,7 +135,7 @@ export async function harnessCommand(
   const runOfficial = deps.runOfficial ?? gbrainOfficialRunner(hctx.gbrain);
   for (const plan of pending) results.push(await applyPlan(hctx, plan, runOfficial));
   // A profile connected just now also gets the team brains that are offered to the AI tools.
-  await syncTeamTools(ctx);
+  if (action === "install") await syncTeamTools(ctx);
   // Only a named profile records a choice; a bulk remove must not turn every profile off.
   if (named) for (const plan of plans) setHarnessChoice(ctx, plan.target, action === "install");
   const failed = results.some((r) => r.results.some((s) => s.outcome === "failed"));

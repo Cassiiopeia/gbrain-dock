@@ -18,13 +18,12 @@ function rowHtml(item) {
   const open = item.worklog ? `<button class="btn btn-sm" type="button" data-open-worklog data-date="${esc(item.worklog.date)}" data-id="${esc(item.worklog.id)}">${t("sessionsList.viewSummary")}</button>` : "";
   return `
     <tr>
-      <td class="mono nowrap">${esc(fmtTime(item.capturedAt))}</td>
-      <td>${esc(item.tool)}</td>
-      <td><strong>${esc(item.title)}</strong>${item.cwd ? `<div class="muted mono" title="${esc(item.cwd)}">${esc(item.cwd)}</div>` : ""}</td>
-      <td>${t("sessionsList.cyclesCount", { count: item.cycles.toLocaleString(LOCALE) })}</td>
-      <td>${sessionBadgesHtml(item.isSummarized, item.giveUp)}</td>
-      <td>${item.model ? `<span class="mono">${esc(item.model)}</span>` : `<span class="muted">-</span>`}</td>
-      <td>${open}</td>
+      <td class="mono session-time">${esc(fmtTime(item.capturedAt))}</td>
+      <td class="nowrap">${esc(item.tool)}</td>
+      <td><div class="session-title"><strong>${esc(item.title)}</strong>${item.cwd ? `<div class="muted mono" title="${esc(item.cwd)}">${esc(item.cwd)}</div>` : ""}</div></td>
+      <td class="nowrap">${t("sessionsList.cyclesCount", { count: item.cycles.toLocaleString(LOCALE) })}</td>
+      <td class="session-state">${sessionBadgesHtml(item.isSummarized, item.giveUp)}${item.model ? `<div class="muted mono session-model" title="${t("sessionsList.colModel")}">${esc(item.model)}</div>` : ""}</td>
+      <td class="nowrap">${open}</td>
     </tr>`;
 }
 
@@ -35,8 +34,8 @@ function rowsHtml(overview) {
     <div class="muted" style="margin-bottom:8px;">${t("sessionsList.showing", { matched: overview.matched.toLocaleString(LOCALE), shown: shown.toLocaleString(LOCALE) })}</div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>${t("sessionsList.colSavedAt")}</th><th>${t("sessionsList.colTool")}</th><th>${t("sessionsList.colTitleCwd")}</th><th>${t("sessionsList.colSaves")}</th><th>${t("sessionsList.colState")}</th><th>${t("sessionsList.colModel")}</th><th></th></tr></thead>
-        <tbody>${shown ? overview.items.map(rowHtml).join("") : `<tr><td colspan="7" class="muted">${empty}</td></tr>`}</tbody>
+        <thead><tr><th>${t("sessionsList.colSavedAt")}</th><th>${t("sessionsList.colTool")}</th><th>${t("sessionsList.colTitleCwd")}</th><th>${t("sessionsList.colSaves")}</th><th>${t("sessionsList.colState")}</th><th></th></tr></thead>
+        <tbody>${shown ? overview.items.map(rowHtml).join("") : `<tr><td colspan="6" class="muted">${empty}</td></tr>`}</tbody>
       </table>
     </div>
     ${overview.matched > shown ? `<div class="row" style="margin-top:10px;"><button class="btn btn-sm" type="button" id="sessions-more">${t("sessionsList.loadMore", { count: (overview.matched - shown).toLocaleString(LOCALE) })}</button></div>` : ""}`;

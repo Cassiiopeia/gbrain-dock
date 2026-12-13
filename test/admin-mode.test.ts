@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +11,9 @@ import { ENGINE_API_PREFIX, ENGINE_ROUTES, ENGINE_TOKEN_HEADER, fail, type Comma
 import { secretPath } from "../src/core/secrets.ts";
 import { createEngineHandler, type EngineApiDeps } from "../src/serve/api.ts";
 import { fakeManagement, FAKE_KEY, FAKE_URL, LOGIN_PATH } from "./fake-management.ts";
+
+// Storing a secret starts a real PowerShell process on Windows: over the 5 s default on a busy runner.
+setDefaultTimeout(30_000);
 
 type Data = Record<string, any>;
 

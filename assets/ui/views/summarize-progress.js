@@ -8,6 +8,7 @@ import { icon } from "../icons.js";
 import { LOCALE, t } from "../i18n.js";
 import { bindFailureGroups, failureGroupHtml } from "./failure-group.js";
 import { adviceHtml, bindAdvice, isOnlyResumable, stageDetailText } from "./run-advice.js";
+import { errorCard } from "../loader.js";
 
 const POLL_MS = 1000;
 const STATE_MARK = { pending: "○", running: "◐", done: "✓", skipped: "–", failed: "✕" };
@@ -255,7 +256,7 @@ async function poll(card, signal, scope) {
   } catch (error) {
     if (error.name === "AbortError") return false;
     // One failed answer (the server restarts between stages) does not end the following.
-    card.innerHTML = `<div class="card card-error"><div class="card-title">${t("summarizeProgress.loadFailedTitle", { title: SCOPES[scope].titles[0] })}</div><p>${esc(error.message)}</p></div>`;
+    card.innerHTML = errorCard(error.message, { title: t("summarizeProgress.loadFailedTitle", { title: SCOPES[scope].titles[0] }) });
     return isFollowingRun && card.isConnected && !signal.aborted;
   }
 }

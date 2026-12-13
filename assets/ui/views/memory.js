@@ -2,7 +2,7 @@
 // With no query the most recent items are shown. Input, search mode, count and kind survive leaving and returning.
 
 import { apiFetch, esc, showToast } from "../core.js";
-import { skelCard } from "../loader.js";
+import { skelCard, emptyCard, errorCard } from "../loader.js";
 import { LOCALE, t } from "../i18n.js";
 import { dayText, kindChipHtml, openMemoryDetail } from "./memory-detail.js";
 
@@ -46,8 +46,8 @@ function summaryText() {
 }
 
 function resultsHtml() {
-  if (state.error) return `<div class="card card-error"><p>${esc(state.error)}</p><button class="btn btn-sm" type="button" data-act="retry">${t("memory.retry")}</button></div>`;
-  if (!state.items.length) return `<div class="card muted">${state.shownQuery ? t("memory.noMatch") : t("memory.noItems")}</div>`;
+  if (state.error) return errorCard(state.error, { retryLabel: t("memory.retry"), retryAttr: 'data-act="retry"' });
+  if (!state.items.length) return emptyCard(state.shownQuery ? t("memory.noMatch") : t("memory.noItems"));
   return `
     <div class="muted mem-count">${esc(summaryText())}</div>
     <div class="card set-card mem-list">${state.items.map(rowHtml).join("")}</div>

@@ -178,6 +178,7 @@ export async function renderSettings(root, ctx) {
   const settingsLoaded = ctx.card(root.querySelector("#settings-form"), {
     key: "settings:main",
     label: t("settings.settingsLabel"),
+    alsoFills: ["language", "summary", "schedule", "network"].map((name) => root.querySelector(`#settings-${name}`)),
     load: (signal) => apiFetch("/api/settings", { signal }),
     render: (settings, element) => {
       root.querySelector("#settings-language").innerHTML = sectionHtml({ title: t("settings.languageTitle") }, [rowHtml({ label: t("language.label"), control: languagePickerHtml().replace(/<span>[^<]*<\/span>/, "") })]);

@@ -8,6 +8,7 @@ import { heroCardHtml } from "./dashboard-cards.js";
 import { evaluateDashboard } from "./dashboard-state.js";
 import { SEMANTIC_OFF_TEXT, pollFlow } from "./flow.js";
 import { componentCardHtml, componentIcon, handleRowClick, rowHtml } from "./status-rows.js";
+import { skelBars, skelBody } from "../loader.js";
 
 const HEALTH_REFRESH_MS = 30_000;
 /** A periodic refresh that does not finish within this time is dropped and retried on the next cycle. */
@@ -32,14 +33,12 @@ export function healthCardHtml() {
   return `
     <div id="health-card" aria-busy="true">
       <div class="card" style="margin-bottom:18px;">
-        <span class="sr-only">${t("health.loading")}</span>
-        <span class="skel skel-title"></span>
-        <span class="skel skel-line" style="width:72%"></span>
+        ${skelBody([72], { label: t("health.loading"), hasTitle: true })}
       </div>
       <div class="dash-grid">
-        <div class="card"><span class="skel skel-title"></span><span class="skel skel-line" style="width:80%"></span></div>
-        <div class="card"><span class="skel skel-title"></span><span class="skel skel-line" style="width:80%"></span></div>
-        <div class="card"><span class="skel skel-title"></span><span class="skel skel-line" style="width:80%"></span></div>
+        <div class="card">${skelBars([80], { hasTitle: true })}</div>
+        <div class="card">${skelBars([80], { hasTitle: true })}</div>
+        <div class="card">${skelBars([80], { hasTitle: true })}</div>
       </div>
     </div>`;
 }

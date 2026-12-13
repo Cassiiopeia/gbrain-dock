@@ -4,6 +4,7 @@ import { LOCALE, t } from "../i18n.js";
 import { apiFetch, esc, fmtTime } from "../core.js";
 import { sessionBadgesHtml } from "./concepts.js";
 import { openWorklogModal } from "./worklog-modal.js";
+import { errorCard } from "../loader.js";
 
 const PAGE = 30;
 const SEARCH_DELAY_MS = 300;
@@ -74,7 +75,7 @@ async function reload(root, ctx) {
     bindRows(root, ctx);
   } catch (error) {
     if (error.name === "AbortError") return;
-    rows.innerHTML = `<div class="card card-error"><p>${esc(error.message)}</p></div>`;
+    rows.innerHTML = errorCard(error.message);
   } finally {
     rows.removeAttribute("aria-busy");
   }

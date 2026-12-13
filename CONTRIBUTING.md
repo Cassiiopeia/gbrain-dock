@@ -100,3 +100,9 @@ Any view name works as the hash (`onboarding`, `harnesses`, `folders`, `settings
 Use the issue forms: **Bug report**, **Feature request** or **Question**. A bug report needs the steps, what you expected, what happened, your OS and the GBrain-Dock version (`gbrain-dock version`). Attach the output of `gbrain-dock doctor`; it never contains keys, but remove company host names and private paths. Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 By contributing you agree that your work is released under the [MIT License](LICENSE).
+
+## Clean-install test
+
+`bun run build`, then `bun scripts/e2e.ts --exe dist/gbrain-dock.exe` installs gbrain into temporary folders from nothing, uses it, deletes everything and runs edge cases (broken settings, taken port, deleted brain, model down). A stand-in model server is part of the script.
+
+`--real` also installs, uninstalls and reinstalls for real. It changes the user profile and registry, so it needs `GBRAIN_DOCK_E2E_REAL=1`, refuses when an install or data already exists, and is meant for the *Clean install* workflow on an empty runner.

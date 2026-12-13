@@ -154,6 +154,8 @@ export interface AppConfig {
   };
   /** Team brains this PC reads over MCP (src/brains/brains.ts); their keys are secrets, not here. */
   teamBrains: TeamBrain[];
+  /** Admin mode: the management server of a shared gbrain (src/admin/); its key is a stored secret. null: not an admin PC. */
+  management: { url: string } | null;
   /** Document folder discovery: scan limits, exclusions and AI use. */
   discover: DiscoverConfig;
 }
@@ -229,6 +231,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   update: { check: true, auto: true, checkIntervalHours: 1, source: null, verifyTls: true },
   discover: defaultDiscoverConfig(),
   teamBrains: [],
+  management: null,
 };
 
 function merge<T>(base: T, over: unknown): T {

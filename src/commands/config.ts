@@ -24,6 +24,7 @@ function typeName(v: unknown): string {
 export function validateConfigValue(path: string[], value: unknown): unknown {
   const key = path.join(".");
   if (path.length === 0 || key === "version") throw new DockError("bad_config_key", `${key || "(empty)"} cannot be set`);
+  if (path[0] === "management") throw new DockError("bad_config_key", "management is changed with: gbrain-dock admin connect (the key is checked first)");
   const def = getPointer(DEFAULT_CONFIG, path);
   const parent = getPointer(DEFAULT_CONFIG, path.slice(0, -1));
   if (def === undefined && !(parent && typeof parent === "object" && !Array.isArray(parent) && path[path.length - 1] in (parent as object))) {

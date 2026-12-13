@@ -11,7 +11,7 @@ import type { Ctx } from "./context.ts";
 import { writeTextAtomic } from "./fsutil.ts";
 import { BUNDLE_ID } from "./product.ts";
 
-export type SecretName = "api-key" | "mcp-token" | "update-token";
+export type SecretName = "api-key" | "mcp-token" | "update-token" | `brain-${string}`;
 
 export function secretPath(ctx: Ctx, name: SecretName): string {
   return join(ctx.stateDir, "secrets", `${name}.dpapi`);

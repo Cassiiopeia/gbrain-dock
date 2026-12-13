@@ -8,6 +8,7 @@
 // --real writes to the user profile and the registry. It runs only with GBRAIN_DOCK_E2E_REAL=1 and refuses when an install,
 // settings or a brain are already there: it only ever deletes what it made itself (CI runners are empty every time).
 
+import { teamBrain } from "./e2e-team.ts";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -54,13 +55,13 @@ const model = Bun.serve({
 
 // Running the program.
 type Reply = { ok?: boolean; code?: string; data?: any; summary?: string; next?: string; error?: { message?: string } };
-interface Box {
+export interface Box {
   home: string;
   real: boolean;
   exe: string;
 }
 
-async function run(box: Box, args: string[], { allowFail = false, minutes = 8 } = {}): Promise<Reply & { exit: number; text: string }> {
+export async function run(box: Box, args: string[], { allowFail = false, minutes = 8 } = {}): Promise<Reply & { exit: number; text: string }> {
   const command = [box.exe, ...args, ...(box.real ? [] : ["--home", box.home])];
   const child = Bun.spawn(command, { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GBRAIN_DOCK_HEADLESS: "1" } });
   const timer = setTimeout(() => child.kill(), minutes * 60_000);
@@ -261,6 +262,8 @@ const cases: Record<string, () => Promise<void>> = {
       await removeSandbox(box);
     }
   },
+
+  "team-brain": () => teamBrain({ sandbox, removeSandbox, configure, install, run, healthy, maintain, check, stateDir }),
 
   async "model-down"() {
     const box = sandbox("modeldown");

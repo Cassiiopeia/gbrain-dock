@@ -152,8 +152,17 @@ export interface AppConfig {
     /** false: accept the feed host's certificate unverified (network.verifyTls=false does it for every request). */
     verifyTls: boolean;
   };
+  /** Team brains this PC reads over MCP (src/brains/brains.ts); their keys are secrets, not here. */
+  teamBrains: TeamBrain[];
   /** Document folder discovery: scan limits, exclusions and AI use. */
   discover: DiscoverConfig;
+}
+
+export interface TeamBrain {
+  id: string;
+  name: string;
+  url: string;
+  enabled: boolean;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -215,6 +224,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   schedule: { enabled: false, days: ["mon", "tue", "wed", "thu", "fri"], times: ["12:00", "17:20"] },
   update: { check: true, auto: true, checkIntervalHours: 1, source: null, verifyTls: true },
   discover: defaultDiscoverConfig(),
+  teamBrains: [],
 };
 
 function merge<T>(base: T, over: unknown): T {

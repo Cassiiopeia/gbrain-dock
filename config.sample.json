@@ -208,5 +208,6 @@
     "checkIntervalHours": 1,
     "source": null,
     "verifyTls": true
-  }
+  },
+  "teamBrains": []
 }

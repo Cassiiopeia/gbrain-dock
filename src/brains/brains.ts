@@ -1,0 +1,149 @@
+// Team brains: other people's gbrain servers this PC reads over MCP, next to the local brain. The list (name, address,
+// on/off) is in config.json; keys are stored secrets. Nothing is written to a team brain from here and all processing
+// stays on this PC.
+
+import { configPath, loadConfig, type TeamBrain } from "../core/config.ts";
+import type { Ctx } from "../core/context.ts";
+import { DockError } from "../core/contract.ts";
+import type { MemoryItem } from "../core/contract-memory.ts";
+import { errorMessage } from "../core/errors.ts";
+import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
+import { m } from "../core/i18n.ts";
+import { deleteSecret, getSecret, hasSecret, setSecret } from "../core/secrets.ts";
+import { makeMcpClient } from "../maintenance/mcp-client.ts";
+import { localMcp } from "../maintenance/mcp-local.ts";
+import { listMemory, parseMemoryQuery } from "../maintenance/memory-store.ts";
+import type { FetchLike } from "../serve/probes.ts";
+
+/** The id the local brain has in a search; a team brain cannot take it. */
+export const LOCAL_BRAIN = "local";
+const PROBE_TIMEOUT_MS = 15_000;
+
+export interface BrainView extends TeamBrain {
+  hasKey: boolean;
+  hasAdminKey: boolean;
+}
+
+export interface BrainHit extends MemoryItem {
+  brainId: string;
+}
+
+export interface BrainSearch {
+  hits: BrainHit[];
+  /** Brains that did not answer, with why; the others' results are still returned. */
+  failed: { brainId: string; error: string }[];
+}
+
+const keyName = (id: string) => `brain-${id}-key` as const;
+export const adminName = (id: string) => `brain-${id}-admin` as const;
+
+/** The list as saved now: a serve that is already running must see a brain connected a moment ago. */
+const saved = (ctx: Ctx): TeamBrain[] => loadConfig(ctx.stateDir).teamBrains;
+
+export function listBrains(ctx: Ctx): BrainView[] {
+  return saved(ctx).map((brain) => ({ ...brain, hasKey: hasSecret(ctx, keyName(brain.id)), hasAdminKey: hasSecret(ctx, adminName(brain.id)) }));
+}
+
+function write(ctx: Ctx, teamBrains: TeamBrain[]): void {
+  const file = configPath(ctx.stateDir);
+  const read = readJsonObject(file);
+  if (read.state === "invalid") throw new DockError("config_invalid", `${file} is invalid: ${read.error}`);
+  writeJsonAtomic(file, { ...(read.state === "ok" ? read.value : { version: 1 }), teamBrains });
+}
+
+export function findBrain(ctx: Ctx, id: string): TeamBrain {
+  const brain = saved(ctx).find((entry) => entry.id === id);
+  if (!brain) throw new DockError("not_found", m("brains.unknown", { id }));
+  return brain;
+}
+
+/** A readable id from the name; names without latin letters get "team", and a taken id gets a number. */
+function newId(name: string, taken: string[]): string {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "team";
+  let id = base === LOCAL_BRAIN ? `${base}-team` : base;
+  for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`;
+  return id;
+}
+
+/** `https://host` and `https://host/mcp` mean the same server. */
+export function mcpAddress(url: string): string {
+  const trimmed = url.trim().replace(/\/+$/, "");
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    // Not an address at all: the user gets the same message as for a wrong one.
+    throw new DockError("bad_request", m("brains.badUrl"));
+  }
+  if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) throw new DockError("bad_request", m("brains.badUrl"));
+  return parsed.pathname === "/" ? `${trimmed}/mcp` : trimmed;
+}
+
+export interface NewBrain {
+  name: string;
+  url: string;
+  key: string;
+  /** The server's admin token: with it this PC can manage members and keys. */
+  adminKey?: string;
+}
+
+/** Saved only after the server answered a search with this key. */
+export async function connectBrain(ctx: Ctx, input: NewBrain, fetch?: FetchLike): Promise<BrainView> {
+  const name = String(input.name ?? "").trim().slice(0, 60);
+  const key = String(input.key ?? "").trim();
+  if (!name || !key) throw new DockError("bad_request", m("brains.needNameAndKey"));
+  const url = mcpAddress(String(input.url ?? ""));
+  const brains = saved(ctx);
+  if (brains.some((brain) => brain.url === url)) throw new DockError("bad_request", m("brains.already"));
+  try {
+    await makeMcpClient({ url, token: key, fetch, timeoutMs: PROBE_TIMEOUT_MS }).callTool("query", { query: "ping", limit: 1 });
+  } catch (error) {
+    throw new DockError("brain_unreachable", m("brains.unreachable", { error: errorMessage(error) }));
+  }
+  const id = newId(name, brains.map((brain) => brain.id));
+  await setSecret(ctx, keyName(id), key);
+  if (input.adminKey?.trim()) await setSecret(ctx, adminName(id), input.adminKey.trim());
+  write(ctx, [...brains, { id, name, url, enabled: true }]);
+  return listBrains(ctx).find((brain) => brain.id === id)!;
+}
+
+/** Off: the brain is neither searched nor offered to the AI tools; its keys stay. */
+export function setBrainEnabled(ctx: Ctx, id: string, enabled: boolean): BrainView {
+  findBrain(ctx, id);
+  write(ctx, saved(ctx).map((brain) => (brain.id === id ? { ...brain, enabled } : brain)));
+  return listBrains(ctx).find((brain) => brain.id === id)!;
+}
+
+export function removeBrain(ctx: Ctx, id: string): void {
+  findBrain(ctx, id);
+  deleteSecret(ctx, keyName(id));
+  deleteSecret(ctx, adminName(id));
+  write(ctx, saved(ctx).filter((brain) => brain.id !== id));
+}
+
+/** One search over the local brain and the connected team brains; `ids` narrows it. */
+export async function searchBrains(ctx: Ctx, q: string, ids?: string[], fetch?: FetchLike): Promise<BrainSearch> {
+  const query = parseMemoryQuery({ q });
+  const result: BrainSearch = { hits: [], failed: [] };
+  if (!query.q) return result;
+  const wanted = (id: string) => !ids || ids.includes(id);
+  const targets = [...(wanted(LOCAL_BRAIN) ? [LOCAL_BRAIN] : []), ...saved(ctx).filter((brain) => brain.enabled && wanted(brain.id)).map((brain) => brain.id)];
+  const answers = await Promise.all(
+    targets.map(async (brainId) => {
+      try {
+        const mcp = brainId === LOCAL_BRAIN ? await localMcp(ctx, ctx.config, fetch) : makeMcpClient({ url: findBrain(ctx, brainId).url, token: (await getSecret(ctx, keyName(brainId))) ?? "", fetch, timeoutMs: PROBE_TIMEOUT_MS });
+        if (!mcp) throw new Error(m("api.memory.notSetup"));
+        const docSources = brainId === LOCAL_BRAIN ? [ctx.config.ingest.source, ...ctx.config.docsFolders.map((folder) => folder.source)] : [];
+        const list = await listMemory(mcp, [...new Set(docSources)].filter((source) => source !== "default"), query);
+        return list.items.map((item): BrainHit => ({ ...item, brainId, deletable: false }));
+      } catch (error) {
+        // One brain being away must not hide what the others answered; it is named in the result.
+        result.failed.push({ brainId, error: errorMessage(error) });
+        return [];
+      }
+    }),
+  );
+  // Each brain ranks its own results, so they are interleaved: no brain's hits bury another's.
+  for (let i = 0; answers.some((list) => i < list.length); i++) for (const list of answers) if (list[i]) result.hits.push(list[i]);
+  return result;
+}

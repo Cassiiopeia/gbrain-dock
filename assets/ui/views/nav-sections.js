@@ -17,6 +17,18 @@ const SECTIONS = {
     ["ses-sec-backfill", t("navsec.backfill")],
     ["ses-sec-list", t("navsec.list")],
   ],
+  settings: [
+    ["set-nav-language", t("settings.languageTitle")],
+    ["set-nav-guide", t("guide.settingsTitle")],
+    ["set-nav-llm", t("settings.llmLabel")],
+    ["set-nav-store", t("settingsSections.storeTitle")],
+    ["set-nav-summary", t("aiSettings.summaryTitle")],
+    ["set-nav-schedule", t("settingsSections.scheduleTitle")],
+    ["set-nav-network", t("settings.01")],
+    ["set-nav-general", t("settings.generalTitle")],
+    ["set-nav-storage", t("settings.storageTitle")],
+    ["set-nav-uninstall", t("settingsUninstall.sectionTitle")],
+  ],
 };
 
 /** Where a section counts as started, below the fixed header (px). */

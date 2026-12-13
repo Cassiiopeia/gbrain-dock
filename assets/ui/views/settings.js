@@ -143,16 +143,16 @@ async function pollStorage(root, ctx, first) {
 
 export async function renderSettings(root, ctx) {
   ctx.frame(`
-    ${slot("settings-language", skelCard(1))}
-    <div id="settings-guide">${sectionHtml({ title: t("guide.settingsTitle") }, [rowHtml({ label: t("guide.settingsLabel"), help: t("guide.settingsHelp"), control: `<button class="btn btn-sm" type="button" data-open-guide>${t("guide.settingsOpen")}</button>` })])}</div>
-    ${slot("settings-llm", skelCard(4))}
-    ${slot("settings-store", skelCard(2))}
-    ${slot("settings-summary", skelCard(5))}
-    ${slot("settings-schedule", skelCard(3))}
-    ${slot("settings-network", skelCard(6))}
-    ${slot("settings-form", skelCard(3))}
-    ${slot("settings-storage", skelTable(5))}
-    <div id="settings-uninstall">${uninstallSectionHtml()}</div>
+    <div class="sec-group" id="set-nav-language" data-section>${slot("settings-language", skelCard(1))}</div>
+    <div class="sec-group" id="set-nav-guide" data-section><div id="settings-guide">${sectionHtml({ title: t("guide.settingsTitle") }, [rowHtml({ label: t("guide.settingsLabel"), help: t("guide.settingsHelp"), control: `<button class="btn btn-sm" type="button" data-open-guide>${t("guide.settingsOpen")}</button>` })])}</div></div>
+    <div class="sec-group" id="set-nav-llm" data-section>${slot("settings-llm", skelCard(4))}</div>
+    <div class="sec-group" id="set-nav-store" data-section>${slot("settings-store", skelCard(2))}</div>
+    <div class="sec-group" id="set-nav-summary" data-section>${slot("settings-summary", skelCard(5))}</div>
+    <div class="sec-group" id="set-nav-schedule" data-section>${slot("settings-schedule", skelCard(3))}</div>
+    <div class="sec-group" id="set-nav-network" data-section>${slot("settings-network", skelCard(6))}</div>
+    <div class="sec-group" id="set-nav-general" data-section>${slot("settings-form", skelCard(3))}</div>
+    <div class="sec-group" id="set-nav-storage" data-section>${slot("settings-storage", skelTable(5))}</div>
+    <div class="sec-group" id="set-nav-uninstall" data-section><div id="settings-uninstall">${uninstallSectionHtml()}</div></div>
   `);
   bindUninstallSection(root);
   root.querySelector("[data-open-guide]")?.addEventListener("click", () => void navigateTo("guide"));

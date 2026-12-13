@@ -1,13 +1,15 @@
 // Server view (admin mode only): state and control of the shared gbrain server, its configuration and its log.
 
-import { apiFetch, esc, openModal, closeModal, renderCurrentView, showToast, withBusy } from "../core.js";
+import { apiFetch, esc, renderCurrentView, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { skelCard, slot } from "../loader.js";
+import { mountMembers } from "./server-members.js";
+import { confirmAction, NO_DATA } from "./server-shared.js";
+import { mountTeams } from "./server-teams.js";
 import { mountTokens } from "./server-tokens.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 
 const LOG_LINES = 200;
-const NO_DATA = "-";
 /** Actions that cut other people off ask first. */
 const CONFIRM_KEYS = { stop: "server.confirmStop", restart: "server.confirmRestart" };
 
@@ -79,14 +81,7 @@ function onAction(button) {
   const action = button.dataset.serverAction;
   const confirmKey = CONFIRM_KEYS[action];
   if (!confirmKey) return void send(button, action);
-  openModal({
-    title: t(`server.${action}`),
-    bodyHtml: `<p>${t(confirmKey)}</p>`,
-    footerButtons: [
-      { label: t("server.cancel"), onClick: closeModal },
-      { label: t(`server.${action}`), cls: "btn-danger", onClick: () => (closeModal(), void send(button, action)) },
-    ],
-  });
+  confirmAction({ title: t(`server.${action}`), text: t(confirmKey), label: t(`server.${action}`), run: () => send(button, action) });
 }
 
 export async function renderServer(root, ctx) {
@@ -94,6 +89,8 @@ export async function renderServer(root, ctx) {
     ${slot("server-status", skelCard(4))}
     ${slot("server-config", skelCard(5))}
     ${slot("server-tokens", skelCard(3))}
+    ${slot("server-members", skelCard(3))}
+    ${slot("server-teams", skelCard(3))}
     ${slot("server-logs", skelCard(5))}
   `);
   const card = (id, path, label, html, bind) =>
@@ -106,8 +103,15 @@ export async function renderServer(root, ctx) {
         bind?.(element);
       },
     });
+  // One read for every section that names a store.
+  const teams = apiFetch("/api/admin/teams", { signal: ctx.signal }).then(
+    (data) => data.teams,
+    () => [],
+  );
   await Promise.all([
-    mountTokens(root.querySelector("#server-tokens"), ctx.signal),
+    mountTokens(root.querySelector("#server-tokens"), ctx.signal, teams),
+    mountMembers(root.querySelector("#server-members"), ctx.signal, teams),
+    mountTeams(root.querySelector("#server-teams"), ctx.signal),
     card("#server-status", "server", t("server.status"), statusHtml, (element) => {
       for (const button of element.querySelectorAll("[data-server-action]")) button.addEventListener("click", () => onAction(button));
     }),

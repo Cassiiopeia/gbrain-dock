@@ -4,7 +4,7 @@
 // so no embedding is requested. Skipped when the global gbrain is not installed.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { run } from "../src/cli.ts";
@@ -201,7 +201,8 @@ describe.skipIf(!GBRAIN_CLI)("integration: setup + serve with the real gbrain", 
     await acquireLock();
     [port, uiPort] = await pickPorts(2);
     // A short base path: gbrain's IPC socket path under <home>/.gbrain/run must stay under 107 bytes.
-    home = mkdtempSync(join(tmpdir(), "gbdi-"));
+    // realpath: macOS /var is a symlink and gbrain refuses a content root below one.
+    home = realpathSync(mkdtempSync(join(tmpdir(), "gbdi-")));
     mkdirSync(join(home, ".gbrain-dock"), { recursive: true });
     writeFileSync(
       join(home, ".gbrain-dock", "config.json"),
@@ -460,7 +461,10 @@ describe.skipIf(!GBRAIN_CLI)("integration: setup + serve with the real gbrain", 
     for (const text of transcripts) for (const s of secrets) expect(text.includes(s)).toBe(false);
     const files = filesUnder(ctx.stateDir);
     expect(files.some((f) => f.endsWith("gbrain-server.log"))).toBe(true);
-    for (const f of files) {
+    // The secret store itself holds the value on isolated (--home) runs outside Windows: it must be owner-only instead.
+    const store = join(ctx.stateDir, "secrets");
+    for (const f of files.filter((file) => process.platform !== "win32" && file.startsWith(store))) expect(statSync(f).mode & 0o077).toBe(0);
+    for (const f of files.filter((file) => process.platform === "win32" || !file.startsWith(store))) {
       const text = readFileSync(f, "latin1");
       for (const s of secrets) if (text.includes(s)) throw new Error(`${f} contains a secret`);
     }

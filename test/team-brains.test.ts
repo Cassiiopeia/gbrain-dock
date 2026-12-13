@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,9 @@ import { loadConfig } from "../src/core/config.ts";
 import type { Ctx } from "../src/core/context.ts";
 import { writeJsonAtomic } from "../src/core/fsutil.ts";
 import { setSecret } from "../src/core/secrets.ts";
+
+// Storing a secret starts a real PowerShell process: 4-5 s per test on a quiet PC, over the 5 s default on a busy one.
+setDefaultTimeout(30_000);
 
 test("a team server address gets /mcp when it names no path, and never carries a password", () => {
   expect(mcpAddress("https://brain.example.com/")).toBe("https://brain.example.com/mcp");

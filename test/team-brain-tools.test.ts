@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,9 @@ import { setSecret } from "../src/core/secrets.ts";
 import { codexModule, mcpBlockBody } from "../src/harness/codex.ts";
 import { applyPlan, planRemoveFromReceipt } from "../src/harness/executor.ts";
 import type { HarnessCtx, Target } from "../src/harness/types.ts";
+
+// Storing a secret starts a real PowerShell process: 4-5 s per test on a quiet PC, over the 5 s default on a busy one.
+setDefaultTimeout(30_000);
 
 const LOCAL = "http://127.0.0.1:3999/mcp";
 

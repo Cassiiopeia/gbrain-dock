@@ -1,5 +1,6 @@
 // One handler per step kind; each checks the receipt and the file before it writes anything.
 
+import { isRecordedValue, jsonDigest } from "./receipts.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { findBlock, normalizeBody, removeBlock, upsertBlock } from "../core/blocks.ts";
 import {
@@ -92,7 +93,7 @@ function jsonSet(step: StepOf<"json_set">, run: StepRun): StepResult {
   let outcome: StepOutcome;
   if (current === undefined) outcome = record ? "updated" : "written";
   else if (record) {
-    if (!jsonEqual(current, record.value)) return stepResult(step, "skipped_modified", "entry edited by hand since gbrain-dock wrote it");
+    if (!isRecordedValue(record, current)) return stepResult(step, "skipped_modified", "entry edited by hand since gbrain-dock wrote it");
     if (jsonEqual(current, step.value)) return stepResult(step, "unchanged");
     outcome = "updated";
   } else return stepResult(step, "skipped_foreign", "entry exists and was not written by gbrain-dock; left as is");
@@ -105,7 +106,7 @@ function jsonSet(step: StepOf<"json_set">, run: StepRun): StepResult {
     path: step.path,
     pointer: step.pointer,
     jsonc: step.jsonc,
-    value: step.value,
+    sha256: jsonDigest(step.value),
     previous: record?.previous,
     createdFile: record?.createdFile ?? read.state === "missing",
   });
@@ -174,7 +175,7 @@ function jsonRemove(step: StepOf<"json_remove">, run: StepRun): StepResult {
     run.dropItem(record);
     return stepResult(step, "removed", "entry already gone");
   }
-  if (!jsonEqual(current, record.value)) {
+  if (!isRecordedValue(record, current)) {
     run.dropItem(record);
     return stepResult(step, "kept_modified", "entry edited by hand; left in place and no longer managed");
   }

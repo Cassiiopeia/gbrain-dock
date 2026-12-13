@@ -10,6 +10,7 @@ import type { MemoryItem } from "../core/contract-memory.ts";
 import { errorMessage } from "../core/errors.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import { m } from "../core/i18n.ts";
+import { redactText } from "../core/redact.ts";
 import { deleteSecret, getSecret, hasSecret, setSecret } from "../core/secrets.ts";
 import { makeMcpClient } from "../maintenance/mcp-client.ts";
 import { localMcp } from "../maintenance/mcp-local.ts";
@@ -88,6 +89,8 @@ export interface NewBrain {
   key?: string;
   /** The server's admin token: with it this PC can manage members and keys. */
   adminKey?: string;
+  /** Name of this PC, kept with the brain. */
+  device?: string;
 }
 
 /** Saved only after the server answered a search with this key. */
@@ -105,12 +108,16 @@ export async function connectBrain(ctx: Ctx, input: NewBrain, fetch?: FetchLike)
   try {
     await makeMcpClient({ url, token: key, fetch, timeoutMs: PROBE_TIMEOUT_MS }).callTool("query", { query: "ping", limit: 1 });
   } catch (error) {
-    throw new DockError("brain_unreachable", m("brains.unreachable", { error: errorMessage(error) }));
+    // Turned into a coded error below; the key is masked in case the server echoed it.
+    const reason = redactText(errorMessage(error), [key]);
+    // The server answered and turned the key down: not the same problem as a server that is away.
+    if (/ HTTP 40[13]:/.test(reason)) throw new DockError("brain_refused", m("brains.keyRefused"));
+    throw new DockError("brain_unreachable", m("brains.unreachable", { error: reason }));
   }
   const id = newId(name, brains.map((brain) => brain.id));
   await setSecret(ctx, keyName(id), key);
   if (adminKey) await setSecret(ctx, adminName(id), adminKey);
-  write(ctx, [...brains, { id, name, url, enabled: true }]);
+  write(ctx, [...brains, { id, name, url, enabled: true, ...(input.device ? { device: input.device } : {}) }]);
   return listBrains(ctx).find((brain) => brain.id === id)!;
 }
 

@@ -15,7 +15,7 @@ export interface ParsedArgs {
   flags: Record<string, string | boolean>;
 }
 
-const VALUE_FLAGS = new Set(["home", "port", "harness", "target", "profile", "api-key-file", "docs", "ca-file", "set", "tail", "source", "channel", "steps", "from", "url"]);
+const VALUE_FLAGS = new Set(["home", "port", "harness", "target", "profile", "api-key-file", "docs", "ca-file", "set", "tail", "source", "channel", "steps", "from", "url", "id", "name", "q", "brains", "person", "read", "write", "out", "file", "device"]);
 
 export function parseArgs(argv: string[]): ParsedArgs {
   const positionals: string[] = [];
@@ -53,7 +53,7 @@ const HELP = {
     summarize: "summarize captured sessions into worklog pages (--apply starts it in gbrain-dock serve)",
     brain: "brain restore --from <brain folder> [--apply]: put an existing brain (an earlier setup or a backup) in place of the current one, which is set aside; sources are re-stamped, a new MCP token is issued and the AI tools reconnected",
     "gbrain-update": "gbrain version on GitHub vs installed (--check asks now; --apply installs with backup, verification and rollback; --rollback --apply restores the previous version)",
-    team: "team brains read over MCP: team [list|connect --name n --url u --key-stdin|enable|disable|remove --id x|search --q words] [--apply]",
+    team: "team brains read over MCP: team [list|connect --name n --url u --key-stdin|enable|disable|remove --id x|search --q words|invite create --id x --person n --out file|invite accept --file f (or --stdin) [--device n]] [--apply]",
     config: "show config.json (--set key=value --apply to change one value)",
     uninstall: "uninstall [--apply] [--ask] [--remove-data] [--remove-brain] [--remove-ollama]: remove gbrain-dock from this PC (--ask opens the choice window Apps & features shows); data stays unless chosen",
     storage: "storage [cleanup] [--apply]: where gbrain-dock keeps things on this PC and how big they are; cleanup removes old backups and download leftovers",

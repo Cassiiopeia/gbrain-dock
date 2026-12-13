@@ -612,5 +612,13 @@
   "llm-models.08": "먼저 기본 주소를 입력하세요.",
   "llm-models.09": "사용할 수 있는 채팅 모델이 없습니다.",
   "llm-models.hintKey": "제공자 대시보드에서 키를 확인하세요.",
-  "llm-models.hintNetwork": "설정의 프록시, CA 파일, 인증서 설정을 확인하세요."
+  "llm-models.hintNetwork": "설정의 프록시, CA 파일, 인증서 설정을 확인하세요.",
+  "brains.keyRefused": "팀 저장소 서버가 이 접속 키를 받아주지 않았습니다.",
+  "invite.needPerson": "누구에게 줄 초대인지 입력하세요.",
+  "invite.containsKey": "이 파일에는 접속 키가 들어 있습니다. 받을 사람에게만 보내고, 참여가 끝나면 지우세요.",
+  "invite.notInvite": "팀 초대 파일이 아닙니다.",
+  "invite.version": "다른 버전의 GBrain-Dock에서 만든 초대 파일입니다. 앱을 업데이트한 뒤 다시 시도하세요.",
+  "invite.incomplete": "초대 파일의 내용이 빠졌거나 바뀌었습니다. 새 초대를 요청하세요.",
+  "invite.refused": "이 초대의 키는 더 이상 쓸 수 없습니다(폐기되었거나 만료됨). 새 초대를 요청하세요.",
+  "invite.outExists": "{path} 파일이 이미 있습니다. 다른 이름을 정하세요."
 }

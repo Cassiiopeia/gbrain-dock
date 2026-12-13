@@ -2,6 +2,7 @@
 
 import { issueKey, readAccess, replaceKey, revokeKey, type KeyRequest } from "../brains/admin.ts";
 import { connectBrain, listBrains, removeBrain, searchBrains, setBrainEnabled, setBrainTools, type NewBrain } from "../brains/brains.ts";
+import { acceptInvite, createInvite, parseInvite, type InviteRequest } from "../brains/invite.ts";
 import { planTeamTools, syncTeamTools } from "../brains/tools.ts";
 import type { Ctx } from "../core/context.ts";
 import { ok } from "../core/contract.ts";
@@ -44,6 +45,19 @@ export function brainRoutes(deps: { requestCtx: (apply: boolean) => Ctx; fetch?:
       const { id, keyId } = await body<{ id: string; keyId: string }>(req);
       await revokeKey(deps.requestCtx(true), id, keyId, deps.fetch);
       return ok("team", "applied", { revoked: keyId }, { apply: true });
+    },
+    "POST /brains/invite": async (req) => {
+      const { id, ...request } = await body<InviteRequest & { id: string }>(req);
+      return ok("team", "applied", await createInvite(deps.requestCtx(true), id, request, deps.fetch), { apply: true });
+    },
+    // Shows where an invite leads before joining; the key stays out of the answer.
+    "POST /brains/invite/check": async (req) => {
+      const { name, url } = parseInvite((await body<{ text?: unknown }>(req)).text);
+      return ok("team", "plan", { name, url });
+    },
+    "POST /brains/invite/accept": async (req) => {
+      const request = await body<{ text?: unknown; device?: string }>(req);
+      return ok("team", "applied", await acceptInvite(deps.requestCtx(true), request.text, { device: request.device, fetch: deps.fetch }), { apply: true });
     },
     "GET /brains/search": async (_req, url) => {
       const ids = url.searchParams.get("brains");

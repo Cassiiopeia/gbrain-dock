@@ -612,5 +612,13 @@
   "llm-models.08": "请先输入基础地址。",
   "llm-models.09": "服务商未返回可用的聊天模型。",
   "llm-models.hintKey": "请在服务商后台检查密钥。",
-  "llm-models.hintNetwork": "请检查设置中的代理、CA 文件和证书选项。"
+  "llm-models.hintNetwork": "请检查设置中的代理、CA 文件和证书选项。",
+  "brains.keyRefused": "团队服务器不接受此访问密钥。",
+  "invite.needPerson": "请输入邀请对象。",
+  "invite.containsKey": "此文件包含访问密钥。请只发送给受邀者，对方加入后删除。",
+  "invite.notInvite": "这不是团队邀请文件。",
+  "invite.version": "此邀请由其他版本的 GBrain-Dock 创建。请更新应用后重试。",
+  "invite.incomplete": "邀请文件不完整或已被修改。请索取新的邀请。",
+  "invite.refused": "此邀请中的密钥已失效（已撤销或过期）。请索取新的邀请。",
+  "invite.outExists": "{path} 已存在。请换一个文件名。"
 }

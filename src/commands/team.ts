@@ -3,18 +3,22 @@
 // gbrain-dock team enable|disable|remove --id <id> [--apply]
 // gbrain-dock team tools --id <id> --on|--off [--apply]     offer a brain to the connected AI tools, or withdraw it
 // gbrain-dock team search --q <words> [--brains local;dev]
+// gbrain-dock team invite create|accept                     see team-invite.ts
 
 import { connectBrain, listBrains, removeBrain, searchBrains, setBrainEnabled, setBrainTools } from "../brains/brains.ts";
 import { planTeamTools, syncTeamTools } from "../brains/tools.ts";
 import type { ParsedArgs } from "../cli.ts";
 import type { Ctx } from "../core/context.ts";
 import { DockError, ok, type CommandResult } from "../core/contract.ts";
+import type { FetchLike } from "../serve/probes.ts";
+import { teamInviteCommand } from "./team-invite.ts";
 
-export async function teamCommand(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
+export async function teamCommand(ctx: Ctx, args: ParsedArgs, deps: { fetch?: FetchLike } = {}): Promise<CommandResult> {
   const action = args.positionals[0] ?? "list";
   const flag = (name: string) => (typeof args.flags[name] === "string" ? (args.flags[name] as string) : "");
   const next = (extra: string) => ({ next: `gbrain-dock team ${action} ${extra} --apply` });
   if (action === "list") return ok("team", "status", { brains: listBrains(ctx) });
+  if (action === "invite") return teamInviteCommand(ctx, args, deps);
   if (action === "search") {
     const ids = flag("brains").split(/[;,]/).filter(Boolean);
     return ok("team", "status", await searchBrains(ctx, flag("q"), ids.length ? ids : undefined));

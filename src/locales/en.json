@@ -612,5 +612,13 @@
   "llm-models.08": "Enter the base URL first.",
   "llm-models.09": "The provider returned no usable chat models.",
   "llm-models.hintKey": "Check the key in your provider dashboard.",
-  "llm-models.hintNetwork": "Check the proxy, CA file and certificate settings in Settings."
+  "llm-models.hintNetwork": "Check the proxy, CA file and certificate settings in Settings.",
+  "brains.keyRefused": "The team server did not accept this access key.",
+  "invite.needPerson": "Enter who the invite is for.",
+  "invite.containsKey": "This file contains an access key. Send it only to the person it is for, and delete it after they joined.",
+  "invite.notInvite": "This is not a team invite file.",
+  "invite.version": "This invite was made by a different version of GBrain-Dock. Update the app and try again.",
+  "invite.incomplete": "The invite file is incomplete or was changed. Ask for a new one.",
+  "invite.refused": "The key in this invite no longer works (it was revoked or has expired). Ask for a new invite.",
+  "invite.outExists": "{path} already exists. Choose another file name."
 }

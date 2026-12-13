@@ -1290,6 +1290,7 @@
   "guide.backToChoice": "Back to the choice",
   "guide.advanced": "Advanced",
   "guide.optional": "(optional)",
+  "guide.chooseFile": "Choose invite file",
   "guide.paste": "Or paste the content of the invite file here",
   "guide.start": "Set up",
   "guide.join": "Join",

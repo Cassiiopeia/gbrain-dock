@@ -99,12 +99,13 @@ function stepsHtml() {
     return `<li class="step-dot ${mark}" ${index === state.index ? 'aria-current="step"' : ""}><span class="step-num">${mark === "is-done" ? "✓" : mark === "is-skipped" ? "–" : index + 1}</span><span>${esc(name)}</span></li>`;
   });
   const step = mode.steps[state.index];
-  const results = mode.steps.map((entry) => state.results[entry.id]).filter((result) => result && !result.skipped);
+  // Each line names its step: two steps may report the same words ("Installed.").
+  const results = mode.steps.map((entry) => ({ title: entry.title, result: state.results[entry.id] })).filter(({ result }) => result && !result.skipped);
   return `<section>
       <ol class="step-dots guide-step-dots" aria-label="${esc(mode.title)}">${list.join("")}</ol>
       <div class="card guide-card">
         <h2 tabindex="-1" data-title>${esc(step ? step.title : t("guide.checkTitle"))}</h2>
-        ${step ? `<p>${esc(step.body)}</p>` : `<ul class="guide-results">${results.map((result) => `<li>${esc(result.detail)}</li>`).join("")}</ul>`}
+        ${step ? `<p>${esc(step.body)}</p>` : `<ul class="guide-results">${results.map(({ title, result }) => `<li><strong>${esc(title)}</strong> · ${esc(result.detail)}</li>`).join("")}</ul>`}
         <div data-step-body></div>
       </div>
       <button class="btn btn-ghost btn-sm" type="button" data-choose>${t("guide.backToChoice")}</button>

@@ -16,7 +16,11 @@ function fieldHtml(field) {
   const head = `<label for="${esc(id)}">${esc(field.label)}${optional}</label>`;
   if (field.kind === "file")
     return `<div class="field">${head}
-      <input id="${esc(id)}-file" class="input" type="file" accept=".json,application/json" data-file-for="${esc(id)}" aria-label="${esc(field.label)}">
+      <div class="guide-file">
+        <input id="${esc(id)}-file" class="sr-only" type="file" accept=".json,application/json" data-file-for="${esc(id)}">
+        <label class="btn btn-sm" for="${esc(id)}-file">${t("guide.chooseFile")}</label>
+        <span class="muted" data-file-name></span>
+      </div>
       <textarea id="${esc(id)}" class="input mono guide-paste" rows="4" spellcheck="false" autocomplete="off" data-field="${esc(field.name)}" placeholder="${esc(t("guide.paste"))}"></textarea></div>`;
   const type = field.kind === "secret" ? "password" : "text";
   return `<div class="field">${head}<input id="${esc(id)}" class="input" type="${type}" autocomplete="off" data-field="${esc(field.name)}"></div>`;
@@ -82,6 +86,7 @@ function bindInvite(body) {
   body.querySelector("[data-file-for]")?.addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    body.querySelector("[data-file-name]").textContent = file.name;
     // An invite is a few hundred characters; a large file is some other file and is not read into the page.
     area.value = file.size > 16_384 ? file.name : await file.text();
     await check();
@@ -100,6 +105,10 @@ function formStep(body, env) {
       ${actionsHtml(step, isInvite ? t("guide.join") : t("guide.start"))}
     </form>`;
   bindInvite(body);
+  // An error belongs to the values that caused it: it goes away as soon as one of them changes.
+  const clearNote = () => body.querySelector("[data-note]").replaceChildren();
+  body.querySelector("form").addEventListener("input", clearNote);
+  body.querySelector("form").addEventListener("change", clearNote);
   body.querySelector("[data-other-ai]")?.addEventListener("click", env.showProgress);
   body.querySelector("form").addEventListener("submit", (event) => {
     event.preventDefault();

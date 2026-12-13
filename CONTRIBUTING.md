@@ -12,7 +12,8 @@ cd gbrain-dock
 bun install
 bun test                 # all tests
 bun run typecheck        # tsc --noEmit
-bun run build            # dist/gbrain-dock(.exe) for this machine
+bun run build            # dist/gbrain-dock.exe (Windows x64 by default, from any OS)
+GBRAIN_DOCK_TARGET=bun-darwin-arm64 bun run build   # macOS binary, dist/gbrain-dock
 bun src/ui/server.ts --mock --port 3294   # the management page with mock data
 ```
 
@@ -58,6 +59,21 @@ Tests are in `test/`, grouped by area (`harness-*.test.ts`, `engine-*.test.ts`, 
 | `feat!:` or `BREAKING CHANGE:` in the body | `feat!: rename the config key` | major |
 
 Reference the issue in the body (`Closes #12`).
+
+## When CI fails
+
+| Failed step | What to do |
+|---|---|
+| Install | `bun.lock` is out of date: run `bun install` and commit the lockfile. |
+| Type check | Run `bun run typecheck`; each line names the file and the error. |
+| Tests | Run `bun test <file>` for the file in the log. An architecture-rule failure prints the rule and the line to fix. A failure on one OS only usually means a path, permission or process difference: add a guard and a test. |
+| Build or package | Run `bun run build` (set `GBRAIN_DOCK_TARGET` for another target); for the macOS app, `bash scripts/package-macos.sh 0.0.0-dev arm64` on a Mac. |
+
+CI uses Bun 1.4.4. Use the same version if a failure does not reproduce.
+
+## How releases work
+
+Maintainers merge a release pull request from `develop` into `main`. The version is computed from the commit titles in that range, the changelog is written, a `vX.Y.Z` tag is pushed, and GitHub Actions builds the Windows exe and both macOS dmgs and attaches them to the release. Contributors do not change `version.yml` or `CHANGELOG.md`. Details: [docs/release.md](docs/release.md).
 
 ## Architecture rules
 

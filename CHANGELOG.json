@@ -1,14 +1,48 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-13T10:31:52Z",
-    "currentVersion": "0.4.1",
+    "lastUpdated": "2026-12-13T10:55:07Z",
+    "currentVersion": "0.5.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 4
+    "totalReleases": 5
   },
   "releases": [
+    {
+      "version": "0.5.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-13",
+      "pr_number": 44,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Turn off the automatic new-version checks\n  * Agents can change settings for you\n\n* **Bug fixes**\n  * Summary failures are reported correctly\n  * No \"done\" message for stopped or off runs\n  * Address and path fields are no longer cut off\n\n* **Documentation**\n  * Sample file listing every setting",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Turn off the automatic new-version checks",
+            "Agents can change settings for you"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Summary failures are reported correctly",
+            "No \"done\" message for stopped or off runs",
+            "Address and path fields are no longer cut off"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Sample file listing every setting"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.4.1",
       "project_type": "node",

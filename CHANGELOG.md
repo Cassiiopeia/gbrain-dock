@@ -1,7 +1,25 @@
 # Changelog
 
-**Current version:** 0.4.1  
-**Last updated:** 2026-12-13T10:31:52Z  
+**Current version:** 0.5.0  
+**Last updated:** 2026-12-13T10:55:07Z  
+
+---
+
+## [0.5.0] - 2026-12-13
+
+**PR:** #44  
+
+**New features**
+- Turn off the automatic new-version checks
+- Agents can change settings for you
+
+**Bug fixes**
+- Summary failures are reported correctly
+- No "done" message for stopped or off runs
+- Address and path fields are no longer cut off
+
+**Documentation**
+- Sample file listing every setting
 
 ---
 

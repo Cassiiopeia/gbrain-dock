@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { connectBrain, searchBrains } from "../src/brains/brains.ts";
@@ -9,6 +9,9 @@ import { loadConfig } from "../src/core/config.ts";
 import { getSecret } from "../src/core/secrets.ts";
 import type { FetchLike } from "../src/serve/probes.ts";
 import { jsonResponse, tempCtx } from "./engine-helpers.ts";
+
+// Storing a secret starts a real PowerShell process: 4-5 s per test on a quiet PC, over the 5 s default on a busy one.
+setDefaultTimeout(30_000);
 
 const ADMIN = "admin-token-only-on-the-managing-pc";
 const homes: string[] = [];

@@ -68,6 +68,9 @@ async function renderActiveView({ refresh = false } = {}) {
   if (!refresh) {
     window.scrollTo(0, 0);
     document.getElementById("view-actions").replaceChildren();
+    // Cards rise in on navigation only; the class is dropped soon so later repaints stay still.
+    root.classList.add("view-enter");
+    setTimeout(() => root.classList.remove("view-enter"), 600);
   }
   const own = new AbortController();
   controller = own;

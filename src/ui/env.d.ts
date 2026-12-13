@@ -18,3 +18,9 @@ declare module "*.svg" {
   const content: string;
   export default content;
 }
+
+// A font imported with { type: "file" } gives the path of the embedded file.
+declare module "*.woff2" {
+  const path: string;
+  export default path;
+}

@@ -17,6 +17,7 @@ function settingsFormHtml(settings) {
         rowHtml({ label: t("settings.gbrainPortLabel"), forId: "set-port", control: `<input id="set-port" class="input num" type="number" min="1024" max="65535" value="${esc(settings.port)}">` }),
         rowHtml({ label: t("settings.uiPortLabel"), help: t("settings.uiPortHelp"), forId: "set-ui-port", control: `<input id="set-ui-port" class="input num" type="number" min="1024" max="65535" value="${esc(settings.uiPort)}">` }),
         rowHtml({ label: settings.platform === "darwin" ? t("settings.29") : t("settings.30"), help: t("settings.autostartHelp"), control: toggleHtml("set-autostart", settings.autoStart, t("settings.autostartLabel")) }),
+        rowHtml({ label: t("settings.agentGuide"), help: t("settings.agentGuideHint"), control: toggleHtml("set-agent-guide", settings.agentGuide, t("settings.agentGuide")) }),
         `<div class="set-row set-row-end"><button class="btn btn-primary btn-sm" type="submit">${t("settings.save")}</button></div>`,
       ])}
     </form>`;
@@ -44,6 +45,7 @@ function bindSettingsForm() {
       port,
       uiPort,
       autoStart: document.getElementById("set-autostart").checked,
+      agentGuide: document.getElementById("set-agent-guide").checked,
     };
     await withBusy(form.querySelector('button[type="submit"]'), () =>
       runAction("/api/settings", {

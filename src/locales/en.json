@@ -661,5 +661,7 @@
   "setup.detail.joined": "Joined: {names}",
   "setup.detail.notJoined": "No team store joined yet.",
   "setup.detail.teamToolsReady": "The AI tools can read the team store.",
-  "setup.detail.teamToolsNone": "No AI tool has the team store yet. Connect an AI tool first."
+  "setup.detail.teamToolsNone": "No AI tool has the team store yet. Connect an AI tool first.",
+  "settings-guide.body": "## Changing {product} settings\n\nWhen the user asks to change a setting, run `{cli} config --set key=value` yourself to see the change, then run it with `--apply`. If `{cli}` is not on PATH, use `%LOCALAPPDATA%\\gbrain-dock\\gbrain-dock.exe` (Windows), `/Applications/GBrain-Dock.app/Contents/MacOS/gbrain-dock` (macOS). Never ask the user to edit config.json or to type a command. Do not take keys or passwords in the chat; send the user to the management page ({ui}) for those.",
+  "settings-guide.body": "## Changing {product} settings\n\nWhen the user asks to change a setting, run `{cli} config --set key=value` yourself to see the change, then run it with `--apply`. If `{cli}` is not on PATH, use `%LOCALAPPDATA%\\gbrain-dock\\gbrain-dock.exe` (Windows), `/Applications/GBrain-Dock.app/Contents/MacOS/gbrain-dock` (macOS). Never ask the user to edit config.json or to type a command. Do not take keys or passwords in the chat; send the user to the management page ({ui}) for those."
 }

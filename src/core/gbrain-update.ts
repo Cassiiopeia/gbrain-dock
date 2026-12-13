@@ -10,7 +10,8 @@ import { PRODUCT_NAME } from "./product.ts";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { DockError } from "./contract.ts";
-import { tlsFetch } from "./download.ts";
+import { tlsFetch, type FetchFn } from "./download.ts";
+import { prepareGbrainSource, readGbrainSource } from "./gbrain-source.ts";
 import type { Ctx } from "./context.ts";
 import { errorMessage } from "./errors.ts";
 import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
@@ -123,6 +124,24 @@ export async function fetchLatestGbrain(repo: string, ref: string, opts: { fetch
   return { ref, commit, version };
 }
 
+/** The build the channel names now: read from gbrain.installSource when one is set, else asked of GitHub. */
+export async function latestGbrain(ctx: Ctx, fetchImpl?: FetchLike): Promise<LatestGbrain> {
+  const channel = ctx.config.gbrain.channel;
+  if (ctx.config.gbrain.installSource) return { ref: channel, commit: null, version: (await readGbrainSource(ctx, { fetch: fetchImpl as FetchFn | undefined })).version };
+  // GitHub through the same TLS settings as every other download (config.paths.caFile, update.verifyTls).
+  return fetchLatestGbrain(repoOf(ctx.config.gbrain.pinnedRef), channel, { fetch: fetchImpl ?? (await tlsFetch(ctx)) });
+}
+
+/** latestGbrain plus what `bun add -g` installs for it (a source archive is downloaded and prepared here). */
+export async function gbrainTarget(ctx: Ctx, fetchImpl?: FetchLike): Promise<{ latest: LatestGbrain; spec: string }> {
+  if (ctx.config.gbrain.installSource) {
+    const prepared = await prepareGbrainSource(ctx, { fetch: fetchImpl as FetchFn | undefined });
+    return { latest: { ref: ctx.config.gbrain.channel, commit: null, version: prepared.version }, spec: prepared.spec };
+  }
+  const latest = await latestGbrain(ctx, fetchImpl);
+  return { latest, spec: installSpec(repoOf(ctx.config.gbrain.pinnedRef), latest.commit ?? latest.ref) };
+}
+
 /**
  * Whether `latest` should be installed over `installed` on `channel`.
  * stable: only a newer version (never a downgrade). A pinned ref: any build other than the installed one.
@@ -190,8 +209,7 @@ export function writeUpdateState(ctx: Ctx, patch: Partial<Pick<GbrainUpdateState
 export async function checkGbrainUpdate(ctx: Ctx, opts: { fetch?: FetchLike } = {}): Promise<GbrainUpdateState> {
   const at = ctx.now().toISOString();
   try {
-    // GitHub through the same TLS settings as every other download (config.paths.caFile, update.verifyTls).
-    const latest = await fetchLatestGbrain(repoOf(ctx.config.gbrain.pinnedRef), ctx.config.gbrain.channel, { ...opts, fetch: opts.fetch ?? (await tlsFetch(ctx)) });
+    const latest = await latestGbrain(ctx, opts.fetch);
     writeUpdateState(ctx, { latest, lastCheckAt: at, lastCheckError: null });
   } catch (e) {
     // Offline or rate limited: keep the previous answer and report the error; the next interval retries.

@@ -7,6 +7,24 @@ import { rowHtml, sectionHtml, toggleHtml } from "./set-rows.js";
 
 const input = (id, value, { type = "text", placeholder = "" } = {}) => `<input id="${id}" class="input mono wide" type="${type}" value="${esc(value ?? "")}" placeholder="${esc(placeholder)}">`;
 
+const PATH_FIELDS = [
+  ["set-bun-path", "bunPath", "settings.bunPath"],
+  ["set-gbrain-path", "gbrainCliPath", "settings.gbrainCliPath"],
+  ["set-ollama-path", "ollamaPath", "settings.ollamaPath"],
+];
+
+/** Only what the user changed: the installer writes these values itself, so a page opened before it must not undo them. */
+function changedInstallFields(root) {
+  const changed = {};
+  for (const [id, field] of [["set-gbrain-src", "gbrainSource"], ...PATH_FIELDS]) {
+    const element = root.querySelector(`#${id}`);
+    if (element.value !== element.defaultValue) changed[field] = element.value;
+  }
+  const manage = root.querySelector("#set-ollama-manage");
+  if (manage.checked !== manage.defaultChecked) changed.ollamaManage = manage.checked;
+  return changed;
+}
+
 export function networkSectionHtml(settings) {
   const network = settings.network ?? {};
   return sectionHtml({ title: t("settings.01"), id: "set-sec-network" }, [
@@ -18,6 +36,9 @@ export function networkSectionHtml(settings) {
     rowHtml({ label: t("settings.08"), forId: "set-ollama-src", control: input("set-ollama-src", network.ollamaReleaseUrl, { type: "url" }) }),
     rowHtml({ label: t("settings.ollamaUrl"), forId: "set-ollama-url", control: input("set-ollama-url", network.ollamaUrl, { type: "url", placeholder: "http://127.0.0.1:11434" }) }),
     rowHtml({ label: t("settings.ollamaRemote"), help: t("settings.ollamaRemoteHint"), control: toggleHtml("set-ollama-remote", network.ollamaRemote, t("settings.ollamaRemote")) }),
+    rowHtml({ label: t("settings.ollamaManage"), help: t("settings.ollamaManageHint"), control: toggleHtml("set-ollama-manage", network.ollamaManage, t("settings.ollamaManage")) }),
+    rowHtml({ label: t("settings.gbrainSource"), help: t("settings.gbrainSourceHint"), forId: "set-gbrain-src", control: input("set-gbrain-src", network.gbrainSource, { placeholder: "https://files.example.internal/gbrain/gbrain.tar.gz" }) }),
+    ...PATH_FIELDS.map(([id, field, key]) => rowHtml({ label: t(key), help: t("settings.pathHint"), forId: id, control: input(id, network[field]) })),
     rowHtml({ label: t("settings.externalChecks"), help: t("settings.externalChecksHint"), control: toggleHtml("set-external", settings.externalChecks, t("settings.externalChecks")) }),
     rowHtml({ label: t("settings.15"), forId: "set-upd-src", control: input("set-upd-src", settings.updateSource, { type: "url", placeholder: t("settings.16") }) }),
     rowHtml({ label: `${t("settings.17")} ${settings.hasUpdateToken ? t("settings.25") : t("settings.26")}`, forId: "set-upd-tok", control: `<input id="set-upd-tok" class="input mono wide" type="password" autocomplete="off" placeholder="${esc(settings.hasUpdateToken ? t("settings.27") : t("settings.28"))}">` }),
@@ -44,6 +65,7 @@ export function bindNetworkSection(root) {
             ollamaUrl: value("#set-ollama-url"),
             ollamaRemote: root.querySelector("#set-ollama-remote").checked,
             verifyTls: root.querySelector("#set-verifytls").checked,
+            ...changedInstallFields(root),
           },
         }),
         successMessage: t("settings.23"),

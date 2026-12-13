@@ -52,6 +52,9 @@ export interface AppConfig {
   gbrain: {
     /** Version pinned by this gbrain-dock build. */
     pinnedRef: string;
+    /** A gbrain source archive (.tar.gz) on an internal server (http/https) or this computer (absolute path), installed
+     *  instead of GitHub; null: GitHub. See core/gbrain-source.ts. */
+    installSource: string | null;
     /** Name of the legacy bearer token gbrain-dock issues for harness MCP entries. */
     tokenName: string;
     /** File holding the gbrain /admin bootstrap token (GBRAIN_ADMIN_BOOTSTRAP_TOKEN); null starts gbrain without one. */
@@ -152,6 +155,11 @@ export interface AppConfig {
     /** false: accept the feed host's certificate unverified (network.verifyTls=false does it for every request). */
     verifyTls: boolean;
   };
+  /** What the instruction files of Claude Code, Codex and Antigravity get besides the brain-first block. */
+  agentGuide: {
+    /** true: also write how to change gbrain-dock settings, so the agent does it instead of the user. */
+    settings: boolean;
+  };
   /** Team brains this PC reads over MCP (src/brains/brains.ts); their keys are secrets, not here. */
   teamBrains: TeamBrain[];
   /** Admin mode: the management server of a shared gbrain (src/admin/); its key is a stored secret. null: not an admin PC. */
@@ -197,6 +205,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   gbrain: {
     pinnedRef: "github:garrytan/gbrain#stable",
+    installSource: null,
     tokenName: PRODUCT_NAME,
     adminTokenFile: null,
     autoUpdate: true,
@@ -230,6 +239,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   schedule: { enabled: false, days: ["mon", "tue", "wed", "thu", "fri"], times: ["12:00", "17:20"] },
   update: { check: true, auto: true, checkIntervalHours: 1, source: null, verifyTls: true },
   discover: defaultDiscoverConfig(),
+  agentGuide: { settings: false },
   teamBrains: [],
   management: null,
 };

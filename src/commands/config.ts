@@ -1,6 +1,7 @@
 // gbrain-dock config                         show config.json merged over the defaults (no secrets live there)
 // gbrain-dock config --set key.path=value    plan one change; with --apply write it
 
+import { isAbsolutePath, isInstallSource } from "../core/gbrain-source.ts";
 import { isLanguage, LANGUAGES, setLanguage } from "../core/i18n.ts";
 import { isProvider, PROVIDERS } from "../core/llm.ts";
 import { DEFAULT_CONFIG, configPath, loadConfig, type AppConfig } from "../core/config.ts";
@@ -33,6 +34,10 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
   if (def === null) {
     if (key === "ai.provider" && value !== null && value !== "" && !isProvider(value)) throw new DockError("bad_config_value", `ai.provider is one of ${Object.keys(PROVIDERS).join(", ")}`);
     if ((key === "network.proxy" || key === "network.npmRegistry") && typeof value === "string" && value !== "" && !/^https?:\/\//i.test(value)) throw new DockError("bad_config_value", `${key} takes an http(s) URL`);
+    if (typeof value === "string" && value !== "") {
+      if (key === "gbrain.installSource" && !isInstallSource(value)) throw new DockError("bad_config_value", "gbrain.installSource takes an http(s) URL or an absolute path of a gbrain source archive (.tar.gz or .tgz)");
+      if (key !== "paths.caFile" && path[0] === "paths" && !isAbsolutePath(value)) throw new DockError("bad_config_value", `${key} takes an absolute path`);
+    }
     if (value === null || typeof value === "string") return value === "" ? null : value;
     throw new DockError("bad_config_value", `${key} takes a string or null`);
   }
@@ -115,7 +120,7 @@ export function parseAssignment(text: string): { path: string[]; value: unknown 
 function readRaw(ctx: Ctx): Record<string, unknown> {
   const file = configPath(ctx.stateDir);
   const read = readJsonObject(file);
-  if (read.state === "invalid") throw new DockError("config_invalid", `${file} is invalid: ${read.error}`, `fix or delete ${file}`);
+  if (read.state === "invalid") throw new DockError("config_invalid", `${file} is invalid: ${read.error}`, "ask your AI agent to repair this settings file; GBrain-Dock uses the defaults until then");
   if (read.state !== "ok") {
     // update.auto stays out of a new file: only a value the user set counts as explicit (isolated runs then do not auto update).
     const { update, ...rest } = structuredClone(DEFAULT_CONFIG) as unknown as Record<string, unknown> & { update: Record<string, unknown> };

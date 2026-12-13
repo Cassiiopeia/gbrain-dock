@@ -1415,3 +1415,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
   .btn, .nav-item, .switch input::after { transition: none; }
   .btn:active:not(:disabled) { transform: none; }
 }
+
+/* Links that look like buttons. */
+a.btn { text-decoration: none; }

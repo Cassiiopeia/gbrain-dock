@@ -158,6 +158,7 @@ const HEALTH_META = {
   maintenance: { label: t("core.maintenance"), cls: "pill-info" },
   starting: { label: t("core.starting"), cls: "pill-info" },
   setup: { label: t("core.setup"), cls: "pill-info" },
+  joinOnly: { label: t("core.teamStore"), cls: "pill-ok" },
 };
 
 export function formatVersionText(version) {
@@ -169,14 +170,14 @@ export function formatVersionText(version) {
 export function updateTopStatus(status, { maintenance = false } = {}) {
   if (!status) return;
   const dot = document.getElementById("brand-dot");
-  if (dot) dot.className = `brand-status ${maintenance ? "maintenance" : status.serverState}`;
+  if (dot) dot.className = `brand-status ${status.isJoinOnly ? "running" : maintenance ? "maintenance" : status.serverState}`;
   const verText = formatVersionText(status.dockVersion);
   const verEl = document.getElementById("sidebar-version");
   if (verEl) verEl.textContent = verText;
   document.title = status.dockVersion ? `${productName()} ${t("core.12", { verText })}` : `${productName()} ${t("core.13")}`;
   const pill = document.getElementById("server-pill");
   if (pill) {
-    const meta = maintenance ? HEALTH_META.maintenance : status.onboardingCompleted === false ? HEALTH_META.setup : status.serverStarting ? HEALTH_META.starting : (HEALTH_META[status.serverState] ?? HEALTH_META.stopped);
+    const meta = status.isJoinOnly ? HEALTH_META.joinOnly : maintenance ? HEALTH_META.maintenance : status.onboardingCompleted === false ? HEALTH_META.setup : status.serverStarting ? HEALTH_META.starting : (HEALTH_META[status.serverState] ?? HEALTH_META.stopped);
     pill.className = `pill ${meta.cls}`;
     pill.textContent = meta.label;
   }

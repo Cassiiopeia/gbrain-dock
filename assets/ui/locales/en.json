@@ -1349,5 +1349,11 @@
   "invite.save": "Save the file",
   "invite.copy": "Copy the content",
   "invite.discard": "Discard and end the key",
-  "invite.discarded": "The invite was discarded"
+  "invite.discarded": "The invite was discarded",
+  "core.teamStore": "Team store",
+  "dashboard.teamOnlyTitle": "You use your team's knowledge store",
+  "dashboard.teamOnlyBody": "Nothing else has to be installed. You can also keep a store of your own on this PC.",
+  "dashboard.teamOnlySearch": "Search the team store",
+  "brains.noLocalStore": "No store of your own on this PC",
+  "brains.setUpLocal": "Set up a store on this PC"
 }

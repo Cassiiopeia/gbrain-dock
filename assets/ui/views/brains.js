@@ -11,11 +11,11 @@ import { openInviteDialog } from "./invite-dialog.js";
 export const LOCAL_BRAIN = "local";
 
 /** Kept while the window is open: the query, the brains switched out of the search and the brain whose keys are shown. */
-const state = { q: "", skipped: new Set(), brains: [], found: null, searching: false, keysOf: null };
+const state = { q: "", skipped: new Set(), brains: [], found: null, searching: false, keysOf: null, isJoinOnly: false };
 let request = 0;
 
 const nameOf = (id) => (id === LOCAL_BRAIN ? t("brains.thisPc") : (state.brains.find((brain) => brain.id === id)?.name ?? id));
-const searchable = () => [LOCAL_BRAIN, ...state.brains.filter((brain) => brain.enabled).map((brain) => brain.id)];
+const searchable = () => [...(state.isJoinOnly ? [] : [LOCAL_BRAIN]), ...state.brains.filter((brain) => brain.enabled).map((brain) => brain.id)];
 const chosen = () => searchable().filter((id) => !state.skipped.has(id));
 
 /** "Search only this brain", from the sidebar. null searches them all. */
@@ -50,8 +50,8 @@ function cardsHtml() {
   return `
     <div class="card brain-card">
       <div class="brain-head"><span class="brain-name">${t("brains.thisPc")}</span></div>
-      <div class="muted brain-url">${t("brains.thisPcHint")}</div>
-      <div class="brain-meta"><span class="pill pill-ok">${t("brains.on")}</span></div>
+      <div class="muted brain-url">${t(state.isJoinOnly ? "brains.noLocalStore" : "brains.thisPcHint")}</div>
+      ${state.isJoinOnly ? `<div class="row brain-actions"><a class="btn btn-sm" href="#guide">${t("brains.setUpLocal")}</a></div>` : `<div class="brain-meta"><span class="pill pill-ok">${t("brains.on")}</span></div>`}
     </div>
     ${state.brains.map(cardHtml).join("")}
     <button type="button" class="card brain-card brain-add" data-act="add"><span class="brain-plus" aria-hidden="true">+</span>${t("brains.connect")}</button>`;
@@ -271,7 +271,8 @@ export async function renderBrains(root, ctx) {
     </form>
     <div id="brain-results" aria-live="polite"></div>`);
   if (fresh) bind(root);
-  state.brains = (await apiFetch("/api/brains")).brains;
+  const { brains, isJoinOnly } = await apiFetch("/api/brains");
+  Object.assign(state, { brains, isJoinOnly });
   if (!ctx.alive) return;
   if (!state.brains.some((brain) => brain.id === state.keysOf && brain.hasAdminKey)) state.keysOf = null;
   paint(root);

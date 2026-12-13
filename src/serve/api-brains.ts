@@ -1,7 +1,7 @@
 // Engine API routes of the team brains: the list, connect, on/off, remove and one search over local and team brains.
 
 import { issueKey, readAccess, replaceKey, revokeKey, type KeyRequest } from "../brains/admin.ts";
-import { connectBrain, listBrains, removeBrain, searchBrains, setBrainEnabled, setBrainTools, type NewBrain } from "../brains/brains.ts";
+import { connectBrain, isJoinOnly, listBrains, removeBrain, searchBrains, setBrainEnabled, setBrainTools, type NewBrain } from "../brains/brains.ts";
 import { acceptInvite, createInvite, parseInvite, type InviteRequest } from "../brains/invite.ts";
 import { planTeamTools, syncTeamTools } from "../brains/tools.ts";
 import type { Ctx } from "../core/context.ts";
@@ -11,7 +11,10 @@ import type { FetchLike } from "./probes.ts";
 
 export function brainRoutes(deps: { requestCtx: (apply: boolean) => Ctx; fetch?: FetchLike }): Record<string, RouteHandler> {
   return {
-    "GET /brains": async () => ok("team", "status", { brains: listBrains(deps.requestCtx(false)) }),
+    "GET /brains": async () => {
+      const ctx = deps.requestCtx(false);
+      return ok("team", "status", { brains: listBrains(ctx), isJoinOnly: isJoinOnly(ctx) });
+    },
     "POST /brains": async (req) => ok("team", "applied", await connectBrain(deps.requestCtx(true), await body<NewBrain>(req), deps.fetch), { apply: true }),
     "POST /brains/enabled": async (req) => {
       const request = await body<{ id: string; enabled: boolean }>(req);

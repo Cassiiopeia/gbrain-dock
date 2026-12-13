@@ -84,7 +84,20 @@ function alertCardHtml(alert) {
     </div>`;
 }
 
+/** A team member without a local store: the cards about this PC's store would only report things nobody asked for. */
+function joinOnlyHtml() {
+  return `
+    <div class="card">
+      <div class="card-header"><span class="card-title">${esc(t("dashboard.teamOnlyTitle"))}</span></div>
+      <p>${esc(t("dashboard.teamOnlyBody"))}</p>
+      <div class="row"><a class="btn btn-primary" href="#brains">${esc(t("dashboard.teamOnlySearch"))}</a><a class="btn" href="#guide">${esc(t("brains.setUpLocal"))}</a></div>
+    </div>`;
+}
+
 export async function renderDashboard(root, ctx) {
+  const brains = await apiFetch("/api/brains").catch(() => null);
+  if (ctx.signal.aborted) return;
+  if (brains?.isJoinOnly) return void ctx.frame(joinOnlyHtml());
   ctx.frame(`
     ${slot("dash-alert", "")}
     <div id="dash-window-notice"></div>

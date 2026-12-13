@@ -1349,5 +1349,11 @@
   "invite.save": "保存文件",
   "invite.copy": "复制内容",
   "invite.discard": "作废并停用密钥",
-  "invite.discarded": "已作废该邀请"
+  "invite.discarded": "已作废该邀请",
+  "core.teamStore": "团队知识库",
+  "dashboard.teamOnlyTitle": "正在使用团队知识库",
+  "dashboard.teamOnlyBody": "无需再安装其他内容。也可以在这台电脑上另建自己的知识库。",
+  "dashboard.teamOnlySearch": "搜索团队知识库",
+  "brains.noLocalStore": "这台电脑上没有自己的知识库",
+  "brains.setUpLocal": "在这台电脑上建立知识库"
 }

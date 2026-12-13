@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 0.4.0  
-**Last updated:** 2026-12-11T03:26:33Z  
+**Current version:** 0.4.1  
+**Last updated:** 2026-12-13T10:31:52Z  
+
+---
+
+## [0.4.1] - 2026-12-13
+
+**PR:** #41  
+
+**Bug fixes**
+- Local models without an API key show as ready
+- Session list table is readable again
+- macOS disk image can be built again
+
+**Other**
+- Tests pass on Windows, macOS and Linux
 
 ---
 

@@ -1,0 +1,99 @@
+/* First-run guide: covers the console (no sidebar, no top bar). Flat lined cards as in styles.css; pink only marks
+   what moves or is current. */
+body.guide-open .sidebar, body.guide-open .topbar, body.guide-open .update-banner { display: none; }
+body.guide-open .app-shell { grid-template-columns: minmax(0, 1fr); }
+body.guide-open .content { max-width: 760px; margin: 0 auto; }
+
+/* The header stays on top and the current screen sits in the middle of what is left of the window. */
+.guide { display: flex; flex-direction: column; gap: 16px; min-height: calc(100vh - 72px); }
+.guide > section { display: flex; flex-direction: column; gap: 14px; margin-block: auto; }
+/* Steps keep one anchor, so the step row does not jump as the card below changes height. */
+.guide > section:has(.guide-step-dots) { margin-block: 4vh auto; }
+.guide h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+.guide h2:focus { outline: none; }
+.guide p { margin: 0; }
+.guide-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.guide-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; }
+.guide-brand img { border-radius: 6px; }
+.guide-card { display: flex; flex-direction: column; gap: 12px; }
+.guide-slide { text-align: center; align-items: center; }
+.guide-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; align-self: stretch; }
+.guide-actions-split { justify-content: space-between; }
+.guide-dots { display: flex; gap: 6px; }
+.guide-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--border-strong); }
+.guide-dot.is-current { width: 22px; background: var(--accent); }
+
+.guide-modes { display: flex; flex-direction: column; gap: 10px; }
+.guide-mode { display: flex; align-items: center; gap: 16px; width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer; margin: 0; }
+.guide-mode:hover:not(:disabled), .guide-mode:focus-visible { border-color: var(--text); outline: none; }
+.guide-mode:disabled { cursor: not-allowed; opacity: 0.55; }
+.guide-mode-icon { width: 32px; height: 32px; flex: none; }
+.guide-mode-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.guide-mode-title { font-size: 15px; font-weight: 700; }
+.guide-choose > .btn, .guide > section > .btn-ghost { align-self: center; }
+
+/* One row at any width: equal columns, the number above its name. */
+.guide-step-dots { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; gap: 8px; }
+.guide-step-dots .step-dot { flex-direction: column; gap: 6px; text-align: center; }
+.guide-step-dots .step-dot + .step-dot::before { content: none; }
+.step-dot.is-skipped { opacity: 0.6; }
+.guide-form, [data-step-body] { display: flex; flex-direction: column; gap: 12px; }
+.guide-form .field { margin: 0; }
+/* A pasted or opened invite holds a key: its characters are never shown (screen sharing, shoulder surfing). */
+.guide-paste { resize: vertical; min-height: 84px; -webkit-text-security: disc; }
+.guide-paste::placeholder { -webkit-text-security: none; }
+.guide-file { display: flex; align-items: center; gap: 10px; }
+.guide-file input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.guide-checks { display: flex; flex-direction: column; gap: 4px; }
+.guide-check { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.guide-check span:first-of-type { flex: 1; }
+.guide-more summary { cursor: pointer; color: var(--text-muted); font-size: 12px; }
+.guide-more > div { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 8px; }
+.guide-error { color: var(--err); }
+.guide-ok { color: var(--ok); font-weight: 700; }
+.guide-results, .guide-hits { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.guide-hits span { display: block; }
+.guide-offer { border-top: 1px solid var(--border); padding-top: 12px; }
+
+/* Slide pictures. */
+.guide-art { width: 100%; max-width: 440px; height: auto; }
+.gs-box { fill: var(--surface); stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; }
+.gs-main { stroke-width: 2.5; }
+.gs-line, .gs-key-stem { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linecap: round; }
+.gs-row { fill: var(--surface-3); }
+.gs-wire { fill: none; stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 3 5; }
+.gs-dot { fill: var(--accent); }
+.gs-key { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.gs-key-stem { stroke: var(--accent); stroke-width: 2.5; }
+.gs-ring { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0.25; transform-origin: 220px 108px; }
+.gs-label { fill: var(--text-muted); font-size: 12px; font-weight: 600; }
+
+@keyframes gs-in-a { from { transform: translate(-36px, -22px); opacity: 0; } 30% { opacity: 1; } to { transform: translate(34px, 25px); opacity: 0; } }
+@keyframes gs-in-b { from { transform: translate(-32px, 14px); opacity: 0; } 30% { opacity: 1; } to { transform: translate(34px, -18px); opacity: 0; } }
+@keyframes gs-right { from { transform: translateX(-32px); opacity: 0; } 30% { opacity: 1; } to { transform: translateX(32px); opacity: 0; } }
+@keyframes gs-left { from { transform: translateX(32px); opacity: 0; } 30% { opacity: 1; } to { transform: translateX(-32px); opacity: 0; } }
+@keyframes gs-fill { 0%, 20% { fill: var(--surface-3); } 45%, 100% { fill: var(--text); } }
+@keyframes gs-pulse { from { transform: scale(0.85); opacity: 0.5; } to { transform: scale(1.2); opacity: 0; } }
+@keyframes gs-travel { 0%, 15% { transform: translateX(-84px); } 75%, 100% { transform: translateX(84px); } }
+
+.gs-in-a { animation: gs-in-a 2s ease-in-out infinite; }
+.gs-in-b { animation: gs-in-b 2s ease-in-out 0.6s infinite; }
+.gs-out { animation: gs-right 2s ease-in-out 1s infinite; }
+.gs-row { animation: gs-fill 3s ease-out infinite alternate; }
+.gs-row-1 { animation-delay: 0.3s; }
+.gs-row-2 { animation-delay: 0.6s; }
+.gs-team-a { animation: gs-in-a 2.2s ease-in-out infinite; }
+.gs-team-b { animation: gs-in-b 2.2s ease-in-out 0.5s infinite; }
+.gs-team-c { animation: gs-left 2.2s ease-in-out 1s infinite; }
+.gs-ring { animation: gs-pulse 2.2s ease-out infinite; }
+.gs-letter { animation: gs-travel 3.2s var(--ease-spring) infinite alternate; }
+
+@media (max-width: 520px) {
+  .guide-mode { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-dot, .gs-row, .gs-ring, .gs-letter { animation: none; }
+  .gs-row { fill: var(--text); }
+}
+
+.invite-warning { border-radius: 10px; padding: 10px 12px; font-weight: 700; }

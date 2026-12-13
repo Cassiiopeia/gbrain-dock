@@ -1,11 +1,13 @@
-// Mock team brains for the UI preview: two connected brains, one of them managed from this PC.
+// Mock team brains for the UI preview: two connected brains, one of them managed from this PC (none on a first run).
 
 import type { AccessKey, Project } from "../../brains/admin.ts";
 import type { BrainView } from "../../brains/brains.ts";
+import { parseInvite } from "../../brains/invite.ts";
+import { m } from "../../core/i18n.ts";
 import type { BrainViewMethods } from "../types-brains.ts";
 
-export function mockBrainMethods(): BrainViewMethods {
-  let brains: BrainView[] = [
+export function mockBrainMethods(opts: { empty?: boolean } = {}): BrainViewMethods {
+  let brains: BrainView[] = opts.empty ? [] : [
     { id: "platform", name: "Platform team", url: "https://brain.example.com/mcp", enabled: true, hasKey: true, hasAdminKey: true },
     { id: "design", name: "Design team", url: "https://design.example.com/mcp", enabled: false, hasKey: true, hasAdminKey: false },
   ];
@@ -37,6 +39,18 @@ export function mockBrainMethods(): BrainViewMethods {
     removeBrain: async ({ id }) => {
       brains = brains.filter((brain) => brain.id !== id);
       return { removed: id };
+    },
+    createBrainInvite: async ({ id, person, read, write }) => {
+      const brain = find(id);
+      const keyId = `k${next++}`;
+      const granted = read?.length ? read : projects.map((project) => project.id);
+      keys = [...keys, { id: keyId, name: person, projects: [...new Set([...(write ? [write] : []), ...granted])], write: write ?? null, lastUsedAt: null }];
+      const invite = { kind: "gbrain-dock-invite", version: 1, name: brain.name, url: brain.url, key: `gbrain_mock_${keyId}_in_the_file` };
+      return { keyId, fileName: `${id}-invite.json`, text: `${JSON.stringify(invite, null, 2)}\n`, notice: m("invite.containsKey") };
+    },
+    checkBrainInvite: async ({ text }) => {
+      const { name, url } = parseInvite(text);
+      return { name, url };
     },
     searchBrains: async (q, wanted) => {
       const ids = ["local", ...brains.filter((brain) => brain.enabled).map((brain) => brain.id)].filter((id) => wanted === null || wanted.split(",").includes(id));

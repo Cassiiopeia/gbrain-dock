@@ -53,6 +53,8 @@ function harness(opts: { foreign?: boolean } = {}) {
     health: async () => (opts.foreign ? { ok: true, version: "x", answered: true } : healthy ? { ok: true, version: "0.60.test", answered: true } : { ok: false, version: null, answered: false }),
     locate: () => ({ bun: "C:/bun/bun.exe", cli: "C:/g/src/cli.ts" }),
     apiKey: async () => "sk-test-secret-value-123456",
+    // Without this stub the real port 3197 is probed, and anything listening there fails the suite.
+    portInUse: async () => false,
     freePort: async () => null,
     timing: { startTimeoutMs: 2000, healthIntervalMs: 30, failThreshold: 2, backoffBaseMs: 20, backoffMaxMs: 80, stableMs: 10_000 },
   });

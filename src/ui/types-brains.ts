@@ -2,6 +2,7 @@
 
 import type { Access, KeyRequest } from "../brains/admin.ts";
 import type { BrainSearch, BrainView, NewBrain } from "../brains/brains.ts";
+import type { CreatedInvite, InviteRequest } from "../brains/invite.ts";
 import type { ToolChange } from "../brains/tools.ts";
 
 export interface KeyChange extends KeyRequest {
@@ -23,4 +24,8 @@ export interface BrainViewMethods {
   brainAccess(id: string): Promise<Access>;
   saveBrainKey(change: KeyChange): Promise<{ id: string; key: string }>;
   revokeBrainKey(request: { id: string; keyId: string }): Promise<{ revoked: string }>;
+  /** A new key wrapped in an invite file; the answer holds the key and goes to the manager's screen only. */
+  createBrainInvite(request: InviteRequest & { id: string }): Promise<CreatedInvite>;
+  /** Where an invite leads; the key is not in the answer. */
+  checkBrainInvite(request: { text: string }): Promise<{ name: string; url: string }>;
 }

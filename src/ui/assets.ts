@@ -10,6 +10,12 @@ import iconsJs from "../../assets/ui/icons.js" with { type: "text" };
 import loaderJs from "../../assets/ui/loader.js" with { type: "text" };
 import logoSvg from "../../assets/ui/logo.svg" with { type: "text" };
 import stylesCss from "../../assets/ui/styles.css" with { type: "text" };
+import guideCss from "../../assets/ui/guide.css" with { type: "text" };
+import viewsGuideJs from "../../assets/ui/views/guide.js" with { type: "text" };
+import viewsGuideFinishJs from "../../assets/ui/views/guide-finish.js" with { type: "text" };
+import viewsGuideSlidesJs from "../../assets/ui/views/guide-slides.js" with { type: "text" };
+import viewsGuideStepsJs from "../../assets/ui/views/guide-steps.js" with { type: "text" };
+import viewsInviteDialogJs from "../../assets/ui/views/invite-dialog.js" with { type: "text" };
 import updateBannerJs from "../../assets/ui/update-banner.js" with { type: "text" };
 import updateSummaryJs from "../../assets/ui/update-summary.js" with { type: "text" };
 import viewsBackfillJs from "../../assets/ui/views/backfill.js" with { type: "text" };
@@ -94,6 +100,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/loader.js": { body: text(loaderJs), contentType: JS },
   "/logo.svg": { body: text(logoSvg), contentType: "image/svg+xml; charset=utf-8" },
   "/styles.css": { body: text(stylesCss), contentType: "text/css; charset=utf-8" },
+  "/guide.css": { body: text(guideCss), contentType: "text/css; charset=utf-8" },
   "/update-banner.js": { body: text(updateBannerJs), contentType: JS },
   "/update-summary.js": { body: text(updateSummaryJs), contentType: JS },
   "/views/backfill.js": { body: text(viewsBackfillJs), contentType: JS },
@@ -119,6 +126,11 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/folders-discover.js": { body: text(viewsFoldersDiscoverJs), contentType: JS },
   "/views/folders-status.js": { body: text(viewsFoldersStatusJs), contentType: JS },
   "/views/folders.js": { body: text(viewsFoldersJs), contentType: JS },
+  "/views/guide.js": { body: text(viewsGuideJs), contentType: JS },
+  "/views/guide-finish.js": { body: text(viewsGuideFinishJs), contentType: JS },
+  "/views/guide-slides.js": { body: text(viewsGuideSlidesJs), contentType: JS },
+  "/views/guide-steps.js": { body: text(viewsGuideStepsJs), contentType: JS },
+  "/views/invite-dialog.js": { body: text(viewsInviteDialogJs), contentType: JS },
   "/views/harness.js": { body: text(viewsHarnessJs), contentType: JS },
   "/views/health.js": { body: text(viewsHealthJs), contentType: JS },
   "/views/language.js": { body: text(viewsLanguageJs), contentType: JS },

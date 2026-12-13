@@ -650,7 +650,7 @@
   "setup.step.invite.body": "받은 초대 파일을 열거나 붙여넣습니다.",
   "setup.step.teamTools.title": "AI 도구",
   "setup.step.teamTools.body": "연결된 AI 도구도 팀 저장소를 읽게 합니다. 선택 사항입니다.",
-  "setup.field.apiKey": "AI 서비스 API 키",
+  "setup.field.apiKey": "AI 서비스에서 받은 키",
   "setup.field.invite": "초대 파일",
   "setup.field.device": "이 PC의 이름",
   "setup.detail.installed": "설치되어 있습니다.",

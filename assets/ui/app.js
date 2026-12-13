@@ -9,6 +9,7 @@ import { paintBrainSwitch } from "./views/brains-switch.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { setupState } from "./views/dashboard-state.js";
 import { renderFolders } from "./views/folders.js";
+import { renderGuide, shouldOpenGuide } from "./views/guide.js";
 import { renderHarnesses } from "./views/harness.js";
 import { maintenanceFrom } from "./views/maintenance-state.js";
 import { lastLogsSeen, markLogsSeen, renderLogs } from "./views/logs-view.js";
@@ -32,6 +33,7 @@ const VIEW_TITLES = {
   update: t("nav.update"),
   settings: t("nav.settings"),
   feedback: t("nav.feedback"),
+  guide: t("guide.title"),
 };
 
 /** Names of screens that no longer exist: stored links with these hashes open the screen that took over. */
@@ -49,6 +51,7 @@ const VIEW_RENDERERS = {
   update: renderUpdate,
   settings: renderSettings,
   feedback: renderFeedback,
+  guide: renderGuide,
 };
 
 let currentView = "dashboard";
@@ -111,6 +114,8 @@ async function refreshLogDot() {
 
 function selectView(view) {
   currentView = view;
+  // The guide covers the whole window.
+  document.body.classList.toggle("guide-open", view === "guide");
   document.querySelectorAll(".nav-item").forEach((other) => other.classList.toggle("active", other.dataset.view === view));
   mountNavSections(view);
   if (view === "logs") {
@@ -207,7 +212,14 @@ Promise.all([statusPromise, progressPromise]).then(([status, progress]) => updat
   // Status pill stays in checking state until dashboard or refresh succeeds.
 });
 void refreshOnboardingSidebar(statusPromise, progressPromise);
-void loadFeatures().then(() => {
+/** Screens the launcher opens; only these give way to the first-run guide. */
+const START_VIEWS = ["", "onboarding", "dashboard"];
+
+void loadFeatures().then(async () => {
+  if (START_VIEWS.includes(location.hash.slice(1)) && (await shouldOpenGuide())) {
+    selectView("guide");
+    history.replaceState(null, "", "#guide");
+  }
   void paintBrainSwitch();
   void renderActiveView();
   void initUpdateBanner();

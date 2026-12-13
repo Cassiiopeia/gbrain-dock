@@ -612,5 +612,16 @@
   "llm-models.08": "请先输入基础地址。",
   "llm-models.09": "服务商未返回可用的聊天模型。",
   "llm-models.hintKey": "请在服务商后台检查密钥。",
-  "llm-models.hintNetwork": "请检查设置中的代理、CA 文件和证书选项。"
+  "llm-models.hintNetwork": "请检查设置中的代理、CA 文件和证书选项。",
+  "admin.off": "管理模式未开启：本机未连接管理服务器。",
+  "admin.needUrlAndKey": "请输入管理服务器地址和管理员密钥。",
+  "admin.needKeyAgain": "要再次查看该密钥，请重新输入管理员密钥。",
+  "admin.badUrl": "地址必须是管理服务器的 http(s) URL。",
+  "admin.unreachable": "管理服务器无响应：{error}",
+  "admin.notManagement": "该地址的响应不像管理服务器（HTTP {status}）。",
+  "admin.keyRejected": "管理服务器未接受管理员密钥。",
+  "admin.refused": "管理服务器拒绝了请求：{error}",
+  "admin.badField": "{field} 无效（应为 {pattern}）。",
+  "admin.unknownMember": "没有 id 为 {id} 的成员。",
+  "admin.ownerCannotEnd": "无法终止所有者的成员资格。"
 }

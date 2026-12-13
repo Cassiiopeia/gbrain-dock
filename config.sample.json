@@ -209,5 +209,6 @@
     "source": null,
     "verifyTls": true
   },
-  "teamBrains": []
+  "teamBrains": [],
+  "management": null
 }

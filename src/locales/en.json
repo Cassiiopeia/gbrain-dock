@@ -612,5 +612,16 @@
   "llm-models.08": "Enter the base URL first.",
   "llm-models.09": "The provider returned no usable chat models.",
   "llm-models.hintKey": "Check the key in your provider dashboard.",
-  "llm-models.hintNetwork": "Check the proxy, CA file and certificate settings in Settings."
+  "llm-models.hintNetwork": "Check the proxy, CA file and certificate settings in Settings.",
+  "admin.off": "Admin mode is off: no management server is connected on this PC.",
+  "admin.needUrlAndKey": "Give the management server's address and its admin key.",
+  "admin.needKeyAgain": "Enter the admin key again to see this key.",
+  "admin.badUrl": "The address is an http(s) URL of a management server.",
+  "admin.unreachable": "The management server did not answer: {error}",
+  "admin.notManagement": "This address does not answer like a management server (HTTP {status}).",
+  "admin.keyRejected": "The management server did not accept the admin key.",
+  "admin.refused": "The management server refused: {error}",
+  "admin.badField": "{field} is not valid (expected {pattern}).",
+  "admin.unknownMember": "There is no member with id {id}.",
+  "admin.ownerCannotEnd": "The owner's membership cannot be ended."
 }

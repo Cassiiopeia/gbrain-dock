@@ -1,3 +1,4 @@
+import { ADMIN_ROUTES } from "./contract-admin.ts";
 import { errorMessage } from "./errors.ts";
 import type { SummarizeProgress } from "./maintenance-progress.ts";
 
@@ -139,6 +140,7 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "POST", path: "/api/v1/gbrain/update/rollback", cli: "gbrain-dock gbrain-update --rollback --apply", data: "GbrainUpdateState" },
   { method: "GET", path: "/api/v1/activity", cli: "(management UI dashboard)", data: "ActivitySnapshot" },
   { method: "POST", path: "/api/v1/activity/stop", cli: "(management UI dashboard)", body: "{ id: string }", data: "{ stopped: boolean }" },
+  ...ADMIN_ROUTES,
 ];
 
 /** Steps of one maintenance run, in the order they run. */

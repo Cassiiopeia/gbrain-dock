@@ -9,14 +9,13 @@ import { applyPlan } from "../src/harness/executor.ts";
 import { claudeModule } from "../src/harness/claude.ts";
 import type { HarnessCtx } from "../src/harness/types.ts";
 import { claimPortChange, isTakenByOther, pickPort, readPortChange, recordPortChange, rewireHarnesses, type PortAssignDeps } from "../src/serve/port-assign.ts";
-import { findFreePort } from "../src/serve/ports.ts";
 import type { ProcessOps } from "../src/serve/proc.ts";
 import { serverPidPath, supervisorPath, writeServerPid } from "../src/serve/runtime.ts";
 import { GbrainServer, type SpawnFn } from "../src/serve/server.ts";
 import { startSupervisor } from "../src/serve/supervisor.ts";
 import { mapEngineStatus } from "../src/ui/engine-adapter.ts";
 import { portChangeAlert } from "../src/ui/port-change-alert.ts";
-import { fakeFetch, fakeGbrain, tempCtx } from "./engine-helpers.ts";
+import { fakeFetch, fakeGbrain, tempCtx, freeLoopbackPorts } from "./engine-helpers.ts";
 
 const TOKEN = "tok-port-move-123456";
 const FOREIGN = { type: "http", url: "http://127.0.0.1:3293/mcp", headers: { Authorization: "Bearer user-own-token" } };
@@ -212,7 +211,7 @@ describe("automatic port move", () => {
 
   test("supervisor: a UI port held by another program moves the engine API and web UI to a free port", async () => {
     const ctx = tempCtx({ config: { port: 3293, uiPort: 3292 } });
-    const free = (await findFreePort(3340, [3292, 3293]))!;
+    const [free] = await freeLoopbackPorts(1);
     // The mock child ends when it is killed, like a real one.
     let endChild: (code: number) => void = () => {};
     const exited = new Promise<number>((resolve) => (endChild = resolve));

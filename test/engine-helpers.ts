@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeCtx, type Ctx } from "../src/core/context.ts";
@@ -39,4 +40,18 @@ export function fakeGbrain(handler: (args: string[]) => Partial<GbrainRun> | Pro
       return { exitCode: 0, stdout: "", stderr: "", json: null, timedOut: false, ...r };
     },
   };
+}
+
+/** Distinct loopback ports the OS hands out, so parallel `bun test` runs never race for a fixed number. */
+export async function freeLoopbackPorts(count: number): Promise<number[]> {
+  // All listeners stay open until every port is taken, so the same port is not returned twice.
+  const servers = await Promise.all(
+    Array.from({ length: count }, () => new Promise<ReturnType<typeof createServer>>((resolve, reject) => {
+      const server = createServer().once("error", reject);
+      server.listen(0, "127.0.0.1", () => resolve(server));
+    })),
+  );
+  const ports = servers.map((server) => (server.address() as AddressInfo).port);
+  await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
+  return ports;
 }

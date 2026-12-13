@@ -1,6 +1,6 @@
 import { buildEngineStatus } from "../src/commands/status.ts";
 import { mapEngineStatus } from "../src/ui/engine-mappers.ts";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ENGINE_TOKEN_HEADER, DockError, type DocsTargetStatus, type MaintenanceRun, type MaintenanceStatus } from "../src/core/contract.ts";
@@ -18,6 +18,9 @@ import { createEngineAdapter, countAppliedSteps, mapDoctorChecks, mapFolderEntri
 import { serveUiMount } from "../src/ui/server.ts";
 import type { PlanView } from "../src/ui/types.ts";
 import { fakeFetch, tempCtx } from "./engine-helpers.ts";
+
+// Storing a secret starts a real PowerShell process: 4-5 s per test on a quiet PC, over the 5 s default on a busy one.
+setDefaultTimeout(30_000);
 
 const TOKEN = "ui-test-token-0123456789";
 

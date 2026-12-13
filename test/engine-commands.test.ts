@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { planAutostart, applyAutostart } from "../src/core/autostart.ts";
@@ -12,6 +12,9 @@ import type { ProcessOps } from "../src/serve/proc.ts";
 import { readServerPid, writeServerPid } from "../src/serve/runtime.ts";
 import { serveCommand } from "../src/commands/serve.ts";
 import { fakeFetch, fakeGbrain, tempCtx } from "./engine-helpers.ts";
+
+// Storing a secret starts a real PowerShell process: 4-5 s per test on a quiet PC, over the 5 s default on a busy one.
+setDefaultTimeout(30_000);
 
 /** Port checks for setup that see every port free (no real sockets). */
 const FREE_PORTS = { inUse: async () => false, freePort: async () => null };

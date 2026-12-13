@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 0.5.0  
-**Last updated:** 2026-12-13T10:55:07Z  
+**Current version:** 0.5.1  
+**Last updated:** 2026-12-13T12:16:31Z  
+
+---
+
+## [0.5.1] - 2026-12-13
+
+**PR:** #48  
+
+**Bug fixes**
+- Settings changed while running now apply
+
+**Other**
+- Clean install and removal are tested
 
 ---
 

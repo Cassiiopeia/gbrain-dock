@@ -1,6 +1,7 @@
 // gbrain-dock config                         show config.json merged over the defaults (no secrets live there)
 // gbrain-dock config --set key.path=value    plan one change; with --apply write it
 
+import { LOG_SOURCE_IDS } from "../logs/sources.ts";
 import { isAbsolutePath, isInstallSource } from "../core/gbrain-source.ts";
 import { isLanguage, LANGUAGES, setLanguage } from "../core/i18n.ts";
 import { isProvider, PROVIDERS } from "../core/llm.ts";
@@ -48,6 +49,7 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
     if (key === "discover.extensions" && (!value.length || value.some((v) => !(DISCOVER_EXTENSIONS as readonly string[]).includes(v.toLowerCase())))) throw new DockError("bad_config_value", `discover.extensions takes ${DISCOVER_EXTENSIONS.join(", ")}`);
     if (key === "discover.extraRoots" && value.some((v) => v.includes("*") || docsPathProblem(v) !== null)) throw new DockError("bad_config_value", "discover.extraRoots takes absolute folder paths");
     if (key === "schedule.times" && value.some((v) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(v))) throw new DockError("bad_config_value", "schedule.times takes HH:MM times, e.g. 12:00;17:20");
+    if (key === "logs.exportSources" && (!value.length || value.some((v) => !(LOG_SOURCE_IDS as readonly string[]).includes(v)))) throw new DockError("bad_config_value", `logs.exportSources takes ${LOG_SOURCE_IDS.join(", ")}`);
     if (key === "schedule.days" && value.some((v) => !WEEKDAYS.includes(v))) throw new DockError("bad_config_value", `schedule.days takes ${WEEKDAYS.join(", ")}`);
     return value;
   }
@@ -70,6 +72,7 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
     intRange("discover.aiParallel", 1, 4);
     intRange("discover.maxDepth", 1, 8);
     intRange("summarize.parallel", 1, 6);
+    intRange("logs.retentionDays", 0, 3650);
     if (key === "summarize.everyMinutes" && (!Number.isInteger(value) || value < 0)) throw new DockError("bad_config_value", "summarize.everyMinutes is 0 (off) or a positive integer; values under 10 run every 10 minutes");
     return value;
   }

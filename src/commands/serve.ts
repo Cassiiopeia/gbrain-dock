@@ -2,6 +2,7 @@
 // --status prints the running supervisor's snapshot, --stop shuts it down (or an orphaned server), --once is a health smoke test.
 
 import { scrubReceipts } from "../harness/receipts.ts";
+import { pruneOldLogs } from "../logs/retention.ts";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { isAutostartEnabled, readAutostartChoice, setAutostart, type RegRunner } from "../core/autostart.ts";
@@ -195,6 +196,7 @@ export async function serveCommand(ctx: Ctx, args: ParsedArgs, deps: ServeDeps =
   moveLegacyDefaultDocsFolder(ctx);
   // Receipts written before 0.7.1 kept access keys.
   scrubReceipts(ctx.stateDir);
+  pruneOldLogs(ctx, ctx.now().getTime());
   // A self update starts the new exe the way this one was started (tray or not, same --home and --port).
   const relaunch = deps.relaunch ?? ((c: Ctx, exe: string) => supervisorCommand(c, [exe], args, process.platform, args.flags.tray === true));
   const sup = await startSupervisor(ctx, { ...deps, relaunch });

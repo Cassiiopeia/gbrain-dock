@@ -166,6 +166,12 @@ export interface AppConfig {
   management: { url: string } | null;
   /** Document folder discovery: scan limits, exclusions and AI use. */
   discover: DiscoverConfig;
+  logs: {
+    /** Rotated log copies older than this many days are removed; 0 keeps them until rotation drops them. */
+    retentionDays: number;
+    /** Log sources the support export holds (src/logs/sources.ts ids). */
+    exportSources: string[];
+  };
 }
 
 export interface TeamBrain {
@@ -242,6 +248,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   agentGuide: { settings: false },
   teamBrains: [],
   management: null,
+  logs: { retentionDays: 0, exportSources: ["app", "gbrain", "maintenance", "ollama", "window", "update"] },
 };
 
 function merge<T>(base: T, over: unknown): T {

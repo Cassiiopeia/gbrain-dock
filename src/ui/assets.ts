@@ -24,6 +24,7 @@ import viewsBrainsSwitchJs from "../../assets/ui/views/brains-switch.js" with { 
 import viewsBrainsJs from "../../assets/ui/views/brains.js" with { type: "text" };
 import viewsConceptsJs from "../../assets/ui/views/concepts.js" with { type: "text" };
 import viewsDashboardActivityJs from "../../assets/ui/views/dashboard-activity.js" with { type: "text" };
+import viewsPerformanceJs from "../../assets/ui/views/performance.js" with { type: "text" };
 import viewsDashboardCardsJs from "../../assets/ui/views/dashboard-cards.js" with { type: "text" };
 import viewsDashboardSessionCardsJs from "../../assets/ui/views/dashboard-session-cards.js" with { type: "text" };
 import viewsDashboardStateJs from "../../assets/ui/views/dashboard-state.js" with { type: "text" };
@@ -114,6 +115,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/brains.js": { body: text(viewsBrainsJs), contentType: JS },
   "/views/concepts.js": { body: text(viewsConceptsJs), contentType: JS },
   "/views/dashboard-activity.js": { body: text(viewsDashboardActivityJs), contentType: JS },
+  "/views/performance.js": { body: text(viewsPerformanceJs), contentType: JS },
   "/views/dashboard-cards.js": { body: text(viewsDashboardCardsJs), contentType: JS },
   "/views/dashboard-session-cards.js": { body: text(viewsDashboardSessionCardsJs), contentType: JS },
   "/views/dashboard-state.js": { body: text(viewsDashboardStateJs), contentType: JS },

@@ -146,6 +146,7 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "POST", path: "/api/v1/gbrain/update/rollback", cli: "gbrain-dock gbrain-update --rollback --apply", data: "GbrainUpdateState" },
   { method: "GET", path: "/api/v1/activity", cli: "(management UI dashboard)", data: "ActivitySnapshot" },
   { method: "POST", path: "/api/v1/activity/stop", cli: "(management UI dashboard)", body: "{ id: string }", data: "{ stopped: boolean }" },
+  { method: "GET", path: "/api/v1/metrics", cli: "(management UI dashboard)", data: "MetricsView" },
   ...ADMIN_ROUTES,
 ];
 

@@ -24,6 +24,7 @@ import { memoryMethods } from "./engine-memory.ts";
 import { feedbackMethods } from "./engine-feedback.ts";
 import { backfillMethods } from "./engine-backfill.ts";
 import { activityMethods } from "./engine-activity.ts";
+import { metricsMethods } from "./engine-metrics.ts";
 import { windowMethods } from "./engine-window.ts";
 import { flowMethods } from "./engine-onboarding.ts";
 import { readAutostart, systemMethods, writeAutostart } from "./engine-system.ts";
@@ -316,6 +317,7 @@ export function createEngineAdapter(deps: EngineAdapterDeps): EngineAdapter {
     ...feedbackMethods(calls),
     ...backfillMethods(calls),
     ...activityMethods(calls),
+    ...metricsMethods(calls),
     ...windowMethods(calls),
   };
 }

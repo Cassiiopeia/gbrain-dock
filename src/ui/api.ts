@@ -102,6 +102,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     openAppWindow: () => impl.openAppWindow(),
     getActivity: () => impl.getActivity(),
     stopActivity: (id) => impl.stopActivity(id),
+    getMetrics: () => impl.getMetrics(),
     getStorage: () => impl.getStorage(),
     openStorage: (id) => impl.openStorage(id),
     cleanupStorage: () => impl.cleanupStorage(),

@@ -218,5 +218,10 @@
   "logs": {
     "retentionDays": 0,
     "exportSources": ["app", "gbrain", "maintenance", "ollama", "window", "update"]
+  },
+  "metrics": {
+    "intervalMinutes": 15,
+    "keepDays": 30,
+    "warn": { "serverMs": 2000, "searchMs": 5000, "brainGb": 0, "pendingSummaries": 0 }
   }
 }

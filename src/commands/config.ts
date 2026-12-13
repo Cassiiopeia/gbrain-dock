@@ -73,6 +73,9 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
     intRange("discover.maxDepth", 1, 8);
     intRange("summarize.parallel", 1, 6);
     intRange("logs.retentionDays", 0, 3650);
+    intRange("metrics.intervalMinutes", 0, 1440);
+    intRange("metrics.keepDays", 1, 365);
+    if (key.startsWith("metrics.warn.") && value < 0) throw new DockError("bad_config_value", `${key} is 0 (off) or a positive number`);
     if (key === "summarize.everyMinutes" && (!Number.isInteger(value) || value < 0)) throw new DockError("bad_config_value", "summarize.everyMinutes is 0 (off) or a positive integer; values under 10 run every 10 minutes");
     return value;
   }

@@ -1,7 +1,33 @@
 # Changelog
 
-**Current version:** 0.6.0  
-**Last updated:** 2026-12-13T13:57:37Z  
+**Current version:** 0.7.0  
+**Last updated:** 2026-12-13T17:37:34Z  
+
+---
+
+## [0.7.0] - 2026-12-13
+
+**PR:** #100  
+
+**New features**
+- A new look for the whole console, with its own font and menu icons
+- A first-run guide: choose to use it alone or join a team store
+- Invite teammates with an invite file and join by opening it
+- Let your AI tools search a team store as well as your own
+- Manage a team server: status, settings and keys (command line and API)
+- Turn off internet version checks and install gbrain from a mirror
+
+**Bug fixes**
+- Joining a team without a local store now reaches your AI tools
+- Settings guidance no longer asks you to edit files by hand
+- Guide screens keep steps on one line and hide pasted invites
+
+**Documentation**
+- README rewritten in English, Korean and Chinese with new screenshots
+- Clearer contributor guide, release steps and starter issues
+
+**Other**
+- Tests run reliably when run repeatedly or in parallel
 
 ---
 

@@ -294,6 +294,20 @@ export function updateNavBadge(hasUpdate) {
 }
 
 /** The router registers itself here so views and actions can re-render without importing it. */
+let problemDraft = null;
+
+/** Opens the feedback screen with a bug report started from `draft` ({ title, body }). Nothing is sent. */
+export function reportProblem(draft) {
+  problemDraft = draft;
+  void viewNavigator("feedback");
+}
+
+export function takeProblemDraft() {
+  const draft = problemDraft;
+  problemDraft = null;
+  return draft;
+}
+
 export function setViewRenderer(render) {
   viewRenderer = render;
 }

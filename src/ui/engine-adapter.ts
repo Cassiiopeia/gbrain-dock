@@ -306,7 +306,12 @@ export function createEngineAdapter(deps: EngineAdapterDeps): EngineAdapter {
     ...storageMethods(calls),
     ...logMethods(calls),
     ...memoryMethods(calls),
-    adminRequest: (method, path, body) => calls.call(method, path, body),
+    async adminRequest(method, path, body) {
+      const answer = await calls.callRaw(method, path, body);
+      // A team store that stopped half way still hands over the new account's password.
+      if (!answer.ok && answer.code !== "admin_team_incomplete") throw new EngineCallError(answer.code, answer.error?.message ?? answer.code);
+      return answer.data;
+    },
     ...brainMethods(calls),
     ...setupMethods(calls),
     ...feedbackMethods(calls),

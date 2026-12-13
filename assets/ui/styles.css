@@ -1444,3 +1444,5 @@ a.btn { text-decoration: none; }
 .perf-table table { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .perf-table td { white-space: nowrap; }
 .perf-table th, .perf-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+
+.card + .card[data-keys] { margin-top: 12px; }

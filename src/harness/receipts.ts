@@ -25,8 +25,10 @@ export type ReceiptItem =
       path: string;
       pointer: string[];
       jsonc?: boolean;
-      /** The exact value gbrain-dock wrote (may contain a bearer token: receipts are private files). */
-      value: unknown;
+      /** jsonDigest() of the value gbrain-dock wrote; the value itself may hold an access key and is not kept. */
+      sha256: string;
+      /** Legacy, written by gbrain-dock <= 0.7.0: the value itself. Replaced by sha256 on the next write. */
+      value?: unknown;
       /** Legacy, written by gbrain-dock <= 0.2.2: the entry it replaced; remove restores it. */
       previous?: unknown;
       /** True when gbrain-dock created the file. */
@@ -57,6 +59,28 @@ export interface Receipt {
   items: ReceiptItem[];
 }
 
+function sortKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, one]) => [key, sortKeys(one)]));
+}
+
+/** Same digest whatever the key order. */
+export function jsonDigest(value: unknown): string {
+  return createHash("sha256").update(JSON.stringify(sortKeys(value)) ?? "").digest("hex");
+}
+
+/** True when `current` is still what the receipt says gbrain-dock wrote. */
+export function isRecordedValue(record: Extract<ReceiptItem, { kind: "json" }>, current: unknown): boolean {
+  return jsonDigest(current) === (record.sha256 ?? jsonDigest(record.value));
+}
+
+function withoutStoredValue(item: ReceiptItem): ReceiptItem {
+  if (item.kind !== "json" || item.value === undefined) return item;
+  const { value, ...rest } = item;
+  return { ...rest, sha256: jsonDigest(value) };
+}
+
 export function receiptKey(root: string): string {
   return createHash("sha1").update(root.replace(/[\\/]+$/, "").toLowerCase()).digest("hex");
 }
@@ -72,12 +96,19 @@ export function readReceipt(stateDir: string, harness: string, root: string): Re
 
 export function writeReceipt(stateDir: string, receipt: Receipt): string {
   const path = receiptPath(stateDir, receipt.harness, receipt.root);
-  writeJsonAtomic(path, receipt, { private: true });
+  writeJsonAtomic(path, { ...receipt, items: receipt.items.map(withoutStoredValue) }, { private: true });
   return path;
 }
 
 export function deleteReceipt(stateDir: string, harness: string, root: string): void {
   rmSync(receiptPath(stateDir, harness, root), { force: true });
+}
+
+/** Rewrites receipts an older version left with access keys in them. */
+export function scrubReceipts(stateDir: string): void {
+  for (const receipt of listReceipts(stateDir)) {
+    if (receipt.items.some((item) => item.kind === "json" && item.value !== undefined)) writeReceipt(stateDir, receipt);
+  }
 }
 
 export function listReceipts(stateDir: string): Receipt[] {

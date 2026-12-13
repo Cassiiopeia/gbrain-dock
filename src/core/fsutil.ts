@@ -194,5 +194,7 @@ export function backupFile(path: string, backupRoot: string): string | null {
   const target = join(backupRoot, pathKey(path));
   mkdirSync(dirname(target), { recursive: true });
   copyFileSync(path, target);
+  // AI tool files can hold access keys: only the owner may read the copy (Windows relies on the profile folder).
+  if (process.platform !== "win32") chmodSync(target, 0o600);
   return target;
 }

@@ -3,6 +3,7 @@
 import { findBlock, normalizeBody } from "../core/blocks.ts";
 import { fileSha256, getPointer, jsonEqual, readJsonObject, readText, sha256 } from "../core/fsutil.ts";
 import type { Receipt, ReceiptItem } from "./receipts.ts";
+import { isRecordedValue } from "./receipts.ts";
 import type { ItemState } from "./types.ts";
 
 export function isSameItem(a: ReceiptItem, b: ReceiptItem): boolean {
@@ -40,7 +41,7 @@ export function jsonState(receipt: Receipt | null, path: string, pointer: string
   const read = readJsonObject(path, { jsonc });
   if (read.state !== "ok") return read.state === "missing" ? "absent" : "modified";
   const current = getPointer(read.value, pointer);
-  return current === undefined ? "absent" : jsonEqual(current, record.value) ? "managed" : "modified";
+  return current === undefined ? "absent" : isRecordedValue(record, current) ? "managed" : "modified";
 }
 
 export function blockState(receipt: Receipt | null, path: string, id: string): ItemState | null {

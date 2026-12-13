@@ -7,13 +7,13 @@ import { makeHarnessCtx } from "../commands/harness.ts";
 import { findBlock, normalizeBody, upsertBlock } from "../core/blocks.ts";
 import { loadConfig, type TeamBrain } from "../core/config.ts";
 import type { Ctx } from "../core/context.ts";
-import { getPointer, jsonEqual, readJsonObject, readText, sha256 } from "../core/fsutil.ts";
+import { getPointer, readJsonObject, readText, sha256 } from "../core/fsutil.ts";
 import { getSecret } from "../core/secrets.ts";
 import { parseToml, tomlString } from "../harness/codex.ts";
 import { applyPlan } from "../harness/executor.ts";
 import { choiceKey, targetsToConnect } from "../harness/choices.ts";
 import { piMcpEntry } from "../harness/pi-mcp.ts";
-import { listReceipts, type Receipt } from "../harness/receipts.ts";
+import { isRecordedValue, listReceipts, type Receipt } from "../harness/receipts.ts";
 import { bearerHeaders, bearerValue, ITEM_MCP, TEAM_ENTRY_PREFIX } from "../harness/shared.ts";
 import type { HarnessCtx, HarnessId, McpFile, Plan, Step, Target } from "../harness/types.ts";
 
@@ -80,7 +80,7 @@ function profileSteps({ target, file, receipt }: Profile, wanted: Wanted[]): { s
     const record = written.get(id);
     if (file.kind === "json") {
       const value = entryValue(target.harness, one);
-      if (record?.kind === "json" && jsonEqual(record.value, value)) continue;
+      if (record?.kind === "json" && isRecordedValue(record, value)) continue;
       const current = readJsonObject(path, { jsonc: file.jsonc });
       if (!record && current.state === "ok" && getPointer(current.value, ["mcpServers", name]) !== undefined) {
         change.problem = `mcpServers.${name} is already there and was not written by gbrain-dock`;

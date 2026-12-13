@@ -2,7 +2,7 @@
 // Sending from the form (feedback-form.js) goes out immediately and the form collapses. [Preview] shows what will be sent.
 // The engine decides the route: direct send (create an issue) or open the new-issue page in the browser.
 
-import { apiFetch, closeModal, copyText, esc, fmtTime, openModal, productName, showToast, withBusy } from "../core.js";
+import { apiFetch, closeModal, copyText, esc, fmtTime, openModal, productName, showToast, takeProblemDraft, withBusy } from "../core.js";
 import { icon } from "../icons.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 import { clearImages, imagesPayload, imagesPreviewRow } from "./feedback-images.js";
@@ -229,5 +229,11 @@ export async function renderFeedback(root, ctx) {
     }
   }
   await loadSent();
+  const problem = takeProblemDraft();
+  if (problem) {
+    // What the user already typed stays; the error is added under it.
+    state.input = { ...state.input, kind: "bug", title: state.input.title || problem.title, body: [state.input.body, problem.body].filter(Boolean).join("\n\n") };
+    state.composing = true;
+  }
   paint(isComposing() ? "body" : null);
 }

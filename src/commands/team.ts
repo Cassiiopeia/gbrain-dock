@@ -1,9 +1,11 @@
 // gbrain-dock team                                          list the team brains
 // gbrain-dock team connect --name <n> --url <u> --key-stdin [--apply]   the access key is read from stdin, never from an argument
 // gbrain-dock team enable|disable|remove --id <id> [--apply]
+// gbrain-dock team tools --id <id> --on|--off [--apply]     offer a brain to the connected AI tools, or withdraw it
 // gbrain-dock team search --q <words> [--brains local;dev]
 
-import { connectBrain, listBrains, removeBrain, searchBrains, setBrainEnabled } from "../brains/brains.ts";
+import { connectBrain, listBrains, removeBrain, searchBrains, setBrainEnabled, setBrainTools } from "../brains/brains.ts";
+import { planTeamTools, syncTeamTools } from "../brains/tools.ts";
 import type { ParsedArgs } from "../cli.ts";
 import type { Ctx } from "../core/context.ts";
 import { DockError, ok, type CommandResult } from "../core/contract.ts";
@@ -23,11 +25,21 @@ export async function teamCommand(ctx: Ctx, args: ParsedArgs): Promise<CommandRe
     return ok("team", "applied", await connectBrain(ctx, { name: flag("name"), url: flag("url"), key: await Bun.stdin.text() }), { apply: true });
   }
   const id = flag("id");
+  if (action === "tools" && id) {
+    const on = args.flags.on === true;
+    if (on === (args.flags.off === true)) throw new DockError("bad_arguments", "team tools takes --on or --off");
+    if (!ctx.apply) return ok("team", "plan", { changes: await planTeamTools(ctx, { id, tools: on }) }, next(`--id ${id} --${on ? "on" : "off"}`));
+    setBrainTools(ctx, id, on);
+    return ok("team", "applied", { changes: await syncTeamTools(ctx) }, { apply: true });
+  }
   if (!["enable", "disable", "remove"].includes(action) || !id) throw new DockError("bad_arguments", "team list|connect|enable|disable|remove|search (enable, disable and remove take --id)");
   if (!ctx.apply) return ok("team", "plan", { action, id }, next(`--id ${id}`));
   if (action === "remove") {
     removeBrain(ctx, id);
+    await syncTeamTools(ctx);
     return ok("team", "applied", { removed: id }, { apply: true });
   }
-  return ok("team", "applied", setBrainEnabled(ctx, id, action === "enable"), { apply: true });
+  const brain = setBrainEnabled(ctx, id, action === "enable");
+  await syncTeamTools(ctx);
+  return ok("team", "applied", brain, { apply: true });
 }

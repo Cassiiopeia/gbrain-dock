@@ -1251,5 +1251,13 @@
   "brains.keyReady": "발급한 키",
   "brains.keyOnce": "지금 복사해서 전달하세요. 다시 볼 수 없습니다.",
   "brains.copy": "복사",
-  "brains.copied": "복사했습니다"
+  "brains.copied": "복사했습니다",
+  "brains.inTools": "AI 도구에 등록됨",
+  "brains.toolsOn": "AI 도구에 등록",
+  "brains.toolsOff": "AI 도구에서 빼기",
+  "brains.toolsOnBody": "Claude Code, Codex, OMP, pi 가 {name} 을 검색할 수 있게 연결을 추가합니다. 아래 파일에 접속 키가 저장되며, 바꾸기 전에 백업합니다.",
+  "brains.toolsOffBody": "아래 파일에서 {name} 항목을 뺍니다. 바꾸기 전에 백업합니다.",
+  "brains.toolsNone": "바꿀 파일이 없습니다. 먼저 'AI 도구'에서 도구를 연결하면 이 brain 이 함께 등록됩니다.",
+  "brains.apply": "적용",
+  "brains.toolsDone": "저장했습니다. AI 도구 세션을 다시 시작하면 반영됩니다."
 }

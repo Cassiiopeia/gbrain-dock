@@ -16,6 +16,7 @@ import {
   ITEM_MCP,
   MCP_POINTER,
   MCP_SERVER_NAME,
+  TEAM_ENTRY_PREFIX,
   bearerHeaders,
   hasOfficialBrainFirstBlock,
   hasSameBearer,
@@ -150,7 +151,7 @@ function otherFindings(profile: ClaudeProfile, userConfig: Record<string, unknow
   const servers = userConfig?.mcpServers;
   if (servers && typeof servers === "object") {
     for (const [name, entry] of Object.entries(servers as Record<string, unknown>)) {
-      if (name === MCP_SERVER_NAME) continue;
+      if (name === MCP_SERVER_NAME || name.startsWith(TEAM_ENTRY_PREFIX)) continue;
       if (/gbrain/i.test(name) || /gbrain/i.test(JSON.stringify(redactValue(entry)))) {
         out.push({ item: "mcp_entry_other", path: profile.userConfig, owner: "unknown", state: "other", detail: `mcpServers.${name}: ${describeEntry(entry)} (report only)` });
       }

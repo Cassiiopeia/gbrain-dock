@@ -71,6 +71,8 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     getMemoryPage: (slug, sourceId) => impl.getMemoryPage(slug, sourceId),
     deleteMemory: (request) => impl.deleteMemory(request),
     listBrains: () => impl.listBrains(),
+    previewBrainTools: (id, tools) => impl.previewBrainTools(id, tools),
+    setBrainTools: (request) => impl.setBrainTools(request),
     connectBrain: (request) => impl.connectBrain(request),
     setBrainEnabled: (request) => impl.setBrainEnabled(request),
     removeBrain: (request) => impl.removeBrain(request),

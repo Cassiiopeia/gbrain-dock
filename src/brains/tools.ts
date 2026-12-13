@@ -1,0 +1,140 @@
+// Team brains in the AI tools: one MCP entry `gbrain-team-<id>` beside gbrain-dock's own entry, in every omp, pi, Claude
+// Code and Codex profile gbrain-dock connected. The files and backups go through the same executor as the connection
+// itself, so disconnecting a tool removes these entries too and a hand-edited entry is never overwritten.
+
+import { makeHarnessCtx } from "../commands/harness.ts";
+import { findBlock, normalizeBody, upsertBlock } from "../core/blocks.ts";
+import { loadConfig, type TeamBrain } from "../core/config.ts";
+import type { Ctx } from "../core/context.ts";
+import { jsonEqual, readText, sha256 } from "../core/fsutil.ts";
+import { getSecret } from "../core/secrets.ts";
+import { parseToml, tomlString } from "../harness/codex.ts";
+import { applyPlan } from "../harness/executor.ts";
+import { piMcpEntry } from "../harness/pi-mcp.ts";
+import { listReceipts, type Receipt, type ReceiptItem } from "../harness/receipts.ts";
+import { bearerHeaders, bearerValue, ITEM_MCP, TEAM_ENTRY_PREFIX } from "../harness/shared.ts";
+import type { HarnessCtx, HarnessId, Plan, Step } from "../harness/types.ts";
+
+const TOOLS: readonly string[] = ["omp", "pi", "claude-code", "codex"];
+const ITEM_PREFIX = "team_brain:";
+
+export const teamEntryName = (id: string) => `${TEAM_ENTRY_PREFIX}${id}`;
+
+export interface ToolChange {
+  harness: string;
+  target: string;
+  path: string;
+  /** Entry names that are added or updated, and removed. */
+  add: string[];
+  remove: string[];
+  /** Why a file is left alone, when it is. */
+  problem?: string;
+}
+
+interface Wanted {
+  brain: TeamBrain;
+  key: string;
+}
+
+/** The choice being previewed, not saved yet. */
+export interface Assumed {
+  id: string;
+  tools: boolean;
+}
+
+async function wantedBrains(ctx: Ctx, assume?: Assumed): Promise<Wanted[]> {
+  const out: Wanted[] = [];
+  for (const brain of loadConfig(ctx.stateDir).teamBrains) {
+    if (!brain.enabled || !(assume?.id === brain.id ? assume.tools : brain.tools)) continue;
+    const key = await getSecret(ctx, `brain-${brain.id}-key`);
+    if (key) out.push({ brain, key });
+  }
+  return out;
+}
+
+function entryValue(harness: string, { brain, key }: Wanted): unknown {
+  const base = { type: "http", url: brain.url, headers: bearerHeaders(key) };
+  if (harness !== "pi") return base;
+  // A team brain's tools are loaded on demand: the local brain's core tools are the ones declared up front.
+  const { toolExposure: _direct, ...entry } = piMcpEntry(brain.url, key);
+  return { ...entry, description: `Team knowledge brain "${brain.name}" (gbrain): search and read the team's pages` };
+}
+
+function codexBody({ brain, key }: Wanted): string {
+  return [`[mcp_servers.${teamEntryName(brain.id)}]`, `url = ${tomlString(brain.url)}`, `http_headers = { Authorization = ${tomlString(bearerValue(key))} }`].join("\n");
+}
+
+/** The steps that bring one profile in line, only for what differs from what gbrain-dock wrote there before. */
+function profileSteps(receipt: Receipt, local: Extract<ReceiptItem, { kind: "json" | "block" }>, wanted: Wanted[]): { steps: Step[]; change: ToolChange } {
+  const path = local.path;
+  const change: ToolChange = { harness: receipt.harness, target: receipt.target, path, add: [], remove: [] };
+  const steps: Step[] = [];
+  const written = new Map(receipt.items.filter((item) => item.item.startsWith(ITEM_PREFIX)).map((item) => [item.item.slice(ITEM_PREFIX.length), item]));
+
+  for (const one of wanted) {
+    const { id } = one.brain;
+    const name = teamEntryName(id);
+    const item = `${ITEM_PREFIX}${id}`;
+    const record = written.get(id);
+    if (local.kind === "json") {
+      const value = entryValue(receipt.harness, one);
+      if (record?.kind === "json" && jsonEqual(record.value, value)) continue;
+      steps.push({ op: "json_set", path, pointer: ["mcpServers", name], value, jsonc: local.jsonc, item, summary: `set mcpServers.${name}` });
+    } else {
+      const body = codexBody(one);
+      if (record?.kind === "block" && record.sha256 === sha256(normalizeBody(body))) continue;
+      const text = readText(path) ?? "";
+      // Refused unless the file still parses with the new table in it (for example a table of the same name added by hand).
+      const next = findBlock(text, `team-${id}`, "hash") || !new RegExp(`^\\[mcp_servers\\.["']?${name}["']?\\]`, "m").test(text) ? parseToml(upsertBlock(text, `team-${id}`, "hash", body)) : null;
+      if (!next?.ok) {
+        change.problem = next ? next.error : `[mcp_servers.${name}] is already there and was not written by gbrain-dock`;
+        continue;
+      }
+      steps.push({ op: "block_upsert", path, id: `team-${id}`, style: "hash", body, item, summary: `add [mcp_servers.${name}]` });
+    }
+    change.add.push(name);
+  }
+
+  for (const [id, record] of written) {
+    if (wanted.some((one) => one.brain.id === id)) continue;
+    if (record.kind === "json") steps.push({ op: "json_remove", path: record.path, pointer: record.pointer, jsonc: record.jsonc, item: record.item, summary: `remove mcpServers.${teamEntryName(id)}` });
+    else if (record.kind === "block") steps.push({ op: "block_remove", path: record.path, id: record.id, style: record.style, item: record.item, summary: `remove [mcp_servers.${teamEntryName(id)}]` });
+    else continue;
+    change.remove.push(teamEntryName(id));
+  }
+  return { steps, change };
+}
+
+async function plans(ctx: Ctx, assume?: Assumed): Promise<{ hctx: HarnessCtx; list: { plan: Plan; change: ToolChange }[] }> {
+  const hctx = await makeHarnessCtx(ctx);
+  const wanted = await wantedBrains(ctx, assume);
+  const list: { plan: Plan; change: ToolChange }[] = [];
+  for (const receipt of listReceipts(ctx.stateDir)) {
+    if (!TOOLS.includes(receipt.harness)) continue;
+    const local = receipt.items.find((item) => item.item === ITEM_MCP);
+    // Only profiles gbrain-dock wired itself: elsewhere there is no file it may write.
+    if (!local || (local.kind !== "json" && local.kind !== "block")) continue;
+    const { steps, change } = profileSteps(receipt, local, wanted);
+    if (!steps.length && !change.problem) continue;
+    const target = { harness: receipt.harness as HarnessId, id: receipt.target, label: receipt.target, root: receipt.root };
+    list.push({ change, plan: { harness: target.harness, target, operation: "install", steps, warnings: [] } });
+  }
+  return { hctx, list };
+}
+
+/** What `syncTeamTools` would change, without writing. */
+export async function planTeamTools(ctx: Ctx, assume?: Assumed): Promise<ToolChange[]> {
+  return (await plans(ctx, assume)).list.map((entry) => entry.change);
+}
+
+/** Writes the entries of the brains offered to the AI tools and removes the others. Each file is backed up first. */
+export async function syncTeamTools(ctx: Ctx): Promise<ToolChange[]> {
+  const { hctx, list } = await plans(ctx);
+  const done: ToolChange[] = [];
+  for (const { plan, change } of list) {
+    const result = await applyPlan(hctx, plan);
+    const refused = result.results.filter((step) => step.outcome === "failed" || step.outcome.startsWith("skipped"));
+    done.push(refused.length ? { ...change, problem: refused.map((step) => step.detail).join("; ") } : change);
+  }
+  return done;
+}

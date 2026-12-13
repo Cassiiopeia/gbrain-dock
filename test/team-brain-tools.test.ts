@@ -1,0 +1,83 @@
+import { expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { planTeamTools, syncTeamTools } from "../src/brains/tools.ts";
+import { makeCtx } from "../src/core/context.ts";
+import { writeJsonAtomic } from "../src/core/fsutil.ts";
+import { setSecret } from "../src/core/secrets.ts";
+import { codexModule, mcpBlockBody } from "../src/harness/codex.ts";
+import { applyPlan, planRemoveFromReceipt } from "../src/harness/executor.ts";
+import type { HarnessCtx, Target } from "../src/harness/types.ts";
+
+const LOCAL = "http://127.0.0.1:3999/mcp";
+
+test("a team brain is added to connected AI tools beside the local entry, and removed again", async () => {
+  const home = mkdtempSync(join(tmpdir(), "dock-tools-"));
+  try {
+    const ctx = makeCtx({ home, apply: true });
+    mkdirSync(ctx.stateDir, { recursive: true });
+    const brains = (tools: boolean, enabled = true) => writeJsonAtomic(join(ctx.stateDir, "config.json"), { teamBrains: [{ id: "team", name: "Team", url: "http://team.test/mcp", enabled, tools }] });
+    await setSecret(ctx, "brain-team-key", "team-key-123");
+
+    const hctx: HarnessCtx = { ...ctx, mcp: { url: LOCAL, token: "local-token" }, gbrain: { locate: () => null, run: async () => ({ exitCode: 0, stdout: "", stderr: "", json: {} }) } };
+    const claudeFile = join(home, ".claude.json");
+    writeFileSync(claudeFile, JSON.stringify({ mcpServers: { other: { command: "x" } } }, null, 2));
+    const codexRoot = join(home, ".codex");
+    mkdirSync(codexRoot);
+    const codexFile = join(codexRoot, "config.toml");
+    writeFileSync(codexFile, 'model = "x"\n');
+
+    // The local connections, written the way gbrain-dock's own install writes them (which leaves receipts).
+    const claude: Target = { harness: "claude-code", id: "default", label: "default", root: join(home, ".claude") };
+    const codex: Target = { harness: "codex", id: "default", label: "default", root: codexRoot };
+    await applyPlan(hctx, { harness: "claude-code", target: claude, operation: "install", warnings: [], steps: [{ op: "json_set", path: claudeFile, pointer: ["mcpServers", "gbrain"], value: { url: LOCAL }, item: "mcp_entry", summary: "" }] });
+    await applyPlan(hctx, { harness: "codex", target: codex, operation: "install", warnings: [], steps: [{ op: "block_upsert", path: codexFile, id: "mcp", style: "hash", body: mcpBlockBody(LOCAL, "local-token"), item: "mcp_entry", summary: "" }] });
+
+    for (const harness of ["omp", "pi"] as const) {
+      const file = join(home, `${harness}-mcp.json`);
+      await applyPlan(hctx, { harness, target: { harness, id: "default", label: "default", root: join(home, harness) }, operation: "install", warnings: [], steps: [{ op: "json_set", path: file, pointer: ["mcpServers", "gbrain"], value: { url: LOCAL }, item: "mcp_entry", summary: "" }] });
+    }
+    const entry = (harness: string) => JSON.parse(readFileSync(join(home, `${harness}-mcp.json`), "utf8")).mcpServers["gbrain-team-team"];
+
+    brains(false);
+    expect(await planTeamTools(ctx)).toEqual([]);
+    expect((await planTeamTools(ctx, { id: "team", tools: true })).map((change) => change.add)).toEqual(Array(4).fill(["gbrain-team-team"]));
+    expect(readFileSync(claudeFile, "utf8")).not.toContain("gbrain-team");
+
+    brains(true);
+    const changes = await syncTeamTools(ctx);
+    expect(changes.map((change) => change.problem)).toEqual(Array(4).fill(undefined));
+    expect(entry("omp").url).toBe("http://team.test/mcp");
+    // pi loads a team brain's tools on demand: only the local brain's core tools are declared up front.
+    expect(entry("pi").exposure).toBe("deferred");
+    expect(entry("pi").toolExposure).toBeUndefined();
+    const claudeDoc = JSON.parse(readFileSync(claudeFile, "utf8"));
+    expect(claudeDoc.mcpServers["gbrain-team-team"]).toEqual({ type: "http", url: "http://team.test/mcp", headers: { Authorization: "Bearer team-key-123" } });
+    expect(claudeDoc.mcpServers.other).toEqual({ command: "x" });
+    const codexDoc = Bun.TOML.parse(readFileSync(codexFile, "utf8")) as any;
+    expect(Object.keys(codexDoc.mcp_servers).sort()).toEqual(["gbrain", "gbrain-team-team"]);
+    expect(existsSync(join(ctx.stateDir, "backups"))).toBe(true);
+    // A second run has nothing to do, and the tool's status does not call the entry someone else's.
+    expect(await syncTeamTools(ctx)).toEqual([]);
+    const status = await codexModule.status(hctx, codex);
+    expect(status.findings.filter((finding) => finding.detail?.includes("gbrain-team"))).toEqual([]);
+
+    // Switched off: the entries go, the rest of each file stays.
+    brains(true, false);
+    await syncTeamTools(ctx);
+    expect(readFileSync(claudeFile, "utf8")).not.toContain("gbrain-team");
+    expect(entry("omp")).toBeUndefined();
+    expect(entry("pi")).toBeUndefined();
+    expect(readFileSync(codexFile, "utf8")).not.toContain("gbrain-team");
+    expect(readFileSync(codexFile, "utf8")).toContain("[mcp_servers.gbrain]");
+
+    // Disconnecting the tool removes a team entry along with the local one.
+    brains(true);
+    await syncTeamTools(ctx);
+    await applyPlan(hctx, planRemoveFromReceipt(hctx, claude));
+    expect(Object.keys(JSON.parse(readFileSync(claudeFile, "utf8")).mcpServers)).toEqual(["other"]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

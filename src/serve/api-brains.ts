@@ -1,7 +1,8 @@
 // Engine API routes of the team brains: the list, connect, on/off, remove and one search over local and team brains.
 
 import { issueKey, readAccess, replaceKey, revokeKey, type KeyRequest } from "../brains/admin.ts";
-import { connectBrain, listBrains, removeBrain, searchBrains, setBrainEnabled, type NewBrain } from "../brains/brains.ts";
+import { connectBrain, listBrains, removeBrain, searchBrains, setBrainEnabled, setBrainTools, type NewBrain } from "../brains/brains.ts";
+import { planTeamTools, syncTeamTools } from "../brains/tools.ts";
 import type { Ctx } from "../core/context.ts";
 import { ok } from "../core/contract.ts";
 import { body, type RouteHandler } from "./api-system.ts";
@@ -13,11 +14,24 @@ export function brainRoutes(deps: { requestCtx: (apply: boolean) => Ctx; fetch?:
     "POST /brains": async (req) => ok("team", "applied", await connectBrain(deps.requestCtx(true), await body<NewBrain>(req), deps.fetch), { apply: true }),
     "POST /brains/enabled": async (req) => {
       const request = await body<{ id: string; enabled: boolean }>(req);
-      return ok("team", "applied", setBrainEnabled(deps.requestCtx(true), request.id, request.enabled === true), { apply: true });
+      const ctx = deps.requestCtx(true);
+      const brain = setBrainEnabled(ctx, request.id, request.enabled === true);
+      await syncTeamTools(ctx);
+      return ok("team", "applied", brain, { apply: true });
+    },
+    "GET /brains/tools": async (_req, url) =>
+      ok("team", "plan", { changes: await planTeamTools(deps.requestCtx(false), { id: url.searchParams.get("id") ?? "", tools: url.searchParams.get("tools") === "true" }) }),
+    "POST /brains/tools": async (req) => {
+      const request = await body<{ id: string; tools: boolean }>(req);
+      const ctx = deps.requestCtx(true);
+      setBrainTools(ctx, request.id, request.tools === true);
+      return ok("team", "applied", { changes: await syncTeamTools(ctx) }, { apply: true });
     },
     "POST /brains/remove": async (req) => {
       const { id } = await body<{ id: string }>(req);
-      removeBrain(deps.requestCtx(true), id);
+      const ctx = deps.requestCtx(true);
+      removeBrain(ctx, id);
+      await syncTeamTools(ctx);
       return ok("team", "applied", { removed: id }, { apply: true });
     },
     "GET /brains/access": async (_req, url) => ok("team", "status", await readAccess(deps.requestCtx(false), url.searchParams.get("id") ?? "", deps.fetch)),

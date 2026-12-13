@@ -9,6 +9,9 @@ export const MCP_SERVER_NAME = "gbrain";
 /** JSON pointer of the gbrain entry in mcpServers-style configs (Claude Code, Cursor, omp). */
 export const MCP_POINTER = ["mcpServers", MCP_SERVER_NAME];
 
+/** Entries of team brains offered to the AI tools: `gbrain-team-<id>` (brains/tools.ts). */
+export const TEAM_ENTRY_PREFIX = "gbrain-team-";
+
 /** Finding/receipt item names. */
 export const ITEM_MCP = "mcp_entry";
 export const ITEM_INSTRUCTIONS = "instructions_block";

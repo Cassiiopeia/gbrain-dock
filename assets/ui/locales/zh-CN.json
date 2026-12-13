@@ -1251,5 +1251,13 @@
   "brains.keyReady": "新密钥",
   "brains.keyOnce": "请立即复制并发给对方，之后无法再次查看。",
   "brains.copy": "复制",
-  "brains.copied": "已复制"
+  "brains.copied": "已复制",
+  "brains.inTools": "已加入 AI 工具",
+  "brains.toolsOn": "加入 AI 工具",
+  "brains.toolsOff": "从 AI 工具移除",
+  "brains.toolsOnBody": "为 Claude Code、Codex、OMP、pi 添加到 {name} 的连接，使它们可以搜索。访问密钥会写入下列文件，修改前会先备份。",
+  "brains.toolsOffBody": "从下列文件中移除 {name} 的条目，修改前会先备份。",
+  "brains.toolsNone": "没有需要修改的文件。请先在“AI 工具”中连接工具，之后会自动加入该 brain。",
+  "brains.apply": "应用",
+  "brains.toolsDone": "已保存。重启 AI 工具会话后生效。"
 }

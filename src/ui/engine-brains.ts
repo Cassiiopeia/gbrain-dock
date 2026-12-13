@@ -2,11 +2,14 @@
 
 import type { Access } from "../brains/admin.ts";
 import type { BrainSearch, BrainView } from "../brains/brains.ts";
+import type { ToolChange } from "../brains/tools.ts";
 import type { EngineCalls } from "./engine-calls.ts";
 import type { BrainViewMethods } from "./types-brains.ts";
 
 export function brainMethods(calls: EngineCalls): BrainViewMethods {
   return {
+    previewBrainTools: (id, tools) => calls.call<{ changes: ToolChange[] }>("GET", `/brains/tools?${new URLSearchParams({ id, tools: String(tools) }).toString()}`),
+    setBrainTools: (request) => calls.call<{ changes: ToolChange[] }>("POST", "/brains/tools", request),
     listBrains: () => calls.call<{ brains: BrainView[] }>("GET", "/brains"),
     connectBrain: (request) => calls.call<BrainView>("POST", "/brains", request),
     setBrainEnabled: (request) => calls.call<BrainView>("POST", "/brains/enabled", request),

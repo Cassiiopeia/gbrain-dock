@@ -9,7 +9,7 @@ import { readJsonObject, readText } from "../core/fsutil.ts";
 import { codexPaths, codexTargets, type CodexPaths } from "./codex-profile.ts";
 import { blockState, planRemoveFromReceipt } from "./executor.ts";
 import { readReceipt, type Receipt } from "./receipts.ts";
-import { BRAIN_FIRST_BLOCK_ID, GBRAIN_BRAIN_FIRST_BEGIN, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_SERVER_NAME, bearerValue } from "./shared.ts";
+import { BRAIN_FIRST_BLOCK_ID, GBRAIN_BRAIN_FIRST_BEGIN, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_SERVER_NAME, TEAM_ENTRY_PREFIX, bearerValue } from "./shared.ts";
 import type { Finding, HarnessCtx, HarnessModule, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
 import { errorMessage } from "../core/errors.ts";
 
@@ -102,7 +102,7 @@ function gbrainLookalikes(doc: Record<string, unknown> | null, url: string): str
   if (!servers || typeof servers !== "object") return [];
   const out: string[] = [];
   for (const [name, entry] of Object.entries(servers as Record<string, unknown>)) {
-    if (name === MCP_SERVER_NAME || !entry || typeof entry !== "object") continue;
+    if (name === MCP_SERVER_NAME || name.startsWith(TEAM_ENTRY_PREFIX) || !entry || typeof entry !== "object") continue;
     const server = entry as Record<string, unknown>;
     const text = `${String(server.url ?? "")} ${String(server.command ?? "")} ${Array.isArray(server.args) ? server.args.join(" ") : ""}`;
     if (server.url === url || /gbrain/i.test(text)) out.push(name);

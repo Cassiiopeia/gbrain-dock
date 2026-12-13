@@ -34,9 +34,11 @@ function cardHtml(brain) {
       <div class="brain-meta">
         <span class="pill ${brain.enabled ? "pill-ok" : "pill-muted"}">${brain.enabled ? t("brains.on") : t("brains.off")}</span>
         ${brain.hasAdminKey ? `<span class="pill pill-info">${t("brains.manager")}</span>` : ""}
+        ${brain.tools && brain.enabled ? `<span class="pill pill-info">${t("brains.inTools")}</span>` : ""}
       </div>
       <div class="row brain-actions">
         ${brain.hasAdminKey ? `<button class="btn btn-sm" type="button" data-keys="${esc(brain.id)}" aria-expanded="${state.keysOf === brain.id}">${t("brains.keys")}</button>` : ""}
+        ${brain.enabled ? `<button class="btn btn-sm" type="button" data-tools="${esc(brain.id)}">${brain.tools ? t("brains.toolsOff") : t("brains.toolsOn")}</button>` : ""}
         <button class="btn btn-sm btn-ghost" type="button" data-remove="${esc(brain.id)}">${t("brains.disconnect")}</button>
       </div>
     </div>`;
@@ -169,6 +171,44 @@ function removeDialog(id) {
   });
 }
 
+const changeHtml = (item) => `
+  <li><span class="mono">${esc(item.path)}</span>
+    ${item.add.length ? `<span class="muted">+ ${esc(item.add.join(", "))}</span>` : ""}
+    ${item.remove.length ? `<span class="muted">− ${esc(item.remove.join(", "))}</span>` : ""}
+    ${item.problem ? `<span class="card-error">${esc(item.problem)}</span>` : ""}</li>`;
+
+/** Shows the files before writing them: the access key goes into each AI tool's own settings file. */
+async function toolsDialog(id) {
+  const on = !state.brains.find((brain) => brain.id === id)?.tools;
+  let preview;
+  try {
+    preview = await apiFetch(`/api/brains/tools?${new URLSearchParams({ id, tools: String(on) })}`);
+  } catch (error) {
+    // The dialog cannot be drawn without the list; the reason is shown instead.
+    return showToast(error.message, "err");
+  }
+  openModal({
+    title: on ? t("brains.toolsOn") : t("brains.toolsOff"),
+    bodyHtml: `
+      <p>${esc(t(on ? "brains.toolsOnBody" : "brains.toolsOffBody", { name: nameOf(id) }))}</p>
+      ${preview.changes.length ? `<ul class="brain-files">${preview.changes.map(changeHtml).join("")}</ul>` : `<p class="muted">${t("brains.toolsNone")}</p>`}`,
+    footerButtons: [
+      { label: t("brains.cancel"), onClick: closeModal },
+      {
+        label: t("brains.apply"),
+        cls: "btn-primary",
+        onClick: (event) =>
+          withBusy(event.target, async () => {
+            await change("/api/brains/tools", { id, tools: on });
+            closeModal();
+            showToast(t("brains.toolsDone"));
+            await renderCurrentView();
+          }),
+      },
+    ],
+  });
+}
+
 function openHit(hit) {
   // A local page can be read in full; a team brain only answers searches, so what it sent is shown.
   if (hit.brainId === LOCAL_BRAIN) return void openMemoryDetail({ ...hit, deletable: false }, { onDeleted: () => {} });
@@ -203,6 +243,8 @@ function bind(root) {
     if (event.target.closest('[data-act="add"]')) return connectDialog();
     const remove = event.target.closest("[data-remove]");
     if (remove) return removeDialog(remove.dataset.remove);
+    const tools = event.target.closest("[data-tools]");
+    if (tools) return void toolsDialog(tools.dataset.tools);
     const keys = event.target.closest("[data-keys]");
     if (!keys) return;
     state.keysOf = state.keysOf === keys.dataset.keys ? null : keys.dataset.keys;

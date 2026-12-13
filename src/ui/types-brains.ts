@@ -2,6 +2,7 @@
 
 import type { Access, KeyRequest } from "../brains/admin.ts";
 import type { BrainSearch, BrainView, NewBrain } from "../brains/brains.ts";
+import type { ToolChange } from "../brains/tools.ts";
 
 export interface KeyChange extends KeyRequest {
   id: string;
@@ -10,6 +11,9 @@ export interface KeyChange extends KeyRequest {
 }
 
 export interface BrainViewMethods {
+  /** The AI tool files offering (or withdrawing) a brain would change; nothing is written. */
+  previewBrainTools(id: string, tools: boolean): Promise<{ changes: ToolChange[] }>;
+  setBrainTools(request: { id: string; tools: boolean }): Promise<{ changes: ToolChange[] }>;
   listBrains(): Promise<{ brains: BrainView[] }>;
   connectBrain(request: NewBrain): Promise<BrainView>;
   setBrainEnabled(request: { id: string; enabled: boolean }): Promise<BrainView>;

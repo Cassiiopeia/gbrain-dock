@@ -16,6 +16,8 @@ export interface HealthWatchOptions {
   tasks: FlowTask[];
   flow: OnboardingFlow;
   hasApiKey: () => boolean;
+  /** False for a provider without a key (local model): the key row then says so instead of "stored". */
+  needsApiKey?: () => boolean;
   /** 0 turns the periodic check off (tests); the manual check still works. */
   tickMs?: number;
   repairBackoffMs?: number;
@@ -104,7 +106,7 @@ export class HealthWatch {
     this.checkedLanguage = language();
     const items: HealthItem[] = [];
     const hasKey = this.opts.hasApiKey();
-    items.push({ id: "api-key", label: m("watch.apiKey"), ok: hasKey, detail: hasKey ? m("watch.stored") : m("watch.notStored") });
+    items.push({ id: "api-key", label: m("watch.apiKey"), ok: hasKey, detail: !hasKey ? m("watch.notStored") : this.opts.needsApiKey?.() === false ? m("watch.notNeeded") : m("watch.stored") });
     let hasHeld = false;
     for (const task of this.opts.tasks) {
       if (!task.check) continue;

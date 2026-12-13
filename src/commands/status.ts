@@ -1,10 +1,11 @@
 // gbrain-dock status: EngineStatus from the running supervisor, or computed directly when none runs.
 
 import { aiKeyRejected } from "../core/ai-key-health.ts";
-import { managesOllama } from "../core/config.ts";
+import { loadConfig, managesOllama } from "../core/config.ts";
 import { ok, type CommandResult, type EngineStatus, type QueueSnapshot } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { hasSecret } from "../core/secrets.ts";
+import { llmReady, providerNeedsKey } from "../core/llm.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { connectEngine, type EngineClient } from "../serve/client.ts";
 import { probeHealth, probeOllama, type FetchLike } from "../serve/probes.ts";
@@ -38,6 +39,7 @@ export async function buildEngineStatus(
     server,
     ollama: { reachable: ollama.reachable, model: ollama.model, managed: managesOllama(ctx.config), ...(deps.ollamaState ? { state: deps.ollamaState } : {}) },
     apiKey: { stored: hasSecret(ctx, "api-key"), ...(aiKeyRejected() ? { rejected: true } : {}) },
+    llm: { ready: llmReady(ctx), needsKey: providerNeedsKey(loadConfig(ctx.stateDir)) },
     queue,
     update: { auto: ctx.config.update.auto, current: VERSION, latest: null },
     windowFallback: readWindowFallback(ctx),

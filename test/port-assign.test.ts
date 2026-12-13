@@ -145,7 +145,7 @@ describe("automatic port move", () => {
     expect(tray.tooltip).toContain("gbrain 3294");
     expect(tray.tooltip!.length).toBeLessThanOrEqual(63);
     const status = mapEngineStatus(
-      { version: "x", home: ctx.home, server: server.snapshot(), ollama: { reachable: true, model: true }, apiKey: { stored: true }, queue: { running: null, queued: [], recent: [] }, update: { auto: false, current: "x", latest: null } } as never,
+      { version: "x", home: ctx.home, server: server.snapshot(), ollama: { reachable: true, model: true }, apiKey: { stored: true }, llm: { ready: true, needsKey: true }, queue: { running: null, queued: [], recent: [] }, update: { auto: false, current: "x", latest: null } } as never,
       ctx.config,
       [],
       null,

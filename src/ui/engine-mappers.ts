@@ -91,6 +91,11 @@ export function ollamaComponent(ollama: EngineStatus["ollama"]): Pick<ComponentS
   return ollama.reachable ? { health: "running", detail: m("engine-mappers.12") } : { health: "stopped", detail: m("engine-mappers.13") };
 }
 
+function llmDetail({ llm, apiKey }: EngineStatus): string {
+  if (llm.ready) return llm.needsKey ? m("engine-mappers.19") : m("engine-mappers.noKeyNeeded");
+  return llm.needsKey && !apiKey.stored ? m("engine-mappers.20") : m("engine-mappers.notChosen");
+}
+
 export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: string[], serverStartedAt: string | null, now: Date, portChange: PortChangeNotice | null = null): SystemStatus {
   const server = status.server;
   const health = SERVER_HEALTH[server.state] ?? "error";
@@ -121,8 +126,8 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
     {
       id: "llm",
       name: m("engine-mappers.llm"),
-      health: status.apiKey.stored ? "running" : "degraded",
-      detail: status.apiKey.stored ? m("engine-mappers.19") : m("engine-mappers.20"),
+      health: status.llm.ready ? "running" : "degraded",
+      detail: llmDetail(status),
       endpoint: config.ai.baseUrl,
     },
   ];
@@ -134,7 +139,7 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
     pid: server.pid,
     serverState: health,
     ...(server.state === "starting" ? { serverStarting: true } : {}),
-    onboardingCompleted: status.apiKey.stored,
+    onboardingCompleted: status.llm.ready,
     components,
     logs: logs.map(parseLogLine),
     alert: portConflictAlert((server as { conflict?: PortConflict | null }).conflict) ?? portChangeAlert(portChange),

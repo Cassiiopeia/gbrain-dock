@@ -16,6 +16,14 @@ export interface NetworkSettings {
   ollamaUrl: string;
   /** ollama.url is on another computer: never install, start or pull locally. */
   ollamaRemote: boolean;
+  /** config.gbrain.installSource; null: GitHub. */
+  gbrainSource: string | null;
+  /** config.paths: null means found automatically. */
+  bunPath: string | null;
+  gbrainCliPath: string | null;
+  ollamaPath: string | null;
+  /** config.ollama.manage */
+  ollamaManage: boolean;
 }
 
 /** The automatic-run schedule as config.schedule keeps it: weekdays (mon..sun) and HH:MM times. */
@@ -40,6 +48,8 @@ export interface SettingsView {
   /** Release feed override (config.update.source); null: the public GitHub Releases feed. */
   updateSource: string | null;
   externalChecks: boolean;
+  /** config.agentGuide.settings */
+  agentGuide: boolean;
   hasUpdateToken: boolean;
   hasApiKey: boolean;
   /** Same masked form as OnboardingState.apiKeyMasked. */
@@ -58,6 +68,7 @@ export interface SettingsPatch {
   uiPort?: number;
   updateSource?: string | null;
   externalChecks?: boolean;
+  agentGuide?: boolean;
   /** Token for a private release feed; null removes it. */
   updateToken?: string | null;
   ai?: { summarize?: Partial<SummarySettings> };

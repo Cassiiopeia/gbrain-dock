@@ -73,8 +73,14 @@ export function networkPatch(network: Partial<NetworkSettings>): Record<string, 
   if (network.npmRegistry !== undefined) net.npmRegistry = text(network.npmRegistry);
   if (typeof network.verifyTls === "boolean") net.verifyTls = network.verifyTls;
   if (Object.keys(net).length) out.network = net;
-  if (network.caFile !== undefined) out.paths = { caFile: text(network.caFile) };
+  const paths: Record<string, unknown> = {};
+  for (const [field, key] of [["caFile", "caFile"], ["bunPath", "bun"], ["gbrainCliPath", "gbrainCli"], ["ollamaPath", "ollama"]] as const) {
+    if (network[field] !== undefined) paths[key] = text(network[field]);
+  }
+  if (Object.keys(paths).length) out.paths = paths;
+  if (network.gbrainSource !== undefined) out.gbrain = { installSource: text(network.gbrainSource) };
   const ollama: Record<string, unknown> = {};
+  if (typeof network.ollamaManage === "boolean") ollama.manage = network.ollamaManage;
   if (network.ollamaReleaseUrl !== undefined && text(network.ollamaReleaseUrl)) ollama.releaseUrl = text(network.ollamaReleaseUrl);
   if (network.ollamaUrl !== undefined && text(network.ollamaUrl)) ollama.url = text(network.ollamaUrl)!.replace(/\/+$/, "");
   if (typeof network.ollamaRemote === "boolean") ollama.remote = network.ollamaRemote;
@@ -248,6 +254,7 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
       platform: process.platform,
       updateSource: config.update.source,
       externalChecks: config.update.check,
+      agentGuide: config.agentGuide.settings,
       hasUpdateToken: hasSecret(ctx, "update-token"),
       ai: { summarize: { enabled: config.summarize.enabled, retentionDays: config.summarize.retentionDays, onStart: config.summarize.onStart, everyMinutes: config.summarize.everyMinutes, parallel: config.summarize.parallel } },
       schedule: { enabled: config.schedule.enabled, days: [...config.schedule.days], times: [...config.schedule.times] },
@@ -264,6 +271,7 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
       if (patch.language !== undefined) configPatch.language = patch.language;
       if (patch.updateSource !== undefined) configPatch.update = { ...(configPatch.update as object | undefined), source: patch.updateSource ? patch.updateSource.trim() : null };
       if (typeof patch.externalChecks === "boolean") configPatch.update = { ...(configPatch.update as object | undefined), check: patch.externalChecks };
+      if (typeof patch.agentGuide === "boolean") configPatch.agentGuide = { settings: patch.agentGuide };
       if (typeof patch.updateToken === "string" && patch.updateToken.trim()) await setSecret(ctx, "update-token", patch.updateToken.trim());
       else if (patch.updateToken === null) deleteSecret(ctx, "update-token");
       const summary = summarySettingsPatch(patch.ai?.summarize);

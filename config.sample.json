@@ -24,6 +24,7 @@
   },
   "gbrain": {
     "pinnedRef": "github:garrytan/gbrain#stable",
+    "installSource": null,
     "tokenName": "gbrain-dock",
     "adminTokenFile": null,
     "autoUpdate": true,
@@ -208,6 +209,9 @@
     "checkIntervalHours": 1,
     "source": null,
     "verifyTls": true
+  },
+  "agentGuide": {
+    "settings": false
   },
   "teamBrains": [],
   "management": null

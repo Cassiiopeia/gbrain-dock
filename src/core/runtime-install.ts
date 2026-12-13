@@ -14,8 +14,9 @@ import { downloadDir, downloadFile, extractZip, fetchText, findSha256, realSpawn
 import { errorMessage } from "./errors.ts";
 import { PUBLIC_NPM_REGISTRY } from "./endpoints.ts";
 import { findBun, findGbrainCli } from "./gbrain.ts";
+import { prepareGbrainSource } from "./gbrain-source.ts";
 import { CLI_NAME } from "./product.ts";
-import { maskSecret } from "./redact.ts";
+import { maskSecret, redactText } from "./redact.ts";
 import { makeAppLog } from "./app-log.ts";
 
 /** bun's release asset name for a platform and CPU. */
@@ -67,8 +68,8 @@ export function isCompiledDock(execPath = process.execPath): boolean {
 
 export const BUN_MANUAL =
   process.platform === "win32"
-    ? "install bun (https://bun.sh: powershell -c \"irm bun.sh/install.ps1 | iex\"), or download bun-windows-x64.zip from https://github.com/oven-sh/bun/releases and set gbrain-dock config --set paths.bun=<bun.exe> --apply"
-    : "install bun (https://bun.sh: curl -fsSL https://bun.sh/install | bash), then gbrain-dock config --set paths.bun=<path to bun> --apply";
+    ? "install bun (https://bun.sh: powershell -c \"irm bun.sh/install.ps1 | iex\"), or download bun-windows-x64.zip from https://github.com/oven-sh/bun/releases and enter the path of bun.exe in Settings > Company network > bun path (or ask your AI agent: gbrain-dock config --set paths.bun=<bun.exe> --apply)"
+    : "install bun (https://bun.sh: curl -fsSL https://bun.sh/install | bash), then enter its path in Settings > Company network > bun path (or ask your AI agent: gbrain-dock config --set paths.bun=<path to bun> --apply)";
 
 /**
  * A bun for gbrain: the one already found, else the release zip, else the running gbrain-dock.exe linked as bun.exe.
@@ -225,7 +226,19 @@ export async function installGbrainPackage(ctx: Ctx, bun: string, opts: RuntimeI
   const present = findGbrainCli(ctx);
   if (present) return { ok: true, detail: `already installed: ${present}`, cli: present };
   const log = installLog(ctx, opts);
-  const ref = ctx.config.gbrain.pinnedRef;
+  let ref = ctx.config.gbrain.pinnedRef;
+  const source = ctx.config.gbrain.installSource;
+  if (source) {
+    try {
+      ref = (await prepareGbrainSource(ctx, { fetch: opts.fetch, onProgress: opts.onProgress })).spec;
+      log(`gbrain source ${redactText(source)} prepared: ${ref}`);
+    } catch (e) {
+      // The user chose this source: never fall back to GitHub behind their back.
+      const detail = errorMessage(e);
+      log(detail);
+      return { ok: false, detail, cli: null };
+    }
+  }
   const removedNpmEnv = inheritedNpmEnv(ctx.env);
   if (Object.keys(removedNpmEnv).length) log(ignoredNpmEnvLine(removedNpmEnv));
   const fetchFn = await tlsFetch(ctx, opts.fetch);

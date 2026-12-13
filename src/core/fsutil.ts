@@ -3,7 +3,7 @@ import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, o
 import { dirname, join } from "node:path";
 import { errorMessage } from "./errors.ts";
 
-export function sha256(text: string | Buffer): string {
+export function sha256(text: string | Buffer | Uint8Array): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
@@ -126,6 +126,13 @@ export function detectIndent(text: string | null): string | number {
   const match = text?.match(/\n([ \t]+)"/);
   if (!match) return 2;
   return match[1].startsWith("\t") ? "\t" : match[1].length;
+}
+
+export function writeBytesAtomic(path: string, bytes: Uint8Array): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const tempPath = `${path}.gbrain-dock-tmp-${process.pid}`;
+  writeFileSync(tempPath, bytes);
+  renameSync(tempPath, path);
 }
 
 export function writeJsonAtomic(path: string, value: unknown, opts: { private?: boolean; indent?: string | number } = {}): void {

@@ -35,6 +35,11 @@ export function networkView(config: ReturnType<typeof loadConfig>): NetworkSetti
     ollamaReleaseUrl: config.ollama.releaseUrl,
     ollamaUrl: config.ollama.url,
     ollamaRemote: config.ollama.remote,
+    gbrainSource: config.gbrain.installSource,
+    bunPath: config.paths.bun,
+    gbrainCliPath: config.paths.gbrainCli,
+    ollamaPath: config.paths.ollama,
+    ollamaManage: config.ollama.manage,
   };
 }
 

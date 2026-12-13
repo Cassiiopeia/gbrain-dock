@@ -78,6 +78,7 @@ It is built for one person on one computer who wants the AI tools on that comput
 | **Documents** | Index folders on a schedule. **Find recommended folders** scans the PC for document folders and groups them for you; only folder paths, counts and file names are looked at, never file contents. |
 | **Sessions** | Conversations from your AI tools are saved and summarized in the background (several at once, with a fallback model). Failed summaries are listed with the reason; old raw sessions are cleaned up. |
 | **Import past conversations** | Bring earlier omp, pi, Claude Code and Codex sessions into the brain as pages. |
+| **Brains** | Connect one or more team brains (a gbrain HTTP server) and search them together with your own; if you manage one, issue, change and revoke each member's key per project. Team brains are only searched: summarizing and indexing stay on your PC. |
 | **AI tools** | Finds the Claude Code, Codex, Cursor, omp and pi profiles on the PC, connects them with a preview first, and disconnects them again. |
 | **Updates** | GBrain-Dock updates itself from GitHub Releases (automatic, or on demand with a rollback); gbrain itself is updated with a backup and rollback. |
 | **Logs, tray** | One merged log view you can export with secrets masked; a tray icon with status, open, feedback and quit. |

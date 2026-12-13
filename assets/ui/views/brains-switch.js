@@ -7,8 +7,11 @@ import { LOCAL_BRAIN, searchOnly } from "./brains.js";
 export async function paintBrainSwitch() {
   const host = document.getElementById("brain-switch");
   let brains = [];
+  let isJoinOnly = false;
   try {
-    brains = (await apiFetch("/api/brains")).brains.filter((brain) => brain.enabled);
+    const found = await apiFetch("/api/brains");
+    isJoinOnly = found.isJoinOnly === true;
+    brains = found.brains.filter((brain) => brain.enabled);
   } catch {
     // A shortcut only: the brains screen reports a failing list itself.
   }
@@ -18,7 +21,7 @@ export async function paintBrainSwitch() {
     host.innerHTML = "";
     return;
   }
-  const options = [["", t("brains.all")], [LOCAL_BRAIN, t("brains.thisPc")], ...brains.map((brain) => [brain.id, brain.name])];
+  const options = [["", t("brains.all")], ...(isJoinOnly ? [] : [[LOCAL_BRAIN, t("brains.thisPc")]]), ...brains.map((brain) => [brain.id, brain.name])];
   host.innerHTML = `<label class="brain-switch-label" for="brain-scope">${t("brains.searchIn")}</label><select id="brain-scope" class="select">${options.map(([id, name]) => `<option value="${esc(id)}" ${id === current ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>`;
   host.querySelector("select").addEventListener("change", async (event) => {
     searchOnly(event.target.value || null);

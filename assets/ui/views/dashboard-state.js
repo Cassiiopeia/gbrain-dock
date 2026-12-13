@@ -28,6 +28,7 @@ function failedBannerText(flow, step) {
  * flow, is not pending (the hero shows that progress).
  */
 export function setupState({ flow, health, status, maintenance = null } = {}) {
+  if (status?.isJoinOnly) return NO_SETUP;
   if (flow?.status === "needs_api_key" || status?.onboardingCompleted === false) {
     return { pending: true, kind: "key", text: t("dashboardState.enterKey") };
   }

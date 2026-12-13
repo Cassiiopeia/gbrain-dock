@@ -182,7 +182,7 @@ async function refreshOnboardingSidebar(statusPromise, progressPromise) {
   const status = statusRes.status === "fulfilled" ? statusRes.value : null;
   const progress = progressRes.status === "fulfilled" ? progressRes.value : null;
   // A new install without a language model yet starts the first-run steps (documents, sessions).
-  if (flow?.status === "needs_api_key") beginFirstRun();
+  if (flow?.status === "needs_api_key" && !status?.isJoinOnly) beginFirstRun();
   if (flow || health || status) syncOnboardingNav(!setupState({ flow, health, status, maintenance: maintenanceFrom(status, progress) }).pending);
 }
 

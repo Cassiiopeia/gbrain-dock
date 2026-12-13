@@ -1,5 +1,6 @@
 // Engine API calls shared by the engine adapter's method groups.
 
+import { isJoinOnly } from "../brains/brains.ts";
 import { loadConfig, type AppConfig } from "../core/config.ts";
 import type { CommandResult, EngineStatus, MaintenanceStatus } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -78,6 +79,7 @@ export function makeEngineCalls(ctx: Ctx, client: EngineClient): EngineCalls {
     const pidRecord = readServerPid(ctx);
     const startedAt = pidRecord && pidRecord.pid === engineStatus.server.pid ? pidRecord.startedAt : null;
     const status = mapEngineStatus(engineStatus, loadConfig(ctx.stateDir), lines, startedAt, ctx.now(), readPortChange(ctx));
+    if (isJoinOnly(ctx)) Object.assign(status, { isJoinOnly: true, onboardingCompleted: true });
     if (status.alert) return status;
     // An app that does not run from the installed executable is never replaced by the automatic update: say so instead of staying silent.
     try {

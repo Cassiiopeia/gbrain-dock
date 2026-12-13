@@ -2,6 +2,7 @@
 // on/off) is in config.json; keys are stored secrets. Nothing is written to a team brain from here and all processing
 // stays on this PC.
 
+import { inspectBrain } from "../core/brain.ts";
 import { hostname } from "node:os";
 import { configPath, loadConfig, type TeamBrain } from "../core/config.ts";
 import type { Ctx } from "../core/context.ts";
@@ -42,6 +43,11 @@ export const adminName = (id: string) => `brain-${id}-admin` as const;
 
 /** The list as saved now: a serve that is already running must see a brain connected a moment ago. */
 const saved = (ctx: Ctx): TeamBrain[] => loadConfig(ctx.stateDir).teamBrains;
+
+/** A team member without a store of their own: that is a finished setup, not a missing one. */
+export function isJoinOnly(ctx: Ctx): boolean {
+  return saved(ctx).length > 0 && !inspectBrain(ctx).initialized;
+}
 
 export function listBrains(ctx: Ctx): BrainView[] {
   return saved(ctx).map((brain) => ({ ...brain, hasKey: hasSecret(ctx, keyName(brain.id)), hasAdminKey: hasSecret(ctx, adminName(brain.id)) }));

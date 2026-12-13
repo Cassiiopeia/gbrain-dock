@@ -1349,5 +1349,11 @@
   "invite.save": "파일 저장",
   "invite.copy": "내용 복사",
   "invite.discard": "폐기하고 키 끊기",
-  "invite.discarded": "초대를 폐기했습니다"
+  "invite.discarded": "초대를 폐기했습니다",
+  "core.teamStore": "팀 저장소",
+  "dashboard.teamOnlyTitle": "팀 지식 저장소를 사용 중입니다",
+  "dashboard.teamOnlyBody": "더 설치할 것은 없습니다. 원하면 이 PC에 내 저장소도 둘 수 있습니다.",
+  "dashboard.teamOnlySearch": "팀 저장소 검색",
+  "brains.noLocalStore": "이 PC에 내 저장소는 없습니다",
+  "brains.setUpLocal": "이 PC에 저장소 만들기"
 }

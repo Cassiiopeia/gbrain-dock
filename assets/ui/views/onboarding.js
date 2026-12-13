@@ -11,6 +11,7 @@ import { SEMANTIC_OFF_TEXT, flowStepsHtml, pollFlow, progressBarHtml } from "./f
 import { maintenanceSentence, readMaintenance } from "./maintenance-state.js";
 import { setupState } from "./dashboard-state.js";
 import { mountFinish, stepDotsHtml } from "./first-run.js";
+import { skelBody } from "../loader.js";
 
 let stopPolling = () => {};
 /** Failed steps whose manual text is unfolded (kept across re-renders of the flow card). */
@@ -260,7 +261,7 @@ async function checkHealthSafely(signal) {
   }
 }
 
-const FLOW_PLACEHOLDER = `<span class="sr-only">${t("onboarding.loading")}</span><span class="skel skel-title"></span><span class="skel skel-line" style="width:90%"></span><span class="skel skel-line" style="width:70%"></span><span class="skel skel-line" style="width:80%"></span>`;
+const FLOW_PLACEHOLDER = skelBody([90, 70, 80], { label: t("onboarding.loading"), hasTitle: true });
 
 /**
  * Draws the view. The key card appears as soon as the onboarding state is there; the install flow card follows when the
@@ -321,7 +322,7 @@ async function loadAndDraw(root, { skipAutoStart = false, signal, alive = () => 
 }
 
 export async function renderOnboarding(root, ctx) {
-  ctx.frame(`<div class="card" aria-busy="true"><span class="sr-only">${t("onboarding.loading")}</span><span class="skel skel-title"></span><span class="skel skel-line" style="width:70%"></span><span class="skel skel-row"></span></div><div class="card" aria-busy="true">${FLOW_PLACEHOLDER}</div>`);
+  ctx.frame(`<div class="card" aria-busy="true">${skelBody([70], { label: t("onboarding.loading"), hasTitle: true, hasRow: true })}</div><div class="card" aria-busy="true">${FLOW_PLACEHOLDER}</div>`);
   try {
     await loadAndDraw(root, { signal: ctx.signal, alive: () => ctx.alive });
   } catch (error) {

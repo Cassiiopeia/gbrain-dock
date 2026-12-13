@@ -3,7 +3,7 @@
 
 import { apiFetch, esc } from "../core.js";
 import { t } from "../i18n.js";
-import { skelLines } from "../loader.js";
+import { skelLines, errorCard } from "../loader.js";
 import { icon } from "../icons.js";
 import { exportLogs, logFilesCardHtml, mountLogFilesCard } from "./logs-files.js";
 import { mountRunHistory, runHistorySlotHtml } from "./run-history.js";
@@ -145,7 +145,7 @@ function mountList(root, signal) {
       isScanLimited = page.isScanLimited;
     } catch (error) {
       if (error.name === "AbortError" || mine !== generation) return;
-      list.innerHTML = `<div class="card-error log-error"><p>${esc(error.message)}</p><button class="btn btn-sm" type="button" data-retry>${t("logsView.retry")}</button></div>`;
+      list.innerHTML = errorCard(error.message, { retryLabel: t("logsView.retry"), extraClass: "log-error" });
       list.querySelector("[data-retry]").addEventListener("click", () => void load(true));
       cursor = null;
     } finally {

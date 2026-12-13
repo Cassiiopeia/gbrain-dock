@@ -7,6 +7,7 @@ import { bindLanguagePicker, languagePickerHtml } from "./language.js";
 import { mountFinish } from "./guide-finish.js";
 import { SLIDES } from "./guide-slides.js";
 import { mountStep } from "./guide-steps.js";
+import { skelBody } from "../loader.js";
 
 /** Kept for this window only: closed with "Later", and the slides already seen (a language change reloads the page). */
 const LATER = "gbrain-dock-guide-later";
@@ -191,7 +192,7 @@ function onClick(event) {
 
 export async function renderGuide(root, ctx) {
   if (ctx.refresh && state) return;
-  ctx.frame(`<div class="card" aria-busy="true"><span class="sr-only">${t("common.loading")}</span><span class="skel skel-title"></span><span class="skel skel-line" style="width:70%"></span></div>`);
+  ctx.frame(`<div class="card" aria-busy="true">${skelBody([70], { hasTitle: true })}</div>`);
   const [detection, { modes }] = await Promise.all([apiFetch("/api/setup/detect", { signal: ctx.signal }), apiFetch("/api/setup/modes", { signal: ctx.signal })]);
   if (!ctx.alive) return;
   const skipSlides = detection.setUp || sessionStorage.getItem(SEEN);

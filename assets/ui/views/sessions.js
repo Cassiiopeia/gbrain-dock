@@ -87,6 +87,7 @@ export async function renderSessions(root, ctx) {
     ctx.card(root.querySelector("#sessions-status"), {
       key: "sessions:overview",
       label: t("sessions.overviewLabel"),
+      alsoFills: [root.querySelector("#sessions-summary"), root.querySelector("#sessions-tools")],
       load: (signal) => apiFetch("/api/sessions?limit=1", { signal }),
       render: (overview, element) => {
         element.innerHTML = storeHtml(overview);

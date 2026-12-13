@@ -11,6 +11,29 @@ const lastData = new Map();
 
 const LINE_WIDTHS = [92, 78, 60, 85, 70];
 
+/** Shimmer bars only: title bar, text bars (widths in %), one row bar. */
+export function skelBars(widths, { hasTitle = false, hasRow = false } = {}) {
+  const bars = widths.map((width) => `<span class="skel skel-line" style="width:${width}%"></span>`).join("");
+  return `${hasTitle ? `<span class="skel skel-title"></span>` : ""}${bars}${hasRow ? `<span class="skel skel-row"></span>` : ""}`;
+}
+
+/** Shimmer bars with the screen-reader label. */
+export function skelBody(widths, { label = t("common.loading"), ...shape } = {}) {
+  return `<span class="sr-only">${label}</span>${skelBars(widths, shape)}`;
+}
+
+/** Failed card: optional title, message, optional retry button (the caller binds `retryAttr`). */
+export function errorCard(message, { title = "", retryLabel = "", retryAttr = "data-retry", extraClass = "" } = {}) {
+  const head = title ? `<div class="card-title">${esc(title)}</div>` : "";
+  const button = retryLabel ? `<button class="btn btn-sm" type="button" ${retryAttr}>${esc(retryLabel)}</button>` : "";
+  return `<div class="card card-error${extraClass ? ` ${extraClass}` : ""}">${head}<p>${esc(message)}</p>${button}</div>`;
+}
+
+/** Card with one muted line: nothing to list, nothing matched. */
+export function emptyCard(text) {
+  return `<div class="card muted">${esc(text)}</div>`;
+}
+
 /** Placeholder card: a title bar and `lines` text bars with the shimmer. */
 export function skelCard(lines = 3) {
   const bars = Array.from({ length: lines }, (_, index) => `<span class="skel skel-line" style="width:${LINE_WIDTHS[index % LINE_WIDTHS.length]}%"></span>`).join("");
@@ -35,7 +58,7 @@ export function slot(id, placeholderHtml) {
 
 function errorCardHtml(label, error) {
   const note = error.code === "not_available" ? t("common.unavailable") : t("common.loadFailed");
-  return `<div class="card card-error"><div class="card-title">${esc(label)} — ${note}</div><p>${esc(error.message)}</p><button class="btn btn-sm" type="button" data-retry>${t("common.retry")}</button></div>`;
+  return errorCard(error.message, { title: `${label} — ${note}`, retryLabel: t("common.retry") });
 }
 
 /**
@@ -75,11 +98,12 @@ export function createViewContext({ root, view, refresh, signal, isCurrent }) {
 
     /**
      * Loads one card: `load(signal)` -> data, `render(data, element)` fills it. With a `key`, the last data is drawn first
-     * and replaced only when the fresh answer differs. Resolves with the fresh data, or undefined when it was discarded or failed.
+     * and replaced only when the fresh answer differs. `alsoFills`: other containers the same render fills; a failure
+   * empties them so only the error card stays. Resolves with the fresh data, or undefined when it was discarded or failed.
      */
     async card(element, spec) {
       if (!element) return undefined;
-      const { key, label = "", load, render } = spec;
+      const { key, label = "", load, render, alsoFills = [] } = spec;
       const placeholder = element.innerHTML;
       const known = !refresh && key ? lastData.get(key) : undefined;
       let shown;
@@ -100,6 +124,7 @@ export function createViewContext({ root, view, refresh, signal, isCurrent }) {
           showToast(t("loader.stale", { label: label || t("common.screen"), error: error.message }), "err");
           return undefined;
         }
+        for (const other of alsoFills) other.innerHTML = "";
         element.innerHTML = errorCardHtml(label, error);
         element.querySelector("[data-retry]")?.addEventListener("click", () => {
           if (!ctx.alive) return void renderCurrentView();

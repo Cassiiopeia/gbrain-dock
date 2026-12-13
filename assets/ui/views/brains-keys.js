@@ -2,7 +2,7 @@
 // gbrain cannot change a key's permissions, so saving a row issues a new key and ends the old one.
 
 import { apiFetch, closeModal, copyText, esc, fmtTime, openModal, showToast, withBusy } from "../core.js";
-import { skelCard } from "../loader.js";
+import { skelCard, errorCard } from "../loader.js";
 import { t } from "../i18n.js";
 
 /** The last answer of the brain that is shown, used by the row buttons and dialogs. */
@@ -33,7 +33,7 @@ function tableHtml(access) {
 
 function paint() {
   const { name, access, error } = shown;
-  const body = error ? `<p class="card card-error">${esc(error)}</p>` : access ? tableHtml(access) : skelCard(3);
+  const body = error ? errorCard(error) : access ? tableHtml(access) : skelCard(3);
   host.innerHTML = `
     <div class="card key-panel">
       <div class="card-header"><h3 class="card-title">${esc(t("brains.keysOf", { name }))}</h3><button class="btn btn-sm btn-primary" type="button" data-issue ${access ? "" : "disabled"}>${t("brains.issue")}</button></div>

@@ -3,6 +3,7 @@
 import { apiFetch, downloadFromApi, esc, fmtBytes, fmtTime, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { SOURCE_LABELS } from "./log-format.js";
+import { skelBody } from "../loader.js";
 
 export function logFilesCardHtml() {
   return `
@@ -13,7 +14,7 @@ export function logFilesCardHtml() {
           <button class="btn btn-sm" type="button" id="log-open-folder">${t("logsFiles.openFolder")}</button>
         </div>
       </div>
-      <div class="log-files-body"><span class="sr-only">${t("logsFiles.loading")}</span><span class="skel skel-line" style="width:90%"></span><span class="skel skel-line" style="width:70%"></span></div>
+      <div class="log-files-body">${skelBody([90, 70], { label: t("logsFiles.loading") })}</div>
     </div>`;
 }
 

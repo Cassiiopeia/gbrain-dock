@@ -1,0 +1,6 @@
+description=Loading, failed and empty cards come from assets/ui/loader.js (skelBody, errorCard, emptyCard)
+paths=assets/ui/
+extensions=.js
+# next-run.js: one inline bar beside a label, not a card
+exclude=assets/ui/loader.js,assets/ui/views/next-run.js
+pattern=class="(skel |card card-error|card muted")

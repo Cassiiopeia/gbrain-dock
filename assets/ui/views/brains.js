@@ -2,7 +2,7 @@
 // disconnecting a team brain. Member keys of a brain managed from here are in brains-keys.js.
 
 import { apiFetch, closeModal, esc, openModal, renderCurrentView, showToast, withBusy } from "../core.js";
-import { skelCard } from "../loader.js";
+import { skelCard, emptyCard, errorCard } from "../loader.js";
 import { t } from "../i18n.js";
 import { dayText, kindChipHtml, openMemoryDetail } from "./memory-detail.js";
 import { bindKeys, paintKeys } from "./brains-keys.js";
@@ -66,8 +66,8 @@ function chipsHtml() {
 function resultsHtml() {
   if (state.searching) return skelCard(3);
   if (!state.found) return "";
-  const failed = state.found.failed.map((item) => `<div class="card card-error"><p><strong>${esc(nameOf(item.brainId))}</strong> — ${esc(item.error)}</p></div>`).join("");
-  if (!state.found.hits.length) return `${failed}<div class="card muted">${t("memory.noMatch")}</div>`;
+  const failed = state.found.failed.map((item) => errorCard(item.error, { title: nameOf(item.brainId) })).join("");
+  if (!state.found.hits.length) return `${failed}${emptyCard(t("memory.noMatch"))}`;
   const rows = state.found.hits
     .map(
       (hit, index) => `

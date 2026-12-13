@@ -4,6 +4,7 @@ import { apiFetch, esc, navigateTo } from "../core.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { logEntryHtml } from "./log-format.js";
+import { skelBody } from "../loader.js";
 
 const PREVIEW_ENTRIES = 5;
 
@@ -14,7 +15,7 @@ export function logPreviewHtml() {
         <span class="card-title">${t("logPreview.title")}</span>
         <button class="btn btn-icon btn-sm" type="button" data-open-logs aria-label="${t("logPreview.openAll")}" title="${t("logPreview.openAll")}">${icon("arrowRight", { size: 16 })}</button>
       </div>
-      <div class="log-preview-body"><span class="sr-only">${t("logPreview.loading")}</span><span class="skel skel-line" style="width:92%"></span><span class="skel skel-line" style="width:80%"></span><span class="skel skel-line" style="width:86%"></span></div>
+      <div class="log-preview-body">${skelBody([92, 80, 86], { label: t("logPreview.loading") })}</div>
     </div>`;
 }
 

@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 0.5.1  
-**Last updated:** 2026-12-13T12:16:31Z  
+**Current version:** 0.6.0  
+**Last updated:** 2026-12-13T13:57:37Z  
+
+---
+
+## [0.6.0] - 2026-12-13
+
+**PR:** #57  
+
+**New features**
+- Connect team brains and search them with yours
+- Issue and revoke team keys per project
+- New Brains screen with quick brain switch
+
+**Documentation**
+- Team brains in the feature list
 
 ---
 

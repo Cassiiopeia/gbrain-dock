@@ -1269,3 +1269,25 @@ html, body {
 
 .llm-mode-other .llm-openai, .llm-mode-other .llm-openai-head { display: none; }
 .llm-openai-head { margin-top: 12px; }
+
+/* Brains: cards, the sidebar quick switch and the member-key table. */
+.brain-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.brain-grid > .card { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.brain-card.is-off .brain-name, .brain-card.is-off .brain-url { opacity: 0.55; }
+.brain-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.brain-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brain-url { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brain-meta { display: flex; gap: 6px; flex-wrap: wrap; }
+.brain-actions { margin-top: auto; flex-wrap: wrap; }
+.brain-add { align-items: center; justify-content: center; border-style: dashed; cursor: pointer; font: inherit; color: var(--text-muted); min-height: 120px; }
+.brain-plus { font-size: 22px; line-height: 1; }
+.brain-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.brain-switch { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
+.brain-switch.hidden { display: none; }
+.brain-switch-label { font-size: 11px; color: var(--text-muted); }
+.key-scroll { overflow-x: auto; }
+.key-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.key-table th, .key-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.key-name { display: block; }
+.key-used { display: block; font-size: 11px; font-weight: 400; }
+.key-actions { text-align: right; }

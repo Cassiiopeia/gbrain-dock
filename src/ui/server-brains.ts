@@ -1,0 +1,26 @@
+// /api/brains* routes of the UI server. Returns the data to answer with, or undefined when the request is not one of them.
+
+import type { EngineAdapter } from "./types.ts";
+
+export async function brainRoute(api: EngineAdapter, method: string, pathname: string, query: URLSearchParams, readBody: <T>() => Promise<T>): Promise<{ data: unknown } | undefined> {
+  switch (`${method} ${pathname}`) {
+    case "GET /api/brains":
+      return { data: await api.listBrains() };
+    case "POST /api/brains":
+      return { data: await api.connectBrain(await readBody()) };
+    case "POST /api/brains/enabled":
+      return { data: await api.setBrainEnabled(await readBody()) };
+    case "POST /api/brains/remove":
+      return { data: await api.removeBrain(await readBody()) };
+    case "GET /api/brains/search":
+      return { data: await api.searchBrains(query.get("q") ?? "", query.get("brains")) };
+    case "GET /api/brains/access":
+      return { data: await api.brainAccess(query.get("id") ?? "") };
+    case "POST /api/brains/keys":
+      return { data: await api.saveBrainKey(await readBody()) };
+    case "POST /api/brains/keys/revoke":
+      return { data: await api.revokeBrainKey(await readBody()) };
+    default:
+      return undefined;
+  }
+}

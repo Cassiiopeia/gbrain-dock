@@ -2,6 +2,7 @@
 // on/off) is in config.json; keys are stored secrets. Nothing is written to a team brain from here and all processing
 // stays on this PC.
 
+import { hostname } from "node:os";
 import { configPath, loadConfig, type TeamBrain } from "../core/config.ts";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
@@ -14,6 +15,7 @@ import { makeMcpClient } from "../maintenance/mcp-client.ts";
 import { localMcp } from "../maintenance/mcp-local.ts";
 import { listMemory, parseMemoryQuery } from "../maintenance/memory-store.ts";
 import type { FetchLike } from "../serve/probes.ts";
+import { adminSession, ownKey } from "./admin.ts";
 
 /** The id the local brain has in a search; a team brain cannot take it. */
 export const LOCAL_BRAIN = "local";
@@ -82,7 +84,8 @@ export function mcpAddress(url: string): string {
 export interface NewBrain {
   name: string;
   url: string;
-  key: string;
+  /** May be empty when `adminKey` is given: a key for this PC is then issued. */
+  key?: string;
   /** The server's admin token: with it this PC can manage members and keys. */
   adminKey?: string;
 }
@@ -90,11 +93,15 @@ export interface NewBrain {
 /** Saved only after the server answered a search with this key. */
 export async function connectBrain(ctx: Ctx, input: NewBrain, fetch?: FetchLike): Promise<BrainView> {
   const name = String(input.name ?? "").trim().slice(0, 60);
-  const key = String(input.key ?? "").trim();
-  if (!name || !key) throw new DockError("bad_request", m("brains.needNameAndKey"));
+  const adminKey = String(input.adminKey ?? "").trim();
+  let key = String(input.key ?? "").trim();
+  if (!name || !(key || adminKey)) throw new DockError("bad_request", m("brains.needNameAndKey"));
   const url = mcpAddress(String(input.url ?? ""));
   const brains = saved(ctx);
   if (brains.some((brain) => brain.url === url)) throw new DockError("bad_request", m("brains.already"));
+  // A wrong admin token is refused here, before anything is saved.
+  const owner = adminKey ? await adminSession(url, adminKey, fetch) : null;
+  if (!key && owner) key = await ownKey(owner, `gbrain-dock ${hostname()}`);
   try {
     await makeMcpClient({ url, token: key, fetch, timeoutMs: PROBE_TIMEOUT_MS }).callTool("query", { query: "ping", limit: 1 });
   } catch (error) {
@@ -102,7 +109,7 @@ export async function connectBrain(ctx: Ctx, input: NewBrain, fetch?: FetchLike)
   }
   const id = newId(name, brains.map((brain) => brain.id));
   await setSecret(ctx, keyName(id), key);
-  if (input.adminKey?.trim()) await setSecret(ctx, adminName(id), input.adminKey.trim());
+  if (adminKey) await setSecret(ctx, adminName(id), adminKey);
   write(ctx, [...brains, { id, name, url, enabled: true }]);
   return listBrains(ctx).find((brain) => brain.id === id)!;
 }

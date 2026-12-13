@@ -46,7 +46,11 @@ async function signIn(ctx: Ctx, id: string, fetchFn: FetchLike): Promise<Call> {
   const brain = findBrain(ctx, id);
   const token = await getSecret(ctx, adminName(id));
   if (!token) throw new DockError("bad_request", m("brains.noAdminKey"));
-  const base = brain.url.replace(/\/mcp$/, "");
+  return adminSession(brain.url, token, fetchFn);
+}
+
+export async function adminSession(url: string, token: string, fetchFn: FetchLike = fetch): Promise<Call> {
+  const base = url.replace(/\/mcp$/, "");
   const send = async (path: string, init: RequestInit) => {
     let response: Response;
     try {
@@ -95,6 +99,12 @@ async function mint(call: Call, request: KeyRequest): Promise<{ id: string; key:
   if (!name || !sources.length) throw new DockError("bad_request", m("brains.needNameAndProject"));
   const minted = await call<{ id: string; token: string }>("/admin/api/api-keys", { name, sources, scopes: request.write ? ["read", "write"] : ["read"] });
   return { id: minted.id, key: minted.token };
+}
+
+/** A key for the owner of a server who has only its admin token: reads every project, writes to the shared one. */
+export async function ownKey(call: Call, name: string): Promise<string> {
+  const ids = (await read(call)).projects.map((project) => project.id);
+  return (await mint(call, { name, read: ids, write: ids.includes("common") ? "common" : (ids[0] ?? null) })).key;
 }
 
 /** The key is returned once; gbrain cannot show it again. */

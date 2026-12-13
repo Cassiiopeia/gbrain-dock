@@ -14,6 +14,7 @@ import { uninstallLabels } from "../core/uninstall-dialog.ts";
 import { folderRoute } from "./server-folders.ts";
 import { opsRoute } from "./server-ops.ts";
 import { updateRoute } from "./server-update.ts";
+import { brainRoute } from "./server-brains.ts";
 import { memoryRoute } from "./server-memory.ts";
 import { backfillRoute } from "./server-backfill.ts";
 import { activityRoute } from "./server-activity.ts";
@@ -191,6 +192,8 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
       }
       const summary = await summaryRoute(api, method, pathname, new URL(req.url).searchParams, () => readJsonBody(req));
       if (summary) return jsonResponse({ ok: true, ...summary });
+      const brains = await brainRoute(api, method, pathname, new URL(req.url).searchParams, () => readJsonBody(req));
+      if (brains) return jsonResponse({ ok: true, ...brains });
       const memory = await memoryRoute(api, method, pathname, new URL(req.url).searchParams, () => readJsonBody(req));
       if (memory) return jsonResponse({ ok: true, ...memory });
       const feedback = await feedbackRoute(api, method, pathname, () => readJsonBody(req));

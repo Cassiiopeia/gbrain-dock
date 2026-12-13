@@ -4,6 +4,8 @@ import { apiFetch, beginFirstRun, closeModal, esc, initTheme, initVersionBadge, 
 import { createViewContext } from "./loader.js";
 import { mountNavSections } from "./views/nav-sections.js";
 import { initUpdateBanner } from "./update-banner.js";
+import { renderBrains } from "./views/brains.js";
+import { paintBrainSwitch } from "./views/brains-switch.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { setupState } from "./views/dashboard-state.js";
 import { renderFolders } from "./views/folders.js";
@@ -26,6 +28,7 @@ const VIEW_TITLES = {
   logs: t("nav.logs"),
   sessions: t("nav.sessions"),
   memory: t("nav.memory"),
+  brains: t("nav.brains"),
   update: t("nav.update"),
   settings: t("nav.settings"),
   feedback: t("nav.feedback"),
@@ -42,6 +45,7 @@ const VIEW_RENDERERS = {
   logs: renderLogs,
   sessions: renderSessions,
   memory: renderMemory,
+  brains: renderBrains,
   update: renderUpdate,
   settings: renderSettings,
   feedback: renderFeedback,
@@ -71,6 +75,8 @@ async function renderActiveView({ refresh = false } = {}) {
   const ctx = createViewContext({ root, view: currentView, refresh, signal: own.signal, isCurrent: () => token === renderToken });
   try {
     await VIEW_RENDERERS[currentView]?.(root, ctx);
+    // Brains are connected, switched and removed on that screen only.
+    if (currentView === "brains") void paintBrainSwitch();
   } catch (error) {
     if (!ctx.alive) return;
     // Any failure while building a view is shown in place of the view instead of a blank page.
@@ -199,6 +205,7 @@ Promise.all([statusPromise, progressPromise]).then(([status, progress]) => updat
 });
 void refreshOnboardingSidebar(statusPromise, progressPromise);
 void loadFeatures().then(() => {
+  void paintBrainSwitch();
   void renderActiveView();
   void initUpdateBanner();
 });

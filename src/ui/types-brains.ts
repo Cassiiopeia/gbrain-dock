@@ -1,0 +1,22 @@
+// The part of EngineAdapter behind the brains screen: team brains, one search over local and team brains, member keys.
+
+import type { Access, KeyRequest } from "../brains/admin.ts";
+import type { BrainSearch, BrainView, NewBrain } from "../brains/brains.ts";
+
+export interface KeyChange extends KeyRequest {
+  id: string;
+  /** The key these permissions replace. */
+  replace?: string;
+}
+
+export interface BrainViewMethods {
+  listBrains(): Promise<{ brains: BrainView[] }>;
+  connectBrain(request: NewBrain): Promise<BrainView>;
+  setBrainEnabled(request: { id: string; enabled: boolean }): Promise<BrainView>;
+  removeBrain(request: { id: string }): Promise<{ removed: string }>;
+  /** `brains` is a comma list of brain ids; without it every connected brain is searched. */
+  searchBrains(q: string, brains: string | null): Promise<BrainSearch>;
+  brainAccess(id: string): Promise<Access>;
+  saveBrainKey(change: KeyChange): Promise<{ id: string; key: string }>;
+  revokeBrainKey(request: { id: string; keyId: string }): Promise<{ revoked: string }>;
+}

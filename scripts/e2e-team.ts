@@ -18,10 +18,10 @@ interface Helpers {
 
 // The running program's local API, the one its screens use.
 function engine(box: Box, stateDir: Helpers["stateDir"]) {
-  return async (method: string, path: string, body?: unknown): Promise<any> => {
+  return async (method: string, path: string, body?: unknown, prefix = "/api/v1"): Promise<any> => {
     const runDir = join(stateDir(box), "run");
     const { uiPort } = JSON.parse(readFileSync(join(runDir, "serve.json"), "utf8"));
-    const response = await fetch(`http://127.0.0.1:${uiPort}/api/v1${path}`, {
+    const response = await fetch(`http://127.0.0.1:${uiPort}${prefix}${path}`, {
       method,
       headers: { "x-gbrain-dock-token": readFileSync(join(runDir, "ui-token"), "utf8").trim(), "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -30,16 +30,6 @@ function engine(box: Box, stateDir: Helpers["stateDir"]) {
   };
 }
 
-/** A first key for the owner, minted with the admin token like the admin dashboard does. */
-async function ownerKey(url: string, adminToken: string): Promise<string> {
-  const base = url.replace(/\/mcp$/, "");
-  const login = await fetch(`${base}/admin/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: adminToken }) });
-  const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0];
-  const minted = await fetch(`${base}/admin/api/api-keys`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ name: "owner", scopes: ["read", "write"] }) });
-  return ((await minted.json()) as { token: string }).token;
-}
-
-/** A team server (a second gbrain) and a user PC: connect with an issued key, search it, revoke the key, disconnect. */
 export async function teamBrain({ sandbox, removeSandbox, configure, install, run, healthy, maintain, check, stateDir }: Helpers): Promise<void> {
   const server = sandbox("teamserver");
   const user = sandbox("teamuser");
@@ -62,8 +52,9 @@ export async function teamBrain({ sandbox, removeSandbox, configure, install, ru
     const api = engine(user, stateDir);
     // The server's own connection stands in for its owner: it holds the admin token and issues keys.
     const owner = engine(server, stateDir);
-    const admin = await owner("POST", "/brains", { name: "Team", url, key: await ownerKey(url, adminToken), adminKey: adminToken });
-    check(admin.ok, `the owner connects with the admin key (${admin.error?.message ?? admin.code})`);
+    // The screens go through the UI server's own routes, so the owner is checked there.
+    const admin = await owner("POST", "/brains", { name: "Team", url, adminKey: adminToken }, "/api");
+    check(admin.ok, `the owner connects with only the admin token and gets a key (${admin.error ?? "ok"})`);
     const access = await owner("GET", `/brains/access?id=${admin.data.id}`);
     check(access.ok && access.data.projects.some((project: any) => project.id === "common"), "the owner sees the projects");
     const issued = await owner("POST", "/brains/keys", { id: admin.data.id, name: "e2e member", read: ["common"], write: null });
@@ -78,7 +69,10 @@ export async function teamBrain({ sandbox, removeSandbox, configure, install, ru
     const refused = await api("GET", `/brains/access?id=${joined.data.id}`);
     check(!refused.ok, "a member without the admin key cannot manage keys");
 
-    await owner("POST", "/brains/keys/revoke", { id: admin.data.id, keyId: issued.data.id });
+    const changed = await owner("POST", "/brains/keys", { id: admin.data.id, replace: issued.data.id, name: "e2e member", read: ["common"], write: "common" });
+    check(changed.ok && changed.data.key !== issued.data.key, `new permissions issue a new key (${changed.error?.message ?? "ok"})`);
+    check((await api("GET", "/brains/search?q=" + encodeURIComponent("배포"))).data.failed.length === 1, "the replaced key stops working");
+    await owner("POST", "/brains/keys/revoke", { id: admin.data.id, keyId: changed.data.id });
     const after = await api("GET", "/brains/search?q=" + encodeURIComponent("배포"));
     check(after.data.failed.some((item: any) => item.brainId === joined.data.id), "a revoked key reads nothing");
     await api("POST", "/brains/enabled", { id: joined.data.id, enabled: false });

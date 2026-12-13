@@ -1,0 +1,234 @@
+// Brains view: the brains this PC reads (the local one and team brains), one search over them, and connecting or
+// disconnecting a team brain. Member keys of a brain managed from here are in brains-keys.js.
+
+import { apiFetch, closeModal, esc, openModal, renderCurrentView, showToast, withBusy } from "../core.js";
+import { skelCard } from "../loader.js";
+import { t } from "../i18n.js";
+import { dayText, kindChipHtml, openMemoryDetail } from "./memory-detail.js";
+import { bindKeys, paintKeys } from "./brains-keys.js";
+
+export const LOCAL_BRAIN = "local";
+
+/** Kept while the window is open: the query, the brains switched out of the search and the brain whose keys are shown. */
+const state = { q: "", skipped: new Set(), brains: [], found: null, searching: false, keysOf: null };
+let request = 0;
+
+const nameOf = (id) => (id === LOCAL_BRAIN ? t("brains.thisPc") : (state.brains.find((brain) => brain.id === id)?.name ?? id));
+const searchable = () => [LOCAL_BRAIN, ...state.brains.filter((brain) => brain.enabled).map((brain) => brain.id)];
+const chosen = () => searchable().filter((id) => !state.skipped.has(id));
+
+/** "Search only this brain", from the sidebar. null searches them all. */
+export function searchOnly(id) {
+  state.skipped = new Set(id === null ? [] : searchable().filter((other) => other !== id));
+  state.found = null;
+}
+
+function cardHtml(brain) {
+  return `
+    <div class="card brain-card ${brain.enabled ? "" : "is-off"}">
+      <div class="brain-head">
+        <span class="brain-name" title="${esc(brain.name)}">${esc(brain.name)}</span>
+        <label class="switch"><input type="checkbox" data-toggle="${esc(brain.id)}" ${brain.enabled ? "checked" : ""} aria-label="${esc(t("brains.useInSearch", { name: brain.name }))}"></label>
+      </div>
+      <div class="brain-url mono muted" title="${esc(brain.url)}">${esc(brain.url)}</div>
+      <div class="brain-meta">
+        <span class="pill ${brain.enabled ? "pill-ok" : "pill-muted"}">${brain.enabled ? t("brains.on") : t("brains.off")}</span>
+        ${brain.hasAdminKey ? `<span class="pill pill-info">${t("brains.manager")}</span>` : ""}
+      </div>
+      <div class="row brain-actions">
+        ${brain.hasAdminKey ? `<button class="btn btn-sm" type="button" data-keys="${esc(brain.id)}" aria-expanded="${state.keysOf === brain.id}">${t("brains.keys")}</button>` : ""}
+        <button class="btn btn-sm btn-ghost" type="button" data-remove="${esc(brain.id)}">${t("brains.disconnect")}</button>
+      </div>
+    </div>`;
+}
+
+function cardsHtml() {
+  return `
+    <div class="card brain-card">
+      <div class="brain-head"><span class="brain-name">${t("brains.thisPc")}</span></div>
+      <div class="muted brain-url">${t("brains.thisPcHint")}</div>
+      <div class="brain-meta"><span class="pill pill-ok">${t("brains.on")}</span></div>
+    </div>
+    ${state.brains.map(cardHtml).join("")}
+    <button type="button" class="card brain-card brain-add" data-act="add"><span class="brain-plus" aria-hidden="true">+</span>${t("brains.connect")}</button>`;
+}
+
+function chipsHtml() {
+  return searchable()
+    .map((id) => `<label class="chip-check"><input type="checkbox" value="${esc(id)}" ${state.skipped.has(id) ? "" : "checked"}>${esc(nameOf(id))}</label>`)
+    .join("");
+}
+
+function resultsHtml() {
+  if (state.searching) return skelCard(3);
+  if (!state.found) return "";
+  const failed = state.found.failed.map((item) => `<div class="card card-error"><p><strong>${esc(nameOf(item.brainId))}</strong> — ${esc(item.error)}</p></div>`).join("");
+  if (!state.found.hits.length) return `${failed}<div class="card muted">${t("memory.noMatch")}</div>`;
+  const rows = state.found.hits
+    .map(
+      (hit, index) => `
+      <button type="button" class="mem-row" data-hit="${index}">
+        <span class="mem-head"><span class="pill pill-info">${esc(nameOf(hit.brainId))}</span><span class="mem-title">${esc(hit.title)}</span>${kindChipHtml(hit.kind)}<span class="mem-date muted">${esc(dayText(hit.date))}</span></span>
+        <span class="mem-snippet">${esc(hit.snippet || hit.hint)}</span>
+      </button>`,
+    )
+    .join("");
+  return `${failed}<div class="card set-card mem-list">${rows}</div>`;
+}
+
+function paint(root) {
+  root.querySelector("#brain-cards").innerHTML = cardsHtml();
+  root.querySelector("#brain-chips").innerHTML = chipsHtml();
+  root.querySelector("#brain-results").innerHTML = resultsHtml();
+}
+
+async function search(root) {
+  const mine = ++request;
+  const brains = chosen();
+  if (!state.q) return;
+  if (!brains.length) return showToast(t("brains.chooseOne"), "err");
+  state.searching = true;
+  paint(root);
+  let found;
+  try {
+    found = await apiFetch(`/api/brains/search?${new URLSearchParams({ q: state.q, brains: brains.join(",") })}`);
+  } catch (error) {
+    found = { hits: [], failed: [{ brainId: brains.join(", "), error: error.message }] };
+  }
+  if (mine !== request || !root.isConnected) return;
+  state.found = found;
+  state.searching = false;
+  paint(root);
+}
+
+function connectDialog() {
+  const field = (id, label, type, placeholder, help = "") => `
+    <div class="field"><label for="${id}">${label}</label><input id="${id}" class="input" type="${type}" placeholder="${esc(placeholder)}" autocomplete="off">${help ? `<span class="muted">${help}</span>` : ""}</div>`;
+  openModal({
+    title: t("brains.connect"),
+    bodyHtml: `
+      ${field("brain-name", t("brains.name"), "text", t("brains.namePlaceholder"))}
+      ${field("brain-url", t("brains.address"), "url", "https://brain.example.com")}
+      ${field("brain-key", t("brains.accessKey"), "password", "", t("brains.accessKeyHelp"))}
+      ${field("brain-admin", t("brains.adminToken"), "password", "", t("brains.adminTokenHelp"))}
+      <p class="muted" id="brain-connect-error" role="alert"></p>`,
+    footerButtons: [
+      { label: t("brains.cancel"), onClick: closeModal },
+      {
+        label: t("brains.connect"),
+        cls: "btn-primary",
+        onClick: (event) =>
+          withBusy(event.target, async () => {
+            const value = (id) => document.getElementById(id).value.trim();
+            const note = document.getElementById("brain-connect-error");
+            note.textContent = t("brains.checking");
+            try {
+              await apiFetch("/api/brains", { method: "POST", body: JSON.stringify({ name: value("brain-name"), url: value("brain-url"), key: value("brain-key"), adminKey: value("brain-admin") }) });
+            } catch (error) {
+              // The dialog stays open with what was typed; the reason is shown in it.
+              note.textContent = error.message;
+              return;
+            }
+            closeModal();
+            showToast(t("brains.connected"));
+            await renderCurrentView();
+          }),
+      },
+    ],
+  });
+}
+
+async function change(path, body) {
+  try {
+    await apiFetch(path, { method: "POST", body: JSON.stringify(body) });
+  } catch (error) {
+    // No caller to report to: the toast is the user-visible failure.
+    showToast(error.message, "err");
+  }
+}
+
+function removeDialog(id) {
+  openModal({
+    title: t("brains.disconnect"),
+    bodyHtml: `<p>${esc(t("brains.disconnectBody", { name: nameOf(id) }))}</p>`,
+    footerButtons: [
+      { label: t("brains.cancel"), onClick: closeModal },
+      {
+        label: t("brains.disconnect"),
+        cls: "btn-danger",
+        onClick: (event) =>
+          withBusy(event.target, async () => {
+            await change("/api/brains/remove", { id });
+            if (state.keysOf === id) state.keysOf = null;
+            state.found = null;
+            closeModal();
+            await renderCurrentView();
+          }),
+      },
+    ],
+  });
+}
+
+function openHit(hit) {
+  // A local page can be read in full; a team brain only answers searches, so what it sent is shown.
+  if (hit.brainId === LOCAL_BRAIN) return void openMemoryDetail({ ...hit, deletable: false }, { onDeleted: () => {} });
+  openModal({ title: hit.title, bodyHtml: `<p class="muted">${esc(nameOf(hit.brainId))}</p><p class="brain-text">${esc(hit.text || hit.snippet || hit.hint)}</p>`, footerButtons: [{ label: t("brains.close"), onClick: closeModal }] });
+}
+
+function bind(root) {
+  root.querySelector("#brain-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    state.q = root.querySelector("#brain-q").value.trim();
+    void search(root);
+  });
+  root.querySelector("#brain-chips").addEventListener("change", (event) => {
+    if (event.target.checked) state.skipped.delete(event.target.value);
+    else state.skipped.add(event.target.value);
+    void search(root);
+  });
+  root.querySelector("#brain-results").addEventListener("click", (event) => {
+    const row = event.target.closest("[data-hit]");
+    if (row) openHit(state.found.hits[Number(row.dataset.hit)]);
+  });
+  const cards = root.querySelector("#brain-cards");
+  cards.addEventListener("change", async (event) => {
+    const id = event.target.dataset.toggle;
+    if (!id) return;
+    event.target.disabled = true;
+    await change("/api/brains/enabled", { id, enabled: event.target.checked });
+    state.found = null;
+    await renderCurrentView();
+  });
+  cards.addEventListener("click", (event) => {
+    if (event.target.closest('[data-act="add"]')) return connectDialog();
+    const remove = event.target.closest("[data-remove]");
+    if (remove) return removeDialog(remove.dataset.remove);
+    const keys = event.target.closest("[data-keys]");
+    if (!keys) return;
+    state.keysOf = state.keysOf === keys.dataset.keys ? null : keys.dataset.keys;
+    void renderCurrentView();
+  });
+  bindKeys(root.querySelector("#brain-keys"), () => state.keysOf);
+}
+
+export async function renderBrains(root, ctx) {
+  const fresh = ctx.frame(`
+    <p class="muted mem-intro">${t("brains.intro")}</p>
+    <div class="brain-grid" id="brain-cards">${skelCard(2)}</div>
+    <div id="brain-keys"></div>
+    <form class="card mem-search" id="brain-form" role="search">
+      <div class="mem-search-row">
+        <input id="brain-q" class="input" type="search" placeholder="${t("brains.searchPlaceholder")}" aria-label="${t("brains.searchPlaceholder")}" value="${esc(state.q)}">
+        <button class="btn btn-primary" type="submit">${t("memory.searchButton")}</button>
+      </div>
+      <div class="chip-row" id="brain-chips" role="group" aria-label="${t("brains.searchIn")}"></div>
+    </form>
+    <div id="brain-results" aria-live="polite"></div>`);
+  if (fresh) bind(root);
+  state.brains = (await apiFetch("/api/brains")).brains;
+  if (!ctx.alive) return;
+  if (!state.brains.some((brain) => brain.id === state.keysOf && brain.hasAdminKey)) state.keysOf = null;
+  paint(root);
+  void paintKeys(root.querySelector("#brain-keys"), state.keysOf, nameOf(state.keysOf));
+  if (state.q && !state.found) await search(root);
+}

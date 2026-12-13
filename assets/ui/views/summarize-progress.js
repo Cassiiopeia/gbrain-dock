@@ -109,11 +109,16 @@ function indexBodyHtml(run, running) {
 }
 
 const cancelledHtml = `<div class="sum-block muted">${icon("stop", { size: 14 })} ${t("summarizeProgress.cancelledByUser")}</div>`;
-const isSummaryIssue = (issue) => issue.startsWith("summarize: ");
+// Runs stored before `summaryIssues` existed carry the English prefix.
+const summaryIssueTest = (run) => {
+  const known = new Set(run.summaryIssues ?? []);
+  return (issue) => known.has(issue) || issue.startsWith("summarize: ");
+};
 
 /** After a run: the pages it wrote and the sessions that failed (summary scope), or what is left to do about the index (index scope). */
 function resultHtml(scope, run, summary) {
   if (run.cancelled) return cancelledHtml;
+  const isSummaryIssue = summaryIssueTest(run);
   if (scope === "index") return adviceHtml(run.issues.filter((issue) => !isSummaryIssue(issue)));
   const failures = summary?.failures ?? [];
   if (!failures.length) return "";
@@ -129,6 +134,7 @@ function elapsedText(run) {
 function outcome(scope, progress) {
   const { run, isRunning: running } = progress;
   const summary = run.summarize;
+  const isSummaryIssue = summaryIssueTest(run);
   const other = run.issues.filter((issue) => !isSummaryIssue(issue));
   if (running) return { cls: "pill-info", text: run.cancelled ? t("summarizeProgress.outcomeStopping") : t("summarizeProgress.stateRunning") };
   if (run.cancelled) return { cls: "pill-muted", text: t("summarizeProgress.outcomeStopped") };
@@ -169,6 +175,11 @@ export function progressCardHtml(progress, scopeKey = "summary") {
 
 function draw(card, progress, scope, signal) {
   card.innerHTML = progressCardHtml(progress, scope);
+  // A run of the other screen's work leaves this card empty while the run buttons are off: say why.
+  if (progress?.isRunning && !card.innerHTML.trim()) {
+    const active = progress.stages.find((stage) => stage.state === "running");
+    card.innerHTML = `<div class="sum-banner" role="status">${t("summarizeProgress.busyElsewhere", { stage: esc(active?.label ?? TRIGGER_TEXT[progress.run.trigger] ?? "") })}</div>`;
+  }
   bindFailureGroups(card);
   for (const button of card.querySelectorAll("[data-retry-summary]")) button.addEventListener("click", () => void retryFailed(card, button, scope, signal));
   // A button that starts the run is off while one runs.
@@ -233,15 +244,19 @@ async function poll(card, signal, scope) {
       isFollowingRun = false;
       const summary = progress.run.summarize;
       const failed = scope === "summary" && summary?.failed;
-      showToast(failed ? t("summarizeProgress.toastSummaryDoneFailed", { n: summary.failed }) : SCOPES[scope].done, failed ? "err" : "ok");
+      const end = outcome(scope, progress);
+      // A stopped or troubled run must not be announced as finished.
+      if (failed) showToast(t("summarizeProgress.toastSummaryDoneFailed", { n: summary.failed }), "err");
+      else if (progressCardHtml(progress, scope)) showToast(end.cls === "pill-ok" ? SCOPES[scope].done : `${SCOPES[scope].titles[1]} · ${end.text}`, end.cls === "pill-warn" ? "err" : "ok");
       // The lists and numbers of the screen move on with the run.
       await renderCurrentView();
     }
     return false;
   } catch (error) {
     if (error.name === "AbortError") return false;
+    // One failed answer (the server restarts between stages) does not end the following.
     card.innerHTML = `<div class="card card-error"><div class="card-title">${t("summarizeProgress.loadFailedTitle", { title: SCOPES[scope].titles[0] })}</div><p>${esc(error.message)}</p></div>`;
-    return false;
+    return isFollowingRun && card.isConnected && !signal.aborted;
   }
 }
 

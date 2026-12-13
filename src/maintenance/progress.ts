@@ -67,7 +67,8 @@ function explained(run: MaintenanceRun): MaintenanceRun {
   });
   // The run's issue lines name the same failures with their raw text (the dashboard card shows the first one).
   const readable = new Map(failures.map((failure) => [`${WORKLOG_FAILURE_PREFIX()}${failure.title}: ${failure.reason}`, `${WORKLOG_FAILURE_PREFIX()}${failure.title}: ${failure.text}`]));
-  return { ...run, issues: run.issues.map((issue) => readable.get(issue) ?? issue), summarize: { ...run.summarize, failures } };
+  const explain = (issue: string) => readable.get(issue) ?? issue;
+  return { ...run, issues: run.issues.map(explain), summaryIssues: run.summaryIssues?.map(explain), summarize: { ...run.summarize, failures } };
 }
 
 export function buildProgress(status: MaintenanceStatus): MaintenanceProgress {

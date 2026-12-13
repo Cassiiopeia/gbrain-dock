@@ -34,7 +34,7 @@
   "llm.03": "Connects with a Gemini API key from Google AI Studio. Leave Base URL empty for generativelanguage.googleapis.com/v1beta.",
   "llm.04": "The OpenAI-compatible address of a private LLM gateway (vLLM, LiteLLM, an Azure gateway, ...). It usually ends in /v1.",
   "llm.05": "The address of a private gateway that speaks the Gemini generateContent API (for example https://gateway.example.com/v1beta).",
-  "llm.06": "Uses a model on an Ollama server. Leave the address empty for this computer's Ollama (the one used for embeddings). Pull the model first with ollama pull <model>.",
+  "llm.06": "Uses a model on an Ollama server. Leave the address empty for this computer's Ollama (the one used for embeddings). The model has to be downloaded on that Ollama first; your AI agent can do that for you.",
   "llm.07": "Calls the Claude Code CLI (claude -p). No key is needed; it uses the account claude is logged in with. If claude is not on PATH, give the path to it.",
   "llm.08": "Choose the LLM provider to use.",
   "llm.09": "Model",

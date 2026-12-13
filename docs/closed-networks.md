@@ -1,5 +1,7 @@
 # Closed and internal networks
 
+> You never have to edit `config.json` or type these commands yourself: change settings on the Settings screen, or ask your AI agent, which runs the command for you. The commands are listed for agents and scripts. Enter keys and tokens on the screen, not in a chat.
+
 GBrain-Dock downloads a few things on first setup and talks to an LLM afterwards. On a network with a proxy, TLS inspection, or no direct internet, set the values below in **Settings → Network** (or with `gbrain-dock config --set <key>=<value> --apply`). They apply to GBrain-Dock's own requests, to gbrain, and to the bun and Ollama processes it starts.
 
 | Setting | Config key | Example |

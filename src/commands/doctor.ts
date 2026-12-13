@@ -111,7 +111,7 @@ function configCheck(ctx: Ctx): DoctorCheck {
   const path = configPath(ctx.stateDir);
   const configRead = readJsonObject(path);
   if (configRead.state === "missing") return check("config", "gbrain-dock config.json", true, `${path} not written yet; defaults in use`, null);
-  if (configRead.state === "invalid") return check("config", "gbrain-dock config.json", false, `${path} is invalid: ${configRead.error}`, `fix or delete ${path}, then: gbrain-dock setup --apply`);
+  if (configRead.state === "invalid") return check("config", "gbrain-dock config.json", false, `${path} is invalid: ${configRead.error}`, `ask your AI agent to repair the JSON in ${path} (no hand editing needed), then run: gbrain-dock setup --apply`);
   return check("config", "gbrain-dock config.json", true, path, null);
 }
 

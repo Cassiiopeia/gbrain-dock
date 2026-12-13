@@ -1,5 +1,7 @@
 # LLM providers
 
+> You never have to edit `config.json` or type these commands yourself: change settings on the Settings screen, or ask your AI agent, which runs the command for you. The commands are listed for agents and scripts. Enter keys and tokens on the screen, not in a chat.
+
 GBrain-Dock asks for one LLM during setup and can change it later in **Settings → LLM**. The choice is used in two places:
 
 - **gbrain** gets it as its chat and query-expansion model (`gbrain init --chat-model … --expansion-model …`), with the base URL in `provider_base_urls.*` and the key in the provider's environment variable when gbrain runs.

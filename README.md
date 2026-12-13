@@ -162,6 +162,8 @@ If [Claude Code](https://docs.claude.com/en/docs/claude-code) is installed and l
 
 The same binary is a CLI. On Windows it is `%LOCALAPPDATA%\gbrain-dock\gbrain-dock.exe`; on macOS `/Applications/GBrain-Dock.app/Contents/MacOS/gbrain-dock`.
 
+> You never have to edit `config.json` or type these commands yourself: change settings on the Settings screen, or ask your AI agent, which runs the command for you. The commands are listed for agents and scripts. Enter keys and tokens on the screen, not in a chat.
+
 ```sh
 gbrain-dock doctor                         # check everything; each failed item says what to run next
 gbrain-dock config                         # show config.json

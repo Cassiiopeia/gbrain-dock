@@ -181,7 +181,7 @@ describe("ollama service", () => {
     await h.service.start();
     expect(h.spawned.length).toBe(0);
     expect(h.service.state).toBe("failed");
-    expect(h.service.lastError).toContain("ollama.exe not found");
+    expect(h.service.lastError).toMatch(/ollama(\.exe)? not found/);
     expect(h.service.snapshot()).toMatchObject({ state: "failed", pid: null });
     await h.service.stop();
   });

@@ -1,3 +1,5 @@
+import { buildEngineStatus } from "../src/commands/status.ts";
+import { mapEngineStatus } from "../src/ui/engine-mappers.ts";
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -468,5 +470,22 @@ describe("UI API on the serve port", () => {
     const response = await ui("POST", "/api/folders/ingest", { body: {} });
     expect(response.status).toBe(501);
     expect((await response.json()).code).toBe("not_available");
+  });
+});
+
+describe("language model that needs no API key", () => {
+  test("a local Ollama model counts as set up without a stored key", async () => {
+    const ctx = tempCtx({ config: { ai: { provider: "ollama", baseUrl: "", model: "local-model" } } });
+    const status = await buildEngineStatus(ctx, { state: "running", pid: 1, port: 3131, version: "1.0.0", lastError: null }, { running: null, queued: [], recent: [] }, { fetch: fakeFetch({}) });
+    const view = mapEngineStatus(status, ctx.config, [], null, new Date());
+    expect(view.onboardingCompleted).toBe(true);
+    expect(view.components.find((component) => component.id === "llm")!.health).toBe("running");
+  });
+  test("a provider that needs a key is not set up without one", async () => {
+    const ctx = tempCtx({ config: { ai: { provider: "openai", baseUrl: "", model: "some-model" } } });
+    const status = await buildEngineStatus(ctx, { state: "running", pid: 1, port: 3131, version: "1.0.0", lastError: null }, { running: null, queued: [], recent: [] }, { fetch: fakeFetch({}) });
+    const view = mapEngineStatus(status, ctx.config, [], null, new Date());
+    expect(view.onboardingCompleted).toBe(false);
+    expect(view.components.find((component) => component.id === "llm")!.health).toBe("degraded");
   });
 });

@@ -31,7 +31,7 @@ import { GbrainUpdater, type GbrainUpdaterDeps } from "./gbrain-updater.ts";
 import { recoverInterruptedUpdate } from "../core/gbrain-update.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
 import { errorMessage } from "../core/errors.ts";
-import { llmReady } from "../core/llm.ts";
+import { llmReady, providerNeedsKey } from "../core/llm.ts";
 import { OnboardingFlow } from "../onboarding/flow.ts";
 import { buildFlowTasks, type FlowServices } from "../onboarding/flow-tasks.ts";
 import { HealthWatch } from "../onboarding/watch.ts";
@@ -147,7 +147,8 @@ function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, qu
   const flow = new OnboardingFlow({ tasks, hasApiKey, now: ctx.now, log });
   const watchTickMs = deps.onboarding?.watchTickMs ?? (deps.scheduleTickMs === 0 ? 0 : undefined);
   const onEmbeddingRestored = () => queueStaleEmbed(maintenance);
-  const watch = new HealthWatch({ tasks, flow, hasApiKey, tickMs: watchTickMs, onEmbeddingRestored, steady: new Steady((line) => server.log.write("health", line)), now: ctx.now, log });
+  const needsApiKey = () => providerNeedsKey(loadConfig(ctx.stateDir));
+  const watch = new HealthWatch({ tasks, flow, hasApiKey, needsApiKey, tickMs: watchTickMs, onEmbeddingRestored, steady: new Steady((line) => server.log.write("health", line)), now: ctx.now, log });
   return { flow, watch };
 }
 

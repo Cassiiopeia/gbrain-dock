@@ -434,6 +434,9 @@ html, body {
   text-align: left;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
+  /* Cards wrap "anywhere", which would let a column shrink to one character; cells wrap between words. */
+  overflow-wrap: break-word;
+  word-break: keep-all;
 }
 
 .table th {
@@ -442,7 +445,17 @@ html, body {
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.03em;
+  white-space: nowrap;
 }
+
+/* Session list title column: keeps a readable width; a long working folder path wraps inside it. */
+.session-title { min-width: 220px; }
+.session-title .mono { overflow-wrap: anywhere; }
+.session-model { overflow-wrap: anywhere; }
+.session-time { min-width: 110px; }
+/* A long reason ("cannot summarize: ...") wraps instead of widening the column and pushing the button off screen. */
+.session-state { min-width: 170px; max-width: 260px; }
+.session-state .pill { white-space: normal; border-radius: 8px; }
 
 .log-box {
   background: var(--bg);
@@ -881,12 +894,15 @@ html, body {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
 }
 .comp-card-head {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-width: 0;
+  /* The title never shrinks to make room for the status; a long status moves to its own line. */
+  flex: 1 0 auto;
+  max-width: 100%;
 }
 .comp-icon {
   width: 32px;
@@ -912,6 +928,7 @@ html, body {
   font-size: 14px;
   font-weight: 700;
   letter-spacing: -0.01em;
+  word-break: keep-all;
 }
 .comp-metric {
   font-size: 13px;

@@ -283,6 +283,8 @@ describe("installBun and installGbrainPackage", () => {
     await expect(installBun(noBunCtx(), { fetch: fakeFetch({}), execPath: "C:\\bun\\bun.exe" })).rejects.toThrow("bun download failed");
   });
 
+  const registriesAnswer = (async () => jsonResponse({ name: "zod" })) as unknown as FetchFn;
+
   test("gbrain: bun install -g runs with BUN_BE_BUN, the configured npm registry and the TLS setting", async () => {
     const ctx = noBunCtx();
     ctx.env = { ...ctx.env, BUN_CONFIG_REGISTRY: undefined, npm_config_registry: undefined, NPM_CONFIG_REGISTRY: undefined };
@@ -296,12 +298,12 @@ describe("installBun and installGbrainPackage", () => {
       writeFileSync(cli, "");
       return { exitCode: 0, stdout: "", stderr: "" };
     };
-    const result = await installGbrainPackage(ctx, "C:\\b\\bun.exe", { spawn });
+    const result = await installGbrainPackage(ctx, "C:\\b\\bun.exe", { spawn, fetch: registriesAnswer });
     expect(result.ok).toBe(true);
     expect(result.detail).toContain("from http://npm.mirror.example.com");
     expect(runs[0]!.cmd).toEqual(["C:\\b\\bun.exe", "install", "-g", "github:garrytan/gbrain#stable"]);
     expect(runs[0]!.env).toMatchObject({ BUN_BE_BUN: "1", BUN_CONFIG_REGISTRY: "http://npm.mirror.example.com", NODE_TLS_REJECT_UNAUTHORIZED: "0", BUN_INSTALL: join(ctx.home, ".bun") });
-    expect((await installGbrainPackage(ctx, "C:\\b\\bun.exe", { spawn })).detail).toContain("already installed");
+    expect((await installGbrainPackage(ctx, "C:\\b\\bun.exe", { spawn, fetch: registriesAnswer })).detail).toContain("already installed");
     expect(runs.length).toBe(1);
   });
 
@@ -313,7 +315,7 @@ describe("installBun and installGbrainPackage", () => {
       registries.push(opts?.env?.BUN_CONFIG_REGISTRY);
       return { exitCode: 1, stdout: "", stderr: "error: abort-controller@^3.0.0 failed to resolve" };
     };
-    const result = await installGbrainPackage(ctx, "C:\\b\\bun.exe", { spawn });
+    const result = await installGbrainPackage(ctx, "C:\\b\\bun.exe", { spawn, fetch: registriesAnswer });
     expect(result.ok).toBe(false);
     expect(result.detail).toContain("failed to resolve");
     expect(registries).toEqual(["https://registry.npmjs.org", "https://registry.npmjs.org"]);

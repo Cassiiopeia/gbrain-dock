@@ -1,3 +1,4 @@
+import { platformFor } from "../src/core/platform.ts";
 import { afterAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -67,7 +68,8 @@ function home(opts: { exe?: string; marker?: object; config?: object } = {}) {
 
 // Same error handling as cli.ts: a thrown DockError becomes a fail() envelope.
 const run = (h: string, apply: boolean, flags: Record<string, string | boolean>, current: string) =>
-  updateCommand(makeCtx({ home: h, apply }), { flags }, { currentVersion: current }).catch((e) => fail("update", e));
+  // The in-place swap is Windows behaviour (other platforms answer manual_update), so these tests name that platform.
+  updateCommand(makeCtx({ home: h, apply }), { flags }, { currentVersion: current, platform: platformFor("win32") } as Parameters<typeof updateCommand>[2]).catch((e) => fail("update", e));
 
 describe("semver", () => {
   test("ordering", () => {

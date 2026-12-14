@@ -125,10 +125,23 @@ describe("mock preview", () => {
     expect((await call("GET", "/api/setup/detect")).data).toMatchObject({ setUp: false, teamStores: [] });
     expect((await step(call, "solo", "programs")).data.status).toBe("done");
     expect((await step(call, "solo", "programs")).data.status).toBe("already");
-    expect((await step(call, "solo", "store")).data.status).toBe("failed");
     expect((await step(call, "solo", "store", { apiKey: "key-that-will-fail" })).data.status).toBe("failed");
     expect((await step(call, "solo", "store", { apiKey: "sk-mock-0000000000" })).data.status).toBe("done");
     expect((await call("GET", "/api/setup/detect")).data.setUp).toBe(true);
+  });
+
+  test("a first run can be walked to the end alone, with the store's optional key left empty", async () => {
+    const call = mock(true);
+    const { modes } = (await call("GET", "/api/setup/modes")).data;
+    const solo = modes.find((mode: { id: string }) => mode.id === "solo");
+    expect(solo.steps.map((entry: { id: string }) => entry.id)).toContain("ai-tools");
+    for (const { id } of solo.steps.filter((entry: { id: string }) => entry.id !== "ai-tools")) expect((await step(call, "solo", id)).data.status).toBe("done");
+    // The AI-tools step connects each listed tool itself, as the page does.
+    const tools = (await call("GET", "/api/harnesses")).data;
+    for (const { target } of tools) expect((await call("POST", "/api/harnesses/apply", { harness: target.harness, targetId: target.id, operation: "install", confirmed: true })).ok).toBe(true);
+    expect((await step(call, "solo", "store")).data.status).toBe("already");
+    expect((await call("GET", "/api/setup/detect")).data).toMatchObject({ setUp: true, localStore: { initialized: true } });
+    expect((await call("GET", "/api/brains/search?q=guide&brains=local")).data.hits.length).toBe(1);
   });
 
   test("join: a refused key, a repeated store and a wrong file each say why", async () => {

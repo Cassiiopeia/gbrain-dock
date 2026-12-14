@@ -1,5 +1,6 @@
 // Mock first-run guide for the UI preview. The modes and steps are the real registered ones; running a step only changes
-// memory. A key with "fail" in it fails the store step, an invite key with "revoked" in it is refused.
+// memory, so every step that is applied reports done and the guide can be walked to the end. The store step's key is
+// optional, as in the real step: a key with "fail" in it fails it. An invite key with "revoked" in it is refused.
 
 import { parseInvite } from "../../brains/invite.ts";
 import { DockError } from "../../core/contract.ts";
@@ -53,7 +54,7 @@ export function mockSetupAndBrains(firstRun: boolean, listHarnesses: EngineAdapt
         return run("done", "setup.detail.joined", { names: invite.name });
       }
       if (step === "store") {
-        if (answers.apiKey?.includes("fail") || (!answers.apiKey && !done.has("store"))) return run("failed", "setup.detail.storeMissing");
+        if (answers.apiKey?.includes("fail")) return run("failed", "setup.detail.storeMissing");
         const again = done.has(step) && !answers.apiKey;
         done.add(step);
         return run(again ? "already" : "done", "setup.detail.storeReady");

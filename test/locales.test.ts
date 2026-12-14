@@ -25,3 +25,26 @@ describe("m()", () => {
     expect(m("no.such.key", {}, "zh-CN")).toBe("no.such.key");
   });
 });
+
+describe("English counts", () => {
+  const english = UI_LOCALES.en;
+  const fill = (key: string, count: number) => english[key]!.replace("{count}", String(count));
+
+  test("the first-run guide's test search reads right for 1 and 2 results, and 0 has its own text", () => {
+    expect(fill("guide.testFound", 1)).toBe("Search works. Results found: 1");
+    expect(fill("guide.testFound", 2)).toBe("Search works. Results found: 2");
+    expect(english["guide.testEmpty"]).toBe("Search works. Nothing matched yet.");
+  });
+
+  // "{count} results" reads "1 results". A count goes after a label ("Results: {count}") or before a word that fits any number ("1 failed", "1 key(s)").
+  const FITS_ANY_NUMBER = new Set(["already", "in", "missing", "failed", "with", "shown", "summarized", "per", "not", "more", "including"]);
+  // Only shown for more than 500 documents.
+  const NEVER_ONE = new Set(["folders.addedEstimate"]);
+
+  test("no {count} is followed by a word that needs a plural", () => {
+    const wrong = Object.entries(english)
+      .filter(([key]) => !NEVER_ONE.has(key))
+      .flatMap(([key, text]) => [...text.matchAll(/\{count\}\s+([A-Za-z]+)\b(?!\(s\))/g)].filter((match) => !FITS_ANY_NUMBER.has(match[1]!.toLowerCase())).map(() => `${key}: ${fill(key, 1)}`));
+    expect(wrong).toEqual([]);
+  });
+});

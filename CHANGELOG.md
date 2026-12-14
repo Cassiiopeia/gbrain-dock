@@ -1,7 +1,28 @@
 # Changelog
 
-**Current version:** 0.7.1  
-**Last updated:** 2026-12-13T18:31:20Z  
+**Current version:** 0.8.0  
+**Last updated:** 2026-12-14T15:08:19Z  
+
+---
+
+## [0.8.0] - 2026-12-14
+
+**PR:** #126  
+
+**New features**
+- Server screen to check, control and set up a serving server
+- Manage members, team stores and device tokens
+- Performance records, warning levels and trend charts
+- Choose log retention and what to export
+- "Report a problem" button with a prefilled issue
+
+**Bug fixes**
+- Database URL and JSON passwords are masked in logs
+- `serve --help` shows help instead of starting the server
+
+**Improvements**
+- Settings sections in the sidebar
+- Unified loading, error and empty cards
 
 ---
 

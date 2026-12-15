@@ -58,6 +58,9 @@ const ICONS = {
   minus: '<path d="M5 12h14"/>',
   progress: '<path d="M21 12a9 9 0 1 1-9-9"/>',
   chevronUp: '<polyline points="18 15 12 9 6 15"/>',
+  modeSolo: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  modeJoinTeam: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5M17 8v6M14 11h6"/>',
+  modeHostTeam: '<rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01"/>',
 };
 
 /** Size scale in pixels: every icon uses one of these (a number is still accepted for the few exceptions). */

@@ -65,7 +65,7 @@ jobs:
           SKIP=false
           REF="$TAG"
           if [ "$IS_DRY_RUN" = true ]; then
-            REF="$(git rev-parse HEAD)"
+            REF="$GITHUB_SHA"
             echo "::notice::dry run: building main as $TAG without publishing"
           elif ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
             echo "::notice::tag $TAG does not exist (no release this time)"; SKIP=true

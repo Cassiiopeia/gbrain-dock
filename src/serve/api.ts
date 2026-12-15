@@ -27,6 +27,7 @@ import { storageRoutes } from "./api-storage.ts";
 import { uninstallRoutes } from "./api-uninstall.ts";
 import { docsDiscoverRoutes } from "./api-docs-discover.ts";
 import { backfillRoutes, type BackfillApi } from "./api-backfill.ts";
+import { liveBrainImportRoutes } from "./api-brain-import.ts";
 import { activityRoutes } from "./api-activity.ts";
 import { memoryRoutes } from "./api-memory.ts";
 import { feedbackRoutes } from "./api-feedback.ts";
@@ -172,7 +173,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),
     ...metricsRoutes({ requestCtx }),
     ...storeRoutes({ requestCtx, fetch: deps.fetch, exclusive, isFlowRunning: () => deps.onboarding?.flow.isRunning === true }),
-    ...backfillRoutes(needBackfill),
+    ...backfillRoutes(needBackfill), ...liveBrainImportRoutes(requestCtx),
     ...activityRoutes({ maintenance: deps.maintenance, backfill: deps.backfill, queue, gbrainUpdate: deps.gbrainUpdate, selfUpdate: deps.selfUpdate }),
     ...storageRoutes({ requestCtx, openFolder: (path) => (deps.openFolder ?? openFolderInExplorer)(path) }),
     ...uninstallRoutes({ requestCtx }),

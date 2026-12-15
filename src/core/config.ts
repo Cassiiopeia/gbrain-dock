@@ -69,6 +69,8 @@ export interface AppConfig {
   paths: {
     bun: string | null;
     gbrainCli: string | null;
+    /** Folder that holds the brain's `.gbrain` (a copied brain lives here); null: the user's home. */
+    gbrainHome: string | null;
     ollama: string | null;
     /** Extra CA bundle for TLS interception (NODE_EXTRA_CA_CERTS); never stored in the repo. */
     caFile: string | null;
@@ -225,7 +227,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     channel: "stable",
     checkIntervalHours: 24,
   },
-  paths: { bun: null, gbrainCli: null, ollama: null, caFile: null },
+  paths: { bun: null, gbrainCli: null, gbrainHome: null, ollama: null, caFile: null },
   network: { proxy: null, noProxy: null, verifyTls: true, npmRegistry: null },
   capture: { sessions: true, maskSecrets: false },
   recall: { enabled: true, minPromptChars: 8, timeoutMs: 20000, limit: 5, snippetChars: 400 },

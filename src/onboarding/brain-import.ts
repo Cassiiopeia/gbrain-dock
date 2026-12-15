@@ -53,7 +53,8 @@ export async function planBrainImport(ctx: Ctx, source: string, target: string, 
   if (from.toLowerCase() === to.toLowerCase() || to.toLowerCase().startsWith(`${from.toLowerCase()}/`) || to.toLowerCase().startsWith(`${from.toLowerCase()}\\`)) throw new DockError("bad_arguments", "the copy cannot go into the brain it is taken from");
   if (existsSync(to)) throw new DockError("target_exists", `${to} already exists; the copy never replaces anything`);
   const lock = await probe(from);
-  if (lock.isInUse) throw new DockError("source_in_use", `the brain is open in another program (pid ${lock.holder?.pid ?? "unknown"}, ${lock.holder?.subcommand ?? "unknown"}); close it and try again`);
+  // "Unknown" counts as in use: nothing is copied while it cannot be told that the brain is closed
+  if (lock.isInUse !== false) throw new DockError("source_in_use", lock.isInUse ? `the brain is open in another program (pid ${lock.holder?.pid ?? "unknown"}, ${lock.holder?.subcommand ?? "unknown"}); close it and try again` : "it cannot be told whether the brain is open in another program; close the AI tools that use it and try again");
   const sourceSizeBytes = measureFolder(from).sizeBytes;
   let freeBytes: number | null = null;
   try {
@@ -101,4 +102,13 @@ export function undoBrainImport(ledgerFolder: string): string {
   }
   rmSync(join(ledgerFolder, LEDGER_FILE_NAME), { force: true });
   return ledger.target;
+}
+
+export type SearchByMeaning = { isAvailable: true } | { isAvailable: false; reason: "embeddings-off" | "other-dimensions" };
+
+/** Whether search by meaning works on the copy as it is (the copy keeps the source's own settings, nothing is re-embedded); otherwise keyword search stays. */
+export function describeSearchByMeaning(brain: { embeddingModel: string | null; embeddingDimensions: number | null }, dockEmbeddingDimensions: number): SearchByMeaning {
+  if (!brain.embeddingModel || !brain.embeddingDimensions) return { isAvailable: false, reason: "embeddings-off" };
+  if (brain.embeddingDimensions !== dockEmbeddingDimensions) return { isAvailable: false, reason: "other-dimensions" };
+  return { isAvailable: true };
 }

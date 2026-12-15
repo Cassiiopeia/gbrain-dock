@@ -62,7 +62,8 @@ export function makeCtx(opts: CtxOptions = {}): Ctx {
     home,
     isolated,
     stateDir,
-    gbrainHome: isolated ? home : baseEnv.GBRAIN_HOME || home,
+    // paths.gbrainHome (a copied brain) wins over the environment and the home folder
+    gbrainHome: config.paths.gbrainHome || (isolated ? home : baseEnv.GBRAIN_HOME || home),
     installDir: installDirFor(home, baseEnv),
     apply: !!opts.apply,
     env: baseEnv,

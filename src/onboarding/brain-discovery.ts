@@ -46,8 +46,11 @@ export interface BrainDiscovery {
   remote: FoundRemoteBrain[];
 }
 
-interface ToolEntry {
+export interface ToolEntry {
   tool: string;
+  /** Settings file holding the entry and the server name inside it (for repointing). */
+  file: string;
+  serverName: string;
   transport: "stdio" | "http";
   /** stdio: the `.gbrain` folder it runs on. http: null. */
   folder: string | null;
@@ -74,7 +77,7 @@ function folderFromHome(gbrainHome: string): string {
   return join(gbrainHome, BRAIN_FOLDER_NAME);
 }
 
-function claudeEntries(ctx: Ctx): ToolEntry[] {
+export function claudeEntries(ctx: Ctx): ToolEntry[] {
   const files = [join(ctx.home, ".claude.json")];
   try {
     for (const name of readdirSync(ctx.home)) if (name.toLowerCase().startsWith(".claude-")) files.push(join(ctx.home, name, ".claude.json"));
@@ -92,12 +95,12 @@ function claudeEntries(ctx: Ctx): ToolEntry[] {
       const command = typeof server.command === "string" ? server.command : "";
       const args = Array.isArray(server.args) ? server.args.map(String).join(" ") : "";
       if (!isGbrainName(name) && !/gbrain/i.test(`${command} ${args} ${url ?? ""}`)) continue;
-      if (url) entries.push({ tool: "claude-code", transport: "http", folder: null, host: hostOnly(url) });
+      if (url) entries.push({ tool: "claude-code", file, serverName: name, transport: "http", folder: null, host: hostOnly(url) });
       else {
         // Only GBRAIN_HOME is read from env; every other value (keys, tokens) stays unread
         const env = server.env as Record<string, unknown> | undefined;
         const home = typeof env?.GBRAIN_HOME === "string" ? env.GBRAIN_HOME : ctx.home;
-        entries.push({ tool: "claude-code", transport: "stdio", folder: folderFromHome(home), host: null });
+        entries.push({ tool: "claude-code", file, serverName: name, transport: "stdio", folder: folderFromHome(home), host: null });
       }
     }
   }
@@ -105,9 +108,10 @@ function claudeEntries(ctx: Ctx): ToolEntry[] {
 }
 
 /** [mcp_servers.<gbrain...>] blocks of Codex's config.toml: url (host kept) or command with GBRAIN_HOME; headers never read. */
-function codexEntries(ctx: Ctx): ToolEntry[] {
+export function codexEntries(ctx: Ctx): ToolEntry[] {
   const codexHome = ctx.isolated ? join(ctx.home, ".codex") : ctx.env.CODEX_HOME || join(ctx.home, ".codex");
-  const text = readText(join(codexHome, "config.toml"));
+  const file = join(codexHome, "config.toml");
+  const text = readText(file);
   if (!text) return [];
   const entries: ToolEntry[] = [];
   const blocks = text.split(/^\s*\[/m).slice(1);
@@ -116,11 +120,11 @@ function codexEntries(ctx: Ctx): ToolEntry[] {
     if (!header || !isGbrainName(header[1]!)) continue;
     const url = /^\s*url\s*=\s*"([^"]+)"/m.exec(block)?.[1];
     if (url) {
-      entries.push({ tool: "codex", transport: "http", folder: null, host: hostOnly(url) });
+      entries.push({ tool: "codex", file, serverName: header[1]!, transport: "http", folder: null, host: hostOnly(url) });
       continue;
     }
     const home = /GBRAIN_HOME\s*=\s*"([^"]+)"/.exec(block)?.[1] ?? ctx.home;
-    entries.push({ tool: "codex", transport: "stdio", folder: folderFromHome(home), host: null });
+    entries.push({ tool: "codex", file, serverName: header[1]!, transport: "stdio", folder: folderFromHome(home), host: null });
   }
   return entries;
 }

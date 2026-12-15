@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeCtx } from "../src/core/context.ts";
+import { removeCodexServer } from "../src/onboarding/brain-repoint.ts";
 import { applyBrainImport, planBrainImport, undoBrainImport } from "../src/onboarding/brain-import.ts";
 
 /** Hash of every file under a folder: proves the source was not written. */
@@ -34,6 +35,11 @@ describe("bring an existing brain over by copy", () => {
     await expect(planBrainImport(ctx, source, join(root, "new", ".gbrain"), busy)).rejects.toThrow(/pid 4242/);
   });
 
+  test("an unknown lock answer counts as in use: nothing is copied", async () => {
+    const unknown = async () => ({ isInUse: null, holder: null });
+    await expect(planBrainImport(ctx, source, join(root, "new2", ".gbrain"), unknown)).rejects.toThrow(/cannot be told/);
+  });
+
   test("copy leaves the source byte-identical, config points at the copy, undo removes only the copy", async () => {
     const target = join(root, "new", ".gbrain");
     const sourceBefore = folderHash(source);
@@ -48,5 +54,16 @@ describe("bring an existing brain over by copy", () => {
     undoBrainImport(ledgerFolder);
     expect(existsSync(target)).toBe(false);
     expect(folderHash(source)).toBe(sourceBefore);
+  });
+});
+
+describe("repoint tools off the old brain", () => {
+  test("removes only the gbrain block of a Codex config, other servers and settings stay", () => {
+    const text = '[model]\nname = "x"\n\n[mcp_servers.gbrain]\ncommand = "gbrain"\n\n[mcp_servers.gbrain.env]\nGBRAIN_HOME = "/h"\n\n[mcp_servers.other]\ncommand = "y"\n';
+    const out = removeCodexServer(text, "gbrain");
+    expect(out).toContain("[model]");
+    expect(out).toContain("[mcp_servers.other]");
+    expect(out).not.toContain("GBRAIN_HOME");
+    expect(out).not.toContain("[mcp_servers.gbrain]");
   });
 });

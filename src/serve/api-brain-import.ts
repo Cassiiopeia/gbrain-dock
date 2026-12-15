@@ -25,6 +25,8 @@ export interface BrainImportDeps {
   disconnectTools: (ctx: Ctx) => Promise<void>;
   /** Saves paths.gbrainHome in config.json (null = back to the user's home). */
   setBrainHome: (ctx: Ctx, folder: string | null) => void;
+  /** The running gbrain server keeps the old folder until it is restarted on the new one (queued, not awaited). */
+  restartServer: () => void;
 }
 
 interface SourceRequest {
@@ -71,6 +73,7 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
       const plan = await planBrainImport(ctx, request.source, join(copyHome(ctx), ".gbrain"), deps.probe(ctx));
       const ledger = applyBrainImport(ctx, plan, ledgerFolder(ctx));
       deps.setBrainHome(ctx, copyHome(ctx));
+      deps.restartServer();
       // Tools still on the old brain keep writing there: repointed only on the one yes, otherwise reported
       const tools = findToolsOnOldBrain(ctx, plan.source);
       const repoint = request.repointTools === true && tools.repointable.length ? applyRepoint(ctx, tools.repointable, ledgerFolder(ctx)) : null;
@@ -83,6 +86,7 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
       // No tool was repointed: there is no repoint record, the copy is still removed
       const repoint = hasRepointRecord(ctx) ? undoRepoint(ledgerFolder(ctx)) : { restored: [], kept: [] };
       deps.setBrainHome(ctx, null);
+      deps.restartServer();
       const removedCopy = undoBrainImport(ledgerFolder(ctx));
       return ok("brain-import", "applied", { removedCopy, restoredTools: repoint.restored, keptTools: repoint.kept }, { apply: true });
     },
@@ -90,12 +94,13 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
 }
 
 /** The routes wired to the real probe, harness apply/remove and config.json. */
-export function liveBrainImportRoutes(requestCtx: (apply: boolean) => Ctx): Record<string, RouteHandler> {
+export function liveBrainImportRoutes(requestCtx: (apply: boolean) => Ctx, restartServer: () => void): Record<string, RouteHandler> {
   return brainImportRoutes({
     requestCtx,
     probe: gbrainLockProbe,
     connectTools: async (ctx) => void (await harnessCommand(ctx, { action: "apply" })),
     disconnectTools: async (ctx) => void (await harnessCommand(ctx, { action: "remove" })),
     setBrainHome: (ctx, folder) => void applyConfigPatch(ctx, { paths: { gbrainHome: folder } }),
+    restartServer,
   });
 }

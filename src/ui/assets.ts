@@ -12,6 +12,7 @@ import favicon16 from "../../assets/ui/favicon-16.png" with { type: "file" };
 import favicon32 from "../../assets/ui/favicon-32.png" with { type: "file" };
 import logoSvg from "../../assets/ui/logo.svg" with { type: "text" };
 import stylesCss from "../../assets/ui/styles.css" with { type: "text" };
+import firstSetupCss from "../../assets/ui/first-setup.css" with { type: "text" };
 import guideCss from "../../assets/ui/guide.css" with { type: "text" };
 import viewsGuideJs from "../../assets/ui/views/guide.js" with { type: "text" };
 import viewsGuideFinishJs from "../../assets/ui/views/guide-finish.js" with { type: "text" };
@@ -20,6 +21,11 @@ import viewsGuideStepsJs from "../../assets/ui/views/guide-steps.js" with { type
 import viewsInviteDialogJs from "../../assets/ui/views/invite-dialog.js" with { type: "text" };
 import updateBannerJs from "../../assets/ui/update-banner.js" with { type: "text" };
 import updateSummaryJs from "../../assets/ui/update-summary.js" with { type: "text" };
+import viewsFirstSetupArtJs from "../../assets/ui/views/first-setup-art.js" with { type: "text" };
+import viewsFirstSetupExistingJs from "../../assets/ui/views/first-setup-existing.js" with { type: "text" };
+import viewsFirstSetupHistoryJs from "../../assets/ui/views/first-setup-history.js" with { type: "text" };
+import viewsFirstSetupJs from "../../assets/ui/views/first-setup.js" with { type: "text" };
+import viewsFirstSetupWhereJs from "../../assets/ui/views/first-setup-where.js" with { type: "text" };
 import viewsBackfillJs from "../../assets/ui/views/backfill.js" with { type: "text" };
 import viewsBrainsKeysJs from "../../assets/ui/views/brains-keys.js" with { type: "text" };
 import viewsBrainsSwitchJs from "../../assets/ui/views/brains-switch.js" with { type: "text" };
@@ -110,9 +116,15 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/favicon-32.png": { body: Bun.file(favicon32), contentType: "image/png" },
   "/logo.svg": { body: text(logoSvg), contentType: "image/svg+xml; charset=utf-8" },
   "/styles.css": { body: text(stylesCss), contentType: "text/css; charset=utf-8" },
+  "/first-setup.css": { body: text(firstSetupCss), contentType: "text/css; charset=utf-8" },
   "/guide.css": { body: text(guideCss), contentType: "text/css; charset=utf-8" },
   "/update-banner.js": { body: text(updateBannerJs), contentType: JS },
   "/update-summary.js": { body: text(updateSummaryJs), contentType: JS },
+  "/views/first-setup-art.js": { body: text(viewsFirstSetupArtJs), contentType: JS },
+  "/views/first-setup-existing.js": { body: text(viewsFirstSetupExistingJs), contentType: JS },
+  "/views/first-setup-history.js": { body: text(viewsFirstSetupHistoryJs), contentType: JS },
+  "/views/first-setup-where.js": { body: text(viewsFirstSetupWhereJs), contentType: JS },
+  "/views/first-setup.js": { body: text(viewsFirstSetupJs), contentType: JS },
   "/views/backfill.js": { body: text(viewsBackfillJs), contentType: JS },
   "/views/brains-keys.js": { body: text(viewsBrainsKeysJs), contentType: JS },
   "/views/brains-switch.js": { body: text(viewsBrainsSwitchJs), contentType: JS },

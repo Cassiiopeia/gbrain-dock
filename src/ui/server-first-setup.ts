@@ -1,0 +1,18 @@
+// /api/first-setup/* routes of the UI server. Returns the data to answer with, or undefined when the request is not one of them.
+
+import type { EngineAdapter } from "./types.ts";
+
+export async function firstSetupRoute(api: EngineAdapter, method: string, pathname: string, readBody: <T>() => Promise<T>): Promise<{ data: unknown } | undefined> {
+  switch (`${method} ${pathname}`) {
+    case "GET /api/first-setup/discover":
+      return { data: await api.discoverFirstSetup() };
+    case "POST /api/first-setup/plan":
+      return { data: await api.planFirstSetupImport(await readBody()) };
+    case "POST /api/first-setup/apply":
+      return { data: await api.applyFirstSetupImport(await readBody()) };
+    case "POST /api/first-setup/undo":
+      return { data: await api.undoFirstSetupImport() };
+    default:
+      return undefined;
+  }
+}

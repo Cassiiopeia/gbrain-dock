@@ -1,0 +1,55 @@
+/* First setup: covers the console like the guide. Sheets differ by brightness, no borders; pills for buttons; pink only marks what is current. */
+body.first-setup-open .sidebar, body.first-setup-open .topbar, body.first-setup-open .update-banner { display: none; }
+body.first-setup-open .app-shell { grid-template-columns: minmax(0, 1fr); }
+body.first-setup-open .content { max-width: 880px; margin: 0 auto; padding: 0; }
+
+.fs { display: flex; flex-direction: column; min-height: 100vh; }
+.fs-stage { flex: 1; display: flex; flex-direction: column; }
+.fs-top { display: flex; align-items: center; gap: 10px; padding: 16px 32px; }
+.fs-main { flex: 1; padding: 8px 32px 32px; display: flex; flex-direction: column; gap: 8px; }
+.fs h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.25; letter-spacing: -0.02em; }
+.fs h2 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.01em; }
+.fs-lead { margin: 0 0 12px; color: var(--text-muted); max-width: 52ch; }
+.fs-hero { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
+.fs-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+.fs-big { min-height: 52px; padding: 0 28px; border-radius: var(--radius-pill); }
+
+/* Art slot: the line icon until a drawing exists; drawings fill the slot. */
+.fs-art { display: inline-grid; place-items: center; width: 40px; height: 40px; color: var(--accent); flex: none; }
+.fs-art img, .fs-art svg { width: 100%; height: 100%; }
+.fs-art-hero { width: 220px; height: 170px; background: var(--surface-2); border-radius: var(--radius-2xl); justify-self: center; }
+.fs-art-hero svg { width: 56px; height: 56px; }
+.fs-art-hero img { object-fit: contain; }
+
+.fs-row { background: var(--surface-2); border-radius: var(--radius-xl); }
+.fs-row.is-open { background: var(--surface-2); }
+.fs-row-head { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 16px; background: transparent; border: 0; text-align: left; font: inherit; color: inherit; border-radius: var(--radius-xl); }
+button.fs-row-head { cursor: pointer; transition: transform var(--quick); }
+button.fs-row-head:active { transform: scale(0.99); }
+button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fs-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fs-row-text small { color: var(--text-muted); font-size: 12.5px; }
+.fs-row-go { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.fs-row-go svg { width: 16px; height: 16px; }
+.fs-row-body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+
+.fs-choice { display: flex; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; gap: 12px; padding: 14px 16px; border-radius: var(--radius-xl); border: 2px solid transparent; background: var(--bg); }
+.fs-choice.is-on { border-color: var(--accent); background: var(--accent-soft); }
+.fs-choice-text { display: flex; flex-direction: column; }
+.fs-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fs-choice-text small { color: var(--text-muted); }
+.fs-check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.fs-check input { margin-top: 4px; accent-color: var(--accent); width: 18px; height: 18px; }
+.fs-check span { display: flex; flex-direction: column; }
+.fs-check small { color: var(--text-muted); }
+.fs-note { margin: 0; padding: 10px 14px; border-radius: var(--radius-xl); background: var(--info-soft); font-size: 13px; }
+.fs-note.is-warn { background: var(--warn-soft); }
+.fs-paths { display: grid; gap: 8px; }
+.fs-path { display: flex; flex-direction: column; gap: 2px; }
+.fs-path .mono { color: var(--text-muted); font-size: 12px; word-break: break-all; }
+.fs-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+
+.fs-bar { display: flex; align-items: center; gap: 14px; justify-content: space-between; padding: 14px 32px; position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--border); }
+@media (max-width: 700px) { .fs-hero { grid-template-columns: 1fr; } .fs-art-hero { display: none; } .fs-main, .fs-top, .fs-bar { padding-inline: 16px; } }
+@media (prefers-reduced-motion: no-preference) { .fs-main > * { animation: fs-rise var(--medium) var(--ease-spring) both; } }
+@keyframes fs-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

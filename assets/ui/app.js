@@ -11,6 +11,7 @@ import { paintBrainSwitch } from "./views/brains-switch.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { setupState } from "./views/dashboard-state.js";
 import { renderFolders } from "./views/folders.js";
+import { renderFirstSetup } from "./views/first-setup.js";
 import { renderGuide, shouldOpenGuide } from "./views/guide.js";
 import { renderHarnesses } from "./views/harness.js";
 import { maintenanceFrom } from "./views/maintenance-state.js";
@@ -37,6 +38,7 @@ const VIEW_TITLES = {
   settings: t("nav.settings"),
   feedback: t("nav.feedback"),
   guide: t("guide.title"),
+  "first-setup": t("firstSetup.title"),
 };
 
 /** Names of screens that no longer exist: stored links with these hashes open the screen that took over. */
@@ -56,6 +58,7 @@ const VIEW_RENDERERS = {
   settings: renderSettings,
   feedback: renderFeedback,
   guide: renderGuide,
+  "first-setup": renderFirstSetup,
 };
 
 let currentView = "dashboard";
@@ -118,8 +121,9 @@ async function refreshLogDot() {
 
 function selectView(view) {
   currentView = view;
-  // The guide covers the whole window.
+  // The guide and the first setup cover the whole window.
   document.body.classList.toggle("guide-open", view === "guide");
+  document.body.classList.toggle("first-setup-open", view === "first-setup");
   document.querySelectorAll(".nav-item").forEach((other) => other.classList.toggle("active", other.dataset.view === view));
   mountNavSections(view);
   if (view === "logs") {

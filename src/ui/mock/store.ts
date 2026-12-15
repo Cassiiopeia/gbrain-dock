@@ -27,6 +27,7 @@ import type {
 } from "../types.ts";
 import { applyScheduleSettings, nextMockVersion, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-fixtures.ts";
 import { mockGbrainUpdateMethods } from "./store-gbrain-update.ts";
+import { mockFirstSetupMethods } from "./first-setup.ts";
 import { mockFlowMethods } from "./store-flow.ts";
 import { buildMockPlan } from "./store-plan.ts";
 import { m, setLanguage } from "../../core/i18n.ts";
@@ -369,6 +370,7 @@ export function createMockAdapter(opts: { now?: () => number; firstRun?: boolean
   };
   return {
     ...mockSetupAndBrains(!!opts.firstRun, harnessMethods(state).listHarnesses),
+    ...mockFirstSetupMethods(),
     ...serverMethods(state),
     ...mockOpsMethods({
       serverLogs: () => [...state.logs],

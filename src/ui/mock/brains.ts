@@ -56,6 +56,12 @@ export function mockBrainMethods(opts: { empty?: boolean } = {}): BrainViewMetho
       const ids = ["local", ...brains.filter((brain) => brain.enabled).map((brain) => brain.id)].filter((id) => wanted === null || wanted.split(",").includes(id));
       return { hits: q ? ids.map((brainId) => ({ id: `${brainId}-1`, kind: "doc" as const, slug: "guide", sourceId: "common", factId: null, title: `${q} — ${brainId}`, date: "2026-12-01", hint: "guide.md", snippet: `${q} …`, text: null, deletable: false, brainId })) : [], failed: [] };
     },
+    browseBrain: async (id, params) => {
+      const offset = Number(params.offset) || 0;
+      const items = Array.from({ length: 8 }, (_, index) => ({ id: `common:note-${offset + index}`, kind: params.filter === "session" ? ("session" as const) : ("doc" as const), slug: `note-${offset + index}`, sourceId: "common", factId: null, title: `Made-up page ${offset + index + 1}`, date: "2026-12-01", hint: "note", snippet: "", text: null, deletable: false, brainId: id }));
+      return { items, nextOffset: offset + 8 < 20 ? offset + 8 : null };
+    },
+    brainPage: async (_id, slug) => ({ item: { id: slug, kind: "doc" as const, slug, sourceId: "common", factId: null, title: slug, date: "2026-12-01", hint: slug, snippet: "", text: null, deletable: false }, text: `Made-up page ${slug}.`, truncated: false }),
     brainAccess: async () => ({ projects, keys }),
     saveBrainKey: async (change) => {
       const id = `k${next++}`;

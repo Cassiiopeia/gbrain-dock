@@ -21,6 +21,7 @@ import viewsInviteDialogJs from "../../assets/ui/views/invite-dialog.js" with { 
 import updateBannerJs from "../../assets/ui/update-banner.js" with { type: "text" };
 import updateSummaryJs from "../../assets/ui/update-summary.js" with { type: "text" };
 import viewsBackfillJs from "../../assets/ui/views/backfill.js" with { type: "text" };
+import viewsBrainsBrowseJs from "../../assets/ui/views/brains-browse.js" with { type: "text" };
 import viewsBrainsKeysJs from "../../assets/ui/views/brains-keys.js" with { type: "text" };
 import viewsBrainsSwitchJs from "../../assets/ui/views/brains-switch.js" with { type: "text" };
 import viewsBrainsJs from "../../assets/ui/views/brains.js" with { type: "text" };
@@ -114,6 +115,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/update-banner.js": { body: text(updateBannerJs), contentType: JS },
   "/update-summary.js": { body: text(updateSummaryJs), contentType: JS },
   "/views/backfill.js": { body: text(viewsBackfillJs), contentType: JS },
+  "/views/brains-browse.js": { body: text(viewsBrainsBrowseJs), contentType: JS },
   "/views/brains-keys.js": { body: text(viewsBrainsKeysJs), contentType: JS },
   "/views/brains-switch.js": { body: text(viewsBrainsSwitchJs), contentType: JS },
   "/views/brains.js": { body: text(viewsBrainsJs), contentType: JS },

@@ -307,7 +307,8 @@ export class GbrainServer {
     while (Date.now() < deadline) {
       if (launchGeneration !== this.generation || this.child !== child) return;
       const probe = await this.health(this.port);
-      if (probe.ok) {
+      // A server without a brain is up (it opens one by itself later): no wait for /health
+      if (probe.ok || probe.isBrainMissing) {
         if (launchGeneration !== this.generation) return;
         this.markHealthy(probe.version);
         return;
@@ -356,7 +357,7 @@ export class GbrainServer {
       if (loopGeneration !== this.generation || this.state !== "running") return;
       const probe = await this.health(this.port);
       if (loopGeneration !== this.generation || this.state !== "running") return;
-      if (probe.ok) {
+      if (probe.ok || probe.isBrainMissing) {
         this.healthFails = 0;
         this.version = probe.version;
         return;

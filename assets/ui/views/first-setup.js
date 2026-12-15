@@ -41,7 +41,7 @@ function bodyOf(id) {
 }
 
 function rowHtml(row) {
-  const isOpen = state.open === row.id;
+  const isOpen = state.openRows.has(row.id);
   const isExpandable = row.go !== undefined;
   const go = isExpandable ? `<span class="fs-row-go"><span class="fs-go-label">${esc(row.go)}</span><span class="fs-go-chevron">${icon("chevronUp")}</span></span>` : "";
   const head = `${artSlotHtml(row.art, row.fallback)}<span class="fs-row-text"><b>${esc(row.title)}</b><small>${esc(row.sub)}</small></span>${go}`;
@@ -89,7 +89,7 @@ async function reveal(id, startedAt) {
 
 /** The check: rows appear one after the other as the PC answers (brain, AI tools, past chats, folders). */
 async function scan() {
-  Object.assign(state, { screen: "plan", isScanning: true, open: null });
+  Object.assign(state, { screen: "plan", isScanning: true, openRows: new Set() });
   state.revealed.clear();
   paint(true);
   try {
@@ -105,7 +105,7 @@ async function scan() {
     state.history = await loadHistory(state.signal).catch(() => []);
     await reveal("history", startedAt);
     await reveal("where", Date.now());
-    state.open = brain ? "brain" : null;
+    state.openRows = new Set(brain ? ["brain"] : []);
     state.isScanning = false;
   } catch (error) {
     Object.assign(state, { screen: "failed", error: error.message, retry: scan, isScanning: false });
@@ -150,12 +150,14 @@ async function copyBrain() {
     const isRepointChosen = state.tools.some((tool) => tool.isOn && isRepointable(tool, state.plan));
     await post("/api/first-setup/apply", { source: state.plan.source, repointTools: isRepointChosen });
     state.applied = await followCopy();
+    // The tools are connected next: the screen says so instead of staying on "copying"
+    showCopy({ phase: "switch", copiedBytes: state.applied.ledger.sizeBytes, totalBytes: state.applied.ledger.sizeBytes }, 1);
     state.failedTools = await connectTools(state.tools);
     await startHistory(state.history).catch(() => {});
     state.screen = "done";
   } catch (error) {
     // A stopped copy leaves nothing behind: back to the plan
-    if (error.code === "copy_stopped") Object.assign(state, { screen: "plan", open: "brain" });
+    if (error.code === "copy_stopped") Object.assign(state, { screen: "plan", openRows: new Set(["brain"]) });
     else Object.assign(state, { screen: "failed", error: error.message, retry: copyBrain });
   }
   paint(true);
@@ -164,7 +166,7 @@ async function copyBrain() {
 async function undoCopy() {
   try {
     await post("/api/first-setup/undo", {});
-    Object.assign(state, { applied: null, screen: "plan", open: "brain" });
+    Object.assign(state, { applied: null, screen: "plan", openRows: new Set(["brain"]) });
     state.plan = await loadPlan(validBrains()[0].folder);
   } catch (error) {
     Object.assign(state, { screen: "failed", error: error.message, retry: undoCopy });
@@ -172,30 +174,14 @@ async function undoCopy() {
   paint(true);
 }
 
-const KEEP_IN_PLACE_MILLISECONDS = 320;
-
-/** While rows fold, the clicked row keeps its place on the screen (the page scrolls by what the rows above give or take). */
-function keepInPlace(row) {
-  if (!row) return;
-  const top = row.getBoundingClientRect().top;
-  const endsAt = performance.now() + KEEP_IN_PLACE_MILLISECONDS;
-  const step = () => {
-    const shift = row.getBoundingClientRect().top - top;
-    if (shift) window.scrollBy(0, shift);
-    if (performance.now() < endsAt) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-
-/** Opens one row and closes the other: only classes change, so the height animates. */
+/** Opens or closes the clicked row only: open rows stay open until closed, so nothing above ever folds under the user's finger. */
 function toggleRow(id) {
-  state.open = state.open === id ? null : id;
-  for (const row of state.root.querySelectorAll("[data-fs-row]")) {
-    const isOpen = row.dataset.fsRow === state.open;
-    row.classList.toggle("is-open", isOpen);
-    row.querySelector("[data-fs-open]")?.setAttribute("aria-expanded", String(isOpen));
-  }
-  keepInPlace(state.root.querySelector(`[data-fs-row="${id}"]`));
+  const isOpen = !state.openRows.has(id);
+  if (isOpen) state.openRows.add(id);
+  else state.openRows.delete(id);
+  const row = state.root.querySelector(`[data-fs-row="${id}"]`);
+  row.classList.toggle("is-open", isOpen);
+  row.querySelector("[data-fs-open]")?.setAttribute("aria-expanded", String(isOpen));
 }
 
 function onClick(event) {
@@ -246,7 +232,7 @@ function onChange(event) {
 
 export async function renderFirstSetup(root, ctx) {
   if (ctx.refresh && state) return;
-  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], open: null, revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, applied: null, failedTools: [], error: null, retry: null };
+  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, applied: null, failedTools: [], error: null, retry: null };
   root.onclick = onClick;
   root.onchange = onChange;
   paint(true);

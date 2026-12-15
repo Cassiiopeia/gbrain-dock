@@ -28,6 +28,8 @@ export interface HealthProbe {
   version: string | null;
   /** True when something answered HTTP on the port at all. */
   answered: boolean;
+  /** True when gbrain runs in status-only mode: the server is up, no brain exists yet (503 + status "unavailable"). */
+  isBrainMissing?: boolean;
 }
 
 /** GET /health of a gbrain HTTP server on the loopback host (or opts.host). */
@@ -36,9 +38,11 @@ export async function probeHealth(port: number, opts: { fetch?: FetchLike; timeo
   const response = await timed(opts.fetch ?? fetch, `http://${host}:${port}/health`, opts.timeoutMs ?? PROBE_TIMEOUT_MS);
   if (!response) return { ok: false, version: null, answered: false };
   try {
-    const body = (await response.json()) as { status?: string; version?: string };
+    const body = (await response.json()) as { status?: string; version?: string; contract_version?: number };
     const isHealthy = response.ok && body?.status === "ok";
-    return { ok: isHealthy, version: isHealthy ? String(body.version ?? "unknown") : null, answered: true };
+    // Status-only mode: answers 503 with its own contract, and opens the brain by itself once one exists
+    const isBrainMissing = response.status === 503 && body?.status === "unavailable" && typeof body.contract_version === "number";
+    return { ok: isHealthy, version: isHealthy ? String(body.version ?? "unknown") : null, answered: true, isBrainMissing };
   } catch {
     // A non-JSON answer is something else on the port, not a healthy gbrain.
     return { ok: false, version: null, answered: true };

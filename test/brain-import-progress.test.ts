@@ -40,7 +40,8 @@ describe("copy of a brain with progress (user data)", () => {
     const target = join(root, "new3", ".gbrain");
     const plan = await planBrainImport(ctx, source, target, idle);
     await applyBrainImportWithProgress(ctx, plan, ledgerFolder, { signal: new AbortController().signal, onProgress: () => {} });
-    expect(statSync(join(target, "brain.pglite")).mode & 0o777).toBe(0o700);
+    // Windows has no folder modes
+    if (process.platform !== "win32") expect(statSync(join(target, "brain.pglite")).mode & 0o777).toBe(0o700);
     expect(statSync(join(target, "brain.pglite", "empty-folder")).isDirectory()).toBe(true);
     undoBrainImport(ledgerFolder);
   });

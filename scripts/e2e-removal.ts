@@ -63,11 +63,12 @@ async function diagnose(installDir: string, stateDir: string, { isRemoval = fals
     const removeTry = powershell(`try { Remove-Item -LiteralPath '${exe}' -Force -ErrorAction Stop; 'removed' } catch { $_.Exception.Message }`);
     console.log(`    DIAG deleting the exe by hand: ${removeTry.stdout.toString().trim()}`);
   } else if (existsSync(exe)) {
-    const probe = Bun.spawn([exe, "serve", "--once"], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GBRAIN_DOCK_HEADLESS: "1" } });
-    const timer = setTimeout(() => probe.kill(), 40_000);
+    // The sign-in command's program, started directly (no headless host) so its own words show.
+    const probe = Bun.spawn([exe, "serve", "--tray"], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+    const timer = setTimeout(() => probe.kill(), 25_000);
     const [out, err] = await Promise.all([new Response(probe.stdout).text(), new Response(probe.stderr).text()]);
     clearTimeout(timer);
-    console.log(`    DIAG "serve --once" exit ${await probe.exited}: ${(out + err).trim().slice(-600)}`);
+    console.log(`    DIAG "serve --tray" for 25s, exit ${await probe.exited}: ${(out + err).trim().slice(-600)}`);
   }
   const logs = join(stateDir, "logs");
   console.log(`    DIAG logs: [${existsSync(logs) ? psText(`Get-ChildItem '${logs}' | ForEach-Object { $_.Name }`).split(/\r?\n/).join(", ") : "no logs folder"}]`);

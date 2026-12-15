@@ -18,18 +18,17 @@ function task(id: FlowTask["id"], run: FlowTask["run"], check?: FlowTask["check"
 const okTask = (id: FlowTask["id"], order: string[], skipped = false) => task(id, async () => (order.push(id), { ok: true, detail: `${id} done`, skipped }));
 
 describe("OnboardingFlow", () => {
-  test("waits for the API key before running anything", async () => {
+  test("runs without any API key: gbrain needs no language model", async () => {
     const order: string[] = [];
-    const flow = new OnboardingFlow({ tasks: [okTask("check", order)], hasApiKey: () => false });
-    expect(flow.view().status).toBe("needs_api_key");
-    const { done } = flow.start();
-    expect((await done).status).toBe("needs_api_key");
-    expect(order).toEqual([]);
+    const flow = new OnboardingFlow({ tasks: [okTask("check", order)] });
+    expect(flow.view().status).toBe("idle");
+    expect((await flow.start().done).status).toBe("done");
+    expect(order).toEqual(["check"]);
   });
 
   test("runs the steps in order and marks the ones with nothing to do as skipped", async () => {
     const order: string[] = [];
-    const flow = new OnboardingFlow({ tasks: [okTask("check", order), okTask("bun", order, true), okTask("gbrain-install", order)], hasApiKey: () => true });
+    const flow = new OnboardingFlow({ tasks: [okTask("check", order), okTask("bun", order, true), okTask("gbrain-install", order)] });
     const final = await flow.start().done;
     expect(order).toEqual(["check", "bun", "gbrain-install"]);
     expect(final.status).toBe("done");
@@ -41,7 +40,7 @@ describe("OnboardingFlow", () => {
     const order: string[] = [];
     let attempts = 0;
     const flaky = task("ollama", async () => (order.push("ollama"), ++attempts === 1 ? { ok: false, detail: "download failed" } : { ok: true, detail: "installed" }));
-    const flow = new OnboardingFlow({ tasks: [okTask("bun", order), flaky, okTask("ollama-model", order)], hasApiKey: () => true });
+    const flow = new OnboardingFlow({ tasks: [okTask("bun", order), flaky, okTask("ollama-model", order)] });
     const failed = await flow.start().done;
     expect(failed.status).toBe("failed");
     expect(failed.failedStep).toBe("ollama");
@@ -54,7 +53,7 @@ describe("OnboardingFlow", () => {
   });
 
   test("a step that throws fails like one that reports failure", async () => {
-    const flow = new OnboardingFlow({ tasks: [task("bun", async () => Promise.reject(new Error("boom")))], hasApiKey: () => true });
+    const flow = new OnboardingFlow({ tasks: [task("bun", async () => Promise.reject(new Error("boom")))] });
     const final = await flow.start().done;
     expect(final.steps[0]).toMatchObject({ status: "failed", detail: "boom" });
   });
@@ -67,7 +66,7 @@ describe("OnboardingFlow", () => {
       await gate;
       return { ok: true, detail: "ok" };
     });
-    const flow = new OnboardingFlow({ tasks: [slow, okTask("gbrain-install", [])], hasApiKey: () => true });
+    const flow = new OnboardingFlow({ tasks: [slow, okTask("gbrain-install", [])] });
     const { done } = flow.start();
     await Bun.sleep(5);
     const view = flow.view();
@@ -228,8 +227,8 @@ describe("HealthWatch", () => {
   test("reports every watched item and repairs a missing one with the flow", async () => {
     const ollama = { ok: false };
     const tasks = [checkTask("ollama", ollama)];
-    const flow = new OnboardingFlow({ tasks, hasApiKey: () => true });
-    const watch = new HealthWatch({ tasks, flow, hasApiKey: () => true, tickMs: 0 });
+    const flow = new OnboardingFlow({ tasks });
+    const watch = new HealthWatch({ tasks, flow, tickMs: 0 });
     const first = await watch.check({ repair: true });
     expect(first.ok).toBe(false);
     expect(first.items.map((item) => [item.id, item.ok])).toEqual([["api-key", true], ["ollama", false]]);
@@ -243,27 +242,29 @@ describe("HealthWatch", () => {
   test("a run started elsewhere (onboarding) makes the watch check again when it ends", async () => {
     const ollama = { ok: false };
     const tasks = [checkTask("ollama", ollama)];
-    const flow = new OnboardingFlow({ tasks, hasApiKey: () => true });
-    const watch = new HealthWatch({ tasks, flow, hasApiKey: () => true, tickMs: 0 });
+    const flow = new OnboardingFlow({ tasks });
+    const watch = new HealthWatch({ tasks, flow, tickMs: 0 });
     expect((await watch.check()).ok).toBe(false);
     await flow.start({ trigger: "onboarding" }).done;
     await Bun.sleep(5);
     expect(watch.view().ok).toBe(true);
   });
 
-  test("without an API key nothing is repaired", async () => {
+  test("a missing API key is not a failure and does not stop repairs", async () => {
     const tasks = [checkTask("ollama", { ok: false })];
-    const flow = new OnboardingFlow({ tasks, hasApiKey: () => false });
+    const flow = new OnboardingFlow({ tasks });
     const watch = new HealthWatch({ tasks, flow, hasApiKey: () => false, tickMs: 0 });
-    await watch.check({ repair: true });
-    expect(flow.isRunning).toBe(false);
+    const view = await watch.check({ repair: true });
+    expect(view.items.find((item) => item.id === "api-key")?.ok).toBe(true);
+    expect(flow.isRunning).toBe(true);
+    await flow.idle();
   });
 
   test("after a failed automatic repair the next one waits for the backoff; the button does not", async () => {
     const tasks = [task("ollama", async () => ({ ok: false, detail: "still broken" }), async () => ({ ok: false, detail: "missing" }))];
     let runs = 0;
-    const flow = new OnboardingFlow({ tasks, hasApiKey: () => true, log: (line) => line.startsWith("install flow started") && runs++ });
-    const watch = new HealthWatch({ tasks, flow, hasApiKey: () => true, tickMs: 0, repairBackoffMs: 60_000 });
+    const flow = new OnboardingFlow({ tasks, log: (line) => line.startsWith("install flow started") && runs++ });
+    const watch = new HealthWatch({ tasks, flow, tickMs: 0, repairBackoffMs: 60_000 });
     await watch.check({ repair: true });
     await flow.idle();
     await Bun.sleep(5);
@@ -337,9 +338,8 @@ describe("gbrain-dock onboard", () => {
 describe("engine routes", () => {
   test("flow and health routes answer through the supervisor's flow and watch, and are listed in ENGINE_ROUTES", async () => {
     const tasks = [task("bun", async () => ({ ok: true, detail: "present", skipped: true }), async () => ({ ok: true, detail: "present" }))];
-    let hasKey = false;
-    const flow = new OnboardingFlow({ tasks, hasApiKey: () => hasKey });
-    const watch = new HealthWatch({ tasks, flow, hasApiKey: () => hasKey, tickMs: 0 });
+    const flow = new OnboardingFlow({ tasks });
+    const watch = new HealthWatch({ tasks, flow, hasApiKey: () => false, tickMs: 0 });
     const handler = createEngineHandler({
       ctx: tempCtx(),
       token: "t0k",
@@ -349,8 +349,6 @@ describe("engine routes", () => {
     });
     const call = async (method: string, path: string, body?: unknown) =>
       (await handler(new Request(`http://127.0.0.1/api/v1${path}`, { method, headers: { [ENGINE_TOKEN_HEADER]: "t0k" }, body: body ? JSON.stringify(body) : undefined }))).json() as Promise<CommandResult<FlowView>>;
-    expect((await call("POST", "/onboarding/flow/start", {})).code).toBe("needs_api_key");
-    hasKey = true;
     expect((await call("POST", "/onboarding/flow/start", {})).data?.status).toBe("running");
     await flow.idle();
     expect((await call("GET", "/onboarding/flow")).data?.status).toBe("done");

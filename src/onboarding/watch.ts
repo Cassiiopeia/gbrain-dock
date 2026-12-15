@@ -15,7 +15,7 @@ import { language, m } from "../core/i18n.ts";
 export interface HealthWatchOptions {
   tasks: FlowTask[];
   flow: OnboardingFlow;
-  hasApiKey: () => boolean;
+  hasApiKey?: () => boolean;
   /** False for a provider without a key (local model): the key row then says so instead of "stored". */
   needsApiKey?: () => boolean;
   /** 0 turns the periodic check off (tests); the manual check still works. */
@@ -105,8 +105,9 @@ export class HealthWatch {
   private async runChecks(): Promise<HealthView> {
     this.checkedLanguage = language();
     const items: HealthItem[] = [];
-    const hasKey = this.opts.hasApiKey();
-    items.push({ id: "api-key", label: m("watch.apiKey"), ok: hasKey, detail: !hasKey ? m("watch.notStored") : this.opts.needsApiKey?.() === false ? m("watch.notNeeded") : m("watch.stored") });
+    // The key is optional (only background summaries use a model), so this row is never a failure.
+    const hasKey = this.opts.hasApiKey?.() ?? false;
+    items.push({ id: "api-key", label: m("watch.apiKey"), ok: true, detail: !hasKey ? m("watch.notStored") : this.opts.needsApiKey?.() === false ? m("watch.notNeeded") : m("watch.stored") });
     let hasHeld = false;
     for (const task of this.opts.tasks) {
       if (!task.check) continue;
@@ -164,7 +165,7 @@ export class HealthWatch {
   }
 
   private autoRepair(view: HealthView): void {
-    if (this.opts.flow.isRunning || !this.opts.hasApiKey()) return;
+    if (this.opts.flow.isRunning) return;
     const backoff = this.opts.repairBackoffMs ?? DEFAULT_REPAIR_BACKOFF_MS;
     if (this.lastRepairFailedAt !== null && this.now().getTime() - this.lastRepairFailedAt < backoff) {
       this.state.repairHeld = `${m("watch.01", { toISOString: new Date(this.lastRepairFailedAt + backoff).toISOString() })}`;

@@ -121,12 +121,11 @@ export class MockFlow {
     if (this.run) return this.runView(this.run);
     if (this.last) return structuredClone(this.last);
     const steps = mockSteps().map(freshStep);
-    return { status: this.host.hasApiKey() ? "idle" : "needs_api_key", steps, currentStep: null, failedStep: null, pct: 0, trigger: null, startedAt: null, finishedAt: null };
+    return { status: "idle", steps, currentStep: null, failedStep: null, pct: 0, trigger: null, startedAt: null, finishedAt: null };
   }
 
   start(from?: FlowStepId, trigger: FlowView["trigger"] = "onboarding"): FlowView {
     if (this.isRunning) throw codedError("already_running", m("store-flow.23"));
-    if (!this.host.hasApiKey()) return this.view();
     const fromIndex = from ? mockSteps().findIndex((spec) => spec.id === from) : 0;
     if (fromIndex < 0) throw codedError("bad_request", `${m("store-flow.24")}${from}`);
     const failStep = this.host.failStep();
@@ -166,7 +165,7 @@ function healthItems(host: MockFlowHost): HealthItem[] {
   const isServing = host.isServerRunning();
   const passed = (id: FlowStepId, detail: string): HealthItem => ({ id, label: mockSteps().find((spec) => spec.id === id)?.label ?? id, ok: true, detail });
   return [
-    { id: "api-key", label: m("watch.apiKey"), ok: hasKey, detail: hasKey ? m("store-flow.25") : m("store-flow.26") },
+    { id: "api-key", label: m("watch.apiKey"), ok: true, detail: hasKey ? m("store-flow.25") : m("store-flow.26") },
     passed("bun", m("store-flow.27")),
     passed("gbrain-install", m("store-flow.28")),
     passed("brain", m("store-flow.29")),

@@ -29,8 +29,8 @@ function failedBannerText(flow, step) {
  */
 export function setupState({ flow, health, status, maintenance = null } = {}) {
   if (status?.isJoinOnly) return NO_SETUP;
-  if (flow?.status === "needs_api_key" || status?.onboardingCompleted === false) {
-    return { pending: true, kind: "key", text: t("dashboardState.enterKey") };
+  if (status?.onboardingCompleted === false) {
+    return { pending: true, kind: "setup", text: t("dashboardState.finishSetup") };
   }
   const items = new Map((health?.items ?? []).map((item) => [item.id, item]));
   // No health result yet: unknown.

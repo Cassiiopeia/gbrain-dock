@@ -57,7 +57,6 @@ async function call<T>(engine: EngineClient, method: "GET" | "POST" | "PUT", pat
 }
 
 function flowResult(view: FlowView): CommandResult {
-  if (view.status === "needs_api_key") return ok("onboard", "needs_api_key", view, { next: "gbrain-dock onboard --api-key-file <file>  (or --api-key-stdin, or the onboarding page of the web UI)" });
   if (view.status === "failed") {
     const failed = view.steps.find((step) => step.id === view.failedStep);
     const result = ok("onboard", "failed", view, { apply: true, next: `gbrain-dock onboard --from ${view.failedStep}  (retry), or by hand: ${failed?.manual ?? "gbrain-dock doctor"}` });
@@ -85,7 +84,6 @@ export async function onboardCommand(ctx: Ctx, args: ParsedArgs, deps: OnboardDe
 
   const from = typeof args.flags.from === "string" ? args.flags.from : undefined;
   const started = await call<FlowView>(engine, "POST", "/onboarding/flow/start", { from, trigger: "cli" });
-  if (started.ok && (started.data as FlowView).status === "needs_api_key") return flowResult(started.data as FlowView);
 
   const progress = deps.progress ?? ((line: string) => process.stderr.write(`${line}\n`));
   const deadline = Date.now() + (deps.timeoutMs ?? 60 * 60_000);

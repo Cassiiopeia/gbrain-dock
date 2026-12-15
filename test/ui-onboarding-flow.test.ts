@@ -195,10 +195,10 @@ describe("engine adapter for the flow and the health watch", () => {
     await flow.idle();
   });
 
-  test("without a key the flow waits in needs_api_key", async () => {
-    const { adapter } = engineWithFlow(tempCtx(), { hasKey: false });
-    expect((await adapter.startFlow()).status).toBe("needs_api_key");
-    expect((await adapter.getFlow()).status).toBe("needs_api_key");
+  test("without a key the flow still starts", async () => {
+    const { adapter, release } = engineWithFlow(tempCtx(), { hasKey: false });
+    expect((await adapter.startFlow()).status).toBe("running");
+    release();
   });
 
   test("health check and repair go through the UI routes", async () => {

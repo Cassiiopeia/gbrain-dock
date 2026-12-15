@@ -477,11 +477,11 @@ describe("UI API on the serve port", () => {
 });
 
 describe("language model that needs no API key", () => {
-  test("a local Ollama model counts as set up without a stored key", async () => {
+  test("setup completion follows the brain, not the language model", async () => {
     const ctx = tempCtx({ config: { ai: { provider: "ollama", baseUrl: "", model: "local-model" } } });
     const status = await buildEngineStatus(ctx, { state: "running", pid: 1, port: 3131, version: "1.0.0", lastError: null }, { running: null, queued: [], recent: [] }, { fetch: fakeFetch({}) });
     const view = mapEngineStatus(status, ctx.config, [], null, new Date());
-    expect(view.onboardingCompleted).toBe(true);
+    expect(view.onboardingCompleted).toBe(false);
     expect(view.components.find((component) => component.id === "llm")!.health).toBe("running");
   });
   test("a provider that needs a key is not set up without one", async () => {

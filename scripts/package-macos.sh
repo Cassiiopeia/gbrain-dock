@@ -77,12 +77,22 @@ STAGE="$WORK/dmg"
 mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
 cp "$APP/Contents/Resources/AppIcon.icns" "$STAGE/.VolumeIcon.icns"
-SetFile -a C "$STAGE"
+
 ln -s /Applications "$STAGE/Applications"
 # hdiutil sizes the image from the folder and sometimes guesses too small ("No space left on device"):
 # give it the folder size plus 20% and 16 MB of headroom.
 STAGE_MB=$(du -sm "$STAGE" | cut -f1)
-hdiutil create -volname "$DISPLAY_NAME" -srcfolder "$STAGE" -size "$((STAGE_MB * 12 / 10 + 16))m" -ov -format UDZO "$DMG"
+hdiutil create -volname "$DISPLAY_NAME" -srcfolder "$STAGE" -size "$((STAGE_MB * 12 / 10 + 16))m" -ov -format UDRW "$WORK/volume.dmg"
+# 원본 폴더의 Finder 속성은 볼륨 루트에 복사되지 않으므로 압축 전 직접 설정한다.
+MOUNT="$WORK/mount"
+mkdir -p "$MOUNT"
+hdiutil attach -nobrowse -mountpoint "$MOUNT" "$WORK/volume.dmg"
+trap 'hdiutil detach "$MOUNT" || true' EXIT
+SetFile -a C "$MOUNT"
+hdiutil detach "$MOUNT"
+trap - EXIT
+hdiutil convert "$WORK/volume.dmg" -format UDZO -o "$DMG"
+rm -f "$WORK/volume.dmg"
 (cd "$ROOT/dist" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
 
 # Smoke test: the bundled binary starts and reports the version (an x64 build on an Apple Silicon runner needs Rosetta).

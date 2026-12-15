@@ -195,7 +195,8 @@ describe("claude-code install / remove", () => {
 
     expect(JSON.parse(readFileSync(ucDefault, "utf8"))).toEqual(JSON.parse(before.def));
     expect(readFileSync(join(home, ".claude-b", "CLAUDE.md"), "utf8")).toBe(before.mdB);
-    expect(JSON.parse(readFileSync(ucB, "utf8")).mcpServers).toEqual({});
+    // The profile file gbrain-dock created and nothing else lives in is removed with its entry.
+    expect(existsSync(ucB)).toBe(false);
     // gbrain-dock never writes settings.json: other tools' hooks stay byte-identical throughout
     expect(readFileSync(join(home, ".claude", "settings.json"), "utf8")).toBe(before.sDef);
     expect(readFileSync(join(home, ".claude-b", "settings.json"), "utf8")).toBe(before.sB);

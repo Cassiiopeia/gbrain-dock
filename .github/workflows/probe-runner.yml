@@ -7,13 +7,24 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - shell: pwsh
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: bun spawn probes
+        shell: pwsh
         run: |
           $f = Join-Path $env:TEMP 'probe.txt'
-          function T($name, [scriptblock]$go) { Remove-Item $f -Force -ErrorAction SilentlyContinue; & $go; Start-Sleep 3; "$name -> $(Test-Path $f)" }
-          T 'baseline cmd /c' { cmd.exe /c "echo ok> `"$f`"" }
-          T 'Start-Process hidden' { Start-Process -WindowStyle Hidden -FilePath cmd.exe -ArgumentList '/c', "echo ok> `"$f`"" }
-          T 'conhost headless' { & C:\Windows\System32\conhost.exe --headless cmd.exe /c "echo ok> `"$f`"" }
-          T 'cmd start /b' { cmd.exe /c "start `"`" /b cmd.exe /c echo ok> `"$f`"" }
-          "TEMP=$env:TEMP"
-          Get-ChildItem $env:TEMP -Filter 'probe*' | ForEach-Object { $_.FullName }
+          $script = @'
+          const { spawn, spawnSync } = require("node:child_process");
+          const { existsSync, rmSync } = require("node:fs");
+          const f = process.argv[2];
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          async function t(name, go) { rmSync(f, { force: true }); go(); await sleep(3000); console.log(name + " -> " + existsSync(f)); }
+          await t("node spawn detached stdio ignore windowsHide cmd", () => spawn("cmd.exe", ["/c", `echo ok> "${f}"`], { detached: true, stdio: "ignore", windowsHide: true }).unref());
+          await t("node spawn no detach cmd", () => spawn("cmd.exe", ["/c", `echo ok> "${f}"`], { stdio: "ignore" }).unref());
+          await t("node spawn detached powershell hidden", () => spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", `Set-Content -LiteralPath '${f}' ok`], { detached: true, stdio: "ignore", windowsHide: true }).unref());
+          await t("Bun.spawn detached powershell", () => Bun.spawn(["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", `Set-Content -LiteralPath '${f}' ok`], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, detached: true }).unref());
+          await t("spawnSync cmd", () => spawnSync("cmd.exe", ["/c", `echo ok> "${f}"`]));
+          '@
+          Set-Content -Path probe.mjs -Value $script
+          bun probe.mjs $f

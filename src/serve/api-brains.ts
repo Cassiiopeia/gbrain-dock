@@ -1,4 +1,4 @@
-// Engine API routes of the team brains: the list, connect, on/off, remove, one search over local and team brains, one team page in full.
+// Engine API routes of the team brains: the list, connect, on/off, remove, one search over local and team brains, browsing the newest pages of one team brain, one team page in full.
 
 import { issueKey, readAccess, replaceKey, revokeKey, type KeyRequest } from "../brains/admin.ts";
 import { browseBrain, connectBrain, isJoinOnly, listBrains, readBrainPage, removeBrain, searchBrains, setBrainEnabled, setBrainTools, type NewBrain } from "../brains/brains.ts";

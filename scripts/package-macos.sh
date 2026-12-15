@@ -2,7 +2,8 @@
 # Build GBrain-Dock.app for one CPU and wrap it in a dmg. Runs on macOS only (hdiutil, codesign).
 #   scripts/package-macos.sh <version> <arm64|x64>
 # Output: dist/GBrain-Dock-<version>-macos-<arch>.dmg and its .sha256.
-# The app is ad-hoc signed, not notarized: Gatekeeper asks once (see README, "macOS: first start").
+# MACOS_SIGN_IDENTITY set (release CI with the Developer ID secrets): hardened-runtime Developer ID signature, notarize afterwards
+# with scripts/notarize-macos.sh. Not set: ad-hoc signature, Gatekeeper asks once (see README, "macOS: first start").
 set -euo pipefail
 
 VERSION="${1:?version}"
@@ -69,9 +70,19 @@ CPU="$ARCH"
 if [ "$CPU" = x64 ]; then CPU=x86_64; fi
 xcrun swiftc -O -target "$CPU-apple-macosx12.0" scripts/menu-bar.swift -o "$APP/Contents/MacOS/DockMenu"
 
-# Ad-hoc signature over the whole bundle (Apple Silicon refuses unsigned code; this is not a Developer ID signature).
-codesign --force --deep --sign - "$APP"
-codesign --verify --verbose=2 "$APP"
+# 서명: 안쪽 실행 파일 먼저, 번들 마지막 (--deep 은 쓰지 않음)
+SIGN_IDENTITY="${MACOS_SIGN_IDENTITY:-}"
+if [ -n "$SIGN_IDENTITY" ]; then
+  ENTITLEMENTS="$ROOT/scripts/macos-entitlements.plist"
+  for TARGET in "$APP/Contents/MacOS/DockMenu" "$APP/Contents/MacOS/$CLI_NAME" "$APP"; do
+    codesign --force --options runtime --timestamp --entitlements "$ENTITLEMENTS" --sign "$SIGN_IDENTITY" "$TARGET"
+  done
+  codesign --verify --strict --deep --verbose=2 "$APP"
+else
+  # Apple Silicon refuses unsigned code; ad-hoc is not a Developer ID signature
+  codesign --force --deep --sign - "$APP"
+  codesign --verify --verbose=2 "$APP"
+fi
 
 STAGE="$WORK/dmg"
 mkdir -p "$STAGE"
@@ -93,6 +104,7 @@ hdiutil detach "$MOUNT"
 trap - EXIT
 hdiutil convert "$WORK/volume.dmg" -format UDZO -o "$DMG"
 rm -f "$WORK/volume.dmg"
+if [ -n "$SIGN_IDENTITY" ]; then codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG"; fi
 (cd "$ROOT/dist" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
 
 # Smoke test: the bundled binary starts and reports the version (an x64 build on an Apple Silicon runner needs Rosetta).

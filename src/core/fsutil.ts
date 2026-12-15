@@ -135,8 +135,9 @@ export function writeBytesAtomic(path: string, bytes: Uint8Array): void {
   renameSync(tempPath, path);
 }
 
-export function writeJsonAtomic(path: string, value: unknown, opts: { private?: boolean; indent?: string | number } = {}): void {
-  writeTextAtomic(path, JSON.stringify(value, null, opts.indent ?? 2) + "\n", opts);
+export function writeJsonAtomic(path: string, value: unknown, opts: { private?: boolean; indent?: string | number; hasFinalNewline?: boolean } = {}): void {
+  // hasFinalNewline false keeps a file that never had one (Claude Code's ~/.claude.json) byte-identical after a round trip.
+  writeTextAtomic(path, JSON.stringify(value, null, opts.indent ?? 2) + (opts.hasFinalNewline === false ? "" : "\n"), opts);
 }
 
 /** Deep structural equality for JSON values (key order ignored). */

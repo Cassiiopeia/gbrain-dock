@@ -145,7 +145,7 @@ function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, qu
     ollama,
   });
   const hasApiKey = () => llmReady(ctx);
-  const flow = new OnboardingFlow({ tasks, hasApiKey, now: ctx.now, log });
+  const flow = new OnboardingFlow({ tasks, now: ctx.now, log });
   const watchTickMs = deps.onboarding?.watchTickMs ?? (deps.scheduleTickMs === 0 ? 0 : undefined);
   const onEmbeddingRestored = () => queueStaleEmbed(maintenance);
   const needsApiKey = () => providerNeedsKey(loadConfig(ctx.stateDir));

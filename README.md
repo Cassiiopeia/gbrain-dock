@@ -40,6 +40,8 @@ English | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 
 SmartScreen may warn because the exe is not code-signed: choose **More info → Run anyway**. Check the download against `gbrain-dock.exe.sha256` from the same release if you want to be sure.
 
+Where a file was built: release files carry a GitHub build attestation. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock` proves the file was built by this repository's release workflow. Before publishing, the workflow scans the files with Microsoft Defender and ClamAV; the release notes link the VirusTotal reports.
+
 ### macOS 12+ (Apple Silicon or Intel, experimental)
 
 The macOS build is experimental while it is developed alongside the Windows version; expect rough edges.
@@ -47,11 +49,11 @@ The macOS build is experimental while it is developed alongside the Windows vers
 1. Download `GBrain-Dock-<version>-macos-arm64.dmg` (Apple Silicon) or `-macos-x64.dmg` (Intel) from the [latest release](https://github.com/Cassiiopeia/gbrain-dock/releases/latest).
 2. Open the dmg and drag **GBrain-Dock** into **Applications**.
 3. Start it. The setup page opens in your default browser.
-4. Install [Ollama](https://ollama.com/download) yourself for now; the automatic Ollama install is Windows-only so far.
+4. Ollama is installed for you when none is found; an Ollama in `/Applications`, Homebrew or already running is used as it is.
 
 #### macOS: first start (Gatekeeper)
 
-The app is ad-hoc signed but not notarized by Apple, so the first start is blocked with "cannot be opened because the developer cannot be verified". Use one of these once:
+Release dmgs are signed with a Developer ID certificate and notarized by Apple, so the first start needs no workaround. Releases published before notarization was added, and builds made by a fork, are only ad-hoc signed: macOS then blocks the first start with "cannot be opened because the developer cannot be verified". Use one of these once:
 
 - In Finder, **right-click GBrain-Dock → Open**, then **Open** in the dialog; or
 - **System Settings → Privacy & Security → Open Anyway**; or
@@ -121,6 +123,23 @@ It is built for the AI tools on one computer to share a local memory, with optio
 | **Uninstall** | From Windows **Settings → Apps**: remove the program only (recommended), or also your settings, brain and Ollama. |
 
 ## Choosing an LLM
+
+### No key needed to start
+
+First setup asks for no model and no key. gbrain's keyword and graph search work without one, and your own Claude Code, Codex, omp or pi does the thinking through the MCP connection. A model is used only by the background features GBrain-Dock runs itself (worklog summaries, automatic fact extraction); they stay off until you choose a provider below, and where one is empty the screen says why and links to this setting.
+
+### The four AI tools
+
+Setup finds each tool (default folder, every `~/.claude-*` / `~/.codex-*` profile, `CLAUDE_CONFIG_DIR` / `CODEX_HOME`), lists the ones it found with a tick each, and connects them with one yes. A tool that is not installed is listed as not installed, not as an error. Connecting twice changes nothing; disconnecting restores the files gbrain-dock wrote to, keeping your own MCP entries and comments, and removes a file only when gbrain-dock created it and nothing else is in it.
+
+| Tool | MCP connection | Recall and capture | Notes |
+|---|---|---|---|
+| Claude Code | `mcpServers.gbrain` in `~/.claude.json` | gbrain's own hooks | `claude mcp list` shows it as Connected |
+| Codex | marked block in `config.toml` | gbrain's own hooks | needs `codex login` before a question can be asked |
+| omp | `mcp.json` in the profile | recall extension and instructions block | needs `bun` on `PATH` (macOS, Linux): setup shows the line to add and does not edit your shell profile |
+| pi | `mcp.json` in the profile | recall extension and instructions block | pi versions without `pi mcp add` have no MCP client: only the recall extension works |
+
+`bun scripts/e2e-tools.ts --brain` repeats this check in a throwaway home without touching your real profiles.
 
 The setup page and **Settings → LLM** list these providers. The API key is shown masked (an eye button reveals it) and is stored with Windows DPAPI or the macOS Keychain, never in plain text.
 
@@ -233,6 +252,6 @@ Full site: **https://cassiiopeia.github.io/gbrain-dock/**
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v0.9.1 (2026-12-15)
+## Latest version : v0.11.0 (2026-12-15)
 
 [View the full version history](CHANGELOG.md)

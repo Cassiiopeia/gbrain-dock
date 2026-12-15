@@ -258,7 +258,7 @@ export class GbrainServer {
   private async spawnServer(launchGeneration: number): Promise<ChildHandle | null> {
     const where = this.locate();
     if (!where) {
-      this.fail(launchGeneration, "gbrain is not installed (run: gbrain-dock setup --install --apply)");
+      this.fail(launchGeneration, "gbrain is not installed yet (setup installs it: gbrain-dock setup --install --apply)", { retry: false, asStopped: true }); // not a failure: the install flow starts the server
       return null;
     }
     const key = await this.apiKey();
@@ -380,9 +380,9 @@ export class GbrainServer {
     this.healthTimer = null;
   }
 
-  private fail(failedGeneration: number, message: string, opts: { retry?: boolean } = {}): void {
+  private fail(failedGeneration: number, message: string, opts: { retry?: boolean; asStopped?: boolean } = {}): void {
     if (failedGeneration !== this.generation) return;
-    this.state = "failed";
+    this.state = opts.asStopped ? "stopped" : "failed";
     this.lastError = message;
     this.version = null;
     this.log.write("gbrain-dock", message);

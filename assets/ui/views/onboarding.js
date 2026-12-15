@@ -25,7 +25,7 @@ let docsFolder;
 /** Steps gbrain works without (keyword search only); the engine marks them optional too. */
 const OPTIONAL_STEPS = new Set(["ollama", "ollama-model"]);
 
-/** Maps live health-check items onto an idle/needs_api_key flow so already-installed steps never show as pending. */
+/** Maps live health-check items onto an idle flow so already-installed steps never show as pending. */
 function mergeHealthIntoFlow(flow, health) {
   if (!health?.items?.length) return flow;
   const byId = new Map(health.items.map((item) => [item.id, item]));
@@ -44,10 +44,9 @@ function mergeHealthIntoFlow(flow, health) {
     if (!item.ok && OPTIONAL_STEPS.has(step.id)) return { ...step, status: "failed", optional: true, detail: item.detail };
     return { ...step, status: item.ok ? "done" : "pending", detail: item.detail };
   });
-  const hasKey = flow.status !== "needs_api_key";
   const requiredOk = health.items.every((item) => item.ok || OPTIONAL_STEPS.has(item.id));
-  const allOk = health.ok && hasKey;
-  const isPartial = !allOk && requiredOk && hasKey;
+  const allOk = health.ok;
+  const isPartial = !allOk && requiredOk;
   const doneCount = steps.filter((step) => step.status === "done" || step.status === "skipped").length;
   return {
     ...flow,
@@ -66,9 +65,6 @@ function withMaintenance(flow) {
 
 function flowHeaderHtml(flow) {
   if (maintenance) return `<div class="flow-maintenance-note" role="status"><strong>${t("onboarding.maintenanceRunning")}</strong><div>${esc(maintenanceSentence(maintenance))}</div><div class="muted">${t("onboarding.maintenanceWait")}</div></div>`;
-  if (flow.status === "needs_api_key") {
-    return `<div class="muted">${t("onboarding.saveKeyToStart")}</div>`;
-  }
   if (flow.status === "idle") {
     return `<div class="muted">${t("onboarding.preparingInstall")}</div>`;
   }
@@ -125,7 +121,7 @@ async function openDocsFolder() {
 
 function flowCardInnerHtml(flow) {
   const isRunning = flow.status === "running";
-  const showBar = flow.status !== "needs_api_key" && flow.status !== "idle";
+  const showBar = flow.status !== "idle";
   return `
     <div class="card-header">
       <div class="row">
@@ -173,7 +169,7 @@ function paintFirstRun(flow) {
     finish.innerHTML = "";
     return;
   }
-  dots.innerHTML = stepDotsHtml({ hasKey: flow.status !== "needs_api_key", installed });
+  dots.innerHTML = stepDotsHtml({ hasKey: true, installed });
   if (installed && !finish.firstChild) mountFinish(finish, { onStep: repaint });
   else if (!installed) finish.innerHTML = "";
 }
@@ -211,8 +207,7 @@ async function startFlow(card, from) {
     if (from) manualOpen.delete(from);
     const flow = await apiFetch("/api/onboarding/flow", { method: "POST", body: JSON.stringify(from ? { from } : {}) });
     showFlow(card, flow);
-    if (flow.status === "needs_api_key") showToast(t("onboarding.toastSaveKeyFirst"), "err");
-    else watchFlow(card);
+    watchFlow(card);
   } catch (error) {
     // already_running: the flow started elsewhere (tray, repair); follow it instead of failing.
     if (error.code === "already_running") return watchFlow(card);
@@ -264,7 +259,7 @@ async function checkHealthSafely(signal) {
 const FLOW_PLACEHOLDER = skelBody([90, 70, 80], { label: t("onboarding.loading"), hasTitle: true });
 
 /**
- * Draws the view. The key card appears as soon as the onboarding state is there; the install flow card follows when the
+ * Draws the view. The first-run guide appears as soon as the onboarding state is there; the install flow card follows when the
  * flow and the health check have answered (the check can take a while). `alive` turns false once the user left.
  */
 async function loadAndDraw(root, { skipAutoStart = false, signal, alive = () => true } = {}) {
@@ -297,9 +292,8 @@ async function loadAndDraw(root, { skipAutoStart = false, signal, alive = () => 
   });
 
   const rawFlow = await flowRequest;
-  if (rawFlow.status === "needs_api_key") beginFirstRun();
   paintFirstRun(rawFlow);
-  const isInitial = rawFlow.status === "idle" || rawFlow.status === "needs_api_key";
+  const isInitial = rawFlow.status === "idle";
   const health = isInitial ? await checkHealthSafely(signal) : null;
   const card = document.getElementById("flow-card");
   if (!alive() || !card?.isConnected) return;

@@ -19,12 +19,15 @@ jobs:
           const { existsSync, rmSync } = require("node:fs");
           const f = process.argv[2];
           const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-          async function t(name, go) { rmSync(f, { force: true }); go(); await sleep(3000); console.log(name + " -> " + existsSync(f)); }
-          await t("node spawn detached stdio ignore windowsHide cmd", () => spawn("cmd.exe", ["/c", `echo ok> "${f}"`], { detached: true, stdio: "ignore", windowsHide: true }).unref());
-          await t("node spawn no detach cmd", () => spawn("cmd.exe", ["/c", `echo ok> "${f}"`], { stdio: "ignore" }).unref());
-          await t("node spawn detached powershell hidden", () => spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", `Set-Content -LiteralPath '${f}' ok`], { detached: true, stdio: "ignore", windowsHide: true }).unref());
-          await t("Bun.spawn detached powershell", () => Bun.spawn(["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", `Set-Content -LiteralPath '${f}' ok`], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, detached: true }).unref());
-          await t("spawnSync cmd", () => spawnSync("cmd.exe", ["/c", `echo ok> "${f}"`]));
+          async function t(name, go) { rmSync(f, { force: true }); const r = go(); await sleep(4000); console.log(name + " -> " + existsSync(f) + (r && r.status !== undefined ? " status=" + r.status + " err=" + String(r.stderr).slice(0, 120) : "")); }
+          const ps = ["-NoProfile", "-Command", `Set-Content -LiteralPath '${f}' ok`];
+          await t("spawnSync powershell", () => spawnSync("powershell.exe", ps, { encoding: "utf8" }));
+          await t("spawnSync pwsh", () => spawnSync("pwsh.exe", ps, { encoding: "utf8" }));
+          await t("spawn powershell plain", () => { spawn("powershell.exe", ps, { stdio: "ignore" }).unref(); });
+          await t("spawn powershell detached", () => { spawn("powershell.exe", ps, { detached: true, stdio: "ignore" }).unref(); });
+          await t("spawn powershell detached hide", () => { spawn("powershell.exe", ps, { detached: true, stdio: "ignore", windowsHide: true }).unref(); });
+          await t("spawn powershell hidden style detached hide", () => { spawn("powershell.exe", ["-WindowStyle", "Hidden", ...ps], { detached: true, stdio: "ignore", windowsHide: true }).unref(); });
+          await t("spawnSync cmd file", () => spawnSync("cmd.exe", ["/c", "echo", "ok", ">", f], { encoding: "utf8" }));
           '@
           Set-Content -Path probe.mjs -Value $script
           bun probe.mjs $f

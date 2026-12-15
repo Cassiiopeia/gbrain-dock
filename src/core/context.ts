@@ -62,14 +62,18 @@ export function makeCtx(opts: CtxOptions = {}): Ctx {
     home,
     isolated,
     stateDir,
-    // paths.gbrainHome (a copied brain) wins over the environment and the home folder
-    gbrainHome: config.paths.gbrainHome || (isolated ? home : baseEnv.GBRAIN_HOME || home),
+    gbrainHome: gbrainHomeOf(config, isolated, home, baseEnv),
     installDir: installDirFor(home, baseEnv),
     apply: !!opts.apply,
     env: baseEnv,
     config,
     now: opts.now ?? (() => new Date()),
   };
+}
+
+/** paths.gbrainHome (a copied brain) wins over the environment and the home folder */
+export function gbrainHomeOf(config: AppConfig, isolated: boolean, home: string, env: Record<string, string | undefined>): string {
+  return config.paths.gbrainHome || (isolated ? home : env.GBRAIN_HOME || home);
 }
 
 /** Per-platform folder for the installed binary (Windows), the bun runtime and downloads (see Platform.installDir). */
@@ -84,7 +88,9 @@ export function installDirFor(home: string, env: Record<string, string | undefin
 export function withSavedConfig(ctx: Ctx): Ctx {
   if (!existsSync(configPath(ctx.stateDir))) return ctx;
   const { port, bind, uiPort } = ctx.config;
-  return { ...ctx, config: { ...loadConfig(ctx.stateDir), port, bind, uiPort } };
+  const config = { ...loadConfig(ctx.stateDir), port, bind, uiPort };
+  // A brain copied or undone after start-up moves gbrain's home too
+  return { ...ctx, config, gbrainHome: gbrainHomeOf(config, ctx.isolated, ctx.home, ctx.env) };
 }
 
 /** Environment for a gbrain child process: GBRAIN_HOME pinned, isolated home applied. */

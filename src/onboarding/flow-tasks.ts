@@ -9,7 +9,7 @@ import { applyBunPath, planBunPath, type BunPathDeps } from "../core/bun-path.ts
 import { inspectBrain } from "../core/brain.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
 import type { CommandResult } from "../core/contract.ts";
-import type { Ctx } from "../core/context.ts";
+import { gbrainHomeOf, type Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { hasSecret } from "../core/secrets.ts";
 import { harnessCommand } from "../commands/harness.ts";
@@ -48,6 +48,7 @@ export interface FlowServices {
 export function refreshConfig(ctx: Ctx): void {
   const { port, bind, uiPort } = ctx.config;
   Object.assign(ctx.config, loadConfig(ctx.stateDir), { port, bind, uiPort });
+  ctx.gbrainHome = gbrainHomeOf(ctx.config, ctx.isolated, ctx.home, ctx.env);
 }
 
 function applyCtx(svc: FlowServices): Ctx {

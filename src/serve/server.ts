@@ -274,8 +274,8 @@ export class GbrainServer {
     const cmd = [where.bun, where.cli, "serve", "--http", "--port", String(this.port), "--bind", this.ctx.config.bind, "--suppress-bootstrap-token"];
     let child: ChildHandle;
     try {
-      mkdirSync(this.ctx.gbrainHome, { recursive: true });
-      child = this.spawnFn(cmd, { env, cwd: this.ctx.gbrainHome, onOutput: (source, text) => this.onOutput(source, text) });
+      mkdirSync(saved.gbrainHome, { recursive: true });
+      child = this.spawnFn(cmd, { env, cwd: saved.gbrainHome, onOutput: (source, text) => this.onOutput(source, text) });
     } catch (e) {
       // fail() records the reason and schedules the retry like any other crash.
       this.fail(launchGeneration, `spawn failed: ${errorMessage(e)}`);

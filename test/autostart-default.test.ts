@@ -77,7 +77,7 @@ describe("sign-in start is on by default", () => {
     expect(readAutostartChoice(ctx)?.enabled).toBe(true);
   });
 
-  test("the launcher registers nothing before the app is set up", async () => {
+  test("the launcher applies the default and reports it", async () => {
     const ctx = realLikeCtx();
     const reg = fakeReg();
     const engine = { base: "http://127.0.0.1:0/api/v1", call: async () => ({ ok: true }) } as unknown as EngineClient;
@@ -89,8 +89,10 @@ describe("sign-in start is on by default", () => {
       exeExists: () => true,
     });
     expect(result.code).toBe("opened");
-    const autostart = (result.data as { autostart: { outcome: string; enabled: boolean; reason: string } }).autostart;
-    expect(autostart).toMatchObject({ outcome: "skipped", enabled: false, reason: "not_set_up" });
-    expect(reg.value).toBeNull();
+    const autostart = (result.data as { autostart: { outcome: string; enabled: boolean; message: string } }).autostart;
+    expect(autostart).toMatchObject({ outcome: "applied", enabled: true });
+    expect(autostart.message).toContain("Start at sign-in: on");
+    expect(autostart.message).toContain("gbrain-dock autostart off --apply");
+    expect(reg.value).toBe(autostartValue(ctx));
   });
 });

@@ -19,6 +19,8 @@ export interface FlowStart {
   /** Run from this step on; earlier steps keep their result. Default: the whole flow. */
   from?: FlowStepId;
   trigger?: FlowView["trigger"];
+  /** Run the install steps although no language model is set up (search and the install need none; only summaries do). */
+  withoutLlm?: boolean;
 }
 
 function freshStep(task: FlowTask): FlowStepView {
@@ -64,7 +66,7 @@ export class OnboardingFlow {
   /** Starts a run in the background; `done` settles with the final view. Refuses while a run is going. */
   start(opts: FlowStart = {}): { view: FlowView; done: Promise<FlowView> } {
     if (this.running) throw new DockError("already_running", "the install flow is already running", "wait for it to finish (GET /onboarding/flow)");
-    if (!this.opts.hasApiKey()) {
+    if (!opts.withoutLlm && !this.opts.hasApiKey()) {
       this.state.status = "needs_api_key";
       return { view: this.view(), done: Promise.resolve(this.view()) };
     }

@@ -27,6 +27,13 @@ describe("OnboardingFlow", () => {
     expect(order).toEqual([]);
   });
 
+  test("withoutLlm runs the install steps although no language model is set up", async () => {
+    const order: string[] = [];
+    const flow = new OnboardingFlow({ tasks: [okTask("check", order)], hasApiKey: () => false });
+    expect((await flow.start({ withoutLlm: true }).done).status).toBe("done");
+    expect(order).toEqual(["check"]);
+  });
+
   test("runs the steps in order and marks the ones with nothing to do as skipped", async () => {
     const order: string[] = [];
     const flow = new OnboardingFlow({ tasks: [okTask("check", order), okTask("bun", order, true), okTask("gbrain-install", order)], hasApiKey: () => true });
@@ -315,7 +322,7 @@ describe("gbrain-dock onboard", () => {
     const result = await onboardCommand(ctx, { command: "onboard", positionals: [], flags: { "api-key-file": keyFile } }, { connect: async () => engine, progress: (line) => lines.push(line), pollMs: 1, openUrl: (url) => opened.push(url) });
     expect(result.ok).toBe(true);
     expect(result.code).toBe("done");
-    expect(engine.calls.slice(0, 2)).toEqual(['PUT /secrets/api-key {"value":"sk-test"}', 'POST /onboarding/flow/start {"trigger":"cli"}']);
+    expect(engine.calls.slice(0, 2)).toEqual(['PUT /secrets/api-key {"value":"sk-test"}', 'POST /onboarding/flow/start {"trigger":"cli","withoutLlm":true}']);
     expect(lines[0]).toBe("[ 30%] > Ollama: ollama: download 30%");
     // The finished flow hands over to the management window on the dashboard.
     expect(opened).toEqual([`http://127.0.0.1:${ctx.config.uiPort}/`]);

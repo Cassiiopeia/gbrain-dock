@@ -208,10 +208,10 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     },
     "GET /onboarding/flow": async () => ok("onboarding", "status", needOnboarding().flow.view()),
     "POST /onboarding/flow/start": async (req) => {
-      const request = await body<{ from?: unknown; trigger?: unknown }>(req);
+      const request = await body<{ from?: unknown; trigger?: unknown; withoutLlm?: unknown }>(req);
       if (request.from !== undefined && typeof request.from !== "string") throw new DockError("bad_request", "from must be a flow step id");
       const trigger = request.trigger === "cli" ? "cli" : "onboarding";
-      const { view } = needOnboarding().flow.start({ from: request.from as FlowStepId | undefined, trigger });
+      const { view } = needOnboarding().flow.start({ from: request.from as FlowStepId | undefined, trigger, withoutLlm: request.withoutLlm === true });
       return ok("onboarding", view.status === "needs_api_key" ? "needs_api_key" : "started", view, { apply: view.status === "running" });
     },
     "GET /health": async () => ok("health", "status", needOnboarding().watch.view()),

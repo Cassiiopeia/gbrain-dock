@@ -1473,6 +1473,7 @@
   "firstSetup.welcomeTitle": "Memory for your AI tools",
   "firstSetup.welcomeBody": "GBrain-Dock keeps what your AI tools learn on this PC. It takes a few minutes.",
   "firstSetup.start": "Check my PC",
+  "firstSetup.joinTeam": "Join a team instead",
   "firstSetup.scanning": "Looking at this PC",
   "firstSetup.planTitle": "Found on this PC",
   "firstSetup.planBody": "Nothing changes until you press the button.",

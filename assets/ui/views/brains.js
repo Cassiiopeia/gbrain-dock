@@ -3,7 +3,6 @@
 
 import { apiFetch, closeModal, esc, openModal, renderCurrentView, showToast, withBusy } from "../core.js";
 import { skelCard, emptyCard, errorCard } from "../loader.js";
-import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { dayText, kindChipHtml, openMemoryDetail } from "./memory-detail.js";
 import { bindKeys, paintKeys } from "./brains-keys.js";

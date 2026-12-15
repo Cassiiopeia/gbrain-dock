@@ -1,5 +1,5 @@
 // First setup (direction D): welcome > what was found on this PC as one page with one yes > progress > done.
-// Covers the window like the guide. Fed by /api/first-setup/*; the install steps of flow.ts join at the HOOK-UP below.
+// Covers the window like the guide. Fed by /api/first-setup/*; the install steps (onboarding view) follow in finish().
 
 import { apiFetch, esc, navigateTo, productName } from "../core.js";
 import { icon } from "../icons.js";
@@ -55,7 +55,7 @@ const topHtml = () => `<header class="fs-top"><img src="/logo.svg" alt="" width=
 const stageHtml = (inner) => `<div class="fs-stage">${topHtml()}<div class="fs-main">${inner}</div></div>`;
 
 const SCREENS = {
-  welcome: () => stageHtml(`<div class="fs-hero"><div><h1>${t("firstSetup.welcomeTitle")}</h1><p class="fs-lead">${t("firstSetup.welcomeBody")}</p><button class="btn btn-primary fs-big" type="button" data-fs="start">${t("firstSetup.start")}</button></div>${artSlotHtml("welcome", "gbrain", { size: "xlarge", className: "fs-art fs-art-hero" })}</div>`),
+  welcome: () => stageHtml(`<div class="fs-hero"><div><h1>${t("firstSetup.welcomeTitle")}</h1><p class="fs-lead">${t("firstSetup.welcomeBody")}</p><button class="btn btn-primary fs-big" type="button" data-fs="start">${t("firstSetup.start")}</button> <button class="btn btn-ghost" type="button" data-fs="join-team">${t("firstSetup.joinTeam")}</button></div>${artSlotHtml("welcome", "gbrain", { size: "xlarge", className: "fs-art fs-art-hero" })}</div>`),
   plan: () => `${stageHtml(`<h2>${t("firstSetup.planTitle")}</h2><p class="fs-lead">${t("firstSetup.planBody")}</p>${rowsOf().map(rowHtml).join("")}${state.isScanning ? `<p class="fs-scanning">${icon("progress", { className: "icon fs-spin" })}${t("firstSetup.scanning")}</p>` : ""}`)}${state.isScanning ? "" : `<footer class="fs-bar"><span class="muted">${esc(planSummary())}</span><button class="btn btn-primary fs-big" type="button" data-fs="go" ${canGo() ? "" : "disabled"}>${t(willCopy() ? "firstSetup.copyAndContinue" : "firstSetup.continue")}</button></footer>`}`,
   progress: () => stageHtml(`<div class="fs-center">${artSlotHtml("importing", "progress", { className: "fs-art fs-art-hero" })}<h2 data-fs-phase>${t("firstSetup.phaseCopy")}</h2><p class="fs-lead" data-fs-bytes>${formatSize(0)} / ${formatSize(state.plan?.sizeBytes ?? 0)}</p><div class="fs-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="fs-actions"><button class="btn" type="button" data-fs="stop">${t("firstSetup.stop")}</button></div></div>`),
   done: () => stageHtml(`<div class="fs-center">${artSlotHtml("done", "statusOk", { className: "fs-art fs-art-hero fs-done-mark" })}<h2>${t("firstSetup.doneTitle")}</h2><p class="fs-lead">${esc(doneSummary())}</p><div class="fs-actions"><button class="btn" type="button" data-fs="undo">${icon("undo")}${t("firstSetup.undo")}</button><button class="btn btn-primary fs-big" type="button" data-fs="finish">${t("firstSetup.continue")}</button></div></div>`),
@@ -190,6 +190,7 @@ function onClick(event) {
   if (target.dataset.fsOpen) return toggleRow(target.dataset.fsOpen);
   const actions = {
     start: scan,
+    "join-team": () => navigateTo("guide"),
     copy: () => void ((state.isBrainSkipped = false), paint()),
     empty: () => void ((state.isBrainSkipped = true), paint()),
     go: () => (willCopy() ? copyBrain() : connectAndFinish()),
@@ -212,7 +213,7 @@ async function connectAndFinish() {
   finish();
 }
 
-/** HOOK-UP (after the keyless setup PR is merged): hand over to the install steps of flow.ts (onboarding view) once that screen reads this result. */
+/** Hands over to the install steps (onboarding view): they check what is there, install what is missing and connect the tools. */
 function finish() {
   navigateTo("onboarding");
 }

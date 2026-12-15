@@ -227,8 +227,9 @@ const START_VIEWS = ["", "onboarding", "dashboard"];
 
 void loadFeatures().then(async () => {
   if (START_VIEWS.includes(location.hash.slice(1)) && (await shouldOpenGuide())) {
-    selectView("guide");
-    history.replaceState(null, "", "#guide");
+    // A new install starts with the first-setup screens; the guide stays reachable from them (join a team)
+    selectView("first-setup");
+    history.replaceState(null, "", "#first-setup");
   }
   void paintBrainSwitch();
   void renderActiveView();

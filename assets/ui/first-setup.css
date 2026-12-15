@@ -20,6 +20,7 @@ body.first-setup-open .content { max-width: 880px; margin: 0 auto; padding: 0; }
 .fs-art img, .fs-art svg { width: 100%; height: 100%; }
 .fs-art-hero { width: min(100%, 400px); aspect-ratio: 4 / 3; height: auto; background: var(--surface-2); border-radius: var(--radius-2xl); justify-self: center; }
 .fs-art-hero svg { width: 96px; height: 96px; }
+.fs-art-hero svg.fs-picture { width: 100%; height: 100%; }
 .fs-art-hero img { object-fit: contain; }
 
 .fs-row { background: var(--surface-2); border-radius: var(--radius-xl); }
@@ -29,7 +30,9 @@ button.fs-row-head { cursor: pointer; transition: transform var(--quick); }
 button.fs-row-head:active { transform: scale(0.99); }
 button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fs-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.fs-row-text small { color: var(--text-muted); font-size: 12.5px; }
+.fs-row-text small { color: var(--text-muted); font-size: 12.5px; max-height: 20px; overflow: hidden; transition: max-height var(--fs-duration) var(--fs-ease), opacity var(--fs-duration) var(--fs-ease); }
+/* The opened brain row repeats its subtitle in the chosen card */
+.fs-row.is-open[data-fs-row="brain"] .fs-row-text small { max-height: 0; opacity: 0; }
 .fs-row-go { font-size: 13px; font-weight: 600; color: var(--text-muted); }
 .fs-row-go svg { width: 16px; height: 16px; }
 .fs-row-inner { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 10px; }
@@ -51,8 +54,8 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 @media (max-width: 760px) { .fs-hero { grid-template-columns: 1fr; gap: 20px; align-content: center; text-align: center; } .fs-hero .fs-art-hero { order: -1; width: min(100%, 300px); } .fs-lead { margin-inline: auto; } .fs-main, .fs-top, .fs-bar { padding-inline: 16px; } }
 
 /* One tool per line: icon, name, switch. */
-.fs-tool { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 6px 4px; cursor: pointer; }
-.fs-tool-icon { width: 32px; height: 32px; }
+.fs-tool { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 6px 0; cursor: pointer; }
+.fs-tool-icon { width: 40px; height: 40px; }
 .fs-tool-text { flex: 1; display: flex; flex-direction: column; }
 .fs-tool-text small { color: var(--text-muted); font-size: 12.5px; }
 .fs-switch { appearance: none; width: 44px; height: 26px; border-radius: var(--radius-pill); background: var(--border-strong); position: relative; cursor: pointer; transition: background var(--quick); flex: none; }
@@ -83,6 +86,20 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 .fs-track { width: min(100%, 360px); height: 8px; margin-top: 16px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
 .fs-track > i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 300ms linear; }
 
+/* Copy picture: the middle sheet flies along the dotted path, again and again. */
+.fs-travel-sheet { animation: fs-sheet-travel 2.4s linear infinite; }
+@keyframes fs-sheet-travel {
+  0% { transform: translate(47px, 93px) rotate(-25deg) scale(0.52); opacity: 0; }
+  12% { transform: translate(77px, 52px) rotate(-20deg) scale(0.52); opacity: 1; }
+  25% { transform: translate(113px, 33px) rotate(-14deg) scale(0.52); opacity: 1; }
+  38% { transform: translate(153px, 35px) rotate(-9deg) scale(0.52); opacity: 1; }
+  50% { transform: translate(198px, 58px) rotate(-4deg) scale(0.52); opacity: 1; }
+  62% { transform: translate(211px, 76px) rotate(2deg) scale(0.52); opacity: 1; }
+  75% { transform: translate(218px, 98px) rotate(7deg) scale(0.52); opacity: 1; }
+  88% { transform: translate(218px, 122px) rotate(13deg) scale(0.52); opacity: 1; }
+  100% { transform: translate(213px, 149px) rotate(18deg) scale(0.52); opacity: 0; }
+}
+
 /* The done mark draws in once. */
 .fs-done-mark svg circle, .fs-done-mark svg path { stroke-dasharray: 60; stroke-dashoffset: 60; animation: fs-draw var(--fs-duration-long) var(--fs-ease) forwards; }
 .fs-done-mark svg path { animation-delay: 160ms; }
@@ -91,6 +108,7 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 @media (prefers-reduced-motion: reduce) {
   .fs *, .fs *::before { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
   .fs-done-mark svg circle, .fs-done-mark svg path { stroke-dashoffset: 0; }
+  .fs-travel-sheet { transform: translate(131px, 58px) rotate(9deg) scale(0.52); opacity: 1; }
 }
 
 .fs-more { align-self: flex-start; padding: 4px 4px; background: transparent; border: 0; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }

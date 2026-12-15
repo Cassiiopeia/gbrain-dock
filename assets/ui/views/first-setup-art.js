@@ -17,10 +17,20 @@ export function mountArt(root) {
     // A file that still says "placeholder" is not a drawing yet: the line icon stays
     void fetch(url).then((response) => (response.ok ? response.text() : "placeholder")).then((svg) => {
       if (svg.includes("placeholder") || !slot.isConnected) return;
+      // The copy picture is inline so its middle sheet can move (CSS .fs-travel-sheet)
+      if (slot.dataset.art === "importing") return mountInlinePicture(slot, svg);
       const picture = new Image();
       picture.alt = "";
       picture.onload = () => slot.replaceChildren(picture);
       picture.src = url;
     }).catch(() => {});
   }
+}
+
+/** Puts the drawing in the slot as inline SVG and marks its middle sheet (second group) as the moving one. */
+function mountInlinePicture(slot, svgText) {
+  slot.innerHTML = svgText;
+  const picture = slot.querySelector("svg");
+  picture.classList.add("fs-picture");
+  picture.querySelectorAll(":scope > g")[1]?.classList.add("fs-travel-sheet");
 }

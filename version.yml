@@ -67,6 +67,7 @@ metadata:
       projects_sync: false   # include the GitHub Projects status sync workflow
       close_on_release: true   # close issues labelled done when a release is merged (false or missing means do not close)
       language: en   # issue/PR template language (en | ko)
+      issue_comment_language: auto   # issue helper comment follows the language of the issue (repo | auto | en | ko)
       label_style: en   # status label style (en: status: todo / ko: Korean names)
       code_review:
         coderabbit: false

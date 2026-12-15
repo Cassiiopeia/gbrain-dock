@@ -1,14 +1,60 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-15T12:02:45Z",
-    "currentVersion": "0.9.0",
+    "lastUpdated": "2026-12-15T18:54:37Z",
+    "currentVersion": "0.13.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 14
+    "totalReleases": 15
   },
   "releases": [
+    {
+      "version": "0.13.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-15",
+      "pr_number": 183,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * First setup needs no model and no key: your connected AI tool does the thinking\n  * Browse a team brain: open any of its pages and sessions in full, read-only\n  * macOS app is signed and notarized\n  * Release files come with a virus scan report and a build attestation\n  * Ollama installs by itself on macOS\n\n* **Bug fixes**\n  * Uninstall window shows the product name and no longer cuts off its notes\n  * Apps & features shows the size and a silent uninstall command, and the new version right after an update\n  * The Windows install folder is deleted even where a hidden helper cannot start\n  * Disconnecting an AI tool leaves no empty files and keeps your file endings\n\n* **Improvements**\n  * A release is published only when tests pass on Windows, macOS and Linux\n  * Tests get more time on slow Windows disks\n\n* **Documentation**\n  * README says no key is needed and lists how the four AI tools differ\n  * Six illustration styles compared across scenes and themes",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "First setup needs no model and no key: your connected AI tool does the thinking",
+            "Browse a team brain: open any of its pages and sessions in full, read-only",
+            "macOS app is signed and notarized",
+            "Release files come with a virus scan report and a build attestation",
+            "Ollama installs by itself on macOS"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Uninstall window shows the product name and no longer cuts off its notes",
+            "Apps & features shows the size and a silent uninstall command, and the new version right after an update",
+            "The Windows install folder is deleted even where a hidden helper cannot start",
+            "Disconnecting an AI tool leaves no empty files and keeps your file endings"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "A release is published only when tests pass on Windows, macOS and Linux",
+            "Tests get more time on slow Windows disks"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "README says no key is needed and lists how the four AI tools differ",
+            "Six illustration styles compared across scenes and themes"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.9.0",
       "project_type": "node",

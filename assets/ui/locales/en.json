@@ -1501,6 +1501,7 @@
   "firstSetup.needs": "Needs {size}",
   "firstSetup.copyAndContinue": "Copy and continue",
   "firstSetup.continue": "Continue",
+  "firstSetup.continueNote": "Downloads what is missing (up to about 2.3 GB). Settings files of the tools left on are changed; originals are backed up.",
   "firstSetup.doneTitle": "Your brain is here",
   "firstSetup.doneCopied": "Files copied and checked: {count}",
   "firstSetup.doneNothing": "Nothing to copy.",

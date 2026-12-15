@@ -3,7 +3,7 @@
 import type { Access, KeyRequest } from "../brains/admin.ts";
 import type { BrainSearch, BrainView, NewBrain } from "../brains/brains.ts";
 import type { CreatedInvite, InviteRequest } from "../brains/invite.ts";
-import type { MemoryPage } from "../core/contract-memory.ts";
+import type { MemoryList, MemoryListParams, MemoryPage } from "../core/contract-memory.ts";
 import type { ToolChange } from "../brains/tools.ts";
 
 export interface KeyChange extends KeyRequest {
@@ -22,6 +22,8 @@ export interface BrainViewMethods {
   removeBrain(request: { id: string }): Promise<{ removed: string }>;
   /** `brains` is a comma list of brain ids; without it every connected brain is searched. */
   searchBrains(q: string, brains: string | null): Promise<BrainSearch>;
+  /** The newest pages of one team brain without a search; `filter` is all, session or worklog. */
+  browseBrain(id: string, params: MemoryListParams): Promise<MemoryList>;
   /** One page of a team brain in full. */
   brainPage(id: string, slug: string, sourceId: string): Promise<MemoryPage>;
   brainAccess(id: string): Promise<Access>;

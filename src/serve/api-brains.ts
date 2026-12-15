@@ -1,7 +1,7 @@
 // Engine API routes of the team brains: the list, connect, on/off, remove, one search over local and team brains, one team page in full.
 
 import { issueKey, readAccess, replaceKey, revokeKey, type KeyRequest } from "../brains/admin.ts";
-import { connectBrain, isJoinOnly, listBrains, readBrainPage, removeBrain, searchBrains, setBrainEnabled, setBrainTools, type NewBrain } from "../brains/brains.ts";
+import { browseBrain, connectBrain, isJoinOnly, listBrains, readBrainPage, removeBrain, searchBrains, setBrainEnabled, setBrainTools, type NewBrain } from "../brains/brains.ts";
 import { acceptInvite, createInvite, parseInvite, type InviteRequest } from "../brains/invite.ts";
 import { planTeamTools, syncTeamTools } from "../brains/tools.ts";
 import type { Ctx } from "../core/context.ts";
@@ -61,6 +61,10 @@ export function brainRoutes(deps: { requestCtx: (apply: boolean) => Ctx; fetch?:
     "POST /brains/invite/accept": async (req) => {
       const request = await body<{ text?: unknown; device?: string }>(req);
       return ok("team", "applied", await acceptInvite(deps.requestCtx(true), request.text, { device: request.device, fetch: deps.fetch }), { apply: true });
+    },
+    "GET /brains/browse": async (_req, url) => {
+      const query = Object.fromEntries(url.searchParams);
+      return ok("team", "status", await browseBrain(deps.requestCtx(false), query.id ?? "", query, deps.fetch));
     },
     "GET /brains/page": async (_req, url) => {
       const query = url.searchParams;

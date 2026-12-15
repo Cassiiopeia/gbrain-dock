@@ -7,6 +7,8 @@ import { t } from "../i18n.js";
 import { dayText, kindChipHtml, openMemoryDetail } from "./memory-detail.js";
 import { bindKeys, paintKeys } from "./brains-keys.js";
 import { openInviteDialog } from "./invite-dialog.js";
+import { browse, browseHtml, closeBrowse, handleBrowseClick, openBrowse } from "./brains-browse.js";
+import { icon } from "../icons.js";
 
 export const LOCAL_BRAIN = "local";
 
@@ -38,8 +40,9 @@ function cardHtml(brain) {
         ${brain.tools && brain.enabled ? `<span class="pill pill-info">${t("brains.inTools")}</span>` : ""}
       </div>
       <div class="row brain-actions">
-        ${brain.hasAdminKey ? `<button class="btn btn-sm btn-primary" type="button" data-invite="${esc(brain.id)}">${t("invite.action")}</button>` : ""}
+        ${brain.hasAdminKey ? `<button class="btn btn-sm" type="button" data-invite="${esc(brain.id)}">${t("invite.action")}</button>` : ""}
         ${brain.hasAdminKey ? `<button class="btn btn-sm" type="button" data-keys="${esc(brain.id)}" aria-expanded="${state.keysOf === brain.id}">${t("brains.keys")}</button>` : ""}
+        ${brain.enabled ? `<button class="btn btn-sm btn-primary" type="button" data-browse="${esc(brain.id)}">${t("brains.browse")}</button>` : ""}
         ${brain.enabled ? `<button class="btn btn-sm" type="button" data-tools="${esc(brain.id)}">${brain.tools ? t("brains.toolsOff") : t("brains.toolsOn")}</button>` : ""}
         <button class="btn btn-sm btn-ghost" type="button" data-remove="${esc(brain.id)}">${t("brains.disconnect")}</button>
       </div>
@@ -54,7 +57,7 @@ function cardsHtml() {
       ${state.isJoinOnly ? `<div class="row brain-actions"><a class="btn btn-sm" href="#guide">${t("brains.setUpLocal")}</a></div>` : `<div class="brain-meta"><span class="pill pill-ok">${t("brains.on")}</span></div>`}
     </div>
     ${state.brains.map(cardHtml).join("")}
-    <button type="button" class="card brain-card brain-add" data-act="add"><span class="brain-plus" aria-hidden="true">+</span>${t("brains.connect")}</button>`;
+    <button type="button" class="card brain-card brain-add" data-act="add"><span class="brain-plus">${icon("gbrain", { size: 24 })}</span>${t("brains.connect")}</button>`;
 }
 
 function chipsHtml() {
@@ -64,6 +67,7 @@ function chipsHtml() {
 }
 
 function resultsHtml() {
+  if (browse.id) return browseHtml();
   if (state.searching) return skelCard(3);
   if (!state.found) return "";
   const failed = state.found.failed.map((item) => errorCard(item.error, { title: nameOf(item.brainId) })).join("");
@@ -90,6 +94,7 @@ async function search(root) {
   const mine = ++request;
   const brains = chosen();
   if (!state.q) return;
+  closeBrowse();
   if (!brains.length) return showToast(t("brains.chooseOne"), "err");
   state.searching = true;
   paint(root);
@@ -235,6 +240,7 @@ function bind(root) {
     void search(root);
   });
   root.querySelector("#brain-results").addEventListener("click", (event) => {
+    if (handleBrowseClick(event, { paint: () => paint(root), openHit })) return;
     const row = event.target.closest("[data-hit]");
     if (row) openHit(state.found.hits[Number(row.dataset.hit)]);
   });
@@ -251,6 +257,12 @@ function bind(root) {
     if (event.target.closest('[data-act="add"]')) return connectDialog();
     const invite = event.target.closest("[data-invite]");
     if (invite) return void openInviteDialog(state.brains.find((brain) => brain.id === invite.dataset.invite), () => void renderCurrentView());
+    const browseButton = event.target.closest("[data-browse]");
+    if (browseButton) {
+      // The list opens below the search box: bring it into view so the click shows a result
+      const results = root.querySelector("#brain-results");
+      return void openBrowse(state.brains.find((brain) => brain.id === browseButton.dataset.browse), () => paint(root)).then(() => results.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
     const remove = event.target.closest("[data-remove]");
     if (remove) return removeDialog(remove.dataset.remove);
     const tools = event.target.closest("[data-tools]");

@@ -1,1 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><!-- placeholder: replace this file with the drawing (art list), the screens keep the line icon while this word is here --></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5">
+  <path d="M11 9v9q0 5-4 7M21 9v12q0 4 5 4" fill="none"/>
+  <path d="M5 12q1-4 6-4h16" fill="none" stroke="#ff4d84"/>
+</svg>

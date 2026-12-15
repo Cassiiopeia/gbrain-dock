@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><!-- placeholder: replace this file with the drawing (art list), the screens keep the line icon while this word is here --></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="260" viewBox="0 0 340 260" fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round" stroke-width="7">
+  <g transform="translate(10 11)">
+<path d="M53 159l21-40q4-8 15-8h142q11 0 15 8l21 40v24H53Z" fill="#e8e8e8"/><g transform="translate(112 136) rotate(-19) scale(0.94)">
+<path d="M-44-48q0-12 12-12h46l30 30v78q0 12-12 12h-64q-12 0-12-12Z" fill="#e8e8e8" stroke-width="6.38"/><path d="M14-60v20q0 10 10 10h20Z" fill="#ffffff" stroke-width="6.38"/>
+</g><g transform="translate(206 135) rotate(17) scale(0.96)">
+<path d="M-44-48q0-12 12-12h46l30 30v78q0 12-12 12h-64q-12 0-12-12Z" fill="#e8e8e8" stroke-width="6.25"/><path d="M14-60v20q0 10 10 10h20Z" fill="#ffffff" stroke-width="6.25"/>
+</g><g transform="translate(158 81) rotate(-5) scale(1)">
+<path d="M-44-48q0-12 12-12h46l30 30v78q0 12-12 12h-64q-12 0-12-12Z" fill="#ee1459" stroke-width="6.0"/><path d="M14-60v20q0 10 10 10h20Z" fill="#fff" stroke-width="6.0"/>
+</g><path d="M133 75l42-4m-40 24 27-2" fill="none" stroke="#fff"/><path d="M53 159h70q6 0 8 7 4 14 21 14h16q17 0 21-14 2-7 8-7h70v30q0 22-22 22H75q-22 0-22-22Z" fill="#ffffff"/><path d="M78 184h20" fill="none" stroke="#ee1459" stroke-width="8"/><path d="M30 62h18m-9-9v18" fill="none" stroke="#ee1459"/><path d="M257 52h18m-9-9v18" fill="none" stroke="#ee1459"/>
+</g>
+</svg>

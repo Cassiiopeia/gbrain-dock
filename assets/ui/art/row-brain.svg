@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><!-- placeholder: replace this file with the drawing (art list), the screens keep the line icon while this word is here --></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="#111111" stroke-linecap="round" stroke-linejoin="round" stroke-width="4">
+  <rect x="9" y="17" width="38" height="15" rx="5" fill="#ffffff"/><path d="M16 24.5h5" fill="none"/>
+  <rect x="9" y="34" width="38" height="15" rx="5" fill="#ffffff"/><path d="M16 41.5h5" fill="none"/>
+  <path d="M37 27Q26 18 26 12a11 11 0 1 1 22 0q0 6-11 15Z" fill="#ee1459" stroke="none" transform="translate(0 3)"/>
+  <circle cx="37" cy="15" r="4" fill="#fff" stroke="none"/>
+</svg>

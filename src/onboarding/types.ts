@@ -70,6 +70,8 @@ export interface FlowTask {
   manual: string;
   /** A failure is recorded but the flow goes on (see FlowStepView.optional). */
   optional?: boolean;
+  /** Downloads or rewrites the brain: runs only when the person starts it, never from automatic repair. */
+  isManualRepairOnly?: boolean;
   run(report: (progress: StepProgress) => void): Promise<StepResult & { skipped?: boolean }>;
   /** Side-effect-free check for the health watch; tasks without one are not watched. */
   check?(): Promise<StepResult>;

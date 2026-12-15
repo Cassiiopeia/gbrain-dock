@@ -80,7 +80,7 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 | brain | brain을 만들고 고른 LLM을 쓰도록 gbrain 설정 |
 | Ollama, 임베딩 모델 | 검색용 로컬 임베딩 모델 설치(약 2.3GB) |
 | 서버 | `127.0.0.1`에서 gbrain 서버 시작 |
-| AI 도구 | 찾은 Claude Code·Codex·Cursor·omp·pi 프로필 연결 |
+| AI 도구 | Claude Code·Codex·Cursor·omp·pi 프로필 중 직접 체크한 것만 연결 |
 | 문서 폴더 | `~/gbrain`을 만들고 넣은 문서를 색인 |
 | 자동 시작 | 로그인 때 시작(Windows Run 키, macOS LaunchAgent) |
 

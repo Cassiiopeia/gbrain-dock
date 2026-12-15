@@ -1,0 +1,19 @@
+name: Runner probe
+on:
+  push:
+    branches: ["20261216_#151_runner_probe"]
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - shell: pwsh
+        run: |
+          $f = Join-Path $env:TEMP 'probe.txt'
+          function T($name, [scriptblock]$go) { Remove-Item $f -Force -ErrorAction SilentlyContinue; & $go; Start-Sleep 3; "$name -> $(Test-Path $f)" }
+          T 'baseline cmd /c' { cmd.exe /c "echo ok> `"$f`"" }
+          T 'Start-Process hidden' { Start-Process -WindowStyle Hidden -FilePath cmd.exe -ArgumentList '/c', "echo ok> `"$f`"" }
+          T 'conhost headless' { & C:\Windows\System32\conhost.exe --headless cmd.exe /c "echo ok> `"$f`"" }
+          T 'cmd start /b' { cmd.exe /c "start `"`" /b cmd.exe /c echo ok> `"$f`"" }
+          "TEMP=$env:TEMP"
+          Get-ChildItem $env:TEMP -Filter 'probe*' | ForEach-Object { $_.FullName }

@@ -49,7 +49,7 @@ The macOS build is experimental while it is developed alongside the Windows vers
 1. Download `GBrain-Dock-<version>-macos-arm64.dmg` (Apple Silicon) or `-macos-x64.dmg` (Intel) from the [latest release](https://github.com/Cassiiopeia/gbrain-dock/releases/latest).
 2. Open the dmg and drag **GBrain-Dock** into **Applications**.
 3. Start it. The setup page opens in your default browser.
-4. Install [Ollama](https://ollama.com/download) yourself for now; the automatic Ollama install is Windows-only so far.
+4. Ollama is installed for you when none is found; an Ollama in `/Applications`, Homebrew or already running is used as it is.
 
 #### macOS: first start (Gatekeeper)
 
@@ -235,6 +235,6 @@ Full site: **https://cassiiopeia.github.io/gbrain-dock/**
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v0.9.1 (2026-12-15)
+## Latest version : v0.10.0 (2026-12-15)
 
 [View the full version history](CHANGELOG.md)

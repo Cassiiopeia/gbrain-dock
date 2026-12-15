@@ -15,7 +15,8 @@ import { redactText } from "../core/redact.ts";
 import { deleteSecret, getSecret, hasSecret, setSecret } from "../core/secrets.ts";
 import { makeMcpClient } from "../maintenance/mcp-client.ts";
 import { localMcp } from "../maintenance/mcp-local.ts";
-import { listMemory, parseMemoryQuery } from "../maintenance/memory-store.ts";
+import type { MemoryList, MemoryListParams, MemoryPage } from "../core/contract-memory.ts";
+import { listMemory, listTeamPages, parseMemoryQuery, readMemoryPage } from "../maintenance/memory-store.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { adminSession, ownKey } from "./admin.ts";
 
@@ -172,4 +173,19 @@ export async function searchBrains(ctx: Ctx, q: string, ids?: string[], fetch?: 
   // Each brain ranks its own results, so they are interleaved: no brain's hits bury another's.
   for (let i = 0; answers.some((list) => i < list.length); i++) for (const list of answers) if (list[i]) result.hits.push(list[i]);
   return result;
+}
+
+/** One page of a team brain in full, read with this PC's key (read only). */
+export async function readBrainPage(ctx: Ctx, id: string, slug: string, sourceId: string, fetch?: FetchLike): Promise<MemoryPage> {
+  const mcp = makeMcpClient({ url: findBrain(ctx, id).url, token: (await getSecret(ctx, keyName(id))) ?? "", fetch, timeoutMs: PROBE_TIMEOUT_MS });
+  const page = await readMemoryPage(mcp, slug, sourceId);
+  if (!page) throw new DockError("not_found", m("api.memory.gone"));
+  return page;
+}
+
+/** The newest pages of one team brain (filter: all, session, worklog), without a search. */
+export async function browseBrain(ctx: Ctx, id: string, params: MemoryListParams, fetch?: FetchLike): Promise<MemoryList> {
+  const mcp = makeMcpClient({ url: findBrain(ctx, id).url, token: (await getSecret(ctx, keyName(id))) ?? "", fetch, timeoutMs: PROBE_TIMEOUT_MS });
+  const list = await listTeamPages(mcp, parseMemoryQuery({ ...params, q: "" }));
+  return { items: list.items.map((item) => ({ ...item, brainId: id }) as BrainHit), nextOffset: list.nextOffset };
 }

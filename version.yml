@@ -41,13 +41,13 @@
 # - The version is always synced automatically to the highest one
 # ===================================================================
 
-version: "0.9.2"
-version_code: 18 # app build number
+version: "0.10.0"
+version_code: 23 # app build number
 project_types: ["node"]   # array of types, first entry is primary, safe to edit by hand
 project_paths:                # project folder per type (relative to the repo root)
   node: "."   # package.json
 metadata:
-  last_updated: "2026-12-15 12:40:47"
+  last_updated: "2026-12-15 13:43:16"
   last_updated_by: "Cassiiopeia"
   default_branch: "main"
   integrated_from: "projectops"
@@ -60,6 +60,7 @@ metadata:
     last_update_date: "2026-12-11"
     options:
       intent: "none"   # project kind (app/library/both/none/manual), drives the deploy questions
+      safety_net_tag: false   # a direct push to main bumps the version but pushes no tag: releases and their tags come from the release PR (#24)
       deploy: "none"
       publish: []
       secret_backup: false

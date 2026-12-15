@@ -60,11 +60,15 @@ function powershellArgs(script: string): string[] {
  */
 const DELETE_SCRIPT = [
   "$ErrorActionPreference = 'SilentlyContinue'",
+  // GBRAIN_DOCK_DEL_LOG (tests only) names a file that records each step, to see why a delete did not finish.
+  "function Note($text) { if ($env:GBRAIN_DOCK_DEL_LOG) { Add-Content -LiteralPath $env:GBRAIN_DOCK_DEL_LOG -Value ((Get-Date -Format o) + ' ' + $text) } }",
+  "Note ('helper started, waiting for pid ' + $env:GBRAIN_DOCK_DEL_PID)",
   "Wait-Process -Id ([int]$env:GBRAIN_DOCK_DEL_PID) -Timeout 30",
+  "Note 'process ended'",
   "$files = $env:GBRAIN_DOCK_DEL_FILES | ConvertFrom-Json",
   "$dir = $env:GBRAIN_DOCK_DEL_DIR",
   "for ($try = 0; $try -lt 45; $try++) {",
-  "  foreach ($file in $files) { Remove-Item -LiteralPath $file -Force }",
+  "  foreach ($file in $files) { Remove-Item -LiteralPath $file -Force; if (Test-Path -LiteralPath $file) { Note ('still there: ' + $file) } }",
   "  if ($env:GBRAIN_DOCK_DEL_TREE -eq '1') { cmd.exe /c rmdir /s /q \"$dir\" 2>$null } else { Remove-Item -LiteralPath $dir -Force }",
   "  if (-not (Test-Path -LiteralPath $dir)) { break }",
   "  Start-Sleep -Seconds 1",
@@ -75,8 +79,12 @@ function deleteAfterExit(ctx: Ctx, files: string[], dir: string): void {
   const tree = win32.basename(dir).toLowerCase() === "gbrain-dock" ? "1" : "0";
   const env = { ...process.env, GBRAIN_DOCK_DEL_PID: String(process.pid), GBRAIN_DOCK_DEL_FILES: JSON.stringify(files), GBRAIN_DOCK_DEL_DIR: dir, GBRAIN_DOCK_DEL_TREE: tree };
   // Behind a windowless console host: a console program started plainly dies with this process's console.
+  // Two helpers, the second only as a fallback: `conhost --headless` starts nothing on some Windows builds (Server 2025), and
+  // both are safe to run together (the loser finds the files already gone).
   const [command, ...args] = headlessCommand(ctx, powershellArgs(DELETE_SCRIPT));
   spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true, env }).unref();
+  const [direct, ...directArgs] = powershellArgs(DELETE_SCRIPT);
+  spawn(direct, ["-WindowStyle", "Hidden", ...directArgs], { detached: true, stdio: "ignore", windowsHide: true, env }).unref();
 }
 
 type ProcessStopper = (prefixes: string[]) => Promise<void>;

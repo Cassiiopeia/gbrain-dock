@@ -69,6 +69,13 @@ function flowResult(view: FlowView): CommandResult {
   return ok("onboard", view.status, view, { apply: view.status === "done", next: view.status === "done" ? null : "gbrain-dock onboard --status" });
 }
 
+/** Done without a language model: search works, summaries and query expansion wait for one (local needs no key). */
+const NO_LLM_NOTE = "installed; search works. Summaries need a language model: no key for a local one (gbrain-dock config --set ai.provider=ollama --apply, then ai.model), or store a key (gbrain-dock onboard --api-key-file <file>)";
+async function noLlmNote(engine: EngineClient): Promise<string | null> {
+  const status = await engine.call<{ llm?: { ready?: boolean } }>("GET", "/status");
+  return status.ok && status.data?.llm?.ready === false ? NO_LLM_NOTE : null;
+}
+
 /** The finished install flow hands over to the management window. */
 async function openDashboard(ctx: Ctx, deps: OnboardDeps): Promise<void> {
   const record = readSupervisor(ctx);
@@ -94,7 +101,9 @@ export async function onboardCommand(ctx: Ctx, args: ParsedArgs, deps: OnboardDe
     if (line !== lastLine) progress((lastLine = line));
     if (view.status !== "running") {
       if (view.status === "done" && args.flags["no-open"] !== true) await openDashboard(ctx, deps);
-      return flowResult(view);
+      const result = flowResult(view);
+      const note = view.status === "done" ? await noLlmNote(engine) : null;
+      return note ? { ...result, next: note } : result;
     }
     if (Date.now() > deadline) throw new DockError("onboard_timeout", "the install flow is still running", "gbrain-dock onboard --status");
     await Bun.sleep(deps.pollMs ?? 1000);

@@ -1,4 +1,6 @@
-import { BRAND_PNG_BASE64 } from "../core/brand-icon.ts";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { TRAY_INK, TRAY_WHITE } from "../core/brand-icon.ts";
 import type { ServiceHealth } from "./types.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
 import { labels } from "../core/i18n.ts";
@@ -47,32 +49,48 @@ Add-Type -AssemblyName System.Drawing
 [Console]::InputEncoding = [System.Text.Encoding]::UTF8
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-$script:brand = [System.Drawing.Image]::FromStream((New-Object System.IO.MemoryStream (,[Convert]::FromBase64String($env:GBRAIN_DOCK_TRAY_ICON))))
+$icons = $env:GBRAIN_DOCK_TRAY_ICON | ConvertFrom-Json
+function Get-TrayStyle {
+  $theme = Get-ItemPropertyValue -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name SystemUsesLightTheme -ErrorAction SilentlyContinue
+  if ($theme -eq 1) { return "ink" }
+  return "white"
+}
+$style = Get-TrayStyle
 $script:iconCache = @{}
 function Get-StatusIcon([string]$health) {
-  if ($script:iconCache.ContainsKey($health)) { return $script:iconCache[$health] }
+  $script:health = $health
+  $size = [System.Windows.Forms.SystemInformation]::SmallIconSize.Width
+  $script:iconSize = $size
+  if ($size -notin 16,20,24,32) { $size = 32 }
+  $cacheKey = "$style-$size-$health"
+  if ($script:iconCache.ContainsKey($cacheKey)) { return $script:iconCache[$cacheKey] }
+  $bytes = [Convert]::FromBase64String($icons.$style."$size")
+  $stream = New-Object System.IO.MemoryStream (,$bytes)
+  $brand = [System.Drawing.Image]::FromStream($stream)
   $color = switch ($health) {
     "running"  { [System.Drawing.Color]::FromArgb(22, 163, 74) }
     "degraded" { [System.Drawing.Color]::FromArgb(217, 119, 6) }
     "error"    { [System.Drawing.Color]::FromArgb(220, 38, 38) }
     default    { [System.Drawing.Color]::FromArgb(107, 114, 128) }
   }
-  $bmp = New-Object System.Drawing.Bitmap 16, 16
+  $bmp = New-Object System.Drawing.Bitmap $size, $size
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
   $g.Clear([System.Drawing.Color]::Transparent)
   $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
   $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-  $g.DrawImage($script:brand, 0, 0, 16, 16)
+  $g.DrawImageUnscaled($brand, 0, 0)
+  $brand.Dispose(); $stream.Dispose()
+  $g.ScaleTransform(($size / 16.0), ($size / 16.0))
   # Health badge in the lower right corner.
   $brush = New-Object System.Drawing.SolidBrush $color
   $badgePen = New-Object System.Drawing.Pen ([System.Drawing.Color]::White), 1
-  $g.FillEllipse($brush, 9.5, 9.5, 6, 6)
-  $g.DrawEllipse($badgePen, 9.5, 9.5, 6, 6)
+  $g.FillEllipse($brush, 11, 11, 4.5, 4.5)
+  $g.DrawEllipse($badgePen, 11, 11, 4.5, 4.5)
   $hIcon = $bmp.GetHicon()
   $icon = [System.Drawing.Icon]::FromHandle($hIcon)
   $brush.Dispose(); $badgePen.Dispose(); $g.Dispose(); $bmp.Dispose()
-  $script:iconCache[$health] = $icon
+  $script:iconCache[$cacheKey] = $icon
   return $icon
 }
 
@@ -143,7 +161,16 @@ public static class TrayInput {
 
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 150
+$script:nextThemeCheck = [DateTime]::Now
 $timer.Add_Tick({
+  if ([DateTime]::Now -ge $script:nextThemeCheck) {
+    $script:nextThemeCheck = [DateTime]::Now.AddSeconds(3)
+    $nextStyle = Get-TrayStyle
+    if ($nextStyle -ne $script:style -or $script:iconSize -ne [System.Windows.Forms.SystemInformation]::SmallIconSize.Width) {
+      $script:style = $nextStyle
+      $notify.Icon = Get-StatusIcon $script:health
+    }
+  }
   $raw = $null
   while ([TrayInput]::Lines.TryDequeue([ref]$raw)) {
     try {
@@ -212,18 +239,24 @@ async function forwardTrayActions(stdout: ReadableStream<Uint8Array>, onAction: 
 }
 
 /**
- * Starts the tray icon as a PowerShell WinForms NotifyIcon child (inline -EncodedCommand); a no-op handle off Windows.
+ * Both helpers use the same line-oriented menu protocol.
  * windowsHide gives the child its own hidden console instead of sharing (and hiding) the parent's.
  */
 export function startTray(opts: TrayOptions): TrayHandle {
-  if (process.platform !== "win32") {
+  const menu = join(dirname(process.execPath), "DockMenu");
+  const mac = process.platform === "darwin" && menu.endsWith(".app/Contents/MacOS/DockMenu") && existsSync(menu);
+  if (process.platform !== "win32" && !mac) {
     return { update: () => {}, notify: () => {}, stop: () => {}, exited: Promise.resolve() };
   }
 
   const encoded = Buffer.from(PS_SCRIPT, "utf16le").toString("base64");
   const child = Bun.spawn(
-    ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
-    { stdin: "pipe", stdout: "pipe", stderr: "ignore", windowsHide: true, env: { ...process.env, GBRAIN_DOCK_TRAY_LABELS: JSON.stringify(TRAY_LABELS), GBRAIN_DOCK_TRAY_ICON: BRAND_PNG_BASE64[32] } },
+    mac ? [menu] : ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+    { stdin: "pipe", stdout: "pipe", stderr: "ignore", windowsHide: true, env: {
+      ...process.env,
+      GBRAIN_DOCK_TRAY_LABELS: JSON.stringify(TRAY_LABELS),
+      ...(mac ? { GBRAIN_DOCK_TEMPLATE: TRAY_INK[32] } : { GBRAIN_DOCK_TRAY_ICON: JSON.stringify({ ink: TRAY_INK, white: TRAY_WHITE }) }),
+    } },
   );
 
   const sendLine = (payload: unknown) => {

@@ -87,3 +87,12 @@ gbrain-dock update --source http://127.0.0.1:8099/latest.json --apply    # insta
 ```
 
 Use a throwaway home (`--home ./.tmp/release-test`) so nothing in your real install changes.
+
+## Regenerating the Port G icons
+
+Edit only the three `b-port-g*.svg` masters in `docs/design/brand-candidates/logo/`.
+Run `uv run scripts/generate-brand.py` from the repository root and commit the generated files.
+The web UI and the site receive the same SVG and PNG favicons. The Windows build
+uses the 256 px image for the executable and seven sizes for the window ICO.
+The macOS packager uses a padded tile for the app and volume, and compiles the
+menu bar helper with the system Swift compiler. AppKit tints the monochrome template.

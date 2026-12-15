@@ -46,11 +46,14 @@ const runningPaths = () => psText("Get-Process -Name 'gbrain-dock*' -ErrorAction
 const listeningPorts = () => psText("Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalPort }").split(/\r?\n/).filter(Boolean).map(Number);
 
 /** Starts a Windows command line the way the shell does for a registry value: written to a batch file so its quotes stay as they are. */
-function startCommandLine(line: string): void {
+function startCommandLine(line: string, outputFile?: string): void {
   const file = join(mkdtempSync(join(tmpdir(), "gbd removal cmd-")), "start.cmd");
-  writeFileSync(file, `@${line}\r\n`);
+  // outputFile: what the started program prints, shown by diagnose when a wait runs out
+  writeFileSync(file, `@${line}${outputFile ? ` > "${outputFile}" 2>&1` : ""}\r\n`);
   Bun.spawn(["cmd.exe", "/c", file], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true }).unref();
 }
+
+const UNINSTALL_OUTPUT_FILE = join(process.env.TEMP ?? "C:\\Windows\\Temp", "gbrain-dock-uninstall-output.txt");
 
 /** What is left of the install folder, who holds it, and what the program says when started directly: printed where a wait ran out. */
 async function diagnose(installDir: string, stateDir: string, { isRemoval = false } = {}): Promise<void> {
@@ -90,10 +93,12 @@ async function diagnose(installDir: string, stateDir: string, { isRemoval = fals
     await Bun.sleep(3000);
     console.log(`    DIAG ${name} runs a command: ${existsSync(hostProbe)}`);
   }
+  if (existsSync(UNINSTALL_OUTPUT_FILE)) console.log(`    DIAG uninstall program output: ${readFileSync(UNINSTALL_OUTPUT_FILE, "utf8").trim().slice(-900)}`);
   const logs = join(stateDir, "logs");
   console.log(`    DIAG logs: [${existsSync(logs) ? psText(`Get-ChildItem '${logs}' | ForEach-Object { $_.Name }`).split(/\r?\n/).join(", ") : "no logs folder"}]`);
-  const log = join(logs, "gbrain-dock.log");
-  if (existsSync(log)) console.log(`    DIAG log tail:\n${readFileSync(log, "utf8").split("\n").slice(-12).join("\n")}`);
+  for (const name of existsSync(logs) ? psText(`Get-ChildItem '${logs}' | ForEach-Object { $_.Name }`).split(/\r?\n/).filter(Boolean) : []) {
+    console.log(`    DIAG ${name} tail:\n${readFileSync(join(logs, name), "utf8").split("\n").slice(-10).join("\n")}`);
+  }
 }
 
 async function until(condition: () => boolean, seconds: number): Promise<boolean> {
@@ -207,7 +212,9 @@ export async function removal(h: Helpers): Promise<void> {
     await until(() => existsSync(servePath), 30);
     const ports = existsSync(servePath) ? JSON.parse(readFileSync(servePath, "utf8")) : {};
     const dockPorts = [ports.port, ports.uiPort].filter(Number.isInteger);
-    expect(await until(() => dockPorts.every((port: number) => listeningPorts().includes(port)), 60), `its ports answer (${dockPorts.join(", ")})`);
+    const arePortsOpen = await until(() => dockPorts.every((port: number) => listeningPorts().includes(port)), 60);
+    expect(arePortsOpen, `its ports answer (${dockPorts.join(", ")})`);
+    if (!arePortsOpen) console.log(`    DIAG serve.json: ${existsSync(servePath) ? readFileSync(servePath, "utf8").slice(0, 300) : "missing"}; listening: ${listeningPorts().join(",")}; running: ${runningPaths().join(", ")}`);
     await shot("01-running");
 
     // The command Windows runs when the Uninstall button is pressed, started like the shell does (through cmd).
@@ -215,7 +222,7 @@ export async function removal(h: Helpers): Promise<void> {
     const pressUninstall = async (label: string) => {
       const command = (registryValues(APPS_KEY) ?? {}).UninstallString;
       expect(command, `${label}: the list entry has an UninstallString`);
-      startCommandLine(command ?? "exit 1");
+      startCommandLine(command ?? "exit 1", UNINSTALL_OUTPUT_FILE);
       const shown = await until(() => driver("wait", uninstallWindow, "1").exitCode === 0, 40);
       expect(shown, `${label}: the choice window opens`);
       await Bun.sleep(800);

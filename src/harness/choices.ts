@@ -1,10 +1,11 @@
 // The user's per-profile harness choices and the profiles gbrain-dock has already seen, in <stateDir>/harness-choices.json.
-// Automatic paths (port rewire, update re-apply, repair, periodic checks) connect only targetsToConnect(): a profile the
+// Automatic paths (install flow, repair, serve start, restore) write only where isHarnessConnected(); a profile the
 // user turned off is never reconnected without the user turning it on again.
 
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
+import { readReceipt } from "./receipts.ts";
 import { HARNESSES } from "./registry.ts";
 import type { Finding, HarnessCtx, HarnessModule, Target } from "./types.ts";
 
@@ -70,6 +71,15 @@ export function setHarnessChoice(ctx: Pick<Ctx, "stateDir" | "now">, target: Tar
 
 export function isHarnessOptedOut(stateDir: string, target: TargetRef, data: HarnessChoices = readHarnessChoices(stateDir)): boolean {
   return data.choices[choiceKey(target)]?.enabled === false;
+}
+
+/**
+ * Consent to write into a profile: turned on by the person, or already written by gbrain-dock (receipt); off wins
+ */
+export function isHarnessConnected(stateDir: string, target: TargetRef, data: HarnessChoices = readHarnessChoices(stateDir)): boolean {
+  const choice = data.choices[choiceKey(target)];
+  if (choice) return choice.enabled;
+  return Boolean(readReceipt(stateDir, target.harness, target.root)?.items.length);
 }
 
 /** Records profiles as seen so later scans no longer flag them as new. Writes only when something is new. */

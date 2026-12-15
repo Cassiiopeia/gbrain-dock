@@ -17,6 +17,8 @@ export interface FlowStart {
   /** Run from this step on; earlier steps keep their result. Default: the whole flow. */
   from?: FlowStepId;
   trigger?: FlowView["trigger"];
+  /** Run just these steps; the view holds only them (automatic repair). */
+  only?: FlowStepId[];
 }
 
 function freshStep(task: FlowTask): FlowStepView {
@@ -59,13 +61,18 @@ export class OnboardingFlow {
   /** Starts a run in the background; `done` settles with the final view. Refuses while a run is going. */
   start(opts: FlowStart = {}): { view: FlowView; done: Promise<FlowView> } {
     if (this.running) throw new DockError("already_running", "the install flow is already running", "wait for it to finish (GET /onboarding/flow)");
-    const fromIndex = opts.from ? this.opts.tasks.findIndex((task) => task.id === opts.from) : 0;
+    const tasks = opts.only ? this.opts.tasks.filter((task) => opts.only!.includes(task.id)) : this.opts.tasks;
+    const fromIndex = opts.from ? tasks.findIndex((task) => task.id === opts.from) : 0;
     if (fromIndex < 0) throw new DockError("bad_request", `unknown flow step: ${opts.from}`);
     // Earlier steps keep their result; only a failed required step (which ended the last run) starts over.
-    const isKept = (index: number) => index < fromIndex && !!this.state.steps[index] && (this.state.steps[index].status !== "failed" || this.state.steps[index].optional === true);
-    this.state.steps = this.opts.tasks.map((task, index) => (isKept(index) ? this.state.steps[index] : freshStep(task)));
+    const previous = new Map(this.state.steps.map((step) => [step.id, step]));
+    this.state.steps = tasks.map((task, index) => {
+      const step = previous.get(task.id);
+      const isKept = index < fromIndex && !!step && (step.status !== "failed" || step.optional === true);
+      return isKept ? step : freshStep(task);
+    });
     Object.assign(this.state, { status: "running", currentStep: null, failedStep: null, trigger: opts.trigger ?? "onboarding", startedAt: this.now().toISOString(), finishedAt: null });
-    const run = this.runFrom(fromIndex).finally(() => (this.running = null));
+    const run = this.runFrom(tasks, fromIndex).finally(() => (this.running = null));
     void run.then((view) => {
       for (const listener of this.finishedListeners) listener(view);
     });
@@ -83,10 +90,10 @@ export class OnboardingFlow {
     if (this.running) await this.running;
   }
 
-  private async runFrom(fromIndex: number): Promise<FlowView> {
-    this.log(`install flow started (${this.state.trigger}${fromIndex ? `, from ${this.opts.tasks[fromIndex].id}` : ""})`);
-    for (let index = fromIndex; index < this.opts.tasks.length; index++) {
-      const task = this.opts.tasks[index];
+  private async runFrom(tasks: FlowTask[], fromIndex: number): Promise<FlowView> {
+    this.log(`install flow started (${this.state.trigger}${fromIndex ? `, from ${tasks[fromIndex].id}` : ""})`);
+    for (let index = fromIndex; index < tasks.length; index++) {
+      const task = tasks[index];
       const step = this.state.steps[index];
       this.state.currentStep = task.id;
       step.status = "running";

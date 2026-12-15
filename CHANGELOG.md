@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 0.13.0  
+**Current version:** 0.13.1  
 **Last updated:** 2026-12-15T18:54:37Z  
+
+---
+
+## [0.13.1] - 2026-12-16
+
+**PR:** #187  
+
+**Bug fixes**
+- Opening the app no longer installs anything or connects AI tools: installing starts when you press the button
+- AI tools are connected only when you tick them; automatic repair, updates and restarts keep existing connections and never add one
+- Automatic repair no longer installs or downloads anything
+- Saving a model changes the model only
 
 ---
 

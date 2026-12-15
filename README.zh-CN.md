@@ -80,7 +80,7 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 | Brain | 创建 brain，并让 gbrain 使用所选 LLM |
 | Ollama、嵌入模型 | 安装用于搜索的本地嵌入模型（约 2.3 GB） |
 | 服务 | 在 `127.0.0.1` 启动 gbrain 服务 |
-| AI 工具 | 连接找到的 Claude Code、Codex、Cursor、omp、pi 配置 |
+| AI 工具 | 只连接您勾选的 Claude Code、Codex、Cursor、omp、pi 配置 |
 | 文档目录 | 创建 `~/gbrain` 并索引放入的文档 |
 | 开机启动 | 登录时启动（Windows Run 键、macOS LaunchAgent） |
 

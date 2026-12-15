@@ -23,6 +23,7 @@ export function mockFeedbackMethods(): FeedbackViewMethods {
     system: input.includeSystem ? SYSTEM : null,
     attachments: [...(input.attachLogs ? [m("feedback-send.logs-note")] : []), ...(input.images ?? []).map((image) => m("feedback-send.image-note", { name: image.name, size: "" }))],
   });
+  let nextId = 1;
   const sent: SentFeedback[] = [];
   const target = m("feedback-send.target", { repo: GITHUB_REPO });
   return {
@@ -42,7 +43,7 @@ export function mockFeedbackMethods(): FeedbackViewMethods {
       const imagePaths = (input.images ?? []).map((image) => `${FOLDER}\\${image.name}`);
       const zipPath = input.attachLogs ? `${FOLDER}\\logs-mock.zip` : null;
       const hasFiles = imagePaths.length > 0 || zipPath !== null;
-      sent.unshift({ id: `mock-${sent.length + 1}`, title: draft.title, sender: senderText(input), sentAt: new Date().toISOString(), url, folder: hasFiles ? FOLDER : null, imagePaths, zipPath });
+      sent.unshift({ id: `mock-${nextId++}`, title: draft.title, sender: senderText(input), sentAt: new Date().toISOString(), url, folder: hasFiles ? FOLDER : null, imagePaths, zipPath });
       return { mode: "browser", url, isBrowserOpened: true, isShortened, folder: hasFiles ? FOLDER : null, imagePaths, zipPath, zipError: null, imagesFailed: [] };
     },
     openFeedbackUrl: async () => ({ opened: true }),

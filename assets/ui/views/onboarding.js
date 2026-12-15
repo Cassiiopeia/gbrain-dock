@@ -157,6 +157,15 @@ function autostartNoticeHtml(onboarding) {
     </div>`;
 }
 
+/** What the install button downloads and leaves alone, said before the press. */
+function installPromptHtml() {
+  return `
+    <div class="between" style="margin-top:12px;">
+      <div class="muted">${t("onboarding.installNote")}</div>
+      <button class="btn btn-primary" type="button" data-flow-action="start">${t("onboarding.startInstall")}</button>
+    </div>`;
+}
+
 /** During first-run setup draws the step dots on top, and once installed draws the remaining steps (documents, session) once. */
 function paintFirstRun(flow) {
   const dots = document.getElementById("first-run-dots");
@@ -234,7 +243,8 @@ function bindFlowCard(root, card) {
     if (!button) return;
     const stepId = button.dataset.step;
     const action = button.dataset.flowAction;
-    if (action === "retry") void withBusy(button, () => startFlow(card, stepId));
+    if (action === "start") void withBusy(button, () => startFlow(card));
+    else if (action === "retry") void withBusy(button, () => startFlow(card, stepId));
     else if (action === "recheck") void withBusy(button, () => loadAndDraw(root));
     else if (action === "copy-manual") void copyManual(stepId);
     else if (action === "open-docs") void withBusy(button, openDocsFolder);
@@ -260,7 +270,7 @@ async function checkHealthSafely(signal) {
 
 /** No key is needed: during the first steps the language model card is an optional fold-out instead of the first thing the user sees. */
 function keyCardHtml(llm) {
-  const card = llmCardHtml(llm, t("onboarding.keyCardTitle"), { submitLabel: llm.provider ? t("onboarding.saveAndVerify") : t("onboarding.saveAndStartInstall") });
+  const card = llmCardHtml(llm, t("onboarding.keyCardTitle"), { submitLabel: t("onboarding.saveAndVerify") });
   return firstRunStep() !== null && !llm.provider ? `<details class="optional-key"><summary>${t("onboarding.optionalKeySummary")}</summary>${card}</details>` : card;
 }
 
@@ -270,7 +280,7 @@ const FLOW_PLACEHOLDER = skelBody([90, 70, 80], { label: t("onboarding.loading")
  * Draws the view. The first-run guide appears as soon as the onboarding state is there; the install flow card follows when the
  * flow and the health check have answered (the check can take a while). `alive` turns false once the user left.
  */
-async function loadAndDraw(root, { skipAutoStart = false, signal, alive = () => true } = {}) {
+async function loadAndDraw(root, { signal, alive = () => true } = {}) {
   stopPolling();
   docsFolder = undefined;
   const flowRequest = apiFetch("/api/onboarding/flow", { signal });
@@ -287,12 +297,11 @@ async function loadAndDraw(root, { skipAutoStart = false, signal, alive = () => 
     <div id="flow-card" class="card" aria-busy="true">${FLOW_PLACEHOLDER}</div>
     ${autostartNoticeHtml(onboarding)}
   `;
-  // Saving a key starts the automatic install flow immediately without requiring another click.
   bindLanguagePicker();
   bindLlmCard({
     onSaved: async () => {
-      await loadAndDraw(root, { skipAutoStart: true });
-      await startFlow(document.getElementById("flow-card"));
+      // Saving a model changes the model only; installing is its own button
+      await loadAndDraw(root);
     },
   });
   root.querySelector("[data-go-settings]")?.addEventListener("click", () => {
@@ -313,13 +322,14 @@ async function loadAndDraw(root, { skipAutoStart = false, signal, alive = () => 
   if (maintenance) {
     // The server comes back when maintenance ends, so redraw every 10 seconds until then.
     const timer = setTimeout(() => {
-      if (card.isConnected) void loadAndDraw(root, { skipAutoStart: true });
+      if (card.isConnected) void loadAndDraw(root);
     }, 10_000);
     stopPolling = () => clearTimeout(timer);
   } else if (flow.status === "running") {
     watchFlow(card);
-  } else if (!skipAutoStart && flow.status === "idle" && health && !health.ok) {
-    void startFlow(card);
+  } else if (flow.status === "idle" && health && !health.ok) {
+    // Nothing is installed by opening the screen: the person presses the button
+    card.insertAdjacentHTML("beforeend", installPromptHtml());
   }
 }
 

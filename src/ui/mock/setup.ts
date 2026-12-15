@@ -27,6 +27,10 @@ export function mockSetupAndBrains(firstRun: boolean, listHarnesses: EngineAdapt
 
   return {
     ...brains,
+    async listBrains() {
+      const { brains: stores } = await brains.listBrains();
+      return { brains: stores, isJoinOnly: stores.length > 0 && !done.has("store") };
+    },
     async getSetupDetection() {
       const teamStores = (await brains.listBrains()).brains.map((brain) => ({ id: brain.id, name: brain.name, enabled: brain.enabled, hasKey: brain.hasKey, managed: brain.hasAdminKey }));
       const targets = await listHarnesses();

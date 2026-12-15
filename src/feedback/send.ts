@@ -53,6 +53,8 @@ function oneLine(value: unknown): string {
 
 export function parseFeedbackInput(value: unknown): FeedbackInput {
   const raw = (value ?? {}) as Record<string, unknown>;
+  // Older forms offered privacy that the public issue page cannot provide.
+  if (raw.isPrivate !== undefined && raw.isPrivate !== false) throw new DockError("bad_request", m("feedback-send.public-only"));
   if (!FEEDBACK_KINDS.includes(raw.kind as FeedbackInput["kind"])) throw new DockError("bad_request", m("feedback-send.kind"));
   if (typeof raw.title !== "string" || !raw.title.trim()) throw new DockError("bad_request", m("feedback-send.title-empty"));
   if (raw.title.trim().length > FEEDBACK_TITLE_MAX) throw new DockError("bad_request", m("feedback-send.title-long", { max: FEEDBACK_TITLE_MAX }));

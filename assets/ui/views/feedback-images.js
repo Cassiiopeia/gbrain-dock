@@ -48,7 +48,7 @@ function thumbsHtml() {
     .join("");
 }
 
-/** "Images" row of the preview step: names and sizes of the files to be uploaded. */
+/** "Images" row of the preview step: names and sizes of the files to save locally. */
 export function imagesPreviewRow() {
   if (!attached.length) return [];
   const list = `<ul class="set-help fb-image-list">${attached.map((image) => `<li>${esc(image.name)} · ${fmtBytes(image.size)}</li>`).join("")}</ul>`;

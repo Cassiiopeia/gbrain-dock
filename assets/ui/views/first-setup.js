@@ -156,8 +156,8 @@ async function copyBrain() {
   paint(true);
   try {
     // The one yes: tools left on that ran on the old brain move to the copy
-    const isRepointChosen = state.tools.some((tool) => tool.isOn && isRepointable(tool, state.plan));
-    await post("/api/first-setup/apply", { source: state.plan.source, repointTools: isRepointChosen });
+    const toolsToRepoint = state.tools.filter((tool) => tool.isOn && isRepointable(tool, state.plan)).map((tool) => tool.id);
+    await post("/api/first-setup/apply", { source: state.plan.source, repointTools: toolsToRepoint });
     state.applied = await followCopy();
     // The tools are connected next: the screen says so instead of staying on "copying"
     showCopy({ phase: "switch", copiedBytes: state.applied.ledger.sizeBytes, totalBytes: state.applied.ledger.sizeBytes }, 1);

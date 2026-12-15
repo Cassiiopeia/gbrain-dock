@@ -25,7 +25,7 @@ export function mockFirstSetupMethods(): FirstSetupViewMethods {
     }),
     applyFirstSetupImport: async (request) => {
       startedAt = Date.now();
-      isRepointed = request.repointTools;
+      isRepointed = request.repointTools.length > 0;
       return { started: true };
     },
     firstSetupProgress: async () => {

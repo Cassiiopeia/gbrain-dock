@@ -47,7 +47,8 @@ const RUNNING_PHASES = new Set(["copy", "check", "switch"]);
 interface SourceRequest {
   source: string;
   /** The one yes: repoint the tools that still run on the old brain. */
-  repointTools?: boolean;
+  /** Ids of the tools the person left on that may move to the copy; tools switched off keep their settings. */
+  repointTools?: string[];
 }
 
 export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHandler> {
@@ -101,9 +102,10 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
           deps.restartServer();
           // Tools still on the old brain keep writing there: repointed only on the one yes, otherwise reported
           const tools = findToolsOnOldBrain(ctx, plan.source);
-          const repoint = request.repointTools === true && tools.repointable.length ? applyRepoint(ctx, tools.repointable, ledgerFolder(ctx)) : null;
+          const chosen = tools.repointable.filter((entry) => request.repointTools?.includes(entry.tool));
+          const repoint = chosen.length ? applyRepoint(ctx, chosen, ledgerFolder(ctx)) : null;
           if (repoint) await deps.connectTools(deps.requestCtx(true));
-          run = { ...run, phase: "done", result: { ledger, toolsStillOnOldBrain: repoint ? [] : tools.repointable, repointSkipped: repoint?.skipped ?? [] } };
+          run = { ...run, phase: "done", result: { ledger, toolsStillOnOldBrain: tools.repointable.filter((entry) => !chosen.includes(entry)), repointSkipped: repoint?.skipped ?? [] } };
         } catch (error) {
           // The run state tells the screen how it ended (stopped or failed)
           const isDockError = error instanceof DockError;
@@ -137,7 +139,8 @@ export function liveBrainImportRoutes(requestCtx: (apply: boolean) => Ctx, resta
   return brainImportRoutes({
     requestCtx,
     probe: gbrainLockProbe,
-    connectTools: async (ctx) => void (await harnessCommand(ctx, { action: "apply" })),
+    // Only refreshes connections that already exist: a new one needs the person's yes, given per tool on the screen
+    connectTools: async (ctx) => void (await harnessCommand(ctx, { action: "apply", onlyConnected: true })),
     disconnectTools: async (ctx) => void (await harnessCommand(ctx, { action: "remove" })),
     setBrainHome: (ctx, folder) => void applyConfigPatch(ctx, { paths: { gbrainHome: folder } }),
     restartServer,

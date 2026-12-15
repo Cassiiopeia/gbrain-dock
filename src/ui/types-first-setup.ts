@@ -34,7 +34,7 @@ export interface FirstSetupViewMethods {
   discoverFirstSetup(): Promise<BrainDiscovery>;
   planFirstSetupImport(request: { source: string }): Promise<FirstSetupPlan>;
   /** Starts the copy as a job; follow it with progress. */
-  applyFirstSetupImport(request: { source: string; repointTools: boolean }): Promise<{ started: true }>;
+  applyFirstSetupImport(request: { source: string; repointTools: string[] }): Promise<{ started: true }>;
   firstSetupProgress(): Promise<FirstSetupProgress>;
   stopFirstSetupImport(): Promise<{ stopped: boolean }>;
   undoFirstSetupImport(): Promise<FirstSetupUndone>;

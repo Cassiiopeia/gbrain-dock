@@ -310,7 +310,12 @@ export async function removal(h: Helpers): Promise<void> {
     expect(userAfter[0]!.includes("keep-me") && !/"gbrain"/.test(userAfter[0]!), "Claude: the user's MCP entry stays, the gbrain one is gone");
     expect(!/gbrain/.test(userAfter[1]!) && userAfter[1]!.includes("user-hook"), "Claude settings: no gbrain hook, the user's hook stays");
     expect(userAfter[2]!.includes("keep-me") && !/mcp_servers\.gbrain\]/.test(userAfter[2]!), "Codex: the user's settings stay, the gbrain entry is gone");
-    expect(JSON.stringify(JSON.parse(userAfter[0]!)) === JSON.stringify(JSON.parse(userBefore[0]!)) && userAfter[1] === userBefore[1] && userAfter[2]!.trim() === userBefore[2]!.trim(), "the user's AI tool files are the same as before the install");
+    // Content must be unchanged; a byte difference (formatting, line ends) is printed so it can be traced to its writer.
+    const isSameJson = (before: string, after: string) => JSON.stringify(JSON.parse(after)) === JSON.stringify(JSON.parse(before));
+    userFiles.forEach((file, index) => {
+      if (userAfter[index] !== userBefore[index]) console.log(`    DIAG ${file.split(/[\\/]/).slice(-2).join("/")} differs in bytes: before ${userBefore[index]!.length} chars, after ${userAfter[index]!.length}, CRLF after: ${userAfter[index]!.includes("\r\n")}, first difference at ${[...userBefore[index]!].findIndex((c, i) => c !== userAfter[index]![i])}`);
+    });
+    expect(isSameJson(userBefore[0]!, userAfter[0]!) && isSameJson(userBefore[1]!, userAfter[1]!) && userAfter[2]!.trim() === userBefore[2]!.trim(), "the user's AI tool files have the same content as before the install");
     await shot("07-after-everything");
 
     console.log("  Control Panel > Programs and Features");

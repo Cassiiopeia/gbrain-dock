@@ -51,7 +51,7 @@ The macOS build is experimental while it is developed alongside the Windows vers
 
 #### macOS: first start (Gatekeeper)
 
-The app is ad-hoc signed but not notarized by Apple, so the first start is blocked with "cannot be opened because the developer cannot be verified". Use one of these once:
+Release dmgs are signed with a Developer ID certificate and notarized by Apple, so the first start needs no workaround. Releases published before notarization was added, and builds made by a fork, are only ad-hoc signed: macOS then blocks the first start with "cannot be opened because the developer cannot be verified". Use one of these once:
 
 - In Finder, **right-click GBrain-Dock → Open**, then **Open** in the dialog; or
 - **System Settings → Privacy & Security → Open Anyway**; or

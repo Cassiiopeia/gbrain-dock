@@ -69,10 +69,33 @@ function bindInvite(body) {
   const area = body.querySelector('textarea[data-field="invite"]');
   if (!area) return;
   const preview = body.querySelector("[data-invite-preview]");
-  let asked = 0;
-  const check = async () => {
-    const mine = ++asked;
-    if (!area.value.trim()) return (preview.innerHTML = "");
+  const picker = body.querySelector("[data-file-for]");
+  const fileName = body.querySelector("[data-file-name]");
+  const submit = body.querySelector('[type="submit"]');
+  let revision = 0;
+  // File reads and server checks share one revision so the latest input always wins.
+  const check = async (file) => {
+    const mine = ++revision;
+    preview.replaceChildren();
+    fileName.textContent = file?.name ?? "";
+    picker.value = "";
+    submit.disabled = Boolean(file);
+    if (file) {
+      area.value = "";
+      try {
+        if (file.size > 16_384) throw new RangeError();
+        const text = await file.text();
+        if (mine !== revision || !body.isConnected) return;
+        area.value = text;
+      } catch {
+        if (mine !== revision || !body.isConnected) return;
+        preview.innerHTML = `<p class="guide-error" role="alert">${esc(t("guide.fileError"))}</p>`;
+        return;
+      } finally {
+        if (mine === revision) submit.disabled = false;
+      }
+    }
+    if (!area.value.trim()) return;
     let html;
     try {
       const { name, url } = await post("/api/brains/invite/check", { text: area.value });
@@ -80,16 +103,12 @@ function bindInvite(body) {
     } catch (error) {
       html = `<p class="guide-error" role="alert">${esc(error.message)}</p>`;
     }
-    if (mine === asked && body.isConnected) preview.innerHTML = html;
+    if (mine === revision && body.isConnected) preview.innerHTML = html;
   };
   area.addEventListener("input", () => void check());
-  body.querySelector("[data-file-for]")?.addEventListener("change", async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    body.querySelector("[data-file-name]").textContent = file.name;
-    // An invite is a few hundred characters; a large file is some other file and is not read into the page.
-    area.value = file.size > 16_384 ? file.name : await file.text();
-    await check();
+  picker.addEventListener("change", () => {
+    const file = picker.files?.[0];
+    if (file) void check(file);
   });
 }
 
@@ -112,6 +131,7 @@ function formStep(body, env) {
   body.querySelector("[data-other-ai]")?.addEventListener("click", env.showProgress);
   body.querySelector("form").addEventListener("submit", (event) => {
     event.preventDefault();
+    if (event.currentTarget.querySelector('[type="submit"]').disabled) return;
     void attempt(body, env, async () => {
       const answers = answersOf(body);
       const outcome = await runStep(mode.id, step.id, answers);

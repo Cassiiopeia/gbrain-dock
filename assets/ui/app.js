@@ -1,6 +1,6 @@
 // Web UI entry: the sidebar router. Each view lives in views/, shared helpers in core.js, loading in loader.js.
 
-import { apiFetch, beginFirstRun, closeModal, esc, initTheme, initVersionBadge, loadFeatures, setNavigator, setViewRenderer, syncOnboardingNav, updateTopStatus } from "./core.js";
+import { apiFetch, beginFirstRun, closeModal, esc, initTheme, initVersionBadge, loadFeatures, setFirstRunStep, setNavigator, setViewRenderer, syncOnboardingNav, updateTopStatus } from "./core.js";
 import { createViewContext } from "./loader.js";
 import { mountNavSections } from "./views/nav-sections.js";
 import { initUpdateBanner } from "./update-banner.js";
@@ -116,6 +116,7 @@ async function refreshLogDot() {
 }
 
 function selectView(view) {
+  if (currentView === "guide" && view !== "guide") refreshSetupStatus();
   currentView = view;
   // The guide covers the whole window.
   document.body.classList.toggle("guide-open", view === "guide");
@@ -185,7 +186,8 @@ async function refreshOnboardingSidebar(statusPromise, progressPromise) {
   const status = statusRes.status === "fulfilled" ? statusRes.value : null;
   const progress = progressRes.status === "fulfilled" ? progressRes.value : null;
   // A new install without a brain yet starts the first-run steps (AI tools, documents, sessions); no model or key is needed.
-  if (status?.onboardingCompleted === false && !status?.isJoinOnly) beginFirstRun();
+  if (status?.isJoinOnly) setFirstRunStep(null);
+  else if (status?.onboardingCompleted === false) beginFirstRun();
   if (flow || health || status) syncOnboardingNav(!setupState({ flow, health, status, maintenance: maintenanceFrom(status, progress) }).pending);
 }
 
@@ -209,12 +211,16 @@ setNavigator(navigate);
 initTheme();
 initVersionBadge();
 initNavigation();
-const statusPromise = apiFetch("/api/status");
-const progressPromise = apiFetch("/api/maintenance/progress").catch(() => null);
-Promise.all([statusPromise, progressPromise]).then(([status, progress]) => updateTopStatus(status, { maintenance: Boolean(maintenanceFrom(status, progress)) })).catch(() => {
-  // Status pill stays in checking state until dashboard or refresh succeeds.
-});
-void refreshOnboardingSidebar(statusPromise, progressPromise);
+// Joining a team changes both the top status and the local setup steps.
+function refreshSetupStatus() {
+  const statusPromise = apiFetch("/api/status");
+  const progressPromise = apiFetch("/api/maintenance/progress").catch(() => null);
+  Promise.all([statusPromise, progressPromise]).then(([status, progress]) => updateTopStatus(status, { maintenance: Boolean(maintenanceFrom(status, progress)) })).catch(() => {
+    // Status pill stays in checking state until dashboard or refresh succeeds.
+  });
+  void refreshOnboardingSidebar(statusPromise, progressPromise);
+}
+refreshSetupStatus();
 void showServerMenu();
 /** Screens the launcher opens; only these give way to the first-run guide. */
 const START_VIEWS = ["", "onboarding", "dashboard"];

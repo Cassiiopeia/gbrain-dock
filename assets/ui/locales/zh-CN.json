@@ -1304,6 +1304,7 @@
   "guide.backToChoice": "返回选择",
   "guide.advanced": "高级",
   "guide.optional": "（可选）",
+  "guide.fileError": "请选择不超过 16 KB 的可读邀请文件或粘贴其内容。",
   "guide.chooseFile": "选择邀请文件",
   "guide.paste": "或在此粘贴邀请文件的内容",
   "guide.start": "开始设置",

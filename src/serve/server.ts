@@ -274,8 +274,8 @@ export class GbrainServer {
     const cmd = [where.bun, where.cli, "serve", "--http", "--port", String(this.port), "--bind", this.ctx.config.bind, "--suppress-bootstrap-token"];
     let child: ChildHandle;
     try {
-      mkdirSync(this.ctx.gbrainHome, { recursive: true });
-      child = this.spawnFn(cmd, { env, cwd: this.ctx.gbrainHome, onOutput: (source, text) => this.onOutput(source, text) });
+      mkdirSync(saved.gbrainHome, { recursive: true });
+      child = this.spawnFn(cmd, { env, cwd: saved.gbrainHome, onOutput: (source, text) => this.onOutput(source, text) });
     } catch (e) {
       // fail() records the reason and schedules the retry like any other crash.
       this.fail(launchGeneration, `spawn failed: ${errorMessage(e)}`);
@@ -307,7 +307,7 @@ export class GbrainServer {
     while (Date.now() < deadline) {
       if (launchGeneration !== this.generation || this.child !== child) return;
       const probe = await this.health(this.port);
-      if (probe.ok) {
+      if (probe.ok || probe.isBrainMissing) { // brainless server is up, it opens a brain by itself later
         if (launchGeneration !== this.generation) return;
         this.markHealthy(probe.version);
         return;
@@ -356,7 +356,7 @@ export class GbrainServer {
       if (loopGeneration !== this.generation || this.state !== "running") return;
       const probe = await this.health(this.port);
       if (loopGeneration !== this.generation || this.state !== "running") return;
-      if (probe.ok) {
+      if (probe.ok || probe.isBrainMissing) {
         this.healthFails = 0;
         this.version = probe.version;
         return;

@@ -27,6 +27,10 @@ const ICONS = {
   shieldOk: '<path d="M12 2l8 4v6c0 5.2-3.4 9.5-8 10-4.6-.5-8-4.8-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>',
 
   // Components
+  toolClaudeCode: '<path d="M12 3v18"/><path d="M4.2 7.5l15.6 9"/><path d="M4.2 16.5l15.6-9"/>',
+  toolCodex: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 10l3 2-3 2"/><path d="M13 15h3"/>',
+  toolOmp: '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 9v6"/>',
+  toolPi: '<path d="M4 7h16"/><path d="M8 7v12"/><path d="M16 7v8a3 3 0 0 0 3 3"/>',
   gbrain: '<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1"/><circle cx="7" cy="17" r="1"/>',
   ollama: '<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
   embedding: '<path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/>',
@@ -49,7 +53,22 @@ const ICONS = {
   undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
   paperclip: '<path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+
+  // Marks: done, close, add, waiting, skipped, working, fold arrows
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  close: '<path d="M18 6L6 18M6 6l12 12"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  circle: '<circle cx="12" cy="12" r="8"/>',
+  minus: '<path d="M5 12h14"/>',
+  progress: '<path d="M21 12a9 9 0 1 1-9-9"/>',
+  chevronUp: '<polyline points="18 15 12 9 6 15"/>',
+  modeSolo: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  modeJoinTeam: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5M17 8v6M14 11h6"/>',
+  modeHostTeam: '<rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01"/>',
 };
+
+/** Size scale in pixels: every icon uses one of these (a number is still accepted for the few exceptions). */
+export const ICON_SIZES = { small: 12, medium: 16, large: 20, xlarge: 24 };
 
 const STATUS_ICON_NAME = {
   running: "statusOk",
@@ -59,11 +78,18 @@ const STATUS_ICON_NAME = {
   maintenance: "refresh",
 };
 
-/** Inline SVG markup of the named icon. */
-export function icon(name, { size = 16, className = "icon" } = {}) {
+/** Inline SVG markup of the named icon: colour from currentColor (tokens), `label` makes it readable by screen readers (else hidden). */
+export function icon(name, { size = "medium", className = "icon", label = "" } = {}) {
   const body = ICONS[name] ?? ICONS.statusMuted;
+  const pixels = ICON_SIZES[size] ?? size;
   const cls = className ? ` class="${className}"` : "";
-  return `<svg${cls} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const access = label ? `role="img" aria-label="${label.replace(/"/g, "&quot;")}"` : 'aria-hidden="true"';
+  return `<svg${cls} width="${pixels}" height="${pixels}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" ${access}>${body}</svg>`;
+}
+
+/** Fills every `[data-icon]` placeholder under `root` (static HTML cannot call icon()). */
+export function hydrateIcons(root = document) {
+  for (const host of root.querySelectorAll("[data-icon]")) host.innerHTML = icon(host.dataset.icon, { size: host.dataset.iconSize || "medium" });
 }
 
 /** Status icon for a state (running, degraded, error, stopped, maintenance). */

@@ -1,6 +1,7 @@
 // Screenshots for the feedback form: picked, pasted or dropped, checked by their first bytes, shown as thumbnails.
 // The engine re-checks with the same rules (this side only reports problems right away).
 
+import { icon } from "../icons.js";
 import { esc, fmtBytes, showToast } from "../core.js";
 import { t } from "../i18n.js";
 import { rowHtml } from "./set-rows.js";
@@ -41,7 +42,7 @@ function thumbsHtml() {
     .map(
       (image, index) => `<figure class="fb-thumb" title="${esc(image.name)} · ${fmtBytes(image.size)}">
         <img src="${image.url}" alt="${esc(image.name)}">
-        <button class="fb-thumb-x" type="button" data-remove="${index}" aria-label="${esc(t("feedbackImages.removeAria", { name: image.name }))}">×</button>
+        <button class="fb-thumb-x" type="button" data-remove="${index}" aria-label="${esc(t("feedbackImages.removeAria", { name: image.name }))}">${icon("close", { size: "small" })}</button>
       </figure>`,
     )
     .join("");

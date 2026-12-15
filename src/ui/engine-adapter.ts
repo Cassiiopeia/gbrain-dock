@@ -19,6 +19,7 @@ import { discoverMethods } from "./engine-discover.ts";
 import { storageMethods } from "./engine-storage.ts";
 import { logMethods } from "./engine-logs.ts";
 import { brainMethods } from "./engine-brains.ts";
+import { firstSetupMethods } from "./engine-first-setup.ts";
 import { setupMethods } from "./engine-setup.ts";
 import { memoryMethods } from "./engine-memory.ts";
 import { feedbackMethods } from "./engine-feedback.ts";
@@ -313,6 +314,7 @@ export function createEngineAdapter(deps: EngineAdapterDeps): EngineAdapter {
       return answer.data;
     },
     ...brainMethods(calls),
+    ...firstSetupMethods(calls),
     ...setupMethods(calls),
     ...feedbackMethods(calls),
     ...backfillMethods(calls),

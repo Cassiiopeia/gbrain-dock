@@ -1,0 +1,5 @@
+description=Icons are real assets (assets/ui/icons.js), never emoji, symbols, arrows or shapes typed as characters
+paths=assets/ui/
+extensions=.js,.html,.css
+exclude=assets/ui/locales/
+pattern=[←-⇿⌀-⏿■-◿☀-➿⤀-⥿⬀-⯿×]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF]

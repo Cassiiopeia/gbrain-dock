@@ -2,7 +2,7 @@
 // if everything is already installed it shows "installed", if anything is missing with a key stored it starts
 // the automatic install flow without extra clicks, and saving a key starts the flow automatically.
 
-import { apiFetch, beginFirstRun, copyText, esc, firstRunStep, navigateTo, productName, showToast, syncOnboardingNav, withBusy } from "../core.js";
+import { apiFetch, beginFirstRun, copyText, esc, firstRunStep, navigateTo, productName, showToast, syncOnboardingNav, updateTopStatus, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { bindLlmCard, llmCardHtml } from "./llm.js";
 import { bindLanguagePicker, languagePickerHtml } from "./language.js";
@@ -178,7 +178,7 @@ function paintFirstRun(flow) {
     finish.innerHTML = "";
     return;
   }
-  dots.innerHTML = stepDotsHtml({ hasKey: true, installed });
+  dots.innerHTML = stepDotsHtml({ installed });
   if (installed && !finish.firstChild) mountFinish(finish, { onStep: repaint });
   else if (!installed) finish.innerHTML = "";
 }
@@ -186,6 +186,8 @@ function paintFirstRun(flow) {
 function showFlow(card, flow) {
   const shown = withMaintenance(flow);
   lastFlow = shown;
+  // The top pill must not keep saying "Setup needed" once the install is through
+  if (flow.status === "done" || flow.status === "partial") void apiFetch("/api/status").then((status) => updateTopStatus(status)).catch(() => {});
   if (!maintenance) syncOnboardingNav(!setupState({ flow }).pending);
   card.innerHTML = flowCardInnerHtml(shown);
   paintFirstRun(shown);
@@ -266,6 +268,12 @@ async function checkHealthSafely(signal) {
   }
 }
 
+/** No key is needed: during the first steps the language model card is an optional fold-out instead of the first thing the user sees. */
+function keyCardHtml(llm) {
+  const card = llmCardHtml(llm, t("onboarding.keyCardTitle"), { submitLabel: t("onboarding.saveAndVerify") });
+  return firstRunStep() !== null && !llm.provider ? `<details class="optional-key"><summary>${t("onboarding.optionalKeySummary")}</summary>${card}</details>` : card;
+}
+
 const FLOW_PLACEHOLDER = skelBody([90, 70, 80], { label: t("onboarding.loading"), hasTitle: true });
 
 /**
@@ -285,7 +293,7 @@ async function loadAndDraw(root, { signal, alive = () => true } = {}) {
     <div id="first-run-dots"></div>
     <div id="first-run-finish"></div>
     <div class="card row" style="justify-content:space-between;align-items:center;"><span class="muted">${t("language.hint")}</span>${languagePickerHtml()}</div>
-    ${llmCardHtml(llm, t("onboarding.keyCardTitle"), { submitLabel: t("onboarding.saveAndVerify") })}
+    ${keyCardHtml(llm)}
     <div id="flow-card" class="card" aria-busy="true">${FLOW_PLACEHOLDER}</div>
     ${autostartNoticeHtml(onboarding)}
   `;

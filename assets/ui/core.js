@@ -264,7 +264,10 @@ export function firstRunStep() {
 
 function paintOnboardingNav() {
   if (onboardingDoneState === null) return;
-  document.querySelector(".nav-onboarding")?.classList.toggle("hidden", onboardingDoneState && !firstRunStep());
+  const entry = document.querySelector(".nav-onboarding");
+  entry?.classList.toggle("hidden", onboardingDoneState && !firstRunStep());
+  // Only optional steps are left: the entry stays, the "Needed" badge goes
+  entry?.classList.toggle("is-optional", onboardingDoneState);
 }
 
 /** Moves the step. null ends it (skipping included); once the install is done the setup menu entry goes away. */

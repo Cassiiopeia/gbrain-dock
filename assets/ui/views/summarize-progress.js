@@ -11,7 +11,7 @@ import { adviceHtml, bindAdvice, isOnlyResumable, stageDetailText } from "./run-
 import { errorCard } from "../loader.js";
 
 const POLL_MS = 1000;
-const STATE_MARK = { pending: "○", running: "◐", done: "✓", skipped: "–", failed: "✕" };
+const STATE_ICON = { pending: "circle", running: "progress", done: "check", skipped: "minus", failed: "close" };
 export const STATE_TEXT = {
   pending: t("summarizeProgress.statePending"),
   running: t("summarizeProgress.stateRunning"),
@@ -69,7 +69,7 @@ const shortLabel = (label) => label.split(" · ").pop();
 
 function stageListHtml(stages) {
   return `<ol class="sum-stages">${stages
-    .map((stage) => `<li class="sum-stage sum-stage-${esc(stage.state)}"><span class="sum-mark" aria-hidden="true">${STATE_MARK[stage.state]}</span><span class="sum-stage-name">${esc(shortLabel(stage.label))}</span><span class="muted">${esc(STATE_TEXT[stage.state])}${stageDetailText(stage) ? ` · ${esc(stageDetailText(stage))}` : ""}</span></li>`)
+    .map((stage) => `<li class="sum-stage sum-stage-${esc(stage.state)}"><span class="sum-mark" aria-hidden="true">${icon(STATE_ICON[stage.state])}</span><span class="sum-stage-name">${esc(shortLabel(stage.label))}</span><span class="muted">${esc(STATE_TEXT[stage.state])}${stageDetailText(stage) ? ` · ${esc(stageDetailText(stage))}` : ""}</span></li>`)
     .join("")}</ol>`;
 }
 

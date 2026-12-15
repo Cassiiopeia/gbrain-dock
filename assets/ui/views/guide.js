@@ -1,6 +1,7 @@
 // The first-run guide: three explanation slides, one question (how to use it), then the steps of the chosen way.
 // It covers the whole window. It opens by itself only when nothing is set up, and from Settings at any time.
 
+import { icon as lineIcon } from "../icons.js";
 import { apiFetch, esc, navigateTo, productName } from "../core.js";
 import { t } from "../i18n.js";
 import { bindLanguagePicker, languagePickerHtml } from "./language.js";
@@ -13,13 +14,9 @@ import { skelBody } from "../loader.js";
 const LATER = "gbrain-dock-guide-later";
 const SEEN = "gbrain-dock-guide-seen";
 
-const ICONS = {
-  "setup/mode-solo": '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
-  "setup/mode-join-team": '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5M17 8v6M14 11h6"/>',
-  "setup/mode-host-team": '<rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01"/>',
-};
-const FALLBACK_ICON = '<circle cx="12" cy="12" r="8"/>';
-const icon = (asset) => `<svg class="guide-mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[asset] ?? FALLBACK_ICON}</svg>`;
+// Mode asset id (from src/onboarding/modes.ts) > icon name; the art slot stays the asset id for the drawn version
+const MODE_ICON_NAME = { "setup/mode-solo": "modeSolo", "setup/mode-join-team": "modeJoinTeam", "setup/mode-host-team": "modeHostTeam" };
+const icon = (asset) => lineIcon(MODE_ICON_NAME[asset] ?? "circle", { size: "xlarge", className: "guide-mode-icon" });
 
 /** Whether the guide should open on its own. A failure to tell never puts it in the way. */
 export async function shouldOpenGuide() {
@@ -97,7 +94,7 @@ function stepsHtml() {
   const list = names.map((name, index) => {
     const result = state.results[mode.steps[index]?.id];
     const mark = index === state.index ? "is-current" : result ? (result.skipped ? "is-skipped" : "is-done") : "";
-    return `<li class="step-dot ${mark}" ${index === state.index ? 'aria-current="step"' : ""}><span class="step-num">${mark === "is-done" ? "✓" : mark === "is-skipped" ? "–" : index + 1}</span><span>${esc(name)}</span></li>`;
+    return `<li class="step-dot ${mark}" ${index === state.index ? 'aria-current="step"' : ""}><span class="step-num">${mark === "is-done" ? lineIcon("check", { size: "small" }) : mark === "is-skipped" ? lineIcon("minus", { size: "small" }) : index + 1}</span><span>${esc(name)}</span></li>`;
   });
   const step = mode.steps[state.index];
   // Each line names its step: two steps may report the same words ("Installed.").

@@ -71,8 +71,12 @@ foreach ($file in Get-ChildItem $scanDirectory -File) {
     Add-Result $file.Name 'clean' 'MpCmdRun exit 0'
   } elseif ($exitCode -eq 2) {
     $hasDetection = $true
-    $threatLine = ($output -split "`n" | Where-Object { $_ -match 'Threat' } | Select-Object -First 1)
-    Add-Result $file.Name 'detected' ("$threatLine".Trim())
+    # 위협 이름: 탐지 기록에서 이 파일의 마지막 항목
+    $threatName = ''
+    $detection = Get-MpThreatDetection | Where-Object { $_.Resources -match [regex]::Escape($file.Name) } | Select-Object -Last 1
+    if ($detection) { $threatName = (Get-MpThreat -ThreatID $detection.ThreatID).ThreatName }
+    if (-not $threatName) { $threatName = (($output -split "`n" | Where-Object { $_ -match 'Threat|found' } | Select-Object -First 1) -as [string]).Trim() }
+    Add-Result $file.Name 'detected' $threatName
   } else {
     Add-Result $file.Name 'not_checked' "MpCmdRun exit $exitCode"
   }

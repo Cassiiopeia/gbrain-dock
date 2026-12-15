@@ -16,3 +16,4 @@ jobs:
     with:
       tag: v0.9.0
       eicar_self_test: true
+# rerun after threat-name fix

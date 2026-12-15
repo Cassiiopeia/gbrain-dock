@@ -1,6 +1,7 @@
 // Shows the last two first-run steps (3 docs, 4 sessions) below the install checklist, one at a time.
 // The step dots at the top (1 key, 2 install, 3 docs, 4 sessions) show the current position even before install.
 
+import { icon } from "../icons.js";
 import { esc, firstRunStep, setFirstRunStep } from "../core.js";
 import { t } from "../i18n.js";
 import { mountDocsStep } from "./first-run-docs.js";
@@ -19,7 +20,7 @@ export function stepDotsHtml(state) {
   const current = currentIndex(state);
   const items = DOTS.map((label, index) => {
     const mark = index < current ? "is-done" : index === current ? "is-current" : "";
-    return `<li class="step-dot ${mark}" ${index === current ? 'aria-current="step"' : ""}><span class="step-num">${index < current ? "✓" : index + 1}</span><span>${esc(label)}</span></li>`;
+    return `<li class="step-dot ${mark}" ${index === current ? 'aria-current="step"' : ""}><span class="step-num">${index < current ? icon("check", { size: "small" }) : index + 1}</span><span>${esc(label)}</span></li>`;
   });
   return `<ol class="step-dots" aria-label="${esc(t("firstRun.stepsAria"))}">${items.join("")}</ol>`;
 }

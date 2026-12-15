@@ -1,6 +1,7 @@
 // How a merged-log entry is drawn, shared by the dashboard preview and the log screen. Times are shown in this PC's
 // local time (the entry keeps its exact UTC time in the tooltip); the level is a word and a mark, not only a colour.
 
+import { icon } from "../icons.js";
 import { esc, productName } from "../core.js";
 import { t } from "../i18n.js";
 
@@ -14,10 +15,10 @@ export const SOURCE_LABELS = {
 };
 
 export const LEVEL_META = {
-  ERROR: { label: t("logFormat.levelError"), mark: "✕", cls: "log-lvl-error" },
-  WARN: { label: t("logFormat.levelWarn"), mark: "!", cls: "log-lvl-warn" },
-  INFO: { label: t("logFormat.levelInfo"), mark: "i", cls: "log-lvl-info" },
-  DEBUG: { label: t("logFormat.levelDebug"), mark: "·", cls: "log-lvl-debug" },
+  ERROR: { label: t("logFormat.levelError"), icon: "statusErr", cls: "log-lvl-error" },
+  WARN: { label: t("logFormat.levelWarn"), icon: "statusWarn", cls: "log-lvl-warn" },
+  INFO: { label: t("logFormat.levelInfo"), icon: "statusInfo", cls: "log-lvl-info" },
+  DEBUG: { label: t("logFormat.levelDebug"), icon: "statusMuted", cls: "log-lvl-debug" },
 };
 
 const pad = (value) => String(value).padStart(2, "0");
@@ -41,7 +42,7 @@ export function logEntryHtml(entry, { compact = false, keyword = "" } = {}) {
   return `
     <div class="log-entry ${meta.cls}-row">
       <time class="log-ts" datetime="${esc(entry.ts)}" title="${esc(entry.ts)} (UTC)">${esc(fmtLogTime(entry.ts))}</time>
-      <span class="log-badge ${meta.cls}" title="${esc(meta.label)}"><span aria-hidden="true">${meta.mark}</span> ${esc(meta.label)}</span>
+      <span class="log-badge ${meta.cls}" title="${esc(meta.label)}"><span aria-hidden="true">${icon(meta.icon, { size: "small" })}</span> ${esc(meta.label)}</span>
       <span class="log-src" title="${esc(entry.source)}${entry.tag && entry.tag !== entry.source ? ` / ${esc(entry.tag)}` : ""}">${esc(source)}${esc(tag)}</span>
       <span class="log-msg">${highlight(message, keyword)}${more}${entry.isTimeInherited ? ` <span class="muted" title="${esc(t("logFormat.timeInheritedTitle"))}">${esc(t("logFormat.timeEstimated"))}</span>` : ""}</span>
     </div>`;

@@ -1,6 +1,7 @@
 // The first-run guide: three explanation slides, one question (how to use it), then the steps of the chosen way.
 // It covers the whole window. It opens by itself only when nothing is set up, and from Settings at any time.
 
+import { icon as lineIcon } from "../icons.js";
 import { apiFetch, esc, navigateTo, productName } from "../core.js";
 import { t } from "../i18n.js";
 import { bindLanguagePicker, languagePickerHtml } from "./language.js";
@@ -97,7 +98,7 @@ function stepsHtml() {
   const list = names.map((name, index) => {
     const result = state.results[mode.steps[index]?.id];
     const mark = index === state.index ? "is-current" : result ? (result.skipped ? "is-skipped" : "is-done") : "";
-    return `<li class="step-dot ${mark}" ${index === state.index ? 'aria-current="step"' : ""}><span class="step-num">${mark === "is-done" ? "✓" : mark === "is-skipped" ? "–" : index + 1}</span><span>${esc(name)}</span></li>`;
+    return `<li class="step-dot ${mark}" ${index === state.index ? 'aria-current="step"' : ""}><span class="step-num">${mark === "is-done" ? lineIcon("check", { size: "small" }) : mark === "is-skipped" ? lineIcon("minus", { size: "small" }) : index + 1}</span><span>${esc(name)}</span></li>`;
   });
   const step = mode.steps[state.index];
   // Each line names its step: two steps may report the same words ("Installed.").

@@ -2,14 +2,15 @@
 // and a 1-second poller of GET /api/onboarding/flow.
 
 import { apiFetch, esc } from "../core.js";
+import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 
 export const STEP_META = {
-  pending: { icon: "○", label: t("flow.statusPending"), cls: "pill-muted" },
-  running: { icon: "◐", label: t("flow.statusRunning"), cls: "pill-info" },
-  done: { icon: "✓", label: t("flow.statusDone"), cls: "pill-ok" },
-  skipped: { icon: "✓", label: t("flow.statusSkipped"), cls: "pill-muted" },
-  failed: { icon: "✕", label: t("flow.statusFailed"), cls: "pill-err" },
+  pending: { icon: "circle", label: t("flow.statusPending"), cls: "pill-muted" },
+  running: { icon: "progress", label: t("flow.statusRunning"), cls: "pill-info" },
+  done: { icon: "check", label: t("flow.statusDone"), cls: "pill-ok" },
+  skipped: { icon: "minus", label: t("flow.statusSkipped"), cls: "pill-muted" },
+  failed: { icon: "close", label: t("flow.statusFailed"), cls: "pill-err" },
 };
 
 /** What a skipped step found already in place, in the step's own terms. */
@@ -26,7 +27,7 @@ const SKIPPED_LABEL = {
 };
 
 /** An optional step (Ollama, the embedding model) that failed: the flow went on with keyword search only. */
-const OPTIONAL_FAILED = { icon: "!", label: t("flow.semanticOffLabel"), cls: "pill-warn" };
+const OPTIONAL_FAILED = { icon: "statusWarn", label: t("flow.semanticOffLabel"), cls: "pill-warn" };
 
 export const SEMANTIC_OFF_TEXT = t("flow.semanticOffText");
 
@@ -69,7 +70,7 @@ function stepRowHtml(step, { actions, manualOpen }) {
   const progress = step.status === "running" && step.progress;
   return `
     <li class="flow-step flow-${esc(step.status)}${step.status === "failed" && step.optional ? " flow-optional" : ""}">
-      <span class="flow-icon" aria-hidden="true">${meta.icon}</span>
+      <span class="flow-icon" aria-hidden="true">${icon(meta.icon)}</span>
       <div class="flow-body">
         <div class="between">
           <strong>${esc(step.label)}</strong>

@@ -1,0 +1,4 @@
+description=Tray, menu, dialog and installer code uses no emoji, check marks, shapes or dingbats as icons (arrows stay allowed inside comments and sentences)
+paths=src/
+extensions=.ts
+pattern=[■-◿☀-➿⬀-⯿]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF]

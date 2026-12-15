@@ -153,14 +153,14 @@ describe("ui-window command helpers", () => {
     expect(readWindowState(ctx)).toBeNull();
   });
 
-  test("the icon is a valid .ico with PNG images of 16, 32, 48 and 256 pixels", () => {
+  test("the icon is a valid .ico with PNG images of 16, 24, 32, 48, 64, 128 and 256 pixels", () => {
     const ico = icoBytes();
     const view = new DataView(ico.buffer);
     expect(view.getUint16(2, true)).toBe(1);
-    expect(view.getUint16(4, true)).toBe(4);
-    expect([ico[6], ico[22], ico[38], ico[54]]).toEqual([16, 32, 48, 0]);
-    const lastOffset = view.getUint32(54 + 12, true);
-    expect(lastOffset + view.getUint32(54 + 8, true)).toBe(ico.length);
+    expect(view.getUint16(4, true)).toBe(7);
+    expect([ico[6], ico[22], ico[38], ico[54], ico[70], ico[86], ico[102]]).toEqual([16, 24, 32, 48, 64, 128, 0]);
+    const lastOffset = view.getUint32(102 + 12, true);
+    expect(lastOffset + view.getUint32(102 + 8, true)).toBe(ico.length);
     // Each entry holds a PNG image.
     expect([...ico.slice(view.getUint32(6 + 12, true), view.getUint32(6 + 12, true) + 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
   });

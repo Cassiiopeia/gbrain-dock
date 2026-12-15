@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 0.8.3  
-**Last updated:** 2026-12-15T11:17:41Z  
+**Current version:** 0.9.0  
+**Last updated:** 2026-12-15T12:02:45Z  
+
+---
+
+## [0.9.0] - 2026-12-15
+
+**PR:** #157  
+
+**New features**
+- Open the console from the Mac menu bar.
+
+**Improvements**
+- Port G now identifies the app, web console and documentation.
+- Windows tray icons adapt to light and dark taskbars.
+- Mac disk images and app icons share the same artwork.
 
 ---
 

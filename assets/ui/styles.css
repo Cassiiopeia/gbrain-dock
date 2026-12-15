@@ -129,7 +129,7 @@ html, body {
 }
 
 .brand-logo { position: relative; width: 32px; height: 32px; flex-shrink: 0; }
-.brand-img { display: block; width: 32px; height: 32px; border-radius: var(--radius-m); }
+.brand-img { display: block; width: 32px; height: 32px; }
 
 /* The server state as a small dot on the logo's lower right corner, ringed in the sidebar colour. */
 .brand-status {
@@ -1262,7 +1262,7 @@ html, body {
 
 /* Uninstall confirmation modal */
 .uninstall-hero { display: flex; align-items: center; gap: 14px; }
-.uninstall-hero-icon { width: 44px; height: 44px; flex-shrink: 0; border-radius: var(--radius-l); }
+.uninstall-hero-icon { width: 44px; height: 44px; flex-shrink: 0; }
 .uninstall-hero-text { min-width: 0; flex: 1; }
 .uninstall-heading { margin: 0; font-size: 16px; font-weight: 700; color: var(--text); }
 .uninstall-lead { margin: 2px 0 0; font-size: 13px; line-height: 1.45; }
@@ -1309,7 +1309,9 @@ html, body {
 .brain-meta { display: flex; gap: 6px; flex-wrap: wrap; }
 .brain-actions { margin-top: auto; flex-wrap: wrap; }
 .brain-add { align-items: center; justify-content: center; border-style: dashed; cursor: pointer; font: inherit; color: var(--text-muted); min-height: 120px; }
-.brain-plus { font-size: 22px; line-height: 1; }
+.brain-plus { display: inline-flex; margin-bottom: 4px; }
+#brain-results { scroll-margin-top: 80px; }
+.brain-browse-head { align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 8px; flex-wrap: wrap; }
 .brain-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .brain-switch { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
 .brain-switch.hidden { display: none; }

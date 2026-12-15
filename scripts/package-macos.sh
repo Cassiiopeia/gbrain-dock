@@ -27,9 +27,9 @@ rm -f "$APP/Contents/MacOS/$CLI_NAME.sha256"
 ICONSET="$WORK/AppIcon.iconset"
 mkdir -p "$ICONSET"
 bun -e '
-import { brandPng } from "./src/core/brand-icon.ts";
+import { MAC } from "./scripts/mac-icons.ts";
 import { writeFileSync } from "node:fs";
-for (const size of [16, 32, 64, 128, 256, 512, 1024]) writeFileSync(`'"$ICONSET"'/size-${size}.png`, brandPng(size));
+for (const size of [16, 32, 64, 128, 256, 512, 1024]) writeFileSync(`'"$ICONSET"'/size-${size}.png`, Buffer.from(MAC[size], "base64"));
 '
 cp "$ICONSET/size-16.png" "$ICONSET/icon_16x16.png"
 cp "$ICONSET/size-32.png" "$ICONSET/icon_16x16@2x.png"
@@ -64,6 +64,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# 메뉴 막대는 앱과 같은 아키텍처로 빌드하여 별도 런타임 설치를 피한다.
+CPU="$ARCH"
+if [ "$CPU" = x64 ]; then CPU=x86_64; fi
+xcrun swiftc -O -target "$CPU-apple-macosx12.0" scripts/menu-bar.swift -o "$APP/Contents/MacOS/DockMenu"
+
 # Ad-hoc signature over the whole bundle (Apple Silicon refuses unsigned code; this is not a Developer ID signature).
 codesign --force --deep --sign - "$APP"
 codesign --verify --verbose=2 "$APP"
@@ -71,11 +76,23 @@ codesign --verify --verbose=2 "$APP"
 STAGE="$WORK/dmg"
 mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
+cp "$APP/Contents/Resources/AppIcon.icns" "$STAGE/.VolumeIcon.icns"
+
 ln -s /Applications "$STAGE/Applications"
 # hdiutil sizes the image from the folder and sometimes guesses too small ("No space left on device"):
 # give it the folder size plus 20% and 16 MB of headroom.
 STAGE_MB=$(du -sm "$STAGE" | cut -f1)
-hdiutil create -volname "$DISPLAY_NAME" -srcfolder "$STAGE" -size "$((STAGE_MB * 12 / 10 + 16))m" -ov -format UDZO "$DMG"
+hdiutil create -volname "$DISPLAY_NAME" -srcfolder "$STAGE" -size "$((STAGE_MB * 12 / 10 + 16))m" -ov -format UDRW "$WORK/volume.dmg"
+# 원본 폴더의 Finder 속성은 볼륨 루트에 복사되지 않으므로 압축 전 직접 설정한다.
+MOUNT="$WORK/mount"
+mkdir -p "$MOUNT"
+hdiutil attach -nobrowse -mountpoint "$MOUNT" "$WORK/volume.dmg"
+trap 'hdiutil detach "$MOUNT" || true' EXIT
+SetFile -a C "$MOUNT"
+hdiutil detach "$MOUNT"
+trap - EXIT
+hdiutil convert "$WORK/volume.dmg" -format UDZO -o "$DMG"
+rm -f "$WORK/volume.dmg"
 (cd "$ROOT/dist" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
 
 # Smoke test: the bundled binary starts and reports the version (an x64 build on an Apple Silicon runner needs Rosetta).

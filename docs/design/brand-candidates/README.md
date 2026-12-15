@@ -1,10 +1,10 @@
 # Logo (#79) and art style (#66) candidates
 
-Open `index.html` in a browser (one self-contained file). Nothing here is applied to the app.
+Open `index.html` in a browser (one self-contained file). Logo B (Port G) is in use. The art styles are proposals.
 
 - Logo: vector files in `logo/` (32 px grid, app tile and one-color tray versions), drawn by hand as SVG.
 - Art: `art/`, generated with Codex image generation through `pro-image`; `*-dark.webp` is recolored from the same drawing.
-- After the pick: apply the logo to every platform from one source and write `docs/image-harness` from the chosen style.
+- After the art pick: write `docs/image-harness` from the chosen style.
 
 ## Prompts
 

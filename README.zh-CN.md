@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/ui/logo.svg" width="80" height="80" alt="">
+
 # GBrain-Dock
 
 <picture>
@@ -45,7 +47,7 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 1. 从[最新发布](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)下载 `GBrain-Dock-<版本>-macos-arm64.dmg`（Apple Silicon）或 `-macos-x64.dmg`（Intel）。
 2. 打开 dmg，把 **GBrain-Dock** 拖到**应用程序**。
 3. 启动后，设置页面会在默认浏览器中打开。
-4. 目前请自行安装 [Ollama](https://ollama.com/download)；Ollama 自动安装暂时只支持 Windows。
+4. 找不到 Ollama 时会自动安装；位于 `/Applications`、Homebrew 或已在运行的 Ollama 会直接使用。
 
 #### macOS：首次启动（Gatekeeper）
 

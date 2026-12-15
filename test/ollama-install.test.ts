@@ -3,7 +3,8 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { ollamaReleaseUrl } from "../src/core/endpoints.ts";
 import { downloadFile, findSha256, type FetchFn, type SpawnRun } from "../src/core/download.ts";
 import { blobPath, installModel, installOllama, manifestPath, ollamaInstallDir, ollamaModelsDir, parseModelName } from "../src/core/ollama-install.ts";
 import { bunAssetName, bunReleaseUrl, embeddedBunPath, installBun, installGbrainPackage, planNpmRegistries } from "../src/core/runtime-install.ts";
@@ -29,7 +30,7 @@ function rangeServer(body: Uint8Array, ranges: (string | null)[] = []) {
   };
 }
 
-/** Stands in for tar.exe: "extracts" by writing the given files into the -C folder. */
+/** Stands in for tar, unzip and ditto: "extracts" by writing the given files into the -C or -d folder. */
 function fakeExtract(files: string[], calls: string[][] = []): SpawnRun {
   return async (cmd) => {
     calls.push(cmd);
@@ -44,7 +45,10 @@ function fakeExtract(files: string[], calls: string[][] = []): SpawnRun {
   };
 }
 
-const OLLAMA_ZIP = "https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip";
+// The archive and binary of this computer's OS: ollama-windows-amd64.zip + ollama.exe, ollama-darwin.tgz + ollama
+const OLLAMA_ZIP = ollamaReleaseUrl();
+const OLLAMA_ARCHIVE_NAME = basename(new URL(OLLAMA_ZIP).pathname);
+const OLLAMA_EXE_NAME = process.platform === "win32" ? "ollama.exe" : "ollama";
 const OLLAMA_SUMS = "https://github.com/ollama/ollama/releases/latest/download/sha256sum.txt";
 
 describe("downloadFile", () => {
@@ -122,29 +126,29 @@ describe("installOllama", () => {
     expect(saved.ollama.manage).toBe(true);
   });
 
-  // The automatic Ollama install is Windows-only for now (zip + ollama.exe); macOS and Linux install Ollama themselves.
-  test.skipIf(process.platform !== "win32")("downloads, verifies, extracts and records paths.ollama with ollama.manage", async () => {
+  test("downloads, verifies, extracts and records paths.ollama with ollama.manage", async () => {
     const ctx = tempCtx();
     const zip = bytes("PK-fake-zip-body");
     const calls: string[][] = [];
     const progress: string[] = [];
-    const fetch = fakeFetch({ [OLLAMA_SUMS]: () => new Response(`${sha(zip)}  ./ollama-windows-amd64.zip\n`), [OLLAMA_ZIP]: rangeServer(zip) });
-    const result = await installOllama(ctx, { fetch, spawn: fakeExtract(["ollama.exe", "lib/ollama/x.dll"], calls), onProgress: (p) => progress.push(p.phase) });
-    const exe = join(ollamaInstallDir(ctx), "ollama.exe");
+    const fetch = fakeFetch({ [OLLAMA_SUMS]: () => new Response(`${sha(zip)}  ./${OLLAMA_ARCHIVE_NAME}\n`), [OLLAMA_ZIP]: rangeServer(zip) });
+    const result = await installOllama(ctx, { fetch, spawn: fakeExtract([OLLAMA_EXE_NAME, "lib/ollama/x.dll"], calls), onProgress: (p) => progress.push(p.phase) });
+    const exe = join(ollamaInstallDir(ctx), OLLAMA_EXE_NAME);
     expect(result).toEqual({ exe, installed: true });
-    expect(calls[0]!.slice(1, 3)).toEqual(["-xf", join(ctx.installDir, "downloads", "ollama-windows-amd64.zip")]);
-    expect(existsSync(join(ctx.installDir, "downloads", "ollama-windows-amd64.zip"))).toBe(false);
+    // The downloaded archive is what gets extracted, then removed
+    expect(calls[0]).toContain(join(ctx.installDir, "downloads", OLLAMA_ARCHIVE_NAME));
+    expect(existsSync(join(ctx.installDir, "downloads", OLLAMA_ARCHIVE_NAME))).toBe(false);
     expect(ctx.config.ollama.manage).toBe(true);
     const saved = JSON.parse(readFileSync(join(ctx.stateDir, "config.json"), "utf8"));
     expect(saved.paths.ollama).toBe(exe);
     expect(progress).toContain("ollama: download");
   });
 
-  test.skipIf(process.platform !== "win32")("a checksum mismatch fails without installing", async () => {
+  test("a checksum mismatch fails without installing", async () => {
     const ctx = tempCtx();
-    const fetch = fakeFetch({ [OLLAMA_SUMS]: () => new Response(`${"0".repeat(64)}  ./ollama-windows-amd64.zip\n`), [OLLAMA_ZIP]: rangeServer(bytes("zip")) });
-    await expect(installOllama(ctx, { fetch, spawn: fakeExtract(["ollama.exe"]) })).rejects.toThrow("sha256");
-    expect(existsSync(join(ollamaInstallDir(ctx), "ollama.exe"))).toBe(false);
+    const fetch = fakeFetch({ [OLLAMA_SUMS]: () => new Response(`${"0".repeat(64)}  ./${OLLAMA_ARCHIVE_NAME}\n`), [OLLAMA_ZIP]: rangeServer(bytes("zip")) });
+    await expect(installOllama(ctx, { fetch, spawn: fakeExtract([OLLAMA_EXE_NAME]) })).rejects.toThrow("sha256");
+    expect(existsSync(join(ollamaInstallDir(ctx), OLLAMA_EXE_NAME))).toBe(false);
   });
 });
 

@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 0.8.2  
-**Last updated:** 2026-12-15T11:14:36Z  
+**Current version:** 0.8.3  
+**Last updated:** 2026-12-15T11:17:41Z  
+
+---
+
+## [0.8.3] - 2026-12-15
+
+**PR:** #150  
+
+**Bug fixes**
+- The documentation site (GitHub Pages) builds again: dependencies now install from the public npm registry
 
 ---
 

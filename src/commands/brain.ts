@@ -25,7 +25,7 @@ export async function runBrainRestore(ctx: Ctx, from: string, gbrain: GbrainRunn
 }
 
 export async function reconnectHarness(ctx: Ctx): Promise<string> {
-  const result = await harnessCommand({ ...ctx, apply: true }, { action: "apply" });
+  const result = await harnessCommand({ ...ctx, apply: true }, { action: "apply", onlyConnected: true });
   return result.ok ? `AI tools: ${result.code}` : `AI tools: ${result.error?.message ?? result.code}`;
 }
 

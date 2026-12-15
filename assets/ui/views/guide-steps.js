@@ -146,6 +146,7 @@ async function toolsStep(body, env) {
         <span>${esc(item.target.label)}</span>${connected(item) ? `<span class="pill pill-ok">${t("guide.connected")}</span>` : ""}</label>`);
   body.innerHTML = `<form class="guide-form">
       ${items.length ? `<div class="guide-checks">${rows.join("")}</div>` : `<p class="muted">${t("guide.noTools")}</p>`}
+      ${items.length ? `<p class="muted">${t("guide.toolsFilesNote")}</p>` : ""}
       ${actionsHtml(env.step, t("guide.connectTicked"))}
     </form>`;
   body.querySelector("form").addEventListener("submit", (event) => {

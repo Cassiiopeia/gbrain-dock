@@ -82,7 +82,7 @@ On first start GBrain-Dock asks which LLM to use, then runs these steps on its o
 | Brain | Creates your brain and points gbrain at the LLM you chose |
 | Ollama, embedding model | Installs a local embedding model for search (about 2.3 GB) |
 | Server | Starts the gbrain server on `127.0.0.1` |
-| AI tools | Connects the Claude Code, Codex, Cursor, omp and pi profiles it finds |
+| AI tools | Connects only the Claude Code, Codex, Cursor, omp and pi profiles you tick |
 | Documents folder | Creates `~/gbrain` and indexes what you put there |
 | Autostart | Starts GBrain-Dock at sign-in (Windows Run key, macOS LaunchAgent) |
 

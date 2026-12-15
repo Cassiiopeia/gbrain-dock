@@ -19,10 +19,10 @@ const TX = {
     undoNote: '가져온 뒤에도 "되돌리기"로 사본을 지울 수 있어요.', runningNote: '기존 gbrain이 지금 켜져 있어요. 복사 중에도 켜 둔 채로 괜찮아요(읽기만 해요).',
     whereTitle: '어디에 설치할까요?', whereBody: '추천 위치예요. 바꾸려면 "변경"을 눌러요.', change: '변경', dataFolder: '데이터 (기억)', modelFolder: '검색 모델', freeSpace: '여유 공간', needs: '필요', programs: '프로그램', fixed: '앱 폴더에 고정 (옮길 수 없어요)', drive: '드라이브', pickFolder: '폴더 고르기…', recommendedPath: '추천',
     historyTitle: '지난 AI 대화도 가져올까요?', historyBody: 'AI 도구에 쌓인 대화를 색인하면 "그때 뭐라고 했더라"를 바로 찾을 수 있어요.',
-    historySafe: '비밀번호·키는 가린 뒤 저장하고, 원본 대화는 건드리지 않아요. 대화에 개인 내용이 있을 수 있어, 아무것도 미리 고르지 않았어요.',
+    historySafe: '비밀 정보는 가리고 저장해요. 원본은 그대로예요.',
     conv: '대화', period: '기간', projects: '프로젝트', allTime: '전체', last30: '최근 30일', lastYear: '최근 1년', preview: '미리보기', previewTitle: '이 선택으로 가져올 것', previewSkip: '이미 저장된 건 건너뜀', previewEta: '예상 시간은 시작 후 실제 속도를 재서 알려줘요',
     selNone: '고른 게 없어요. 건너뛰어도 돼요.', skip: '건너뛰기', capOff: '대화 저장이 꺼져 있어요', capOffBody: '가져오려면 "대화 저장"을 켜야 해요.', capOn: '대화 저장 켜기', capIsOn: '대화 저장 켜짐',
-    bgNote: '설치가 끝난 뒤 백그라운드에서 가져와요. 진행률이 보이고, 멈췄다 이어갈 수 있어요.',
+    bgNote: '설치 후 백그라운드에서 가져와요.',
     toolsTitle: 'AI 도구 연결', toolsBody: '찾은 도구를 모두 골라 뒀어요. 빼고 싶은 건 눌러서 해제해요.', toolMissing: '설치되어 있지 않아요',
     progTitle: '설치하는 중이에요', progBody: '창을 닫아도 계속돼요.', background: '백그라운드로 계속', retry: '다시 시도', failTitle: '검색 모델을 받지 못했어요', failBody: '인터넷 연결을 확인한 뒤 다시 시도해요. 나머지는 이미 끝났어요.', pause: '멈춤', resume: '이어하기',
     s_programs: '프로그램 (bun, gbrain)', s_brain: '기억 저장소', s_model: '검색 모델', s_tools: 'AI 도구 연결', s_import: '지난 대화 가져오기', left: '남음', done_: '끝', waiting: '기다리는 중', running: '진행 중', estimating: '속도 재는 중',
@@ -46,10 +46,10 @@ const TX = {
     undoNote: 'After the import, "Undo" removes the copy again.', runningNote: 'Your gbrain is running now. That is fine while copying (read only).',
     whereTitle: 'Where should it go?', whereBody: 'This is our suggestion. Press "Change" to pick another.', change: 'Change', dataFolder: 'Data (memory)', modelFolder: 'Search models', freeSpace: 'Free space', needs: 'Needs', programs: 'Programs', fixed: 'Stays in the app folder (cannot be moved)', drive: 'Drive', pickFolder: 'Choose folder…', recommendedPath: 'Suggested',
     historyTitle: 'Bring over past AI chats too?', historyBody: 'Index the chats your AI tools kept, and "what did we say back then?" is one search away.',
-    historySafe: 'Passwords and keys are masked before saving, and your original chats are not touched. Chats can hold private things, so nothing is pre-selected.',
+    historySafe: 'Secrets are masked. Originals stay untouched.',
     conv: 'chats', period: 'Period', projects: 'Projects', allTime: 'All', last30: 'Last 30 days', lastYear: 'Last year', preview: 'Preview', previewTitle: 'What this choice brings in', previewSkip: 'already stored ones are skipped', previewEta: 'Time left is shown after start, from the real speed',
     selNone: 'Nothing chosen. You can skip this.', skip: 'Skip', capOff: 'Chat saving is off', capOffBody: 'Turn on "chat saving" to import.', capOn: 'Turn on chat saving', capIsOn: 'Chat saving is on',
-    bgNote: 'Runs in the background after setup. Progress stays visible and you can stop and continue.',
+    bgNote: 'Imported in the background after setup.',
     toolsTitle: 'Connect your AI tools', toolsBody: 'Every tool we found is ticked. Tap to untick one.', toolMissing: 'Not installed',
     progTitle: 'Setting things up', progBody: 'Closing the window does not stop it.', background: 'Continue in background', retry: 'Try again', failTitle: 'The search model did not download', failBody: 'Check your internet connection, then try again. The rest is already done.', pause: 'Pause', resume: 'Continue',
     s_programs: 'Programs (bun, gbrain)', s_brain: 'Memory store', s_model: 'Search model', s_tools: 'AI tool connections', s_import: 'Import past chats', left: 'left', done_: 'done', waiting: 'Waiting', running: 'Working', estimating: 'Measuring speed',
@@ -74,7 +74,6 @@ const foundItems = () => S.existing ? FOUND : FOUND.map((f) => ({ ...f, st: 'mis
 const HIST = [
   { id: 'claude-code', name: 'Claude Code', n: 412, mb: 640, from: '2025-03', projects: [['web-shop', 190], ['notes-app', 142], ['scripts', 80]] },
   { id: 'codex', name: 'Codex', n: 138, mb: 210, from: '2025-09', projects: [['web-shop', 96], ['infra', 42]] },
-  { id: 'omp', name: 'omp', n: 24, mb: 18, from: '2026-06', projects: [['notes-app', 24]] },
 ];
 const DRIVES = [{ id: 'C', name: 'C:', free: 182 }, { id: 'D', name: 'D: (Data)', free: 840 }, { id: 'E', name: 'E: (USB)', free: 14 }];
 

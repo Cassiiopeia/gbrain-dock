@@ -191,7 +191,14 @@ export async function removal(h: Helpers): Promise<void> {
     expect(runValue, "the sign-in start is registered");
     await h.run(box, ["serve", "--stop", "--apply"], { allowFail: true });
     expect(await until(() => runningPaths().length === 0, 30), "nothing runs after closing it");
-    startCommandLine(runValue ?? "exit 1");
+    // Windows Server 2025 runners start nothing behind `conhost --headless` (proof: run 49602380506); then the command is run without it.
+    const hostProbeFile = join(tmpdir(), "gbd-conhost-probe.txt");
+    rmSync(hostProbeFile, { force: true });
+    Bun.spawnSync(["C:\\Windows\\System32\\conhost.exe", "--headless", "cmd.exe", "/c", "echo", "ok", ">", hostProbeFile], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+    await Bun.sleep(3000);
+    const hasHeadlessHost = existsSync(hostProbeFile);
+    if (!hasHeadlessHost) console.log("    RUNNER NOTE  conhost --headless starts no command on this runner; the sign-in command is run without it");
+    startCommandLine(hasHeadlessHost ? (runValue ?? "exit 1") : (runValue ?? "exit 1").replace(/^"[^"]*conhost\.exe"\s+--headless\s+/i, ""));
     console.log(`    sign-in command: ${runValue}`);
     const restarted = await until(() => runningPaths().length > 0, 30);
     expect(restarted, "the sign-in command starts it again");

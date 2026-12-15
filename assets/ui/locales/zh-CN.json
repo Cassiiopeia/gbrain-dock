@@ -267,7 +267,7 @@
   "dashboardCards.quitProductTitle": "退出 {product}:将同时停止 gbrain 服务器、Ollama 和此管理页面。",
   "dashboardCards.repairing": "修复中",
   "dashboardCards.restartServer": "重启服务器",
-  "dashboardCards.setupHint": "填写模型提供商密钥后,将自动安装 gbrain 和嵌入模型。",
+  "dashboardCards.setupHint": "gbrain 和嵌入模型会自动安装。无需密钥：由你的 Claude Code 或 Codex 负责思考。",
   "dashboardCards.setupNeeded": "需要进行初始设置",
   "dashboardCards.startServer": "启动服务器",
   "dashboardCards.startingHint": "服务器正在启动,通常不到一分钟。",

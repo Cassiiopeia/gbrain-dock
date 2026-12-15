@@ -122,6 +122,23 @@ It is built for the AI tools on one computer to share a local memory, with optio
 
 ## Choosing an LLM
 
+### No key needed to start
+
+First setup asks for no model and no key. gbrain's keyword and graph search work without one, and your own Claude Code, Codex, omp or pi does the thinking through the MCP connection. A model is used only by the background features GBrain-Dock runs itself (worklog summaries, automatic fact extraction); they stay off until you choose a provider below, and where one is empty the screen says why and links to this setting.
+
+### The four AI tools
+
+Setup finds each tool (default folder, every `~/.claude-*` / `~/.codex-*` profile, `CLAUDE_CONFIG_DIR` / `CODEX_HOME`), lists the ones it found with a tick each, and connects them with one yes. A tool that is not installed is listed as not installed, not as an error. Connecting twice changes nothing; disconnecting restores the files gbrain-dock wrote to, keeping your own MCP entries and comments, and removes a file only when gbrain-dock created it and nothing else is in it.
+
+| Tool | MCP connection | Recall and capture | Notes |
+|---|---|---|---|
+| Claude Code | `mcpServers.gbrain` in `~/.claude.json` | gbrain's own hooks | `claude mcp list` shows it as Connected |
+| Codex | marked block in `config.toml` | gbrain's own hooks | needs `codex login` before a question can be asked |
+| omp | `mcp.json` in the profile | recall extension and instructions block | needs `bun` on `PATH` (macOS, Linux): setup shows the line to add and does not edit your shell profile |
+| pi | `mcp.json` in the profile | recall extension and instructions block | pi versions without `pi mcp add` have no MCP client: only the recall extension works |
+
+`bun scripts/e2e-tools.ts --brain` repeats this check in a throwaway home without touching your real profiles.
+
 The setup page and **Settings → LLM** list these providers. The API key is shown masked (an eye button reveals it) and is stored with Windows DPAPI or the macOS Keychain, never in plain text.
 
 | Group | Provider | Needs | gbrain model prefix |

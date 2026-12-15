@@ -267,7 +267,7 @@
   "dashboardCards.quitProductTitle": "Quit {product}: stops the gbrain server, Ollama and this admin page.",
   "dashboardCards.repairing": "Repairing",
   "dashboardCards.restartServer": "Restart server",
-  "dashboardCards.setupHint": "Enter your model provider key and gbrain and the embedding model install automatically.",
+  "dashboardCards.setupHint": "gbrain and the embedding model install automatically. No key needed: your Claude Code or Codex does the thinking.",
   "dashboardCards.setupNeeded": "Initial setup required",
   "dashboardCards.startServer": "Start server",
   "dashboardCards.startingHint": "The server is starting. This usually takes under a minute.",

@@ -1,14 +1,50 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-14T15:08:19Z",
-    "currentVersion": "0.8.0",
+    "lastUpdated": "2026-12-15T10:54:03Z",
+    "currentVersion": "0.8.1",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 10
+    "totalReleases": 11
   },
   "releases": [
+    {
+      "version": "0.8.1",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-15",
+      "pr_number": 145,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Numeric settings now keep to their minimum values\n  * `gbrain-dock --help` lists the `status` command\n  * The first-run guide says \"1 result\" instead of \"1 results\" in English\n  * The mock first-run guide no longer stops at the Knowledge store step\n\n* **Improvements**\n  * Database URLs and JSON passwords are covered by the log and export masking checks\n\n* **Other**\n  * Contributors can claim an issue by commenting `/assign`\n  * More unit tests for log rotation and marker blocks, and a rule that keeps Chinese text in the locale files\n  * The issue helper comment follows the language of the issue\n\nThanks to Bernardo Araújo Iannini for the fixes and tests in this release.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Numeric settings now keep to their minimum values",
+            "`gbrain-dock --help` lists the `status` command",
+            "The first-run guide says \"1 result\" instead of \"1 results\" in English",
+            "The mock first-run guide no longer stops at the Knowledge store step"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Database URLs and JSON passwords are covered by the log and export masking checks"
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "Contributors can claim an issue by commenting `/assign`",
+            "More unit tests for log rotation and marker blocks, and a rule that keeps Chinese text in the locale files",
+            "The issue helper comment follows the language of the issue"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.8.0",
       "project_type": "node",

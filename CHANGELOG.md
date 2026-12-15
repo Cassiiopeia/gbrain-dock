@@ -1,7 +1,27 @@
 # Changelog
 
-**Current version:** 0.8.0  
-**Last updated:** 2026-12-14T15:08:19Z  
+**Current version:** 0.8.1  
+**Last updated:** 2026-12-15T10:54:03Z  
+
+---
+
+## [0.8.1] - 2026-12-15
+
+**PR:** #145  
+
+**Bug fixes**
+- Numeric settings now keep to their minimum values
+- `gbrain-dock --help` lists the `status` command
+- The first-run guide says "1 result" instead of "1 results" in English
+- The mock first-run guide no longer stops at the Knowledge store step
+
+**Improvements**
+- Database URLs and JSON passwords are covered by the log and export masking checks
+
+**Other**
+- Contributors can claim an issue by commenting `/assign`
+- More unit tests for log rotation and marker blocks, and a rule that keeps Chinese text in the locale files
+- The issue helper comment follows the language of the issue
 
 ---
 

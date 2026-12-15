@@ -101,3 +101,10 @@ Use a throwaway home (`--home ./.tmp/release-test`) so nothing in your real inst
 | `APPLE_NOTARY_ISSUER_ID` | the issuer id of the Apple developer team |
 
 Try it without a release: run the "Release builds" workflow by hand with `dry_run` on. It builds, signs and notarizes the current commit and keeps the files as artifacts; no tag and no release is created.
+
+## Checks before and after publishing
+
+- **Virus scan before publishing** (`.github/workflows/virus-scan.yml`, called by `release.yml`): Microsoft Defender (`MpCmdRun` custom scan after a signature update) on the exe, ClamAV on the exe and the dmgs. A detection fails the run and stops the release. A scanner that could not run is written as `not_checked` in the run summary, never as clean. Run it by hand on a published release (no release, no tag): "Virus scan" workflow with `tag`. `eicar_self_test` adds the harmless EICAR test string and the run must fail.
+- **VirusTotal after publishing**: needs the repository secret `VT_API_KEY` (a free VirusTotal account; the free API allows 4 requests per minute and 500 per day, and not for commercial use). Without it the job prints a notice and is skipped. The report links go into the release notes; a flag by one or two engines does not fail the release (unsigned bun-compiled programs often get false alarms).
+- **Build attestation**: the exe and the dmgs get a GitHub artifact attestation (`actions/attest-build-provenance`). Check: `gh attestation verify <file> --repo Cassiiopeia/gbrain-dock`.
+- Third-party actions are pinned to a commit SHA with the version in a comment; Dependabot proposes updates.

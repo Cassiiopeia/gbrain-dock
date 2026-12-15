@@ -2,6 +2,8 @@
 
 Thanks for helping. Bug reports, translations, docs and code are all welcome. Issues labelled [`good first issue`](https://github.com/Cassiiopeia/gbrain-dock/labels/good%20first%20issue) are a good place to start.
 
+To take a `good first issue` or `help wanted` issue, comment `/assign` on its own line and a bot assigns it to you (`/unassign` gives it back), so two people do not fix the same thing. If no pull request is linked within 7 days, the issue is free again.
+
 ## Set up
 
 You need [Bun](https://bun.sh) 1.4 or newer. Windows is the main platform; macOS and Linux work for development.

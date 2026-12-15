@@ -19,28 +19,28 @@ const toolEnv = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: joi
 delete toolEnv.CLAUDE_CONFIG_DIR;
 
 async function run(argv: string[], opts: { input?: string; timeoutMs?: number } = {}): Promise<{ code: number; out: string }> {
-  const proc = Bun.spawn(argv, { env: toolEnv, stdin: opts.input ? new TextEncoder().encode(opts.input) : "ignore", stdout: "pipe", stderr: "pipe" });
-  const timer = setTimeout(() => proc.kill(), opts.timeoutMs ?? 120_000);
-  const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+  const childProcess = Bun.spawn(argv, { env: toolEnv, stdin: opts.input ? new TextEncoder().encode(opts.input) : "ignore", stdout: "pipe", stderr: "pipe" });
+  const timer = setTimeout(() => childProcess.kill(), opts.timeoutMs ?? 120_000);
+  const [out, err] = await Promise.all([new Response(childProcess.stdout).text(), new Response(childProcess.stderr).text()]);
   clearTimeout(timer);
-  return { code: await proc.exited, out: out + err };
+  return { code: await childProcess.exited, out: out + err };
 }
 const dock = (...rest: string[]) => run([process.execPath, "src/cli.ts", "--home", home, "--port", port, ...rest]);
 
 /** Checksums of every file in the tools' own folders (gbrain-dock's state and backups excluded). */
 function checksums(): Record<string, string> {
-  const result: Record<string, string> = {};
+  const checksumByFile: Record<string, string> = {};
   const walk = (path: string) => {
     if (!existsSync(path)) return;
     if (statSync(path).isDirectory()) return readdirSync(path).forEach((name) => walk(join(path, name)));
-    result[relative(home, path)] = createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 12);
+    checksumByFile[relative(home, path)] = createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 12);
   };
   TOOL_FOLDERS.forEach((entry) => walk(join(home, entry)));
-  return result;
+  return checksumByFile;
 }
 
-const rows: { tool: string; step: string; ok: boolean | null; detail: string }[] = [];
-const record = (tool: string, step: string, ok: boolean | null, detail = "") => rows.push({ tool, step, ok, detail });
+const rows: { tool: string; step: string; isOk: boolean | null; detail: string }[] = [];
+const record = (tool: string, step: string, isOk: boolean | null, detail = "") => rows.push({ tool, step, isOk, detail });
 
 // Seed: a user's own MCP entry, theme and a commented Codex file that must survive
 SEEDED_FOLDERS.forEach((folder) => mkdirSync(join(home, folder), { recursive: true }));
@@ -94,4 +94,4 @@ record("gbrain hooks", "left by gbrain's own undo or the tool's own writes (info
 if (withBrain) await dock("serve", "--stop");
 
 console.log(JSON.stringify({ home, rows }, null, 2));
-process.exit(rows.some((row) => row.ok === false) ? 1 : 0);
+process.exit(rows.some((row) => row.isOk === false) ? 1 : 0);

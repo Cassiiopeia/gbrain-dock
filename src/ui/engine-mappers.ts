@@ -139,7 +139,7 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
     pid: server.pid,
     serverState: health,
     ...(server.state === "starting" ? { serverStarting: true } : {}),
-    onboardingCompleted: status.brainReady,
+    onboardingCompleted: status.isBrainReady,
     components,
     logs: logs.map(parseLogLine),
     alert: portConflictAlert((server as { conflict?: PortConflict | null }).conflict) ?? portChangeAlert(portChange),

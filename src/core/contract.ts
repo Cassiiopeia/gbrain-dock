@@ -256,7 +256,7 @@ export interface EngineStatus {
   /** ready: provider and model chosen, plus a key when the provider needs one (see llmReady). Local models need none. */
   llm: { ready: boolean; needsKey: boolean };
   /** The local brain exists: setup is done even with no language model (gbrain search and the AI tools need none). */
-  brainReady: boolean;
+  isBrainReady: boolean;
   queue: QueueSnapshot;
   update: { auto: boolean; current: string; latest: string | null };
   /** Why the management UI was last shown in the Edge app window or the browser instead of the WebView2 window; null when it was the WebView2 window. */

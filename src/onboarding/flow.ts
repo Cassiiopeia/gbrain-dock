@@ -1,8 +1,7 @@
 // Automatic install flow: check -> ports -> bun -> gbrain -> brain -> Ollama -> model -> serve -> harnesses -> autostart.
 // Steps run one after another; each one first checks and only installs what is missing, so a run is safe to repeat.
 // A failed step stops the flow with its manual text; start({ from }) retries from that step. An optional step (Ollama,
-// the embedding model) that fails does not stop it: the run ends as partial, search works without embeddings.
-// No input is needed: gbrain works without a language model, only background summaries use one (set in Settings).
+// the embedding model) that fails does not stop it: the run ends as partial. No key or model is asked for.
 
 import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";

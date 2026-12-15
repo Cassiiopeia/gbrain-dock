@@ -159,7 +159,7 @@ export class MockFlow {
   }
 }
 
-/** Health items the way the engine's watch lists them: the API key, then every step that has a check. */
+/** Health items the way the engine's watch lists them: the API key row (never a failure), then every step that has a check. */
 function healthItems(host: MockFlowHost): HealthItem[] {
   const hasKey = host.hasApiKey();
   const isServing = host.isServerRunning();

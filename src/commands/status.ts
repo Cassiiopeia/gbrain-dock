@@ -41,7 +41,7 @@ export async function buildEngineStatus(
     ollama: { reachable: ollama.reachable, model: ollama.model, managed: managesOllama(ctx.config), ...(deps.ollamaState ? { state: deps.ollamaState } : {}) },
     apiKey: { stored: hasSecret(ctx, "api-key"), ...(aiKeyRejected() ? { rejected: true } : {}) },
     llm: { ready: llmReady(ctx), needsKey: providerNeedsKey(loadConfig(ctx.stateDir)) },
-    brainReady: inspectBrain(ctx).initialized,
+    isBrainReady: inspectBrain(ctx).initialized,
     queue,
     update: { auto: ctx.config.update.auto, current: VERSION, latest: null },
     windowFallback: readWindowFallback(ctx),

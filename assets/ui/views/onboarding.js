@@ -259,7 +259,7 @@ async function checkHealthSafely(signal) {
 const FLOW_PLACEHOLDER = skelBody([90, 70, 80], { label: t("onboarding.loading"), hasTitle: true });
 
 /**
- * Draws the view. The key card appears as soon as the onboarding state is there; the install flow card follows when the
+ * Draws the view. The first-run guide appears as soon as the onboarding state is there; the install flow card follows when the
  * flow and the health check have answered (the check can take a while). `alive` turns false once the user left.
  */
 async function loadAndDraw(root, { skipAutoStart = false, signal, alive = () => true } = {}) {

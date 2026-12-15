@@ -23,14 +23,14 @@ function failedBannerText(flow, step) {
 }
 
 /**
- * Whether setup is really still pending: { pending, kind, text }. Pending only when the model key is missing, an install
+ * Whether setup is really still pending: { pending, kind, text }. Pending only when the brain does not exist yet, an install
  * step is missing, or the install is running or stalled. Repairing an install that is already complete, or a finished
  * flow, is not pending (the hero shows that progress).
  */
 export function setupState({ flow, health, status, maintenance = null } = {}) {
   if (status?.isJoinOnly) return NO_SETUP;
-  if (flow?.status === "needs_api_key" || status?.onboardingCompleted === false) {
-    return { pending: true, kind: "key", text: t("dashboardState.enterKey") };
+  if (status?.onboardingCompleted === false) {
+    return { pending: true, kind: "setup", text: t("dashboardState.finishSetup") };
   }
   const items = new Map((health?.items ?? []).map((item) => [item.id, item]));
   // No health result yet: unknown.

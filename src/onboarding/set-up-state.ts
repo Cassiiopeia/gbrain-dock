@@ -3,8 +3,7 @@
 import { inspectBrain } from "../core/brain.ts";
 import { loadConfig } from "../core/config.ts";
 import type { Ctx } from "../core/context.ts";
-import { llmReady } from "../core/llm.ts";
 
-export const isLocalStoreReady = (ctx: Ctx): boolean => llmReady(ctx) && inspectBrain(ctx).initialized;
+export const isLocalStoreReady = (ctx: Ctx): boolean => inspectBrain(ctx).initialized;
 
 export const isSetUp = (ctx: Ctx): boolean => isLocalStoreReady(ctx) || loadConfig(ctx.stateDir).teamBrains.length > 0;

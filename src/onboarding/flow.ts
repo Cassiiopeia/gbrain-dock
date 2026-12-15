@@ -1,8 +1,7 @@
 // Automatic install flow: check -> ports -> bun -> gbrain -> brain -> Ollama -> model -> serve -> harnesses -> autostart.
 // Steps run one after another; each one first checks and only installs what is missing, so a run is safe to repeat.
 // A failed step stops the flow with its manual text; start({ from }) retries from that step. An optional step (Ollama,
-// the embedding model) that fails does not stop it: the run ends as partial, search works without embeddings.
-// The API key is the only input: without a stored key the flow waits in needs_api_key.
+// the embedding model) that fails does not stop it: the run ends as partial. No key or model is asked for.
 
 import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -10,7 +9,6 @@ import type { FlowStepId, FlowStepView, FlowTask, FlowView, StepProgress } from 
 
 export interface FlowOptions {
   tasks: FlowTask[];
-  hasApiKey: () => boolean;
   now?: () => Date;
   log?: (line: string) => void;
 }
@@ -55,19 +53,12 @@ export class OnboardingFlow {
   }
 
   view(): FlowView {
-    if (!this.running && (this.state.status === "idle" || this.state.status === "needs_api_key")) {
-      this.state.status = this.opts.hasApiKey() ? "idle" : "needs_api_key";
-    }
     return structuredClone({ ...this.state, pct: flowPct(this.state.steps) });
   }
 
   /** Starts a run in the background; `done` settles with the final view. Refuses while a run is going. */
   start(opts: FlowStart = {}): { view: FlowView; done: Promise<FlowView> } {
     if (this.running) throw new DockError("already_running", "the install flow is already running", "wait for it to finish (GET /onboarding/flow)");
-    if (!this.opts.hasApiKey()) {
-      this.state.status = "needs_api_key";
-      return { view: this.view(), done: Promise.resolve(this.view()) };
-    }
     const fromIndex = opts.from ? this.opts.tasks.findIndex((task) => task.id === opts.from) : 0;
     if (fromIndex < 0) throw new DockError("bad_request", `unknown flow step: ${opts.from}`);
     // Earlier steps keep their result; only a failed required step (which ended the last run) starts over.

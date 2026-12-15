@@ -212,7 +212,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       if (request.from !== undefined && typeof request.from !== "string") throw new DockError("bad_request", "from must be a flow step id");
       const trigger = request.trigger === "cli" ? "cli" : "onboarding";
       const { view } = needOnboarding().flow.start({ from: request.from as FlowStepId | undefined, trigger });
-      return ok("onboarding", view.status === "needs_api_key" ? "needs_api_key" : "started", view, { apply: view.status === "running" });
+      return ok("onboarding", "started", view, { apply: view.status === "running" });
     },
     "GET /health": async () => ok("health", "status", needOnboarding().watch.view()),
     "POST /health/check": async () => ok("health", "status", await needOnboarding().watch.check()),

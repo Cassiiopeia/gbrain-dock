@@ -458,6 +458,7 @@
   "feedback-send.title-long": "The title can be up to {max} characters.",
   "feedback-send.body": "The text is not valid.",
   "feedback-send.body-long": "The text can be up to {max} characters.",
+  "feedback-send.public-only": "Private reports are unavailable. No public draft was opened.",
   "feedback-send.choices": "The log and system information choices are not valid.",
   "feedback-send.anonymous": "The anonymous choice is not valid.",
   "feedback-send.name": "Enter a name or choose anonymous.",

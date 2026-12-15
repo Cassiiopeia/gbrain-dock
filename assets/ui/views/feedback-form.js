@@ -1,5 +1,5 @@
 // Compose form for "Send feedback". Field order follows the writing order (type, title, body, screenshots, info to send, send).
-// Send stays disabled until title and body are filled, and the reason is shown next to it. Ctrl+Enter also sends.
+// Send stays disabled until title and body are filled, and the reason is shown next to it. Ctrl+Enter also opens the draft.
 
 import { apiFetch, esc, productName, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
@@ -18,13 +18,10 @@ const COUNTED_FIELDS = [["#fb-title", TITLE_MAX], ["#fb-body", BODY_MAX]];
 
 /** Toggles that choose what is sent along. One row per item. `key` is the input value name. */
 const OPTIONS = [
-  { id: "fb-private", key: "isPrivate", label: t("feedbackForm.optPrivateLabel"), tip: t("feedbackForm.optPrivateTip") },
   { id: "fb-logs", key: "attachLogs", label: t("feedbackForm.optLogsLabel"), tip: t("feedbackForm.optLogsTip") },
   { id: "fb-system", key: "includeSystem", label: t("feedbackForm.optSystemLabel"), tip: t("feedbackForm.optSystemTip", { product: productName() }) },
 ];
 
-/** Sender label: "name (id)". */
-const senderLabel = ({ sender, senderId }) => (senderId.trim() ? `${sender.trim()} (${senderId.trim()})` : sender.trim());
 
 function optionHtml({ id, key, label, tip }, input) {
   return `<div class="set-row fb-opt">
@@ -41,7 +38,6 @@ function senderRowHtml(input) {
         <button id="fb-who-edit" class="fb-link" type="button">${t("feedbackForm.edit")}</button>
         <span id="fb-who-fields" class="fb-who-fields">
           <input id="fb-sender" class="input" type="text" maxlength="60" value="${esc(input.sender)}" placeholder="${esc(t("feedbackForm.namePlaceholder"))}" aria-label="${esc(t("feedbackForm.nameAria"))}" autocomplete="off">
-          <input id="fb-sender-id" class="input" type="text" maxlength="60" value="${esc(input.senderId)}" placeholder="${esc(t("feedbackForm.idPlaceholder"))}" aria-label="${esc(t("feedbackForm.idAria"))}" autocomplete="off">
           <button id="fb-who-done" class="fb-link" type="button">${t("feedbackForm.done")}</button>
         </span>
         <label class="fb-anon"><input id="fb-anon" type="checkbox" ${input.anonymous ? "checked" : ""}>${t("feedbackForm.sendAnonymously")}</label>
@@ -69,12 +65,13 @@ export function formHtml(state) {
         ${OPTIONS.map((option) => optionHtml(option, input)).join("")}
         ${senderRowHtml(input)}
       </div>
+      <div class="sum-banner" id="fb-public">${t("feedbackForm.publicNotice")}</div>
       <div class="fb-foot">
         <button id="fb-preview" class="fb-link" type="button">${t("feedbackForm.previewContent")}</button>
         <span id="fb-note" class="fb-note-line" aria-live="polite"></span>
         <span class="fb-foot-actions">
           ${state.sent.length ? `<button id="fb-close" class="btn" type="button" title="Esc">${t("feedbackForm.close")}</button>` : ""}
-          <button id="fb-send" class="btn btn-primary" type="button"></button>
+          <button id="fb-send" aria-describedby="fb-public" class="btn btn-primary" type="button"></button>
         </span>
       </div>
     </form>`;
@@ -98,7 +95,7 @@ export function bindForm(root, state, { onClose, onPreview, onSent }) {
   const body = q("#fb-body");
   const sendButton = q("#fb-send");
   const note = q("#fb-note");
-  const sendText = state.canAttachImages ? t("feedbackForm.send") : t("feedbackForm.openIssuePage");
+  const sendText = t("feedbackForm.openIssuePage");
   let isSending = false;
   let isEditingSender = !state.input.sender.trim();
 
@@ -110,7 +107,6 @@ export function bindForm(root, state, { onClose, onPreview, onSent }) {
       body: body.value,
       anonymous: q("#fb-anon").checked,
       sender: q("#fb-sender").value,
-      senderId: q("#fb-sender-id").value,
     };
     return state.input;
   };
@@ -129,13 +125,13 @@ export function bindForm(root, state, { onClose, onPreview, onSent }) {
     }
   };
 
-  /** The name shows on one line; [Edit] (or no known name) opens the two fields. */
+  /** The name shows on one line; [Edit] (or no known name) opens the name field. */
   const syncSender = (input) => {
     const isFieldsOpen = !input.anonymous && isEditingSender;
     q("#fb-who-fields").hidden = !isFieldsOpen;
     q("#fb-who-done").hidden = !input.sender.trim();
     q("#fb-who-view").hidden = isFieldsOpen;
-    q("#fb-who-view").textContent = input.anonymous ? t("feedbackForm.anonymous") : senderLabel(input);
+    q("#fb-who-view").textContent = input.anonymous ? t("feedbackForm.anonymous") : input.sender.trim();
     q("#fb-who-edit").hidden = input.anonymous || isFieldsOpen;
   };
 
@@ -164,11 +160,10 @@ export function bindForm(root, state, { onClose, onPreview, onSent }) {
       return;
     }
     const focused = document.activeElement;
-    const imageCount = imagesPayload().length;
     isSending = true;
     form.inert = true;
     sendButton.disabled = true;
-    sendButton.innerHTML = `<span class="fb-spin" aria-hidden="true"></span>${imageCount ? t("feedbackForm.uploadingImages", { count: imageCount }) : t("feedbackForm.sending")}`;
+    sendButton.innerHTML = `<span class="fb-spin" aria-hidden="true"></span>${t("feedbackForm.sending")}`;
     setNote("");
     try {
       const result = await apiFetch("/api/feedback/send", { method: "POST", body: JSON.stringify({ ...input, images: imagesPayload() }) });

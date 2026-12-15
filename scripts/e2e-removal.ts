@@ -70,8 +70,8 @@ async function diagnose(installDir: string, stateDir: string, { isRemoval = fals
     clearTimeout(timer);
     console.log(`    DIAG "serve --tray" for 25s, exit ${await probe.exited}: ${(out + err).trim().slice(-600)}`);
   }
-  const helperLog = join(process.env.TEMP ?? "C:\\Windows\\Temp", "gbrain-dock-delete-helper.log");
-  console.log(`    DIAG delete helper log: ${existsSync(helperLog) ? readFileSync(helperLog, "utf8").trim().split(/\r?\n/).slice(-8).join(" | ") : "none (the helper never started)"}`);
+  const helperLog = process.env.GBRAIN_DOCK_DEL_LOG ?? "";
+  console.log(`    DIAG delete helper log: ${helperLog && existsSync(helperLog) ? readFileSync(helperLog, "utf8").trim().split(/\r?\n/).slice(-8).join(" | ") : "none (the helper never started)"}`);
   // Does a console host run a command with no window at all? (what the sign-in start and the delete helper rely on)
   const hostProbe = join(process.env.TEMP ?? "C:\\Windows\\Temp", "gbrain-dock-conhost-probe.txt");
   rmSync(hostProbe, { force: true });

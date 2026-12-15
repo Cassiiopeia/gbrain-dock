@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"><title>A · Emoji wizard</title><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="tokens.css">
+<style>
+.top{display:flex;align-items:center;gap:10px;padding:16px 32px;border-bottom:1px solid var(--border)}.top img.logo{width:28px;height:28px;border-radius:7px}
+.dots{display:flex;gap:6px;margin-left:auto}.dot{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;font-size:12px;color:var(--text-muted);background:var(--surface-2)}.dot.on{background:var(--accent-soft);color:var(--accent);font-weight:700}.dot.done{color:var(--ok)}
+.dot .emo{width:16px;height:16px}.main{flex:1;overflow:auto;padding:28px 32px;display:flex;flex-direction:column;align-items:center}.col{width:100%;max-width:640px}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;margin:auto}.hero .emo{width:72px;height:72px;margin-bottom:16px}.lead{color:var(--text-muted);margin-bottom:16px}
+.win.small .dot span{display:none}.win.small .main{padding:20px}
+</style></head><body><script src="common.js"></script><script>
+S.dir='a';
+function A(){const id=STEPS[S.step],l=stepList(),i=l.indexOf(id),c=stepContent(id);
+ const dots=l.map((s,j)=>`<span class="dot ${j===i?'on':j<i?'done':''}" ${j===i?'aria-current="step"':''}>${mark(j<i&&s!=='done'?'ready':s)}<span>${t('steps')[s]}</span></span>`).join('');
+ const hero=id==='welcome'||id==='done';
+ const body=hero?`<div class="hero view">${mark(id,id==='done'?'pop':'bob')}<h1>${c.title}</h1><p class="lead">${c.lead}</p>${id==='welcome'?`<button class="btn primary" data-act="next">${c.primary}</button>`:''}${id==='done'?`<div style="width:100%;text-align:left">${c.html}</div>`:''}</div>`:`<div class="col view"><h2>${mark(id)} ${c.title}</h2><p class="lead">${c.lead}</p>${c.html}</div>`;
+ return win(`<div class="top"><img class="logo" src="logo.svg" alt="GBrain Dock"><b>GBrain Dock</b><div class="dots">${dots}</div></div><div class="main">${body}</div>${footer(id)}`)}
+mountFlow(A);
+</script></body></html>

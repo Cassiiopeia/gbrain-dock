@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><title>C · One-page plan</title><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="tokens.css">
+<style>
+.main{flex:1;overflow:auto;padding:24px 32px}.lead{color:var(--text-muted);margin-bottom:14px}.top{display:flex;gap:10px;align-items:center;padding:14px 32px;border-bottom:1px solid var(--border);font-weight:700}.top img{width:28px;height:28px;border-radius:7px}
+.sec{background:var(--surface-2);border-radius:var(--radius-xl);margin-bottom:8px}.sec>.head{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:60px;width:100%;border:0;background:transparent;text-align:left}
+.sec .body{padding:0 16px 16px}.sec .sum{color:var(--text-muted);font-size:12px}.welcome{margin:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.logo-big{width:88px;height:88px;border-radius:22px;margin-bottom:8px}.bar2{display:flex;align-items:center;gap:14px;padding:14px 32px;border-top:1px solid var(--border)}
+</style></head><body><script src="common.js"></script><script>
+S.dir='c';
+const summaries=()=>{const d=DRIVES.find(x=>x.id===S.dataDrive),m=DRIVES.find(x=>x.id===S.modelDrive),tl=Object.keys(S.tools).filter(k=>S.tools[k]).length,hs=histTotals();return {
+ found:S.existing?`${foundItems().filter(f=>f.st==='ready').length} ${t('ready')} · ${foundItems().filter(f=>f.st!=='ready').length} ${t('old')}/${t('missing')}`:t('freshTitle'),
+ where:`${d.id}:\\GBrain Dock · ${t('freeSpace')} ${d.free} GB`,
+ brain:t('c_'+S.choice),history:hs.n?`${hs.n} ${t('conv')} · ${hs.mb} MB`:t('nothingChosen'),tools:tl?`${tl} ${t('chosen')}`:t('noneFound')}};
+function C(){const id=STEPS[S.step],c=stepContent(id==='plan'?'found':id);
+ if(id==='welcome')return win(`<div class="main" style="display:flex"><div class="welcome view"><img class="logo-big" src="logo.svg" alt="GBrain Dock"><h1>${t('welcomeTitle')}</h1><p class="lead">${t('welcomeBody')}</p><button class="btn primary" data-act="next">${t('start')}</button></div></div>`);
+ if(id==='plan'){const sm=summaries(),keys=['found','where',...(S.existing?['brain','history']:[]),'tools'];
+  const sec=keys.map(k=>{const open=S.open===k;const inner=k==='found'?blocks.foundList():k==='where'?blocks.whereBlock():k==='brain'?blocks.brainChoices():k==='history'?blocks.historyBlock():blocks.toolsBlock();
+   return `<div class="sec"><button class="head" data-act="open" data-v="${k}" aria-expanded="${open}">${mark(k)}<span style="flex:1"><b>${t('steps')[k]}</b><div class="sum">${sm[k]}</div></span><span class="pill ${k==='history'&&!histSelCount()?'muted':'ok'}">${k==='history'&&!histSelCount()?t('later'):t('planSet')}</span><span class="btn small text">${open?'▲':(k==='found'?'▼':t('change'))}</span></button>${open?`<div class="body view">${inner}</div>`:''}</div>`}).join('');
+  return win(`<div class="top"><img src="logo.svg" alt="">GBrain Dock</div><div class="main"><h2>${t('planTitle')}</h2><p class="lead">${t('planBody')}</p>${sec}</div><div class="bar2"><button class="btn" data-act="back">${t('back')}</button><span class="muted" style="flex:1">${t('sumNeeds')} ${S.existing&&S.choice==='copy'?'4.8':'1.4'} GB</span><button class="btn primary" data-act="next" ${S.existing&&histSelCount()&&!S.capOn?'disabled style="opacity:.5"':''}>${t('install')}</button></div>`)}
+ return win(`<div class="top"><img src="logo.svg" alt="">GBrain Dock</div><div class="main"><div class="view"><h2>${c.title}</h2><p class="lead">${c.lead}</p>${stepContent(id).html}</div></div>${footer(id)}`)}
+mountFlow(C);
+</script></body></html>

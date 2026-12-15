@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><title>B · Repo art + side rail</title><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="tokens.css">
+<style>
+.shell{display:flex;flex:1;min-height:0}.rail{width:230px;background:var(--surface-2);padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.rail .brand{display:flex;gap:10px;align-items:center;padding:0 8px 16px;font-weight:700}.rail .brand img{width:28px;height:28px;border-radius:7px}
+.st{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:var(--radius-m);color:var(--text-muted);font-size:13px}.st.on{background:var(--accent-soft);color:var(--accent);font-weight:700}.st.done{color:var(--text)}.st.done .lic{color:var(--ok)}
+.right{flex:1;display:flex;flex-direction:column;min-width:0}.main{flex:1;overflow:auto;padding:28px 32px}.lead{color:var(--text-muted);margin-bottom:16px}
+.art{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center;height:100%}.art img{width:100%;max-width:340px;justify-self:center}
+.win.small .rail{width:64px}.win.small .rail .t,.win.small .rail .brand b{display:none}.win.small .art{grid-template-columns:1fr}.win.small .art img{display:none}
+</style></head><body><script src="common.js"></script><script>
+S.dir='b';
+function B(){const id=STEPS[S.step],l=stepList(),i=l.indexOf(id),c=stepContent(id),dk=S.theme==='dark'?'-dark':'';
+ const rail=l.map((s,j)=>`<div class="st ${j===i?'on':j<i?'done':''}" ${j===i?'aria-current="step"':''}>${mark(j<i&&s!=='done'?'ready':s)}<span class="t">${t('steps')[s]}</span></div>`).join('');
+ const hero=id==='welcome'||id==='done';
+ const art=`<img alt="" src="art/a-line-${id==='done'?'empty':'invite'}${dk}.webp" class="${S.motion==='on'?'bob':''}">`;
+ const body=hero?`<div class="art view"><div><h1>${c.title}</h1><p class="lead">${c.lead}</p>${id==='welcome'?`<button class="btn primary" data-act="next">${c.primary}</button>`:''}${id==='done'?c.html:''}</div>${art}</div>`:`<div class="view"><h2>${c.title}</h2><p class="lead">${c.lead}</p>${c.html}</div>`;
+ return win(`<div class="shell"><nav class="rail" aria-label="steps"><div class="brand"><img src="logo.svg" alt="GBrain Dock"><b>GBrain Dock</b></div>${rail}</nav><div class="right"><div class="main">${body}</div>${footer(id)}</div></div>`)}
+mountFlow(B);
+</script></body></html>

@@ -139,14 +139,14 @@ async function dispatch(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
   }
 }
 
-export async function run(argv: string[]): Promise<{ result: CommandResult; exitCode: number }> {
+/** The --port flag must name a TCP port, the same check `config --set port=` applies. */ export function parsePortFlag(value: string | boolean | undefined): number | undefined { if (value === undefined) return undefined; const port = typeof value === "string" ? Number(value) : NaN; if (!Number.isInteger(port) || port < 1 || port > 65535) throw new DockError("bad_arguments", `--port must be a TCP port (1-65535), got ${JSON.stringify(value)}`, "gbrain-dock <command> [--port <n>]"); return port; } export async function run(argv: string[]): Promise<{ result: CommandResult; exitCode: number }> {
   const args = parseArgs(argv);
   let commandResult: CommandResult;
   try {
     const ctx = makeCtx({
       home: typeof args.flags.home === "string" ? args.flags.home : undefined,
       apply: args.flags.apply === true,
-      port: typeof args.flags.port === "string" ? Number(args.flags.port) : undefined,
+      port: parsePortFlag(args.flags.port),
     });
     commandResult = await dispatch(ctx, args);
   } catch (e) {

@@ -6,6 +6,8 @@
 #   - push of a v* tag (when the release ran with _GITHUB_PAT_TOKEN)
 #   - workflow_dispatch with an existing tag (to rebuild by hand)
 # A tag whose release already carries gbrain-dock.exe is skipped, so the paths cannot publish twice.
+# workflow_dispatch with dry_run builds, signs and notarizes the current main without a tag or a release (the files stay as artifacts).
+# macOS: with the Developer ID secrets the app gets a hardened-runtime signature and the dmg is notarized and stapled; without them (forks) the build stays ad-hoc signed.
 name: Release builds
 
 on:
@@ -17,8 +19,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag, for example v0.1.0"
-        required: true
+        description: "Existing release tag, for example v0.1.0 (leave empty with dry_run)"
+        required: false
+      dry_run:
+        description: "Build, sign and notarize the current main without a tag or a release"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -30,6 +36,8 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
       version: ${{ steps.tag.outputs.version }}
+      ref: ${{ steps.tag.outputs.ref }}
+      is_dry_run: ${{ steps.tag.outputs.is_dry_run }}
       skip: ${{ steps.tag.outputs.skip }}
     steps:
       - uses: actions/checkout@v5
@@ -42,24 +50,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           INPUT_TAG: ${{ inputs.tag }}
+          IS_DRY_RUN: ${{ inputs.dry_run }}
           REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          VERSION_FROM_FILE="$(grep -m1 -E '^version:' version.yml | sed -E 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/')"
           case "$EVENT" in
-            workflow_dispatch) TAG="$INPUT_TAG" ;;
+            workflow_dispatch) TAG="${INPUT_TAG:-v$VERSION_FROM_FILE}" ;;
             push) TAG="$REF_NAME" ;;
-            *) TAG="v$(grep -m1 -E '^version:' version.yml | sed -E 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/')" ;;
+            *) TAG="v$VERSION_FROM_FILE" ;;
           esac
           VERSION="${TAG#v}"
           if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "::error::not a release tag: $TAG"; exit 1; fi
           SKIP=false
-          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+          REF="$TAG"
+          if [ "$IS_DRY_RUN" = true ]; then
+            REF="$(git rev-parse HEAD)"
+            echo "::notice::dry run: building main as $TAG without publishing"
+          elif ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
             echo "::notice::tag $TAG does not exist (no release this time)"; SKIP=true
           elif gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'gbrain-dock.exe' && [ "$EVENT" != workflow_dispatch ]; then
             echo "::notice::release $TAG already has its assets"; SKIP=true
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "is_dry_run=${IS_DRY_RUN:-false}" >> "$GITHUB_OUTPUT"
           echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
 
   windows:
@@ -69,7 +85,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ needs.resolve.outputs.tag }}
+          ref: ${{ needs.resolve.outputs.ref }}
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
@@ -100,13 +116,41 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ needs.resolve.outputs.tag }}
+          ref: ${{ needs.resolve.outputs.ref }}
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - name: Prepare Developer ID signing
+        id: signing
+        env:
+          MACOS_DEVELOPER_ID_P12_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_P12_BASE64 }}
+          MACOS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+        run: bash scripts/macos-signing-keychain.sh
       - name: Build GBrain-Dock.app and the dmg
+        env:
+          MACOS_SIGN_IDENTITY: ${{ steps.signing.outputs.identity }}
         run: bash scripts/package-macos.sh "${{ needs.resolve.outputs.version }}" "${{ matrix.arch }}"
+      - name: Notarize and staple the dmg
+        if: steps.signing.outputs.is_signing_enabled == 'true'
+        env:
+          APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: bash scripts/notarize-macos.sh dist/*.dmg
+      - name: Verify signature, notarization and Gatekeeper
+        if: steps.signing.outputs.is_signing_enabled == 'true'
+        run: |
+          set -euo pipefail
+          DMG="$(ls dist/*.dmg)"
+          xcrun stapler validate "$DMG"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+          MNT="$RUNNER_TEMP/verify-mount"; mkdir -p "$MNT"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG"
+          trap 'hdiutil detach "$MNT" || true' EXIT
+          codesign --verify --strict --deep --verbose=2 "$MNT/GBrain-Dock.app"
+          spctl --assess --type execute --verbose=2 "$MNT/GBrain-Dock.app"
+          codesign -dv "$MNT/GBrain-Dock.app" 2>&1 | grep -E "flags|Authority=Developer ID Application|Timestamp"
       - uses: actions/upload-artifact@v6
         with:
           name: macos-${{ matrix.arch }}
@@ -117,6 +161,7 @@ jobs:
 
   publish:
     needs: [resolve, windows, macos]
+    if: needs.resolve.outputs.is_dry_run != 'true'
     runs-on: ubuntu-latest
     concurrency:
       group: release-${{ needs.resolve.outputs.tag }}
@@ -124,7 +169,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ needs.resolve.outputs.tag }}
+          ref: ${{ needs.resolve.outputs.ref }}
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4

@@ -1,7 +1,34 @@
 # Changelog
 
-**Current version:** 0.9.0  
-**Last updated:** 2026-12-15T12:02:45Z  
+**Current version:** 0.13.0  
+**Last updated:** 2026-12-15T18:54:37Z  
+
+---
+
+## [0.13.0] - 2026-12-15
+
+**PR:** #183  
+
+**New features**
+- First setup needs no model and no key: your connected AI tool does the thinking
+- Browse a team brain: open any of its pages and sessions in full, read-only
+- macOS app is signed and notarized
+- Release files come with a virus scan report and a build attestation
+- Ollama installs by itself on macOS
+
+**Bug fixes**
+- Uninstall window shows the product name and no longer cuts off its notes
+- Apps & features shows the size and a silent uninstall command, and the new version right after an update
+- The Windows install folder is deleted even where a hidden helper cannot start
+- Disconnecting an AI tool leaves no empty files and keeps your file endings
+
+**Improvements**
+- A release is published only when tests pass on Windows, macOS and Linux
+- Tests get more time on slow Windows disks
+
+**Documentation**
+- README says no key is needed and lists how the four AI tools differ
+- Six illustration styles compared across scenes and themes
 
 ---
 

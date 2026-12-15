@@ -40,3 +40,5 @@ h1{font-size:28px;line-height:1.25;margin:0 0 8px;letter-spacing:-.02em}h2{font-
 .win.small{width:720px;height:520px}.win.small h1{font-size:22px}.win.small .hide-small{display:none}
 .stage{overflow:auto}
 .list.compact{gap:6px}.list.compact .row{min-height:44px;padding:6px 14px}.list.compact .mono-tile{width:30px;height:30px;font-size:12px}
+.check .lic{width:14px;height:14px;stroke-width:3}
+.check .lic{display:block}

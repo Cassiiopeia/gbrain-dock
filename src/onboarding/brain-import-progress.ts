@@ -1,7 +1,7 @@
 // Copy of a brain with progress: files are copied in chunks (the engine stays free), into a staging folder next to the target.
 // Only a verified copy is moved to the target, so a stopped or failed copy leaves nothing behind but the untouched original.
 
-import { chmodSync, createReadStream, createWriteStream, lstatSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import { chmodSync, createReadStream, createWriteStream, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -32,6 +32,23 @@ async function copyFileWithProgress(from: string, to: string, signal: AbortSigna
   chmodSync(to, lstatSync(from).mode);
 }
 
+/** Every source folder, empty ones too (PGlite needs its empty folders), with the source mode (0700 stays 0700, PGlite refuses a folder open to others). The folders the file copy leaves out (.locks, page-locks, run) stay out. */
+function copyFolderTree(sourceRoot: string, sourceFolder: string, copyFolder: string): number {
+  mkdirSync(copyFolder, { recursive: true });
+  chmodSync(copyFolder, lstatSync(sourceFolder).mode);
+  let folderCount = 1;
+  for (const entry of readdirSync(sourceFolder, { withFileTypes: true })) {
+    const path = join(sourceFolder, entry.name);
+    if (entry.isDirectory() && isBrainBackupPath(sourceRoot, path)) folderCount += copyFolderTree(sourceRoot, path, join(copyFolder, entry.name));
+  }
+  return folderCount;
+}
+
+/** Folders of a tree (empty ones included). */
+function countFolders(folder: string): number {
+  return 1 + readdirSync(folder, { withFileTypes: true }).reduce((sum, entry) => sum + (entry.isDirectory() ? countFolders(join(folder, entry.name)) : 0), 0);
+}
+
 /** Copy > check > move into place > point config.json at the new place > undo ledger. Any failure or stop removes everything made so far. */
 export async function applyBrainImportWithProgress(ctx: Ctx, plan: BrainImportPlan, ledgerFolder: string, options: { signal: AbortSignal; onProgress: (progress: CopyProgress) => void }): Promise<BrainImportLedger> {
   const staging = stagingFolderOf(plan.target);
@@ -50,10 +67,11 @@ export async function applyBrainImportWithProgress(ctx: Ctx, plan: BrainImportPl
         report("copy");
       });
     }
-    // Check (same files, same sizes as the source)
+    const folderCount = copyFolderTree(plan.source, plan.source, staging);
+    // Check (same files, same sizes, same folders as the source)
     report("check");
     const copied = listFiles(staging, () => false);
-    if (copied.length !== files.length || files.some((file) => sizeOf(join(staging, relative(plan.source, file))) !== sizeOf(file))) {
+    if (copied.length !== files.length || countFolders(staging) !== folderCount || files.some((file) => sizeOf(join(staging, relative(plan.source, file))) !== sizeOf(file))) {
       throw new DockError("copy_mismatch", "the copy does not match the brain it was taken from; it was removed and the original is untouched");
     }
     mkdirSync(dirname(plan.target), { recursive: true });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeCtx } from "../src/core/context.ts";
@@ -13,6 +13,7 @@ describe("copy of a brain with progress (user data)", () => {
   // Several files and one larger one, so the copy reports more than one step
   writeFileSync(join(source, "brain.pglite", "base", "big"), Buffer.alloc(1024 * 1024, 7));
   for (let index = 0; index < 5; index++) writeFileSync(join(source, "brain.pglite", "base", `page${index}`), `made-up page ${index}`);
+  mkdirSync(join(source, "brain.pglite", "empty-folder"));
   writeFileSync(join(source, "config.json"), JSON.stringify({ engine: "pglite", database_path: join(source, "brain.pglite") }));
   const ctx = makeCtx({ home: join(root, "home") });
   const idle = async () => ({ isInUse: false, holder: null });
@@ -32,6 +33,16 @@ describe("copy of a brain with progress (user data)", () => {
     undoBrainImport(ledgerFolder);
     expect(existsSync(target)).toBe(false);
     expect(existsSync(join(source, "config.json"))).toBe(true);
+  });
+
+  test("folder modes and empty folders are kept (PGlite needs both)", async () => {
+    chmodSync(join(source, "brain.pglite"), 0o700);
+    const target = join(root, "new3", ".gbrain");
+    const plan = await planBrainImport(ctx, source, target, idle);
+    await applyBrainImportWithProgress(ctx, plan, ledgerFolder, { signal: new AbortController().signal, onProgress: () => {} });
+    expect(statSync(join(target, "brain.pglite")).mode & 0o777).toBe(0o700);
+    expect(statSync(join(target, "brain.pglite", "empty-folder")).isDirectory()).toBe(true);
+    undoBrainImport(ledgerFolder);
   });
 
   test("a copy stopped halfway leaves no half copy and no ledger; the original stays", async () => {

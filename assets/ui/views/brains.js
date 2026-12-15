@@ -3,6 +3,7 @@
 
 import { apiFetch, closeModal, esc, openModal, renderCurrentView, showToast, withBusy } from "../core.js";
 import { skelCard, emptyCard, errorCard } from "../loader.js";
+import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { dayText, kindChipHtml, openMemoryDetail } from "./memory-detail.js";
 import { bindKeys, paintKeys } from "./brains-keys.js";
@@ -54,7 +55,7 @@ function cardsHtml() {
       ${state.isJoinOnly ? `<div class="row brain-actions"><a class="btn btn-sm" href="#guide">${t("brains.setUpLocal")}</a></div>` : `<div class="brain-meta"><span class="pill pill-ok">${t("brains.on")}</span></div>`}
     </div>
     ${state.brains.map(cardHtml).join("")}
-    <button type="button" class="card brain-card brain-add" data-act="add"><span class="brain-plus" aria-hidden="true">+</span>${t("brains.connect")}</button>`;
+    <button type="button" class="card brain-card brain-add" data-act="add"><span class="brain-plus">${icon("plus")}</span>${t("brains.connect")}</button>`;
 }
 
 function chipsHtml() {

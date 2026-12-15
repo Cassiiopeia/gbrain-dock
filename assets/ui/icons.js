@@ -49,7 +49,19 @@ const ICONS = {
   undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
   paperclip: '<path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+
+  // Marks that used to be typed characters: done, close, waiting, skipped, working, fold arrows
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  close: '<path d="M18 6L6 18M6 6l12 12"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  circle: '<circle cx="12" cy="12" r="8"/>',
+  minus: '<path d="M5 12h14"/>',
+  progress: '<path d="M21 12a9 9 0 1 1-9-9"/>',
+  chevronUp: '<polyline points="18 15 12 9 6 15"/>',
 };
+
+/** Size scale in pixels: every icon uses one of these (a number is still accepted for the few exceptions). */
+export const ICON_SIZES = { small: 12, medium: 16, large: 20, xlarge: 24 };
 
 const STATUS_ICON_NAME = {
   running: "statusOk",
@@ -59,11 +71,18 @@ const STATUS_ICON_NAME = {
   maintenance: "refresh",
 };
 
-/** Inline SVG markup of the named icon. */
-export function icon(name, { size = 16, className = "icon" } = {}) {
+/** Inline SVG markup of the named icon: colour from currentColor (tokens), `label` makes it readable by screen readers (else hidden). */
+export function icon(name, { size = "medium", className = "icon", label = "" } = {}) {
   const body = ICONS[name] ?? ICONS.statusMuted;
+  const pixels = ICON_SIZES[size] ?? size;
   const cls = className ? ` class="${className}"` : "";
-  return `<svg${cls} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const access = label ? `role="img" aria-label="${label.replace(/"/g, "&quot;")}"` : 'aria-hidden="true"';
+  return `<svg${cls} width="${pixels}" height="${pixels}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" ${access}>${body}</svg>`;
+}
+
+/** Fills every `[data-icon]` placeholder under `root` (static HTML cannot call icon()). */
+export function hydrateIcons(root = document) {
+  for (const host of root.querySelectorAll("[data-icon]")) host.innerHTML = icon(host.dataset.icon, { size: host.dataset.iconSize || "medium" });
 }
 
 /** Status icon for a state (running, degraded, error, stopped, maintenance). */

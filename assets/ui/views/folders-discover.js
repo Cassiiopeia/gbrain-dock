@@ -4,6 +4,7 @@
 // search runs.
 
 import { apiFetch, renderCurrentView, showToast, withBusy } from "../core.js";
+import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { bodyHtml, isRunning, privacyHtml, summaryHtml } from "./folders-discover-view.js";
 
@@ -52,7 +53,7 @@ function render() {
     <div class="card discover-card" id="discover-card">
       <div class="card-header">
         <div class="row">
-          <button class="btn btn-sm discover-toggle" type="button" data-act="toggle" aria-expanded="${collapsed ? "false" : "true"}" aria-controls="discover-body" title="${collapsed ? t("foldersDiscover.expand") : t("foldersDiscover.collapse")}">${collapsed ? "▸" : "▾"}</button>
+          <button class="btn btn-sm discover-toggle" type="button" data-act="toggle" aria-expanded="${collapsed ? "false" : "true"}" aria-controls="discover-body" title="${collapsed ? t("foldersDiscover.expand") : t("foldersDiscover.collapse")}">${icon(collapsed ? "chevronRight" : "chevronDown")}</button>
           <div>
             <div class="card-title">${t("foldersDiscover.cardTitle")}</div>
             ${collapsed ? summaryHtml(state) : `<div class="muted">${t("foldersDiscover.onlyChosenAdded")}</div>`}

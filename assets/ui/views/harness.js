@@ -1,4 +1,5 @@
 import { apiFetch, closeModal, esc, openModal, productName, renderCurrentView, runAction, showToast, withBusy } from "../core.js";
+import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { skelTable, slot } from "../loader.js";
 
@@ -63,7 +64,7 @@ function renderStepDiff(step) {
 function planWarningsHtml(plan) {
   return plan.warnings?.length
     ? `<div class="card" style="border-color:var(--warn);background:var(--warn-soft);padding:10px 12px;">
-          ${plan.warnings.map((warning) => `<div>⚠ ${esc(warning)}</div>`).join("")}
+          ${plan.warnings.map((warning) => `<div class="row">${icon("statusWarn")}<span>${esc(warning)}</span></div>`).join("")}
         </div>`
     : "";
 }

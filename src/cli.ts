@@ -40,6 +40,7 @@ const HELP = {
   usage: "gbrain-dock <command> [options]",
   commands: {
     "(none)": "start gbrain-dock serve --tray in the background if it is not running, then open the management window (what a double-click does)",
+    status: "show the running supervisor, Ollama, LLM, queue and update status (computed directly when no supervisor runs)",
     doctor: "check bun, gbrain, Ollama, the embedding model, the LLM provider, the API key and the server",
     onboard: "run the automatic install flow in gbrain-dock serve and wait (--api-key-file/--api-key-stdin stores the key first, --from <step> retries, --status shows it, --open opens the web UI)",
     setup: "plan (or --apply) first-run setup: config.json, API key, gbrain AI settings, MCP token (setup detect: what this PC already has; setup modes: the ways to use it)",

@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 0.8.1  
-**Last updated:** 2026-12-15T10:54:03Z  
+**Current version:** 0.8.2  
+**Last updated:** 2026-12-15T11:14:36Z  
+
+---
+
+## [0.8.2] - 2026-12-15
+
+**PR:** #148  
+
+**Bug fixes**
+- The documentation site (GitHub Pages) deploys again after the Node setup step failed on the npm cache
 
 ---
 

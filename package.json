@@ -1,6 +1,6 @@
 {
   "name": "gbrain-dock",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "private": true,
   "description": "Unofficial desktop console for gbrain: installs and runs gbrain on one PC, connects AI coding tools, works with any LLM provider",
   "license": "MIT",

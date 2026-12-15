@@ -1,7 +1,7 @@
-// Engine API routes of the team brains: the list, connect, on/off, remove and one search over local and team brains.
+// Engine API routes of the team brains: the list, connect, on/off, remove, one search over local and team brains, one team page in full.
 
 import { issueKey, readAccess, replaceKey, revokeKey, type KeyRequest } from "../brains/admin.ts";
-import { connectBrain, isJoinOnly, listBrains, removeBrain, searchBrains, setBrainEnabled, setBrainTools, type NewBrain } from "../brains/brains.ts";
+import { connectBrain, isJoinOnly, listBrains, readBrainPage, removeBrain, searchBrains, setBrainEnabled, setBrainTools, type NewBrain } from "../brains/brains.ts";
 import { acceptInvite, createInvite, parseInvite, type InviteRequest } from "../brains/invite.ts";
 import { planTeamTools, syncTeamTools } from "../brains/tools.ts";
 import type { Ctx } from "../core/context.ts";
@@ -61,6 +61,10 @@ export function brainRoutes(deps: { requestCtx: (apply: boolean) => Ctx; fetch?:
     "POST /brains/invite/accept": async (req) => {
       const request = await body<{ text?: unknown; device?: string }>(req);
       return ok("team", "applied", await acceptInvite(deps.requestCtx(true), request.text, { device: request.device, fetch: deps.fetch }), { apply: true });
+    },
+    "GET /brains/page": async (_req, url) => {
+      const query = url.searchParams;
+      return ok("team", "status", await readBrainPage(deps.requestCtx(false), query.get("id") ?? "", query.get("slug") ?? "", query.get("source") ?? "default", deps.fetch));
     },
     "GET /brains/search": async (_req, url) => {
       const ids = url.searchParams.get("brains");

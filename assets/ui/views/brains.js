@@ -211,10 +211,16 @@ async function toolsDialog(id) {
   });
 }
 
-function openHit(hit) {
-  // A local page can be read in full; a team brain only answers searches, so what it sent is shown.
+async function openHit(hit) {
+  // A local page opens as in the memory screen; a team page is read from its brain, and the search snippet shows when that fails.
   if (hit.brainId === LOCAL_BRAIN) return void openMemoryDetail({ ...hit, deletable: false }, { onDeleted: () => {} });
-  openModal({ title: hit.title, bodyHtml: `<p class="muted">${esc(nameOf(hit.brainId))}</p><p class="brain-text">${esc(hit.text || hit.snippet || hit.hint)}</p>`, footerButtons: [{ label: t("brains.close"), onClick: closeModal }] });
+  let body = hit.text || hit.snippet || hit.hint;
+  try {
+    body = (await apiFetch(`/api/brains/page?${new URLSearchParams({ id: hit.brainId, slug: hit.slug, source: hit.sourceId })}`)).text;
+  } catch {
+    // The snippet from the search is still worth showing.
+  }
+  openModal({ title: hit.title, bodyHtml: `<p class="muted">${esc(nameOf(hit.brainId))}</p><p class="brain-text">${esc(body)}</p>`, footerButtons: [{ label: t("brains.close"), onClick: closeModal }] });
 }
 
 function bind(root) {

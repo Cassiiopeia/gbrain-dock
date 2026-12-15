@@ -56,6 +56,7 @@ export function mockBrainMethods(opts: { empty?: boolean } = {}): BrainViewMetho
       const ids = ["local", ...brains.filter((brain) => brain.enabled).map((brain) => brain.id)].filter((id) => wanted === null || wanted.split(",").includes(id));
       return { hits: q ? ids.map((brainId) => ({ id: `${brainId}-1`, kind: "doc" as const, slug: "guide", sourceId: "common", factId: null, title: `${q} — ${brainId}`, date: "2026-12-01", hint: "guide.md", snippet: `${q} …`, text: null, deletable: false, brainId })) : [], failed: [] };
     },
+    brainPage: async (_id, slug) => ({ item: { id: slug, kind: "doc" as const, slug, sourceId: "common", factId: null, title: slug, date: "2026-12-01", hint: slug, snippet: "", text: null, deletable: false }, text: `Made-up page ${slug}.`, truncated: false }),
     brainAccess: async () => ({ projects, keys }),
     saveBrainKey: async (change) => {
       const id = `k${next++}`;

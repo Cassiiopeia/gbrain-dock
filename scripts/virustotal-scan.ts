@@ -1,8 +1,5 @@
-// Uploads release files to VirusTotal and writes a markdown section with the report links and the engines that flag a file.
-//   bun scripts/virustotal-scan.ts <report.md> <file>...
-// VT_API_KEY missing: nothing is uploaded (forks, no account). A flagged file never fails the run: unsigned bun-compiled programs
-// often get false alarms by one or two engines, so a person reads the list. Free key limits: 4 requests/minute, 500/day,
-// no commercial use (https://docs.virustotal.com/reference/public-vs-premium-api).
+// VirusTotal 업로드: 파일별 분석 결과(링크, 탐지 엔진 목록)를 markdown 구역으로 쓴다. 탐지돼도 실패하지 않음 (서명 없는 bun 실행 파일의 오탐 흔함)
+//   bun scripts/virustotal-scan.ts <report.md> <file>...   (VT_API_KEY 없으면 건너뜀; 무료 키: 분당 4회, 하루 500회, 상업적 사용 불가)
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { basename } from "node:path";

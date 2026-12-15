@@ -62,6 +62,27 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
 
+  # All three platforms must pass before anything is published (#180)
+  tests:
+    name: tests (${{ matrix.os }})
+    needs: resolve
+    if: needs.resolve.outputs.skip != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+
   windows:
     needs: resolve
     if: needs.resolve.outputs.skip != 'true'
@@ -116,7 +137,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [resolve, windows, macos]
+    needs: [resolve, tests, windows, macos]
     runs-on: ubuntu-latest
     concurrency:
       group: release-${{ needs.resolve.outputs.tag }}

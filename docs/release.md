@@ -20,7 +20,7 @@ How a GBrain-Dock release is cut, what it contains, and how the updater uses it.
 |---|---|---|
 | `gbrain-dock.exe` | `scripts/build.ts` on `windows-latest` | Windows x64 program, brand icon set |
 | `gbrain-dock.exe.sha256` | `scripts/build.ts` | hash of the exe |
-| `GBrain-Dock-X.Y.Z-macos-arm64.dmg`, `...-macos-x64.dmg` | `scripts/package-macos.sh` | macOS app bundle in a dmg (ad-hoc signed, not notarized) |
+| `GBrain-Dock-X.Y.Z-macos-arm64.dmg`, `...-macos-x64.dmg` | `scripts/package-macos.sh` | macOS app bundle in a dmg (Developer ID signed, notarized and stapled when the signing secrets exist; otherwise ad-hoc signed) |
 | `*.dmg.sha256` | `scripts/package-macos.sh` | hash of each dmg |
 | `latest.json` | `scripts/release-feed.ts` | the update feed |
 
@@ -87,3 +87,17 @@ gbrain-dock update --source http://127.0.0.1:8099/latest.json --apply    # insta
 ```
 
 Use a throwaway home (`--home ./.tmp/release-test`) so nothing in your real install changes.
+
+## macOS signing and notarization
+
+`release.yml` signs the app with a Developer ID Application certificate (hardened runtime, `scripts/macos-entitlements.plist`), notarizes the dmg with `notarytool`, staples the ticket and checks it with `stapler validate` and `spctl`. Without the secrets below (forks) the step is skipped with a notice and the build stays ad-hoc signed.
+
+| Repository secret | Holds |
+|---|---|
+| `MACOS_DEVELOPER_ID_P12_BASE64` | the Developer ID Application certificate with its private key (.p12), base64 |
+| `MACOS_DEVELOPER_ID_P12_PASSWORD` | the password of that .p12 |
+| `APPLE_NOTARY_KEY_P8_BASE64` | an App Store Connect API key (.p8), base64 |
+| `APPLE_NOTARY_KEY_ID` | the key id of that API key |
+| `APPLE_NOTARY_ISSUER_ID` | the issuer id of the Apple developer team |
+
+Try it without a release: run the "Release builds" workflow by hand with `dry_run` on. It builds, signs and notarizes the current commit and keeps the files as artifacts; no tag and no release is created.

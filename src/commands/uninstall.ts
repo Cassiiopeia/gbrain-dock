@@ -60,11 +60,15 @@ function powershellArgs(script: string): string[] {
  */
 const DELETE_SCRIPT = [
   "$ErrorActionPreference = 'SilentlyContinue'",
+  // GBRAIN_DOCK_DEL_LOG (tests only) names a file that records each step, to see why a delete did not finish.
+  "function Note($text) { if ($env:GBRAIN_DOCK_DEL_LOG) { Add-Content -LiteralPath $env:GBRAIN_DOCK_DEL_LOG -Value ((Get-Date -Format o) + ' ' + $text) } }",
+  "Note ('helper started, waiting for pid ' + $env:GBRAIN_DOCK_DEL_PID)",
   "Wait-Process -Id ([int]$env:GBRAIN_DOCK_DEL_PID) -Timeout 30",
+  "Note 'process ended'",
   "$files = $env:GBRAIN_DOCK_DEL_FILES | ConvertFrom-Json",
   "$dir = $env:GBRAIN_DOCK_DEL_DIR",
   "for ($try = 0; $try -lt 45; $try++) {",
-  "  foreach ($file in $files) { Remove-Item -LiteralPath $file -Force }",
+  "  foreach ($file in $files) { Remove-Item -LiteralPath $file -Force; if (Test-Path -LiteralPath $file) { Note ('still there: ' + $file) } }",
   "  if ($env:GBRAIN_DOCK_DEL_TREE -eq '1') { cmd.exe /c rmdir /s /q \"$dir\" 2>$null } else { Remove-Item -LiteralPath $dir -Force }",
   "  if (-not (Test-Path -LiteralPath $dir)) { break }",
   "  Start-Sleep -Seconds 1",

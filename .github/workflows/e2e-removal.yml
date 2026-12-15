@@ -52,6 +52,7 @@ jobs:
       - name: Install, upgrade, remove
         env:
           GBRAIN_DOCK_E2E_REAL: "1"
+          GBRAIN_DOCK_DEL_LOG: ${{ runner.temp }}\gbrain-dock-delete-helper.log
         run: bun scripts/e2e.ts --exe dist/gbrain-dock.exe --published ${{ matrix.source == 'build' && 'dist' || 'published' }}/gbrain-dock.exe --previous previous/gbrain-dock.exe --shots shots --real --only removal
       - uses: actions/upload-artifact@v4
         if: always()

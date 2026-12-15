@@ -3,22 +3,23 @@ body.first-setup-open .sidebar, body.first-setup-open .topbar, body.first-setup-
 body.first-setup-open .app-shell { grid-template-columns: minmax(0, 1fr); }
 body.first-setup-open .content { max-width: 880px; margin: 0 auto; padding: 0; }
 
-.fs { display: flex; flex-direction: column; min-height: 100vh; }
+.fs { --fs-duration: 240ms; --fs-duration-long: 480ms; --fs-ease: cubic-bezier(0.22, 1, 0.36, 1); --fs-distance: 8px; display: flex; flex-direction: column; min-height: 100vh; }
 .fs-stage { flex: 1; display: flex; flex-direction: column; }
 .fs-top { display: flex; align-items: center; gap: 10px; padding: 16px 32px; }
 .fs-main { flex: 1; padding: 8px 32px 32px; display: flex; flex-direction: column; gap: 8px; }
 .fs h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.25; letter-spacing: -0.02em; }
 .fs h2 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.01em; }
 .fs-lead { margin: 0 0 12px; color: var(--text-muted); max-width: 52ch; }
-.fs-hero { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
-.fs-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+.fs-hero { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; padding-bottom: 8vh; }
+.fs-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; padding-bottom: 8vh; }
+.fs-center .fs-art-hero { width: min(100%, 360px); margin-bottom: 16px; }
 .fs-big { min-height: 52px; padding: 0 28px; border-radius: var(--radius-pill); }
 
 /* Art slot: the line icon until a drawing exists; drawings fill the slot. */
 .fs-art { display: inline-grid; place-items: center; width: 40px; height: 40px; color: var(--accent); flex: none; }
 .fs-art img, .fs-art svg { width: 100%; height: 100%; }
-.fs-art-hero { width: 220px; height: 170px; background: var(--surface-2); border-radius: var(--radius-2xl); justify-self: center; }
-.fs-art-hero svg { width: 56px; height: 56px; }
+.fs-art-hero { width: min(100%, 400px); aspect-ratio: 4 / 3; height: auto; background: var(--surface-2); border-radius: var(--radius-2xl); justify-self: center; }
+.fs-art-hero svg { width: 96px; height: 96px; }
 .fs-art-hero img { object-fit: contain; }
 
 .fs-row { background: var(--surface-2); border-radius: var(--radius-xl); }
@@ -31,25 +32,64 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 .fs-row-text small { color: var(--text-muted); font-size: 12.5px; }
 .fs-row-go { font-size: 13px; font-weight: 600; color: var(--text-muted); }
 .fs-row-go svg { width: 16px; height: 16px; }
-.fs-row-body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.fs-row-inner { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 10px; }
 
 .fs-choice { display: flex; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; gap: 12px; padding: 14px 16px; border-radius: var(--radius-xl); border: 2px solid transparent; background: var(--bg); }
 .fs-choice.is-on { border-color: var(--accent); background: var(--accent-soft); }
 .fs-choice-text { display: flex; flex-direction: column; }
 .fs-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fs-choice-text small { color: var(--text-muted); }
-.fs-check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
-.fs-check input { margin-top: 4px; accent-color: var(--accent); width: 18px; height: 18px; }
-.fs-check span { display: flex; flex-direction: column; }
-.fs-check small { color: var(--text-muted); }
-.fs-note { margin: 0; padding: 10px 14px; border-radius: var(--radius-xl); background: var(--info-soft); font-size: 13px; }
-.fs-note.is-warn { background: var(--warn-soft); }
+.fs-line { margin: 0; padding: 0 4px; font-size: 13px; color: var(--text-muted); }
+.fs-line.is-warn { color: var(--warn); }
 .fs-paths { display: grid; gap: 8px; }
 .fs-path { display: flex; flex-direction: column; gap: 2px; }
 .fs-path .mono { color: var(--text-muted); font-size: 12px; word-break: break-all; }
 .fs-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
 
 .fs-bar { display: flex; align-items: center; gap: 14px; justify-content: space-between; padding: 14px 32px; position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--border); }
-@media (max-width: 700px) { .fs-hero { grid-template-columns: 1fr; } .fs-art-hero { display: none; } .fs-main, .fs-top, .fs-bar { padding-inline: 16px; } }
-@media (prefers-reduced-motion: no-preference) { .fs-main > * { animation: fs-rise var(--medium) var(--ease-spring) both; } }
-@keyframes fs-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 760px) { .fs-hero { grid-template-columns: 1fr; gap: 20px; align-content: center; text-align: center; } .fs-hero .fs-art-hero { order: -1; width: min(100%, 300px); } .fs-lead { margin-inline: auto; } .fs-main, .fs-top, .fs-bar { padding-inline: 16px; } }
+
+/* One tool per line: icon, name, switch. */
+.fs-tool { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 6px 4px; cursor: pointer; }
+.fs-tool-icon { width: 32px; height: 32px; }
+.fs-tool-text { flex: 1; display: flex; flex-direction: column; }
+.fs-tool-text small { color: var(--text-muted); font-size: 12.5px; }
+.fs-switch { appearance: none; width: 44px; height: 26px; border-radius: var(--radius-pill); background: var(--border-strong); position: relative; cursor: pointer; transition: background var(--quick); flex: none; }
+.fs-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform var(--quick); }
+.fs-switch:checked { background: var(--accent); }
+.fs-switch:checked::after { transform: translateX(18px); }
+.fs-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fs .set-heading:empty { display: none; }
+
+/* Motion: one set of values (--fs-*), transform and opacity wherever possible; the height of an opening row is the one exception. */
+.fs.is-entering .fs-main > * { animation: fs-rise var(--fs-duration) var(--fs-ease) both; }
+.fs-row.is-new { animation: fs-rise var(--fs-duration) var(--fs-ease) both; }
+@keyframes fs-rise { from { opacity: 0; transform: translateY(var(--fs-distance)); } to { opacity: 1; transform: none; } }
+
+.fs-row-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--fs-duration) var(--fs-ease); }
+.fs-row.is-open .fs-row-fold { grid-template-rows: 1fr; }
+.fs-row-body { min-height: 0; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity var(--fs-duration) var(--fs-ease), visibility 0s linear var(--fs-duration); }
+.fs-row.is-open .fs-row-body { opacity: 1; visibility: visible; transition-delay: 0s; }
+.fs-go-chevron { display: none; }
+.fs-row.is-open .fs-go-label { display: none; }
+.fs-row.is-open .fs-go-chevron { display: inline-flex; }
+
+.fs-scanning { display: flex; align-items: center; gap: 10px; margin: 8px 4px; color: var(--text-muted); }
+.fs-spin { animation: fs-turn 900ms linear infinite; }
+@keyframes fs-turn { to { transform: rotate(360deg); } }
+
+/* Copy progress: the copy reports no steps, so the bar sweeps steadily instead of claiming a percentage. */
+.fs-track { width: min(100%, 360px); height: 8px; margin-top: 16px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
+.fs-track > i { display: block; width: 40%; height: 100%; border-radius: inherit; background: var(--accent); animation: fs-sweep 1400ms var(--fs-ease) infinite; }
+@keyframes fs-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+/* The done mark draws in once. */
+.fs-done-mark svg circle, .fs-done-mark svg path { stroke-dasharray: 60; stroke-dashoffset: 60; animation: fs-draw var(--fs-duration-long) var(--fs-ease) forwards; }
+.fs-done-mark svg path { animation-delay: 160ms; }
+@keyframes fs-draw { to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fs *, .fs *::before { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+  .fs-done-mark svg circle, .fs-done-mark svg path { stroke-dashoffset: 0; }
+  .fs-track > i { width: 100%; opacity: 0.5; }
+}

@@ -25,6 +25,7 @@ import viewsFirstSetupArtJs from "../../assets/ui/views/first-setup-art.js" with
 import viewsFirstSetupExistingJs from "../../assets/ui/views/first-setup-existing.js" with { type: "text" };
 import viewsFirstSetupHistoryJs from "../../assets/ui/views/first-setup-history.js" with { type: "text" };
 import viewsFirstSetupJs from "../../assets/ui/views/first-setup.js" with { type: "text" };
+import viewsFirstSetupToolsJs from "../../assets/ui/views/first-setup-tools.js" with { type: "text" };
 import viewsFirstSetupWhereJs from "../../assets/ui/views/first-setup-where.js" with { type: "text" };
 import viewsBackfillJs from "../../assets/ui/views/backfill.js" with { type: "text" };
 import viewsBrainsKeysJs from "../../assets/ui/views/brains-keys.js" with { type: "text" };
@@ -88,6 +89,7 @@ import localeEn from "../../assets/ui/locales/en.json";
 import localeKo from "../../assets/ui/locales/ko.json";
 import localeZhCn from "../../assets/ui/locales/zh-CN.json";
 import type { Language } from "../core/i18n.ts";
+import { UI_ART_ASSETS } from "./assets-art.ts";
 
 export interface UiAsset {
   body: string | Blob;
@@ -105,6 +107,7 @@ export const INDEX_HTML = text(indexHtml);
 
 /** Served path -> file, every path relative to assets/ui. */
 export const UI_ASSETS: Record<string, UiAsset> = {
+  ...UI_ART_ASSETS,
   "/app.js": { body: text(appJs), contentType: JS },
   "/core.js": { body: text(coreJs), contentType: JS },
   "/i18n.js": { body: text(i18nJs), contentType: JS },
@@ -123,6 +126,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/first-setup-art.js": { body: text(viewsFirstSetupArtJs), contentType: JS },
   "/views/first-setup-existing.js": { body: text(viewsFirstSetupExistingJs), contentType: JS },
   "/views/first-setup-history.js": { body: text(viewsFirstSetupHistoryJs), contentType: JS },
+  "/views/first-setup-tools.js": { body: text(viewsFirstSetupToolsJs), contentType: JS },
   "/views/first-setup-where.js": { body: text(viewsFirstSetupWhereJs), contentType: JS },
   "/views/first-setup.js": { body: text(viewsFirstSetupJs), contentType: JS },
   "/views/backfill.js": { body: text(viewsBackfillJs), contentType: JS },

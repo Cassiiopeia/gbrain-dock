@@ -1,4 +1,4 @@
-// First setup, "a gbrain was found": the one copy plan (default), which AI tools move with it, the search line, and undo after the copy.
+// First setup, "a gbrain was found": copy or start empty, why a copy is blocked, and the keyword-only line. Tools are on the tools row.
 
 import { apiFetch, esc } from "../core.js";
 import { t } from "../i18n.js";
@@ -11,26 +11,16 @@ export async function loadPlan(source) {
   return apiFetch("/api/first-setup/plan", { method: "POST", body: JSON.stringify({ source }) });
 }
 
-const toolsNames = (tools) => [...new Set(tools.map((entry) => entry.tool))].join(", ");
+/** One line, only when semantic search is not possible (the brain keeps its own embeddings, never re-embedded silently). */
+const searchLineHtml = (searchByMeaning) => (searchByMeaning.isAvailable ? "" : `<p class="fs-line">${t(searchByMeaning.reason === "embeddings-off" ? "firstSetup.keywordOnlyOff" : "firstSetup.keywordOnlyOther")}</p>`);
 
-/** The search line: only said when semantic search is not possible (the brain keeps its own embeddings, never re-embedded silently). */
-function searchLineHtml(searchByMeaning) {
-  if (searchByMeaning.isAvailable) return "";
-  return `<p class="fs-note">${t(searchByMeaning.reason === "embeddings-off" ? "firstSetup.keywordOnlyOff" : "firstSetup.keywordOnlyOther")}</p>`;
-}
+const choiceHtml = (id, isOn, title, help) => `<button type="button" class="fs-choice ${isOn ? "is-on" : ""}" role="radio" aria-checked="${isOn}" data-fs="${id}"><span class="fs-choice-text"><b>${title}</b><small>${help}</small></span></button>`;
 
-function toolsHtml(plan, isRepointChosen) {
-  const tools = plan.toolsOnOldBrain.repointable;
-  const undetected = `<p class="fs-note">${t("firstSetup.toolsNotMoved")}</p>`;
-  if (!tools.length) return undetected;
-  return `<label class="fs-check"><input type="checkbox" data-fs="repoint" ${isRepointChosen ? "checked" : ""}><span><b>${t("firstSetup.toolsMove", { tools: esc(toolsNames(tools)) })}</b><small>${t("firstSetup.toolsUndo")}</small></span></label>${undetected}`;
-}
-
-/** The body of the brain row: size, the copy plan, a block with its reason, tools and the search line. */
-export function existingHtml({ brain, plan, isRepointChosen, isSkipped }) {
-  if (!plan) return `<p class="muted">${t("firstSetup.scanning")}</p>`;
-  const blocked = plan.blockedBy ? `<p class="fs-note is-warn">${esc(plan.blockedBy.message)}</p><button class="btn btn-sm" type="button" data-fs="recheck">${t("firstSetup.checkAgain")}</button>` : "";
-  const choice = (id, isOn, title, help) => `<button type="button" class="fs-choice ${isOn ? "is-on" : ""}" role="radio" aria-checked="${isOn}" data-fs="${id}"><span class="fs-choice-text"><b>${title}</b><small>${help}</small></span></button>`;
-  const choices = choice("copy", !isSkipped, t("firstSetup.copyTitle"), t("firstSetup.copyHelp", { size: formatSize(brain.sizeBytes) })) + choice("empty", isSkipped, t("firstSetup.startEmpty"), t("firstSetup.emptyHelp"));
-  return `${choices}${isSkipped ? "" : blocked + (plan.blockedBy ? "" : toolsHtml(plan, isRepointChosen) + searchLineHtml(plan.searchByMeaning))}`;
+/** The body of the brain row. */
+export function existingHtml({ plan, isSkipped }) {
+  if (!plan) return `<p class="fs-line">${t("firstSetup.scanning")}</p>`;
+  const choices = choiceHtml("copy", !isSkipped, t("firstSetup.copyTitle"), t("firstSetup.copyHelp")) + choiceHtml("empty", isSkipped, t("firstSetup.startEmpty"), t("firstSetup.emptyHelp"));
+  if (isSkipped) return choices;
+  const blocked = plan.blockedBy ? `<p class="fs-line is-warn">${esc(plan.blockedBy.message)} <button class="btn btn-sm" type="button" data-fs="recheck">${t("firstSetup.checkAgain")}</button></p>` : "";
+  return choices + blocked + (plan.blockedBy ? "" : searchLineHtml(plan.searchByMeaning));
 }

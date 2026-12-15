@@ -50,7 +50,7 @@ const ICONS = {
   paperclip: '<path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
 
-  // Marks that used to be typed characters: done, close, waiting, skipped, working, fold arrows
+  // Marks: done, close, add, waiting, skipped, working, fold arrows
   check: '<path d="M20 6L9 17l-5-5"/>',
   close: '<path d="M18 6L6 18M6 6l12 12"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

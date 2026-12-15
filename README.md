@@ -252,6 +252,6 @@ Full site: **https://cassiiopeia.github.io/gbrain-dock/**
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v0.11.0 (2026-12-15)
+## Latest version : v0.13.0 (2026-12-15)
 
 [View the full version history](CHANGELOG.md)

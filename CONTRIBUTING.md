@@ -75,7 +75,7 @@ CI uses Bun 1.4.4. Use the same version if a failure does not reproduce.
 
 ## How releases work
 
-Maintainers merge a release pull request from `develop` into `main`. The version is computed from the commit titles in that range, the changelog is written, a `vX.Y.Z` tag is pushed, and GitHub Actions builds the Windows exe and both macOS dmgs and attaches them to the release. Contributors do not change `version.yml` or `CHANGELOG.md`. Details: [docs/release.md](docs/release.md).
+Maintainers merge a release pull request from `develop` into `main`. The version is computed from the commit titles in that range, the changelog is written, a `vX.Y.Z` tag is pushed, and GitHub Actions builds the Windows exe and both macOS dmgs and attaches them to the release. Contributors do not change `version.yml` or `CHANGELOG.md`. Details, including the repository secrets the maintainer sets for macOS signing and notarization: [docs/release.md](docs/release.md).
 
 ## Architecture rules
 

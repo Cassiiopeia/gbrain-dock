@@ -6,6 +6,10 @@
 #   - push of a v* tag (when the release ran with _GITHUB_PAT_TOKEN)
 #   - workflow_dispatch with an existing tag (to rebuild by hand)
 # A tag whose release already carries gbrain-dock.exe is skipped, so the paths cannot publish twice.
+# workflow_dispatch with dry_run builds, signs and notarizes the current main without a tag or a release (the files stay as artifacts).
+# Before publishing, the files are scanned (virus-scan.yml: Microsoft Defender and ClamAV): a detection stops the release.
+# After publishing: GitHub build attestations for the exe and the dmgs, and a VirusTotal upload when VT_API_KEY exists.
+# macOS: with the Developer ID secrets the app gets a hardened-runtime signature and the dmg is notarized and stapled; without them (forks) the build stays ad-hoc signed.
 name: Release builds
 
 on:
@@ -17,8 +21,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag, for example v0.1.0"
-        required: true
+        description: "Existing release tag, for example v0.1.0 (leave empty with dry_run)"
+        required: false
+      dry_run:
+        description: "Build, sign and notarize the current main without a tag or a release"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -30,9 +38,11 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
       version: ${{ steps.tag.outputs.version }}
+      ref: ${{ steps.tag.outputs.ref }}
+      is_dry_run: ${{ steps.tag.outputs.is_dry_run }}
       skip: ${{ steps.tag.outputs.skip }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
@@ -42,35 +52,64 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           INPUT_TAG: ${{ inputs.tag }}
+          IS_DRY_RUN: ${{ inputs.dry_run }}
           REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          VERSION_FROM_FILE="$(grep -m1 -E '^version:' version.yml | sed -E 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/')"
           case "$EVENT" in
-            workflow_dispatch) TAG="$INPUT_TAG" ;;
+            workflow_dispatch) TAG="${INPUT_TAG:-v$VERSION_FROM_FILE}" ;;
             push) TAG="$REF_NAME" ;;
-            *) TAG="v$(grep -m1 -E '^version:' version.yml | sed -E 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/')" ;;
+            *) TAG="v$VERSION_FROM_FILE" ;;
           esac
           VERSION="${TAG#v}"
           if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "::error::not a release tag: $TAG"; exit 1; fi
           SKIP=false
-          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+          REF="$TAG"
+          if [ "$IS_DRY_RUN" = true ]; then
+            REF="$GITHUB_SHA"
+            echo "::notice::dry run: building main as $TAG without publishing"
+          elif ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
             echo "::notice::tag $TAG does not exist (no release this time)"; SKIP=true
           elif gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'gbrain-dock.exe' && [ "$EVENT" != workflow_dispatch ]; then
             echo "::notice::release $TAG already has its assets"; SKIP=true
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "is_dry_run=${IS_DRY_RUN:-false}" >> "$GITHUB_OUTPUT"
           echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
+
+  # All three platforms must pass before anything is published (#180)
+  tests:
+    name: tests (${{ matrix.os }})
+    needs: resolve
+    if: needs.resolve.outputs.skip != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.ref }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
 
   windows:
     needs: resolve
     if: needs.resolve.outputs.skip != 'true'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.resolve.outputs.tag }}
-      - uses: oven-sh/setup-bun@v2
+          ref: ${{ needs.resolve.outputs.ref }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
@@ -81,7 +120,7 @@ jobs:
         run: bun scripts/build.ts
       - name: Smoke test
         run: dist/gbrain-dock.exe version
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x64
           path: |
@@ -98,16 +137,44 @@ jobs:
         arch: [arm64, x64]
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.resolve.outputs.tag }}
-      - uses: oven-sh/setup-bun@v2
+          ref: ${{ needs.resolve.outputs.ref }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - name: Prepare Developer ID signing
+        id: signing
+        env:
+          MACOS_DEVELOPER_ID_P12_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_P12_BASE64 }}
+          MACOS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+        run: bash scripts/macos-signing-keychain.sh
       - name: Build GBrain-Dock.app and the dmg
+        env:
+          MACOS_SIGN_IDENTITY: ${{ steps.signing.outputs.identity }}
         run: bash scripts/package-macos.sh "${{ needs.resolve.outputs.version }}" "${{ matrix.arch }}"
-      - uses: actions/upload-artifact@v6
+      - name: Notarize and staple the dmg
+        if: steps.signing.outputs.is_signing_enabled == 'true'
+        env:
+          APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: bash scripts/notarize-macos.sh dist/*.dmg
+      - name: Verify signature, notarization and Gatekeeper
+        if: steps.signing.outputs.is_signing_enabled == 'true'
+        run: |
+          set -euo pipefail
+          DMG="$(ls dist/*.dmg)"
+          xcrun stapler validate "$DMG"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+          MNT="$RUNNER_TEMP/verify-mount"; mkdir -p "$MNT"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG"
+          trap 'hdiutil detach "$MNT" || true' EXIT
+          codesign --verify --strict --deep --verbose=2 "$MNT/GBrain-Dock.app"
+          spctl --assess --type execute --verbose=2 "$MNT/GBrain-Dock.app"
+          codesign -dv "$MNT/GBrain-Dock.app" 2>&1 | grep -E "flags|Authority=Developer ID Application|Timestamp"
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.arch }}
           path: |
@@ -115,20 +182,29 @@ jobs:
             dist/*.dmg.sha256
           if-no-files-found: error
 
+  virus-scan:
+    needs: [resolve, tests, windows, macos]
+    uses: ./.github/workflows/virus-scan.yml
+
   publish:
-    needs: [resolve, windows, macos]
+    needs: [resolve, tests, windows, macos, virus-scan]
+    if: needs.resolve.outputs.is_dry_run != 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     concurrency:
       group: release-${{ needs.resolve.outputs.tag }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.resolve.outputs.tag }}
-      - uses: oven-sh/setup-bun@v2
+          ref: ${{ needs.resolve.outputs.ref }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.4
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -137,6 +213,12 @@ jobs:
           bun scripts/release-feed.ts "${{ needs.resolve.outputs.version }}" "${{ github.repository }}"
           bun scripts/release-notes.ts "${{ needs.resolve.outputs.version }}" > dist/notes.md
           ls -la dist
+      - name: Attest the build origin of the exe and the dmgs
+        uses: actions/attest-build-provenance@62fc1d596301d0ab9914e1fec14dc5c8d93f65cd # v3.2.0
+        with:
+          subject-path: |
+            dist/gbrain-dock.exe
+            dist/*.dmg
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -152,3 +234,29 @@ jobs:
             gh release create "$TAG" "${FILES[@]}" --title "GBrain-Dock $VERSION" --notes-file dist/notes.md --verify-tag
           fi
           echo "https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  virustotal:
+    needs: [resolve, publish]
+    if: needs.resolve.outputs.is_dry_run != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - name: Upload to VirusTotal and add the report links to the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VT_API_KEY" ]; then echo "::notice::VT_API_KEY is not set: VirusTotal scan skipped"; exit 0; fi
+          gh release download "$TAG" --pattern "*.exe" --pattern "*.dmg" --dir vt-files
+          bun scripts/virustotal-scan.ts vt-report.md vt-files/*
+          # 다시 실행해도 보고 구역이 중복되지 않게 기존 구역을 지우고 붙인다
+          gh release view "$TAG" --json body --jq .body | sed '/<!-- virustotal -->/,$d' > vt-notes.md
+          cat vt-report.md >> vt-notes.md
+          gh release edit "$TAG" --notes-file vt-notes.md

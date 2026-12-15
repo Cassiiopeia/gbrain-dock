@@ -40,6 +40,8 @@ English | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 
 SmartScreen may warn because the exe is not code-signed: choose **More info → Run anyway**. Check the download against `gbrain-dock.exe.sha256` from the same release if you want to be sure.
 
+Where a file was built: release files carry a GitHub build attestation. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock` proves the file was built by this repository's release workflow. Before publishing, the workflow scans the files with Microsoft Defender and ClamAV; the release notes link the VirusTotal reports.
+
 ### macOS 12+ (Apple Silicon or Intel, experimental)
 
 The macOS build is experimental while it is developed alongside the Windows version; expect rough edges.
@@ -47,11 +49,11 @@ The macOS build is experimental while it is developed alongside the Windows vers
 1. Download `GBrain-Dock-<version>-macos-arm64.dmg` (Apple Silicon) or `-macos-x64.dmg` (Intel) from the [latest release](https://github.com/Cassiiopeia/gbrain-dock/releases/latest).
 2. Open the dmg and drag **GBrain-Dock** into **Applications**.
 3. Start it. The setup page opens in your default browser.
-4. Install [Ollama](https://ollama.com/download) yourself for now; the automatic Ollama install is Windows-only so far.
+4. Ollama is installed for you when none is found; an Ollama in `/Applications`, Homebrew or already running is used as it is.
 
 #### macOS: first start (Gatekeeper)
 
-The app is ad-hoc signed but not notarized by Apple, so the first start is blocked with "cannot be opened because the developer cannot be verified". Use one of these once:
+Release dmgs are signed with a Developer ID certificate and notarized by Apple, so the first start needs no workaround. Releases published before notarization was added, and builds made by a fork, are only ad-hoc signed: macOS then blocks the first start with "cannot be opened because the developer cannot be verified". Use one of these once:
 
 - In Finder, **right-click GBrain-Dock → Open**, then **Open** in the dialog; or
 - **System Settings → Privacy & Security → Open Anyway**; or
@@ -233,6 +235,6 @@ Full site: **https://cassiiopeia.github.io/gbrain-dock/**
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v0.8.3 (2026-12-15)
+## Latest version : v0.11.0 (2026-12-15)
 
 [View the full version history](CHANGELOG.md)

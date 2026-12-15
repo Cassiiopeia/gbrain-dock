@@ -4,7 +4,7 @@
 import { brandPng } from "../../core/brand-icon.ts";
 
 /** A complete .ico file with one PNG image per size. */
-export function icoBytes(sizes: number[] = [16, 32, 48, 256]): Uint8Array {
+export function icoBytes(sizes: number[] = [16, 24, 32, 48, 64, 128, 256]): Uint8Array {
   const images = sizes.map(brandPng);
   const header = 6 + 16 * sizes.length;
   const total = header + images.reduce((sum, image) => sum + image.length, 0);

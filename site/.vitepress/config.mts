@@ -32,6 +32,9 @@ export default withMermaid(
     cleanUrls: true,
     lastUpdated: true,
     head: [
+      ["link", { rel: "icon", sizes: "16x16", href: "/gbrain-dock/favicon-16.png" }],
+      ["link", { rel: "icon", sizes: "32x32", href: "/gbrain-dock/favicon-32.png" }],
+      ["meta", { property: "og:image", content: "https://cassiiopeia.github.io/gbrain-dock/social-preview.png" }],
       ["link", { rel: "icon", type: "image/svg+xml", href: "/gbrain-dock/logo.svg" }],
       ["meta", { name: "theme-color", content: "#4f46e5" }],
       ["meta", { property: "og:title", content: "GBrain-Dock" }],

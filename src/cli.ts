@@ -45,7 +45,7 @@ const HELP = {
     onboard: "run the automatic install flow in gbrain-dock serve and wait (--api-key-file/--api-key-stdin stores the key first, --from <step> retries, --status shows it, --open opens the web UI)",
     setup: "plan (or --apply) first-run setup: config.json, API key, gbrain AI settings, MCP token (setup detect: what this PC already has; setup modes: the ways to use it)",
     "ui-window": "open the management window (WebView2 on Windows, the default browser on macOS) on the running gbrain-dock serve's web UI; one window per user, a second start brings it to the front",
-    serve: "run the supervisor: owns the gbrain HTTP server, the maintenance queue and the engine API (--tray adds the tray icon on Windows)",
+    serve: "run the supervisor: owns the gbrain HTTP server, the maintenance queue and the engine API (--tray adds the tray icon on Windows and in the macOS app)",
     autostart: "autostart [status|on|off] [--apply]: start gbrain-dock serve --tray at sign-in (Windows: HKCU Run, macOS: LaunchAgent)",
     harness: "harness [status|apply|remove] [--profile <path>] [--harness id] [--target id]: connect or disconnect agent profiles one by one (install = apply)",
     secret: "secret [status|set <name> --stdin --apply]: store api-key, mcp-token or update-token from stdin (values are never printed)",

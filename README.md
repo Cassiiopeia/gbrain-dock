@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/ui/logo.svg" width="80" height="80" alt="">
+
 # GBrain-Dock
 
 <picture>

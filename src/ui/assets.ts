@@ -8,6 +8,8 @@ import pretendardWoff2 from "../../assets/ui/fonts/PretendardVariable.woff2" wit
 import pretendardLicense from "../../assets/ui/fonts/PretendardVariable.LICENSE.txt" with { type: "text" };
 import iconsJs from "../../assets/ui/icons.js" with { type: "text" };
 import loaderJs from "../../assets/ui/loader.js" with { type: "text" };
+import favicon16 from "../../assets/ui/favicon-16.png" with { type: "file" };
+import favicon32 from "../../assets/ui/favicon-32.png" with { type: "file" };
 import logoSvg from "../../assets/ui/logo.svg" with { type: "text" };
 import stylesCss from "../../assets/ui/styles.css" with { type: "text" };
 import guideCss from "../../assets/ui/guide.css" with { type: "text" };
@@ -104,6 +106,8 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/fonts/PretendardVariable.LICENSE.txt": { body: text(pretendardLicense), contentType: "text/plain; charset=utf-8" },
   "/icons.js": { body: text(iconsJs), contentType: JS },
   "/loader.js": { body: text(loaderJs), contentType: JS },
+  "/favicon-16.png": { body: Bun.file(favicon16), contentType: "image/png" },
+  "/favicon-32.png": { body: Bun.file(favicon32), contentType: "image/png" },
   "/logo.svg": { body: text(logoSvg), contentType: "image/svg+xml; charset=utf-8" },
   "/styles.css": { body: text(stylesCss), contentType: "text/css; charset=utf-8" },
   "/guide.css": { body: text(guideCss), contentType: "text/css; charset=utf-8" },

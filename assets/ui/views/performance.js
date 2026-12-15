@@ -64,6 +64,13 @@ function rangeText(metric, values) {
   return t("performance.range", { min: metric.format(Math.min(...all)), max: metric.format(Math.max(...all)), from: when(values[0].iso) });
 }
 
+function warningLimit(metric, warning) {
+  if (!warning) return null;
+  return metric.limitOf ? metric.limitOf(warning.limit) : warning.limit;
+}
+
+const dotPath = (scale, point) => `M${scale.x(point.at).toFixed(1)} ${scale.y(point.value).toFixed(1)}h0`;
+
 function tileHtml(metric, view) {
   const label = t(`performance.${metric.name}`);
   const values = points(metric, view.samples);
@@ -71,7 +78,7 @@ function tileHtml(metric, view) {
     return `<div class="perf-tile"><span class="perf-label muted">${esc(label)}</span><span class="perf-empty muted">${esc(t(metric.isSparse ? "performance.noSearches" : "performance.noValues"))}</span></div>`;
   }
   const warning = view.warnings.find((entry) => entry.metric === metric.name);
-  const limit = warning ? (metric.limitOf ? metric.limitOf(warning.limit) : warning.limit) : null;
+  const limit = warningLimit(metric, warning);
   const scale = scales(values, limit);
   const last = values[values.length - 1];
   const limitLine = limit === null ? "" : `<line class="perf-limit" x1="0" x2="${WIDTH}" y1="${scale.y(limit).toFixed(1)}" y2="${scale.y(limit).toFixed(1)}" />`;
@@ -87,7 +94,7 @@ function tileHtml(metric, view) {
       <svg class="perf-chart" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="none" tabindex="0" role="img" aria-label="${esc(`${label}. ${range}`)}">
         ${limitLine}
         <path class="perf-line" d="${linePath(metric, view.samples, scale, view.intervalMinutes * 60_000 * GAP_INTERVALS || Infinity)}" />
-        <path class="perf-dot" d="M${scale.x(last.at).toFixed(1)} ${scale.y(last.value).toFixed(1)}h0" />
+        <path class="perf-dot" d="${dotPath(scale, last)}" />
       </svg>
       <span class="perf-readout muted" data-range="${esc(range)}">${esc(range)}</span>
     </div>`;
@@ -99,7 +106,7 @@ function tableHtml(view) {
   return `
     <details class="perf-table">
       <summary>${esc(t("performance.recentValues"))}</summary>
-      <table>
+      <table style="overflow-wrap: normal">
         <thead><tr><th>${esc(t("performance.time"))}</th>${METRICS.map((metric) => `<th>${esc(t(`performance.${metric.name}`))}</th>`).join("")}</tr></thead>
         <tbody>${rows.map((sample) => `<tr><td>${esc(when(sample.at))}</td>${METRICS.map((metric) => `<td>${cell(metric, sample)}</td>`).join("")}</tr>`).join("")}</tbody>
       </table>
@@ -112,13 +119,21 @@ function bindReadout(tile, metric, view) {
   if (!chart) return;
   const readout = tile.querySelector(".perf-readout");
   const values = points(metric, view.samples);
-  const scale = scales(values, null);
+  const dot = chart.querySelector(".perf-dot");
+  // The marker and line must use the same scale, including a warning above the peak.
+  const warning = view.warnings.find((entry) => entry.metric === metric.name);
+  const scale = scales(values, warningLimit(metric, warning));
   let chosen = values.length - 1;
   const show = (index) => {
     chosen = Math.max(0, Math.min(values.length - 1, index));
+    dot.setAttribute("d", dotPath(scale, values[chosen]));
     readout.textContent = `${when(values[chosen].iso)} · ${metric.format(values[chosen].value)}`;
   };
-  const reset = () => (readout.textContent = readout.dataset.range);
+  const reset = () => {
+    chosen = values.length - 1;
+    dot.setAttribute("d", dotPath(scale, values[chosen]));
+    readout.textContent = readout.dataset.range;
+  };
   chart.addEventListener("pointermove", (event) => {
     const box = chart.getBoundingClientRect();
     const x = ((event.clientX - box.left) / box.width) * WIDTH;

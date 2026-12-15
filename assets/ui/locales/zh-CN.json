@@ -1373,6 +1373,7 @@
   "server.start": "启动",
   "server.stop": "停止",
   "server.restart": "重启",
+  "server.noManagement": "此电脑没有管理连接。请打开仪表盘查看本地服务。",
   "server.dashboard": "打开 gbrain 管理页面",
   "server.confirmStop": "在重新启动之前，所有使用此服务器的人都无法访问。",
   "server.confirmRestart": "所有使用此服务器的人会短暂断开连接。",

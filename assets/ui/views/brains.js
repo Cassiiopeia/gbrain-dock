@@ -20,10 +20,17 @@ const nameOf = (id) => (id === LOCAL_BRAIN ? t("brains.thisPc") : (state.brains.
 const searchable = () => [...(state.isJoinOnly ? [] : [LOCAL_BRAIN]), ...state.brains.filter((brain) => brain.enabled).map((brain) => brain.id)];
 const chosen = () => searchable().filter((id) => !state.skipped.has(id));
 
-/** "Search only this brain", from the sidebar. null searches them all. */
-export function searchOnly(id) {
-  state.skipped = new Set(id === null ? [] : searchable().filter((other) => other !== id));
+function clearSearch() {
+  request++;
+  state.searching = false;
   state.found = null;
+  closeBrowse();
+}
+
+// The sidebar can change the scope before this screen loads the list.
+export function searchOnly(id, available = searchable()) {
+  state.skipped = new Set(id === null ? [] : available.filter((other) => other !== id));
+  clearSearch();
 }
 
 function cardHtml(brain) {
@@ -69,9 +76,10 @@ function chipsHtml() {
 function resultsHtml() {
   if (browse.id) return browseHtml();
   if (state.searching) return skelCard(3);
+  if (!chosen().length) return emptyCard(t("brains.chooseOne"));
   if (!state.found) return "";
   const failed = state.found.failed.map((item) => errorCard(item.error, { title: nameOf(item.brainId) })).join("");
-  if (!state.found.hits.length) return `${failed}${emptyCard(t("memory.noMatch"))}`;
+  if (!state.found.hits.length) return failed || emptyCard(t("memory.noMatch"));
   const rows = state.found.hits
     .map(
       (hit, index) => `
@@ -91,23 +99,26 @@ function paint(root) {
 }
 
 async function search(root) {
-  const mine = ++request;
+  clearSearch();
+  const mine = request;
   const brains = chosen();
-  if (!state.q) return;
-  closeBrowse();
-  if (!brains.length) return showToast(t("brains.chooseOne"), "err");
+  const results = root.querySelector("#brain-results");
+  if (!state.q || !brains.length) {
+    results.innerHTML = resultsHtml();
+    return;
+  }
   state.searching = true;
-  paint(root);
+  results.innerHTML = resultsHtml();
   let found;
   try {
     found = await apiFetch(`/api/brains/search?${new URLSearchParams({ q: state.q, brains: brains.join(",") })}`);
   } catch (error) {
     found = { hits: [], failed: [{ brainId: brains.join(", "), error: error.message }] };
   }
-  if (mine !== request || !root.isConnected) return;
+  if (mine !== request || !results.isConnected) return;
   state.found = found;
   state.searching = false;
-  paint(root);
+  results.innerHTML = resultsHtml();
 }
 
 function connectDialog() {
@@ -229,6 +240,11 @@ async function openHit(hit) {
 }
 
 function bind(root) {
+  root.querySelector("#brain-q").addEventListener("input", (event) => {
+    state.q = event.target.value;
+    clearSearch();
+    root.querySelector("#brain-results").innerHTML = resultsHtml();
+  });
   root.querySelector("#brain-form").addEventListener("submit", (event) => {
     event.preventDefault();
     state.q = root.querySelector("#brain-q").value.trim();
@@ -237,10 +253,14 @@ function bind(root) {
   root.querySelector("#brain-chips").addEventListener("change", (event) => {
     if (event.target.checked) state.skipped.delete(event.target.value);
     else state.skipped.add(event.target.value);
+    state.q = root.querySelector("#brain-q").value.trim();
     void search(root);
   });
   root.querySelector("#brain-results").addEventListener("click", (event) => {
-    if (handleBrowseClick(event, { paint: () => paint(root), openHit })) return;
+    const results = event.currentTarget;
+    if (handleBrowseClick(event, { paint: () => {
+      if (results.isConnected) results.innerHTML = resultsHtml();
+    }, openHit })) return;
     const row = event.target.closest("[data-hit]");
     if (row) openHit(state.found.hits[Number(row.dataset.hit)]);
   });
@@ -261,7 +281,12 @@ function bind(root) {
     if (browseButton) {
       // The list opens below the search box: bring it into view so the click shows a result
       const results = root.querySelector("#brain-results");
-      return void openBrowse(state.brains.find((brain) => brain.id === browseButton.dataset.browse), () => paint(root)).then(() => results.scrollIntoView({ behavior: "smooth", block: "start" }));
+      const brain = state.brains.find((entry) => entry.id === browseButton.dataset.browse);
+      void openBrowse(brain, () => {
+        if (results.isConnected) results.innerHTML = resultsHtml();
+      });
+      results.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+      return;
     }
     const remove = event.target.closest("[data-remove]");
     if (remove) return removeDialog(remove.dataset.remove);
@@ -290,10 +315,11 @@ export async function renderBrains(root, ctx) {
     <div id="brain-results" aria-live="polite"></div>`);
   if (fresh) bind(root);
   const { brains, isJoinOnly } = await apiFetch("/api/brains");
-  Object.assign(state, { brains, isJoinOnly });
   if (!ctx.alive) return;
+  Object.assign(state, { brains, isJoinOnly });
+  if (browse.id && !brains.some((brain) => brain.id === browse.id)) closeBrowse();
   if (!state.brains.some((brain) => brain.id === state.keysOf && brain.hasAdminKey)) state.keysOf = null;
   paint(root);
   void paintKeys(root.querySelector("#brain-keys"), state.keysOf, nameOf(state.keysOf));
-  if (state.q && !state.found) await search(root);
+  if (state.q && !state.found && !browse.id) await search(root);
 }

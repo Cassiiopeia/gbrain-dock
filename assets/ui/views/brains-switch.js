@@ -24,7 +24,7 @@ export async function paintBrainSwitch() {
   const options = [["", t("brains.all")], ...(isJoinOnly ? [] : [[LOCAL_BRAIN, t("brains.thisPc")]]), ...brains.map((brain) => [brain.id, brain.name])];
   host.innerHTML = `<label class="brain-switch-label" for="brain-scope">${t("brains.searchIn")}</label><select id="brain-scope" class="select">${options.map(([id, name]) => `<option value="${esc(id)}" ${id === current ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>`;
   host.querySelector("select").addEventListener("change", async (event) => {
-    searchOnly(event.target.value || null);
+    searchOnly(event.target.value || null, options.slice(1).map(([id]) => id));
     if (location.hash === "#brains") await renderCurrentView();
     else await navigateTo("brains");
     document.getElementById("brain-q")?.focus();

@@ -110,7 +110,7 @@ function harnessToggleHtml(item) {
   const targetId = esc(item.target.id);
   return `
                       <label class="switch" title="${esc(item.enabled ? t("harness.toggleOffTitle", { product: productName() }) : t("harness.toggleOnTitle"))}">
-                        <input class="harness-toggle" type="checkbox" data-h="${harnessId}" data-id="${targetId}" ${item.enabled ? "checked" : ""}>
+                        <input class="harness-toggle" aria-label="${esc(t("harness.colConnection"))} · ${esc(item.target.label)}" type="checkbox" data-h="${harnessId}" data-id="${targetId}" ${item.enabled ? "checked" : ""}>
                       </label>`;
 }
 

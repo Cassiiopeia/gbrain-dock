@@ -3,10 +3,27 @@
 Open `index.html` in a browser (one self-contained file). Logo B (Port G) is in use. The art styles are proposals.
 
 - Logo: vector files in `logo/` (32 px grid, app tile and one-color tray versions), drawn by hand as SVG.
-- Art: `art/`, generated with Codex image generation through `pro-image`; `*-dark.webp` is recolored from the same drawing.
+- Art 1–3: `art/`, generated with Codex image generation through `pro-image`; `*-dark.webp` is recolored from the same drawing.
 - After the art pick: write `docs/image-harness` from the chosen style.
 
-## Prompts
+## Art 4–6
+
+These are proposals only. The owner chooses the style before the illustration guide or app changes.
+Each style includes the same two scenes at 640 × 480 px, intended for a 320 × 240 px display.
+Both themes use the same geometry. The accent changes from #ee1459 to #ff4d84 and ink reverses for dark backgrounds.
+The illustrations are original flat vector compositions rendered as transparent, lossless WebP.
+
+| Style | Approach | Trade-off |
+| --- | --- | --- |
+| 4 · Plot | Axonometric tray with dashed registration lines | Precise placement, finer detail at small sizes |
+| 5 · Print | Halftone offsets, folded corners and a wide tray | Strong silhouette and key contrast, more visual weight |
+| 6 · Byte | Stepped outlines on a 64 × 48 grid | Readable at small sizes, deliberately retro |
+
+At phone size the dotted path in 1 nearly disappears. The ink interior of 2 blends into dark backgrounds.
+The helper in 3 changes proportions between scenes. Style 5 keeps the key and tray easy to distinguish
+on both backgrounds and repeats Port G’s pink and white shapes without a character.
+
+## Prompts for styles 1–3
 
 ### a-line-empty
 

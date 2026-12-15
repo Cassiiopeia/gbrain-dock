@@ -50,7 +50,7 @@ describe("optional steps (Ollama, embedding model)", () => {
   test("a failed optional step does not stop the flow; the run ends partial at 100%", async () => {
     const order: string[] = [];
     const ollama = task("ollama", async () => (order.push("ollama"), { ok: false, detail: "download failed" }), { optional: true });
-    const flow = new OnboardingFlow({ tasks: [okTask("bun", order), ollama, okTask("serve", order), okTask("harness", order), okTask("autostart", order)], hasApiKey: () => true });
+    const flow = new OnboardingFlow({ tasks: [okTask("bun", order), ollama, okTask("serve", order), okTask("harness", order), okTask("autostart", order)] });
     const final = await flow.start().done;
     expect(order).toEqual(["bun", "ollama", "serve", "harness", "autostart"]);
     expect(final.status).toBe("partial");
@@ -64,7 +64,7 @@ describe("optional steps (Ollama, embedding model)", () => {
     let attempts = 0;
     const ollama = task("ollama", async () => (++attempts < 2 ? { ok: false, detail: "download failed" } : { ok: true, detail: "installed" }), { optional: true });
     const model = task("ollama-model", async () => ({ ok: attempts >= 2, detail: attempts >= 2 ? "pulled" : "no Ollama" }), { optional: true });
-    const flow = new OnboardingFlow({ tasks: [okTask("bun", []), ollama, model, okTask("serve", [])], hasApiKey: () => true });
+    const flow = new OnboardingFlow({ tasks: [okTask("bun", []), ollama, model, okTask("serve", [])] });
     expect((await flow.start().done).status).toBe("partial");
     const again = await flow.start({ from: "ollama-model" }).done;
     expect(again.status).toBe("partial");
@@ -75,7 +75,7 @@ describe("optional steps (Ollama, embedding model)", () => {
   test("with the real flow tasks, Ollama and the model failing still start the server, connect the AI tools and set sign-in start", async () => {
     const tasks = buildFlowTasks(services({ steps: { ollama: brokenStep("ollama"), "ollama-model": brokenStep("ollama-model") } }));
     const wanted = new Set(["ollama", "ollama-model", "serve", "harness", "autostart"]);
-    const flow = new OnboardingFlow({ tasks: tasks.filter((t) => wanted.has(t.id)), hasApiKey: () => true });
+    const flow = new OnboardingFlow({ tasks: tasks.filter((t) => wanted.has(t.id)) });
     const final = await flow.start().done;
     expect(final.status).toBe("partial");
     expect(final.steps.map((step) => [step.id, step.status])).toEqual([
@@ -116,8 +116,8 @@ describe("embedding recovery", () => {
   }
 
   function watchOver(tasks: FlowTask[], onEmbeddingRestored: () => void, repairBackoffMs?: number) {
-    const flow = new OnboardingFlow({ tasks, hasApiKey: () => true });
-    return { flow, watch: new HealthWatch({ tasks, flow, hasApiKey: () => true, tickMs: 0, onEmbeddingRestored, repairBackoffMs }) };
+    const flow = new OnboardingFlow({ tasks });
+    return { flow, watch: new HealthWatch({ tasks, flow, tickMs: 0, onEmbeddingRestored, repairBackoffMs }) };
   }
 
   test("queues the stale embed once when Ollama and the model work again", async () => {
@@ -175,8 +175,8 @@ describe("embedding recovery", () => {
   test("an automatic repair that ends partial waits for the backoff like a failed one", async () => {
     const tasks = watched({ ollama: false, model: false }).map((t) => (t.id === "brain" ? t : { ...t, optional: true, run: async () => ({ ok: false, detail: "blocked" }) }));
     let runs = 0;
-    const flow = new OnboardingFlow({ tasks, hasApiKey: () => true, log: (line) => line.startsWith("install flow started") && runs++ });
-    const watch = new HealthWatch({ tasks, flow, hasApiKey: () => true, tickMs: 0, repairBackoffMs: 60_000 });
+    const flow = new OnboardingFlow({ tasks, log: (line) => line.startsWith("install flow started") && runs++ });
+    const watch = new HealthWatch({ tasks, flow, tickMs: 0, repairBackoffMs: 60_000 });
     await watch.check({ repair: true });
     await flow.idle();
     await Bun.sleep(5);

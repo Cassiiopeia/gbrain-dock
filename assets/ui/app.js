@@ -185,9 +185,9 @@ async function refreshOnboardingSidebar(statusPromise, progressPromise) {
   const health = healthRes.status === "fulfilled" ? healthRes.value : null;
   const status = statusRes.status === "fulfilled" ? statusRes.value : null;
   const progress = progressRes.status === "fulfilled" ? progressRes.value : null;
-  // A new install without a language model yet starts the first-run steps (documents, sessions).
+  // A new install without a brain yet starts the first-run steps (AI tools, documents, sessions); no model or key is needed.
   if (status?.isJoinOnly) setFirstRunStep(null);
-  else if (flow?.status === "needs_api_key" && status) beginFirstRun();
+  else if (status?.onboardingCompleted === false) beginFirstRun();
   if (flow || health || status) syncOnboardingNav(!setupState({ flow, health, status, maintenance: maintenanceFrom(status, progress) }).pending);
 }
 

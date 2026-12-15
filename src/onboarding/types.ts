@@ -47,10 +47,9 @@ export interface FlowStepView {
 }
 
 /**
- * needs_api_key: nothing runs until a key is stored (the only input the flow asks for).
  * partial: every required step finished but an optional one failed (semantic search is off, keyword search works).
  */
-export type FlowStatus = "idle" | "needs_api_key" | "running" | "done" | "partial" | "failed";
+export type FlowStatus = "idle" | "running" | "done" | "partial" | "failed";
 
 export interface FlowView {
   status: FlowStatus;

@@ -7,6 +7,8 @@ import { t } from "../i18n.js";
 import { dayText, kindChipHtml, openMemoryDetail } from "./memory-detail.js";
 import { bindKeys, paintKeys } from "./brains-keys.js";
 import { openInviteDialog } from "./invite-dialog.js";
+import { browse, browseHtml, closeBrowse, handleBrowseClick, openBrowse } from "./brains-browse.js";
+import { icon } from "../icons.js";
 
 export const LOCAL_BRAIN = "local";
 
@@ -18,10 +20,17 @@ const nameOf = (id) => (id === LOCAL_BRAIN ? t("brains.thisPc") : (state.brains.
 const searchable = () => [...(state.isJoinOnly ? [] : [LOCAL_BRAIN]), ...state.brains.filter((brain) => brain.enabled).map((brain) => brain.id)];
 const chosen = () => searchable().filter((id) => !state.skipped.has(id));
 
-/** "Search only this brain", from the sidebar. null searches them all. */
-export function searchOnly(id) {
-  state.skipped = new Set(id === null ? [] : searchable().filter((other) => other !== id));
+function clearSearch() {
+  request++;
+  state.searching = false;
   state.found = null;
+  closeBrowse();
+}
+
+// The sidebar can change the scope before this screen loads the list.
+export function searchOnly(id, available = searchable()) {
+  state.skipped = new Set(id === null ? [] : available.filter((other) => other !== id));
+  clearSearch();
 }
 
 function cardHtml(brain) {
@@ -38,8 +47,9 @@ function cardHtml(brain) {
         ${brain.tools && brain.enabled ? `<span class="pill pill-info">${t("brains.inTools")}</span>` : ""}
       </div>
       <div class="row brain-actions">
-        ${brain.hasAdminKey ? `<button class="btn btn-sm btn-primary" type="button" data-invite="${esc(brain.id)}">${t("invite.action")}</button>` : ""}
+        ${brain.hasAdminKey ? `<button class="btn btn-sm" type="button" data-invite="${esc(brain.id)}">${t("invite.action")}</button>` : ""}
         ${brain.hasAdminKey ? `<button class="btn btn-sm" type="button" data-keys="${esc(brain.id)}" aria-expanded="${state.keysOf === brain.id}">${t("brains.keys")}</button>` : ""}
+        ${brain.enabled ? `<button class="btn btn-sm btn-primary" type="button" data-browse="${esc(brain.id)}">${t("brains.browse")}</button>` : ""}
         ${brain.enabled ? `<button class="btn btn-sm" type="button" data-tools="${esc(brain.id)}">${brain.tools ? t("brains.toolsOff") : t("brains.toolsOn")}</button>` : ""}
         <button class="btn btn-sm btn-ghost" type="button" data-remove="${esc(brain.id)}">${t("brains.disconnect")}</button>
       </div>
@@ -54,7 +64,7 @@ function cardsHtml() {
       ${state.isJoinOnly ? `<div class="row brain-actions"><a class="btn btn-sm" href="#guide">${t("brains.setUpLocal")}</a></div>` : `<div class="brain-meta"><span class="pill pill-ok">${t("brains.on")}</span></div>`}
     </div>
     ${state.brains.map(cardHtml).join("")}
-    <button type="button" class="card brain-card brain-add" data-act="add"><span class="brain-plus" aria-hidden="true">+</span>${t("brains.connect")}</button>`;
+    <button type="button" class="card brain-card brain-add" data-act="add"><span class="brain-plus">${icon("gbrain", { size: 24 })}</span>${t("brains.connect")}</button>`;
 }
 
 function chipsHtml() {
@@ -64,10 +74,12 @@ function chipsHtml() {
 }
 
 function resultsHtml() {
+  if (browse.id) return browseHtml();
   if (state.searching) return skelCard(3);
+  if (!chosen().length) return emptyCard(t("brains.chooseOne"));
   if (!state.found) return "";
   const failed = state.found.failed.map((item) => errorCard(item.error, { title: nameOf(item.brainId) })).join("");
-  if (!state.found.hits.length) return `${failed}${emptyCard(t("memory.noMatch"))}`;
+  if (!state.found.hits.length) return failed || emptyCard(t("memory.noMatch"));
   const rows = state.found.hits
     .map(
       (hit, index) => `
@@ -87,22 +99,26 @@ function paint(root) {
 }
 
 async function search(root) {
-  const mine = ++request;
+  clearSearch();
+  const mine = request;
   const brains = chosen();
-  if (!state.q) return;
-  if (!brains.length) return showToast(t("brains.chooseOne"), "err");
+  const results = root.querySelector("#brain-results");
+  if (!state.q || !brains.length) {
+    results.innerHTML = resultsHtml();
+    return;
+  }
   state.searching = true;
-  paint(root);
+  results.innerHTML = resultsHtml();
   let found;
   try {
     found = await apiFetch(`/api/brains/search?${new URLSearchParams({ q: state.q, brains: brains.join(",") })}`);
   } catch (error) {
     found = { hits: [], failed: [{ brainId: brains.join(", "), error: error.message }] };
   }
-  if (mine !== request || !root.isConnected) return;
+  if (mine !== request || !results.isConnected) return;
   state.found = found;
   state.searching = false;
-  paint(root);
+  results.innerHTML = resultsHtml();
 }
 
 function connectDialog() {
@@ -211,13 +227,24 @@ async function toolsDialog(id) {
   });
 }
 
-function openHit(hit) {
-  // A local page can be read in full; a team brain only answers searches, so what it sent is shown.
+async function openHit(hit) {
+  // A local page opens as in the memory screen; a team page is read from its brain, and the search snippet shows when that fails.
   if (hit.brainId === LOCAL_BRAIN) return void openMemoryDetail({ ...hit, deletable: false }, { onDeleted: () => {} });
-  openModal({ title: hit.title, bodyHtml: `<p class="muted">${esc(nameOf(hit.brainId))}</p><p class="brain-text">${esc(hit.text || hit.snippet || hit.hint)}</p>`, footerButtons: [{ label: t("brains.close"), onClick: closeModal }] });
+  let body = hit.text || hit.snippet || hit.hint;
+  try {
+    body = (await apiFetch(`/api/brains/page?${new URLSearchParams({ id: hit.brainId, slug: hit.slug, source: hit.sourceId })}`)).text;
+  } catch {
+    // The snippet from the search is still worth showing.
+  }
+  openModal({ title: hit.title, bodyHtml: `<p class="muted">${esc(nameOf(hit.brainId))}</p><p class="brain-text">${esc(body)}</p>`, footerButtons: [{ label: t("brains.close"), onClick: closeModal }] });
 }
 
 function bind(root) {
+  root.querySelector("#brain-q").addEventListener("input", (event) => {
+    state.q = event.target.value;
+    clearSearch();
+    root.querySelector("#brain-results").innerHTML = resultsHtml();
+  });
   root.querySelector("#brain-form").addEventListener("submit", (event) => {
     event.preventDefault();
     state.q = root.querySelector("#brain-q").value.trim();
@@ -226,9 +253,14 @@ function bind(root) {
   root.querySelector("#brain-chips").addEventListener("change", (event) => {
     if (event.target.checked) state.skipped.delete(event.target.value);
     else state.skipped.add(event.target.value);
+    state.q = root.querySelector("#brain-q").value.trim();
     void search(root);
   });
   root.querySelector("#brain-results").addEventListener("click", (event) => {
+    const results = event.currentTarget;
+    if (handleBrowseClick(event, { paint: () => {
+      if (results.isConnected) results.innerHTML = resultsHtml();
+    }, openHit })) return;
     const row = event.target.closest("[data-hit]");
     if (row) openHit(state.found.hits[Number(row.dataset.hit)]);
   });
@@ -245,6 +277,17 @@ function bind(root) {
     if (event.target.closest('[data-act="add"]')) return connectDialog();
     const invite = event.target.closest("[data-invite]");
     if (invite) return void openInviteDialog(state.brains.find((brain) => brain.id === invite.dataset.invite), () => void renderCurrentView());
+    const browseButton = event.target.closest("[data-browse]");
+    if (browseButton) {
+      // The list opens below the search box: bring it into view so the click shows a result
+      const results = root.querySelector("#brain-results");
+      const brain = state.brains.find((entry) => entry.id === browseButton.dataset.browse);
+      void openBrowse(brain, () => {
+        if (results.isConnected) results.innerHTML = resultsHtml();
+      });
+      results.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+      return;
+    }
     const remove = event.target.closest("[data-remove]");
     if (remove) return removeDialog(remove.dataset.remove);
     const tools = event.target.closest("[data-tools]");
@@ -272,10 +315,11 @@ export async function renderBrains(root, ctx) {
     <div id="brain-results" aria-live="polite"></div>`);
   if (fresh) bind(root);
   const { brains, isJoinOnly } = await apiFetch("/api/brains");
-  Object.assign(state, { brains, isJoinOnly });
   if (!ctx.alive) return;
+  Object.assign(state, { brains, isJoinOnly });
+  if (browse.id && !brains.some((brain) => brain.id === browse.id)) closeBrowse();
   if (!state.brains.some((brain) => brain.id === state.keysOf && brain.hasAdminKey)) state.keysOf = null;
   paint(root);
   void paintKeys(root.querySelector("#brain-keys"), state.keysOf, nameOf(state.keysOf));
-  if (state.q && !state.found) await search(root);
+  if (state.q && !state.found && !browse.id) await search(root);
 }

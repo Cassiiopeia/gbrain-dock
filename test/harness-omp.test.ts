@@ -303,6 +303,7 @@ describe("pi profiles", () => {
     expect(existsSync(join(second.root, "mcp.json"))).toBe(true);
     expect(existsSync(join(first.root, "mcp.json"))).toBe(false);
     await run(hctx, await piModule.plan(hctx, second, "remove"));
-    expect(JSON.parse(readFileSync(join(second.root, "mcp.json"), "utf8")).mcpServers?.gbrain).toBeUndefined();
+    // The file gbrain-dock created and nothing else lives in is removed with its entry.
+    expect(existsSync(join(second.root, "mcp.json"))).toBe(false);
   });
 });

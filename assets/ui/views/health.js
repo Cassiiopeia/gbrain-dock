@@ -88,7 +88,7 @@ function installCardHtml(extra, extraProblems) {
 }
 
 function heroHtml(state, { status, health, flow }) {
-  return heroCardHtml({ status, health, flow, problemNames: state.problemNames, maintenance: state.maintenance, isKeyMissing: state.setup.kind === "key", isWaiting: state.isWaiting });
+  return heroCardHtml({ status, health, flow, problemNames: state.problemNames, maintenance: state.maintenance, isKeyMissing: state.setup.kind === "setup", isWaiting: state.isWaiting });
 }
 
 function dashboardMainHtml(state, snapshot) {

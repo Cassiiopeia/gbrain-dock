@@ -78,6 +78,8 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     setBrainEnabled: (request) => impl.setBrainEnabled(request),
     removeBrain: (request) => impl.removeBrain(request),
     searchBrains: (q, brains) => impl.searchBrains(q, brains),
+    browseBrain: (id, params) => impl.browseBrain(id, params),
+    brainPage: (id, slug, sourceId) => impl.brainPage(id, slug, sourceId),
     brainAccess: (id) => impl.brainAccess(id),
     saveBrainKey: (change) => impl.saveBrainKey(change),
     revokeBrainKey: (request) => impl.revokeBrainKey(request),

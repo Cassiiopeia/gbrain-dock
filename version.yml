@@ -41,13 +41,13 @@
 # - The version is always synced automatically to the highest one
 # ===================================================================
 
-version: "0.9.4"
-version_code: 20 # app build number
+version: "0.9.5"
+version_code: 21 # app build number
 project_types: ["node"]   # array of types, first entry is primary, safe to edit by hand
 project_paths:                # project folder per type (relative to the repo root)
   node: "."   # package.json
 metadata:
-  last_updated: "2026-12-15 13:30:32"
+  last_updated: "2026-12-15 13:30:51"
   last_updated_by: "Cassiiopeia"
   default_branch: "main"
   integrated_from: "projectops"

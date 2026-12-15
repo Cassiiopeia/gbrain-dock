@@ -40,7 +40,7 @@ jobs:
       is_dry_run: ${{ steps.tag.outputs.is_dry_run }}
       skip: ${{ steps.tag.outputs.skip }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
@@ -78,12 +78,33 @@ jobs:
           echo "is_dry_run=${IS_DRY_RUN:-false}" >> "$GITHUB_OUTPUT"
           echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
 
+  # All three platforms must pass before anything is published (#180)
+  tests:
+    name: tests (${{ matrix.os }})
+    needs: resolve
+    if: needs.resolve.outputs.skip != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.ref }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+
   windows:
     needs: resolve
     if: needs.resolve.outputs.skip != 'true'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve.outputs.ref }}
       - uses: oven-sh/setup-bun@v2
@@ -97,7 +118,7 @@ jobs:
         run: bun scripts/build.ts
       - name: Smoke test
         run: dist/gbrain-dock.exe version
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x64
           path: |
@@ -114,7 +135,7 @@ jobs:
         arch: [arm64, x64]
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve.outputs.ref }}
       - uses: oven-sh/setup-bun@v2
@@ -151,7 +172,7 @@ jobs:
           codesign --verify --strict --deep --verbose=2 "$MNT/GBrain-Dock.app"
           spctl --assess --type execute --verbose=2 "$MNT/GBrain-Dock.app"
           codesign -dv "$MNT/GBrain-Dock.app" 2>&1 | grep -E "flags|Authority=Developer ID Application|Timestamp"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.arch }}
           path: |
@@ -160,20 +181,20 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [resolve, windows, macos]
+    needs: [resolve, tests, windows, macos]
     if: needs.resolve.outputs.is_dry_run != 'true'
     runs-on: ubuntu-latest
     concurrency:
       group: release-${{ needs.resolve.outputs.tag }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve.outputs.ref }}
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

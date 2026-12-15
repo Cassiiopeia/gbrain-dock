@@ -125,6 +125,22 @@ async function listPages(mcp: McpClient, docSources: string[], query: MemoryQuer
   return { items, nextOffset: next };
 }
 
+/** A team brain keeps sessions and worklogs in a project of its own, so the kind comes from the slug here; never deletable from this PC. */
+function withTeamKind(item: MemoryItem): MemoryItem {
+  const slug = item.slug ?? "";
+  const kind = slug.startsWith("sessions/") ? "session" : slug.startsWith("worklog/") ? "worklog" : item.kind;
+  return { ...item, kind, hint: hintOf(kind, slug), deletable: false };
+}
+
+/** A team brain's newest pages without a search: no source filter, so every project the key reads. Read only, paged by offset. */
+export async function listTeamPages(mcp: McpClient, query: MemoryQuery): Promise<MemoryList> {
+  const prefix = query.filter === "worklog" ? { slug_prefix: "worklog/" } : query.filter === "session" ? { slug_prefix: "sessions/" } : {};
+  // One row more than asked tells whether another page follows
+  const rows = rowsOf(await mcp.callTool("list_pages", { sort: "updated_desc", limit: query.limit + 1, offset: query.offset, ...prefix }));
+  const items = rows.slice(0, query.limit).map((row) => pageItem(row, "", false)).filter((item): item is MemoryItem => item !== null).map((item) => withTeamKind(item));
+  return { items, nextOffset: rows.length > query.limit ? query.offset + query.limit : null };
+}
+
 /** Search by meaning (gbrain's hybrid search): one call per round; the same page found by several of its parts shows once. */
 async function searchPages(mcp: McpClient, docSources: string[], query: MemoryQuery): Promise<MemoryList> {
   const size = query.filter === "all" ? query.limit : Math.max(query.limit, QUERY_WIDE);

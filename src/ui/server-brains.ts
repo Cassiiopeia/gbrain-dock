@@ -18,6 +18,10 @@ export async function brainRoute(api: EngineAdapter, method: string, pathname: s
       return { data: await api.setBrainTools(await readBody()) };
     case "GET /api/brains/search":
       return { data: await api.searchBrains(query.get("q") ?? "", query.get("brains")) };
+    case "GET /api/brains/browse":
+      return { data: await api.browseBrain(query.get("id") ?? "", Object.fromEntries(query)) };
+    case "GET /api/brains/page":
+      return { data: await api.brainPage(query.get("id") ?? "", query.get("slug") ?? "", query.get("source") ?? "default") };
     case "GET /api/brains/access":
       return { data: await api.brainAccess(query.get("id") ?? "") };
     case "POST /api/brains/keys":

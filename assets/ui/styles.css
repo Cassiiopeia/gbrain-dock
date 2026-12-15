@@ -1309,7 +1309,9 @@ html, body {
 .brain-meta { display: flex; gap: 6px; flex-wrap: wrap; }
 .brain-actions { margin-top: auto; flex-wrap: wrap; }
 .brain-add { align-items: center; justify-content: center; border-style: dashed; cursor: pointer; font: inherit; color: var(--text-muted); min-height: 120px; }
-.brain-plus { font-size: 22px; line-height: 1; }
+.brain-plus { display: inline-flex; margin-bottom: 4px; }
+#brain-results { scroll-margin-top: 80px; }
+.brain-browse-head { align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 8px; flex-wrap: wrap; }
 .brain-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .brain-switch { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
 .brain-switch.hidden { display: none; }

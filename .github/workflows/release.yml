@@ -7,6 +7,8 @@
 #   - workflow_dispatch with an existing tag (to rebuild by hand)
 # A tag whose release already carries gbrain-dock.exe is skipped, so the paths cannot publish twice.
 # workflow_dispatch with dry_run builds, signs and notarizes the current main without a tag or a release (the files stay as artifacts).
+# Before publishing, the files are scanned (virus-scan.yml: Microsoft Defender and ClamAV): a detection stops the release.
+# After publishing: GitHub build attestations for the exe and the dmgs, and a VirusTotal upload when VT_API_KEY exists.
 # macOS: with the Developer ID secrets the app gets a hardened-runtime signature and the dmg is notarized and stapled; without them (forks) the build stays ad-hoc signed.
 name: Release builds
 
@@ -107,7 +109,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve.outputs.ref }}
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
@@ -138,7 +140,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve.outputs.ref }}
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
@@ -180,10 +182,18 @@ jobs:
             dist/*.dmg.sha256
           if-no-files-found: error
 
-  publish:
+  virus-scan:
     needs: [resolve, tests, windows, macos]
+    uses: ./.github/workflows/virus-scan.yml
+
+  publish:
+    needs: [resolve, tests, windows, macos, virus-scan]
     if: needs.resolve.outputs.is_dry_run != 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     concurrency:
       group: release-${{ needs.resolve.outputs.tag }}
       cancel-in-progress: false
@@ -191,7 +201,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve.outputs.ref }}
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.4
       - uses: actions/download-artifact@v8
@@ -203,6 +213,12 @@ jobs:
           bun scripts/release-feed.ts "${{ needs.resolve.outputs.version }}" "${{ github.repository }}"
           bun scripts/release-notes.ts "${{ needs.resolve.outputs.version }}" > dist/notes.md
           ls -la dist
+      - name: Attest the build origin of the exe and the dmgs
+        uses: actions/attest-build-provenance@62fc1d596301d0ab9914e1fec14dc5c8d93f65cd # v3.2.0
+        with:
+          subject-path: |
+            dist/gbrain-dock.exe
+            dist/*.dmg
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -218,3 +234,29 @@ jobs:
             gh release create "$TAG" "${FILES[@]}" --title "GBrain-Dock $VERSION" --notes-file dist/notes.md --verify-tag
           fi
           echo "https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  virustotal:
+    needs: [resolve, publish]
+    if: needs.resolve.outputs.is_dry_run != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - name: Upload to VirusTotal and add the report links to the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VT_API_KEY" ]; then echo "::notice::VT_API_KEY is not set: VirusTotal scan skipped"; exit 0; fi
+          gh release download "$TAG" --pattern "*.exe" --pattern "*.dmg" --dir vt-files
+          bun scripts/virustotal-scan.ts vt-report.md vt-files/*
+          # 다시 실행해도 보고 구역이 중복되지 않게 기존 구역을 지우고 붙인다
+          gh release view "$TAG" --json body --jq .body | sed '/<!-- virustotal -->/,$d' > vt-notes.md
+          cat vt-report.md >> vt-notes.md
+          gh release edit "$TAG" --notes-file vt-notes.md

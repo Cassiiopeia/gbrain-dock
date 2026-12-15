@@ -53,15 +53,16 @@ function startCommandLine(line: string): void {
 }
 
 /** What is left of the install folder, who holds it, and what the program says when started directly: printed where a wait ran out. */
-async function diagnose(installDir: string, stateDir: string): Promise<void> {
+async function diagnose(installDir: string, stateDir: string, { isRemoval = false } = {}): Promise<void> {
   const files = psText(`if (Test-Path '${installDir}') { Get-ChildItem -Force '${installDir}' | ForEach-Object { $_.Name } }`);
   console.log(`    DIAG install folder: [${files.split(/\r?\n/).join(", ")}]`);
   console.log(`    DIAG running: [${runningPaths().join(", ")}]`);
   console.log(`    DIAG other processes: [${psText("Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'powershell|conhost|cmd|pwsh' } | ForEach-Object { $_.Name + ' ' + $_.Id }").split(/\r?\n/).join(", ")}]`);
   const exe = join(installDir, "gbrain-dock.exe");
-  if (existsSync(exe)) {
+  if (existsSync(exe) && isRemoval) {
     const removeTry = powershell(`try { Remove-Item -LiteralPath '${exe}' -Force -ErrorAction Stop; 'removed' } catch { $_.Exception.Message }`);
     console.log(`    DIAG deleting the exe by hand: ${removeTry.stdout.toString().trim()}`);
+  } else if (existsSync(exe)) {
     const probe = Bun.spawn([exe, "serve", "--once"], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GBRAIN_DOCK_HEADLESS: "1" } });
     const timer = setTimeout(() => probe.kill(), 40_000);
     const [out, err] = await Promise.all([new Response(probe.stdout).text(), new Response(probe.stderr).text()]);
@@ -208,7 +209,7 @@ export async function removal(h: Helpers): Promise<void> {
       driver("click", uninstallWindow, "Uninstall");
       const removed = await until(() => !existsSync(installDir) && !registryValues(APPS_KEY), 90);
       expect(removed, "the program and its list entry are gone");
-      if (!removed) await diagnose(installDir, stateDir);
+      if (!removed) await diagnose(installDir, stateDir, { isRemoval: true });
     }
     expect(await until(() => runningPaths().length === 0, 30), "no gbrain-dock process is left (tray included)");
     expect(existsSync(stateDir) && existsSync(join(brainDir, "brain.pglite", "marker.txt")), "settings and brain are kept, as the window says");

@@ -75,6 +75,24 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
     intRange("logs.retentionDays", 0, 3650);
     intRange("metrics.intervalMinutes", 0, 1440);
     intRange("metrics.keepDays", 1, 365);
+    const intMin = (name: string, min: number) => {
+      if (key === name && (!Number.isInteger(value) || value < min)) throw new DockError("bad_config_value", `${name} must be an integer of at least ${min}`);
+    };
+    const numMin = (name: string, min: number) => {
+      if (key === name && value < min) throw new DockError("bad_config_value", `${name} must be at least ${min}`);
+    };
+    intMin("ingest.workers", 1);
+    numMin("ingest.importTimeoutMinutes", 1);
+    numMin("ingest.embedTimeoutMinutes", 1);
+    numMin("ingest.stallMinutes", 1);
+    numMin("summarize.timeoutSeconds", 1);
+    numMin("summarize.maxTranscriptChars", 1);
+    intMin("summarize.retentionDays", 0);
+    numMin("recall.limit", 1);
+    numMin("recall.timeoutMs", 1);
+    numMin("recall.snippetChars", 1);
+    numMin("recall.minPromptChars", 0);
+    numMin("ai.embeddingDimensions", 1);
     if (key.startsWith("metrics.warn.") && value < 0) throw new DockError("bad_config_value", `${key} is 0 (off) or a positive number`);
     if (key === "summarize.everyMinutes" && (!Number.isInteger(value) || value < 0)) throw new DockError("bad_config_value", "summarize.everyMinutes is 0 (off) or a positive integer; values under 10 run every 10 minutes");
     return value;

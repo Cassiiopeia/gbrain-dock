@@ -78,6 +78,18 @@ async function diagnose(installDir: string, stateDir: string, { isRemoval = fals
   Bun.spawnSync(["C:\\Windows\\System32\\conhost.exe", "--headless", "cmd.exe", "/c", `echo ok> "${hostProbe}"`], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
   await Bun.sleep(3000);
   console.log(`    DIAG conhost --headless runs a command: ${existsSync(hostProbe)}`);
+  // Other ways to start a program with no window, for the sign-in command and the delete helper.
+  const ways: [string, string[]][] = [
+    ["direct detached powershell", ["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", `Set-Content -LiteralPath '${hostProbe}' ok`]],
+    ["cmd start /b", ["cmd.exe", "/c", `start "" /b cmd.exe /c echo ok> "${hostProbe}"`]],
+    ["Start-Process hidden", ["powershell.exe", "-NoProfile", "-Command", `Start-Process -WindowStyle Hidden -FilePath cmd.exe -ArgumentList '/c','echo ok> "${hostProbe}"'`]],
+  ];
+  for (const [name, argv] of ways) {
+    rmSync(hostProbe, { force: true });
+    Bun.spawn(argv, { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, detached: true }).unref();
+    await Bun.sleep(3000);
+    console.log(`    DIAG ${name} runs a command: ${existsSync(hostProbe)}`);
+  }
   const logs = join(stateDir, "logs");
   console.log(`    DIAG logs: [${existsSync(logs) ? psText(`Get-ChildItem '${logs}' | ForEach-Object { $_.Name }`).split(/\r?\n/).join(", ") : "no logs folder"}]`);
   const log = join(logs, "gbrain-dock.log");

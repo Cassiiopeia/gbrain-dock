@@ -79,8 +79,12 @@ function deleteAfterExit(ctx: Ctx, files: string[], dir: string): void {
   const tree = win32.basename(dir).toLowerCase() === "gbrain-dock" ? "1" : "0";
   const env = { ...process.env, GBRAIN_DOCK_DEL_PID: String(process.pid), GBRAIN_DOCK_DEL_FILES: JSON.stringify(files), GBRAIN_DOCK_DEL_DIR: dir, GBRAIN_DOCK_DEL_TREE: tree };
   // Behind a windowless console host: a console program started plainly dies with this process's console.
+  // Two helpers, the second only as a fallback: `conhost --headless` starts nothing on some Windows builds (Server 2025), and
+  // both are safe to run together (the loser finds the files already gone).
   const [command, ...args] = headlessCommand(ctx, powershellArgs(DELETE_SCRIPT));
   spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true, env }).unref();
+  const [direct, ...directArgs] = powershellArgs(DELETE_SCRIPT);
+  spawn(direct, ["-WindowStyle", "Hidden", ...directArgs], { detached: true, stdio: "ignore", windowsHide: true, env }).unref();
 }
 
 type ProcessStopper = (prefixes: string[]) => Promise<void>;

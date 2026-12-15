@@ -253,7 +253,7 @@ describe("HealthWatch", () => {
   test("a missing API key is not a failure and does not stop repairs", async () => {
     const tasks = [checkTask("ollama", { ok: false })];
     const flow = new OnboardingFlow({ tasks });
-    const watch = new HealthWatch({ tasks, flow, hasApiKey: () => false, tickMs: 0 });
+    const watch = new HealthWatch({ tasks, flow, tickMs: 0 });
     const view = await watch.check({ repair: true });
     expect(view.items.find((item) => item.id === "api-key")?.ok).toBe(true);
     expect(flow.isRunning).toBe(true);
@@ -339,7 +339,7 @@ describe("engine routes", () => {
   test("flow and health routes answer through the supervisor's flow and watch, and are listed in ENGINE_ROUTES", async () => {
     const tasks = [task("bun", async () => ({ ok: true, detail: "present", skipped: true }), async () => ({ ok: true, detail: "present" }))];
     const flow = new OnboardingFlow({ tasks });
-    const watch = new HealthWatch({ tasks, flow, hasApiKey: () => false, tickMs: 0 });
+    const watch = new HealthWatch({ tasks, flow, tickMs: 0 });
     const handler = createEngineHandler({
       ctx: tempCtx(),
       token: "t0k",

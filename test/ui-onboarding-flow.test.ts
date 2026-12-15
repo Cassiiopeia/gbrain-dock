@@ -155,9 +155,8 @@ function engineWithFlow(ctx: Ctx, opts: { failAt?: FlowStepId; hasKey?: boolean 
     },
     check: async (): Promise<StepResult> => ({ ok: id !== "serve", detail: id === "serve" ? "gbrain stopped" : "fine" }),
   }));
-  const hasApiKey = () => opts.hasKey !== false;
-  const flow = new OnboardingFlow({ tasks, hasApiKey });
-  const watch = new HealthWatch({ tasks, flow, hasApiKey, tickMs: 0 });
+  const flow = new OnboardingFlow({ tasks });
+  const watch = new HealthWatch({ tasks, flow, tickMs: 0 });
   const handler = createEngineHandler({
     ctx,
     token: TOKEN,

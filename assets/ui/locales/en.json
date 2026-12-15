@@ -1300,6 +1300,7 @@
   "guide.backToChoice": "Back to the choice",
   "guide.advanced": "Advanced",
   "guide.optional": "(optional)",
+  "guide.fileError": "Choose a readable invite file up to 16 KB or paste its contents.",
   "guide.chooseFile": "Choose invite file",
   "guide.paste": "Or paste the content of the invite file here",
   "guide.start": "Set up",

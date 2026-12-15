@@ -15,7 +15,7 @@ export interface BrainViewMethods {
   /** The AI tool files offering (or withdrawing) a brain would change; nothing is written. */
   previewBrainTools(id: string, tools: boolean): Promise<{ changes: ToolChange[] }>;
   setBrainTools(request: { id: string; tools: boolean }): Promise<{ changes: ToolChange[] }>;
-  listBrains(): Promise<{ brains: BrainView[] }>;
+  listBrains(): Promise<{ brains: BrainView[]; isJoinOnly?: boolean }>;
   connectBrain(request: NewBrain): Promise<BrainView>;
   setBrainEnabled(request: { id: string; enabled: boolean }): Promise<BrainView>;
   removeBrain(request: { id: string }): Promise<{ removed: string }>;

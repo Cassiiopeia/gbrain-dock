@@ -11,7 +11,7 @@ import { measureFolder, type LockProbe } from "./brain-discovery.ts";
 
 /** Copy needs the brain's size plus this share of it as room to spare (20%). */
 const FREE_SPACE_MARGIN_RATIO = 0.2;
-const LEDGER_FILE_NAME = "brain-import.json";
+export const LEDGER_FILE_NAME = "brain-import.json";
 
 export interface BrainImportPlan {
   source: string;
@@ -30,7 +30,7 @@ export interface BrainImportLedger {
 }
 
 /** What is every file path under a folder (sockets and lock files excluded, as the copy does). */
-function listFiles(folder: string, skip: (path: string) => boolean): string[] {
+export function listFiles(folder: string, skip: (path: string) => boolean): string[] {
   const found: string[] = [];
   const walk = (dir: string): void => {
     for (const name of readdirSync(dir)) {

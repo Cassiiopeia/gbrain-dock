@@ -52,12 +52,25 @@ function startCommandLine(line: string): void {
   Bun.spawn(["cmd.exe", "/c", file], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true }).unref();
 }
 
-/** What is left of the install folder and the end of the program's log, printed where a wait ran out. */
-function diagnose(installDir: string, stateDir: string): void {
+/** What is left of the install folder, who holds it, and what the program says when started directly: printed where a wait ran out. */
+async function diagnose(installDir: string, stateDir: string): Promise<void> {
   const files = psText(`if (Test-Path '${installDir}') { Get-ChildItem -Force '${installDir}' | ForEach-Object { $_.Name } }`);
-  const log = join(stateDir, "logs", "gbrain-dock.log");
   console.log(`    DIAG install folder: [${files.split(/\r?\n/).join(", ")}]`);
   console.log(`    DIAG running: [${runningPaths().join(", ")}]`);
+  console.log(`    DIAG other processes: [${psText("Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'powershell|conhost|cmd|pwsh' } | ForEach-Object { $_.Name + ' ' + $_.Id }").split(/\r?\n/).join(", ")}]`);
+  const exe = join(installDir, "gbrain-dock.exe");
+  if (existsSync(exe)) {
+    const removeTry = powershell(`try { Remove-Item -LiteralPath '${exe}' -Force -ErrorAction Stop; 'removed' } catch { $_.Exception.Message }`);
+    console.log(`    DIAG deleting the exe by hand: ${removeTry.stdout.toString().trim()}`);
+    const probe = Bun.spawn([exe, "serve", "--once"], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GBRAIN_DOCK_HEADLESS: "1" } });
+    const timer = setTimeout(() => probe.kill(), 40_000);
+    const [out, err] = await Promise.all([new Response(probe.stdout).text(), new Response(probe.stderr).text()]);
+    clearTimeout(timer);
+    console.log(`    DIAG "serve --once" exit ${await probe.exited}: ${(out + err).trim().slice(-600)}`);
+  }
+  const logs = join(stateDir, "logs");
+  console.log(`    DIAG logs: [${existsSync(logs) ? psText(`Get-ChildItem '${logs}' | ForEach-Object { $_.Name }`).split(/\r?\n/).join(", ") : "no logs folder"}]`);
+  const log = join(logs, "gbrain-dock.log");
   if (existsSync(log)) console.log(`    DIAG log tail:\n${readFileSync(log, "utf8").split("\n").slice(-12).join("\n")}`);
 }
 
@@ -160,7 +173,7 @@ export async function removal(h: Helpers): Promise<void> {
     console.log(`    sign-in command: ${runValue}`);
     const restarted = await until(() => runningPaths().length > 0, 30);
     expect(restarted, "the sign-in command starts it again");
-    if (!restarted) diagnose(installDir, stateDir);
+    if (!restarted) await diagnose(installDir, stateDir);
     const servePath = join(stateDir, "run", "serve.json");
     await until(() => existsSync(servePath), 30);
     const ports = existsSync(servePath) ? JSON.parse(readFileSync(servePath, "utf8")) : {};
@@ -195,7 +208,7 @@ export async function removal(h: Helpers): Promise<void> {
       driver("click", uninstallWindow, "Uninstall");
       const removed = await until(() => !existsSync(installDir) && !registryValues(APPS_KEY), 90);
       expect(removed, "the program and its list entry are gone");
-      if (!removed) diagnose(installDir, stateDir);
+      if (!removed) await diagnose(installDir, stateDir);
     }
     expect(await until(() => runningPaths().length === 0, 30), "no gbrain-dock process is left (tray included)");
     expect(existsSync(stateDir) && existsSync(join(brainDir, "brain.pglite", "marker.txt")), "settings and brain are kept, as the window says");

@@ -1517,5 +1517,12 @@
   "firstSetup.phaseCheck": "正在检查复制结果",
   "firstSetup.phaseSwitch": "正在切换 AI 工具",
   "firstSetup.stop": "停止",
+  "firstSetup.failure.copy_unreadable": "无法读取你的大脑中的一个文件。请确认你有权限打开它，然后重试。",
+  "firstSetup.failure.copy_disk_full": "没有足够的可用空间来复制。请先腾出一些空间，然后重试。",
+  "firstSetup.failure.copy_in_use": "另一个程序正在使用你的大脑中的一个文件。请先关闭 AI 工具，然后重试。",
+  "firstSetup.failure.copy_mismatch": "副本与原件不一致，已被删除。请重试。",
+  "firstSetup.failure.unknown": "出了点问题。请重试。如果一直出现，请打开详情并把那段文字发给我们。",
+  "firstSetup.nothingChanged": "没有任何改动。原来的大脑完好无损。",
+  "onboarding.optionalKeySummary": "可选：用于摘要的语言模型",
   "firstSetup.details": "详情"
 }

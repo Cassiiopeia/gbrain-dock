@@ -93,3 +93,12 @@ export async function applyBrainImportWithProgress(ctx: Ctx, plan: BrainImportPl
     throw error;
   }
 }
+
+/** Why a copy failed in words the screen can explain: copy_unreadable, copy_disk_full, copy_in_use, else copy_failed. */
+export function copyFailureCodeOf(error: unknown): string {
+  const code = (error as NodeJS.ErrnoException | null)?.code;
+  if (code === "EACCES" || code === "EPERM" || code === "EIO") return "copy_unreadable";
+  if (code === "ENOSPC" || code === "EDQUOT") return "copy_disk_full";
+  if (code === "EBUSY" || code === "ETXTBSY" || code === "EMFILE") return "copy_in_use";
+  return "copy_failed";
+}

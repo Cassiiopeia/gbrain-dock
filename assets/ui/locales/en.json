@@ -1517,5 +1517,12 @@
   "firstSetup.phaseCheck": "Checking the copy",
   "firstSetup.phaseSwitch": "Switching your tools",
   "firstSetup.stop": "Stop",
+  "firstSetup.failure.copy_unreadable": "One file of your brain cannot be read. Check that you are allowed to open it, then try again.",
+  "firstSetup.failure.copy_disk_full": "There is not enough free space for the copy. Free some space on this PC, then try again.",
+  "firstSetup.failure.copy_in_use": "Another program is using a file of your brain. Close your AI tools, then try again.",
+  "firstSetup.failure.copy_mismatch": "The copy did not match the original, so it was removed. Try again.",
+  "firstSetup.failure.unknown": "Something went wrong. Try again. If it keeps happening, open Details and send us that text.",
+  "firstSetup.nothingChanged": "Nothing was changed. Your original brain is untouched.",
+  "onboarding.optionalKeySummary": "Optional: a language model for summaries",
   "firstSetup.details": "Details"
 }

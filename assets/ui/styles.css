@@ -1448,3 +1448,6 @@ a.btn { text-decoration: none; }
 .perf-table th, .perf-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); }
 
 .card + .card[data-keys] { margin-top: 12px; }
+
+.nav-onboarding.is-optional .nav-badge { display: none; }
+.optional-key > summary { cursor: pointer; color: var(--text-muted); padding: 8px 0; }

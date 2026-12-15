@@ -10,6 +10,15 @@ import { historyHtml, loadHistory, mountDetails, startHistory } from "./first-se
 import { connectTools, isRepointable, loadTools, toolsHtml } from "./first-setup-tools.js";
 import { whereHtml } from "./first-setup-where.js";
 
+/** A plain sentence for the cause, what stayed untouched, and the raw text only behind "Details". */
+function failureHtml() {
+  const key = `firstSetup.failure.${state.failureCode}`;
+  const sentence = t(state.failureCode && t(key) !== key ? key : "firstSetup.failure.unknown");
+  const nothingChanged = state.failureCode?.startsWith("copy_") ? `<p class="fs-lead">${t("firstSetup.nothingChanged")}</p>` : "";
+  const details = state.error ? `<button class="fs-more" type="button" data-fs="failure-details">${t("firstSetup.details")}</button><pre class="fs-raw" hidden>${esc(state.error)}</pre>` : "";
+  return `<p class="fs-lead">${esc(sentence)}</p>${nothingChanged}${details}`;
+}
+
 /** Where the screen state lives for this visit; null when the view is not open. */
 let state = null;
 
@@ -59,7 +68,7 @@ const SCREENS = {
   plan: () => `${stageHtml(`<h2>${t("firstSetup.planTitle")}</h2><p class="fs-lead">${t("firstSetup.planBody")}</p>${rowsOf().map(rowHtml).join("")}${state.isScanning ? `<p class="fs-scanning">${icon("progress", { className: "icon fs-spin" })}${t("firstSetup.scanning")}</p>` : ""}`)}${state.isScanning ? "" : `<footer class="fs-bar"><span class="muted">${esc(planSummary())}</span><button class="btn btn-primary fs-big" type="button" data-fs="go" ${canGo() ? "" : "disabled"}>${t(willCopy() ? "firstSetup.copyAndContinue" : "firstSetup.continue")}</button></footer>`}`,
   progress: () => stageHtml(`<div class="fs-center">${artSlotHtml("importing", "progress", { className: "fs-art fs-art-hero" })}<h2 data-fs-phase>${t("firstSetup.phaseCopy")}</h2><p class="fs-lead" data-fs-bytes>${formatSize(0)} / ${formatSize(state.plan?.sizeBytes ?? 0)}</p><div class="fs-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="fs-actions"><button class="btn" type="button" data-fs="stop">${t("firstSetup.stop")}</button></div></div>`),
   done: () => stageHtml(`<div class="fs-center">${artSlotHtml("done", "statusOk", { className: "fs-art fs-art-hero fs-done-mark" })}<h2>${t("firstSetup.doneTitle")}</h2><p class="fs-lead">${esc(doneSummary())}</p><div class="fs-actions"><button class="btn" type="button" data-fs="undo">${icon("undo")}${t("firstSetup.undo")}</button><button class="btn btn-primary fs-big" type="button" data-fs="finish">${t("firstSetup.continue")}</button></div></div>`),
-  failed: () => stageHtml(`<div class="fs-center">${artSlotHtml("failed", "statusWarn", { className: "fs-art fs-art-hero" })}<h2>${t("firstSetup.failedTitle")}</h2><p class="fs-lead">${esc(state.error ?? "")}</p><div class="fs-actions"><button class="btn btn-primary fs-big" type="button" data-fs="retry">${t("firstSetup.retry")}</button></div></div>`),
+  failed: () => stageHtml(`<div class="fs-center">${artSlotHtml("failed", "statusWarn", { className: "fs-art fs-art-hero" })}<h2>${t("firstSetup.failedTitle")}</h2>${failureHtml()}<div class="fs-actions"><button class="btn btn-primary fs-big" type="button" data-fs="retry">${t("firstSetup.retry")}</button></div></div>`),
 };
 
 const willCopy = () => validBrains().length > 0 && !state.isBrainSkipped;
@@ -108,7 +117,7 @@ async function scan() {
     state.openRows = new Set(brain ? ["brain"] : []);
     state.isScanning = false;
   } catch (error) {
-    Object.assign(state, { screen: "failed", error: error.message, retry: scan, isScanning: false });
+    Object.assign(state, { screen: "failed", error: error.message, failureCode: error.code, retry: scan, isScanning: false });
   }
   paint();
 }
@@ -158,7 +167,7 @@ async function copyBrain() {
   } catch (error) {
     // A stopped copy leaves nothing behind: back to the plan
     if (error.code === "copy_stopped") Object.assign(state, { screen: "plan", openRows: new Set(["brain"]) });
-    else Object.assign(state, { screen: "failed", error: error.message, retry: copyBrain });
+    else Object.assign(state, { screen: "failed", error: error.message, failureCode: error.code, retry: copyBrain });
   }
   paint(true);
 }
@@ -169,7 +178,7 @@ async function undoCopy() {
     Object.assign(state, { applied: null, screen: "plan", openRows: new Set(["brain"]) });
     state.plan = await loadPlan(validBrains()[0].folder);
   } catch (error) {
-    Object.assign(state, { screen: "failed", error: error.message, retry: undoCopy });
+    Object.assign(state, { screen: "failed", error: error.message, failureCode: error.code, retry: undoCopy });
   }
   paint(true);
 }
@@ -197,6 +206,7 @@ function onClick(event) {
     undo: undoCopy,
     "history-details": () => void mountDetails(state.root.querySelector("[data-fs-history]"), state.signal),
     stop: () => post("/api/first-setup/stop", {}),
+    "failure-details": () => state.root.querySelector(".fs-raw").toggleAttribute("hidden"),
     retry: () => state.retry?.(),
     recheck: async () => {
       state.plan = await loadPlan(validBrains()[0].folder);
@@ -233,7 +243,7 @@ function onChange(event) {
 
 export async function renderFirstSetup(root, ctx) {
   if (ctx.refresh && state) return;
-  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, applied: null, failedTools: [], error: null, retry: null };
+  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, applied: null, failedTools: [], error: null, failureCode: null, retry: null };
   root.onclick = onClick;
   root.onchange = onChange;
   paint(true);

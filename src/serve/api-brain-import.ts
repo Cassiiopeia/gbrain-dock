@@ -10,7 +10,7 @@ import { DockError, ok } from "../core/contract.ts";
 import type { BrainImportLedger } from "../onboarding/brain-import.ts";
 import { discoverBrains, gbrainLockProbe, type LockProbe } from "../onboarding/brain-discovery.ts";
 import { describeSearchByMeaning, planBrainImport, undoBrainImport } from "../onboarding/brain-import.ts";
-import { applyBrainImportWithProgress, type CopyPhase } from "../onboarding/brain-import-progress.ts";
+import { applyBrainImportWithProgress, copyFailureCodeOf, type CopyPhase } from "../onboarding/brain-import-progress.ts";
 import { applyRepoint, findToolsOnOldBrain, undoRepoint } from "../onboarding/brain-repoint.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 
@@ -107,7 +107,7 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
         } catch (error) {
           // The run state tells the screen how it ended (stopped or failed)
           const isDockError = error instanceof DockError;
-          run = { ...run, phase: controller.signal.aborted ? "stopped" : "failed", error: { code: isDockError ? error.code : "copy_failed", message: error instanceof Error ? error.message : String(error) } };
+          run = { ...run, phase: controller.signal.aborted ? "stopped" : "failed", error: { code: isDockError ? error.code : copyFailureCodeOf(error), message: error instanceof Error ? error.message : String(error) } };
         }
       }).catch(() => {
         // The job reports its own end in the run state; a rejected job result needs no second answer

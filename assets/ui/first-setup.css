@@ -89,15 +89,31 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 /* Copy picture: the middle sheet flies along the dotted path, again and again. */
 .fs-travel-sheet { animation: fs-sheet-travel 2.4s linear infinite; }
 @keyframes fs-sheet-travel {
-  0% { transform: translate(47px, 93px) rotate(-25deg) scale(0.52); opacity: 0; }
-  12% { transform: translate(77px, 52px) rotate(-20deg) scale(0.52); opacity: 1; }
-  25% { transform: translate(113px, 33px) rotate(-14deg) scale(0.52); opacity: 1; }
-  38% { transform: translate(153px, 35px) rotate(-9deg) scale(0.52); opacity: 1; }
-  50% { transform: translate(198px, 58px) rotate(-4deg) scale(0.52); opacity: 1; }
-  62% { transform: translate(211px, 76px) rotate(2deg) scale(0.52); opacity: 1; }
-  75% { transform: translate(218px, 98px) rotate(7deg) scale(0.52); opacity: 1; }
-  88% { transform: translate(218px, 122px) rotate(13deg) scale(0.52); opacity: 1; }
-  100% { transform: translate(213px, 149px) rotate(18deg) scale(0.52); opacity: 0; }
+  0.0% { transform: translate(47.0px, 93.0px) rotate(-25.0deg) scale(0.52); opacity: 0; }
+  4.2% { transform: translate(56.6px, 77.0px) rotate(-23.2deg) scale(0.52); opacity: 0.6; }
+  8.3% { transform: translate(66.8px, 63.4px) rotate(-21.4deg) scale(0.52); opacity: 1; }
+  12.5% { transform: translate(77.4px, 52.2px) rotate(-19.6deg) scale(0.52); opacity: 1; }
+  16.7% { transform: translate(88.7px, 43.3px) rotate(-17.8deg) scale(0.52); opacity: 1; }
+  20.8% { transform: translate(100.4px, 36.9px) rotate(-16.0deg) scale(0.52); opacity: 1; }
+  25.0% { transform: translate(112.8px, 32.8px) rotate(-14.2deg) scale(0.52); opacity: 1; }
+  29.2% { transform: translate(125.6px, 31.0px) rotate(-12.5deg) scale(0.52); opacity: 1; }
+  33.3% { transform: translate(139.0px, 31.7px) rotate(-10.7deg) scale(0.52); opacity: 1; }
+  37.5% { transform: translate(152.9px, 34.7px) rotate(-8.9deg) scale(0.52); opacity: 1; }
+  41.7% { transform: translate(167.4px, 40.1px) rotate(-7.1deg) scale(0.52); opacity: 1; }
+  45.8% { transform: translate(182.4px, 47.9px) rotate(-5.3deg) scale(0.52); opacity: 1; }
+  50.0% { transform: translate(198.0px, 58.0px) rotate(-3.5deg) scale(0.52); opacity: 1; }
+  54.2% { transform: translate(203.0px, 63.8px) rotate(-1.7deg) scale(0.52); opacity: 1; }
+  58.3% { transform: translate(207.3px, 70.0px) rotate(0.1deg) scale(0.52); opacity: 1; }
+  62.5% { transform: translate(210.9px, 76.4px) rotate(1.9deg) scale(0.52); opacity: 1; }
+  66.7% { transform: translate(213.9px, 83.2px) rotate(3.7deg) scale(0.52); opacity: 1; }
+  70.8% { transform: translate(216.2px, 90.3px) rotate(5.5deg) scale(0.52); opacity: 1; }
+  75.0% { transform: translate(217.8px, 97.8px) rotate(7.2deg) scale(0.52); opacity: 1; }
+  79.2% { transform: translate(218.7px, 105.5px) rotate(9.0deg) scale(0.52); opacity: 1; }
+  83.3% { transform: translate(218.9px, 113.6px) rotate(10.8deg) scale(0.52); opacity: 1; }
+  87.5% { transform: translate(218.4px, 121.9px) rotate(12.6deg) scale(0.52); opacity: 1; }
+  91.7% { transform: translate(217.3px, 130.6px) rotate(14.4deg) scale(0.52); opacity: 1; }
+  95.8% { transform: translate(215.5px, 139.7px) rotate(16.2deg) scale(0.52); opacity: 0.6; }
+  100.0% { transform: translate(213.0px, 149.0px) rotate(18.0deg) scale(0.52); opacity: 0; }
 }
 
 /* The done mark draws in once. */
@@ -114,3 +130,6 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 .fs-more { align-self: flex-start; padding: 4px 4px; background: transparent; border: 0; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .fs-count { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .fs-actions [hidden] { display: none; }
+.fs-raw { max-width: 52ch; margin: 8px auto 0; padding: 10px 12px; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-l); }
+.fs-center .fs-more { align-self: center; }
+.fs-raw[hidden] { display: none; }

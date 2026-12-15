@@ -10,6 +10,7 @@ import { TRAY_LABELS } from "../src/ui/tray.ts";
 
 const isMac = process.platform === "darwin";
 const HELPER_EXIT_WAIT_MILLISECONDS = 10_000;
+const SWIFT_COMPILE_TIMEOUT_MILLISECONDS = 180_000; // bun's default hook timeout (5 s) killed the compile on a CI runner
 
 let workFolder = "";
 let helperPath = "";
@@ -20,7 +21,7 @@ beforeAll(() => {
   helperPath = join(workFolder, "DockMenu");
   const compile = Bun.spawnSync(["xcrun", "swiftc", "-O", "scripts/menu-bar.swift", "-o", helperPath], { stdout: "pipe", stderr: "pipe" });
   if (compile.exitCode !== 0) throw new Error(`swiftc failed: ${new TextDecoder().decode(compile.stderr).slice(-400)}`);
-});
+}, SWIFT_COMPILE_TIMEOUT_MILLISECONDS);
 
 afterAll(() => {
   if (workFolder) rmSync(workFolder, { recursive: true, force: true });

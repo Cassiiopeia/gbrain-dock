@@ -6,7 +6,7 @@ import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { artSlotHtml, mountArt } from "./first-setup-art.js";
 import { existingHtml, formatSize, loadPlan } from "./first-setup-existing.js";
-import { loadHistoryCounts, mountHistory } from "./first-setup-history.js";
+import { historyHtml, loadHistory, mountDetails, startHistory } from "./first-setup-history.js";
 import { connectTools, isRepointable, loadTools, toolsHtml } from "./first-setup-tools.js";
 import { whereHtml } from "./first-setup-where.js";
 
@@ -24,9 +24,9 @@ function rowsOf() {
     ? { id: "brain", art: "row-brain", fallback: "gbrain", title: t("firstSetup.brainFound", { size: formatSize(brain.sizeBytes) }), sub: state.isBrainSkipped ? t("firstSetup.startEmpty") : t("firstSetup.originalStays"), go: t("firstSetup.change") }
     : { id: "brain", art: "row-brain", fallback: "gbrain", title: t("firstSetup.noBrain"), sub: t("firstSetup.noBrainHelp") });
   if (state.tools.length) rows.push({ id: "tools", art: "row-tools", fallback: "harness", title: t("firstSetup.tools"), sub: state.tools.filter((tool) => tool.isOn).map((tool) => tool.name).join(", ") || t("firstSetup.toolsNone"), go: t("firstSetup.change") });
-  const counts = state.historyCounts;
+  const counts = state.history;
   rows.push(counts.length
-    ? { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsFound"), sub: counts.map((entry) => `${entry.name} ${entry.count.toLocaleString()}`).join(" · "), go: t("firstSetup.choose") }
+    ? { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsFound"), sub: counts.map((entry) => `${entry.name} ${entry.count.toLocaleString()}`).join(" · "), go: t("firstSetup.change") }
     : { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsNone"), sub: t("firstSetup.chatsNoneHelp") });
   rows.push({ id: "where", art: "row-location", fallback: "folders", title: t("firstSetup.where"), sub: t("firstSetup.whereHelp"), go: t("firstSetup.show") });
   // A row shows once the check has found it
@@ -36,7 +36,7 @@ function rowsOf() {
 function bodyOf(id) {
   if (id === "brain") return validBrains().length ? existingHtml({ plan: state.plan, isSkipped: state.isBrainSkipped }) : "";
   if (id === "tools") return toolsHtml({ tools: state.tools, isCopyChosen: willCopy(), plan: state.plan });
-  if (id === "history") return `<div data-fs-history></div>`;
+  if (id === "history") return historyHtml(state.history);
   return whereHtml({ brain: state.plan?.target ?? t("firstSetup.whereDefault"), original: state.plan && willCopy() ? state.plan.source : null });
 }
 
@@ -57,7 +57,7 @@ const stageHtml = (inner) => `<div class="fs-stage">${topHtml()}<div class="fs-m
 const SCREENS = {
   welcome: () => stageHtml(`<div class="fs-hero"><div><h1>${t("firstSetup.welcomeTitle")}</h1><p class="fs-lead">${t("firstSetup.welcomeBody")}</p><button class="btn btn-primary fs-big" type="button" data-fs="start">${t("firstSetup.start")}</button></div>${artSlotHtml("welcome", "gbrain", { size: "xlarge", className: "fs-art fs-art-hero" })}</div>`),
   plan: () => `${stageHtml(`<h2>${t("firstSetup.planTitle")}</h2><p class="fs-lead">${t("firstSetup.planBody")}</p>${rowsOf().map(rowHtml).join("")}${state.isScanning ? `<p class="fs-scanning">${icon("progress", { className: "icon fs-spin" })}${t("firstSetup.scanning")}</p>` : ""}`)}${state.isScanning ? "" : `<footer class="fs-bar"><span class="muted">${esc(planSummary())}</span><button class="btn btn-primary fs-big" type="button" data-fs="go" ${canGo() ? "" : "disabled"}>${t(willCopy() ? "firstSetup.copyAndContinue" : "firstSetup.continue")}</button></footer>`}`,
-  progress: () => stageHtml(`<div class="fs-center">${artSlotHtml("importing", "progress", { className: "fs-art fs-art-hero" })}<h2>${t("firstSetup.copying")}</h2><p class="fs-lead">${t("firstSetup.copyingHelp", { size: formatSize(state.plan?.sizeBytes ?? 0) })}</p><div class="fs-track" role="progressbar" aria-label="${t("firstSetup.copying")}"><i></i></div></div>`),
+  progress: () => stageHtml(`<div class="fs-center">${artSlotHtml("importing", "progress", { className: "fs-art fs-art-hero" })}<h2 data-fs-phase>${t("firstSetup.phaseCopy")}</h2><p class="fs-lead" data-fs-bytes>${formatSize(0)} / ${formatSize(state.plan?.sizeBytes ?? 0)}</p><div class="fs-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="fs-actions"><button class="btn" type="button" data-fs="stop">${t("firstSetup.stop")}</button></div></div>`),
   done: () => stageHtml(`<div class="fs-center">${artSlotHtml("done", "statusOk", { className: "fs-art fs-art-hero fs-done-mark" })}<h2>${t("firstSetup.doneTitle")}</h2><p class="fs-lead">${esc(doneSummary())}</p><div class="fs-actions"><button class="btn" type="button" data-fs="undo">${icon("undo")}${t("firstSetup.undo")}</button><button class="btn btn-primary fs-big" type="button" data-fs="finish">${t("firstSetup.continue")}</button></div></div>`),
   failed: () => stageHtml(`<div class="fs-center">${artSlotHtml("failed", "statusWarn", { className: "fs-art fs-art-hero" })}<h2>${t("firstSetup.failedTitle")}</h2><p class="fs-lead">${esc(state.error ?? "")}</p><div class="fs-actions"><button class="btn btn-primary fs-big" type="button" data-fs="retry">${t("firstSetup.retry")}</button></div></div>`),
 };
@@ -73,15 +73,6 @@ function paint(isNewScreen = false) {
   state.root.innerHTML = `<div class="fs ${isNewScreen ? "is-entering" : ""}">${SCREENS[state.screen]()}</div>`;
   state.justRevealed.clear();
   mountArt(state.root);
-  state.isHistoryMounted = false;
-  if (state.screen === "plan" && state.open === "history") mountHistoryOnce();
-}
-
-function mountHistoryOnce() {
-  const host = state.root.querySelector("[data-fs-history]");
-  if (!host || state.isHistoryMounted) return;
-  state.isHistoryMounted = true;
-  void mountHistory(host, state.signal);
 }
 
 const FOUND_GAP_MILLISECONDS = 180;
@@ -111,7 +102,7 @@ async function scan() {
     state.tools = await loadTools().catch(() => []);
     if (state.tools.length) await reveal("tools", startedAt);
     startedAt = Date.now();
-    state.historyCounts = await loadHistoryCounts(state.signal).catch(() => []);
+    state.history = await loadHistory(state.signal).catch(() => []);
     await reveal("history", startedAt);
     await reveal("where", Date.now());
     state.open = brain ? "brain" : null;
@@ -122,17 +113,50 @@ async function scan() {
   paint();
 }
 
+const COPY_POLL_MILLISECONDS = 250;
+const PHASE_TEXT = { copy: "firstSetup.phaseCopy", check: "firstSetup.phaseCheck", switch: "firstSetup.phaseSwitch" };
+
+/** Shows the real copy progress; the bar only moves forward. */
+function showCopy(progress, ratio) {
+  const bar = state.root.querySelector(".fs-track > i");
+  if (!bar) return;
+  bar.style.transform = `scaleX(${ratio})`;
+  state.root.querySelector(".fs-track").setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+  state.root.querySelector("[data-fs-phase]").textContent = t(PHASE_TEXT[progress.phase] ?? "firstSetup.phaseCopy");
+  // Stop only while files are still being copied or checked (the switch step is not stoppable)
+  state.root.querySelector('[data-fs="stop"]').hidden = progress.phase === "switch";
+  state.root.querySelector("[data-fs-bytes]").textContent = `${formatSize(progress.copiedBytes)} / ${formatSize(progress.totalBytes)}`;
+}
+
+/** Follows the copy job until it ends: its result, or an error (stopped, failed). */
+async function followCopy() {
+  let ratio = 0;
+  for (;;) {
+    const progress = await apiFetch("/api/first-setup/progress", { signal: state.signal });
+    if (progress.phase === "done") return progress.result;
+    if (progress.phase === "failed" || progress.phase === "stopped") throw Object.assign(new Error(progress.error?.message ?? ""), { code: progress.error?.code });
+    const phaseRatio = progress.phase === "copy" && progress.totalBytes ? progress.copiedBytes / progress.totalBytes : 1;
+    ratio = Math.max(ratio, Math.min(phaseRatio, 1));
+    showCopy(progress, ratio);
+    await wait(COPY_POLL_MILLISECONDS);
+  }
+}
+
 async function copyBrain() {
   state.screen = "progress";
   paint(true);
   try {
     // The one yes: tools left on that ran on the old brain move to the copy
     const isRepointChosen = state.tools.some((tool) => tool.isOn && isRepointable(tool, state.plan));
-    state.applied = await post("/api/first-setup/apply", { source: state.plan.source, repointTools: isRepointChosen });
+    await post("/api/first-setup/apply", { source: state.plan.source, repointTools: isRepointChosen });
+    state.applied = await followCopy();
     state.failedTools = await connectTools(state.tools);
+    await startHistory(state.history).catch(() => {});
     state.screen = "done";
   } catch (error) {
-    Object.assign(state, { screen: "failed", error: error.message, retry: copyBrain });
+    // A stopped copy leaves nothing behind: back to the plan
+    if (error.code === "copy_stopped") Object.assign(state, { screen: "plan", open: "brain" });
+    else Object.assign(state, { screen: "failed", error: error.message, retry: copyBrain });
   }
   paint(true);
 }
@@ -148,6 +172,21 @@ async function undoCopy() {
   paint(true);
 }
 
+const KEEP_IN_PLACE_MILLISECONDS = 320;
+
+/** While rows fold, the clicked row keeps its place on the screen (the page scrolls by what the rows above give or take). */
+function keepInPlace(row) {
+  if (!row) return;
+  const top = row.getBoundingClientRect().top;
+  const endsAt = performance.now() + KEEP_IN_PLACE_MILLISECONDS;
+  const step = () => {
+    const shift = row.getBoundingClientRect().top - top;
+    if (shift) window.scrollBy(0, shift);
+    if (performance.now() < endsAt) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /** Opens one row and closes the other: only classes change, so the height animates. */
 function toggleRow(id) {
   state.open = state.open === id ? null : id;
@@ -156,7 +195,7 @@ function toggleRow(id) {
     row.classList.toggle("is-open", isOpen);
     row.querySelector("[data-fs-open]")?.setAttribute("aria-expanded", String(isOpen));
   }
-  if (state.open === "history") mountHistoryOnce();
+  keepInPlace(state.root.querySelector(`[data-fs-row="${id}"]`));
 }
 
 function onClick(event) {
@@ -169,6 +208,8 @@ function onClick(event) {
     empty: () => void ((state.isBrainSkipped = true), paint()),
     go: () => (willCopy() ? copyBrain() : connectAndFinish()),
     undo: undoCopy,
+    "history-details": () => void mountDetails(state.root.querySelector("[data-fs-history]"), state.signal),
+    stop: () => post("/api/first-setup/stop", {}),
     retry: () => state.retry?.(),
     recheck: async () => {
       state.plan = await loadPlan(validBrains()[0].folder);
@@ -181,6 +222,7 @@ function onClick(event) {
 
 async function connectAndFinish() {
   state.failedTools = await connectTools(state.tools);
+  await startHistory(state.history).catch(() => {});
   finish();
 }
 
@@ -190,6 +232,11 @@ function finish() {
 }
 
 function onChange(event) {
+  const chatTool = state.history.find((entry) => event.target.matches(`[data-fs-history-tool="${entry.id}"]`));
+  if (chatTool) {
+    chatTool.isOn = event.target.checked;
+    return;
+  }
   const tool = state.tools.find((entry) => event.target.matches(`[data-fs-tool="${entry.id}"]`));
   if (!tool) return;
   tool.isOn = event.target.checked;
@@ -199,7 +246,7 @@ function onChange(event) {
 
 export async function renderFirstSetup(root, ctx) {
   if (ctx.refresh && state) return;
-  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], historyCounts: [], open: null, revealed: new Set(), justRevealed: new Set(), isScanning: false, isHistoryMounted: false, isBrainSkipped: false, applied: null, failedTools: [], error: null, retry: null };
+  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], open: null, revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, applied: null, failedTools: [], error: null, retry: null };
   root.onclick = onClick;
   root.onchange = onChange;
   paint(true);

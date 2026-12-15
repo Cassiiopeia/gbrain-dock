@@ -2,11 +2,13 @@
 // On = connected to the brain; for a tool that ran on the old brain, on also means "uses the copy" when a copy is made.
 
 import { apiFetch, esc } from "../core.js";
-import { icon } from "../icons.js";
+import { artSlotHtml } from "./first-setup-art.js";
 import { t } from "../i18n.js";
 
 /** Real product names by harness id (the picture is a neutral asset icon, vendor logos are not used). */
 export const TOOL_NAMES = { "claude-code": "Claude Code", codex: "Codex", omp: "omp", pi: "pi" };
+/** Mark of each tool: asset id (drawing slot) > line icon until it is drawn. */
+export const TOOL_ICONS = { "claude-code": "toolClaudeCode", codex: "toolCodex", omp: "toolOmp", pi: "toolPi" };
 const TOOL_ORDER = Object.keys(TOOL_NAMES);
 /** Connection states that mean the tool already has a gbrain entry of its own, which a plain connect leaves as it is. */
 const OWN_ENTRY_STATES = new Set(["user", "official", "modified", "mixed"]);
@@ -30,7 +32,7 @@ export const isRepointable = (tool, plan) => !!plan?.toolsOnOldBrain.repointable
 
 const rowHtml = (tool, isCopyChosen, plan) => {
   const sub = isCopyChosen && tool.isOn && isRepointable(tool, plan) ? `<small>${t("firstSetup.toolUsesCopy")}</small>` : "";
-  return `<label class="fs-tool"><span class="fs-art fs-tool-icon" aria-hidden="true">${icon("harness", { size: "large" })}</span><span class="fs-tool-text"><b>${esc(tool.name)}</b>${sub}</span><input class="fs-switch" type="checkbox" role="switch" data-fs-tool="${tool.id}" ${tool.isOn ? "checked" : ""}></label>`;
+  return `<label class="fs-tool">${artSlotHtml(`tool-${tool.id}`, TOOL_ICONS[tool.id], { size: "large", className: "fs-art fs-tool-icon" })}<span class="fs-tool-text"><b>${esc(tool.name)}</b>${sub}</span><input class="fs-switch" type="checkbox" role="switch" data-fs-tool="${tool.id}" ${tool.isOn ? "checked" : ""}></label>`;
 };
 
 /** The tools of the plan row: one line each, then one line for the tools that stay on the old brain (only when it applies). */

@@ -46,7 +46,8 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 .fs-path .mono { color: var(--text-muted); font-size: 12px; word-break: break-all; }
 .fs-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
 
-.fs-bar { display: flex; align-items: center; gap: 14px; justify-content: space-between; padding: 14px 32px; position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--border); }
+.fs-bar { position: fixed; inset-inline: 0; bottom: 0; display: flex; align-items: center; gap: 14px; justify-content: space-between; padding: 14px max(32px, calc((100vw - 880px) / 2 + 32px)); background: var(--bg); border-top: 1px solid var(--border); }
+.fs-main { padding-bottom: 140px; }
 @media (max-width: 760px) { .fs-hero { grid-template-columns: 1fr; gap: 20px; align-content: center; text-align: center; } .fs-hero .fs-art-hero { order: -1; width: min(100%, 300px); } .fs-lead { margin-inline: auto; } .fs-main, .fs-top, .fs-bar { padding-inline: 16px; } }
 
 /* One tool per line: icon, name, switch. */
@@ -78,10 +79,9 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 .fs-spin { animation: fs-turn 900ms linear infinite; }
 @keyframes fs-turn { to { transform: rotate(360deg); } }
 
-/* Copy progress: the copy reports no steps, so the bar sweeps steadily instead of claiming a percentage. */
+/* Copy progress: the bar follows the real bytes copied and only moves forward. */
 .fs-track { width: min(100%, 360px); height: 8px; margin-top: 16px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
-.fs-track > i { display: block; width: 40%; height: 100%; border-radius: inherit; background: var(--accent); animation: fs-sweep 1400ms var(--fs-ease) infinite; }
-@keyframes fs-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.fs-track > i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 300ms linear; }
 
 /* The done mark draws in once. */
 .fs-done-mark svg circle, .fs-done-mark svg path { stroke-dasharray: 60; stroke-dashoffset: 60; animation: fs-draw var(--fs-duration-long) var(--fs-ease) forwards; }
@@ -91,5 +91,8 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 @media (prefers-reduced-motion: reduce) {
   .fs *, .fs *::before { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
   .fs-done-mark svg circle, .fs-done-mark svg path { stroke-dashoffset: 0; }
-  .fs-track > i { width: 100%; opacity: 0.5; }
 }
+
+.fs-more { align-self: flex-start; padding: 4px 4px; background: transparent; border: 0; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.fs-count { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.fs-actions [hidden] { display: none; }

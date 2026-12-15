@@ -27,6 +27,14 @@ import art_importing from "../../assets/ui/art/importing.svg" with { type: "text
 import art_importing_dark from "../../assets/ui/art/importing-dark.svg" with { type: "text" };
 import art_nothing_found from "../../assets/ui/art/nothing-found.svg" with { type: "text" };
 import art_nothing_found_dark from "../../assets/ui/art/nothing-found-dark.svg" with { type: "text" };
+import art_tool_claude_code from "../../assets/ui/art/tool-claude-code.svg" with { type: "text" };
+import art_tool_claude_code_dark from "../../assets/ui/art/tool-claude-code-dark.svg" with { type: "text" };
+import art_tool_codex from "../../assets/ui/art/tool-codex.svg" with { type: "text" };
+import art_tool_codex_dark from "../../assets/ui/art/tool-codex-dark.svg" with { type: "text" };
+import art_tool_omp from "../../assets/ui/art/tool-omp.svg" with { type: "text" };
+import art_tool_omp_dark from "../../assets/ui/art/tool-omp-dark.svg" with { type: "text" };
+import art_tool_pi from "../../assets/ui/art/tool-pi.svg" with { type: "text" };
+import art_tool_pi_dark from "../../assets/ui/art/tool-pi-dark.svg" with { type: "text" };
 
 const SVG = "image/svg+xml; charset=utf-8";
 const art = (body: unknown): UiAsset => ({ body: body as string, contentType: SVG });
@@ -56,4 +64,12 @@ export const UI_ART_ASSETS: Record<string, UiAsset> = {
   "/art/importing-dark.svg": art(art_importing_dark),
   "/art/nothing-found.svg": art(art_nothing_found),
   "/art/nothing-found-dark.svg": art(art_nothing_found_dark),
+  "/art/tool-claude-code.svg": art(art_tool_claude_code),
+  "/art/tool-claude-code-dark.svg": art(art_tool_claude_code_dark),
+  "/art/tool-codex.svg": art(art_tool_codex),
+  "/art/tool-codex-dark.svg": art(art_tool_codex_dark),
+  "/art/tool-omp.svg": art(art_tool_omp),
+  "/art/tool-omp-dark.svg": art(art_tool_omp_dark),
+  "/art/tool-pi.svg": art(art_tool_pi),
+  "/art/tool-pi-dark.svg": art(art_tool_pi_dark),
 };

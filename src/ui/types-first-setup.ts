@@ -3,6 +3,7 @@
 import type { BrainDiscovery } from "../onboarding/brain-discovery.ts";
 import type { BrainImportLedger, SearchByMeaning } from "../onboarding/brain-import.ts";
 import type { RepointPlan } from "../onboarding/brain-repoint.ts";
+import type { ImportRunState } from "../serve/api-brain-import.ts";
 
 export interface FirstSetupPlan {
   source: string;
@@ -20,6 +21,9 @@ export interface FirstSetupApplied {
   repointSkipped: string[];
 }
 
+/** The copy as it runs: phase, bytes, and the result or the reason once it ended (from /brain-import/progress). */
+export type FirstSetupProgress = ImportRunState;
+
 export interface FirstSetupUndone {
   removedCopy: boolean;
   restoredTools: string[];
@@ -29,6 +33,9 @@ export interface FirstSetupUndone {
 export interface FirstSetupViewMethods {
   discoverFirstSetup(): Promise<BrainDiscovery>;
   planFirstSetupImport(request: { source: string }): Promise<FirstSetupPlan>;
-  applyFirstSetupImport(request: { source: string; repointTools: boolean }): Promise<FirstSetupApplied>;
+  /** Starts the copy as a job; follow it with progress. */
+  applyFirstSetupImport(request: { source: string; repointTools: boolean }): Promise<{ started: true }>;
+  firstSetupProgress(): Promise<FirstSetupProgress>;
+  stopFirstSetupImport(): Promise<{ stopped: boolean }>;
   undoFirstSetupImport(): Promise<FirstSetupUndone>;
 }

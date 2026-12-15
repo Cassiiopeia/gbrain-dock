@@ -81,6 +81,8 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     discoverFirstSetup: () => impl.discoverFirstSetup(),
     planFirstSetupImport: (request) => impl.planFirstSetupImport(request),
     applyFirstSetupImport: (request) => impl.applyFirstSetupImport(request),
+    firstSetupProgress: () => impl.firstSetupProgress(),
+    stopFirstSetupImport: () => impl.stopFirstSetupImport(),
     undoFirstSetupImport: () => impl.undoFirstSetupImport(),
     brainAccess: (id) => impl.brainAccess(id),
     saveBrainKey: (change) => impl.saveBrainKey(change),

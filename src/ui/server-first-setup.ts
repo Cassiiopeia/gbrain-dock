@@ -10,6 +10,10 @@ export async function firstSetupRoute(api: EngineAdapter, method: string, pathna
       return { data: await api.planFirstSetupImport(await readBody()) };
     case "POST /api/first-setup/apply":
       return { data: await api.applyFirstSetupImport(await readBody()) };
+    case "GET /api/first-setup/progress":
+      return { data: await api.firstSetupProgress() };
+    case "POST /api/first-setup/stop":
+      return { data: await api.stopFirstSetupImport() };
     case "POST /api/first-setup/undo":
       return { data: await api.undoFirstSetupImport() };
     default:

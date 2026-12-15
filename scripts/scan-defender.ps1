@@ -36,6 +36,14 @@ $notReadyReason = ''
 if (-not $mpCmdRun) {
   $notReadyReason = 'MpCmdRun.exe not found on this runner'
 } else {
+  # 러너에 따라 Defender 서비스가 꺼져 있다 (0x800106ba): 켜고 최대 2분 기다린다
+  for ($attempt = 1; $attempt -le 8; $attempt++) {
+    $service = Get-Service WinDefend -ErrorAction SilentlyContinue
+    if ($service -and $service.Status -eq 'Running') { try { $null = Get-MpComputerStatus; break } catch { } }
+    Write-Host "Defender service not ready (attempt $attempt): $($service.Status)"
+    try { Start-Service WinDefend -ErrorAction Stop } catch { Write-Host "Start-Service WinDefend: $($_.Exception.Message)" }
+    Start-Sleep -Seconds 15
+  }
   try {
     $status = Get-MpComputerStatus
     Write-Host "Defender engine $($status.AMEngineVersion), signatures before update $($status.AntivirusSignatureVersion) from $($status.AntivirusSignatureLastUpdated)"

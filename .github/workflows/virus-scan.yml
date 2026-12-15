@@ -57,6 +57,7 @@ jobs:
         shell: bash
         run: |
           { echo "### Microsoft Defender"; echo '```'; cat scan-defender.txt 2>/dev/null || echo "defender|-|not_checked|scanner produced no report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if ! [ -s scan-defender.txt ] || grep -q '|not_checked|' scan-defender.txt; then echo "::warning::Microsoft Defender could NOT check every file (not clean, not checked)"; fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
@@ -90,6 +91,7 @@ jobs:
         if: always()
         run: |
           { echo "### ClamAV"; echo '```'; cat scan-clamav.txt 2>/dev/null || echo "clamav|-|not_checked|scanner produced no report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if ! [ -s scan-clamav.txt ] || grep -q '|not_checked|' scan-clamav.txt; then echo "::warning::ClamAV could NOT check every file (not clean, not checked)"; fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:

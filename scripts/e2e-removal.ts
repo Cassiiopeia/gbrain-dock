@@ -45,6 +45,13 @@ function registryValues(key: string): Record<string, string> | null {
 const runningPaths = () => psText("Get-Process -Name 'gbrain-dock*' -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }").split(/\r?\n/).filter(Boolean);
 const listeningPorts = () => psText("Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalPort }").split(/\r?\n/).filter(Boolean).map(Number);
 
+/** Starts a Windows command line the way the shell does for a registry value: written to a batch file so its quotes stay as they are. */
+function startCommandLine(line: string): void {
+  const file = join(mkdtempSync(join(tmpdir(), "gbd removal cmd-")), "start.cmd");
+  writeFileSync(file, `@${line}\r\n`);
+  Bun.spawn(["cmd.exe", "/c", file], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true }).unref();
+}
+
 async function until(condition: () => boolean, seconds: number): Promise<boolean> {
   for (let i = 0; i < seconds * 2; i++) {
     if (condition()) return true;
@@ -103,17 +110,20 @@ export async function removal(h: Helpers): Promise<void> {
     expect(await until(() => existsSync(shortcut), 60), "it has a Start menu entry");
   };
 
+  let previousVersion: string | undefined;
   try {
     if (h.previous) {
       console.log("  upgrade: the previous release is installed first, with data");
       await firstStart(stage("previous", h.previous));
-      const before = registryValues(APPS_KEY)?.DisplayVersion;
-      console.log(`    previous version in the list: ${before}`);
+      previousVersion = registryValues(APPS_KEY)?.DisplayVersion;
+      console.log(`    previous version in the list: ${previousVersion}`);
     }
     const first = stage("published", h.published ?? h.exe);
     console.log(h.previous ? "  upgrade over it with the published release" : "  first run of the published release");
     await firstStart(first);
-    expect(!h.previous || registryValues(APPS_KEY)?.DisplayVersion !== undefined, "the list shows a version after the upgrade");
+    const upgraded = registryValues(APPS_KEY)?.DisplayVersion;
+    console.log(`    version in the list now: ${upgraded}`);
+    expect(!h.previous || (await until(() => registryValues(APPS_KEY)?.DisplayVersion !== previousVersion, 30)), "the list shows the new version after the upgrade");
 
     console.log("  use: settings, brain data, AI tool connections");
     await h.run(box, ["config", "--set", "update.check=false", "--apply"]);
@@ -137,9 +147,11 @@ export async function removal(h: Helpers): Promise<void> {
     expect(runValue, "the sign-in start is registered");
     await h.run(box, ["serve", "--stop", "--apply"], { allowFail: true });
     expect(await until(() => runningPaths().length === 0, 30), "nothing runs after closing it");
-    Bun.spawn(["cmd.exe", "/c", runValue ?? "exit 1"], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true }).unref();
+    startCommandLine(runValue ?? "exit 1");
     expect(await until(() => runningPaths().length > 0, 30), "the sign-in command starts it again");
-    const ports = JSON.parse(readFileSync(join(stateDir, "run", "serve.json"), "utf8"));
+    const servePath = join(stateDir, "run", "serve.json");
+    await until(() => existsSync(servePath), 30);
+    const ports = existsSync(servePath) ? JSON.parse(readFileSync(servePath, "utf8")) : {};
     const dockPorts = [ports.port, ports.uiPort].filter(Number.isInteger);
     expect(await until(() => dockPorts.every((port: number) => listeningPorts().includes(port)), 60), `its ports answer (${dockPorts.join(", ")})`);
     await shot("01-running");
@@ -149,7 +161,7 @@ export async function removal(h: Helpers): Promise<void> {
     const pressUninstall = async (label: string) => {
       const command = (registryValues(APPS_KEY) ?? {}).UninstallString;
       expect(command, `${label}: the list entry has an UninstallString`);
-      Bun.spawn(["cmd.exe", "/c", command ?? "exit 1"], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true }).unref();
+      startCommandLine(command ?? "exit 1");
       const shown = await until(() => driver("wait", uninstallWindow, "1").exitCode === 0, 40);
       expect(shown, `${label}: the choice window opens`);
       await Bun.sleep(800);

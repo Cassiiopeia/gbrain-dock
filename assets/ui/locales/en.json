@@ -1375,6 +1375,7 @@
   "server.start": "Start",
   "server.stop": "Stop",
   "server.restart": "Restart",
+  "server.noManagement": "Server management is unavailable on this PC. Open the dashboard to check local services.",
   "server.dashboard": "Open gbrain admin page",
   "server.confirmStop": "Everyone using this server loses access until it is started again.",
   "server.confirmRestart": "Everyone using this server is disconnected for a moment.",

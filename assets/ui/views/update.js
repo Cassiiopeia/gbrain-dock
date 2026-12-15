@@ -43,7 +43,7 @@ function appAutoHtml(updateState) {
           ${schedule ? `<div class="muted" style="margin-top:4px;">${esc(schedule)}${note}</div>` : ""}
         </div>
         <label class="switch">
-          <input id="upd-auto" type="checkbox" ${updateState.auto ? "checked" : ""}>
+          <input id="upd-auto" aria-label="${esc(t("update.appAutoTitle", { product: productName() }))}" type="checkbox" ${updateState.auto ? "checked" : ""}>
         </label>
       </div>
       ${intervalSelectHtml("upd-interval", updateState.autoCheck?.intervalHours ?? 1, [1, 3, 6, 12, 24])}`;
@@ -151,7 +151,7 @@ function gbrainCardHtml(gbrain, errorText) {
           ${gbrain.checkIntervalHours ? `<div class="muted" style="margin-top:4px;">${esc(scheduleText({ intervalHours: gbrain.checkIntervalHours, lastCheckAt: gbrain.lastCheckAt, nextCheckAt: gbrain.nextCheckAt, auto: gbrain.autoUpdate }, fmtTime))}</div>` : ""}
         </div>
         <label class="switch">
-          <input id="gb-auto" type="checkbox" ${gbrain.autoUpdate ? "checked" : ""}>
+          <input id="gb-auto" aria-label="${esc(t("update.gbrainAutoTitle"))}" type="checkbox" ${gbrain.autoUpdate ? "checked" : ""}>
         </label>
       </div>
       ${intervalSelectHtml("gb-interval", gbrain.checkIntervalHours ?? 24, [3, 6, 12, 24, 48])}

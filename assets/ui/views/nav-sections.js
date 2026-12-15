@@ -102,7 +102,11 @@ export function mountNavSections(view) {
   list.addEventListener("click", (event) => {
     const button = event.target.closest(".nav-sub-item");
     if (!button) return;
-    targetOf(button.dataset.target)?.scrollIntoView({ block: "start" });
+    const section = targetOf(button.dataset.target);
+    if (!section) return;
+    section.tabIndex = -1;
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ block: "start" });
     markActive(list, button.dataset.target);
   });
   parent.after(list);

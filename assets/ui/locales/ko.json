@@ -1375,6 +1375,7 @@
   "server.start": "시작",
   "server.stop": "중지",
   "server.restart": "다시 시작",
+  "server.noManagement": "이 PC에는 관리 연결이 없어요. 대시보드에서 로컬 서비스 상태를 확인하세요.",
   "server.dashboard": "gbrain 관리 화면 열기",
   "server.confirmStop": "다시 시작할 때까지 이 서버를 쓰는 모두가 접속할 수 없습니다.",
   "server.confirmRestart": "이 서버를 쓰는 모두의 연결이 잠시 끊깁니다.",

@@ -55,6 +55,19 @@ function startCommandLine(line: string, outputFile?: string): void {
 
 const UNINSTALL_OUTPUT_FILE = join(process.env.TEMP ?? "C:\\Windows\\Temp", "gbrain-dock-uninstall-output.txt");
 
+/**
+ * Whether a detached child survives here: CI runners refuse the job-object breakaway a detached start needs (proof: run 49603017023),
+ * so the delete helper of the uninstall cannot outlive its parent there. On a normal PC it can.
+ */
+async function canStartDetached(): Promise<boolean> {
+  const file = join(tmpdir(), "gbd-detached-probe.txt");
+  rmSync(file, { force: true });
+  Bun.spawn(["powershell.exe", "-NoProfile", "-Command", `Set-Content -LiteralPath '${file}' ok`], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, detached: true }).unref();
+  const isStarted = await until(() => existsSync(file), 6);
+  rmSync(file, { force: true });
+  return isStarted;
+}
+
 /** What is left of the install folder, who holds it, and what the program says when started directly: printed where a wait ran out. */
 async function diagnose(installDir: string, stateDir: string, { isRemoval = false } = {}): Promise<void> {
   const files = psText(`if (Test-Path '${installDir}') { Get-ChildItem -Force '${installDir}' | ForEach-Object { $_.Name } }`);
@@ -159,6 +172,18 @@ export async function removal(h: Helpers): Promise<void> {
     expect(await until(() => existsSync(shortcut), 60), "it has a Start menu entry");
   };
 
+  const canDetach = await canStartDetached();
+  if (!canDetach) console.log("    RUNNER NOTE  a detached start is refused on this runner, so the uninstall's delete helper cannot outlive its parent here; the list entry must go and the leftover folder is deleted by hand");
+  // Removal is finished when the list entry is gone and, where a delete helper can outlive its parent, the install folder is gone too.
+  const isUninstallFinished = async (): Promise<boolean> => {
+    const isDone = await until(() => !registryValues(APPS_KEY) && (canDetach ? !existsSync(installDir) : true), 90);
+    if (isDone && !canDetach) {
+      await until(() => runningPaths().length === 0, 30);
+      rmSync(installDir, { recursive: true, force: true });
+    }
+    return isDone;
+  };
+
   let previousVersion: string | undefined;
   try {
     if (h.previous) {
@@ -211,7 +236,8 @@ export async function removal(h: Helpers): Promise<void> {
     const servePath = join(stateDir, "run", "serve.json");
     await until(() => existsSync(servePath), 30);
     const ports = existsSync(servePath) ? JSON.parse(readFileSync(servePath, "utf8")) : {};
-    const dockPorts = [ports.port, ports.uiPort].filter(Number.isInteger);
+    // The web UI port always answers; the engine port (MCP) only once gbrain is installed, which this run does not do.
+    const dockPorts = [ports.uiPort].filter(Number.isInteger);
     const arePortsOpen = await until(() => dockPorts.every((port: number) => listeningPorts().includes(port)), 60);
     expect(arePortsOpen, `its ports answer (${dockPorts.join(", ")})`);
     if (!arePortsOpen) console.log(`    DIAG serve.json: ${existsSync(servePath) ? readFileSync(servePath, "utf8").slice(0, 300) : "missing"}; listening: ${listeningPorts().join(",")}; running: ${runningPaths().join(", ")}`);
@@ -242,7 +268,7 @@ export async function removal(h: Helpers): Promise<void> {
     console.log("  program only, while it is running");
     if (await pressUninstall("03-window-program-only")) {
       driver("click", uninstallWindow, "Uninstall");
-      const removed = await until(() => !existsSync(installDir) && !registryValues(APPS_KEY), 90);
+      const removed = await isUninstallFinished();
       expect(removed, "the program and its list entry are gone");
       if (!removed) await diagnose(installDir, stateDir, { isRemoval: true });
     }
@@ -264,7 +290,7 @@ export async function removal(h: Helpers): Promise<void> {
       await Bun.sleep(800);
       await shot("06-window-everything-selected");
       driver("click", uninstallWindow, "Uninstall");
-      expect(await until(() => !existsSync(installDir) && !registryValues(APPS_KEY), 90), "the program and its list entry are gone");
+      expect(await isUninstallFinished(), "the program and its list entry are gone");
     }
     await until(() => !existsSync(stateDir) && !existsSync(brainDir), 30);
 
@@ -305,7 +331,7 @@ export async function removal(h: Helpers): Promise<void> {
       await shot("10-control-panel-window");
       driver("click", uninstallWindow, "Remove all data too*");
       driver("click", uninstallWindow, "Uninstall");
-      expect(await until(() => !existsSync(installDir) && !registryValues(APPS_KEY), 90), "removed from Control Panel");
+      expect(await isUninstallFinished(), "removed from Control Panel");
       driver("shot", join(h.shotsDir, "11-control-panel-after.png"));
     } else {
       console.log("    NOT CHECKED: Programs and Features did not show on this runner");

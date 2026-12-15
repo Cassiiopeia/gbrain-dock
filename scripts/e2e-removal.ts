@@ -52,6 +52,15 @@ function startCommandLine(line: string): void {
   Bun.spawn(["cmd.exe", "/c", file], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true }).unref();
 }
 
+/** What is left of the install folder and the end of the program's log, printed where a wait ran out. */
+function diagnose(installDir: string, stateDir: string): void {
+  const files = psText(`if (Test-Path '${installDir}') { Get-ChildItem -Force '${installDir}' | ForEach-Object { $_.Name } }`);
+  const log = join(stateDir, "logs", "gbrain-dock.log");
+  console.log(`    DIAG install folder: [${files.split(/\r?\n/).join(", ")}]`);
+  console.log(`    DIAG running: [${runningPaths().join(", ")}]`);
+  if (existsSync(log)) console.log(`    DIAG log tail:\n${readFileSync(log, "utf8").split("\n").slice(-12).join("\n")}`);
+}
+
 async function until(condition: () => boolean, seconds: number): Promise<boolean> {
   for (let i = 0; i < seconds * 2; i++) {
     if (condition()) return true;
@@ -148,7 +157,10 @@ export async function removal(h: Helpers): Promise<void> {
     await h.run(box, ["serve", "--stop", "--apply"], { allowFail: true });
     expect(await until(() => runningPaths().length === 0, 30), "nothing runs after closing it");
     startCommandLine(runValue ?? "exit 1");
-    expect(await until(() => runningPaths().length > 0, 30), "the sign-in command starts it again");
+    console.log(`    sign-in command: ${runValue}`);
+    const restarted = await until(() => runningPaths().length > 0, 30);
+    expect(restarted, "the sign-in command starts it again");
+    if (!restarted) diagnose(installDir, stateDir);
     const servePath = join(stateDir, "run", "serve.json");
     await until(() => existsSync(servePath), 30);
     const ports = existsSync(servePath) ? JSON.parse(readFileSync(servePath, "utf8")) : {};
@@ -181,7 +193,9 @@ export async function removal(h: Helpers): Promise<void> {
     console.log("  program only, while it is running");
     if (await pressUninstall("03-window-program-only")) {
       driver("click", uninstallWindow, "Uninstall");
-      expect(await until(() => !existsSync(installDir) && !registryValues(APPS_KEY), 90), "the program and its list entry are gone");
+      const removed = await until(() => !existsSync(installDir) && !registryValues(APPS_KEY), 90);
+      expect(removed, "the program and its list entry are gone");
+      if (!removed) diagnose(installDir, stateDir);
     }
     expect(await until(() => runningPaths().length === 0, 30), "no gbrain-dock process is left (tray included)");
     expect(existsSync(stateDir) && existsSync(join(brainDir, "brain.pglite", "marker.txt")), "settings and brain are kept, as the window says");
@@ -236,7 +250,8 @@ export async function removal(h: Helpers): Promise<void> {
       driver("click", "Programs and Features", "GBrain-Dock*");
       await Bun.sleep(1000);
       await shot("09-control-panel-selected");
-      driver("click", "Programs and Features", "Uninstall");
+      // The toolbar button when it shows, else the double-click that Programs and Features treats as Uninstall.
+      if (driver("click", "Programs and Features", "Uninstall").exitCode !== 0) driver("doubleclick", "Programs and Features", "GBrain-Dock*");
       expect(await until(() => driver("wait", uninstallWindow, "1").exitCode === 0, 30), "Control Panel's Uninstall opens the same choice window");
       await shot("10-control-panel-window");
       driver("click", uninstallWindow, "Remove all data too*");

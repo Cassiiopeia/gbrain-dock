@@ -3,13 +3,12 @@
 
 import { spawn } from "node:child_process";
 import { DockError } from "./contract.ts";
-import { m } from "./i18n.ts";
 import { DISPLAY_NAME } from "./product.ts";
 import type { Ctx } from "./context.ts";
 import { isOllamaOwnedByDock } from "./ollama-install.ts";
 import { storageLocations } from "./storage.ts";
 import { pathBytesAsync } from "./storage-sizes.ts";
-import { UNINSTALL_OPTIONS, type UninstallChoices } from "./uninstall-dialog.ts";
+import { UNINSTALL_OPTIONS, uninstallOptionLabel, type UninstallChoices } from "./uninstall-dialog.ts";
 import { selfCommand } from "../ui/window/open.ts";
 
 /** The name the person types before anything is deleted. */
@@ -40,7 +39,7 @@ export async function uninstallOptions(ctx: Ctx): Promise<UninstallOptionView[]>
     const paths = locations.filter((row) => (option.locations as readonly string[]).includes(row.id)).map((row) => row.path);
     const sizes = await Promise.all(paths.map((path) => pathBytesAsync(path)));
     const found = sizes.filter((size): size is number => size !== null);
-    views.push({ key: option.key, label: m(option.labelKey), paths, bytes: found.length ? found.reduce((a, b) => a + b, 0) : null });
+    views.push({ key: option.key, label: uninstallOptionLabel(option), paths, bytes: found.length ? found.reduce((a, b) => a + b, 0) : null });
   }
   return views;
 }

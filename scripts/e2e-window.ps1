@@ -3,6 +3,7 @@
 #   wait <window-name-pattern> <sec>   exit 0 when a top-level window with that name shows, else exit 1
 #   list <window-name-pattern>         names of the controls in the window (one per line, evidence for the log)
 #   click <window-pattern> <control-name-pattern>   click the center of the first control whose name matches
+#   doubleclick <window-pattern> <control-name-pattern>
 #   gone <window-pattern> <sec>        exit 0 when no such window is left
 param([string]$Command, [string]$A, [string]$B)
 $ErrorActionPreference = 'Stop'
@@ -65,6 +66,16 @@ switch ($Command) {
     [void][Native]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
     Start-Sleep -Milliseconds 200
     [Native]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); [Native]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+  }
+  'doubleclick' {
+    $window = Find-Window $A
+    if (-not $window) { Write-Error "no window $A"; exit 1 }
+    $control = Find-Control $window $B
+    if (-not $control) { Write-Error "no control $B in $A"; exit 1 }
+    $r = $control.Current.BoundingRectangle
+    [void][Native]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
+    Start-Sleep -Milliseconds 200
+    foreach ($n in 1..2) { [Native]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); [Native]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
   }
   default { Write-Error "unknown command $Command"; exit 2 }
 }

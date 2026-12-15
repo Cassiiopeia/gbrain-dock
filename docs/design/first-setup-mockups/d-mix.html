@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><title>D · Mix (B welcome + C plan + emoji marks)</title><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="tokens.css">
+<style>
+.top{display:flex;gap:10px;align-items:center;padding:14px 32px;border-bottom:1px solid var(--border);font-weight:700}.top img{width:28px;height:28px;border-radius:7px}
+.main{flex:1;overflow:auto;padding:22px 32px}.lead{color:var(--text-muted);margin-bottom:14px}
+.card{background:var(--surface-2);border-radius:var(--radius-xl);margin-bottom:8px}
+.card>.head{display:flex;align-items:center;gap:14px;padding:12px 16px;min-height:64px;width:100%;border:0;background:transparent;text-align:left}
+.card .emo{width:28px;height:28px}.card .ttl{flex:1;min-width:0}.card .ttl b{font-size:15px}.card .sub{color:var(--text-muted);font-size:12.5px}
+.card .go{font-size:13px;color:var(--text-muted);font-weight:600}.card.look{background:var(--accent-soft)}.card.look .go{background:var(--accent);color:#fff;padding:6px 14px;border-radius:999px}
+.card .body{padding:0 16px 16px}
+.finding{animation:found .5s var(--ease-spring) both}@keyframes found{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.scanning{display:flex;gap:12px;align-items:center;padding:16px;color:var(--text-muted)}.spin{width:18px;height:18px;border:2px solid var(--border-strong);border-top-color:var(--accent);border-radius:50%;animation:sp .9s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.bar2{display:flex;align-items:center;gap:14px;padding:14px 32px;border-top:1px solid var(--border);animation:settle .5s var(--ease-spring)}@keyframes settle{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.art{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center;height:100%;padding:0 40px}.art img{width:100%;max-width:340px;justify-self:center}
+.win.small .art{grid-template-columns:1fr}.win.small .art img{display:none}.path{font-family:var(--mono);font-size:12px;color:var(--text-muted);word-break:break-all}
+.pathrow{padding:8px 0}.pathrow+.pathrow{border-top:1px solid var(--border)}
+</style></head><body><script src="common.js"></script><script>
+S.dir='d';S.neutralTiles=true;S.scan=0;
+const DT={ko:{found:'내 PC를 확인했어요',foundNew:'3개를 새로 설치해요',foundNewSub:'bun, gbrain, Ollama',foundOld:'1개를 업데이트해요',foundOldSub:'bun · 나머지는 이미 있어요',brain:'gbrain 12,480페이지를 찾았어요',chats:'대화 550개를 찾았어요',chatsSub:'Claude Code · Codex · omp / 아직 아무것도 고르지 않았어요',pick:'고르기',where:'설치 위치',tools:'Claude Code, Codex를 연결해요',toolsSub:'omp, pi는 없어서 건너뛰어요',scanning:'PC를 살펴보는 중이에요',prog:'프로그램',data:'데이터',models:'검색 모델',user:'jisu',per:'내 계정 안에만 설치돼요 (관리자 권한 필요 없음)',copyNote:'기존 gbrain이 이 자리에 있어서 복사본은 새 폴더에 만들어요'},
+ en:{found:'We checked your PC',foundNew:'3 things get installed',foundNewSub:'bun, gbrain, Ollama',foundOld:'1 thing gets updated',foundOldSub:'bun · the rest is already there',brain:'Found a gbrain with 12,480 pages',chats:'Found 550 past chats',chatsSub:'Claude Code · Codex · omp / nothing chosen yet',pick:'Choose',where:'Install location',tools:'Connect Claude Code and Codex',toolsSub:'omp and pi are not installed, skipped',scanning:'Looking at your PC',prog:'Programs',data:'Data',models:'Search models',user:'jisu',per:'Installed for your account only (no administrator needed)',copyNote:'Your gbrain sits at the default spot, so the copy goes into a new folder'}};
+const dt=(k)=>DT[S.lang][k];
+function paths(){const copy=S.existing&&S.choice==='copy',base=(S.lang==='ko'?'C:\\Users\\jisu':'C:\\Users\\jisu');
+ const prog=base+'\\AppData\\Local\\gbrain-dock';
+ const data=S.dataDrive!=='C'?S.dataDrive+':\\gbrain-dock\\data':copy?prog+'\\data':base+'\\.gbrain';
+ const models=S.modelDrive!=='C'?S.modelDrive+':\\gbrain-dock\\models':base+'\\.ollama\\models';return {prog,data,models}}
+function rows(){const hs=histTotals(),tl=Object.keys(S.tools).filter(k=>S.tools[k]).length,p=paths();
+ const r=[{id:'found',mark:'found',ttl:dt('found'),sub:S.existing?`${dt('foundOld')} · ${dt('foundOldSub')}`:`${dt('foundNew')} · ${dt('foundNewSub')}`,go:t('change'),body:()=>blocks.foundList()}];
+ if(S.existing){r.push({id:'brain',mark:'brain',ttl:dt('brain'),sub:t('c_'+S.choice)+(S.choice==='copy'?' · '+t('c_copy_s'):''),go:t('change'),body:()=>blocks.brainChoices()});
+  r.push({id:'history',mark:'chats',look:!hs.n,ttl:hs.n?`${hs.n} ${t('conv')} · ${hs.mb} MB`:dt('chats'),sub:hs.n?t('bgNote'):dt('chatsSub'),go:hs.n?t('change'):dt('pick'),body:()=>blocks.historyBlock()})}
+ const row=(l,d,pth,key,id)=>`<div class="pathrow"><div style="display:flex;align-items:center;gap:10px"><b style="flex:1">${l}</b>${key?`<span class="muted" style="font-size:12px">${t('freeSpace')} ${DRIVES.find(x=>x.id===S[key]).free} GB</span><button class="btn small" data-act="openSet" data-v="${id}">${S.changeOpen===id?'✕':t('change')}</button>`:`<span class="muted" style="font-size:12px">${t('fixed')}</span>`}</div><div class="path">${pth}</div>${S.changeOpen===id?`<div class="sheet view" style="margin-top:8px"><div style="display:flex;gap:8px;flex-wrap:wrap">${DRIVES.map(x=>`<button class="chip" aria-pressed="${S[key]===x.id}" data-act="drive" data-k="${key}" data-v="${x.id}">${t('drive')} ${x.name} · ${x.free} GB</button>`).join('')}</div></div>`:''}</div>`;
+ r.push({id:'where',mark:'where',ttl:dt('where'),sub:p.prog,go:t('change'),body:()=>`<div class="muted" style="margin-bottom:6px">${dt('per')}</div>${row(dt('prog'),0,p.prog,null)}${row(dt('data'),0,p.data,'dataDrive','data')}${row(dt('models'),0,p.models,'modelDrive','model')}${S.existing&&S.choice==='copy'&&S.dataDrive==='C'?`<div class="note" style="margin-top:8px">${mark('safe')}<span>${dt('copyNote')}</span></div>`:''}`});
+ if(S.existing)r.push({id:'tools',mark:'tools',ttl:dt('tools'),sub:dt('toolsSub'),go:t('change'),body:()=>blocks.toolsBlock()});return r}
+let scanTimer=null;
+function runScan(){clearInterval(scanTimer);const n=rows().length;if(S.motion==='reduce'||S.scan>=n){S.scan=n;return}scanTimer=setInterval(()=>{S.scan++;if(S.scan>=n)clearInterval(scanTimer);render()},750)}
+function D(){const id=STEPS[S.step],hero=id==='welcome'||id==='done';
+ if(id==='welcome'){const dk=S.theme==='dark'?'-dark':'';return win(`<div class="top"><img src="logo.svg" alt="">GBrain Dock</div><div class="art view"><div><h1>${t('welcomeTitle')}</h1><p class="lead">${t('welcomeBody')}</p><button class="btn primary" data-act="start">${t('start')}</button></div><img alt="" class="${S.motion==='on'?'bob':''}" src="art/a-line-invite${dk}.webp"></div>`)}
+ if(id==='plan'){const rs=rows(),n=rs.length,shown=S.motion==='reduce'?n:Math.min(S.scan,n),done=shown>=n;
+  const html=rs.slice(0,shown).map(r=>{const open=S.open===r.id;return `<div class="card ${r.look&&!open?'look':''} ${S.motion==='on'&&!done?'finding':''}"><button class="head" data-act="open" data-v="${r.id}" aria-expanded="${open}">${mark(r.mark)}<span class="ttl"><b>${r.ttl}</b><div class="sub">${r.sub}</div></span><span class="go">${open?'▲':r.go}</span></button>${open?`<div class="body view">${r.body()}</div>`:''}</div>`}).join('');
+  const sc=done?'':`<div class="scanning"><span class="spin"></span>${dt('scanning')}</div>`;
+  const need=S.existing&&S.choice==='copy'?'4.8':'1.4';
+  return win(`<div class="top"><img src="logo.svg" alt="">GBrain Dock</div><div class="main"><h2>${t('planTitle')}</h2><p class="lead">${t('planBody')}</p>${html}${sc}</div>${done?`<div class="bar2"><button class="btn" data-act="back">${t('back')}</button><span class="muted" style="flex:1">${t('sumNeeds')} ${need} GB</span><button class="btn primary" data-act="next" ${S.existing&&histSelCount()&&!S.capOn?'disabled style="opacity:.5"':''}>${t('install')}</button></div>`:''}`)}
+ const c=stepContent(id),dk=S.theme==='dark'?'-dark':'';
+ return win(`<div class="top"><img src="logo.svg" alt="">GBrain Dock</div><div class="main"><div class="view">${id==='done'?`<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">${mark('done','pop')}<h2 style="margin:0">${c.title}</h2></div>`:`<h2>${c.title}</h2>`}<p class="lead">${c.lead}</p>${c.html}</div></div>${footer(id)}`)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act=start]');if(!b)return;S.step=STEPS.indexOf('plan');S.scan=0;runScan();render()},true);
+mountFlow(D);if(STEPS[S.step]==='plan')runScan();
+</script></body></html>

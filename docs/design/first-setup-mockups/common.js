@@ -1,6 +1,6 @@
 // Shared content, state and blocks of the three first-setup mockups. Made-up data only.
 const STEPS = ['welcome', 'found', 'where', 'brain', 'history', 'tools', 'progress', 'done', 'plan'];
-const EMOJI = { welcome: '1f44b', found: '1f50d', brain: '1f9e0', where: '1f4c1', history: '1f4be', tools: '1f50c', progress: '1f4e6', done: '1f680', ready: '2705', old: '1f504', missing: '2795', fail: '26a0', safe: '1f512', remote: '1f310', empty: '1f195', retry: '1f501', wait: '2615' };
+const EMOJI = { welcome: '1f44b', found: '1f50d', brain: '1f9e0', where: '1f4c1', history: '1f4be', chats: '1f4ac', tools: '1f50c', progress: '1f4e6', done: '1f680', ready: '2705', old: '1f504', missing: '2795', fail: '26a0', safe: '1f512', remote: '1f310', empty: '1f195', retry: '1f501', wait: '2615' };
 // Line icons of the repo (assets/ui/icons.js) used by the art direction
 const LINE = { welcome: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/>', found: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>', brain: '<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1"/><circle cx="7" cy="17" r="1"/>', where: '<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', history: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>', tools: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/>', progress: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', done: '<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>', ready: '<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>', old: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>', missing: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', fail: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/>', safe: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', remote: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>', empty: '<path d="M12 5v14M5 12h14"/>', retry: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/>', wait: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' };
 
@@ -87,8 +87,10 @@ function loadState() { try { const o = JSON.parse(localStorage.getItem(KEY())); 
 function resetState() { try { localStorage.removeItem(KEY()); } catch (e) {} location.reload(); }
 const t = (k) => TX[S.lang][k];
 const L = (o) => o[S.lang];
-const stepList = () => S.dir === 'c' ? ['welcome', 'plan', 'progress', 'done'] : STEPS.filter((s) => s !== 'plan' && (s !== 'brain' || S.existing) && (s !== 'history' || S.existing) && (s !== 'tools' || S.existing));
-const mark = (name, cls = '') => S.dir === 'a' ? `<img class="emo ${cls}" alt="" src="emoji/${EMOJI[name]}.svg">` : S.dir === 'b' ? `<svg class="lic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${LINE[name]}</svg>` : '';
+const stepList = () => (S.dir === 'c' || S.dir === 'd') ? ['welcome', 'plan', 'progress', 'done'] : STEPS.filter((s) => s !== 'plan' && (s !== 'brain' || S.existing) && (s !== 'history' || S.existing) && (s !== 'tools' || S.existing));
+const TILE = { gbrain: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>', ollama: '<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>', bun: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>', tool: '<path d="M4 17l6-6-6-6M12 19h8"/>' };
+const tile = (f) => S.neutralTiles ? `<span class="mono-tile"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true">${TILE[f.tool ? 'tool' : f.id] || TILE.tool}</svg></span>` : `${tile(f)}`;
+const mark = (name, cls = '') => (S.dir === 'a' || S.dir === 'd') ? `<img class="emo ${cls}" alt="" src="emoji/${EMOJI[name]}.svg">` : S.dir === 'b' ? `<svg class="lic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${LINE[name]}</svg>` : '';
 const stateName = { ready: 'ready', old: 'old', missing: 'missing' };
 const pill = (st) => `<span class="pill ${st === 'ready' ? 'ok' : st === 'old' ? 'warn' : 'muted'}">${mark(st)}${t(stateName[st])}</span>`;
 const histSelCount = () => HIST.reduce((n, h) => n + (S.histSel[h.id] ? S.histSel[h.id].size : 0), 0);
@@ -96,7 +98,7 @@ const histTotals = () => { let n = 0, mb = 0; HIST.forEach((h) => { const sel = 
 
 const blocks = {
   foundList() {
-    return `<div class="list compact">${foundItems().map((f) => `<div class="row"><span class="mono-tile">${f.name.slice(0, 2)}</span><span class="grow"><b>${f.name}</b><small>${L(f.info)}</small></span>${f.brain ? `<span class="pill muted">${t('inUse')}</span>` : ''}${pill(f.st)}</div>`).join('')}</div>`;
+    return `<div class="list compact">${foundItems().map((f) => `<div class="row">${tile(f)}<span class="grow"><b>${f.name}</b><small>${L(f.info)}</small></span>${f.brain ? `<span class="pill muted">${t('inUse')}</span>` : ''}${pill(f.st)}</div>`).join('')}</div>`;
   },
   brainChoices() {
     const opts = [['copy', 'safe', true], ['keep', 'brain', false], ...(S.remote ? [['remote', 'remote', false]] : []), ['empty', 'empty', false]];
@@ -123,7 +125,7 @@ const blocks = {
   },
   toolsBlock() {
     return `<div class="list compact">${foundItems().filter((f) => f.tool).map((f) => { const ok = f.st !== 'missing'; const on = !!S.tools[f.id];
-      return `<button class="row" ${ok ? `data-act="tool" data-v="${f.id}"` : 'disabled'} style="${ok ? '' : 'opacity:.6'}"><span class="check ${on ? 'on' : ''}">${on ? '✓' : ''}</span><span class="mono-tile">${f.name.slice(0, 2)}</span><span class="grow"><b>${f.name}</b><small>${ok ? L(f.info) : t('toolMissing')}</small></span>${pill(f.st)}</button>`; }).join('')}</div>`;
+      return `<button class="row" ${ok ? `data-act="tool" data-v="${f.id}"` : 'disabled'} style="${ok ? '' : 'opacity:.6'}"><span class="check ${on ? 'on' : ''}">${on ? '✓' : ''}</span>${tile(f)}<span class="grow"><b>${f.name}</b><small>${ok ? L(f.info) : t('toolMissing')}</small></span>${pill(f.st)}</button>`; }).join('')}</div>`;
   },
   progressBlock() {
     const sel = histSelCount() > 0;

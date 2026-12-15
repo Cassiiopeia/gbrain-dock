@@ -78,6 +78,11 @@ describe("feedback images", () => {
 });
 
 describe("sending feedback", () => {
+  test("a private request cannot become a public draft", () => {
+    expect(() => parseFeedbackInput({ ...input(), isPrivate: true })).toThrow();
+    expect(parseFeedbackInput({ ...input(), isPrivate: false }).title).toBe("Title");
+  });
+
   test("input is checked", () => {
     expect(() => parseFeedbackInput({ ...input(), title: " " })).toThrow();
     expect(() => parseFeedbackInput({ ...input(), anonymous: false, sender: "" })).toThrow();

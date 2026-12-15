@@ -458,6 +458,7 @@
   "feedback-send.title-long": "标题最多 {max} 个字符。",
   "feedback-send.body": "内容无效。",
   "feedback-send.body-long": "内容最多 {max} 个字符。",
+  "feedback-send.public-only": "不支持私密报告，未打开公开草稿。",
   "feedback-send.choices": "日志和系统信息的选项无效。",
   "feedback-send.anonymous": "匿名选项无效。",
   "feedback-send.name": "请输入名称或选择匿名。",

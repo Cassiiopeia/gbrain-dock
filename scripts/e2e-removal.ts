@@ -1,0 +1,249 @@
+// The removal case of e2e.ts: what a person does in Windows (Apps & features / Control Panel "Uninstall") against a real install.
+//   upgrade over the previous release, start at sign-in, the exact UninstallString, the choice window driven by UI Automation
+//   (program only / cancel / everything, also while running), screenshots, and a list of everything that must be gone.
+// Runs only on a throwaway Windows machine (GBRAIN_DOCK_E2E_REAL=1). It refuses when an install or data is already there.
+
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Box, run as runProgram } from "./e2e.ts";
+
+interface Helpers {
+  run: typeof runProgram;
+  check(condition: unknown, what: string): void;
+  /** The program under test: the build of this checkout. */
+  exe: string;
+  /** The release the person would download, and the one before it (an upgrade starts from that). */
+  published?: string;
+  previous?: string;
+  shotsDir: string;
+}
+
+const APPS_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\gbrain-dock";
+const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+const WINDOW_DRIVER = join(import.meta.dir, "e2e-window.ps1");
+/** The names Windows' own list shows, which a person needs to recognise the program. */
+const REQUIRED_VALUES = ["DisplayName", "DisplayIcon", "DisplayVersion", "Publisher", "EstimatedSize", "UninstallString", "QuietUninstallString"];
+
+const powershell = (script: string) => Bun.spawnSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script], { stdout: "pipe", stderr: "pipe" });
+const psText = (script: string) => powershell(script).stdout.toString().trim();
+const driver = (...args: string[]) => Bun.spawnSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", WINDOW_DRIVER, ...args], { stdout: "pipe", stderr: "pipe" });
+
+/** Values of a registry key as name -> data; null when the key is missing. */
+function registryValues(key: string): Record<string, string> | null {
+  const out = Bun.spawnSync(["reg.exe", "query", key], { stdout: "pipe", stderr: "ignore" });
+  if (out.exitCode !== 0) return null;
+  const values: Record<string, string> = {};
+  for (const line of out.stdout.toString().split(/\r?\n/)) {
+    const row = /^\s{4}(\S+)\s+REG_\w+\s*(.*)$/.exec(line);
+    if (row) values[row[1]!] = row[2]!;
+  }
+  return values;
+}
+
+/** Paths of the running gbrain-dock programs (the background program, the tray, the window). */
+const runningPaths = () => psText("Get-Process -Name 'gbrain-dock*' -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }").split(/\r?\n/).filter(Boolean);
+const listeningPorts = () => psText("Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalPort }").split(/\r?\n/).filter(Boolean).map(Number);
+
+async function until(condition: () => boolean, seconds: number): Promise<boolean> {
+  for (let i = 0; i < seconds * 2; i++) {
+    if (condition()) return true;
+    await Bun.sleep(500);
+  }
+  return condition();
+}
+
+export async function removal(h: Helpers): Promise<void> {
+  if (process.platform !== "win32") throw new Error("the removal case is for Windows");
+  if (process.env.GBRAIN_DOCK_E2E_REAL !== "1") throw new Error("this changes the user profile: set GBRAIN_DOCK_E2E_REAL=1 on a throwaway machine");
+  const home = homedir();
+  const installDir = join(process.env.LOCALAPPDATA!, "gbrain-dock");
+  const installed = join(installDir, "gbrain-dock.exe");
+  const stateDir = join(home, ".gbrain-dock");
+  const brainDir = join(home, ".gbrain");
+  const shortcut = join(process.env.APPDATA!, "Microsoft", "Windows", "Start Menu", "Programs", "GBrain-Dock.lnk");
+  const found = [installDir, stateDir, brainDir].filter(existsSync);
+  if (found.length) throw new Error(`the removal case refused, this machine already has: ${found.join(", ")}`);
+
+  mkdirSync(h.shotsDir, { recursive: true });
+  const shot = (name: string) => driver("shot", join(h.shotsDir, `${name}.png`));
+  const downloads = mkdtempSync(join(tmpdir(), "gbd removal download-"));
+  const stage = (name: string, source: string): Box => {
+    const folder = join(downloads, name);
+    mkdirSync(folder, { recursive: true });
+    copyFileSync(source, join(folder, "gbrain-dock.exe"));
+    return { home, real: true, exe: join(folder, "gbrain-dock.exe") };
+  };
+  const box: Box = { home, real: true, exe: installed };
+  // A defect is recorded and the run goes on, so one run lists everything that is wrong.
+  const findings: string[] = [];
+  const expect = (condition: unknown, what: string) => {
+    if (condition) return h.check(true, what);
+    findings.push(what);
+    console.log(`    FINDING  ${what}`);
+  };
+
+  // The user's own AI tool settings: they must come out of the whole install and removal exactly as they went in.
+  const claudeJson = join(home, ".claude.json");
+  const claudeSettings = join(home, ".claude", "settings.json");
+  const codexConfig = join(home, ".codex", "config.toml");
+  mkdirSync(join(home, ".claude"), { recursive: true });
+  mkdirSync(join(home, ".codex"), { recursive: true });
+  writeFileSync(claudeJson, JSON.stringify({ mcpServers: { "keep-me": { type: "http", url: "http://127.0.0.1:1/keep" } }, theme: "dark" }, null, 2));
+  writeFileSync(claudeSettings, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "echo user-hook" }] }] } }, null, 2));
+  writeFileSync(codexConfig, 'model = "keep-me"\n\n[mcp_servers.keepme]\nurl = "http://127.0.0.1:1/keep"\n');
+  const userFiles = [claudeJson, claudeSettings, codexConfig];
+  const userBefore = userFiles.map((file) => readFileSync(file, "utf8"));
+  const pathBefore = psText("[Environment]::GetEnvironmentVariable('Path','User')");
+
+  const firstStart = async (source: Box) => {
+    await h.run(source, []);
+    expect(existsSync(installed), "the program copied itself to the install folder");
+    expect(await until(() => runningPaths().some((path) => path.toLowerCase() === installed.toLowerCase()), 30), "the background program is running");
+    expect(await until(() => existsSync(shortcut), 60), "it has a Start menu entry");
+  };
+
+  try {
+    if (h.previous) {
+      console.log("  upgrade: the previous release is installed first, with data");
+      await firstStart(stage("previous", h.previous));
+      const before = registryValues(APPS_KEY)?.DisplayVersion;
+      console.log(`    previous version in the list: ${before}`);
+    }
+    const first = stage("published", h.published ?? h.exe);
+    console.log(h.previous ? "  upgrade over it with the published release" : "  first run of the published release");
+    await firstStart(first);
+    expect(!h.previous || registryValues(APPS_KEY)?.DisplayVersion !== undefined, "the list shows a version after the upgrade");
+
+    console.log("  use: settings, brain data, AI tool connections");
+    await h.run(box, ["config", "--set", "update.check=false", "--apply"]);
+    mkdirSync(join(brainDir, "brain.pglite"), { recursive: true });
+    writeFileSync(join(brainDir, "brain.pglite", "marker.txt"), "kept?");
+    const secret = Bun.spawn([installed, "secret", "set", "mcp-token", "--stdin", "--apply"], { stdin: new Blob(["e2e-token"]), stdout: "pipe", stderr: "pipe", env: { ...process.env, GBRAIN_DOCK_HEADLESS: "1" } });
+    await secret.exited;
+    await h.run(box, ["harness", "apply", "--apply"], { allowFail: true });
+    const claudeWired = !!JSON.parse(readFileSync(claudeJson, "utf8")).mcpServers?.gbrain;
+    const codexWired = /\[mcp_servers\.gbrain\]/.test(readFileSync(codexConfig, "utf8"));
+    expect(claudeWired && codexWired, `AI tool connections are written (claude ${claudeWired}, codex ${codexWired})`);
+
+    console.log("  the list entry as Windows shows it");
+    const values = registryValues(APPS_KEY) ?? {};
+    console.log(JSON.stringify(values, null, 2).replace(/[A-Za-z]:\\Users\\[^\\"]+/g, "C:\\Users\\<user>"));
+    for (const name of REQUIRED_VALUES) expect(values[name], `the list entry has ${name}`);
+    expect(values.DisplayIcon && existsSync(values.DisplayIcon.replace(/,\d+$/, "").replace(/"/g, "")), "DisplayIcon points at a file that exists");
+
+    console.log("  closed, then started again the way sign-in does it");
+    const runValue = registryValues(RUN_KEY)?.["gbrain-dock"];
+    expect(runValue, "the sign-in start is registered");
+    await h.run(box, ["serve", "--stop", "--apply"], { allowFail: true });
+    expect(await until(() => runningPaths().length === 0, 30), "nothing runs after closing it");
+    Bun.spawn(["cmd.exe", "/c", runValue ?? "exit 1"], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true }).unref();
+    expect(await until(() => runningPaths().length > 0, 30), "the sign-in command starts it again");
+    const ports = JSON.parse(readFileSync(join(stateDir, "run", "serve.json"), "utf8"));
+    const dockPorts = [ports.port, ports.uiPort].filter(Number.isInteger);
+    expect(await until(() => dockPorts.every((port: number) => listeningPorts().includes(port)), 60), `its ports answer (${dockPorts.join(", ")})`);
+    await shot("01-running");
+
+    // The command Windows runs when the Uninstall button is pressed, started like the shell does (through cmd).
+    const uninstallWindow = "Uninstall *";
+    const pressUninstall = async (label: string) => {
+      const command = (registryValues(APPS_KEY) ?? {}).UninstallString;
+      expect(command, `${label}: the list entry has an UninstallString`);
+      Bun.spawn(["cmd.exe", "/c", command ?? "exit 1"], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true }).unref();
+      const shown = await until(() => driver("wait", uninstallWindow, "1").exitCode === 0, 40);
+      expect(shown, `${label}: the choice window opens`);
+      await Bun.sleep(800);
+      await shot(label);
+      if (shown) console.log(driver("list", uninstallWindow).stdout.toString());
+      return shown;
+    };
+
+    console.log("  Cancel: nothing is removed");
+    if (await pressUninstall("02-window-cancel")) {
+      driver("click", uninstallWindow, "Cancel");
+      expect(await until(() => driver("gone", uninstallWindow, "1").exitCode === 0, 15), "the window closes");
+    }
+    await Bun.sleep(3000);
+    expect(existsSync(installed) && registryValues(APPS_KEY) && runningPaths().length > 0, "after Cancel the program, its list entry and the running program are all still there");
+
+    console.log("  program only, while it is running");
+    if (await pressUninstall("03-window-program-only")) {
+      driver("click", uninstallWindow, "Uninstall");
+      expect(await until(() => !existsSync(installDir) && !registryValues(APPS_KEY), 90), "the program and its list entry are gone");
+    }
+    expect(await until(() => runningPaths().length === 0, 30), "no gbrain-dock process is left (tray included)");
+    expect(existsSync(stateDir) && existsSync(join(brainDir, "brain.pglite", "marker.txt")), "settings and brain are kept, as the window says");
+    expect(!registryValues(RUN_KEY)?.["gbrain-dock"], "the sign-in start is removed");
+    expect(!existsSync(shortcut), "the Start menu entry is removed");
+    await shot("04-after-program-only");
+
+    console.log("  install again: it finds the old data");
+    await firstStart(stage("again", h.published ?? h.exe));
+    expect(existsSync(join(brainDir, "brain.pglite", "marker.txt")) && existsSync(join(stateDir, "config.json")), "the reinstall finds the old settings and brain");
+
+    console.log("  everything");
+    await h.run(box, ["secret", "set", "mcp-token", "--stdin", "--apply"], { allowFail: true });
+    await h.run(box, ["harness", "apply", "--apply"], { allowFail: true });
+    if (await pressUninstall("05-window-everything")) {
+      driver("click", uninstallWindow, "Remove all data too*");
+      await Bun.sleep(800);
+      await shot("06-window-everything-selected");
+      driver("click", uninstallWindow, "Uninstall");
+      expect(await until(() => !existsSync(installDir) && !registryValues(APPS_KEY), 90), "the program and its list entry are gone");
+    }
+    await until(() => !existsSync(stateDir) && !existsSync(brainDir), 30);
+
+    console.log("  nothing is left");
+    expect(!existsSync(installDir), "install folder is gone");
+    expect(!existsSync(stateDir), "settings folder is gone");
+    expect(!existsSync(brainDir), "brain folder is gone");
+    expect(!existsSync(shortcut), "Start menu entry is gone");
+    expect(!registryValues(RUN_KEY)?.["gbrain-dock"], "sign-in start is gone");
+    expect(!registryValues(APPS_KEY), "list entry is gone");
+    expect(runningPaths().length === 0, "no gbrain-dock process is running");
+    expect(!dockPortsStillOpen(ports), "no port of it is open");
+    expect(!psText("Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like '*gbrain*' } | ForEach-Object { $_.TaskName }"), "no scheduled task");
+    expect(!psText("Get-Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*gbrain*' } | ForEach-Object { $_.Name }"), "no service");
+    expect(psText("[Environment]::GetEnvironmentVariable('Path','User')") === pathBefore, "the user PATH is as before");
+    const userAfter = userFiles.map((file) => readFileSync(file, "utf8"));
+    expect(userAfter[0]!.includes("keep-me") && !/"gbrain"/.test(userAfter[0]!), "Claude: the user's MCP entry stays, the gbrain one is gone");
+    expect(!/gbrain/.test(userAfter[1]!) && userAfter[1]!.includes("user-hook"), "Claude settings: no gbrain hook, the user's hook stays");
+    expect(userAfter[2]!.includes("keep-me") && !/mcp_servers\.gbrain\]/.test(userAfter[2]!), "Codex: the user's settings stay, the gbrain entry is gone");
+    expect(JSON.stringify(JSON.parse(userAfter[0]!)) === JSON.stringify(JSON.parse(userBefore[0]!)) && userAfter[1] === userBefore[1] && userAfter[2]!.trim() === userBefore[2]!.trim(), "the user's AI tool files are the same as before the install");
+    await shot("07-after-everything");
+
+    console.log("  Control Panel > Programs and Features");
+    await firstStart(stage("controlpanel", h.published ?? h.exe));
+    Bun.spawn(["control.exe", "appwiz.cpl"], { stdin: "ignore", stdout: "ignore", stderr: "ignore" }).unref();
+    const panel = await until(() => driver("wait", "Programs and Features", "1").exitCode === 0, 40);
+    console.log(`    Programs and Features window shown: ${panel}`);
+    if (panel) {
+      await Bun.sleep(3000);
+      await shot("08-control-panel");
+      console.log(driver("list", "Programs and Features").stdout.toString().split("\n").filter((line) => /gbrain|GBrain/i.test(line)).join("\n"));
+      driver("click", "Programs and Features", "GBrain-Dock*");
+      await Bun.sleep(1000);
+      await shot("09-control-panel-selected");
+      driver("click", "Programs and Features", "Uninstall");
+      expect(await until(() => driver("wait", uninstallWindow, "1").exitCode === 0, 30), "Control Panel's Uninstall opens the same choice window");
+      await shot("10-control-panel-window");
+      driver("click", uninstallWindow, "Remove all data too*");
+      driver("click", uninstallWindow, "Uninstall");
+      expect(await until(() => !existsSync(installDir) && !registryValues(APPS_KEY), 90), "removed from Control Panel");
+      driver("shot", join(h.shotsDir, "11-control-panel-after.png"));
+    } else {
+      console.log("    NOT CHECKED: Programs and Features did not show on this runner");
+      Bun.spawnSync([installed, "uninstall", "--apply", "--remove-data", "--remove-brain"]);
+    }
+  } finally {
+    await h.run(box, ["serve", "--stop", "--apply"], { allowFail: true }).catch(() => undefined);
+    rmSync(downloads, { recursive: true, force: true });
+  }
+  if (findings.length) throw new Error(`${findings.length} finding(s):\n  - ${findings.join("\n  - ")}`);
+}
+
+/** The ports the program listened on before it was removed. */
+function dockPortsStillOpen(ports: { port?: number; uiPort?: number }): boolean {
+  const open = listeningPorts();
+  return [ports.port, ports.uiPort].some((port) => typeof port === "number" && open.includes(port));
+}

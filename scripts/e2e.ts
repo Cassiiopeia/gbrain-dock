@@ -2,12 +2,14 @@
 //
 //   bun scripts/e2e.ts --exe dist/gbrain-dock.exe            every case in temporary --home folders (safe on a developer PC)
 //   bun scripts/e2e.ts --exe dist/gbrain-dock.exe --real     also the real install and uninstall (Windows)
+//   --published <exe> --previous <exe> --shots <folder>      the removal case: the released exe, the one before it, where screenshots go
 //   --only <name,name>                                       run some cases
 //
 // The language model is a stand-in served by this script, so no model is downloaded. gbrain itself is installed for real.
 // --real writes to the user profile and the registry. It runs only with GBRAIN_DOCK_E2E_REAL=1 and refuses when an install,
 // settings or a brain are already there: it only ever deletes what it made itself (CI runners are empty every time).
 
+import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -348,7 +350,10 @@ async function realInstall(): Promise<void> {
     rmSync(downloads, { recursive: true, force: true });
   }
 }
-if (flag("--real")) cases.real = realInstall;
+if (flag("--real")) {
+  cases.real = realInstall;
+  cases.removal = () => removal({ run, check, exe, published: value("--published") && resolve(value("--published")!), previous: value("--previous") && resolve(value("--previous")!), shotsDir: resolve(value("--shots") ?? "shots") });
+}
 
 let failures = 0;
 if (!existsSync(exe)) throw new Error(`${exe} does not exist: run bun run build first`);

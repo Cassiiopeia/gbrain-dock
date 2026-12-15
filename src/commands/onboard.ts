@@ -57,7 +57,7 @@ async function call<T>(engine: EngineClient, method: "GET" | "POST" | "PUT", pat
 }
 
 function flowResult(view: FlowView): CommandResult {
-  if (view.status === "needs_api_key") return ok("onboard", "needs_api_key", view, { next: "gbrain-dock onboard --api-key-file <file>  (or --api-key-stdin, or the onboarding page of the web UI)" });
+  if (view.status === "needs_api_key") return ok("onboard", "needs_api_key", view, { next: "choose a language model first. No key needed for a local one: gbrain-dock config --set ai.provider=ollama --apply, then gbrain-dock config --set ai.model=<model> --apply (or ai.provider=claude-cli). With a key: gbrain-dock onboard --api-key-file <file> (or --api-key-stdin, or the onboarding page)" });
   if (view.status === "failed") {
     const failed = view.steps.find((step) => step.id === view.failedStep);
     const result = ok("onboard", "failed", view, { apply: true, next: `gbrain-dock onboard --from ${view.failedStep}  (retry), or by hand: ${failed?.manual ?? "gbrain-dock doctor"}` });

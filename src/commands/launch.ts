@@ -87,7 +87,8 @@ export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps
   const installNote = installed && installed.action !== "skipped" ? { action: installed.action, note: installed.note } : null;
   const connect = deps.connect ?? ((c: Ctx) => connectEngine(c));
   const onboarding = needsOnboarding(ctx);
-  const autostart = await ensureDefaultAutostart(ctx, { reg: deps.reg, exeExists: deps.exeExists });
+  // Nothing is registered before the person has set the app up: the install flow's last step (or the next start once set up) turns the default on.
+  const autostart: DefaultAutostartResult = onboarding ? { outcome: "skipped", enabled: false, reason: "not_set_up" } : await ensureDefaultAutostart(ctx, { reg: deps.reg, exeExists: deps.exeExists });
 
   const running = await connect(ctx);
   if (running) {

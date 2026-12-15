@@ -198,7 +198,7 @@ export interface DefaultAutostartResult {
   outcome: "applied" | "kept" | "skipped";
   enabled: boolean;
   /** bad_location: the macOS app runs from a disk image or a Gatekeeper temporary copy; a later start from /Applications registers it. */
-  reason?: "isolated" | "not_windows" | "not_installed" | "bad_location" | "failed";
+  reason?: "isolated" | "not_windows" | "not_installed" | "bad_location" | "not_set_up" | "failed";
   error?: string;
 }
 

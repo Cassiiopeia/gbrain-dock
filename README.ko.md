@@ -47,7 +47,7 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 1. [최신 릴리스](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)에서 `GBrain-Dock-<버전>-macos-arm64.dmg`(Apple Silicon) 또는 `-macos-x64.dmg`(Intel)를 받습니다.
 2. dmg를 열고 **GBrain-Dock**을 **응용 프로그램**으로 끕니다.
 3. 실행하면 기본 브라우저에 설정 화면이 열립니다.
-4. 지금은 [Ollama](https://ollama.com/download)를 직접 설치하세요. Ollama 자동 설치는 아직 Windows만 지원합니다.
+4. Ollama가 없으면 자동으로 설치합니다. `/Applications`, Homebrew에 있거나 이미 실행 중인 Ollama는 그대로 씁니다.
 
 #### macOS: 처음 실행 (Gatekeeper)
 
@@ -80,7 +80,7 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 | brain | brain을 만들고 고른 LLM을 쓰도록 gbrain 설정 |
 | Ollama, 임베딩 모델 | 검색용 로컬 임베딩 모델 설치(약 2.3GB) |
 | 서버 | `127.0.0.1`에서 gbrain 서버 시작 |
-| AI 도구 | 찾은 Claude Code·Codex·Cursor·omp·pi 프로필 연결 |
+| AI 도구 | Claude Code·Codex·Cursor·omp·pi 프로필 중 직접 체크한 것만 연결 |
 | 문서 폴더 | `~/gbrain`을 만들고 넣은 문서를 색인 |
 | 자동 시작 | 로그인 때 시작(Windows Run 키, macOS LaunchAgent) |
 

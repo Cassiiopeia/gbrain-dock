@@ -38,21 +38,30 @@ export function mountFinish(body, { target, offerLocal, actions }) {
     const close = event.target.closest("[data-close]");
     if (close) actions.close(close.dataset.close);
   };
+  let revision = 0;
+  const out = body.querySelector("[data-result]");
+  body.querySelector("[data-q]")?.addEventListener("input", () => {
+    revision++;
+    out.replaceChildren();
+    body.querySelector("form button").disabled = false;
+  });
   body.querySelector("form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
     const button = form.querySelector("button");
-    const out = form.querySelector("[data-result]");
+    const mine = ++revision;
     button.disabled = true;
     out.innerHTML = `<p class="muted" role="status">${t("guide.testing")}</p>`;
     let html;
     try {
       if (target === "local") await wakeLocalStore();
+      if (mine !== revision || !body.isConnected) return;
       const q = form.querySelector("[data-q]").value.trim() || t("guide.testWord");
       html = resultHtml(await apiFetch(`/api/brains/search?${new URLSearchParams({ q, brains: target })}`));
     } catch (error) {
       html = `<p class="guide-error" role="alert">${esc(t("guide.testFailed", { error: error.message }))}</p>`;
     }
+    if (mine !== revision || !body.isConnected) return;
     button.disabled = false;
     out.innerHTML = html;
   });

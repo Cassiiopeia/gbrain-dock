@@ -9,6 +9,8 @@
 import { headlessCommand } from "../core/headless.ts";
 import { offerLatestOnLaunch, type LaunchUpdateOutcome } from "../core/launch-update.ts";
 import { ensureInstalled, type SelfInstallResult } from "../core/self-install.ts";
+import { registerUninstallEntry } from "../core/uninstall-entry.ts";
+import { VERSION } from "../version.ts";
 import { ensureDefaultAutostart, type DefaultAutostartResult, type RegRunner } from "../core/autostart.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -84,6 +86,8 @@ export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps
   if (!deps.self && !deps.install) await (deps.offerUpdate ?? ((c: Ctx) => offerLatestOnLaunch(c)))(ctx);
   const installed = deps.self ? null : (deps.install ?? ensureInstalled)(ctx);
   if (installed?.exe) deps = { ...deps, self: [installed.exe] };
+  // A newer exe replaced the installed one: Apps & features shows the new version now, not at the next serve start.
+  if (installed?.action === "replaced") await registerUninstallEntry(ctx, VERSION);
   const installNote = installed && installed.action !== "skipped" ? { action: installed.action, note: installed.note } : null;
   const connect = deps.connect ?? ((c: Ctx) => connectEngine(c));
   const onboarding = needsOnboarding(ctx);

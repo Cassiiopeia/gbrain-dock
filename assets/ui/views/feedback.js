@@ -1,8 +1,5 @@
-// Feedback screen: sent-feedback list below the header buttons; "Write new feedback" opens the form above the list.
-// Sending from the form (feedback-form.js) goes out immediately and the form collapses. [Preview] shows what will be sent.
-// The engine decides the route: direct send (create an issue) or open the new-issue page in the browser.
-
-import { apiFetch, closeModal, copyText, esc, fmtTime, openModal, productName, showToast, takeProblemDraft, withBusy } from "../core.js";
+// GitHub opens a draft. Only the person using the browser can publish it.
+import { apiFetch, closeModal, copyText, esc, fmtTime, openModal, showToast, takeProblemDraft, withBusy } from "../core.js";
 import { icon } from "../icons.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 import { clearImages, imagesPayload, imagesPreviewRow } from "./feedback-images.js";
@@ -12,15 +9,11 @@ import { t } from "../i18n.js";
 /** Kept at module level so a draft survives leaving and returning to the screen. */
 const state = {
   composing: false,
-  input: { kind: "bug", title: "", body: "", attachLogs: true, includeSystem: true, anonymous: false, sender: "", senderId: "", isPrivate: true },
+  input: { kind: "bug", title: "", body: "", attachLogs: true, includeSystem: true, anonymous: false, sender: "" },
   defaultsLoaded: false,
-  /** Screenshots can only be attached in builds that send directly. */
   canAttachImages: false,
   listUrl: "",
   sent: [],
-  /** Issue number just sent directly: highlighted once in the list. */
-  lastSentIid: null,
-  /** Result of falling back to the browser page (not in the list, so shown once above it). */
   result: null,
 };
 
@@ -36,16 +29,12 @@ function actionsHtml() {
 }
 
 function deliveryRows(preview) {
-  const isDirect = preview.delivery === "direct";
-  const scope = preview.isPrivate ? t("feedback.scopePrivate") : t("feedback.scopePublic");
-  const way = isDirect ? { text: t("feedback.wayDirect"), cls: "pill-ok" } : { text: t("feedback.wayBrowser"), cls: "pill-info" };
-  const wayHelp = isDirect
-    ? t("feedback.wayDirectHelp", { product: productName(), scope })
-    : t("feedback.wayBrowserHelp", { privateNote: preview.isPrivate ? t("feedback.privateNote") : t("feedback.publicNote") });
+  const way = { text: t("feedback.wayBrowser"), cls: "pill-info" };
+  const wayHelp = t("feedbackForm.publicNotice");
   const logs = preview.attachLogs
     ? { text: t("feedback.logsZip"), cls: "pill-muted" }
     : { text: t("feedback.noAttach"), cls: "pill-muted" };
-  const logsHelp = !preview.attachLogs ? "" : isDirect ? t("feedback.logsHelpDirect") : t("feedback.logsHelpBrowser");
+  const logsHelp = !preview.attachLogs ? "" : t("feedback.logsHelpBrowser");
   return [
     rowHtml({ label: t("feedback.rowTarget"), control: `<span class="set-value fb-target">${esc(preview.target)}</span>` }),
     rowHtml({ label: t("feedback.rowWay"), help: wayHelp, chip: way }),
@@ -53,14 +42,13 @@ function deliveryRows(preview) {
     rowHtml({ label: t("feedback.rowTitle"), control: `<span class="set-value fb-target">${esc(preview.title)}</span>` }),
     rowHtml({ label: t("feedback.rowCategory"), control: preview.labels.map((label) => `<span class="pill pill-muted">${esc(label)}</span>`).join("") }),
     rowHtml({ label: t("feedback.rowAttach"), help: logsHelp, chip: logs }),
-    ...(preview.delivery === "direct" ? imagesPreviewRow() : []),
+    ...imagesPreviewRow(),
   ];
 }
 
-/** Guidance shown when direct sending was not possible and the browser page was used instead. */
+/** The browser can fail to open even after the files were prepared. */
 function browserResultHtml(result) {
   const rows = [];
-  if (result.reasonText) rows.push(rowHtml({ label: t("feedback.notSent"), help: t("feedback.notSentHelp", { reason: result.reasonText }), chip: { text: t("feedback.openedInstead"), cls: "pill-warn" } }));
   rows.push(
     rowHtml({
       label: result.isBrowserOpened ? t("feedback.pageOpened") : t("feedback.browserFailed"),
@@ -70,7 +58,7 @@ function browserResultHtml(result) {
   );
   if (result.zipPath) rows.push(rowHtml({ label: t("feedback.logZip"), help: t("feedback.logZipHelp"), extra: `<div class="set-help mono fb-path">${esc(result.zipPath)}</div>` }));
   if (result.zipError) rows.push(rowHtml({ label: t("feedback.logAttach"), help: result.zipError, chip: { text: t("feedback.none"), cls: "pill-warn" } }));
-  if (result.imagesDropped) rows.push(rowHtml({ label: t("feedback.images"), help: t("feedback.imagesDroppedHelp"), chip: { text: t("feedback.imageCount", { count: result.imagesDropped }), cls: "pill-warn" } }));
+  if (result.imagesFailed.length) rows.push(rowHtml({ label: t("feedback.images"), help: t("feedback.imagesDroppedHelp"), chip: { text: t("feedback.imageCount", { count: result.imagesFailed.length }), cls: "pill-warn" } }));
   if (result.isShortened) rows.push(rowHtml({ label: t("feedback.body"), help: t("feedback.shortenedHelp"), chip: { text: t("feedback.shortened"), cls: "pill-muted" } }));
   return sectionHtml({ title: t("feedback.continueInBrowser") }, rows);
 }
@@ -92,22 +80,17 @@ function bindOpenButtons(root) {
   }
 }
 
-function statusChip(item) {
-  if (item.isWithdrawn) return { text: t("feedback.statusDeleted"), cls: "pill-muted" };
-  return item.isPrivate ? { text: t("feedback.statusPrivate"), cls: "pill-info" } : { text: t("feedback.statusPublic"), cls: "pill-ok" };
-}
-
-/** One sent-feedback row: title and chip first, number/time/name as secondary text, actions as icon buttons. */
+/** Local history has a record id, never a GitHub issue number. */
 function sentRowHtml(item) {
-  const chip = statusChip(item);
-  const images = item.imageCount ? `<span class="pill pill-muted fb-sent-images" title="${t("feedback.imagesTitle", { count: item.imageCount })}">${icon("image", { size: 12 })}${item.imageCount}</span>` : "";
-  const open = `<button class="btn btn-icon btn-xs" type="button" data-url="${esc(item.url)}" aria-label="${t("feedback.viewInTrackerAria", { iid: item.iid })}" title="${t("feedback.viewInTracker")}">${icon("external", { size: 15 })}</button>`;
-  const remove = item.isWithdrawn ? "" : `<button class="btn btn-icon btn-xs" type="button" data-withdraw="${item.iid}" aria-label="${t("feedback.deleteAria", { iid: item.iid })}" title="${t("feedback.deleteTitle")}">${icon("trash", { size: 15 })}</button>`;
+  const count = item.imagePaths.length;
+  const images = count ? `<span class="pill pill-muted fb-sent-images">${icon("image", { size: 12 })}${count}</span>` : "";
+  const open = `<button class="btn btn-icon btn-xs" type="button" data-url="${esc(item.url)}" aria-label="${esc(t("feedback.viewInTrackerAria", { title: item.title }))}" title="${t("feedback.viewInTracker")}">${icon("external", { size: 15 })}</button>`;
+  const remove = `<button class="btn btn-icon btn-xs" type="button" data-forget="${esc(item.id)}" aria-label="${esc(t("feedback.deleteAria", { title: item.title }))}" title="${t("feedback.deleteTitle")}">${icon("trash", { size: 15 })}</button>`;
   return `<div class="set-row fb-sent-row">
       <div class="fb-sent-main">
         <span class="fb-sent-title" title="${esc(item.title)}">${esc(item.title)}</span>
-        <span class="pill ${chip.cls}">${chip.text}</span>${images}
-        <span class="muted fb-sent-meta">#${item.iid} · ${esc(fmtTime(item.sentAt))} · ${esc(item.sender)}</span>
+        ${images}
+        <span class="muted fb-sent-meta">${esc(fmtTime(item.sentAt))} · ${esc(item.sender)}</span>
       </div>
       <div class="set-control">${open}${remove}</div>
     </div>`;
@@ -118,12 +101,10 @@ function sentHtml() {
   return sectionHtml({ title: t("feedback.sentTitle") }, rows);
 }
 
-const WITHDRAW_DONE = { deleted: t("feedback.withdrawDeleted"), emptied: t("feedback.withdrawEmptied") };
-
-function confirmWithdraw(iid, onDone) {
+function confirmForget(item, onDone) {
   openModal({
     title: t("feedback.confirmDeleteTitle"),
-    bodyHtml: `<p>${t("feedback.confirmDeleteBody", { iid: esc(iid) })}</p>`,
+    bodyHtml: `<p>${esc(t("feedback.confirmDeleteBody", { title: item.title }))}</p>`,
     footerButtons: [
       { label: t("feedback.cancel"), onClick: closeModal },
       {
@@ -132,9 +113,10 @@ function confirmWithdraw(iid, onDone) {
         onClick: (event) =>
           withBusy(event.currentTarget, async () => {
             try {
-              const { outcome } = await apiFetch("/api/feedback/withdraw", { method: "POST", body: JSON.stringify({ iid }) });
+              await apiFetch("/api/feedback/forget", { method: "POST", body: JSON.stringify({ id: item.id }) });
+              if (state.result?.url === item.url) state.result = null;
               closeModal();
-              showToast(WITHDRAW_DONE[outcome], outcome === "deleted" ? "ok" : "info");
+              showToast(t("feedback.withdrawDeleted"), "ok");
               await onDone();
             } catch (error) {
               showToast(error.message, "err");
@@ -173,7 +155,7 @@ export async function renderFeedback(root, ctx) {
   /** `focus`: where to put focus after drawing ("body": the content field, "write": the header write button). */
   const paint = (focus = null) => {
     const isOpen = isComposing();
-    holder.innerHTML = `${isOpen ? formHtml(state) : ""}${state.result ? browserResultHtml(state.result) : ""}${sentHtml()}`;
+    holder.innerHTML = `${state.result ? browserResultHtml(state.result) : ""}${isOpen ? formHtml(state) : ""}${sentHtml()}`;
     if (isOpen) bindForm(holder, state, { onClose: state.sent.length ? closeForm : null, onPreview: openPreview, onSent });
     const actions = ctx.setActions(actionsHtml());
     bindOpenButtons(actions);
@@ -183,12 +165,11 @@ export async function renderFeedback(root, ctx) {
       paint("body");
     });
     bindOpenButtons(holder);
-    for (const button of holder.querySelectorAll("button[data-withdraw]")) {
-      button.addEventListener("click", () => confirmWithdraw(Number(button.dataset.withdraw), () => reload(true)));
-    }
-    if (state.lastSentIid !== null) {
-      holder.querySelector(`button[data-withdraw="${state.lastSentIid}"]`)?.closest(".set-row")?.classList.add("fb-new");
-      state.lastSentIid = null;
+    for (const button of holder.querySelectorAll("button[data-forget]")) {
+      button.addEventListener("click", () => {
+        const report = state.sent.find((entry) => entry.id === button.dataset.forget);
+        if (report) confirmForget(report, () => reload(true));
+      });
     }
     if (focus === "body") holder.querySelector("#fb-body")?.focus();
     else if (focus === "write") actions.querySelector("#fb-write")?.focus();
@@ -202,33 +183,30 @@ export async function renderFeedback(root, ctx) {
     state.composing = false;
     paint("write");
   };
-  /** Sending finished: notify, clear and collapse the form, and show the sent list. */
   const onSent = async (result) => {
-    state.result = result.mode === "direct" ? null : result;
-    if (result.mode === "direct") {
-      state.lastSentIid = result.iid;
-      if (result.imagesFailed?.length) showToast(t("feedback.sentImagesFailed", { names: result.imagesFailed.join(", ") }), "info");
-      else showToast(t("feedback.sentOk", { iid: result.iid }));
+    state.result = result;
+    // Keep the original available through Continue writing if GitHub received only part of it.
+    if (result.isBrowserOpened && !result.isShortened && !result.imagesFailed.length && !result.zipError) {
+      clearImages();
+      state.input = { ...state.input, title: "", body: "" };
     }
-    clearImages();
-    state.input = { ...state.input, title: "", body: "" };
     state.composing = false;
     await reload(true, "write");
   };
-  // Read the git name/id and list address only on first open (so a field the user cleared is not refilled).
+  // Read the git name and list address only on first open (so a field the user cleared is not refilled).
   if (!state.defaultsLoaded) {
     state.defaultsLoaded = true;
     try {
       const defaults = await apiFetch("/api/feedback/defaults");
       state.listUrl = defaults.listUrl;
       state.input.sender = defaults.sender;
-      state.input.senderId = defaults.senderId;
       state.canAttachImages = defaults.canAttachImages === true;
     } catch {
       // Even if unreadable, it can be written with blank fields (anonymous).
     }
   }
   await loadSent();
+  if (!ctx.alive) return;
   const problem = takeProblemDraft();
   if (problem) {
     // What the user already typed stays; the error is added under it.

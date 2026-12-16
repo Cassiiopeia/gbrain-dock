@@ -1,0 +1,100 @@
+# Virus scan of the release files: Microsoft Defender (exe) and ClamAV (exe and dmg). A detection fails the run.
+# A scanner that could not run is written as "not_checked" in the report, never as clean.
+#   - called by release.yml before publishing (files come from the artifacts of that run)
+#   - workflow_dispatch with a tag scans the files of a published release (no release, no tag is created)
+#   - eicar_self_test adds the harmless EICAR test string and must make the run fail (proves the gate works)
+name: Virus scan
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Scan the assets of this published release instead of the artifacts of the calling run"
+        type: string
+        default: ""
+      eicar_self_test:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published release tag to scan, for example v0.9.0"
+        required: true
+      eicar_self_test:
+        description: "Add the EICAR test string (the run must fail)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  defender:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - name: Get the files to scan
+        if: inputs.tag == ''
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          path: files
+          merge-multiple: true
+      - name: Get the files of the published release
+        if: inputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release download "$TAG" --repo "${{ github.repository }}" --pattern "*.exe" --dir files
+      - name: Scan with Microsoft Defender
+        shell: pwsh
+        run: |
+          $eicar = '${{ inputs.eicar_self_test }}' -eq 'true'
+          if ($eicar) { ./scripts/scan-defender.ps1 -Directory files -ReportPath scan-defender.txt -IncludeEicarTest }
+          else { ./scripts/scan-defender.ps1 -Directory files -ReportPath scan-defender.txt }
+      - name: Report
+        if: always()
+        shell: bash
+        run: |
+          { echo "### Microsoft Defender"; echo '```'; cat scan-defender.txt 2>/dev/null || echo "defender|-|not_checked|scanner produced no report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if ! [ -s scan-defender.txt ] || grep -q '|not_checked|' scan-defender.txt; then echo "::warning::Microsoft Defender could NOT check every file (not clean, not checked)"; fi
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: scan-report-defender
+          path: scan-defender.txt
+          if-no-files-found: warn
+
+  clamav:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - name: Get the files to scan
+        if: inputs.tag == ''
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          path: files
+          merge-multiple: true
+      - name: Get the files of the published release
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release download "$TAG" --repo "${{ github.repository }}" --pattern "*.exe" --pattern "*.dmg" --dir files
+      - name: Install ClamAV
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clamav
+      - name: Scan with ClamAV
+        env:
+          EICAR_FLAG: ${{ inputs.eicar_self_test && '--eicar-test' || '' }}
+        run: bash scripts/scan-clamav.sh files scan-clamav.txt $EICAR_FLAG
+      - name: Report
+        if: always()
+        run: |
+          { echo "### ClamAV"; echo '```'; cat scan-clamav.txt 2>/dev/null || echo "clamav|-|not_checked|scanner produced no report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if ! [ -s scan-clamav.txt ] || grep -q '|not_checked|' scan-clamav.txt; then echo "::warning::ClamAV could NOT check every file (not clean, not checked)"; fi
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: scan-report-clamav
+          path: scan-clamav.txt
+          if-no-files-found: warn

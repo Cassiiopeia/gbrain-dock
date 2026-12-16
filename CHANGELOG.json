@@ -1,14 +1,153 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-15T12:02:45Z",
-    "currentVersion": "0.9.0",
+    "lastUpdated": "2026-12-16T06:31:41Z",
+    "currentVersion": "0.15.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 14
+    "totalReleases": 18
   },
   "releases": [
+    {
+      "version": "0.15.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-16",
+      "pr_number": 197,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * New install screen: one plain sentence, one progress bar, and the live command or path underneath\n  * A one-time notice lists AI tools that are connected without a recorded choice, with Keep or Disconnect for each\n\n* **Bug fixes**\n  * Opening the window again during an install returns to the install screen\n  * Searching for document folders no longer shows a made-up progress share\n\n* **Improvements**\n  * A failed step shows the real last output line and a Try again button\n  * Korean text breaks between words",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "New install screen: one plain sentence, one progress bar, and the live command or path underneath",
+            "A one-time notice lists AI tools that are connected without a recorded choice, with Keep or Disconnect for each"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Opening the window again during an install returns to the install screen",
+            "Searching for document folders no longer shows a made-up progress share"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "A failed step shows the real last output line and a Try again button",
+            "Korean text breaks between words"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "0.14.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-16",
+      "pr_number": 193,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * New first-setup screens: what is on this PC, one yes, then progress and done\n  * An existing gbrain can be copied over safely, with progress, Stop and Undo\n  * AI tools have an on/off switch each, with per-tool icons and new illustrations\n\n* **Bug fixes**\n  * Continue on the first-setup page starts the install and says what it downloads and changes\n  * Search scope, status and keyboard focus stay current across screens\n  * Invite and search state are kept during team setup\n  * Feedback drafts say they are public on GitHub and protect private requests\n  * Metrics follow the selected sample and table headings stay readable\n\n* **Improvements**\n  * One icon style across the app",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "New first-setup screens: what is on this PC, one yes, then progress and done",
+            "An existing gbrain can be copied over safely, with progress, Stop and Undo",
+            "AI tools have an on/off switch each, with per-tool icons and new illustrations"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Continue on the first-setup page starts the install and says what it downloads and changes",
+            "Search scope, status and keyboard focus stay current across screens",
+            "Invite and search state are kept during team setup",
+            "Feedback drafts say they are public on GitHub and protect private requests",
+            "Metrics follow the selected sample and table headings stay readable"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "One icon style across the app"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "0.13.1",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-16",
+      "pr_number": 187,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Opening the app no longer installs anything or connects AI tools: installing starts when you press the button\n  * AI tools are connected only when you tick them; automatic repair, updates and restarts keep existing connections and never add one\n  * Automatic repair no longer installs or downloads anything\n  * Saving a model changes the model only",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Opening the app no longer installs anything or connects AI tools: installing starts when you press the button",
+            "AI tools are connected only when you tick them; automatic repair, updates and restarts keep existing connections and never add one",
+            "Automatic repair no longer installs or downloads anything",
+            "Saving a model changes the model only"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "0.13.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-15",
+      "pr_number": 183,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * First setup needs no model and no key: your connected AI tool does the thinking\n  * Browse a team brain: open any of its pages and sessions in full, read-only\n  * macOS app is signed and notarized\n  * Release files come with a virus scan report and a build attestation\n  * Ollama installs by itself on macOS\n\n* **Bug fixes**\n  * Uninstall window shows the product name and no longer cuts off its notes\n  * Apps & features shows the size and a silent uninstall command, and the new version right after an update\n  * The Windows install folder is deleted even where a hidden helper cannot start\n  * Disconnecting an AI tool leaves no empty files and keeps your file endings\n\n* **Improvements**\n  * A release is published only when tests pass on Windows, macOS and Linux\n  * Tests get more time on slow Windows disks\n\n* **Documentation**\n  * README says no key is needed and lists how the four AI tools differ\n  * Six illustration styles compared across scenes and themes",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "First setup needs no model and no key: your connected AI tool does the thinking",
+            "Browse a team brain: open any of its pages and sessions in full, read-only",
+            "macOS app is signed and notarized",
+            "Release files come with a virus scan report and a build attestation",
+            "Ollama installs by itself on macOS"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Uninstall window shows the product name and no longer cuts off its notes",
+            "Apps & features shows the size and a silent uninstall command, and the new version right after an update",
+            "The Windows install folder is deleted even where a hidden helper cannot start",
+            "Disconnecting an AI tool leaves no empty files and keeps your file endings"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "A release is published only when tests pass on Windows, macOS and Linux",
+            "Tests get more time on slow Windows disks"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "README says no key is needed and lists how the four AI tools differ",
+            "Six illustration styles compared across scenes and themes"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.9.0",
       "project_type": "node",

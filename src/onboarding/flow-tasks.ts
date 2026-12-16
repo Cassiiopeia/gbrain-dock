@@ -9,7 +9,7 @@ import { applyBunPath, planBunPath, type BunPathDeps } from "../core/bun-path.ts
 import { inspectBrain } from "../core/brain.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
 import type { CommandResult } from "../core/contract.ts";
-import type { Ctx } from "../core/context.ts";
+import { gbrainHomeOf, type Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { hasSecret } from "../core/secrets.ts";
 import { harnessCommand } from "../commands/harness.ts";
@@ -48,6 +48,7 @@ export interface FlowServices {
 export function refreshConfig(ctx: Ctx): void {
   const { port, bind, uiPort } = ctx.config;
   Object.assign(ctx.config, loadConfig(ctx.stateDir), { port, bind, uiPort });
+  ctx.gbrainHome = gbrainHomeOf(ctx.config, ctx.isolated, ctx.home, ctx.env);
 }
 
 function applyCtx(svc: FlowServices): Ctx {
@@ -55,7 +56,7 @@ function applyCtx(svc: FlowServices): Ctx {
   return { ...svc.ctx, apply: true, config: structuredClone(svc.ctx.config) };
 }
 
-const realHarness = (ctx: Ctx, apply: boolean) => harnessCommand({ ...ctx, apply }, { action: "apply" });
+const realHarness = (ctx: Ctx, apply: boolean) => harnessCommand({ ...ctx, apply }, { action: "apply", onlyConnected: true });
 
 const SERVER_STATE: Record<string, string> = labels({ running: "flow-tasks.01", starting: "flow-tasks.02", maintenance: "flow-tasks.03", stopped: "flow-tasks.04", failed: "flow-tasks.05" });
 const serverState = (state: string) => SERVER_STATE[state] ?? state;
@@ -289,14 +290,16 @@ export function buildFlowTasks(svc: FlowServices): FlowTask[] {
     ollama: svc.steps?.ollama ?? ollamaStep,
     model: svc.steps?.["ollama-model"] ?? modelStep,
   };
+  // Large downloads stay a button press; automatic repair may only restart and rewrite what is already there
+  const manualOnly = (task: FlowTask): FlowTask => ({ ...task, isManualRepairOnly: true });
   return [
     checkTask(svc, [steps.bun, steps.gbrain, steps.ollama, steps.model]),
     portsTask(svc),
-    installTask(svc, "bun", m("flow-tasks.59"), steps.bun, { after: (ctx) => ensureBunOnPath(svc, ctx) }),
-    installTask(svc, "gbrain-install", m("flow-tasks.60"), steps.gbrain),
-    brainTask(svc),
-    installTask(svc, "ollama", "Ollama", steps.ollama, { after: (ctx) => startOllama(svc, ctx), alive: (ctx) => ollamaAlive(svc, ctx), optional: true }),
-    installTask(svc, "ollama-model", m("flow-tasks.61"), steps.model, { optional: true }),
+    manualOnly(installTask(svc, "bun", m("flow-tasks.59"), steps.bun, { after: (ctx) => ensureBunOnPath(svc, ctx) })),
+    manualOnly(installTask(svc, "gbrain-install", m("flow-tasks.60"), steps.gbrain)),
+    manualOnly(brainTask(svc)),
+    manualOnly(installTask(svc, "ollama", "Ollama", steps.ollama, { after: (ctx) => startOllama(svc, ctx), alive: (ctx) => ollamaAlive(svc, ctx), optional: true })),
+    manualOnly(installTask(svc, "ollama-model", m("flow-tasks.61"), steps.model, { optional: true })),
     serveTask(svc),
     harnessTask(svc),
     autostartTask(svc),

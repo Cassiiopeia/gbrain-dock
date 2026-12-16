@@ -1,7 +1,85 @@
 # Changelog
 
-**Current version:** 0.9.0  
-**Last updated:** 2026-12-15T12:02:45Z  
+**Current version:** 0.15.0  
+**Last updated:** 2026-12-16T06:31:41Z  
+
+---
+
+## [0.15.0] - 2026-12-16
+
+**PR:** #197  
+
+**New features**
+- New install screen: one plain sentence, one progress bar, and the live command or path underneath
+- A one-time notice lists AI tools that are connected without a recorded choice, with Keep or Disconnect for each
+
+**Bug fixes**
+- Opening the window again during an install returns to the install screen
+- Searching for document folders no longer shows a made-up progress share
+
+**Improvements**
+- A failed step shows the real last output line and a Try again button
+- Korean text breaks between words
+
+---
+
+## [0.14.0] - 2026-12-16
+
+**PR:** #193  
+
+**New features**
+- New first-setup screens: what is on this PC, one yes, then progress and done
+- An existing gbrain can be copied over safely, with progress, Stop and Undo
+- AI tools have an on/off switch each, with per-tool icons and new illustrations
+
+**Bug fixes**
+- Continue on the first-setup page starts the install and says what it downloads and changes
+- Search scope, status and keyboard focus stay current across screens
+- Invite and search state are kept during team setup
+- Feedback drafts say they are public on GitHub and protect private requests
+- Metrics follow the selected sample and table headings stay readable
+
+**Improvements**
+- One icon style across the app
+
+---
+
+## [0.13.1] - 2026-12-16
+
+**PR:** #187  
+
+**Bug fixes**
+- Opening the app no longer installs anything or connects AI tools: installing starts when you press the button
+- AI tools are connected only when you tick them; automatic repair, updates and restarts keep existing connections and never add one
+- Automatic repair no longer installs or downloads anything
+- Saving a model changes the model only
+
+---
+
+## [0.13.0] - 2026-12-15
+
+**PR:** #183  
+
+**New features**
+- First setup needs no model and no key: your connected AI tool does the thinking
+- Browse a team brain: open any of its pages and sessions in full, read-only
+- macOS app is signed and notarized
+- Release files come with a virus scan report and a build attestation
+- Ollama installs by itself on macOS
+
+**Bug fixes**
+- Uninstall window shows the product name and no longer cuts off its notes
+- Apps & features shows the size and a silent uninstall command, and the new version right after an update
+- The Windows install folder is deleted even where a hidden helper cannot start
+- Disconnecting an AI tool leaves no empty files and keeps your file endings
+
+**Improvements**
+- A release is published only when tests pass on Windows, macOS and Linux
+- Tests get more time on slow Windows disks
+
+**Documentation**
+- README says no key is needed and lists how the four AI tools differ
+- Six illustration styles compared across scenes and themes
 
 ---
 

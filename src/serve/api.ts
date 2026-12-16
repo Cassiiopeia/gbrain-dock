@@ -27,6 +27,7 @@ import { storageRoutes } from "./api-storage.ts";
 import { uninstallRoutes } from "./api-uninstall.ts";
 import { docsDiscoverRoutes } from "./api-docs-discover.ts";
 import { backfillRoutes, type BackfillApi } from "./api-backfill.ts";
+import { liveBrainImportRoutes } from "./api-brain-import.ts";
 import { activityRoutes } from "./api-activity.ts";
 import { memoryRoutes } from "./api-memory.ts";
 import { feedbackRoutes } from "./api-feedback.ts";
@@ -172,7 +173,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),
     ...metricsRoutes({ requestCtx }),
     ...storeRoutes({ requestCtx, fetch: deps.fetch, exclusive, isFlowRunning: () => deps.onboarding?.flow.isRunning === true }),
-    ...backfillRoutes(needBackfill),
+    ...backfillRoutes(needBackfill), ...liveBrainImportRoutes(requestCtx, () => void queue.restart(), (label, run) => queue.submit({ kind: "gbrain_cli", label, stopServer: false, run }).result),
     ...activityRoutes({ maintenance: deps.maintenance, backfill: deps.backfill, queue, gbrainUpdate: deps.gbrainUpdate, selfUpdate: deps.selfUpdate }),
     ...storageRoutes({ requestCtx, openFolder: (path) => (deps.openFolder ?? openFolderInExplorer)(path) }),
     ...uninstallRoutes({ requestCtx }),
@@ -212,7 +213,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       if (request.from !== undefined && typeof request.from !== "string") throw new DockError("bad_request", "from must be a flow step id");
       const trigger = request.trigger === "cli" ? "cli" : "onboarding";
       const { view } = needOnboarding().flow.start({ from: request.from as FlowStepId | undefined, trigger });
-      return ok("onboarding", view.status === "needs_api_key" ? "needs_api_key" : "started", view, { apply: view.status === "running" });
+      return ok("onboarding", "started", view, { apply: view.status === "running" });
     },
     "GET /health": async () => ok("health", "status", needOnboarding().watch.view()),
     "POST /health/check": async () => ok("health", "status", await needOnboarding().watch.check()),

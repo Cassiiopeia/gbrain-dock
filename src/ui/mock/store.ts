@@ -27,6 +27,7 @@ import type {
 } from "../types.ts";
 import { applyScheduleSettings, nextMockVersion, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-fixtures.ts";
 import { mockGbrainUpdateMethods } from "./store-gbrain-update.ts";
+import { mockFirstSetupMethods, mockLegacyNoticeMethods } from "./first-setup.ts";
 import { mockFlowMethods } from "./store-flow.ts";
 import { buildMockPlan } from "./store-plan.ts";
 import { m, setLanguage } from "../../core/i18n.ts";
@@ -125,11 +126,13 @@ function findHarness(state: MockState, harness: HarnessId, targetId: string): Ha
   return harnessItem;
 }
 
-function serverMethods(state: MockState): Pick<EngineAdapter, "getStatus" | "getFeatures" | "controlServer"> {
+function serverMethods(state: MockState, listBrains: EngineAdapter["listBrains"]): Pick<EngineAdapter, "getStatus" | "getFeatures" | "controlServer"> {
+  const getStatus = async () => {
+    const status = buildStatus(state);
+    return (await listBrains()).isJoinOnly ? { ...status, isJoinOnly: true, onboardingCompleted: true } : status;
+  };
   return {
-    async getStatus() {
-      return buildStatus(state);
-    },
+    getStatus,
     async getFeatures() {
       return { mode: "mock" as const, serveStop: true, ollamaControl: true, ingest: true, summarySchedule: true, worklogs: true, updateChannel: true };
     },
@@ -138,7 +141,7 @@ function serverMethods(state: MockState): Pick<EngineAdapter, "getStatus" | "get
       state.pid = 18420 + Math.floor(Math.random() * 500);
       state.startedAt = Date.now();
       pushLog(state, "info", "gbrain-dock", `gbrain HTTP MCP server ${action === "start" ? "started" : "restarted"} on 127.0.0.1:${state.settings.port}`);
-      return buildStatus(state);
+      return getStatus();
     },
   };
 }
@@ -367,16 +370,17 @@ export function createMockAdapter(opts: { now?: () => number; firstRun?: boolean
       pushLog(state, "info", "setup", "Install flow finished");
     },
   };
+  const setup = mockSetupAndBrains(!!opts.firstRun, harnessMethods(state).listHarnesses);
+  const server = serverMethods(state, setup.listBrains);
   return {
-    ...mockSetupAndBrains(!!opts.firstRun, harnessMethods(state).listHarnesses),
-    ...serverMethods(state),
+    ...setup, ...mockFirstSetupMethods(), ...mockLegacyNoticeMethods(state.harnesses, !!opts.firstRun), ...server,
     ...mockOpsMethods({
       serverLogs: () => [...state.logs],
       log: (level, source, message) => pushLog(state, level, source, message),
       isOllamaRunning: () => state.ollamaRunning,
       setOllamaRunning: (running) => void (state.ollamaRunning = running),
       stopServer: () => Object.assign(state, { serverState: "stopped", pid: null }),
-      status: async () => buildStatus(state),
+      status: server.getStatus,
     }),
     ...onboardingMethods(state),
     ...mockFlowMethods(flowHost, opts.now),

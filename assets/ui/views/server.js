@@ -85,6 +85,14 @@ function onAction(button) {
 }
 
 export async function renderServer(root, ctx) {
+  // A restored window may still point here after the management connection was removed.
+  const { enabled } = await ctx.fetch("/api/admin");
+  if (!ctx.alive) return;
+  if (!enabled) {
+    root.dataset.view = "";
+    root.innerHTML = `<section class="card"><p>${t("server.noManagement")}</p><a class="btn" href="#dashboard">${t("nav.dashboard")}</a></section>`;
+    return;
+  }
   ctx.frame(`
     ${slot("server-status", skelCard(4))}
     ${slot("server-config", skelCard(5))}

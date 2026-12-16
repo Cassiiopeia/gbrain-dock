@@ -1,0 +1,149 @@
+// Engine API routes of "bring an existing brain over": find brains, plan one copy, apply (copy > verify > repoint tools after a yes), undo.
+// The source is only read; nothing is applied without POST /brain-import/apply.
+
+import { existsSync } from "node:fs";
+import { applyConfigPatch } from "../commands/config.ts";
+import { harnessCommand } from "../commands/harness.ts";
+import { join } from "node:path";
+import type { Ctx } from "../core/context.ts";
+import { DockError, ok } from "../core/contract.ts";
+import type { BrainImportLedger } from "../onboarding/brain-import.ts";
+import { discoverBrains, gbrainLockProbe, type LockProbe } from "../onboarding/brain-discovery.ts";
+import { describeSearchByMeaning, planBrainImport, undoBrainImport } from "../onboarding/brain-import.ts";
+import { applyBrainImportWithProgress, copyFailureCodeOf, type CopyPhase } from "../onboarding/brain-import-progress.ts";
+import { applyRepoint, findToolsOnOldBrain, undoRepoint } from "../onboarding/brain-repoint.ts";
+import { body, type RouteHandler } from "./api-system.ts";
+
+const IMPORT_FOLDER_NAME = "brain-import";
+/** The copy's home folder (its `.gbrain` is inside) and the undo ledgers live under the state folder. */
+const COPY_HOME_FOLDER_NAME = "brain-home";
+
+export interface BrainImportDeps {
+  requestCtx: (apply: boolean) => Ctx;
+  /** Answers whether a brain folder is open elsewhere; "unknown" blocks the copy. */
+  probe: (ctx: Ctx) => LockProbe;
+  /** Writes dock's own connection into the tools (the normal harness apply) and removes it again on undo. */
+  connectTools: (ctx: Ctx) => Promise<void>;
+  disconnectTools: (ctx: Ctx) => Promise<void>;
+  /** Saves paths.gbrainHome in config.json (null = back to the user's home). */
+  setBrainHome: (ctx: Ctx, folder: string | null) => void;
+  /** The running gbrain server keeps the old folder until it is restarted on the new one (queued, not awaited). */
+  restartServer: () => void;
+  /** Runs the copy as a maintenance job (the dock server keeps running; one job at a time). */
+  runJob: (label: string, run: () => Promise<void>) => Promise<void>;
+}
+
+/** The copy as the screen sees it: phase (copy, check, switch tools), bytes, and the result or the reason when it ended. */
+export interface ImportRunState {
+  phase: "idle" | CopyPhase | "switch" | "done" | "failed" | "stopped";
+  copiedBytes: number;
+  totalBytes: number;
+  result: { ledger: BrainImportLedger; toolsStillOnOldBrain: unknown[]; repointSkipped: string[] } | null;
+  error: { code: string; message: string } | null;
+}
+
+const RUNNING_PHASES = new Set(["copy", "check", "switch"]);
+
+interface SourceRequest {
+  source: string;
+  /** The one yes: repoint the tools that still run on the old brain. */
+  /** Ids of the tools the person left on that may move to the copy; tools switched off keep their settings. */
+  repointTools?: string[];
+}
+
+export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHandler> {
+  const ledgerFolder = (ctx: Ctx) => join(ctx.stateDir, IMPORT_FOLDER_NAME);
+  const hasRepointRecord = (ctx: Ctx) => existsSync(join(ledgerFolder(ctx), "brain-repoint.json"));
+  const copyHome = (ctx: Ctx) => join(ctx.stateDir, COPY_HOME_FOLDER_NAME);
+  let run: ImportRunState = { phase: "idle", copiedBytes: 0, totalBytes: 0, result: null, error: null };
+  let stopCopy = () => {};
+  return {
+    "GET /brain-import/discover": async () => {
+      const ctx = deps.requestCtx(false);
+      return ok("brain-import", "status", await discoverBrains(ctx, deps.probe(ctx)));
+    },
+    "POST /brain-import/plan": async (req) => {
+      const { source } = await body<SourceRequest>(req);
+      const ctx = deps.requestCtx(false);
+      const found = (await discoverBrains(ctx, deps.probe(ctx))).local.find((brain) => brain.folder.toLowerCase() === String(source).toLowerCase());
+      if (!found) throw new DockError("bad_request", "that folder is not one of the brains found on this PC");
+      // The checks run as a plan: a block is an answer (shown on screen), not an error
+      let blockedBy: { code: string; message: string } | null = null;
+      try {
+        await planBrainImport(ctx, found.folder, join(copyHome(ctx), ".gbrain"), deps.probe(ctx));
+      } catch (error) {
+        // Only a failed check is an answer; anything else is a real error
+        if (!(error instanceof DockError)) throw error;
+        blockedBy = { code: error.code, message: error.message };
+      }
+      return ok("brain-import", "plan", {
+        source: found.folder,
+        target: join(copyHome(ctx), ".gbrain"),
+        sizeBytes: found.sizeBytes,
+        blockedBy,
+        toolsOnOldBrain: findToolsOnOldBrain(ctx, found.folder),
+        searchByMeaning: describeSearchByMeaning(found, ctx.config.ai.embeddingDimensions),
+      });
+    },
+    "POST /brain-import/apply": async (req) => {
+      const request = await body<SourceRequest>(req);
+      if (RUNNING_PHASES.has(run.phase)) throw new DockError("bad_request", "a copy is already running");
+      const ctx = deps.requestCtx(true);
+      // The checks run before anything starts: a block comes back as an error
+      const plan = await planBrainImport(ctx, request.source, join(copyHome(ctx), ".gbrain"), deps.probe(ctx));
+      const controller = new AbortController();
+      run = { phase: "copy", copiedBytes: 0, totalBytes: plan.sourceSizeBytes, result: null, error: null };
+      stopCopy = () => controller.abort();
+      void deps.runJob("copy brain", async () => {
+        try {
+          const ledger = await applyBrainImportWithProgress(ctx, plan, ledgerFolder(ctx), { signal: controller.signal, onProgress: (progress) => void (run = { ...run, ...progress }) });
+          run.phase = "switch";
+          deps.setBrainHome(ctx, copyHome(ctx));
+          deps.restartServer();
+          // Tools still on the old brain keep writing there: repointed only on the one yes, otherwise reported
+          const tools = findToolsOnOldBrain(ctx, plan.source);
+          const chosen = tools.repointable.filter((entry) => request.repointTools?.includes(entry.tool));
+          const repoint = chosen.length ? applyRepoint(ctx, chosen, ledgerFolder(ctx)) : null;
+          if (repoint) await deps.connectTools(deps.requestCtx(true));
+          run = { ...run, phase: "done", result: { ledger, toolsStillOnOldBrain: tools.repointable.filter((entry) => !chosen.includes(entry)), repointSkipped: repoint?.skipped ?? [] } };
+        } catch (error) {
+          // The run state tells the screen how it ended (stopped or failed)
+          const isDockError = error instanceof DockError;
+          run = { ...run, phase: controller.signal.aborted ? "stopped" : "failed", error: { code: isDockError ? error.code : copyFailureCodeOf(error), message: error instanceof Error ? error.message : String(error) } };
+        }
+      }).catch(() => {
+        // The job reports its own end in the run state; a rejected job result needs no second answer
+      });
+      return ok("brain-import", "started", { started: true }, { apply: true });
+    },
+    "GET /brain-import/progress": async () => ok("brain-import", "status", run),
+    "POST /brain-import/stop": async () => {
+      stopCopy();
+      return ok("brain-import", "applied", { stopped: RUNNING_PHASES.has(run.phase) }, { apply: true });
+    },
+    "POST /brain-import/undo": async () => {
+      const ctx = deps.requestCtx(true);
+      await deps.disconnectTools(ctx);
+      // No tool was repointed: there is no repoint record, the copy is still removed
+      const repoint = hasRepointRecord(ctx) ? undoRepoint(ledgerFolder(ctx)) : { restored: [], kept: [] };
+      deps.setBrainHome(ctx, null);
+      deps.restartServer();
+      const removedCopy = undoBrainImport(ledgerFolder(ctx));
+      return ok("brain-import", "applied", { removedCopy, restoredTools: repoint.restored, keptTools: repoint.kept }, { apply: true });
+    },
+  };
+}
+
+/** The routes wired to the real probe, harness apply/remove and config.json. */
+export function liveBrainImportRoutes(requestCtx: (apply: boolean) => Ctx, restartServer: () => void, runJob: BrainImportDeps["runJob"]): Record<string, RouteHandler> {
+  return brainImportRoutes({
+    requestCtx,
+    probe: gbrainLockProbe,
+    // Only refreshes connections that already exist: a new one needs the person's yes, given per tool on the screen
+    connectTools: async (ctx) => void (await harnessCommand(ctx, { action: "apply", onlyConnected: true })),
+    disconnectTools: async (ctx) => void (await harnessCommand(ctx, { action: "remove" })),
+    setBrainHome: (ctx, folder) => void applyConfigPatch(ctx, { paths: { gbrainHome: folder } }),
+    restartServer,
+    runJob,
+  });
+}

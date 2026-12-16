@@ -65,9 +65,9 @@ function folderButtonsHtml(path, { canRemove, canOpen = true, missing = false })
   const ingestable = features.ingest && !missing;
   return `
     <div class="row folder-actions">
-      ${actionButton({ iconName: "refresh", ariaLabel: t("folders.indexNow"), cls: `folder-ingest ${ingestable ? "" : "is-off"}`, attrs: `data-path="${esc(path)}" ${ingestable ? "" : "disabled"}` })}
-      ${canOpen && !missing ? actionButton({ iconName: "external", ariaLabel: t("folders.openFolder"), cls: "folder-open", attrs: `data-path="${esc(path)}"` }) : ""}
-      ${canRemove ? actionButton({ iconName: "trash", ariaLabel: t("folders.removeFromList"), cls: "btn-danger folder-del", attrs: `data-path="${esc(path)}"` }) : ""}
+      ${actionButton({ iconName: "refresh", ariaLabel: `${t("folders.indexNow")} · ${path}`, cls: `folder-ingest ${ingestable ? "" : "is-off"}`, attrs: `data-path="${esc(path)}" ${ingestable ? "" : "disabled"}` })}
+      ${canOpen && !missing ? actionButton({ iconName: "external", ariaLabel: `${t("folders.openFolder")} · ${path}`, cls: "folder-open", attrs: `data-path="${esc(path)}"` }) : ""}
+      ${canRemove ? actionButton({ iconName: "trash", ariaLabel: `${t("folders.removeFromList")} · ${path}`, cls: "btn-danger folder-del", attrs: `data-path="${esc(path)}"` }) : ""}
     </div>`;
 }
 

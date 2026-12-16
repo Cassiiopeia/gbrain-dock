@@ -82,6 +82,8 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "GET", path: "/api/v1/harness", cli: "gbrain-dock harness status", data: "HarnessStatusReport" },
   { method: "POST", path: "/api/v1/harness/plan", cli: "gbrain-dock harness <install|remove> [--harness h] [--target t]", body: "HarnessRequest", data: "HarnessPlanReport" },
   { method: "POST", path: "/api/v1/harness/apply", cli: "gbrain-dock harness <install|remove> ... --apply", body: "HarnessRequest", data: "HarnessApplyReport" },
+  { method: "GET", path: "/api/v1/harness/legacy-notice", cli: "(one-time notice: tools an older version connected without asking)", data: "LegacyNoticeView" },
+  { method: "POST", path: "/api/v1/harness/legacy-notice/answer", cli: "(answer the notice: disconnect the listed tools, keep the rest)", body: "{ disconnect: { harness: string; target: string }[] }", data: "{ failed: string[] }" },
   { method: "GET", path: "/api/v1/queue", cli: "gbrain-dock serve --status", data: "QueueSnapshot" },
   { method: "POST", path: "/api/v1/server/restart", cli: "(serve maintenance: restart)", data: "QueueJob" },
   { method: "POST", path: "/api/v1/serve/stop", cli: "gbrain-dock serve --stop", data: "{ pid: number }" },
@@ -255,6 +257,8 @@ export interface EngineStatus {
   apiKey: { stored: boolean; rejected?: boolean };
   /** ready: provider and model chosen, plus a key when the provider needs one (see llmReady). Local models need none. */
   llm: { ready: boolean; needsKey: boolean };
+  /** The local brain exists: setup is done even with no language model (gbrain search and the AI tools need none). */
+  isBrainReady: boolean;
   queue: QueueSnapshot;
   update: { auto: boolean; current: string; latest: string | null };
   /** Why the management UI was last shown in the Edge app window or the browser instead of the WebView2 window; null when it was the WebView2 window. */

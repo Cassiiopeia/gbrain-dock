@@ -41,7 +41,7 @@ function rangeRowHtml(range, disabled) {
 
 function selectionHtml(state, disabled) {
   const { preview, selected, range } = state;
-  const title = t("backfill.title");
+  const title = state.isTitleShown ? t("backfill.title") : "";
   if (!preview) return sectionHtml({ title }, [rowHtml({ label: t("backfill.scanningLabel"), help: t("backfill.scanningHelp") })]);
   if (!preview.profiles.length) {
     return sectionHtml({ title }, [rowHtml({ label: t("backfill.noneFoundLabel"), help: t("backfill.noneFoundHelp") })]);
@@ -55,7 +55,7 @@ function selectionHtml(state, disabled) {
   const why = !preview.isReady ? t("backfill.whyNotReady", { product: productName() }) : !preview.isCaptureOn ? "" : !selected.size ? t("backfill.whyNoneSelected") : totals.pending === 0 ? t("backfill.whyNothingNew") : "";
   const captureOff = preview.isCaptureOn ? "" : `<div class="sum-banner" role="status">${t("backfill.captureOff")} <button class="btn btn-sm" type="button" data-bf="settings">${t("backfill.changeSettings")}</button></div>`;
   return `
-    ${sectionHtml({ title, about: t("backfill.about", { product: productName() }) }, rows)}
+    ${sectionHtml({ title, about: state.isTitleShown ? t("backfill.about", { product: productName() }) : "" }, rows)}
     <div class="bf-actions">
       ${captureOff}<div class="muted bf-notice">${esc(t("backfill.notice", { product: productName() }))}</div>
       <div class="row">
@@ -108,8 +108,8 @@ function progressCardHtml(progress, labels) {
 }
 
 /** Renders into `host`. Stops itself when `host` is detached or `signal` aborts. */
-export async function mountBackfill(host, { signal, variant = "manage" } = {}) {
-  const state = { variant, preview: null, progress: null, selected: new Set(), range: { mode: "all", from: "", to: "" }, labels: new Map(), later: false };
+export async function mountBackfill(host, { signal, variant = "manage", isTitleShown = true } = {}) {
+  const state = { variant, isTitleShown, preview: null, progress: null, selected: new Set(), range: { mode: "all", from: "", to: "" }, labels: new Map(), later: false };
   let pollTimer = null;
   let previewTimer = null;
   let sawActive = false;

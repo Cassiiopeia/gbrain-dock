@@ -9,7 +9,7 @@ import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import { mcpUrl, type Ctx } from "../core/context.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { getSecret } from "../core/secrets.ts";
-import { choiceKey, isHarnessOptedOut, normalizeRoot, readHarnessChoices, setHarnessChoice } from "../harness/choices.ts";
+import { choiceKey, isHarnessConnected, isHarnessOptedOut, normalizeRoot, readHarnessChoices, setHarnessChoice } from "../harness/choices.ts";
 import { applyPlan, describePlan, hasPlanWrites, type OfficialRunner } from "../harness/executor.ts";
 import { HARNESSES, getHarness } from "../harness/registry.ts";
 import type { HarnessCtx, HarnessModule, Operation, Target } from "../harness/types.ts";
@@ -23,6 +23,8 @@ export interface HarnessArgs {
   profile?: string;
   /** Run gbrain's official setup again where gbrain-dock ran it before (after a gbrain update). */
   refreshOfficial?: boolean;
+  /** Automatic runs: only profiles already connected through gbrain-dock; never a new connection. */
+  onlyConnected?: boolean;
 }
 
 type Selection = { module: HarnessModule; targets: Target[] }[];
@@ -122,6 +124,7 @@ export async function harnessCommand(
         optedOut.push(`${module.id}:${target.id}`);
         continue;
       }
+      if (isBulkInstall && args.onlyConnected && !isHarnessConnected(ctx.stateDir, target)) continue;
       plans.push(await module.plan(hctx, target, action));
     }
   }

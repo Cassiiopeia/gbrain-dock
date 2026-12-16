@@ -5,6 +5,7 @@
 
 import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { planBunPath } from "../core/bun-path.ts";
 import { findBlock, normalizeBody } from "../core/blocks.ts";
 import { getPointer, jsonEqual, readJsonObject, readText, sha256 } from "../core/fsutil.ts";
 import { blockState, fileState, findFileItem, jsonState, planRemoveFromReceipt } from "./executor.ts";
@@ -354,6 +355,9 @@ function makeModule(id: "omp" | "pi", label: string, detect: (ctx: HarnessCtx) =
       if (op === "remove") return planRemoveFromReceipt(ctx, target);
       const plan = planInstall(ctx, target);
       if (id === "pi" && (await probePiMcp()) === "unsupported") plan.warnings.push(PI_MCP_UPDATE_HINT);
+      // omp starts through a `#!/usr/bin/env bun` shim (pi's is `env node`): without bun on PATH it cannot launch (macOS, Linux).
+      const bunPlan = id === "omp" ? await planBunPath(ctx) : null;
+      if (bunPlan?.reason === "not_supported" && bunPlan.manual) plan.warnings.push(`${label} needs bun on PATH: ${bunPlan.manual}`);
       return plan;
     },
   };

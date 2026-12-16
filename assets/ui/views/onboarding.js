@@ -2,7 +2,7 @@
 // if everything is already installed it shows "installed", if anything is missing with a key stored it starts
 // the automatic install flow without extra clicks, and saving a key starts the flow automatically.
 
-import { apiFetch, beginFirstRun, copyText, esc, firstRunStep, navigateTo, productName, showToast, syncOnboardingNav, withBusy } from "../core.js";
+import { apiFetch, beginFirstRun, copyText, esc, firstRunStep, navigateTo, productName, showToast, syncOnboardingNav, updateTopStatus, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { bindLlmCard, llmCardHtml } from "./llm.js";
 import { bindLanguagePicker, languagePickerHtml } from "./language.js";
@@ -11,6 +11,7 @@ import { SEMANTIC_OFF_TEXT, flowStepsHtml, pollFlow, progressBarHtml } from "./f
 import { maintenanceSentence, readMaintenance } from "./maintenance-state.js";
 import { setupState } from "./dashboard-state.js";
 import { mountFinish, stepDotsHtml } from "./first-run.js";
+import { mountInstallPanel } from "./install-panel.js";
 import { skelBody } from "../loader.js";
 
 let stopPolling = () => {};
@@ -21,11 +22,13 @@ let lastFlow = null;
 let maintenance = null;
 /** The folder the done screen points at (the <home>\gbrain default, else the first plain folder); undefined until loaded. */
 let docsFolder;
+/** The install screen drawn while a flow runs, failed or finished; null while the plain checklist (idle) is shown. */
+let panel = null;
 
 /** Steps gbrain works without (keyword search only); the engine marks them optional too. */
 const OPTIONAL_STEPS = new Set(["ollama", "ollama-model"]);
 
-/** Maps live health-check items onto an idle/needs_api_key flow so already-installed steps never show as pending. */
+/** Maps live health-check items onto an idle flow so already-installed steps never show as pending. */
 function mergeHealthIntoFlow(flow, health) {
   if (!health?.items?.length) return flow;
   const byId = new Map(health.items.map((item) => [item.id, item]));
@@ -44,10 +47,9 @@ function mergeHealthIntoFlow(flow, health) {
     if (!item.ok && OPTIONAL_STEPS.has(step.id)) return { ...step, status: "failed", optional: true, detail: item.detail };
     return { ...step, status: item.ok ? "done" : "pending", detail: item.detail };
   });
-  const hasKey = flow.status !== "needs_api_key";
   const requiredOk = health.items.every((item) => item.ok || OPTIONAL_STEPS.has(item.id));
-  const allOk = health.ok && hasKey;
-  const isPartial = !allOk && requiredOk && hasKey;
+  const allOk = health.ok;
+  const isPartial = !allOk && requiredOk;
   const doneCount = steps.filter((step) => step.status === "done" || step.status === "skipped").length;
   return {
     ...flow,
@@ -66,9 +68,6 @@ function withMaintenance(flow) {
 
 function flowHeaderHtml(flow) {
   if (maintenance) return `<div class="flow-maintenance-note" role="status"><strong>${t("onboarding.maintenanceRunning")}</strong><div>${esc(maintenanceSentence(maintenance))}</div><div class="muted">${t("onboarding.maintenanceWait")}</div></div>`;
-  if (flow.status === "needs_api_key") {
-    return `<div class="muted">${t("onboarding.saveKeyToStart")}</div>`;
-  }
   if (flow.status === "idle") {
     return `<div class="muted">${t("onboarding.preparingInstall")}</div>`;
   }
@@ -125,7 +124,7 @@ async function openDocsFolder() {
 
 function flowCardInnerHtml(flow) {
   const isRunning = flow.status === "running";
-  const showBar = flow.status !== "needs_api_key" && flow.status !== "idle";
+  const showBar = flow.status !== "idle";
   return `
     <div class="card-header">
       <div class="row">
@@ -161,6 +160,15 @@ function autostartNoticeHtml(onboarding) {
     </div>`;
 }
 
+/** What the install button downloads and leaves alone, said before the press. */
+function installPromptHtml() {
+  return `
+    <div class="between" style="margin-top:12px;">
+      <div class="muted">${t("onboarding.installNote")}</div>
+      <button class="btn btn-primary" type="button" data-flow-action="start">${t("onboarding.startInstall")}</button>
+    </div>`;
+}
+
 /** During first-run setup draws the step dots on top, and once installed draws the remaining steps (documents, session) once. */
 function paintFirstRun(flow) {
   const dots = document.getElementById("first-run-dots");
@@ -173,22 +181,48 @@ function paintFirstRun(flow) {
     finish.innerHTML = "";
     return;
   }
-  dots.innerHTML = stepDotsHtml({ hasKey: flow.status !== "needs_api_key", installed });
+  dots.innerHTML = stepDotsHtml({ installed });
   if (installed && !finish.firstChild) mountFinish(finish, { onStep: repaint });
   else if (!installed) finish.innerHTML = "";
+}
+
+/** Running, failed or finished flows get the install screen; idle (nothing started) keeps the checklist card. */
+function showPanel(card, flow) {
+  const isFirstRun = firstRunStep() !== null;
+  if (!panel || panel.host !== card.firstElementChild || !card.classList.contains("ip-host")) {
+    card.className = "ip-host";
+    card.innerHTML = "<div></div>";
+    panel = { host: card.firstElementChild, update: null };
+    panel.update = mountInstallPanel(panel.host, { isFirstRun });
+  }
+  // First run: the screen covers the window and the language and model cards wait until the install is through
+  document.body.classList.toggle("install-open", isFirstRun);
+  card.parentElement.classList.toggle("ip-mode", isFirstRun);
+  panel.update(flow);
+}
+
+function showChecklist(card, flow) {
+  panel = null;
+  document.body.classList.remove("install-open");
+  card.parentElement.classList.remove("ip-mode");
+  card.className = "card";
+  card.innerHTML = flowCardInnerHtml(flow);
 }
 
 function showFlow(card, flow) {
   const shown = withMaintenance(flow);
   lastFlow = shown;
+  // The top pill must not keep saying "Setup needed" once the install is through
+  if (flow.status === "done" || flow.status === "partial") void apiFetch("/api/status").then((status) => updateTopStatus(status)).catch(() => {});
   if (!maintenance) syncOnboardingNav(!setupState({ flow }).pending);
-  card.innerHTML = flowCardInnerHtml(shown);
+  if (shown.status === "idle" || maintenance) showChecklist(card, shown);
+  else showPanel(card, shown);
   paintFirstRun(shown);
   const isFinished = flow.status === "done" || flow.status === "partial";
   if (isFinished && docsFolder === undefined) {
     docsFolder = null;
     void loadDocsFolder().then(() => {
-      if (card.isConnected && (lastFlow?.status === "done" || lastFlow?.status === "partial") && docsFolder) card.innerHTML = flowCardInnerHtml(lastFlow);
+      if (card.isConnected && !panel && (lastFlow?.status === "done" || lastFlow?.status === "partial") && docsFolder) card.innerHTML = flowCardInnerHtml(lastFlow);
     });
   }
 }
@@ -211,8 +245,7 @@ async function startFlow(card, from) {
     if (from) manualOpen.delete(from);
     const flow = await apiFetch("/api/onboarding/flow", { method: "POST", body: JSON.stringify(from ? { from } : {}) });
     showFlow(card, flow);
-    if (flow.status === "needs_api_key") showToast(t("onboarding.toastSaveKeyFirst"), "err");
-    else watchFlow(card);
+    watchFlow(card);
   } catch (error) {
     // already_running: the flow started elsewhere (tray, repair); follow it instead of failing.
     if (error.code === "already_running") return watchFlow(card);
@@ -237,7 +270,8 @@ function bindFlowCard(root, card) {
     if (!button) return;
     const stepId = button.dataset.step;
     const action = button.dataset.flowAction;
-    if (action === "retry") void withBusy(button, () => startFlow(card, stepId));
+    if (action === "start") void withBusy(button, () => startFlow(card));
+    else if (action === "retry") void withBusy(button, () => startFlow(card, stepId));
     else if (action === "recheck") void withBusy(button, () => loadAndDraw(root));
     else if (action === "copy-manual") void copyManual(stepId);
     else if (action === "open-docs") void withBusy(button, openDocsFolder);
@@ -261,15 +295,22 @@ async function checkHealthSafely(signal) {
   }
 }
 
+/** No key is needed: during the first steps the language model card is an optional fold-out instead of the first thing the user sees. */
+function keyCardHtml(llm) {
+  const card = llmCardHtml(llm, t("onboarding.keyCardTitle"), { submitLabel: t("onboarding.saveAndVerify") });
+  return firstRunStep() !== null && !llm.provider ? `<details class="optional-key"><summary>${t("onboarding.optionalKeySummary")}</summary>${card}</details>` : card;
+}
+
 const FLOW_PLACEHOLDER = skelBody([90, 70, 80], { label: t("onboarding.loading"), hasTitle: true });
 
 /**
- * Draws the view. The key card appears as soon as the onboarding state is there; the install flow card follows when the
+ * Draws the view. The first-run guide appears as soon as the onboarding state is there; the install flow card follows when the
  * flow and the health check have answered (the check can take a while). `alive` turns false once the user left.
  */
-async function loadAndDraw(root, { skipAutoStart = false, signal, alive = () => true } = {}) {
+async function loadAndDraw(root, { signal, alive = () => true } = {}) {
   stopPolling();
   docsFolder = undefined;
+  panel = null;
   const flowRequest = apiFetch("/api/onboarding/flow", { signal });
   flowRequest.catch(() => {
     // Handled where the answer is awaited; this keeps an aborted request from being reported twice.
@@ -278,18 +319,19 @@ async function loadAndDraw(root, { skipAutoStart = false, signal, alive = () => 
   if (!alive()) return;
   root.innerHTML = `
     <div id="first-run-dots"></div>
-    <div id="first-run-finish"></div>
-    <div class="card row" style="justify-content:space-between;align-items:center;"><span class="muted">${t("language.hint")}</span>${languagePickerHtml()}</div>
-    ${llmCardHtml(llm, t("onboarding.keyCardTitle"), { submitLabel: llm.provider ? t("onboarding.saveAndVerify") : t("onboarding.saveAndStartInstall") })}
     <div id="flow-card" class="card" aria-busy="true">${FLOW_PLACEHOLDER}</div>
-    ${autostartNoticeHtml(onboarding)}
+    <div id="first-run-finish"></div>
+    <div class="ip-hide">
+      <div class="card row" style="justify-content:space-between;align-items:center;"><span class="muted">${t("language.hint")}</span>${languagePickerHtml()}</div>
+      ${keyCardHtml(llm)}
+      ${autostartNoticeHtml(onboarding)}
+    </div>
   `;
-  // Saving a key starts the automatic install flow immediately without requiring another click.
   bindLanguagePicker();
   bindLlmCard({
     onSaved: async () => {
-      await loadAndDraw(root, { skipAutoStart: true });
-      await startFlow(document.getElementById("flow-card"));
+      // Saving a model changes the model only; installing is its own button
+      await loadAndDraw(root);
     },
   });
   root.querySelector("[data-go-settings]")?.addEventListener("click", () => {
@@ -297,9 +339,8 @@ async function loadAndDraw(root, { skipAutoStart = false, signal, alive = () => 
   });
 
   const rawFlow = await flowRequest;
-  if (rawFlow.status === "needs_api_key") beginFirstRun();
   paintFirstRun(rawFlow);
-  const isInitial = rawFlow.status === "idle" || rawFlow.status === "needs_api_key";
+  const isInitial = rawFlow.status === "idle";
   const health = isInitial ? await checkHealthSafely(signal) : null;
   const card = document.getElementById("flow-card");
   if (!alive() || !card?.isConnected) return;
@@ -311,13 +352,14 @@ async function loadAndDraw(root, { skipAutoStart = false, signal, alive = () => 
   if (maintenance) {
     // The server comes back when maintenance ends, so redraw every 10 seconds until then.
     const timer = setTimeout(() => {
-      if (card.isConnected) void loadAndDraw(root, { skipAutoStart: true });
+      if (card.isConnected) void loadAndDraw(root);
     }, 10_000);
     stopPolling = () => clearTimeout(timer);
   } else if (flow.status === "running") {
     watchFlow(card);
-  } else if (!skipAutoStart && flow.status === "idle" && health && !health.ok) {
-    void startFlow(card);
+  } else if (flow.status === "idle" && health && !health.ok) {
+    // Nothing is installed by opening the screen: the person presses the button
+    card.insertAdjacentHTML("beforeend", installPromptHtml());
   }
 }
 

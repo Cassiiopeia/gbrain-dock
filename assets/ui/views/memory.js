@@ -55,6 +55,7 @@ function resultsHtml() {
 }
 
 async function load(root, { more = false } = {}) {
+  if (!more) state.q = root.querySelector("#mem-q").value.trim();
   const mine = ++request;
   const results = root.querySelector("#mem-results");
   results.setAttribute("aria-busy", "true");
@@ -119,9 +120,18 @@ export async function renderMemory(root, ctx) {
     <div class="chip-row mem-chips" id="mem-chips" role="group" aria-label="${t("memory.kindAria")}">${chipsHtml()}</div>
     <div id="mem-results" aria-live="polite">${skelCard(4)}</div>`);
   if (fresh) {
+    root.querySelector("#mem-q").addEventListener("input", (event) => {
+      // A reply for the previous query cannot describe the current field.
+      request++;
+      state.q = event.target.value;
+      state.loaded = false;
+      const results = root.querySelector("#mem-results");
+      results.removeAttribute("aria-busy");
+      results.replaceChildren();
+      if (!state.q.trim()) void load(root);
+    });
     root.querySelector("#mem-form").addEventListener("submit", (event) => {
       event.preventDefault();
-      state.q = root.querySelector("#mem-q").value.trim();
       void load(root);
     });
     root.querySelector("#mem-mode").addEventListener("change", (event) => {

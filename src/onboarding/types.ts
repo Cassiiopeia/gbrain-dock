@@ -8,6 +8,8 @@ export interface StepProgress {
   pct: number | null;
   bytes?: number;
   total?: number | null;
+  /** The newest real output line or the path being written; shown small under the step sentence. */
+  line?: string;
 }
 
 export interface StepResult {
@@ -47,10 +49,9 @@ export interface FlowStepView {
 }
 
 /**
- * needs_api_key: nothing runs until a key is stored (the only input the flow asks for).
  * partial: every required step finished but an optional one failed (semantic search is off, keyword search works).
  */
-export type FlowStatus = "idle" | "needs_api_key" | "running" | "done" | "partial" | "failed";
+export type FlowStatus = "idle" | "running" | "done" | "partial" | "failed";
 
 export interface FlowView {
   status: FlowStatus;
@@ -71,6 +72,8 @@ export interface FlowTask {
   manual: string;
   /** A failure is recorded but the flow goes on (see FlowStepView.optional). */
   optional?: boolean;
+  /** Downloads or rewrites the brain: runs only when the person starts it, never from automatic repair. */
+  isManualRepairOnly?: boolean;
   run(report: (progress: StepProgress) => void): Promise<StepResult & { skipped?: boolean }>;
   /** Side-effect-free check for the health watch; tasks without one are not watched. */
   check?(): Promise<StepResult>;

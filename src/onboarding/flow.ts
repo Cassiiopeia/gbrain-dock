@@ -1,8 +1,7 @@
 // Automatic install flow: check -> ports -> bun -> gbrain -> brain -> Ollama -> model -> serve -> harnesses -> autostart.
 // Steps run one after another; each one first checks and only installs what is missing, so a run is safe to repeat.
 // A failed step stops the flow with its manual text; start({ from }) retries from that step. An optional step (Ollama,
-// the embedding model) that fails does not stop it: the run ends as partial, search works without embeddings.
-// The API key is the only input: without a stored key the flow waits in needs_api_key.
+// the embedding model) that fails does not stop it: the run ends as partial. No key or model is asked for.
 
 import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -10,7 +9,6 @@ import type { FlowStepId, FlowStepView, FlowTask, FlowView, StepProgress } from 
 
 export interface FlowOptions {
   tasks: FlowTask[];
-  hasApiKey: () => boolean;
   now?: () => Date;
   log?: (line: string) => void;
 }
@@ -19,6 +17,8 @@ export interface FlowStart {
   /** Run from this step on; earlier steps keep their result. Default: the whole flow. */
   from?: FlowStepId;
   trigger?: FlowView["trigger"];
+  /** Run just these steps; the view holds only them (automatic repair). */
+  only?: FlowStepId[];
 }
 
 function freshStep(task: FlowTask): FlowStepView {
@@ -55,26 +55,24 @@ export class OnboardingFlow {
   }
 
   view(): FlowView {
-    if (!this.running && (this.state.status === "idle" || this.state.status === "needs_api_key")) {
-      this.state.status = this.opts.hasApiKey() ? "idle" : "needs_api_key";
-    }
     return structuredClone({ ...this.state, pct: flowPct(this.state.steps) });
   }
 
   /** Starts a run in the background; `done` settles with the final view. Refuses while a run is going. */
   start(opts: FlowStart = {}): { view: FlowView; done: Promise<FlowView> } {
     if (this.running) throw new DockError("already_running", "the install flow is already running", "wait for it to finish (GET /onboarding/flow)");
-    if (!this.opts.hasApiKey()) {
-      this.state.status = "needs_api_key";
-      return { view: this.view(), done: Promise.resolve(this.view()) };
-    }
-    const fromIndex = opts.from ? this.opts.tasks.findIndex((task) => task.id === opts.from) : 0;
+    const tasks = opts.only ? this.opts.tasks.filter((task) => opts.only!.includes(task.id)) : this.opts.tasks;
+    const fromIndex = opts.from ? tasks.findIndex((task) => task.id === opts.from) : 0;
     if (fromIndex < 0) throw new DockError("bad_request", `unknown flow step: ${opts.from}`);
     // Earlier steps keep their result; only a failed required step (which ended the last run) starts over.
-    const isKept = (index: number) => index < fromIndex && !!this.state.steps[index] && (this.state.steps[index].status !== "failed" || this.state.steps[index].optional === true);
-    this.state.steps = this.opts.tasks.map((task, index) => (isKept(index) ? this.state.steps[index] : freshStep(task)));
+    const previous = new Map(this.state.steps.map((step) => [step.id, step]));
+    this.state.steps = tasks.map((task, index) => {
+      const step = previous.get(task.id);
+      const isKept = index < fromIndex && !!step && (step.status !== "failed" || step.optional === true);
+      return isKept ? step : freshStep(task);
+    });
     Object.assign(this.state, { status: "running", currentStep: null, failedStep: null, trigger: opts.trigger ?? "onboarding", startedAt: this.now().toISOString(), finishedAt: null });
-    const run = this.runFrom(fromIndex).finally(() => (this.running = null));
+    const run = this.runFrom(tasks, fromIndex).finally(() => (this.running = null));
     void run.then((view) => {
       for (const listener of this.finishedListeners) listener(view);
     });
@@ -92,10 +90,10 @@ export class OnboardingFlow {
     if (this.running) await this.running;
   }
 
-  private async runFrom(fromIndex: number): Promise<FlowView> {
-    this.log(`install flow started (${this.state.trigger}${fromIndex ? `, from ${this.opts.tasks[fromIndex].id}` : ""})`);
-    for (let index = fromIndex; index < this.opts.tasks.length; index++) {
-      const task = this.opts.tasks[index];
+  private async runFrom(tasks: FlowTask[], fromIndex: number): Promise<FlowView> {
+    this.log(`install flow started (${this.state.trigger}${fromIndex ? `, from ${tasks[fromIndex].id}` : ""})`);
+    for (let index = fromIndex; index < tasks.length; index++) {
+      const task = tasks[index];
       const step = this.state.steps[index];
       this.state.currentStep = task.id;
       step.status = "running";

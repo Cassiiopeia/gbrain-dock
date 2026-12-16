@@ -73,7 +73,6 @@ export async function openInviteDialog(brain, onChange) {
         cls: "btn-primary",
         onClick: (event) =>
           withBusy(event.target, async () => {
-            const note = document.getElementById("invite-error");
             const read = [...document.querySelectorAll('input[name="invite-read"]:checked')].map((box) => box.value);
             // An empty list means "everything" to the engine; choosing nothing must not widen the access.
             if (!read.length) return (note.textContent = t("invite.needRead"));
@@ -90,4 +89,8 @@ export async function openInviteDialog(brain, onChange) {
       },
     ],
   });
+  const note = document.getElementById("invite-error");
+  for (const field of document.querySelectorAll('#invite-person, #invite-write, [name="invite-read"]')) {
+    field.addEventListener("input", () => (note.textContent = ""));
+  }
 }

@@ -99,7 +99,7 @@ function jsonSet(step: StepOf<"json_set">, run: StepRun): StepResult {
   } else return stepResult(step, "skipped_foreign", "entry exists and was not written by gbrain-dock; left as is");
   if (read.state === "ok") run.backup(step.path);
   setPointer(doc, step.pointer, step.value);
-  writeJsonAtomic(step.path, doc, { indent: detectIndent(text) });
+  writeJsonAtomic(step.path, doc, { indent: detectIndent(text), hasFinalNewline: text === null || text.endsWith("\n") });
   run.upsertItem({
     kind: "json",
     item: step.item,
@@ -162,6 +162,12 @@ function fileRemove(step: StepOf<"file_remove">, run: StepRun): StepResult {
   return stepResult(step, "removed");
 }
 
+/** {} or only empty objects, e.g. {"mcpServers": {}}. */
+function isEmptyShell(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  return Object.values(value).every(isEmptyShell);
+}
+
 function jsonRemove(step: StepOf<"json_remove">, run: StepRun): StepResult {
   const record = findJsonItem(run.receipt, step.path, step.pointer);
   if (!record) return stepResult(step, "skipped", "not in receipt");
@@ -182,7 +188,12 @@ function jsonRemove(step: StepOf<"json_remove">, run: StepRun): StepResult {
   run.backup(step.path);
   if (record.previous !== undefined) setPointer(read.value, step.pointer, record.previous);
   else deletePointer(read.value, step.pointer);
-  writeJsonAtomic(step.path, read.value, { indent: detectIndent(readText(step.path)) });
+  // A file gbrain-dock created and nothing else lives in goes away, so disconnecting leaves the folder as it was.
+  if (record.createdFile && isEmptyShell(read.value)) rmSync(step.path, { force: true });
+  else {
+    const before = readText(step.path);
+    writeJsonAtomic(step.path, read.value, { indent: detectIndent(before), hasFinalNewline: before === null || before.endsWith("\n") });
+  }
   run.dropItem(record);
   return stepResult(step, record.previous !== undefined ? "restored" : "removed");
 }

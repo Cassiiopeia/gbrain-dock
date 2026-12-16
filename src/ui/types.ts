@@ -12,6 +12,7 @@ import type { LogViewMethods } from "./types-logs.ts";
 import type { FeedbackViewMethods } from "./types-feedback.ts";
 import type { AdminViewMethods } from "./types-admin.ts";
 import type { BrainViewMethods } from "./types-brains.ts";
+import type { FirstSetupViewMethods } from "./types-first-setup.ts";
 import type { SetupViewMethods } from "./types-setup.ts";
 import type { MemoryViewMethods } from "./types-memory.ts";
 import type { BackfillViewMethods } from "./types-backfill.ts";
@@ -153,6 +154,16 @@ export interface HarnessItem {
   isNew: boolean;
 }
 
+export interface LegacyNoticeView {
+  isPending: boolean;
+  connections: { harness: string; target: string; label: string }[];
+}
+
+export interface LegacyNoticeAnswer {
+  /** Tools to disconnect; every tool not listed stays connected. */
+  disconnect: { harness: string; target: string }[];
+}
+
 export interface HarnessPlanRequest {
   harness: HarnessId;
   targetId: string;
@@ -262,7 +273,7 @@ export interface LlmState {
 }
 
 /** Contract implemented by either the live engine or the in-memory mock store. */
-export interface EngineAdapter extends AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods {
+export interface EngineAdapter extends AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods {
   getFeatures(): Promise<UiFeatures>;
   getStatus(): Promise<SystemStatus>;
   controlServer(action: "start" | "restart"): Promise<SystemStatus>;
@@ -288,6 +299,9 @@ export interface EngineAdapter extends AdminViewMethods, LogViewMethods, MemoryV
   listHarnesses(): Promise<HarnessItem[]>;
   planHarness(req: HarnessPlanRequest): Promise<PlanView>;
   applyHarness(req: HarnessApplyRequest): Promise<{ item: HarnessItem; appliedSteps: number }>;
+  /** Tools an older version connected without asking: shown once, answered once (keep is the default). */
+  getLegacyNotice(): Promise<LegacyNoticeView>;
+  answerLegacyNotice(req: LegacyNoticeAnswer): Promise<{ failed: string[] }>;
   listFolders(): Promise<DocsFolderEntry[]>;
   addFolder(path: string): Promise<DocsFolderEntry[]>;
   removeFolder(path: string): Promise<DocsFolderEntry[]>;

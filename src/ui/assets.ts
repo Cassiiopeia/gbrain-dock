@@ -12,6 +12,8 @@ import favicon16 from "../../assets/ui/favicon-16.png" with { type: "file" };
 import favicon32 from "../../assets/ui/favicon-32.png" with { type: "file" };
 import logoSvg from "../../assets/ui/logo.svg" with { type: "text" };
 import stylesCss from "../../assets/ui/styles.css" with { type: "text" };
+import firstSetupCss from "../../assets/ui/first-setup.css" with { type: "text" };
+import installPanelCss from "../../assets/ui/install-panel.css" with { type: "text" };
 import guideCss from "../../assets/ui/guide.css" with { type: "text" };
 import viewsGuideJs from "../../assets/ui/views/guide.js" with { type: "text" };
 import viewsGuideFinishJs from "../../assets/ui/views/guide-finish.js" with { type: "text" };
@@ -20,7 +22,14 @@ import viewsGuideStepsJs from "../../assets/ui/views/guide-steps.js" with { type
 import viewsInviteDialogJs from "../../assets/ui/views/invite-dialog.js" with { type: "text" };
 import updateBannerJs from "../../assets/ui/update-banner.js" with { type: "text" };
 import updateSummaryJs from "../../assets/ui/update-summary.js" with { type: "text" };
+import viewsFirstSetupArtJs from "../../assets/ui/views/first-setup-art.js" with { type: "text" };
+import viewsFirstSetupExistingJs from "../../assets/ui/views/first-setup-existing.js" with { type: "text" };
+import viewsFirstSetupHistoryJs from "../../assets/ui/views/first-setup-history.js" with { type: "text" };
+import viewsFirstSetupJs from "../../assets/ui/views/first-setup.js" with { type: "text" };
+import viewsFirstSetupToolsJs from "../../assets/ui/views/first-setup-tools.js" with { type: "text" };
+import viewsFirstSetupWhereJs from "../../assets/ui/views/first-setup-where.js" with { type: "text" };
 import viewsBackfillJs from "../../assets/ui/views/backfill.js" with { type: "text" };
+import viewsBrainsBrowseJs from "../../assets/ui/views/brains-browse.js" with { type: "text" };
 import viewsBrainsKeysJs from "../../assets/ui/views/brains-keys.js" with { type: "text" };
 import viewsBrainsSwitchJs from "../../assets/ui/views/brains-switch.js" with { type: "text" };
 import viewsBrainsJs from "../../assets/ui/views/brains.js" with { type: "text" };
@@ -40,6 +49,8 @@ import viewsFirstRunDocsJs from "../../assets/ui/views/first-run-docs.js" with {
 import viewsFirstRunSessionsJs from "../../assets/ui/views/first-run-sessions.js" with { type: "text" };
 import viewsFirstRunJs from "../../assets/ui/views/first-run.js" with { type: "text" };
 import viewsFlowJs from "../../assets/ui/views/flow.js" with { type: "text" };
+import viewsLegacyNoticeJs from "../../assets/ui/views/legacy-notice.js" with { type: "text" };
+import viewsInstallPanelJs from "../../assets/ui/views/install-panel.js" with { type: "text" };
 import viewsFoldersDiscoverViewJs from "../../assets/ui/views/folders-discover-view.js" with { type: "text" };
 import viewsFoldersDiscoverJs from "../../assets/ui/views/folders-discover.js" with { type: "text" };
 import viewsFoldersStatusJs from "../../assets/ui/views/folders-status.js" with { type: "text" };
@@ -82,6 +93,7 @@ import localeEn from "../../assets/ui/locales/en.json";
 import localeKo from "../../assets/ui/locales/ko.json";
 import localeZhCn from "../../assets/ui/locales/zh-CN.json";
 import type { Language } from "../core/i18n.ts";
+import { UI_ART_ASSETS } from "./assets-art.ts";
 
 export interface UiAsset {
   body: string | Blob;
@@ -99,6 +111,7 @@ export const INDEX_HTML = text(indexHtml);
 
 /** Served path -> file, every path relative to assets/ui. */
 export const UI_ASSETS: Record<string, UiAsset> = {
+  ...UI_ART_ASSETS,
   "/app.js": { body: text(appJs), contentType: JS },
   "/core.js": { body: text(coreJs), contentType: JS },
   "/i18n.js": { body: text(i18nJs), contentType: JS },
@@ -110,10 +123,19 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/favicon-32.png": { body: Bun.file(favicon32), contentType: "image/png" },
   "/logo.svg": { body: text(logoSvg), contentType: "image/svg+xml; charset=utf-8" },
   "/styles.css": { body: text(stylesCss), contentType: "text/css; charset=utf-8" },
+  "/first-setup.css": { body: text(firstSetupCss), contentType: "text/css; charset=utf-8" },
+  "/install-panel.css": { body: text(installPanelCss), contentType: "text/css; charset=utf-8" },
   "/guide.css": { body: text(guideCss), contentType: "text/css; charset=utf-8" },
   "/update-banner.js": { body: text(updateBannerJs), contentType: JS },
   "/update-summary.js": { body: text(updateSummaryJs), contentType: JS },
+  "/views/first-setup-art.js": { body: text(viewsFirstSetupArtJs), contentType: JS },
+  "/views/first-setup-existing.js": { body: text(viewsFirstSetupExistingJs), contentType: JS },
+  "/views/first-setup-history.js": { body: text(viewsFirstSetupHistoryJs), contentType: JS },
+  "/views/first-setup-tools.js": { body: text(viewsFirstSetupToolsJs), contentType: JS },
+  "/views/first-setup-where.js": { body: text(viewsFirstSetupWhereJs), contentType: JS },
+  "/views/first-setup.js": { body: text(viewsFirstSetupJs), contentType: JS },
   "/views/backfill.js": { body: text(viewsBackfillJs), contentType: JS },
+  "/views/brains-browse.js": { body: text(viewsBrainsBrowseJs), contentType: JS },
   "/views/brains-keys.js": { body: text(viewsBrainsKeysJs), contentType: JS },
   "/views/brains-switch.js": { body: text(viewsBrainsSwitchJs), contentType: JS },
   "/views/brains.js": { body: text(viewsBrainsJs), contentType: JS },
@@ -133,6 +155,8 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/first-run-sessions.js": { body: text(viewsFirstRunSessionsJs), contentType: JS },
   "/views/first-run.js": { body: text(viewsFirstRunJs), contentType: JS },
   "/views/flow.js": { body: text(viewsFlowJs), contentType: JS },
+  "/views/legacy-notice.js": { body: text(viewsLegacyNoticeJs), contentType: JS },
+  "/views/install-panel.js": { body: text(viewsInstallPanelJs), contentType: JS },
   "/views/folders-discover-view.js": { body: text(viewsFoldersDiscoverViewJs), contentType: JS },
   "/views/folders-discover.js": { body: text(viewsFoldersDiscoverJs), contentType: JS },
   "/views/folders-status.js": { body: text(viewsFoldersStatusJs), contentType: JS },

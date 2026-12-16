@@ -21,6 +21,11 @@ export const UNINSTALL_OPTIONS = [
   { key: "ollama", flag: "remove-ollama", labelKey: "uninstall.option.ollama", locations: ["ollama", "ollama-models"] },
 ] as const satisfies readonly { key: keyof UninstallChoices; flag: string; labelKey: string; locations: string[] }[];
 
+/** The label of a data choice with the product name filled in (the texts hold a {product} placeholder). */
+export function uninstallOptionLabel(option: (typeof UNINSTALL_OPTIONS)[number]): string {
+  return m(option.labelKey, { product: DISPLAY_NAME });
+}
+
 /** The window texts in the current language. */
 export function uninstallLabels(): Record<string, string> {
   return {
@@ -31,7 +36,7 @@ export function uninstallLabels(): Record<string, string> {
     keepNote: m("uninstall.dialog.keepNote"),
     wipeTitle: m("uninstall.dialog.wipeTitle"),
     wipeNote: m("uninstall.dialog.wipeNote"),
-    ...Object.fromEntries(UNINSTALL_OPTIONS.map((option) => [option.key, m(option.labelKey)])),
+    ...Object.fromEntries(UNINSTALL_OPTIONS.map((option) => [option.key, uninstallOptionLabel(option)])),
     summaryCount: m("uninstall.dialog.summaryCount"),
     ok: m("uninstall.dialog.ok"),
     cancel: m("uninstall.dialog.cancel"),
@@ -52,7 +57,7 @@ $form.Text = $l.title; $form.StartPosition = 'CenterScreen'; $form.FormBorderSty
 $form.MaximizeBox = $false; $form.MinimizeBox = $false; $form.TopMost = $true; $form.BackColor = [System.Drawing.Color]::White
 $form.Font = New-Object System.Drawing.Font('Segoe UI', 9.5)
 $listHeight = 30 * $keys.Count
-$form.ClientSize = New-Object System.Drawing.Size(560, (306 + $listHeight))
+$form.ClientSize = New-Object System.Drawing.Size(560, (326 + $listHeight))
 function New-Text($parent, $value, $x, $y, $w, $h, $size, $style, $color) {
   $label = New-Object System.Windows.Forms.Label
   $label.Text = $value; $label.Location = New-Object System.Drawing.Point($x, $y); $label.Size = New-Object System.Drawing.Size($w, $h)
@@ -70,20 +75,20 @@ $form.Controls.Add($logo)
 # Two cards; clicking anywhere on a card selects it.
 function New-Card($y, $title, $note) {
   $panel = New-Object System.Windows.Forms.Panel
-  $panel.Location = New-Object System.Drawing.Point(20, $y); $panel.Size = New-Object System.Drawing.Size(520, 60); $panel.BorderStyle = 'FixedSingle'
+  $panel.Location = New-Object System.Drawing.Point(20, $y); $panel.Size = New-Object System.Drawing.Size(520, 72); $panel.BorderStyle = 'FixedSingle'
   $radio = New-Object System.Windows.Forms.RadioButton
-  $radio.Location = New-Object System.Drawing.Point(12, 20); $radio.Size = New-Object System.Drawing.Size(20, 20); $radio.AutoCheck = $false
+  $radio.Location = New-Object System.Drawing.Point(12, 26); $radio.Size = New-Object System.Drawing.Size(20, 20); $radio.AutoCheck = $false
   $panel.Controls.Add($radio)
   $head = New-Text $panel $title 38 8 470 22 10.5 ([System.Drawing.FontStyle]::Bold) $text
-  $sub = New-Text $panel $note 38 32 470 22 9 ([System.Drawing.FontStyle]::Regular) $muted
+  $sub = New-Text $panel $note 38 32 470 36 9 ([System.Drawing.FontStyle]::Regular) $muted
   $form.Controls.Add($panel)
   return @{ panel = $panel; radio = $radio; click = @($panel, $head, $sub, $radio) }
 }
 $keep = New-Card 92 $l.keepTitle $l.keepNote
-$wipe = New-Card 160 $l.wipeTitle $l.wipeNote
+$wipe = New-Card 172 $l.wipeTitle $l.wipeNote
 # The data choices, indented under the second card.
 $boxes = @{}
-$top = 232
+$top = 252
 foreach ($key in $keys) {
   $box = New-Object System.Windows.Forms.CheckBox
   $box.Text = $l.$key; $box.Location = New-Object System.Drawing.Point(48, $top); $box.Size = New-Object System.Drawing.Size(490, 26)

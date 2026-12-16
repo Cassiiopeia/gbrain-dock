@@ -16,6 +16,7 @@ import { opsRoute } from "./server-ops.ts";
 import { updateRoute } from "./server-update.ts";
 import { adminRoute } from "./server-admin.ts";
 import { brainRoute } from "./server-brains.ts";
+import { firstSetupRoute } from "./server-first-setup.ts";
 import { setupRoute } from "./server-setup.ts";
 import { memoryRoute } from "./server-memory.ts";
 import { backfillRoute } from "./server-backfill.ts";
@@ -25,7 +26,7 @@ import { summaryRoute } from "./server-summary.ts";
 import { feedbackRoute } from "./server-feedback.ts";
 import { llmModelsRoute } from "./server-llm-models.ts";
 import { takeRequestedView } from "./view-request.ts";
-import type { EngineAdapter, FlowStepId, HarnessApplyRequest, HarnessPlanRequest, LlmForm, SettingsPatch } from "./types.ts";
+import type { EngineAdapter, FlowStepId, HarnessApplyRequest, HarnessPlanRequest, LegacyNoticeAnswer, LlmForm, SettingsPatch } from "./types.ts";
 import { errorMessage } from "../core/errors.ts";
 import { VERSION } from "../version.ts";
 import { DISPLAY_NAME, PRODUCT_NAME } from "../core/product.ts";
@@ -196,6 +197,8 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
       if (summary) return jsonResponse({ ok: true, ...summary });
       const brains = await brainRoute(api, method, pathname, new URL(req.url).searchParams, () => readJsonBody(req));
       if (brains) return jsonResponse({ ok: true, ...brains });
+      const firstSetup = await firstSetupRoute(api, method, pathname, () => readJsonBody(req));
+      if (firstSetup) return jsonResponse({ ok: true, ...firstSetup });
       const admin = await adminRoute(api, method, pathname, new URL(req.url).search, () => readJsonBody(req));
       if (admin) return jsonResponse({ ok: true, ...admin });
       const setup = await setupRoute(api, method, pathname, () => readJsonBody(req));
@@ -270,6 +273,12 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
       if (method === "POST" && pathname === "/api/harnesses/plan") {
         const body = await readJsonBody<HarnessPlanRequest>(req);
         return jsonResponse({ ok: true, data: await api.planHarness(body) });
+      }
+      if (method === "GET" && pathname === "/api/harnesses/legacy-notice") {
+        return jsonResponse({ ok: true, data: await api.getLegacyNotice() });
+      }
+      if (method === "POST" && pathname === "/api/harnesses/legacy-notice/answer") {
+        return jsonResponse({ ok: true, data: await api.answerLegacyNotice(await readJsonBody<LegacyNoticeAnswer>(req)) });
       }
       if (method === "POST" && pathname === "/api/harnesses/apply") {
         const body = await readJsonBody<HarnessApplyRequest>(req);

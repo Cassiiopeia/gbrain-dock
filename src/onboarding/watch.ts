@@ -1,7 +1,8 @@
 // Health watch for the dashboard: every few minutes it runs each flow step's check (bun, gbrain, brain, Ollama, model,
-// server, harness connections, sign-in start) and, when something is missing or dead, starts the install flow as a
-// repair; things the user turned off are never brought back. A failure counts only after two checks in a row (Steady),
-// with another look after RECHECK_MS, so a busy moment neither flips the dashboard nor starts a repair.
+// server, harness connections, sign-in start). On a set-up dock a dead server or a stale connection is repaired on its own;
+// installs, downloads and new AI tool connections wait for the person. Things turned off are never brought back.
+// A failure counts only after two checks in a row (Steady), with another look after RECHECK_MS, so a busy moment neither
+// flips the dashboard nor starts a repair.
 // A repair that fails (or ends partial, without Ollama or the embedding model) is not retried automatically for
 // repairBackoffMs; the dashboard's button repairs at any time. Once Ollama and the model work again after being seen
 // broken, onEmbeddingRestored runs once so the chunks written meanwhile get their embeddings.
@@ -15,7 +16,7 @@ import { language, m } from "../core/i18n.ts";
 export interface HealthWatchOptions {
   tasks: FlowTask[];
   flow: OnboardingFlow;
-  hasApiKey: () => boolean;
+  hasApiKey?: () => boolean;
   /** False for a provider without a key (local model): the key row then says so instead of "stored". */
   needsApiKey?: () => boolean;
   /** 0 turns the periodic check off (tests); the manual check still works. */
@@ -23,6 +24,8 @@ export interface HealthWatchOptions {
   repairBackoffMs?: number;
   /** Whether a failed check starts a repair on its own (default true). */
   autoRepair?: boolean;
+  /** False until a brain was set up here: nothing is repaired before the person installed something. */
+  isSetUp?: () => boolean;
   /** Embedding works again after being seen broken: queue `gbrain embed --stale` (throw to retry on the next check). */
   onEmbeddingRestored?: () => void;
   /** Shared with the status route so both report an unconfirmed failure the same way (default: log through `log`). */
@@ -105,8 +108,9 @@ export class HealthWatch {
   private async runChecks(): Promise<HealthView> {
     this.checkedLanguage = language();
     const items: HealthItem[] = [];
-    const hasKey = this.opts.hasApiKey();
-    items.push({ id: "api-key", label: m("watch.apiKey"), ok: hasKey, detail: !hasKey ? m("watch.notStored") : this.opts.needsApiKey?.() === false ? m("watch.notNeeded") : m("watch.stored") });
+    // The key is optional (only background summaries use a model), so this row is never a failure.
+    const hasKey = this.opts.hasApiKey?.() ?? false;
+    items.push({ id: "api-key", label: m("watch.apiKey"), ok: true, detail: !hasKey ? m("watch.notStored") : this.opts.needsApiKey?.() === false ? m("watch.notNeeded") : m("watch.stored") });
     let hasHeld = false;
     for (const task of this.opts.tasks) {
       if (!task.check) continue;
@@ -164,22 +168,25 @@ export class HealthWatch {
   }
 
   private autoRepair(view: HealthView): void {
-    if (this.opts.flow.isRunning || !this.opts.hasApiKey()) return;
+    if (this.opts.flow.isRunning || this.opts.isSetUp?.() === false) return;
+    // Only what may run unasked; a broken install or download waits for the person
+    const broken = view.items.filter((item) => !item.ok).map((item) => item.id);
+    const repairable = this.opts.tasks.filter((task) => !task.isManualRepairOnly && broken.includes(task.id)).map((task) => task.id);
+    if (!repairable.length) return;
     const backoff = this.opts.repairBackoffMs ?? DEFAULT_REPAIR_BACKOFF_MS;
     if (this.lastRepairFailedAt !== null && this.now().getTime() - this.lastRepairFailedAt < backoff) {
       this.state.repairHeld = `${m("watch.01", { toISOString: new Date(this.lastRepairFailedAt + backoff).toISOString() })}`;
       return;
     }
-    const broken = view.items.filter((item) => !item.ok).map((item) => item.id);
-    this.startRepair(`automatic repair: ${broken.join(", ")}`);
+    this.startRepair(`automatic repair: ${repairable.join(", ")}`, repairable);
   }
 
-  private startRepair(reason: string): void {
+  private startRepair(reason: string, only?: FlowTask["id"][]): void {
     if (this.opts.flow.isRunning) return;
     this.log(reason);
     this.state.lastRepairAt = this.now().toISOString();
     this.state.repairHeld = null;
-    const { done } = this.opts.flow.start({ trigger: "repair" });
+    const { done } = this.opts.flow.start({ trigger: "repair", only });
     void done.then((final) => {
       if (final.status === "done") this.lastRepairFailedAt = null;
     });

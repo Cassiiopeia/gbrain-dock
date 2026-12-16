@@ -34,9 +34,11 @@ import { loadConfig, managesOllama } from "../core/config.ts";
 import { errorMessage } from "../core/errors.ts";
 import { llmReady, providerNeedsKey } from "../core/llm.ts";
 import { OnboardingFlow } from "../onboarding/flow.ts";
+import { inspectBrain } from "../core/brain.ts";
 import { buildFlowTasks, type FlowServices } from "../onboarding/flow-tasks.ts";
 import { HealthWatch } from "../onboarding/watch.ts";
 import { syncManagedHarnesses, type HarnessSyncDeps } from "./harness-sync.ts";
+import { snapshotLegacyConnections } from "../harness/legacy-notice.ts";
 import { Steady } from "./steady.ts";
 
 export interface SupervisorDeps {
@@ -145,11 +147,12 @@ function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, qu
     ollama,
   });
   const hasApiKey = () => llmReady(ctx);
-  const flow = new OnboardingFlow({ tasks, hasApiKey, now: ctx.now, log });
+  const flow = new OnboardingFlow({ tasks, now: ctx.now, log });
   const watchTickMs = deps.onboarding?.watchTickMs ?? (deps.scheduleTickMs === 0 ? 0 : undefined);
   const onEmbeddingRestored = () => queueStaleEmbed(maintenance);
   const needsApiKey = () => providerNeedsKey(loadConfig(ctx.stateDir));
-  const watch = new HealthWatch({ tasks, flow, hasApiKey, needsApiKey, tickMs: watchTickMs, onEmbeddingRestored, steady: new Steady((line) => server.log.write("health", line)), now: ctx.now, log });
+  const isSetUp = () => inspectBrain(ctx).initialized;
+  const watch = new HealthWatch({ tasks, flow, isSetUp, hasApiKey, needsApiKey, tickMs: watchTickMs, onEmbeddingRestored, steady: new Steady((line) => server.log.write("health", line)), now: ctx.now, log });
   return { flow, watch };
 }
 
@@ -218,6 +221,13 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
 /** Ollama first: the gbrain server embeds queries through it from its first request on. */
 function startServices(ctx: Ctx, deps: SupervisorDeps, services: Services): void {
   const { server, ollama } = services;
+  // Tools an older version connected without asking: listed before any repair or sync rewrites their receipts
+  try {
+    snapshotLegacyConnections(ctx);
+  } catch (e) {
+    // The notice is optional: a failed snapshot costs nothing but the notice itself.
+    server.log.write("harness", `legacy connection snapshot failed: ${errorMessage(e)}`);
+  }
   void (async () => {
     if (managesOllama(ctx.config)) {
       try {

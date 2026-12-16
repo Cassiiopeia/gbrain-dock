@@ -1,6 +1,6 @@
 // Web UI entry: the sidebar router. Each view lives in views/, shared helpers in core.js, loading in loader.js.
 
-import { apiFetch, beginFirstRun, closeModal, esc, initTheme, initVersionBadge, loadFeatures, setNavigator, setViewRenderer, syncOnboardingNav, updateTopStatus } from "./core.js";
+import { apiFetch, beginFirstRun, closeModal, esc, initTheme, initVersionBadge, loadFeatures, setFirstRunStep, setNavigator, setViewRenderer, syncOnboardingNav, updateTopStatus } from "./core.js";
 import { createViewContext } from "./loader.js";
 import { hydrateIcons } from "./icons.js";
 import { mountNavSections } from "./views/nav-sections.js";
@@ -11,6 +11,7 @@ import { paintBrainSwitch } from "./views/brains-switch.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { setupState } from "./views/dashboard-state.js";
 import { renderFolders } from "./views/folders.js";
+import { renderFirstSetup } from "./views/first-setup.js";
 import { renderGuide, shouldOpenGuide } from "./views/guide.js";
 import { renderHarnesses } from "./views/harness.js";
 import { maintenanceFrom } from "./views/maintenance-state.js";
@@ -37,6 +38,7 @@ const VIEW_TITLES = {
   settings: t("nav.settings"),
   feedback: t("nav.feedback"),
   guide: t("guide.title"),
+  "first-setup": t("firstSetup.title"),
 };
 
 /** Names of screens that no longer exist: stored links with these hashes open the screen that took over. */
@@ -56,6 +58,7 @@ const VIEW_RENDERERS = {
   settings: renderSettings,
   feedback: renderFeedback,
   guide: renderGuide,
+  "first-setup": renderFirstSetup,
 };
 
 let currentView = "dashboard";
@@ -117,9 +120,13 @@ async function refreshLogDot() {
 }
 
 function selectView(view) {
+  if (currentView === "guide" && view !== "guide") refreshSetupStatus();
   currentView = view;
-  // The guide covers the whole window.
+  // The guide and the first setup cover the whole window.
   document.body.classList.toggle("guide-open", view === "guide");
+  document.body.classList.toggle("first-setup-open", view === "first-setup");
+  // The install screen sets this itself while it covers the window
+  if (view !== "onboarding") document.body.classList.remove("install-open");
   document.querySelectorAll(".nav-item").forEach((other) => other.classList.toggle("active", other.dataset.view === view));
   mountNavSections(view);
   if (view === "logs") {
@@ -185,8 +192,9 @@ async function refreshOnboardingSidebar(statusPromise, progressPromise) {
   const health = healthRes.status === "fulfilled" ? healthRes.value : null;
   const status = statusRes.status === "fulfilled" ? statusRes.value : null;
   const progress = progressRes.status === "fulfilled" ? progressRes.value : null;
-  // A new install without a language model yet starts the first-run steps (documents, sessions).
-  if (flow?.status === "needs_api_key" && !status?.isJoinOnly) beginFirstRun();
+  // A new install without a brain yet starts the first-run steps (AI tools, documents, sessions); no model or key is needed.
+  if (status?.isJoinOnly) setFirstRunStep(null);
+  else if (status?.onboardingCompleted === false) beginFirstRun();
   if (flow || health || status) syncOnboardingNav(!setupState({ flow, health, status, maintenance: maintenanceFrom(status, progress) }).pending);
 }
 
@@ -211,20 +219,28 @@ initTheme();
 hydrateIcons();
 initVersionBadge();
 initNavigation();
-const statusPromise = apiFetch("/api/status");
-const progressPromise = apiFetch("/api/maintenance/progress").catch(() => null);
-Promise.all([statusPromise, progressPromise]).then(([status, progress]) => updateTopStatus(status, { maintenance: Boolean(maintenanceFrom(status, progress)) })).catch(() => {
-  // Status pill stays in checking state until dashboard or refresh succeeds.
-});
-void refreshOnboardingSidebar(statusPromise, progressPromise);
+// Joining a team changes both the top status and the local setup steps.
+function refreshSetupStatus() {
+  const statusPromise = apiFetch("/api/status");
+  const progressPromise = apiFetch("/api/maintenance/progress").catch(() => null);
+  Promise.all([statusPromise, progressPromise]).then(([status, progress]) => updateTopStatus(status, { maintenance: Boolean(maintenanceFrom(status, progress)) })).catch(() => {
+    // Status pill stays in checking state until dashboard or refresh succeeds.
+  });
+  void refreshOnboardingSidebar(statusPromise, progressPromise);
+}
+refreshSetupStatus();
 void showServerMenu();
 /** Screens the launcher opens; only these give way to the first-run guide. */
 const START_VIEWS = ["", "onboarding", "dashboard"];
 
 void loadFeatures().then(async () => {
   if (START_VIEWS.includes(location.hash.slice(1)) && (await shouldOpenGuide())) {
-    selectView("guide");
-    history.replaceState(null, "", "#guide");
+    // A new install starts with the first-setup screens; the guide stays reachable from them (join a team)
+    // An install already started (window closed and opened again) goes back to its progress screen instead
+    const flow = await apiFetch("/api/onboarding/flow").catch(() => null);
+    const view = flow && flow.status !== "idle" ? "onboarding" : "first-setup";
+    selectView(view);
+    history.replaceState(null, "", `#${view}`);
   }
   void paintBrainSwitch();
   void renderActiveView();

@@ -13,6 +13,7 @@ import favicon32 from "../../assets/ui/favicon-32.png" with { type: "file" };
 import logoSvg from "../../assets/ui/logo.svg" with { type: "text" };
 import stylesCss from "../../assets/ui/styles.css" with { type: "text" };
 import firstSetupCss from "../../assets/ui/first-setup.css" with { type: "text" };
+import installPanelCss from "../../assets/ui/install-panel.css" with { type: "text" };
 import guideCss from "../../assets/ui/guide.css" with { type: "text" };
 import viewsGuideJs from "../../assets/ui/views/guide.js" with { type: "text" };
 import viewsGuideFinishJs from "../../assets/ui/views/guide-finish.js" with { type: "text" };
@@ -48,6 +49,8 @@ import viewsFirstRunDocsJs from "../../assets/ui/views/first-run-docs.js" with {
 import viewsFirstRunSessionsJs from "../../assets/ui/views/first-run-sessions.js" with { type: "text" };
 import viewsFirstRunJs from "../../assets/ui/views/first-run.js" with { type: "text" };
 import viewsFlowJs from "../../assets/ui/views/flow.js" with { type: "text" };
+import viewsLegacyNoticeJs from "../../assets/ui/views/legacy-notice.js" with { type: "text" };
+import viewsInstallPanelJs from "../../assets/ui/views/install-panel.js" with { type: "text" };
 import viewsFoldersDiscoverViewJs from "../../assets/ui/views/folders-discover-view.js" with { type: "text" };
 import viewsFoldersDiscoverJs from "../../assets/ui/views/folders-discover.js" with { type: "text" };
 import viewsFoldersStatusJs from "../../assets/ui/views/folders-status.js" with { type: "text" };
@@ -121,6 +124,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/logo.svg": { body: text(logoSvg), contentType: "image/svg+xml; charset=utf-8" },
   "/styles.css": { body: text(stylesCss), contentType: "text/css; charset=utf-8" },
   "/first-setup.css": { body: text(firstSetupCss), contentType: "text/css; charset=utf-8" },
+  "/install-panel.css": { body: text(installPanelCss), contentType: "text/css; charset=utf-8" },
   "/guide.css": { body: text(guideCss), contentType: "text/css; charset=utf-8" },
   "/update-banner.js": { body: text(updateBannerJs), contentType: JS },
   "/update-summary.js": { body: text(updateSummaryJs), contentType: JS },
@@ -151,6 +155,8 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/first-run-sessions.js": { body: text(viewsFirstRunSessionsJs), contentType: JS },
   "/views/first-run.js": { body: text(viewsFirstRunJs), contentType: JS },
   "/views/flow.js": { body: text(viewsFlowJs), contentType: JS },
+  "/views/legacy-notice.js": { body: text(viewsLegacyNoticeJs), contentType: JS },
+  "/views/install-panel.js": { body: text(viewsInstallPanelJs), contentType: JS },
   "/views/folders-discover-view.js": { body: text(viewsFoldersDiscoverViewJs), contentType: JS },
   "/views/folders-discover.js": { body: text(viewsFoldersDiscoverJs), contentType: JS },
   "/views/folders-status.js": { body: text(viewsFoldersStatusJs), contentType: JS },

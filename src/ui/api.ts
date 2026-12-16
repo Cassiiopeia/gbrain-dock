@@ -28,6 +28,8 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     listHarnesses: () => impl.listHarnesses(),
     planHarness: (req) => impl.planHarness(req),
     applyHarness: (req) => impl.applyHarness(req),
+    getLegacyNotice: () => impl.getLegacyNotice(),
+    answerLegacyNotice: (req) => impl.answerLegacyNotice(req),
     listFolders: () => impl.listFolders(),
     addFolder: (path) => impl.addFolder(path),
     removeFolder: (path) => impl.removeFolder(path),

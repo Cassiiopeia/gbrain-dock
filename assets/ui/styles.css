@@ -1451,3 +1451,19 @@ a.btn { text-decoration: none; }
 
 .nav-onboarding.is-optional .nav-badge { display: none; }
 .optional-key > summary { cursor: pointer; color: var(--text-muted); padding: 8px 0; }
+
+/* One-time notice about tools an older version connected without asking: calm, no warning colour. */
+.legacy-notice { display: grid; grid-template-rows: 1fr; margin-bottom: 16px; background: var(--surface-2); border-radius: var(--radius-xl); transition: grid-template-rows 280ms var(--ease-spring), opacity 200ms ease-out, margin-bottom 280ms var(--ease-spring); animation: legacy-rise 240ms var(--ease-spring) both; }
+.legacy-notice.is-closing { grid-template-rows: 0fr; opacity: 0; margin-bottom: 0; }
+.legacy-fold { min-height: 0; overflow: hidden; }
+.legacy-inner { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.legacy-title { font-size: 15px; }
+.legacy-body { margin: 0; color: var(--text-muted); font-size: 13px; max-width: 64ch; }
+.legacy-rows { display: flex; flex-direction: column; margin-top: 4px; }
+.legacy-row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.legacy-icon { width: 28px; height: 28px; flex: none; color: var(--text-muted); }
+.legacy-icon svg { width: 100%; height: 100%; }
+.legacy-name { flex: 1; min-width: 0; font-weight: 600; }
+.legacy-actions { display: flex; justify-content: flex-end; margin-top: 6px; }
+@keyframes legacy-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .legacy-notice, .legacy-notice.is-closing { animation: none; transition-duration: 0.01ms; } }

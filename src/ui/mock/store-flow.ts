@@ -16,6 +16,10 @@ interface MockStepSpec {
   detail: string;
   /** Download phase shown with a percentage while the step runs. */
   phase?: string;
+  /** Output lines shown one after another under the sentence (a step without a known size has no percentage). */
+  lines?: string[];
+  /** Size in bytes of a download with a known total. */
+  totalBytes?: number;
   /** Found already in place: the step ends as skipped. */
   skipped?: boolean;
   /** A failure does not stop the run (Ollama, the embedding model). */
@@ -27,7 +31,7 @@ const mockSteps = (): MockStepSpec[] => [
   { id: "check", label: m("store-flow.01"), manual: "gbrain-dock doctor", ms: 1200, detail: m("store-flow.02") },
   { id: "ports", label: m("store-flow.03"), manual: "gbrain-dock config --set port=<free port> --apply  (web UI: uiPort)", ms: 600, detail: m("store-flow.04") },
   { id: "bun", label: m("store-flow.05"), manual: "install bun (https://bun.sh), or set gbrain-dock config --set paths.bun=<bun.exe> --apply", ms: 600, detail: m("store-flow.06"), skipped: true },
-  { id: "gbrain-install", label: m("store-flow.07"), manual: "bun install -g github:garrytan/gbrain#stable", ms: 3500, phase: "download", detail: m("store-flow.08") },
+  { id: "gbrain-install", label: m("store-flow.07"), manual: "bun install -g github:garrytan/gbrain#stable", ms: 3500, phase: "download", lines: ["bun install -g github:garrytan/gbrain#stable", "Resolving dependencies", "Resolved, downloaded and extracted [412]", "Saved lockfile", "installed gbrain with binaries"], detail: m("store-flow.08") },
   { id: "brain", label: m("store-flow.09"), manual: "gbrain-dock setup --apply  (brain init, gbrain AI settings, MCP token)", ms: 2500, detail: m("store-flow.10") },
   {
     id: "ollama",
@@ -35,6 +39,7 @@ const mockSteps = (): MockStepSpec[] => [
     manual: "Download ollama-windows-amd64.zip from the Ollama releases, extract it into %LOCALAPPDATA%\\Programs\\Ollama, then run gbrain-dock config --set ollama.manage=true --apply",
     ms: 3500,
     phase: "download",
+    totalBytes: 150 * 1024 * 1024,
     detail: m("store-flow.11"),
     optional: true,
   },
@@ -44,6 +49,7 @@ const mockSteps = (): MockStepSpec[] => [
     manual: "ollama pull embeddinggemma once Ollama runs; if registry access is blocked, copy the manifest and blobs into %USERPROFILE%\\.ollama\\models",
     ms: 5000,
     phase: "pulling embeddinggemma",
+    totalBytes: 620 * 1024 * 1024,
     detail: m("store-flow.13"),
     optional: true,
   },
@@ -91,7 +97,9 @@ function stepsAt(run: MockRun, elapsed: number): { steps: FlowStepView[]; status
     const step = steps[index];
     if (left < spec.ms) {
       step.status = "running";
-      step.progress = spec.phase ? { phase: spec.phase, pct: Math.floor((left / spec.ms) * 100) } : null;
+      const ratio = left / spec.ms;
+      const line = spec.lines ? spec.lines[Math.min(Math.floor(ratio * spec.lines.length), spec.lines.length - 1)] : spec.phase ? `~/.gbrain-dock/downloads/${spec.id}.part` : undefined;
+      step.progress = spec.phase || spec.lines ? { phase: spec.phase ?? "install", pct: spec.phase ? Math.floor(ratio * 100) : null, ...(spec.totalBytes ? { bytes: Math.floor(ratio * spec.totalBytes), total: spec.totalBytes } : {}), ...(line ? { line } : {}) } : null;
       return { steps, status: "running", current: spec.id, endsAt: 0 };
     }
     left -= spec.ms;

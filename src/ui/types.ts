@@ -154,6 +154,16 @@ export interface HarnessItem {
   isNew: boolean;
 }
 
+export interface LegacyNoticeView {
+  isPending: boolean;
+  connections: { harness: string; target: string; label: string }[];
+}
+
+export interface LegacyNoticeAnswer {
+  /** Tools to disconnect; every tool not listed stays connected. */
+  disconnect: { harness: string; target: string }[];
+}
+
 export interface HarnessPlanRequest {
   harness: HarnessId;
   targetId: string;
@@ -289,6 +299,9 @@ export interface EngineAdapter extends AdminViewMethods, LogViewMethods, MemoryV
   listHarnesses(): Promise<HarnessItem[]>;
   planHarness(req: HarnessPlanRequest): Promise<PlanView>;
   applyHarness(req: HarnessApplyRequest): Promise<{ item: HarnessItem; appliedSteps: number }>;
+  /** Tools an older version connected without asking: shown once, answered once (keep is the default). */
+  getLegacyNotice(): Promise<LegacyNoticeView>;
+  answerLegacyNotice(req: LegacyNoticeAnswer): Promise<{ failed: string[] }>;
   listFolders(): Promise<DocsFolderEntry[]>;
   addFolder(path: string): Promise<DocsFolderEntry[]>;
   removeFolder(path: string): Promise<DocsFolderEntry[]>;

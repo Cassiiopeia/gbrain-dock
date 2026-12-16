@@ -1,0 +1,63 @@
+/* Install screen: one sentence, one bar, the live line, one row per step. Motion tokens are the first setup's (--fs-*). */
+body.install-open .sidebar, body.install-open .topbar, body.install-open .update-banner { display: none; }
+body.install-open .app-shell { grid-template-columns: minmax(0, 1fr); }
+body.install-open .content { max-width: 928px; margin: 0 auto; padding: 0 24px; }
+.ip-mode .ip-hide { display: none; }
+
+.ip { padding: 0 0 32px; max-width: 720px; }
+/* Logo and text share one left edge: the header has no inner padding and the logo no side margin */
+.ip-top { display: flex; align-items: center; gap: 10px; padding: 16px 0 40px; }
+.ip-top img { display: block; margin: 0; }
+.ip-title { margin: 0 0 4px; font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; transition: opacity 140ms ease-out; }
+.ip-title.is-swapping { opacity: 0; }
+.ip-lead { margin: 0 0 20px; color: var(--text-muted); max-width: 56ch; }
+.ip-note { margin: -8px 0 20px; color: var(--text-muted); max-width: 56ch; font-size: 13.5px; }
+
+/* The bar follows finished steps plus the known part of the running one, and only moves forward */
+.ip-bar { height: 8px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
+.ip-bar > i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 600ms var(--fs-ease); }
+.ip-bar-caption { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 28px; min-height: 18px; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.ip-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.ip-step { display: flex; gap: 12px; align-items: flex-start; min-height: 22px; }
+.ip-mark { flex: none; width: 18px; height: 18px; margin-top: 2px; display: grid; place-items: center; border-radius: 50%; box-sizing: border-box; }
+.ip-mark svg { width: 14px; height: 14px; }
+.ip-step.is-pending { color: var(--text-muted); opacity: 0.7; }
+.ip-step.is-pending .ip-mark { border: 1.5px solid var(--border-strong); }
+.ip-step.is-done { color: var(--text-muted); }
+.ip-step.is-done .ip-mark { color: var(--ok); }
+.ip-step.is-current { color: var(--text); font-weight: 600; }
+.ip-step.is-current .ip-mark { background: var(--accent); transform: scale(0.55); box-shadow: 0 0 0 0 var(--accent-soft); animation: ip-breathe 1800ms var(--fs-ease) infinite; }
+.ip-step.is-failed { color: var(--err); }
+.ip-step.is-failed .ip-mark { color: var(--err); }
+.ip-step-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.ip-step.is-new { animation: fs-rise var(--fs-duration) var(--fs-ease) both; }
+.ip.is-entering .ip-step { animation: fs-rise var(--fs-duration) var(--fs-ease) both; }
+.ip.is-entering .ip-step:nth-child(2) { animation-delay: 40ms; }
+.ip.is-entering .ip-step:nth-child(3) { animation-delay: 80ms; }
+.ip.is-entering .ip-step:nth-child(4) { animation-delay: 120ms; }
+.ip.is-entering .ip-step:nth-child(n+5) { animation-delay: 160ms; }
+@keyframes ip-breathe { 50% { box-shadow: 0 0 0 10px transparent; } 0% { box-shadow: 0 0 0 0 var(--accent-soft); } }
+
+/* The live line: small, calm, monospace; the copy button shows on hover or focus */
+.ip-live { display: flex; align-items: center; gap: 4px; min-height: 22px; font-weight: 400; }
+.ip-live.is-empty { visibility: hidden; }
+.ip-live-text { min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; font-size: 12.5px; color: var(--text-muted); }
+.ip-live-text.is-note { font-family: inherit; font-size: 13px; }
+.ip-copy { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-muted); cursor: pointer; opacity: 0; transition: opacity var(--quick); }
+.ip-live:hover .ip-copy, .ip-copy:focus-visible { opacity: 1; }
+.ip-copy:focus-visible { outline: 2px solid var(--accent); }
+
+.ip-error { margin: 0 0 20px; padding: 10px 12px; max-width: 100%; max-height: 5.4em; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-l); }
+.ip-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 28px; }
+.ip-manual { margin: -12px 0 24px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-l); }
+.ip-manual[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ip *, .ip *::before { animation: none !important; transition-duration: 0.01ms !important; }
+}
+
+/* Ready: the step list is a log, so it goes; the next thing to do comes up instead */
+.ip[data-ip-state="done"] .ip-steps, .ip[data-ip-state="partial"] .ip-steps { display: none; }
+.ip[data-ip-state="done"], .ip[data-ip-state="partial"] { padding-bottom: 0; }
+body.install-open #first-run-dots { padding-top: 16px; }

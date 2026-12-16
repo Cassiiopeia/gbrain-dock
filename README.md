@@ -40,7 +40,7 @@ English | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 
 SmartScreen may warn because the exe is not code-signed: choose **More info → Run anyway**. Check the download against `gbrain-dock.exe.sha256` from the same release if you want to be sure.
 
-Where a file was built: release files carry a GitHub build attestation. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock` proves the file was built by this repository's release workflow. Before publishing, the workflow scans the files with Microsoft Defender and ClamAV; the release notes link the VirusTotal reports.
+Where a file was built: release files carry a GitHub build attestation. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock` proves the file was built by this repository's release workflow. Before publishing, the workflow scans the files with Microsoft Defender and ClamAV; the release notes link VirusTotal reports when the repository has a VirusTotal key.
 
 ### macOS 12+ (Apple Silicon or Intel, experimental)
 

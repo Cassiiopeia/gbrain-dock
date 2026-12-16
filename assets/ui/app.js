@@ -125,6 +125,8 @@ function selectView(view) {
   // The guide and the first setup cover the whole window.
   document.body.classList.toggle("guide-open", view === "guide");
   document.body.classList.toggle("first-setup-open", view === "first-setup");
+  // The install screen sets this itself while it covers the window
+  if (view !== "onboarding") document.body.classList.remove("install-open");
   document.querySelectorAll(".nav-item").forEach((other) => other.classList.toggle("active", other.dataset.view === view));
   mountNavSections(view);
   if (view === "logs") {

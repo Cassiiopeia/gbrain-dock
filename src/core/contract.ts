@@ -82,6 +82,8 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "GET", path: "/api/v1/harness", cli: "gbrain-dock harness status", data: "HarnessStatusReport" },
   { method: "POST", path: "/api/v1/harness/plan", cli: "gbrain-dock harness <install|remove> [--harness h] [--target t]", body: "HarnessRequest", data: "HarnessPlanReport" },
   { method: "POST", path: "/api/v1/harness/apply", cli: "gbrain-dock harness <install|remove> ... --apply", body: "HarnessRequest", data: "HarnessApplyReport" },
+  { method: "GET", path: "/api/v1/harness/legacy-notice", cli: "(one-time notice: tools an older version connected without asking)", data: "LegacyNoticeView" },
+  { method: "POST", path: "/api/v1/harness/legacy-notice/answer", cli: "(answer the notice: disconnect the listed tools, keep the rest)", body: "{ disconnect: { harness: string; target: string }[] }", data: "{ failed: string[] }" },
   { method: "GET", path: "/api/v1/queue", cli: "gbrain-dock serve --status", data: "QueueSnapshot" },
   { method: "POST", path: "/api/v1/server/restart", cli: "(serve maintenance: restart)", data: "QueueJob" },
   { method: "POST", path: "/api/v1/serve/stop", cli: "gbrain-dock serve --stop", data: "{ pid: number }" },

@@ -8,6 +8,8 @@ export interface StepProgress {
   pct: number | null;
   bytes?: number;
   total?: number | null;
+  /** The newest real output line or the path being written; shown small under the step sentence. */
+  line?: string;
 }
 
 export interface StepResult {

@@ -4,7 +4,7 @@ import { hasDockConnection } from "../harness/choices.ts";
 import type { ApplyResult } from "../harness/executor.ts";
 import type { TargetStatus } from "../harness/types.ts";
 import { EngineCallError, type EngineCalls } from "./engine-calls.ts";
-import type { EngineAdapter, HarnessItem, PlanView } from "./types.ts";
+import type { EngineAdapter, HarnessItem, LegacyNoticeView, PlanView } from "./types.ts";
 import { m } from "../core/i18n.ts";
 
 interface HarnessStatusData {
@@ -50,7 +50,7 @@ export function countAppliedSteps(results: ApplyResult[]): { applied: number; fa
   return { applied, failed };
 }
 
-export function harnessMethods(calls: EngineCalls): Pick<EngineAdapter, "listHarnesses" | "planHarness" | "applyHarness"> {
+export function harnessMethods(calls: EngineCalls): Pick<EngineAdapter, "listHarnesses" | "planHarness" | "applyHarness" | "getLegacyNotice" | "answerLegacyNotice"> {
   return {
     async listHarnesses() {
       return mapHarnessStatus(await calls.call<HarnessStatusData>("GET", "/harness"));
@@ -70,6 +70,14 @@ export function harnessMethods(calls: EngineCalls): Pick<EngineAdapter, "listHar
       const appliedItem = items.find((candidate) => candidate.target.harness === req.harness && candidate.target.id === req.targetId);
       if (!appliedItem) throw new EngineCallError("unknown_target", `no target ${req.harness}/${req.targetId}`);
       return { item: appliedItem, appliedSteps: applied };
+    },
+
+    async getLegacyNotice() {
+      return calls.call<LegacyNoticeView>("GET", "/harness/legacy-notice");
+    },
+
+    async answerLegacyNotice(req) {
+      return calls.call<{ failed: string[] }>("POST", "/harness/legacy-notice/answer", req);
     },
   };
 }

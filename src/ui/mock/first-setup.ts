@@ -6,6 +6,9 @@ const SOURCE = "/Users/example/.gbrain";
 const TOTAL_BYTES = 412_000_000;
 const TARGET = "/Users/example/.gbrain-dock/brain-home/.gbrain";
 
+/** The legacy-connection notice mock rides with the first-setup mocks (same screen family: what an older version set up). */
+export { mockLegacyNoticeMethods } from "./store-legacy-notice.ts";
+
 export function mockFirstSetupMethods(): FirstSetupViewMethods {
   let isCopied = false;
   let isRepointed = false;

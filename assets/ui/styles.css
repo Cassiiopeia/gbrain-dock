@@ -820,8 +820,9 @@ html, body {
 .fail-hint { font-size: 12px; }
 .fail-raw { margin: 4px 0 0; padding: 8px 10px; border-radius: var(--radius-s); background: var(--bg); border: 1px solid var(--border); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
 @media (prefers-reduced-motion: reduce) { .fail-toggle svg { transition: none; } }
-.progress-indeterminate { width: 35%; animation: progress-slide 1.3s ease-in-out infinite; }
-@keyframes progress-slide { from { margin-left: -35%; } to { margin-left: 100%; } }
+/* Unknown total: a calm segment glides across (transform only); never a filled share */
+.progress-indeterminate { width: 35%; animation: progress-slide 1.6s var(--ease-spring) infinite; }
+@keyframes progress-slide { from { transform: translateX(-100%); } to { transform: translateX(285%); } }
 @media (prefers-reduced-motion: reduce) { .progress-indeterminate { animation: none; width: 100%; opacity: 0.5; } }
 
 /* AI card */
@@ -1451,3 +1452,38 @@ a.btn { text-decoration: none; }
 
 .nav-onboarding.is-optional .nav-badge { display: none; }
 .optional-key > summary { cursor: pointer; color: var(--text-muted); padding: 8px 0; }
+
+/* One-time notice about tools an older version connected without asking: calm, no warning colour. */
+.legacy-notice { display: grid; grid-template-rows: 1fr; margin-bottom: 16px; background: var(--surface-2); border-radius: var(--radius-xl); transition: grid-template-rows 280ms var(--ease-spring), opacity 200ms ease-out, margin-bottom 280ms var(--ease-spring); animation: legacy-rise 240ms var(--ease-spring) both; }
+.legacy-notice.is-closing { grid-template-rows: 0fr; opacity: 0; margin-bottom: 0; }
+.legacy-fold { min-height: 0; overflow: hidden; }
+.legacy-inner { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.legacy-title { font-size: 15px; }
+.legacy-body { margin: 0; color: var(--text-muted); font-size: 13px; max-width: 64ch; }
+.legacy-rows { display: flex; flex-direction: column; margin-top: 4px; }
+.legacy-row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.legacy-icon { width: 28px; height: 28px; flex: none; color: var(--text-muted); }
+.legacy-icon svg { width: 100%; height: 100%; }
+.legacy-name { flex: 1; min-width: 0; font-weight: 600; }
+.legacy-actions { display: flex; justify-content: flex-end; margin-top: 6px; }
+@keyframes legacy-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .legacy-notice, .legacy-notice.is-closing { animation: none; transition-duration: 0.01ms; } }
+
+/* Disclosure triangles: the native marker goes, the chevron drawing of icons.js (chevronRight) comes in and turns when open */
+summary:not(.install-summary) { list-style: none; }
+summary:not(.install-summary)::-webkit-details-marker { display: none; }
+summary:not(.install-summary)::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 18 15 12 9 6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 18 15 12 9 6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform var(--quick) ease;
+}
+details[open] > summary:not(.install-summary)::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { summary:not(.install-summary)::before { transition: none; } }
+.legacy-title, .legacy-body { word-break: keep-all; text-wrap: pretty; }

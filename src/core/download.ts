@@ -20,21 +20,42 @@ export interface InstallProgress {
   pct: number | null;
   bytes: number;
   total: number | null;
+  /** What happens right now in the person's terms: the newest real output line, or the path being written. */
+  line?: string;
 }
 
 export type ProgressFn = (progress: InstallProgress) => void;
 
 /** Runs a program and returns its exit code and output (injectable so tests never spawn tar or PowerShell). */
-export type SpawnRun = (cmd: string[], opts?: { env?: Record<string, string>; cwd?: string; timeoutMs?: number }) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
+export type SpawnRun = (cmd: string[], opts?: { env?: Record<string, string>; cwd?: string; timeoutMs?: number; onLine?: (line: string) => void }) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
 
 export const realSpawnRun: SpawnRun = async (cmd, opts = {}) => {
   const child = Bun.spawn(cmd, { env: opts.env, cwd: opts.cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
   const timer = opts.timeoutMs ? setTimeout(() => child.kill(), opts.timeoutMs) : null;
-  const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+  const [stdout, stderr] = await Promise.all([readStreamLines(child.stdout, opts.onLine), readStreamLines(child.stderr, opts.onLine)]);
   const exitCode = await child.exited;
   if (timer) clearTimeout(timer);
   return { exitCode, stdout, stderr };
 };
+
+/** Reads a whole stream; each finished line (also \r-redrawn progress lines) goes to onLine while the program still runs. */
+async function readStreamLines(stream: ReadableStream<Uint8Array>, onLine?: (line: string) => void): Promise<string> {
+  const decoder = new TextDecoder();
+  let all = "";
+  let pending = "";
+  for await (const chunk of stream) {
+    const text = decoder.decode(chunk, { stream: true });
+    all += text;
+    if (!onLine) continue;
+    pending += text;
+    const parts = pending.split(/\r\n|\n|\r/);
+    pending = parts.pop() ?? "";
+    for (const line of parts) if (line.trim()) onLine(line.trim());
+  }
+  all += decoder.decode();
+  if (onLine && pending.trim()) onLine(pending.trim());
+  return all;
+}
 
 /** Downloads in progress live next to gbrain-dock's own install so a retry finds the .part. */
 export function downloadDir(ctx: Ctx): string {
@@ -144,7 +165,7 @@ async function downloadOnce(url: string, dest: string, opts: DownloadOptions): P
     const fd = openSync(part, offset > 0 ? "a" : "w");
     let bytes = offset;
     let lastReport = 0;
-    const report = () => opts.onProgress?.({ phase, pct: total ? Math.min(100, Math.floor((bytes / total) * 100)) : null, bytes, total });
+    const report = () => opts.onProgress?.({ phase, pct: total ? Math.min(100, Math.floor((bytes / total) * 100)) : null, bytes, total, line: `${url} to ${dest}` });
     const reader = response.body.getReader();
     try {
       for (;;) {

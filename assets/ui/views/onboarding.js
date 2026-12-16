@@ -11,6 +11,7 @@ import { SEMANTIC_OFF_TEXT, flowStepsHtml, pollFlow, progressBarHtml } from "./f
 import { maintenanceSentence, readMaintenance } from "./maintenance-state.js";
 import { setupState } from "./dashboard-state.js";
 import { mountFinish, stepDotsHtml } from "./first-run.js";
+import { mountInstallPanel } from "./install-panel.js";
 import { skelBody } from "../loader.js";
 
 let stopPolling = () => {};
@@ -21,6 +22,8 @@ let lastFlow = null;
 let maintenance = null;
 /** The folder the done screen points at (the <home>\gbrain default, else the first plain folder); undefined until loaded. */
 let docsFolder;
+/** The install screen drawn while a flow runs, failed or finished; null while the plain checklist (idle) is shown. */
+let panel = null;
 
 /** Steps gbrain works without (keyword search only); the engine marks them optional too. */
 const OPTIONAL_STEPS = new Set(["ollama", "ollama-model"]);
@@ -183,19 +186,43 @@ function paintFirstRun(flow) {
   else if (!installed) finish.innerHTML = "";
 }
 
+/** Running, failed or finished flows get the install screen; idle (nothing started) keeps the checklist card. */
+function showPanel(card, flow) {
+  const isFirstRun = firstRunStep() !== null;
+  if (!panel || panel.host !== card.firstElementChild || !card.classList.contains("ip-host")) {
+    card.className = "ip-host";
+    card.innerHTML = "<div></div>";
+    panel = { host: card.firstElementChild, update: null };
+    panel.update = mountInstallPanel(panel.host, { isFirstRun });
+  }
+  // First run: the screen covers the window and the language and model cards wait until the install is through
+  document.body.classList.toggle("install-open", isFirstRun);
+  card.parentElement.classList.toggle("ip-mode", isFirstRun);
+  panel.update(flow);
+}
+
+function showChecklist(card, flow) {
+  panel = null;
+  document.body.classList.remove("install-open");
+  card.parentElement.classList.remove("ip-mode");
+  card.className = "card";
+  card.innerHTML = flowCardInnerHtml(flow);
+}
+
 function showFlow(card, flow) {
   const shown = withMaintenance(flow);
   lastFlow = shown;
   // The top pill must not keep saying "Setup needed" once the install is through
   if (flow.status === "done" || flow.status === "partial") void apiFetch("/api/status").then((status) => updateTopStatus(status)).catch(() => {});
   if (!maintenance) syncOnboardingNav(!setupState({ flow }).pending);
-  card.innerHTML = flowCardInnerHtml(shown);
+  if (shown.status === "idle" || maintenance) showChecklist(card, shown);
+  else showPanel(card, shown);
   paintFirstRun(shown);
   const isFinished = flow.status === "done" || flow.status === "partial";
   if (isFinished && docsFolder === undefined) {
     docsFolder = null;
     void loadDocsFolder().then(() => {
-      if (card.isConnected && (lastFlow?.status === "done" || lastFlow?.status === "partial") && docsFolder) card.innerHTML = flowCardInnerHtml(lastFlow);
+      if (card.isConnected && !panel && (lastFlow?.status === "done" || lastFlow?.status === "partial") && docsFolder) card.innerHTML = flowCardInnerHtml(lastFlow);
     });
   }
 }
@@ -283,6 +310,7 @@ const FLOW_PLACEHOLDER = skelBody([90, 70, 80], { label: t("onboarding.loading")
 async function loadAndDraw(root, { signal, alive = () => true } = {}) {
   stopPolling();
   docsFolder = undefined;
+  panel = null;
   const flowRequest = apiFetch("/api/onboarding/flow", { signal });
   flowRequest.catch(() => {
     // Handled where the answer is awaited; this keeps an aborted request from being reported twice.
@@ -291,11 +319,13 @@ async function loadAndDraw(root, { signal, alive = () => true } = {}) {
   if (!alive()) return;
   root.innerHTML = `
     <div id="first-run-dots"></div>
-    <div id="first-run-finish"></div>
-    <div class="card row" style="justify-content:space-between;align-items:center;"><span class="muted">${t("language.hint")}</span>${languagePickerHtml()}</div>
-    ${keyCardHtml(llm)}
     <div id="flow-card" class="card" aria-busy="true">${FLOW_PLACEHOLDER}</div>
-    ${autostartNoticeHtml(onboarding)}
+    <div id="first-run-finish"></div>
+    <div class="ip-hide">
+      <div class="card row" style="justify-content:space-between;align-items:center;"><span class="muted">${t("language.hint")}</span>${languagePickerHtml()}</div>
+      ${keyCardHtml(llm)}
+      ${autostartNoticeHtml(onboarding)}
+    </div>
   `;
   bindLanguagePicker();
   bindLlmCard({

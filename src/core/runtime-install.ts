@@ -260,13 +260,15 @@ export async function installGbrainPackage(ctx: Ctx, bun: string, opts: RuntimeI
     attempt += 1;
     const started = Date.now();
     log(`attempt ${attempt}: bun install -g ${ref} from ${registry}`);
-    const result = await execWithTlsFallback(spawnRun, argv, { env: startEnv, timeoutMs: INSTALL_TIMEOUT_MS }, `bun install -g gbrain (${registry})`);
+    // The newest output line of bun goes to the screen while it runs
+    const onLine = (line: string) => opts.onProgress?.({ phase: `gbrain: bun install (registry ${registry})`, pct: null, bytes: 0, total: null, line: redactText(line) });
+    const result = await execWithTlsFallback(spawnRun, argv, { env: startEnv, timeoutMs: INSTALL_TIMEOUT_MS, onLine }, `bun install -g gbrain (${registry})`);
     log(`attempt ${attempt}: exit ${result.run.exitCode} after ${Math.round((Date.now() - started) / 1000)}s`);
     if (result.run.exitCode !== 0) for (const line of tailOf(result.run, LOG_TAIL_LINES)) log(`  | ${line}`);
     return result;
   };
   for (const registry of plan.order) {
-    opts.onProgress?.({ phase: `gbrain: bun install -g ${ref} (registry ${registry})`, pct: null, bytes: 0, total: null });
+    opts.onProgress?.({ phase: `gbrain: bun install -g ${ref} (registry ${registry})`, pct: null, bytes: 0, total: null, line: `bun install -g ${ref}` });
     let { run, env: runEnv } = await tryInstall(registry, bunInstallEnv(ctx, registry));
     // A slow registry makes bun give up on some package metadata ("failed to resolve"); what it did fetch is cached, so
     // one more run against the same registry usually completes.

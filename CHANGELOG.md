@@ -1,7 +1,28 @@
 # Changelog
 
-**Current version:** 0.13.1  
-**Last updated:** 2026-12-15T18:54:37Z  
+**Current version:** 0.14.0  
+**Last updated:** 2026-12-16T00:28:21Z  
+
+---
+
+## [0.14.0] - 2026-12-16
+
+**PR:** #193  
+
+**New features**
+- New first-setup screens: what is on this PC, one yes, then progress and done
+- An existing gbrain can be copied over safely, with progress, Stop and Undo
+- AI tools have an on/off switch each, with per-tool icons and new illustrations
+
+**Bug fixes**
+- Continue on the first-setup page starts the install and says what it downloads and changes
+- Search scope, status and keyboard focus stay current across screens
+- Invite and search state are kept during team setup
+- Feedback drafts say they are public on GitHub and protect private requests
+- Metrics follow the selected sample and table headings stay readable
+
+**Improvements**
+- One icon style across the app
 
 ---
 

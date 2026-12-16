@@ -1,14 +1,51 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-15T22:40:00Z",
-    "currentVersion": "0.13.1",
+    "lastUpdated": "2026-12-16T00:28:21Z",
+    "currentVersion": "0.14.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 16
+    "totalReleases": 17
   },
   "releases": [
+    {
+      "version": "0.14.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-16",
+      "pr_number": 193,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * New first-setup screens: what is on this PC, one yes, then progress and done\n  * An existing gbrain can be copied over safely, with progress, Stop and Undo\n  * AI tools have an on/off switch each, with per-tool icons and new illustrations\n\n* **Bug fixes**\n  * Continue on the first-setup page starts the install and says what it downloads and changes\n  * Search scope, status and keyboard focus stay current across screens\n  * Invite and search state are kept during team setup\n  * Feedback drafts say they are public on GitHub and protect private requests\n  * Metrics follow the selected sample and table headings stay readable\n\n* **Improvements**\n  * One icon style across the app",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "New first-setup screens: what is on this PC, one yes, then progress and done",
+            "An existing gbrain can be copied over safely, with progress, Stop and Undo",
+            "AI tools have an on/off switch each, with per-tool icons and new illustrations"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Continue on the first-setup page starts the install and says what it downloads and changes",
+            "Search scope, status and keyboard focus stay current across screens",
+            "Invite and search state are kept during team setup",
+            "Feedback drafts say they are public on GitHub and protect private requests",
+            "Metrics follow the selected sample and table headings stay readable"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "One icon style across the app"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.13.1",
       "project_type": "node",

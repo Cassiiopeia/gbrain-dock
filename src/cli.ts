@@ -13,18 +13,22 @@ export interface ParsedArgs {
   command: string;
   positionals: string[];
   flags: Record<string, string | boolean>;
+  isSetRepeated?: boolean;
 }
 
-const VALUE_FLAGS = new Set(["home", "port", "harness", "target", "profile", "api-key-file", "docs", "ca-file", "set", "tail", "source", "channel", "steps", "from", "url", "store", "name", "scope", "project", "handle", "display-name", "contact", "memo", "member", "token-id", "lines", "id", "q", "brains", "person", "read", "write", "out", "file", "device"]);
+const VALUE_FLAGS = new Set(["home", "port", "harness", "target", "profile", "folder", "api-key-file", "docs", "ca-file", "set", "tail", "source", "channel", "steps", "from", "url", "store", "name", "scope", "project", "handle", "display-name", "contact", "memo", "member", "token-id", "lines", "id", "q", "brains", "person", "read", "write", "out", "file", "device"]);
 
 export function parseArgs(argv: string[]): ParsedArgs {
   const positionals: string[] = [];
   const flags: Record<string, string | boolean> = {};
+  let isSetRepeated = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg.startsWith("--")) {
       const eq = arg.indexOf("=");
       const name = eq > 0 ? arg.slice(2, eq) : arg.slice(2);
+      // One value per flag name: a second --set would silently drop the first, so mark it for refusal.
+      if (name === "set" && name in flags) isSetRepeated = true;
       if (eq > 0) flags[name] = arg.slice(eq + 1);
       else if (VALUE_FLAGS.has(name) && i + 1 < argv.length) flags[name] = argv[++i];
       else flags[name] = true;
@@ -33,7 +37,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
   }
   // A bare --version/--help must answer, not start the launcher (which also turns on autostart).
   const fallback = flags.help === true ? "help" : flags.version === true ? "version" : "launch";
-  return { command: positionals.shift() ?? fallback, positionals, flags };
+  return { command: positionals.shift() ?? fallback, positionals, flags, isSetRepeated };
 }
 
 const HELP = {
@@ -140,7 +144,17 @@ async function dispatch(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
   }
 }
 
-/** The --port flag must name a TCP port, the same check `config --set port=` applies. */ export function parsePortFlag(value: string | boolean | undefined): number | undefined { if (value === undefined) return undefined; const port = typeof value === "string" ? Number(value) : NaN; if (!Number.isInteger(port) || port < 1 || port > 65535) throw new DockError("bad_arguments", `--port must be a TCP port (1-65535), got ${JSON.stringify(value)}`, "gbrain-dock <command> [--port <n>]"); return port; } export async function run(argv: string[]): Promise<{ result: CommandResult; exitCode: number }> {
+/** The --port flag must name a TCP port, the same check `config --set port=` applies. */
+export function parsePortFlag(value: string | boolean | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const port = typeof value === "string" ? Number(value) : NaN;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new DockError("bad_arguments", `--port must be a TCP port (1-65535), got ${JSON.stringify(value)}`, "gbrain-dock <command> [--port <n>]");
+  }
+  return port;
+}
+
+export async function run(argv: string[]): Promise<{ result: CommandResult; exitCode: number }> {
   const args = parseArgs(argv);
   let commandResult: CommandResult;
   try {

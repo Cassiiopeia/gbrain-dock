@@ -1,7 +1,25 @@
 # Changelog
 
-**Current version:** 0.14.0  
-**Last updated:** 2026-12-16T00:28:21Z  
+**Current version:** 0.15.0  
+**Last updated:** 2026-12-16T06:31:41Z  
+
+---
+
+## [0.15.0] - 2026-12-16
+
+**PR:** #197  
+
+**New features**
+- New install screen: one plain sentence, one progress bar, and the live command or path underneath
+- A one-time notice lists AI tools that are connected without a recorded choice, with Keep or Disconnect for each
+
+**Bug fixes**
+- Opening the window again during an install returns to the install screen
+- Searching for document folders no longer shows a made-up progress share
+
+**Improvements**
+- A failed step shows the real last output line and a Try again button
+- Korean text breaks between words
 
 ---
 

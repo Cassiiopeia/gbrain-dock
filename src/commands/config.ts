@@ -193,6 +193,7 @@ export function isRestartRequired(changed: string[]): boolean {
 export async function configCommand(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
   const file = configPath(ctx.stateDir);
   const set = args.flags.set;
+  if (args.isSetRepeated) throw new DockError("bad_arguments", "--set takes one key.path=value per command", "gbrain-dock config --set key.path=value --apply");
   if (typeof set !== "string") {
     if (set !== undefined) throw new DockError("bad_arguments", "--set needs key.path=value");
     const read = readJsonObject(file);

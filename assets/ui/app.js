@@ -125,6 +125,8 @@ function selectView(view) {
   // The guide and the first setup cover the whole window.
   document.body.classList.toggle("guide-open", view === "guide");
   document.body.classList.toggle("first-setup-open", view === "first-setup");
+  // The install screen sets this itself while it covers the window
+  if (view !== "onboarding") document.body.classList.remove("install-open");
   document.querySelectorAll(".nav-item").forEach((other) => other.classList.toggle("active", other.dataset.view === view));
   mountNavSections(view);
   if (view === "logs") {
@@ -234,8 +236,11 @@ const START_VIEWS = ["", "onboarding", "dashboard"];
 void loadFeatures().then(async () => {
   if (START_VIEWS.includes(location.hash.slice(1)) && (await shouldOpenGuide())) {
     // A new install starts with the first-setup screens; the guide stays reachable from them (join a team)
-    selectView("first-setup");
-    history.replaceState(null, "", "#first-setup");
+    // An install already started (window closed and opened again) goes back to its progress screen instead
+    const flow = await apiFetch("/api/onboarding/flow").catch(() => null);
+    const view = flow && flow.status !== "idle" ? "onboarding" : "first-setup";
+    selectView(view);
+    history.replaceState(null, "", `#${view}`);
   }
   void paintBrainSwitch();
   void renderActiveView();

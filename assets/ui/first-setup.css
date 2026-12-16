@@ -3,7 +3,8 @@ body.first-setup-open .sidebar, body.first-setup-open .topbar, body.first-setup-
 body.first-setup-open .app-shell { grid-template-columns: minmax(0, 1fr); }
 body.first-setup-open .content { max-width: 880px; margin: 0 auto; padding: 0; }
 
-.fs { --fs-duration: 240ms; --fs-duration-long: 480ms; --fs-ease: cubic-bezier(0.22, 1, 0.36, 1); --fs-distance: 8px; display: flex; flex-direction: column; min-height: 100vh; }
+.fs, .ip { --fs-duration: 240ms; --fs-duration-long: 480ms; --fs-ease: cubic-bezier(0.22, 1, 0.36, 1); --fs-distance: 8px; }
+.fs { display: flex; flex-direction: column; min-height: 100vh; }
 .fs-stage { flex: 1; display: flex; flex-direction: column; }
 .fs-top { display: flex; align-items: center; gap: 10px; padding: 16px 32px; }
 .fs-main { flex: 1; padding: 8px 32px 32px; display: flex; flex-direction: column; gap: 8px; }

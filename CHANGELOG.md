@@ -1,7 +1,27 @@
 # Changelog
 
-**Current version:** 0.15.0  
-**Last updated:** 2026-12-16T06:31:41Z  
+**Current version:** 0.15.1  
+**Last updated:** 2026-12-16T13:51:19Z  
+
+---
+
+## [0.15.1] - 2026-12-16
+
+**PR:** #203  
+
+**Bug fixes**
+- `ingest --folder <path>` imports only that folder
+- An invalid `--port` value is refused
+- A repeated `--set` is refused instead of silently dropping one
+- The theme follows the system until you pick one
+- The gbrain update shows a plain step name and refreshes by itself
+
+**Documentation**
+- Closed-network setup shows one `--set` per command
+- How to check where a release file was built
+
+**Other**
+- Release notes state that macOS builds are notarized
 
 ---
 

@@ -50,6 +50,7 @@ import viewsFirstRunSessionsJs from "../../assets/ui/views/first-run-sessions.js
 import viewsFirstRunJs from "../../assets/ui/views/first-run.js" with { type: "text" };
 import viewsFlowJs from "../../assets/ui/views/flow.js" with { type: "text" };
 import viewsLegacyNoticeJs from "../../assets/ui/views/legacy-notice.js" with { type: "text" };
+import viewsGbrainResultJs from "../../assets/ui/views/gbrain-result.js" with { type: "text" };
 import viewsInstallPanelJs from "../../assets/ui/views/install-panel.js" with { type: "text" };
 import viewsFoldersDiscoverViewJs from "../../assets/ui/views/folders-discover-view.js" with { type: "text" };
 import viewsFoldersDiscoverJs from "../../assets/ui/views/folders-discover.js" with { type: "text" };
@@ -156,6 +157,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/first-run.js": { body: text(viewsFirstRunJs), contentType: JS },
   "/views/flow.js": { body: text(viewsFlowJs), contentType: JS },
   "/views/legacy-notice.js": { body: text(viewsLegacyNoticeJs), contentType: JS },
+  "/views/gbrain-result.js": { body: text(viewsGbrainResultJs), contentType: JS },
   "/views/install-panel.js": { body: text(viewsInstallPanelJs), contentType: JS },
   "/views/folders-discover-view.js": { body: text(viewsFoldersDiscoverViewJs), contentType: JS },
   "/views/folders-discover.js": { body: text(viewsFoldersDiscoverJs), contentType: JS },

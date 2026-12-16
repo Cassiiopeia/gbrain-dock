@@ -1,3 +1,4 @@
+import { gbrainResultHtml } from "./gbrain-result.js";
 import { apiFetch, esc, features, fmtTime, productName, renderCurrentView, runAction, showToast, updateNavBadge, withBusy } from "../core.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
@@ -135,7 +136,7 @@ function gbrainCardHtml(gbrain, errorText) {
           </div>
           ${gbrain.lastCheckError ? `<div class="pill pill-err" style="margin-top:6px;">${t("update.checkFailed", { error: esc(gbrain.lastCheckError) })}</div>` : ""}
           ${gbrain.autoHold ? `<div class="pill pill-warn" style="margin-top:6px;">${t("update.gbrainAutoHeld", { reason: esc(gbrain.autoHold) })}</div>` : ""}
-          ${gbrain.lastResult?.error ? `<div class="pill pill-err" style="margin-top:6px;">${t("update.lastResultError", { error: esc(gbrain.lastResult.error) })}</div>` : ""}
+          ${gbrainResultHtml(gbrain.lastResult)}
         </div>
         <div class="row">
           <button id="gb-check" class="btn btn-sm" type="button" ${busy ? "disabled" : ""}>${t("update.checkBtn")}</button>

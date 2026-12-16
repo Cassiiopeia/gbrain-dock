@@ -209,7 +209,6 @@ export function unavailableNote(text) {
 
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
-  localStorage.setItem("gbrain-dock-theme", theme);
   const button = document.getElementById("theme-toggle");
   // The icon shows what a click switches to: a moon in the light theme, a sun in the dark one.
   const label = theme === "dark" ? t("core.14") : t("core.15");
@@ -224,7 +223,10 @@ export function initTheme() {
   applyTheme(saved || (prefersDark ? "dark" : "light"));
   document.getElementById("theme-toggle").addEventListener("click", () => {
     const currentTheme = document.documentElement.getAttribute("data-theme");
-    applyTheme(currentTheme === "dark" ? "light" : "dark");
+    const chosenTheme = currentTheme === "dark" ? "light" : "dark";
+    // Only a click is a choice; without one the app keeps following the system theme.
+    localStorage.setItem("gbrain-dock-theme", chosenTheme);
+    applyTheme(chosenTheme);
   });
 }
 

@@ -113,7 +113,7 @@ function gbrainCardHtml(gbrain, errorText) {
   const busy = Boolean(gbrain.inProgress);
   const isPinned = gbrain.channel !== "stable";
   const statusPill = busy
-    ? `<span class="pill pill-info">${gbrain.inProgress.action === "rollback" ? t("update.rollingBack") : t("update.updating")} (${esc(gbrain.inProgress.phase)})</span>`
+    ? `<span class="pill pill-info">${gbrain.inProgress.action === "rollback" ? t("update.rollingBack") : t("update.updating")} (${t(`update.phase.${gbrain.inProgress.phase}`)})</span>`
     : !gbrain.current
       ? `<span class="pill pill-warn">${t("update.notInstalled")}</span>`
       : `<span class="pill ${gbrain.updateAvailable ? "pill-warn" : "pill-ok"}">${gbrain.updateAvailable ? t("update.updateAvailable") : t("update.upToDate")}</span>`;
@@ -260,6 +260,20 @@ function summaryHtml(known) {
   return `<div class="update-summary update-summary-${tone}" role="status">${icon(SUMMARY_ICON[tone] ?? "statusInfo", { size: 18 })}<strong>${esc(text)}</strong></div>`;
 }
 
+const GBRAIN_PROGRESS_POLL_MILLISECONDS = 2000;
+
+/** Asks again while gbrain updates or rolls back; a failed read (server restarting) is retried. */
+function followGbrainUpdate(signal, redraw) {
+  setTimeout(async () => {
+    if (signal.aborted) return;
+    try {
+      redraw(await apiFetch("/api/gbrain/update", { signal }));
+    } catch {
+      if (!signal.aborted) followGbrainUpdate(signal, redraw);
+    }
+  }, GBRAIN_PROGRESS_POLL_MILLISECONDS);
+}
+
 export async function renderUpdate(root, ctx) {
   ctx.frame(`
     ${slot("update-summary", summaryHtml({ app: null, gbrain: null, gbrainError: null }))}
@@ -297,12 +311,13 @@ export async function renderUpdate(root, ctx) {
             return { data: null, error: error.message };
           },
         ),
-      render: (result, element) => {
+      render: function drawGbrain(result, element) {
         known.gbrain = result.data;
         known.gbrainError = result.error;
         element.innerHTML = gbrainCardHtml(result.data, result.error);
         bindGbrainUpdateActions();
         drawSummary();
+        if (result.data?.inProgress) followGbrainUpdate(ctx.signal, (data) => drawGbrain({ data, error: null }, element));
       },
     }),
   ]);

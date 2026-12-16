@@ -370,7 +370,7 @@ jobs:
       # Unpacked at the working tree root it would ride along with git add -A in "commit and push changes" below and
       # pollute the repo (#564 — pr_body.md was committed on every release since v4.4.1).
       - name: Download summary file
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           name: pr-content
           path: ${{ runner.temp }}/pr-content

@@ -1181,7 +1181,7 @@
   "update.phase.queued": "대기 중",
   "update.phase.backup": "백업 중",
   "update.phase.install": "설치 중",
-  "update.phase.migrate": "데이터 변환 중",
+  "update.phase.migrate": "데이터 옮기는 중",
   "update.phase.start": "시작하는 중",
   "update.phase.verify": "확인 중",
   "update.phase.harness": "AI 도구 다시 연결 중",

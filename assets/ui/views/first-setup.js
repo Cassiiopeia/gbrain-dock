@@ -73,7 +73,7 @@ const SCREENS = {
 
 const willCopy = () => validBrains().length > 0 && !state.isBrainSkipped;
 const canGo = () => !willCopy() || (state.plan !== null && !state.plan.blockedBy);
-const planSummary = () => (willCopy() && state.plan ? t("firstSetup.needs", { size: formatSize(state.plan.sizeBytes) }) : "");
+const planSummary = () => [willCopy() && state.plan ? t("firstSetup.needs", { size: formatSize(state.plan.sizeBytes) }) : "", t("firstSetup.continueNote")].filter(Boolean).join(" ");
 const doneSummary = () => [state.applied ? t("firstSetup.doneCopied", { count: state.applied.ledger.fileCount }) : t("firstSetup.doneNothing"), state.failedTools.length ? t("firstSetup.toolsFailed", { tools: state.failedTools.join(", ") }) : ""].filter(Boolean).join(" ");
 
 /** Draws the screen; `isNewScreen` lets its content move in (a repaint inside a screen stays still). */
@@ -220,11 +220,13 @@ function onClick(event) {
 async function connectAndFinish() {
   state.failedTools = await connectTools(state.tools);
   await startHistory(state.history).catch(() => {});
-  finish();
+  await finish();
 }
 
-/** Hands over to the install steps (onboarding view): they check what is there, install what is missing and connect the tools. */
-function finish() {
+/** The press on this screen is the yes: starts the install (only what is missing) and shows its steps (onboarding view). */
+async function finish() {
+  // A run already going, or a failed start, is shown by the onboarding view itself
+  await post("/api/onboarding/flow", {}).catch(() => {});
   navigateTo("onboarding");
 }
 

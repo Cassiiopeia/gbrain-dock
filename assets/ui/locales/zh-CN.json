@@ -1501,6 +1501,7 @@
   "firstSetup.needs": "需要 {size}",
   "firstSetup.copyAndContinue": "复制并继续",
   "firstSetup.continue": "继续",
+  "firstSetup.continueNote": "只下载缺少的部分（最多约 2.3 GB）。会修改已开启工具的设置文件，原文件会备份。",
   "firstSetup.doneTitle": "brain 已就位",
   "firstSetup.doneCopied": "已复制并校验 {count} 个文件。",
   "firstSetup.doneNothing": "没有需要复制的内容。",

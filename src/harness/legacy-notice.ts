@@ -53,7 +53,9 @@ export function snapshotLegacyConnections(ctx: Pick<Ctx, "stateDir" | "now">): v
   const connections: LegacyConnection[] = listReceipts(ctx.stateDir)
     .filter((receipt) => receipt.items.length > 0)
     .filter((receipt) => !choices.choices[choiceKey({ harness: receipt.harness as never, root: receipt.root })])
-    .map((receipt) => ({ harness: receipt.harness, target: receipt.target, label: labelOf(receipt.harness, receipt.target) }));
+    .map((receipt) => ({ harness: receipt.harness, target: receipt.target, label: labelOf(receipt.harness, receipt.target) }))
+    // Same order on every start (directory listing order differs between systems)
+    .sort((a, b) => a.label.localeCompare(b.label));
   const state: LegacyNoticeState = { schema: 1, status: connections.length ? "pending" : "none", connections, createdAt: ctx.now().toISOString() };
   writeJsonAtomic(legacyNoticePath(ctx), state);
 }

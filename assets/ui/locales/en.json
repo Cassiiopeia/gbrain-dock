@@ -1573,17 +1573,18 @@
   "install.readyNext": "Next, choose where your documents are.",
   "install.readyPartial": "Search works with keywords. Meaning-based search turns on once Ollama and its model work.",
   "install.failedTitle": "Stopped at \"{step}\"",
-  "install.failedBody": "Nothing else was changed. Try again, or do this step by hand.",
+  "install.failedBody": "Finished steps are kept. Try again, or do this step by hand.",
   "install.tryAgain": "Try again",
   "install.byHand": "Do it by hand",
   "install.recheck": "Check again",
   "install.lineLabel": "Current command or path",
-  "legacy.title": "Some AI tools were connected earlier without asking you",
-  "legacy.body": "An older version of GBrain-Dock connected the tools below. Keep them, or disconnect the ones you do not want. Nothing changes until you press Done.",
+  "legacy.title": "Some AI tools are connected, and we have no record that you chose it",
+  "legacy.body": "Keep them, or disconnect the ones you do not want. Nothing changes until you press Done.",
   "legacy.keep": "Keep",
   "legacy.disconnect": "Disconnect",
   "legacy.done": "Done",
   "legacy.saved": "Saved. This will not be shown again.",
   "legacy.failed": "Could not disconnect: {tools}. Try again.",
-  "legacy.groupAria": "{tool}: keep or disconnect"
+  "legacy.groupAria": "{tool}: keep or disconnect",
+  "install.sizeOf": "{done} of {total}"
 }

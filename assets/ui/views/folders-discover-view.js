@@ -15,7 +15,6 @@ const PHASE_TEXT = {
   sweep: t("foldersDiscoverView.phaseSweep"),
   ai: t("foldersDiscoverView.phaseAi"),
 };
-const PHASE_PCT = { priority: 15, drives: 45, sweep: 78 };
 const LIMIT_TEXT = {
   time: t("foldersDiscoverView.limitTime"),
   dirs: t("foldersDiscoverView.limitDirs"),
@@ -114,7 +113,10 @@ function progressHtml(view) {
   const asking = view.status === "asking_ai";
   const phase = asking ? "ai" : view.phase ?? "priority";
   const counters = view.counters;
-  const pct = asking ? 70 + Math.round((view.ai.batchList.filter((batch) => batch.status === "done" || batch.status === "failed").length / Math.max(1, view.ai.batches)) * 30) : PHASE_PCT[phase] ?? 10;
+  // Only the AI batches have a known total; the folder sweep does not
+  const finishedBatches = asking ? view.ai.batchList.filter((batch) => batch.status === "done" || batch.status === "failed").length : 0;
+  const isKnown = asking && view.ai.batches > 0;
+  const bar = isKnown ? `<div class="progress-fill" style="width:${Math.round((finishedBatches / view.ai.batches) * 100)}%"></div>` : `<div class="progress-fill progress-indeterminate"></div>`;
   const reused = counters.cacheHits ? ` · ${t("foldersDiscoverView.reusedResults", { n: counters.cacheHits.toLocaleString(LOCALE) })}` : "";
   return `
     <div role="status" aria-live="polite">
@@ -123,7 +125,7 @@ function progressHtml(view) {
           <div class="muted">${t("foldersDiscoverView.progressLine", { dirs: counters.scannedDirs.toLocaleString(LOCALE), candidates: view.candidates.length, elapsed: esc(fmtSeconds(view.elapsedMs)) })}${reused}</div></div>
         <button class="btn btn-sm" type="button" data-act="cancel">${t("foldersDiscoverView.cancel")}</button>
       </div>
-      <div class="progress-track" style="margin-top:10px;"><div class="progress-fill" style="width:${pct}%"></div></div>
+      <div class="progress-track" style="margin-top:10px;" role="progressbar" aria-busy="true">${bar}</div>
     </div>`;
 }
 

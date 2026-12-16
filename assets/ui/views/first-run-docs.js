@@ -3,18 +3,15 @@
 
 import { apiFetch, esc, showToast, withBusy } from "../core.js";
 import { LOCALE, t } from "../i18n.js";
-import { progressBarHtml } from "./flow.js";
 import { isRunning } from "./folders-discover-view.js";
 import { detailsHtml, rowHtml } from "./set-rows.js";
 
 const POLL_MS = 700;
-const PHASE_PCT = { priority: 15, drives: 45, sweep: 78 };
 const num = (value) => value.toLocaleString(LOCALE);
 
 function searchingRow(view) {
-  const pct = view?.status === "asking_ai" ? 90 : PHASE_PCT[view?.phase] ?? 8;
   const found = view ? t("firstRunDocs.searchProgress", { dirs: num(view.counters.scannedDirs), candidates: num(view.candidates.length) }) : t("firstRunDocs.starting");
-  return rowHtml({ label: t("firstRunDocs.searchingLabel"), help: found, extra: `<div class="first-run-bar">${progressBarHtml(pct)}</div>` });
+  return rowHtml({ label: t("firstRunDocs.searchingLabel"), help: found, extra: `<div class="first-run-bar"><div class="progress-track" role="progressbar" aria-busy="true" aria-label="${esc(t("firstRunDocs.searchingLabel"))}"><div class="progress-fill progress-indeterminate"></div></div></div>` });
 }
 
 function emptyRow(error) {

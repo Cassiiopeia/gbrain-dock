@@ -61,3 +61,6 @@ body.install-open .content { max-width: 928px; margin: 0 auto; padding: 0 24px; 
 .ip[data-ip-state="done"] .ip-steps, .ip[data-ip-state="partial"] .ip-steps { display: none; }
 .ip[data-ip-state="done"], .ip[data-ip-state="partial"] { padding-bottom: 0; }
 body.install-open #first-run-dots { padding-top: 16px; }
+
+/* Korean breaks between words, never inside one */
+.ip-title, .ip-lead, .ip-note { word-break: keep-all; text-wrap: pretty; }

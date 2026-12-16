@@ -1573,17 +1573,18 @@
   "install.readyNext": "다음은 문서가 있는 폴더를 고르는 거예요.",
   "install.readyPartial": "키워드 검색은 바로 쓸 수 있어요. Ollama와 모델이 준비되면 뜻으로 찾는 검색도 켜져요.",
   "install.failedTitle": "{step}에서 멈췄어요",
-  "install.failedBody": "다른 건 바뀌지 않았어요. 다시 시도하거나 이 단계를 직접 해볼 수 있어요.",
+  "install.failedBody": "끝난 단계는 그대로 남아 있어요. 다시 시도하거나 이 단계를 직접 해볼 수 있어요.",
   "install.tryAgain": "다시 시도",
   "install.byHand": "직접 하기",
   "install.recheck": "다시 확인",
   "install.lineLabel": "지금 실행 중인 명령 또는 경로",
-  "legacy.title": "일부 AI 도구가 예전에 묻지 않고 연결됐어요",
-  "legacy.body": "예전 버전의 GBrain-Dock이 아래 도구를 연결했어요. 그대로 두거나, 원하지 않는 도구는 연결을 끊을 수 있어요. 완료를 누르기 전에는 아무것도 바뀌지 않아요.",
+  "legacy.title": "일부 AI 도구가 연결돼 있는데, 직접 고른 기록이 없어요",
+  "legacy.body": "그대로 두거나, 원하지 않는 도구는 연결을 끊을 수 있어요. 완료를 누르기 전에는 아무것도 바뀌지 않아요.",
   "legacy.keep": "유지",
   "legacy.disconnect": "연결 끊기",
   "legacy.done": "완료",
   "legacy.saved": "저장했어요. 이 안내는 다시 나오지 않아요.",
   "legacy.failed": "연결을 끊지 못했어요: {tools}. 다시 시도해 주세요.",
-  "legacy.groupAria": "{tool}: 유지 또는 연결 끊기"
+  "legacy.groupAria": "{tool}: 유지 또는 연결 끊기",
+  "install.sizeOf": "{done} / {total}"
 }

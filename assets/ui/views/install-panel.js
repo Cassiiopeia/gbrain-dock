@@ -181,7 +181,9 @@ export function mountInstallPanel(host, { isFirstRun }) {
     const right = host.querySelector("[data-ip-right]");
     const finishedCount = flow.steps.filter((candidate) => isFinishedStatus(candidate.status)).length;
     const isSizeKnown = progress?.total && progress.bytes != null;
-    left.textContent = isSizeKnown ? `${formatSize(progress.bytes)} / ${formatSize(progress.total)}` : t("install.stepCount", { current: Math.min(finishedCount + 1, flow.steps.length), total: flow.steps.length });
+    // The bar is the whole install; the size belongs to the running step, so the caption says both
+    const stepText = t("install.stepCount", { current: Math.min(finishedCount + 1, flow.steps.length), total: flow.steps.length });
+    left.textContent = isSizeKnown ? `${stepText} \u00b7 ${t("install.sizeOf", { done: formatSize(progress.bytes), total: formatSize(progress.total) })}` : stepText;
     // The estimate comes from the measured speed of this step only
     const elapsedSeconds = (Date.now() - startedStepAt) / 1000;
     const isEstimateKnown = isSizeKnown && elapsedSeconds >= MINIMUM_SECONDS_FOR_ESTIMATE && progress.bytes > 0 && progress.bytes < progress.total;

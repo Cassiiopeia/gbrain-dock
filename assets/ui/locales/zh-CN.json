@@ -1573,17 +1573,18 @@
   "install.readyNext": "接下来选择文档所在的文件夹。",
   "install.readyPartial": "关键词搜索可以使用。Ollama 和模型就绪后，将启用语义搜索。",
   "install.failedTitle": "在“{step}”处停止",
-  "install.failedBody": "其他内容没有改动。可以重试，或手动完成此步骤。",
+  "install.failedBody": "已完成的步骤会保留。可以重试，或手动完成此步骤。",
   "install.tryAgain": "重试",
   "install.byHand": "手动完成",
   "install.recheck": "重新检查",
   "install.lineLabel": "当前命令或路径",
-  "legacy.title": "部分 AI 工具曾在未询问你的情况下被连接",
-  "legacy.body": "旧版 GBrain-Dock 连接了下面的工具。可以保留，也可以断开不需要的。点击“完成”之前不会有任何改动。",
+  "legacy.title": "部分 AI 工具已连接，但我们没有你选择它们的记录",
+  "legacy.body": "可以保留，也可以断开不需要的。点击“完成”之前不会有任何改动。",
   "legacy.keep": "保留",
   "legacy.disconnect": "断开",
   "legacy.done": "完成",
   "legacy.saved": "已保存。此提示不会再显示。",
   "legacy.failed": "无法断开：{tools}。请重试。",
-  "legacy.groupAria": "{tool}：保留或断开"
+  "legacy.groupAria": "{tool}：保留或断开",
+  "install.sizeOf": "{done} / {total}"
 }

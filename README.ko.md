@@ -40,6 +40,8 @@
 
 코드 서명이 없어 SmartScreen이 경고할 수 있습니다. **추가 정보 → 실행**을 누르세요. 같은 릴리스의 `gbrain-dock.exe.sha256`으로 확인할 수 있습니다.
 
+어디서 빌드됐는지 확인: 릴리스 파일에는 GitHub 빌드 증명(attestation)이 붙습니다. [GitHub CLI](https://cli.github.com/)로 `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock`를 실행하면 이 저장소의 릴리스 워크플로가 만든 파일인지 확인할 수 있습니다.
+
 ### macOS 12 이상 (Apple Silicon, Intel, 실험 단계)
 
 macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 부분이 있을 수 있습니다.

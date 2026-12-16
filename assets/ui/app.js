@@ -236,8 +236,11 @@ const START_VIEWS = ["", "onboarding", "dashboard"];
 void loadFeatures().then(async () => {
   if (START_VIEWS.includes(location.hash.slice(1)) && (await shouldOpenGuide())) {
     // A new install starts with the first-setup screens; the guide stays reachable from them (join a team)
-    selectView("first-setup");
-    history.replaceState(null, "", "#first-setup");
+    // An install already started (window closed and opened again) goes back to its progress screen instead
+    const flow = await apiFetch("/api/onboarding/flow").catch(() => null);
+    const view = flow && flow.status !== "idle" ? "onboarding" : "first-setup";
+    selectView(view);
+    history.replaceState(null, "", `#${view}`);
   }
   void paintBrainSwitch();
   void renderActiveView();

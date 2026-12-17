@@ -9,7 +9,7 @@
   <img src="docs/images/dashboard-zh-CN.png" alt="状态面板：健康检查、gbrain 服务器、Ollama、嵌入模型和 LLM" width="100%">
 </picture>
 
-**[gbrain](https://github.com/garrytan/gbrain) 的非官方桌面控制台。** 它在一台电脑上安装 gbrain、保持其运行，并把这台电脑上的 AI 编程工具连接到 gbrain。本项目与 gbrain 项目无隶属关系。
+**让你的 AI 编程工具共享同一份记忆。** GBrain-Dock 一键把 [gbrain](https://github.com/garrytan/gbrain) 装到你的电脑上、保持运行、连接你的工具并总结会话，封闭网络中同样可用。
 
 适合想让本机上的 AI 编程工具记住同一批笔记和对话、又不想手动搭建知识服务器的人。
 
@@ -228,4 +228,6 @@ Windows：**设置 → 应用 → 已安装的应用 → GBrain-Dock → 卸载*
 
 ## 许可证
 
-[MIT](LICENSE)。gbrain 是另一个独立项目，有其自己的许可证。
+[MIT](LICENSE)。
+
+<sub>gbrain 是 garrytan 的独立项目，使用其自己的许可证。GBrain-Dock 独立开发。</sub>

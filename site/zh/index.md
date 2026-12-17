@@ -4,7 +4,7 @@ title: GBrain-Dock
 hero:
   name: GBrain-Dock
   text: "为你的电脑一键部署 gbrain"
-  tagline: "gbrain 的非官方桌面控制台：安装、保持运行、连接 AI 编程工具并总结会话。支持封闭网络。"
+  tagline: "让你的 AI 编程工具共享同一份记忆：安装 gbrain、保持运行、连接工具并总结会话。支持封闭网络。"
   image:
     src: /logo.svg
     alt: GBrain-Dock

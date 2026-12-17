@@ -4,7 +4,7 @@ title: GBrain-Dock
 hero:
   name: GBrain-Dock
   text: "내 컴퓨터를 위한 원클릭 gbrain"
-  tagline: "gbrain용 비공식 데스크톱 콘솔. 설치하고, 계속 실행되게 관리하고, AI 코딩 도구를 연결하고, 세션을 요약합니다. 폐쇄망에서도 동작합니다."
+  tagline: "AI 코딩 도구들이 하나의 기억을 함께 씁니다. gbrain을 설치하고, 계속 실행되게 지키고, 도구를 연결하고, 세션을 요약합니다. 폐쇄망에서도 동작합니다."
   image:
     src: /logo.svg
     alt: GBrain-Dock

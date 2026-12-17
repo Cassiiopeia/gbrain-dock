@@ -179,9 +179,14 @@ export function readUpdateState(ctx: Ctx): GbrainUpdateState {
   };
 }
 
-/** Why an automatic run leaves `latest` alone: an update to it failed, or a manual rollback left it. Manual apply still works. */
+/** A failed update or rollback whose restore failed too. */
+export const isRestoreBroken = (result: GbrainUpdateResult | null): boolean => result?.state === "failed" && result.steps.some((step) => step.startsWith("restore failed"));
+
+/** Why an automatic run leaves `latest` alone: restore failed (any build), an update to it failed, or a manual rollback left it. Manual apply still works. */
 export function autoHoldReason(lastResult: GbrainUpdateResult | null, latest: GbrainBuild | null): string | null {
   if (!lastResult || !latest) return null;
+  // The engine could not be put back: installing any build on top of it could make it worse.
+  if (isRestoreBroken(lastResult)) return "the last update could not be undone; automatic updates are paused";
   if (lastResult.action === "update" && lastResult.state !== "updated" && isSameBuild(lastResult.to, latest)) {
     return `the update to ${latest.version ?? latest.commit} ended ${lastResult.state}; not retried automatically`;
   }

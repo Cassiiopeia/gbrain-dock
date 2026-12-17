@@ -1,6 +1,7 @@
 // gbrain-dock config                         show config.json merged over the defaults (no secrets live there)
 // gbrain-dock config --set key.path=value    plan one change; with --apply write it
 
+import { isKnownFeature } from "../core/trial-features.ts";
 import { LOG_SOURCE_IDS } from "../logs/sources.ts";
 import { isAbsolutePath, isInstallSource } from "../core/gbrain-source.ts";
 import { isLanguage, LANGUAGES, setLanguage } from "../core/i18n.ts";
@@ -24,6 +25,7 @@ function typeName(v: unknown): string {
 
 /** Check one value against the default at the same path; returns the value to store. */
 export function validateConfigValue(path: string[], value: unknown): unknown {
+  if (path[0] === "features") return validateFeatureValue(path, value);
   const key = path.join(".");
   if (path.length === 0 || key === "version") throw new DockError("bad_config_key", `${key || "(empty)"} cannot be set`);
   if (path[0] === "management") throw new DockError("bad_config_key", "management is changed with: gbrain-dock admin connect (the key is checked first)");
@@ -106,6 +108,17 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
   if (key === "language" && !isLanguage(value)) throw new DockError("bad_config_value", `language is one of ${LANGUAGES.map((entry) => entry.id).join(", ")}`);
   if (key === "gbrain.channel" && !/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/.test(value)) throw new DockError("bad_config_value", "gbrain.channel is stable or a tag or commit of garrytan/gbrain");
   return value;
+}
+
+/** features.choices.<id> and features.seen take only ids of the trial feature list. */
+function validateFeatureValue(path: string[], value: unknown): unknown {
+  const isGroup = path.length === 1 || (path.length === 2 && path[1] === "choices");
+  if (isGroup && value && typeof value === "object" && !Array.isArray(value)) {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, validateFeatureValue([...path, key], entry)]));
+  }
+  if (path[1] === "choices" && path.length === 3 && isKnownFeature(path[2]) && typeof value === "boolean") return value;
+  if (path[1] === "seen" && path.length === 2 && Array.isArray(value) && value.every((id) => typeof id === "string" && isKnownFeature(id))) return value;
+  throw new DockError("bad_config_value", `${path.join(".")}: unknown feature or wrong value`);
 }
 
 /** docsFolders: a list of paths or { path, source?, extensions?, exclude? }; paths get the default source and extensions. */

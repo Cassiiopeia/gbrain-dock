@@ -1,0 +1,37 @@
+/* Trial features: introduction card, preview outline and bar, work strip. */
+.trial-card { position: fixed; right: 16px; bottom: 16px; z-index: 40; width: min(320px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); overflow: hidden; animation: trial-rise 0.28s cubic-bezier(0.32, 0.72, 0, 1); }
+.trial-card-body { padding: 14px 16px 16px; }
+.trial-card h2 { margin: 2px 0 4px; font-size: 16px; }
+.trial-card p { margin: 0; color: var(--text-muted); font-size: 13px; }
+.trial-eyebrow { color: var(--accent); font-size: 11px; font-weight: 600; }
+.trial-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.trial-art { padding: 18px 20px; display: grid; gap: 8px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.trial-art span { height: 14px; border-radius: var(--radius-s); background: var(--border); }
+.trial-art-strip { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--accent); }
+.trial-art-strip i { width: 36%; height: 8px; border-radius: var(--radius-s); background: var(--border); }
+.trial-art-strip b { flex: 1; height: 6px; border-radius: var(--radius-s); background: var(--accent); transform-origin: left; animation: trial-fill 3s ease-in-out infinite; }
+.trial-outline { position: fixed; inset: 0; z-index: 45; pointer-events: none; box-shadow: inset 0 0 0 2px var(--trial-glow), inset 0 0 40px -6px color-mix(in srgb, var(--trial-glow) 60%, transparent); animation: trial-fade 0.3s ease-out; }
+#trial-bar-slot { position: sticky; top: 0; z-index: 46; background: var(--bg); }
+#trial-bar-slot:not(:empty) { padding: 8px 0; }
+.trial-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; width: max-content; max-width: calc(100% - 24px); margin: 0 auto; padding: 6px 8px; border-radius: var(--radius-xl); border: 1px solid var(--trial-glow); background: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--trial-glow) 18%, transparent), 0 10px 28px rgba(0, 0, 0, 0.18); animation: trial-drop 0.32s cubic-bezier(0.32, 0.72, 0, 1); }
+.trial-bar-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-m); background: var(--trial-glow); color: #fff; }
+.trial-bar-text { display: flex; flex-direction: column; line-height: 1.25; font-size: 13px; }
+.trial-bar-text span { color: var(--text-muted); font-size: 12px; }
+.trial-bar-actions { display: flex; gap: 8px; }
+.topbar { top: var(--trial-bar-height, 0px); }
+@media (min-width: 761px) { .sidebar { top: var(--trial-bar-height, 0px); height: calc(100vh - var(--trial-bar-height, 0px)); } }
+:root { --trial-glow: #3b82f6; }
+.activity-strip { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 6px 24px; border-bottom: 1px solid var(--border); font-size: 13px; animation: trial-fade 0.2s ease-out; }
+.activity-strip.hidden, .activity-strip:empty { display: none; }
+.strip-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip-track { flex: 1; min-width: 80px; }
+@keyframes trial-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes trial-drop { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes trial-fade { from { opacity: 0; } }
+@keyframes trial-fill { 0% { transform: scaleX(0.1); } 70%, 100% { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .trial-card, .trial-outline, .trial-bar, .activity-strip, .trial-art-strip b { animation: none; }
+}
+@media (max-width: 640px) { .trial-bar-text { flex-basis: calc(100% - 40px); } }
+/* body is 100% tall: the bar would stop sticking after one screen. */
+body:has(.trial-bar) { height: auto; min-height: 100%; }

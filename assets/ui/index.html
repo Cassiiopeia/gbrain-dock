@@ -15,8 +15,10 @@
   <link rel="stylesheet" href="/guide.css">
   <link rel="stylesheet" href="/first-setup.css">
   <link rel="stylesheet" href="/install-panel.css">
+  <link rel="stylesheet" href="/features.css">
 </head>
 <body>
+  <div id="trial-bar-slot"></div>
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand">
@@ -112,6 +114,8 @@
         </div>
       </header>
 
+      <div id="activity-strip" class="activity-strip hidden"></div>
+
       <main id="content" class="content" aria-live="polite">
         <div class="card" aria-busy="true"><span class="sr-only">{{common.loading}}</span><span class="skel skel-title"></span><span class="skel skel-line" style="width:92%"></span><span class="skel skel-line" style="width:78%"></span><span class="skel skel-line" style="width:60%"></span></div>
       </main>
@@ -129,6 +133,7 @@
     </div>
   </div>
 
+  <div id="trial-root"></div>
   <div id="toast-root" class="toast-root" aria-live="assertive"></div>
 
   <script type="module" src="/app.js"></script>

@@ -240,7 +240,7 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
   };
 }
 
-function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: ApiKeyAccess): Pick<EngineAdapter, "getSettings" | "saveSettings"> {
+function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: ApiKeyAccess): Pick<EngineAdapter, "getSettings" | "saveSettings" | "getFeatureSettings" | "saveFeatureSettings"> {
   const { ctx } = deps;
 
   async function settings(): Promise<SettingsView> {
@@ -265,6 +265,10 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
 
   return {
     getSettings: settings,
+    getFeatureSettings: async () => (await calls.getConfig()).features,
+    async saveFeatureSettings(patch) {
+      await calls.putConfig({ features: patch.choices && Object.keys(patch.choices).length ? patch : { seen: patch.seen } });
+    },
 
     async saveSettings(patch) {
       const configPatch: Record<string, unknown> = {};

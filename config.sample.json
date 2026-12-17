@@ -48,6 +48,10 @@
     "sessions": true,
     "maskSecrets": false
   },
+  "features": {
+    "choices": {},
+    "seen": []
+  },
   "recall": {
     "enabled": true,
     "minPromptChars": 8,

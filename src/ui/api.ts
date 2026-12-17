@@ -10,6 +10,8 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
 
   return {
     getFeatures: () => impl.getFeatures(),
+    getFeatureSettings: () => impl.getFeatureSettings(),
+    saveFeatureSettings: (patch) => impl.saveFeatureSettings(patch),
     getStatus: () => impl.getStatus(),
     controlServer: (action) => impl.controlServer(action),
     stopServe: () => impl.stopServe(),

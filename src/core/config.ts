@@ -102,6 +102,8 @@ export interface AppConfig {
   };
   /** Language of the UI, tray and messages, and of the text written into harness instruction blocks (zh-CN uses English there). */
   language: Language;
+  /** What a person chose about the trial features (core/trial-features.ts). */
+  features: import("./trial-features.ts").FeatureSettings;
   /** Document folders imported into gbrain: only folders whose documents changed are imported again. */
   docsFolders: DocsFolder[];
   ingest: {
@@ -230,6 +232,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   paths: { bun: null, gbrainCli: null, gbrainHome: null, ollama: null, caFile: null },
   network: { proxy: null, noProxy: null, verifyTls: true, npmRegistry: null },
   capture: { sessions: true, maskSecrets: false },
+  features: { choices: {}, seen: [] },
   recall: { enabled: true, minPromptChars: 8, timeoutMs: 20000, limit: 5, snippetChars: 400 },
   language: "en",
   docsFolders: [],

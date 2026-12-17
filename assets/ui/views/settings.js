@@ -1,3 +1,4 @@
+import { mountFeatureSettings } from "./feature-settings.js";
 import { apiFetch, esc, navigateTo, productName, runAction, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { skelCard, skelTable, slot } from "../loader.js";
@@ -145,6 +146,7 @@ export async function renderSettings(root, ctx) {
   ctx.frame(`
     <div class="sec-group" id="set-nav-language" data-section>${slot("settings-language", skelCard(1))}</div>
     <div class="sec-group" id="set-nav-guide" data-section><div id="settings-guide">${sectionHtml({ title: t("guide.settingsTitle") }, [rowHtml({ label: t("guide.settingsLabel"), help: t("guide.settingsHelp"), control: `<button class="btn btn-sm" type="button" data-open-guide>${t("guide.settingsOpen")}</button>` })])}</div></div>
+    <div class="sec-group" id="set-nav-features"><div id="settings-features"></div></div>
     <div class="sec-group" id="set-nav-llm" data-section>${slot("settings-llm", skelCard(4))}</div>
     <div class="sec-group" id="set-nav-store" data-section>${slot("settings-store", skelCard(2))}</div>
     <div class="sec-group" id="set-nav-summary" data-section>${slot("settings-summary", skelCard(5))}</div>
@@ -155,6 +157,7 @@ export async function renderSettings(root, ctx) {
     <div class="sec-group" id="set-nav-uninstall" data-section><div id="settings-uninstall">${uninstallSectionHtml()}</div></div>
   `);
   bindUninstallSection(root);
+  void mountFeatureSettings(root.querySelector("#settings-features"));
   root.querySelector("[data-open-guide]")?.addEventListener("click", () => void navigateTo("guide"));
 
   const llmLoaded = ctx.card(root.querySelector("#settings-llm"), {

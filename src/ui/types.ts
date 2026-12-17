@@ -97,6 +97,7 @@ export interface SystemStatus {
   /** The gbrain server is starting (after an update, a restart or a stopped maintenance run): shown as "starting", not as a problem. */
   serverStarting?: boolean;
   onboardingCompleted: boolean;
+  isRestoreNeeded?: boolean;
   /** Joined a team and keeps no store on this PC: nothing local is missing. */
   isJoinOnly?: boolean;
   components: ComponentStatus[];

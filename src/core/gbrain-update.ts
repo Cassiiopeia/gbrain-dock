@@ -7,7 +7,7 @@
 // <stateDir>/backups/gbrain-<stamp>/ { manifest.json, package/ (bun's install/global folder), brain/ (.gbrain copy) }.
 
 import { PRODUCT_NAME } from "./product.ts";
-import { rmSync } from "node:fs";
+import { rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { DockError } from "./contract.ts";
 import { tlsFetch, type FetchFn } from "./download.ts";
@@ -16,12 +16,15 @@ import type { Ctx } from "./context.ts";
 import { errorMessage } from "./errors.ts";
 import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 import { compareGbrainVersions, isSameBuild, isSameCommit, readInstalledGbrain, type GbrainBuild } from "./gbrain-build.ts";
-import { listBackups, restoreBackup, type GbrainBackup } from "./gbrain-backup.ts";
+import { inspectBrain } from "./brain.ts";
+import { findRollbackTarget, listBackups, type GbrainBackup } from "./gbrain-backup.ts";
+import { discardCopy, restoreBackup } from "./gbrain-restore.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { withTlsFallback } from "./tls.ts";
 
 export * from "./gbrain-build.ts";
 export * from "./gbrain-backup.ts";
+export * from "./gbrain-restore.ts";
 export * from "./gbrain-install.ts";
 
 export const STABLE_CHANNEL = "stable";
@@ -57,6 +60,8 @@ export interface GbrainUpdateState {
   lastResult: GbrainUpdateResult | null;
   /** The build a rollback would return to (newest kept backup; its brain copy is from createdAt), or null. */
   rollbackTo: (GbrainBuild & { createdAt: string }) | null;
+  /** The brain could not be put back (or is gone while a backup has it): rolling back is what to do next. */
+  isRestoreNeeded: boolean;
   /** Why the automatic check will not install the available build (it failed before, or the user rolled back from it). */
   autoHold: string | null;
   /** Why the available build is not installed yet (the quiet-time gate); set by serve's status, null when it is not waiting for it. */
@@ -163,18 +168,23 @@ export function isUpdateWanted(channel: string, installed: GbrainBuild | null, l
 export function readUpdateState(ctx: Ctx): GbrainUpdateState {
   const read = readJsonObject(gbrainUpdateStatePath(ctx));
   const saved = read.state === "ok" ? (read.value as unknown as Partial<GbrainUpdateState>) : {};
-  const backups = listBackups(ctx);
+  const target = findRollbackTarget(listBackups(ctx));
+  const current = readInstalledGbrain(ctx);
+  // Offered only when the package comes with the backup or is installed already.
+  const rollback = target && (current || existsSync(join(target.dir, "package"))) ? target.manifest : null;
+  const lastResult = saved.lastResult ?? null;
   return {
     channel: ctx.config.gbrain.channel,
     autoUpdate: ctx.config.gbrain.autoUpdate,
-    current: readInstalledGbrain(ctx),
+    current,
     latest: saved.latest ?? null,
     updateAvailable: false,
     lastCheckAt: saved.lastCheckAt ?? null,
     lastCheckError: saved.lastCheckError ?? null,
-    lastResult: saved.lastResult ?? null,
+    lastResult,
+    isRestoreNeeded: isRestoreBroken(lastResult) || (!!rollback && !!lastResult && !inspectBrain(ctx).initialized),
     autoHold: null,
-    rollbackTo: backups[0]?.manifest.hasPackage ? { version: backups[0].manifest.build.version, commit: backups[0].manifest.build.commit, createdAt: backups[0].manifest.createdAt } : null,
+    rollbackTo: rollback ? { version: rollback.build.version, commit: rollback.build.commit, createdAt: rollback.createdAt } : null,
     inProgress: null,
   };
 }
@@ -248,9 +258,20 @@ export async function recoverInterruptedUpdate(ctx: Ctx, isAlive: (pid: number) 
   const backup = listBackups(ctx).find((b) => b.dir === marker.backupDir);
   clearInProgressMarker(ctx);
   if (!backup) return `an interrupted gbrain ${marker.action ?? "update"} left no backup to restore`;
-  const rebind = await restoreBackup(ctx, backup);
+  const action = marker.action === "rollback" ? "rollback" : "update";
+  let rebind: string | null;
+  try {
+    rebind = await restoreBackup(ctx, backup);
+  } catch (e) {
+    // Recorded, so the screen says it and offers the rollback; the backup stays.
+    writeUpdateState(ctx, {
+      lastResult: { action, state: "failed", from: null, to: null, at: ctx.now().toISOString(), error: `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}`, steps: [`restore failed: ${errorMessage(e)}`] },
+    });
+    throw e;
+  }
+  discardCopy(ctx, backup.dir);
   writeUpdateState(ctx, {
-    lastResult: { action: marker.action === "rollback" ? "rollback" : "update", state: "rolled_back", from: null, to: null, at: ctx.now().toISOString(), error: "gbrain-dock stopped during the job; the backup was restored at the next start", steps: [`restored ${backup.manifest.build.version ?? "previous"} from ${backup.dir}${rebind ? ` (${rebind})` : ""}`] },
+    lastResult: { action, state: "rolled_back", from: null, to: null, at: ctx.now().toISOString(), error: "gbrain-dock stopped during the job; the backup was restored at the next start", steps: [`restored ${backup.manifest.build.version ?? "previous"} from ${backup.dir}${rebind ? ` (${rebind})` : ""}`] },
   });
   return `restored gbrain ${backup.manifest.build.version ?? ""} from ${backup.dir} after an interrupted ${marker.action ?? "update"}`;
 }

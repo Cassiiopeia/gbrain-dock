@@ -5,6 +5,7 @@
 // A timer checks GitHub every gbrain.checkIntervalHours while gbrain.autoUpdate is on and installs what the channel names.
 // The checks on the started server live in gbrain-verify.ts.
 
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig } from "../core/config.ts";
 import { DockError } from "../core/contract.ts";
@@ -16,11 +17,12 @@ import { SingleFlight } from "../core/single-flight.ts";
 import { isInside } from "../maintenance/doc-discover-paths.ts";
 import { getSecret } from "../core/secrets.ts";
 import {
-  checkGbrainUpdate, clearInProgressMarker, createBackup, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
+  checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, createBackup, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
   locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, restoreBackup,
   runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, writeInProgressMarker, writeVersionRecord, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
 } from "../core/gbrain-update.ts";
+import { runRollback, type RollbackSteps } from "./gbrain-rollback-job.ts";
 import { defaultHarnessSnapshot, reapplyHarness, verifyGbrain, type VerifyInput } from "./gbrain-verify.ts";
 import { probeHealth, type FetchLike } from "./probes.ts";
 import type { InstallGate } from "./quiet.ts";
@@ -61,7 +63,7 @@ export interface GbrainUpdaterDeps {
 
 const startingError = () => new DockError("already_running", "a gbrain update or rollback is already being started", "gbrain-dock gbrain-update  (progress)");
 
-type Phase = "queued" | "backup" | "install" | "migrate" | "start" | "verify" | "harness" | "restore" | "done";
+export type Phase = "queued" | "backup" | "install" | "migrate" | "start" | "verify" | "harness" | "restore" | "done";
 
 export class GbrainUpdater {
   private progress: { action: "update" | "rollback"; phase: Phase; startedAt: string } | null = null;
@@ -107,10 +109,11 @@ export class GbrainUpdater {
     return this.withSchedule(this.freshCtx(), state);
   }
 
-  private async preflight(ctx: Ctx): Promise<{ token: string; bun: string }> {
+  /** forRollback: a missing brain or package is what the rollback repairs. */
+  private async preflight(ctx: Ctx, forRollback = false): Promise<{ token: string; bun: string }> {
     if (this.progress) throw new DockError("already_running", `a gbrain ${this.progress.action} is already ${this.progress.phase === "queued" ? "queued" : "running"}`, "gbrain-dock gbrain-update  (progress)");
-    if (!locateGbrainPackage(ctx)) throw new DockError("gbrain_not_installed", "gbrain is not installed as a bun global package; gbrain-dock updates only that install", "gbrain-dock setup --apply");
-    if (!inspectBrain(ctx).initialized) throw new DockError("brain_not_initialized", "the brain is not initialized; the update verifies a running brain", "gbrain-dock setup --apply");
+    if (!forRollback && !locateGbrainPackage(ctx)) throw new DockError("gbrain_not_installed", "gbrain is not installed as a bun global package; gbrain-dock updates only that install", "gbrain-dock setup --apply");
+    if (!forRollback && !inspectBrain(ctx).initialized) throw new DockError("brain_not_initialized", "the brain is not initialized; the update verifies a running brain", "gbrain-dock setup --apply");
     const token = await (this.deps.mcpToken ?? ((c: Ctx) => getSecret(c, "mcp-token")))(ctx);
     if (!token) throw new DockError("mcp_token_missing", "gbrain-dock holds no MCP token; the update verifies the server through MCP with it", "gbrain-dock setup --apply");
     const bun = (this.deps.bun ?? findBun)(ctx);
@@ -163,9 +166,9 @@ export class GbrainUpdater {
 
   private async queueRollback(): Promise<{ started: GbrainUpdateState; done: Promise<GbrainUpdateResult> }> {
     const ctx = this.freshCtx();
-    const { token } = await this.preflight(ctx);
-    const target = listBackups(ctx)[0];
-    if (!target || !target.manifest.hasPackage) throw new DockError("no_backup", "no gbrain backup to roll back to", "a backup is made by each update");
+    const { token } = await this.preflight(ctx, true);
+    const target = findRollbackTarget(listBackups(ctx));
+    if (!target || !(locateGbrainPackage(ctx) || existsSync(join(target.dir, "package")))) throw new DockError("no_backup", "no gbrain backup to roll back to", "a backup is made by each update");
     let harnessBefore: string;
     try {
       harnessBefore = await (this.deps.harnessSnapshot ?? defaultHarnessSnapshot)(ctx);
@@ -179,7 +182,7 @@ export class GbrainUpdater {
     const { result } = this.deps.queue.submit({
       kind: "gbrain_upgrade",
       label: `roll back gbrain to ${target.manifest.build.version ?? target.manifest.build.commit ?? "the previous version"}`,
-      run: () => this.runRollback(ctx, { token, target, from, harnessBefore }),
+      run: () => runRollback(this.jobSteps(), ctx, { token, target, from, harnessBefore }),
       describe: (r: GbrainUpdateResult) => `${r.state}: ${r.steps.join(", ")}`,
     });
     const done = this.settle(ctx, result);
@@ -234,7 +237,8 @@ export class GbrainUpdater {
     this.setPhase("restore", steps);
     try {
       await this.deps.server.stop({ maintenance: true });
-      const rebind = await restoreBackup(ctx, backup);
+      const rebind = await restoreBackup(ctx, backup, { gbrain: this.runner(ctx) });
+      discardCopy(ctx, backup.dir);
       steps.push(`restored ${backup.manifest.build.version ?? "previous"} from backup${rebind ? ` (${rebind})` : ""}`);
       // The new version may have rewritten gbrain's blocks and hooks already: run the restored version's setup again.
       // A failure here is reported and does not undo the restore.
@@ -250,6 +254,19 @@ export class GbrainUpdater {
       steps.push(`restore failed: ${errorMessage(e)}`);
       return `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}`;
     }
+  }
+
+  private jobSteps(): RollbackSteps {
+    return {
+      runner: (ctx) => this.runner(ctx),
+      setPhase: (phase, steps) => this.setPhase(phase, steps),
+      startAndVerify: (ctx, input, steps) => this.startAndVerify(ctx, input, steps),
+      restoreAfterFailure: (ctx, backup, steps, harnessBefore) => this.restoreAfterFailure(ctx, backup, steps, harnessBefore),
+    };
+  }
+
+  private runner(ctx: Ctx): GbrainRunner {
+    return (this.deps.gbrain ?? makeGbrainRunner)(ctx);
   }
 
   private async runUpdate(
@@ -282,7 +299,7 @@ export class GbrainUpdater {
       to.version = version;
       steps.push(`installed ${version}`);
       this.setPhase("migrate", steps);
-      const gbrain = (this.deps.gbrain ?? makeGbrainRunner)(ctx);
+      const gbrain = this.runner(ctx);
       await runGbrainMigrations(gbrain);
       steps.push("migrations applied");
       await this.startAndVerify(ctx, { ctx, expectedVersion: version, token: job.token, harnessBefore: job.harnessBefore }, steps);
@@ -296,44 +313,6 @@ export class GbrainUpdater {
     writeVersionRecord(ctx, { ref: job.latest.ref, commit: job.latest.commit, version: to.version, installedAt: ctx.now().toISOString() });
     this.setPhase("done", steps);
     return result("updated", null);
-  }
-
-  private async runRollback(
-    ctx: Ctx,
-    job: { token: string; target: GbrainBackup; from: (GbrainBuild & { ref: string | null }) | null; harnessBefore: string },
-  ): Promise<GbrainUpdateResult> {
-    const steps: string[] = [];
-    const back = job.target.manifest.build;
-    const result = (state: GbrainUpdateResult["state"], error: string | null): GbrainUpdateResult => ({ action: "rollback", state, from: job.from ? { version: job.from.version, commit: job.from.commit } : null, to: { version: back.version, commit: back.commit }, at: ctx.now().toISOString(), error, steps });
-    const location = locateGbrainPackage(ctx);
-    if (!location) return result("aborted", "gbrain is no longer installed as a bun global package; nothing was changed");
-    this.setPhase("backup", steps);
-    let current: GbrainBackup;
-    try {
-      // The current state becomes a backup too, so the rollback itself can be undone (and no data is lost).
-      current = await createBackup(ctx, location, "rollback");
-      writeInProgressMarker(ctx, current, "rollback");
-      steps.push(`backup of the current state ${current.dir}`);
-    } catch (e) {
-      // Nothing moved yet.
-      return result("aborted", `backup failed, nothing was changed: ${errorMessage(e)}`);
-    }
-    try {
-      this.setPhase("restore", steps);
-      const rebind = await restoreBackup(ctx, job.target);
-      steps.push(`restored ${back.version ?? "previous"} from ${job.target.dir}${rebind ? ` (${rebind})` : ""}`);
-      pruneBackups(ctx, KEEP_BACKUPS);
-      await this.startAndVerify(ctx, { ctx, expectedVersion: back.version, token: job.token, harnessBefore: job.harnessBefore }, steps);
-      writeVersionRecord(ctx, { ref: back.ref ?? "unknown", commit: back.commit, version: back.version, installedAt: ctx.now().toISOString() });
-    } catch (e) {
-      // The previous version does not run: return to the state from before the rollback.
-      const reason = errorMessage(e);
-      steps.push(`failed: ${reason}`);
-      const restoreError = await this.restoreAfterFailure(ctx, current, steps, job.harnessBefore);
-      return result("failed", restoreError ? `${reason}; ${restoreError}` : `${reason}; the state before the rollback was restored`);
-    }
-    this.setPhase("done", steps);
-    return result("rollback_done", null);
   }
 
   /** One automatic check (force: ignore the interval, used once after start); installs when the channel names another build and that build did not fail before. */

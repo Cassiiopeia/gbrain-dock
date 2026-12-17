@@ -8,8 +8,7 @@ import { brainDir } from "./brain.ts";
 import { errorMessage } from "./errors.ts";
 import { readJsonObject, stamp, writeJsonAtomic } from "./fsutil.ts";
 import { readInstalledGbrain, type GbrainBuild, type GbrainPackageLocation } from "./gbrain-build.ts";
-import { describeRebind, rebindRelocatedSources } from "./brain-rebind.ts";
-import { makeGbrainRunner, type GbrainRunner } from "./gbrain.ts";
+import { copyDir, discardCopy, disposableCopies, isUsableBrain } from "./gbrain-restore.ts";
 
 export const KEEP_BACKUPS = 2;
 
@@ -21,6 +20,8 @@ export interface BackupManifest {
   brainDir: string;
   hasPackage: boolean;
   hasBrain: boolean;
+  /** false: the brain could not be read when it was backed up; kept, never offered for rollback. */
+  isBrainReadable?: boolean;
 }
 
 export interface GbrainBackup {
@@ -45,7 +46,7 @@ export async function moveDir(from: string, to: string, opts: { retries?: number
       const code = (e as NodeJS.ErrnoException).code;
       if (code === "EXDEV") {
         // Another volume: copy, then remove the source.
-        cpSync(from, to, { recursive: true });
+        copyDir(from, to);
         rmSync(from, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
         return;
       }
@@ -71,27 +72,37 @@ export function listBackups(ctx: Pick<Ctx, "stateDir">): GbrainBackup[] {
   const root = gbrainBackupRoot(ctx);
   if (!existsSync(root)) return [];
   const out: GbrainBackup[] = [];
+  const discarded = new Set(disposableCopies(ctx));
   for (const name of readdirSync(root)) {
-    if (!name.startsWith("gbrain-")) continue;
+    if (!name.startsWith("gbrain-") || discarded.has(join(root, name))) continue;
     const read = readJsonObject(join(root, name, "manifest.json"));
     if (read.state === "ok") out.push({ dir: join(root, name), manifest: read.value as unknown as BackupManifest });
   }
   return out.sort((a, b) => (a.manifest.createdAt < b.manifest.createdAt ? 1 : a.manifest.createdAt > b.manifest.createdAt ? -1 : b.dir.localeCompare(a.dir)));
 }
 
-/** Delete all but the newest `keep` gbrain backups. */
+/** The newest backup with a brain that can be put back. */
+export function findRollbackTarget(backups: GbrainBackup[]): GbrainBackup | null {
+  return backups.find((b) => b.manifest.isBrainReadable !== false && isUsableBrain(join(b.dir, "brain"))) ?? null;
+}
+
+/** Delete all but the newest `keep` gbrain backups; the newest one that can be rolled back to always stays. */
 export function pruneBackups(ctx: Pick<Ctx, "stateDir">, keep = KEEP_BACKUPS): string[] {
+  const backups = listBackups(ctx);
+  const target = findRollbackTarget(backups);
   const removed: string[] = [];
-  for (const backup of listBackups(ctx).slice(keep)) {
-    rmSync(backup.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  for (const backup of backups.slice(keep)) {
+    if (backup.dir === target?.dir) continue;
+    discardCopy(ctx, backup.dir);
     removed.push(backup.dir);
   }
   return removed;
 }
 
 /**
- * Back up the brain (copied: it stays in place) and the bun global folder (moved: the install then starts from an
- * empty global folder, the way gbrain's own upgrade removes the package first). The server must be stopped.
+ * Back up the brain (copied: it stays in place) and the bun global folder. For an update the folder is moved: the
+ * install then starts from an empty global folder, the way gbrain's own upgrade removes the package first. For a
+ * rollback it is copied, so it stays in place. The server must be stopped.
  */
 export async function createBackup(ctx: Ctx, location: GbrainPackageLocation, reason: BackupManifest["reason"]): Promise<GbrainBackup> {
   const installed = readInstalledGbrain(ctx, location);
@@ -110,16 +121,17 @@ export async function createBackup(ctx: Ctx, location: GbrainPackageLocation, re
   };
   try {
     if (existsSync(brain)) {
-      cpSync(brain, join(dir, "brain"), { recursive: true, filter: (src) => isBrainBackupPath(brain, src) });
+      cpSync(brain, join(dir, "brain"), { recursive: true, verbatimSymlinks: true, filter: (src) => isBrainBackupPath(brain, src) });
       manifest.hasBrain = true;
     }
     if (existsSync(location.globalDir)) {
-      await moveDir(location.globalDir, join(dir, "package"));
+      if (reason === "update") await moveDir(location.globalDir, join(dir, "package"));
+      else copyDir(location.globalDir, join(dir, "package"));
       manifest.hasPackage = true;
     }
   } catch (e) {
     // Nothing was installed yet: put back what moved, drop the partial backup and report the cause.
-    if (manifest.hasPackage) await moveDir(join(dir, "package"), location.globalDir);
+    if (manifest.hasPackage && reason === "update") await moveDir(join(dir, "package"), location.globalDir);
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     throw e;
   }
@@ -127,41 +139,3 @@ export async function createBackup(ctx: Ctx, location: GbrainPackageLocation, re
   return { dir, manifest };
 }
 
-/**
- * Put a backup back: the global folder and the brain are replaced by the backup's copies, which are moved (the backup
- * is used up and deleted). The server must be stopped. A failure leaves the backup folder for a manual restore.
- */
-export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: { gbrain?: GbrainRunner } = {}): Promise<string | null> {
-  const { manifest, dir } = backup;
-  const aside = (path: string) => `${path}.gbrain-dock-replaced-${stamp(ctx.now())}`;
-  if (manifest.hasPackage) {
-    if (existsSync(manifest.globalDir)) {
-      const old = aside(manifest.globalDir);
-      await moveDir(manifest.globalDir, old);
-      rmSync(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    }
-    await moveDir(join(dir, "package"), manifest.globalDir);
-  }
-  if (manifest.hasBrain) {
-    if (existsSync(manifest.brainDir)) {
-      const old = aside(manifest.brainDir);
-      await moveDir(manifest.brainDir, old);
-      rmSync(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    }
-    await moveDir(join(dir, "brain"), manifest.brainDir);
-  }
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  // The restored brain is a copy: its source checkouts are new directories, which gbrain refuses to write until re-stamped.
-  return manifest.hasBrain ? rebindAfterRestore(opts.gbrain ?? makeGbrainRunner(ctx)) : null;
-}
-
-/** Re-stamps relocated source checkouts after a brain was put back; never throws (the result says what happened). */
-export async function rebindAfterRestore(gbrain: GbrainRunner): Promise<string | null> {
-  if (!gbrain.locate()) return null;
-  try {
-    return describeRebind(await rebindRelocatedSources(gbrain));
-  } catch (e) {
-    // The brain is back either way; a failed re-stamp shows up as recovery_required on the next write.
-    return `source re-stamp failed: ${errorMessage(e)}`;
-  }
-}

@@ -1,4 +1,4 @@
-import { bindGbrainResult, gbrainResultHtml, isRestoreBroken } from "./gbrain-result.js";
+import { bindGbrainResult, gbrainResultHtml } from "./gbrain-result.js";
 import { apiFetch, esc, features, fmtTime, productName, renderCurrentView, runAction, showToast, updateNavBadge, withBusy } from "../core.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
@@ -115,6 +115,8 @@ function gbrainCardHtml(gbrain, errorText) {
   const isPinned = gbrain.channel !== "stable";
   const statusPill = busy
     ? `<span class="pill pill-info">${gbrain.inProgress.action === "rollback" ? t("update.rollingBack") : t("update.updating")} (${t(`update.phase.${gbrain.inProgress.phase}`)})</span>`
+    : gbrain.isRestoreNeeded
+      ? `<span class="pill pill-err">${t("core.restoreNeeded")}</span>`
     : !gbrain.current
       ? `<span class="pill pill-warn">${t("update.notInstalled")}</span>`
       : `<span class="pill ${gbrain.updateAvailable ? "pill-warn" : "pill-ok"}">${gbrain.updateAvailable ? t("update.updateAvailable") : t("update.upToDate")}</span>`;
@@ -135,13 +137,13 @@ function gbrainCardHtml(gbrain, errorText) {
             ${gbrain.rollbackTo ? ` · ${t("update.backup")}: <span class="mono">${esc(fmtGbrainBuild(gbrain.rollbackTo))}</span>` : ""}
           </div>
           ${gbrain.lastCheckError ? `<div class="pill pill-err" style="margin-top:6px;">${t("update.checkFailed", { error: esc(gbrain.lastCheckError) })}</div>` : ""}
-          ${gbrain.autoHold && !isRestoreBroken(gbrain.lastResult) ? `<div class="pill pill-warn" style="margin-top:6px;">${t("update.gbrainAutoHeld", { reason: esc(gbrain.autoHold) })}</div>` : ""}
-          ${gbrainResultHtml(gbrain.lastResult, Boolean(gbrain.rollbackTo))}
+          ${gbrain.autoHold && !gbrain.isRestoreNeeded ? `<div class="pill pill-warn" style="margin-top:6px;">${t("update.gbrainAutoHeld", { reason: esc(gbrain.autoHold) })}</div>` : ""}
+          ${gbrainResultHtml(gbrain.lastResult, Boolean(gbrain.rollbackTo), gbrain.isRestoreNeeded)}
         </div>
         <div class="row">
           <button id="gb-check" class="btn btn-sm" type="button" ${busy ? "disabled" : ""}>${t("update.checkBtn")}</button>
-          <button id="gb-apply" class="btn ${isRestoreBroken(gbrain.lastResult) ? "" : "btn-primary"} btn-sm" type="button" ${busy || !gbrain.updateAvailable ? "disabled" : ""}>${t("update.applyBtn")}</button>
-          <button id="gb-rollback" class="btn ${isRestoreBroken(gbrain.lastResult) ? "btn-primary" : "btn-danger"} btn-sm" type="button" ${busy || !gbrain.rollbackTo ? "disabled" : ""}>${t("update.rollbackBtn")}</button>
+          ${gbrain.isRestoreNeeded ? "" : `<button id="gb-apply" class="btn btn-primary btn-sm" type="button" ${busy || !gbrain.updateAvailable ? "disabled" : ""}>${t("update.applyBtn")}</button>`}
+          <button id="gb-rollback" class="btn ${gbrain.isRestoreNeeded ? "btn-primary" : "btn-danger"} btn-sm" type="button" ${busy || !gbrain.rollbackTo ? "disabled" : ""}>${t("update.rollbackBtn")}</button>
         </div>
       </div>
 

@@ -17,6 +17,7 @@ export function mockGbrainUpdateMethods(pushLog: (level: "info" | "warn", source
     lastCheckAt: "2026-12-03T09:00:00+09:00",
     lastCheckError: null,
     lastResult: null,
+    isRestoreNeeded: false,
     rollbackTo: { version: null, commit: "998877665544", createdAt: "2026-12-01T10:00:00+09:00" },
     autoHold: null,
     inProgress: null,

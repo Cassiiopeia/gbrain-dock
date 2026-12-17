@@ -1,5 +1,6 @@
 // gbrain-dock doctor: read-only checks of everything the personal gbrain needs. Never writes, never prints secrets.
 
+import { realBunVersion } from "../core/runtime-install.ts";
 import { existsSync } from "node:fs";
 import { planBunPath, type BunPathDeps } from "../core/bun-path.ts";
 import { brainValue, desiredBrainAi, gbrainVersionFromCli, inspectBrain, SCHEMA_SIZING_KEYS, type BrainInfo } from "../core/brain.ts";
@@ -43,19 +44,6 @@ export interface DoctorDeps {
   windowRuntime?: () => Promise<WebviewRuntime>;
   /** Whether a supervisor answers the engine API (defaults to a real probe). */
   supervised?: () => Promise<boolean>;
-}
-
-async function realBunVersion(bun: string): Promise<string | null> {
-  try {
-    const child = Bun.spawn([bun, "--version"], { stdin: "ignore", stdout: "pipe", stderr: "ignore", windowsHide: true });
-    const timer = setTimeout(() => child.kill(), 5000);
-    const out = await new Response(child.stdout).text();
-    clearTimeout(timer);
-    return (await child.exited) === 0 ? out.trim() || null : null;
-  } catch {
-    // A bun that cannot be started has no version to show; the check still reports the path.
-    return null;
-  }
 }
 
 const ENV_OVERRIDES: Record<string, string> = {
@@ -123,7 +111,7 @@ function caFileCheck(ctx: Ctx): DoctorCheck {
 
 async function bunCheck(ctx: Ctx, deps: DoctorDeps): Promise<DoctorCheck> {
   const bun = findBun(ctx);
-  const bunVersion = bun ? await (deps.bunVersion ?? realBunVersion)(bun) : null;
+  const bunVersion = bun ? await (deps.bunVersion ?? ((path: string) => realBunVersion(path, ctx.env as Record<string, string>)))(bun) : null;
   return check("bun", "bun runtime", !!bun, bun ? `${bun}${bunVersion ? ` (${bunVersion})` : ""}` : "bun not found", "install bun (https://bun.sh) or set paths.bun: gbrain-dock config --set paths.bun=<bun.exe> --apply");
 }
 

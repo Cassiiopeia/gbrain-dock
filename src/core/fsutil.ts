@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { errorMessage } from "./errors.ts";
 
@@ -7,7 +7,7 @@ export function sha256(text: string | Buffer | Uint8Array): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
-export function fileSha256(path: string): string | null {
+export function fileSha256OrNull(path: string): string | null {
   try {
     return sha256(readFileSync(path));
   } catch {
@@ -198,4 +198,16 @@ export function backupFile(path: string, backupRoot: string): string | null {
   // AI tool files can hold access keys: only the owner may read the copy (Windows relies on the profile folder).
   if (process.platform !== "win32") chmodSync(target, 0o600);
   return target;
+}
+
+/** Text as a literal inside a RegExp */
+export const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    // Missing or unreadable: not a folder we can use.
+    return false;
+  }
 }

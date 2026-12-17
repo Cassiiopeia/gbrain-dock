@@ -120,7 +120,7 @@ export interface Layout {
   marker: string;
 }
 
-function isInside(dir: string, path: string): boolean {
+function isStrictlyInside(dir: string, path: string): boolean {
   const rel = relative(resolve(dir), resolve(path));
   return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
 }
@@ -129,7 +129,7 @@ export function installLayout(ctx: Ctx): Layout {
   const dir = resolve(ctx.installDir);
   const layout = { dir, exe: join(dir, EXE_NAME), old: join(dir, OLD_EXE_NAME), next: join(dir, NEW_EXE_NAME), marker: join(dir, RELEASE_MARKER) };
   for (const path of [layout.exe, layout.old, layout.next, layout.marker]) {
-    if (!isInside(dir, path)) throw new DockError("outside_install_dir", `refusing to write outside ${dir}: ${path}`);
+    if (!isStrictlyInside(dir, path)) throw new DockError("outside_install_dir", `refusing to write outside ${dir}: ${path}`);
   }
   return layout;
 }

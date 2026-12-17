@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 0.17.2  
-**Last updated:** 2026-12-17T12:39:28Z  
+**Current version:** 0.17.3  
+**Last updated:** 2026-12-17T13:48:29Z  
+
+---
+
+## [0.17.3] - 2026-12-17
+
+**PR:** #226  
+
+**Documentation**
+- The README, website and package description open with what GBrain-Dock gives you.
 
 ---
 

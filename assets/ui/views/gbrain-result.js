@@ -7,21 +7,21 @@ import { t } from "../i18n.js";
 export const isRestoreBroken = (result) => result?.state === "failed" && (result.steps ?? []).some((step) => step.startsWith("restore failed"));
 
 /** Picks the sentence by what the engine guarantees for that state. */
-function resultMessageKey({ action, state, steps = [] }) {
+function resultMessageKey({ action, state, steps = [] }, canRollback) {
   const prefix = action === "rollback" ? "update.rollbackResult" : "update.result";
   if (state === "aborted") return `${prefix}.aborted`;
   if (state === "rolled_back") return "update.result.restored";
   // "failed": either the earlier state was put back, or restoring it failed and only the backup folder is certain.
-  if (isRestoreBroken({ state, steps })) return `${prefix}.notRestored`;
+  if (isRestoreBroken({ state, steps })) return canRollback ? `${prefix}.notRestored` : `${prefix}.notRestoredNoRollback`;
   return action === "rollback" ? "update.rollbackResult.kept" : "update.result.restored";
 }
 
-export function gbrainResultHtml(lastResult) {
+export function gbrainResultHtml(lastResult, canRollback) {
   if (!lastResult?.error) return "";
   const broken = isRestoreBroken(lastResult)
     ? `<div class="muted" style="margin-top:4px;">${t("update.autoPaused")}</div><button id="gb-report" class="btn btn-sm" type="button" style="margin-top:6px;">${t("update.sendFeedback")}</button>`
     : "";
-  return `<div class="pill pill-err" style="margin-top:6px;">${t(resultMessageKey(lastResult))}</div>${broken}
+  return `<div class="pill pill-err" style="margin-top:6px;">${t(resultMessageKey(lastResult, canRollback))}</div>${broken}
     <details style="margin-top:4px;"><summary class="muted">${t("update.resultDetails")}</summary><div class="mono muted">${esc(lastResult.error)}</div></details>`;
 }
 

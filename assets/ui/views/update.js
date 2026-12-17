@@ -136,7 +136,7 @@ function gbrainCardHtml(gbrain, errorText) {
           </div>
           ${gbrain.lastCheckError ? `<div class="pill pill-err" style="margin-top:6px;">${t("update.checkFailed", { error: esc(gbrain.lastCheckError) })}</div>` : ""}
           ${gbrain.autoHold && !isRestoreBroken(gbrain.lastResult) ? `<div class="pill pill-warn" style="margin-top:6px;">${t("update.gbrainAutoHeld", { reason: esc(gbrain.autoHold) })}</div>` : ""}
-          ${gbrainResultHtml(gbrain.lastResult)}
+          ${gbrainResultHtml(gbrain.lastResult, Boolean(gbrain.rollbackTo))}
         </div>
         <div class="row">
           <button id="gb-check" class="btn btn-sm" type="button" ${busy ? "disabled" : ""}>${t("update.checkBtn")}</button>

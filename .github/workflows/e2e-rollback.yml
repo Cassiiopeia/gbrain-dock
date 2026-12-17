@@ -36,7 +36,7 @@ jobs:
       - name: Update, then go back with the button
         shell: bash
         run: bun scripts/e2e-rollback.ts --old old/gbrain-dock.exe --old-version "$OLD_VERSION" --new dist/gbrain-dock.exe --new-version "$NEW_VERSION" --shots shots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: rollback-screens

@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 0.16.3  
-**Last updated:** 2026-12-17T09:44:23Z  
+**Current version:** 0.17.0  
+**Last updated:** 2026-12-17T10:28:24Z  
+
+---
+
+## [0.17.0] - 2026-12-17
+
+**PR:** #216  
+
+**New features**
+- Download an Ollama chat model from the AI screen and pick from the downloaded ones.
+- Run everything from the dashboard.
+- Go back to the previous app version from Updates (Windows).
+
+**Bug fixes**
+- Refusals, errors and next-run text are shown in plain words.
+- Each screen keeps its own last run result.
 
 ---
 

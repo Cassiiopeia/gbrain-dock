@@ -1,7 +1,7 @@
 // Ingest helpers: target list ("*" expansion), folder fingerprints and change tracking, import args, CLI step logging.
 
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -221,4 +221,14 @@ describe("runCliStep", () => {
     expect(existsSync(log)).toBe(false);
     expect(readFileSync(`${log}.1`, "utf8")).toBe("0123456789AB");
   });
+});
+
+test("a symlinked folder is imported by its resolved path, a plain one as configured", () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "gbd-link-")));
+  mkdirSync(join(root, "real"));
+  symlinkSync(join(root, "real"), join(root, "linked"), "junction");
+  const config = tempCtx().config;
+  const argOf = (folder: string) => importArgs(config, { source: "common", folder })[1];
+  expect(argOf(join(root, "linked"))).toBe(join(root, "real"));
+  expect(argOf(join(root, "real"))).toBe(join(root, "real"));
 });

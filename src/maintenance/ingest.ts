@@ -1,6 +1,6 @@
 // Document import pieces of maintenance: which folders go to which source, which changed, and running one gbrain CLI step.
 
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, statSync, realpathSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import type { AppConfig } from "../core/config.ts";
 import { expandDocsPath, pathKey } from "../core/docs-folders.ts";
@@ -205,8 +205,19 @@ export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "fold
   });
 }
 
+/** gbrain refuses a symlinked root, so it gets the resolved folder; config and ingest state keep the configured path. */
+function importRoot(folder: string): string {
+  try {
+    const real = realpathSync.native(folder);
+    // Same path but for letter case or slashes: not a link, passed as configured.
+    return pathKey(real) === pathKey(resolve(folder)) ? folder : real;
+  } catch {
+    return folder;
+  }
+}
+
 export function importArgs(config: AppConfig, target: Pick<IngestTarget, "source" | "folder">): string[] {
-  const args = ["import", target.folder, "--source", target.source];
+  const args = ["import", importRoot(target.folder), "--source", target.source];
   if (config.ingest.allowNoncanonicalRoot) args.push("--allow-noncanonical-root");
   args.push("--workers", String(config.ingest.workers));
   return args;

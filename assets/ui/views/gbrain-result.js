@@ -1,7 +1,10 @@
 // The last gbrain update or rollback that did not work: what happened, what is safe and what to press.
 // The raw engine line stays behind "Details".
-import { esc } from "../core.js";
+import { esc, reportProblem } from "../core.js";
 import { t } from "../i18n.js";
+
+/** The engine could not be put back: automatic updates are paused and rolling back comes first. */
+export const isRestoreBroken = (result) => result?.state === "failed" && (result.steps ?? []).some((step) => step.startsWith("restore failed"));
 
 /** Picks the sentence by what the engine guarantees for that state. */
 function resultMessageKey({ action, state, steps = [] }) {
@@ -9,13 +12,20 @@ function resultMessageKey({ action, state, steps = [] }) {
   if (state === "aborted") return `${prefix}.aborted`;
   if (state === "rolled_back") return "update.result.restored";
   // "failed": either the earlier state was put back, or restoring it failed and only the backup folder is certain.
-  const isRestoreBroken = steps.some((step) => step.startsWith("restore failed"));
-  if (isRestoreBroken) return `${prefix}.notRestored`;
+  if (isRestoreBroken({ state, steps })) return `${prefix}.notRestored`;
   return action === "rollback" ? "update.rollbackResult.kept" : "update.result.restored";
 }
 
 export function gbrainResultHtml(lastResult) {
   if (!lastResult?.error) return "";
-  return `<div class="pill pill-err" style="margin-top:6px;">${t(resultMessageKey(lastResult))}</div>
+  const broken = isRestoreBroken(lastResult)
+    ? `<div class="muted" style="margin-top:4px;">${t("update.autoPaused")}</div><button id="gb-report" class="btn btn-sm" type="button" style="margin-top:6px;">${t("update.sendFeedback")}</button>`
+    : "";
+  return `<div class="pill pill-err" style="margin-top:6px;">${t(resultMessageKey(lastResult))}</div>${broken}
     <details style="margin-top:4px;"><summary class="muted">${t("update.resultDetails")}</summary><div class="mono muted">${esc(lastResult.error)}</div></details>`;
+}
+
+/** Opens a feedback draft with the error filled in; the person reads and sends it, secrets are masked when the draft is built. */
+export function bindGbrainResult(lastResult) {
+  document.getElementById("gb-report")?.addEventListener("click", () => reportProblem({ title: t("update.reportTitle"), body: lastResult.error }));
 }

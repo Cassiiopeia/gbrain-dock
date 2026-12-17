@@ -258,7 +258,7 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
       externalChecks: config.update.check,
       agentGuide: config.agentGuide.settings,
       hasUpdateToken: hasSecret(ctx, "update-token"),
-      ai: { summarize: { enabled: config.summarize.enabled, retentionDays: config.summarize.retentionDays, onStart: config.summarize.onStart, everyMinutes: config.summarize.everyMinutes, parallel: config.summarize.parallel } },
+      ai: { summarize: { enabled: config.summarize.enabled, retentionDays: config.summarize.retentionDays, onStart: config.summarize.onStart, everyMinutes: config.summarize.everyMinutes, parallel: config.summarize.parallel, timeoutSeconds: config.summarize.timeoutSeconds } },
       schedule: { enabled: config.schedule.enabled, days: [...config.schedule.days], times: [...config.schedule.times] },
     };
   }

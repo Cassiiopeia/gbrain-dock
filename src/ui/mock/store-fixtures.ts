@@ -148,6 +148,7 @@ const CAPTURE: CaptureState = {
   scheduleDays: ["mon", "tue", "wed", "thu", "fri"],
   scheduleTimes: ["12:00", "17:20"],
   nextRunAt: null,
+  summarizeEveryMinutes: 60,
   summarizeRunning: false,
   lastSummarize: null,
   worklogs: [
@@ -241,7 +242,7 @@ export function seedMockData(firstRun = false): MockSeed {
       language: DEFAULT_CONFIG.language,
       network: { proxy: null, noProxy: null, verifyTls: true, caFile: null, npmRegistry: null, ollamaReleaseUrl: DEFAULT_CONFIG.ollama.releaseUrl, ollamaUrl: DEFAULT_CONFIG.ollama.url, ollamaRemote: false, gbrainSource: null, bunPath: null, gbrainCliPath: null, ollamaPath: null, ollamaManage: true },
       platform: "win32",
-      ai: { summarize: { enabled: DEFAULT_CONFIG.summarize.enabled, retentionDays: DEFAULT_CONFIG.summarize.retentionDays, onStart: DEFAULT_CONFIG.summarize.onStart, everyMinutes: DEFAULT_CONFIG.summarize.everyMinutes, parallel: DEFAULT_CONFIG.summarize.parallel } },
+      ai: { summarize: { enabled: DEFAULT_CONFIG.summarize.enabled, retentionDays: DEFAULT_CONFIG.summarize.retentionDays, onStart: DEFAULT_CONFIG.summarize.onStart, everyMinutes: DEFAULT_CONFIG.summarize.everyMinutes, parallel: DEFAULT_CONFIG.summarize.parallel, timeoutSeconds: DEFAULT_CONFIG.summarize.timeoutSeconds } },
       schedule: { enabled: true, days: [...CAPTURE.scheduleDays], times: [...CAPTURE.scheduleTimes] },
     },
   };

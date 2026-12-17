@@ -40,6 +40,8 @@ export interface SummarySettings {
   onStart: boolean;
   everyMinutes: number;
   parallel: number;
+  /** One summary may take this long. */
+  timeoutSeconds: number;
 }
 
 export interface SettingsView {

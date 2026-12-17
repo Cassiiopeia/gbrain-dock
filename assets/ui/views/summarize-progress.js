@@ -10,6 +10,7 @@ import { bindFailureGroups, failureGroupHtml } from "./failure-group.js";
 import { adviceHtml, bindAdvice, isOnlyResumable, stageDetailText } from "./run-advice.js";
 import { errorCard } from "../loader.js";
 
+const IDLE_EVERY_TICKS = 15;
 const POLL_MS = 1000;
 const STATE_ICON = { pending: "circle", running: "progress", done: "check", skipped: "minus", failed: "close" };
 export const STATE_TEXT = {
@@ -270,8 +271,12 @@ export async function mountProgressCard(card, signal, { scope = "summary", start
     draw(card, null, scope, signal);
   }
   signal.addEventListener("abort", stopTimers, { once: true });
-  if (!(await poll(card, signal, scope))) return;
+  let isActive = await poll(card, signal, scope);
+  let idleTicks = 0;
   timer = setInterval(async () => {
-    if (!(await poll(card, signal, scope))) stopTimers();
+    // Idle, it looks only now and then, so a run that starts later is still noticed
+    if (!isActive && ++idleTicks % IDLE_EVERY_TICKS !== 0) return;
+    if (signal.aborted || !card.isConnected) return stopTimers();
+    isActive = await poll(card, signal, scope);
   }, POLL_MS);
 }

@@ -417,6 +417,7 @@
   "engine-maintenance.14": "保留期限必须是 0 或更大的整数（天）。",
   "engine-maintenance.15": "会话摘要间隔必须是 0 或更大的整数（分钟）。",
   "engine-maintenance.16": "同时生成摘要的会话数必须是 1 到 6 之间的整数。",
+  "engine-maintenance.17": "摘要时间限制须为 30 到 7200 秒。",
   "engine-discover.01": "请选择要添加的文件夹。",
   "engine-discover.02": "该文件夹已注册。",
   "engine-discover.03": "需要文件夹 id。",

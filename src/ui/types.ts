@@ -213,6 +213,8 @@ export interface CaptureState {
   scheduleDays: string[];
   scheduleTimes: string[];
   nextRunAt: string | null;
+  /** Background summaries while the app runs; 0: none. */
+  summarizeEveryMinutes: number;
   summarizeRunning: boolean;
   lastSummarize: SummarizeLastRun | null;
   worklogs: WorklogEntry[];

@@ -54,6 +54,8 @@ async function runSummarize(root, button, signal) {
   button.disabled = true;
   const card = root.querySelector("#sum-progress");
   card.innerHTML = progressCardHtml(null, "summary");
+  // The card sits above the button: bring it into sight
+  card.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   try {
     await apiFetch("/api/capture/summarize", { method: "POST", body: "{}" });
   } catch (error) {

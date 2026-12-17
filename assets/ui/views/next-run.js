@@ -10,8 +10,11 @@ export function nextRunSlotHtml() {
 }
 
 function lineHtml(capture) {
-  const text = capture.nextRunAt ? fmtTime(capture.nextRunAt) : t("nextRun.none");
-  return `<span class="muted">${t("nextRun.label")}</span><strong class="mono">${esc(text)}</strong><button class="btn btn-ghost btn-xs" type="button" data-schedule-link><span>${t("nextRun.changeSchedule")}</span>${icon("chevronRight", { size: 13 })}</button>`;
+  const every = capture.summarizeEveryMinutes;
+  // Without a timed run the background summaries are still coming
+  const text = capture.nextRunAt ? fmtTime(capture.nextRunAt) : every ? t("nextRun.everyOnly", { n: every }) : t("nextRun.none");
+  const also = capture.nextRunAt && every ? `<span class="muted">${esc(t("nextRun.alsoEvery", { n: every }))}</span>` : "";
+  return `<span class="muted">${t("nextRun.label")}</span><strong class="mono">${esc(text)}</strong>${also}<button class="btn btn-ghost btn-xs" type="button" data-schedule-link><span>${t("nextRun.changeSchedule")}</span>${icon("chevronRight", { size: 13 })}</button>`;
 }
 
 /** Fills the line from the capture state (next run comes from the engine's schedule) and wires the link to the settings section. */

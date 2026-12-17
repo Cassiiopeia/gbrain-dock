@@ -107,6 +107,10 @@ export function summarySettingsPatch(patch: Partial<SummarySettings> | undefined
     if (!Number.isInteger(patch.parallel) || patch.parallel < 1 || patch.parallel > 6) throw new EngineCallError("bad_request", m("engine-maintenance.16"));
     out.parallel = patch.parallel;
   }
+  if (patch.timeoutSeconds !== undefined) {
+    if (!Number.isInteger(patch.timeoutSeconds) || patch.timeoutSeconds < 30 || patch.timeoutSeconds > 7200) throw new EngineCallError("bad_request", m("engine-maintenance.17"));
+    out.timeoutSeconds = patch.timeoutSeconds;
+  }
   return Object.keys(out).length ? out : null;
 }
 
@@ -233,6 +237,7 @@ export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapt
       ...mapSchedule(schedule, maintenance ? maintenance.summarize.enabled : config.summarize.enabled),
       scheduleDays: [...schedule.days],
       scheduleTimes: [...schedule.times],
+      summarizeEveryMinutes: config.summarize.enabled ? config.summarize.everyMinutes : 0,
       nextRunAt: maintenance?.schedule.nextRunAt ?? null,
       summarizeRunning,
       lastSummarize,

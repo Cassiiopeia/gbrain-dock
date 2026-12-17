@@ -80,6 +80,11 @@ function geminiIds(body: unknown): string[] {
     .reverse();
 }
 
+function ollamaIds(body: unknown): string[] {
+  const rows: { name?: unknown }[] = Array.isArray((body as { models?: unknown })?.models) ? (body as { models: [] }).models : [];
+  return rows.filter((row) => typeof row?.name === "string" && !NOT_CHAT.test(row.name as string)).map((row) => row.name as string);
+}
+
 function anthropicIds(body: unknown): string[] {
   const rows: { id?: unknown }[] = Array.isArray((body as { data?: unknown })?.data) ? (body as { data: [] }).data : [];
   return rows.filter((row) => typeof row?.id === "string").map((row) => row.id as string);
@@ -99,6 +104,13 @@ export async function listModels(ctx: Ctx, request: ModelListRequest, deps: Mode
   const typed = (request.apiKey ?? "").trim();
   const key = typed || (info.needsKey ? await getSecret(ctx, "api-key").catch(() => null) : null);
   const example: ModelList = { models: [info.exampleModel], suggested: info.exampleModel, source: "example" };
+  // Ollama needs no key: the models already downloaded on that server.
+  if (info.id === "ollama") {
+    const url = ((request.baseUrl ?? "").trim() || config.ollama.url).replace(/\/+$/, "");
+    const installed = ollamaIds(await getJson(netFetch(config, deps.fetch ?? fetch), `${url}/api/tags`, {}, deps.timeoutMs ?? 20000));
+    if (!installed.length) throw new DockError("llm_no_models", m("llm-models.09"));
+    return { models: installed, suggested: installed[0]!, source: "live" };
+  }
   if (!info.needsKey || !["openai", "openai-compatible", "anthropic", "google", "google-compatible"].includes(info.id)) return example;
   if (!key) throw new DockError("llm_no_key", m("llm-models.07"), m("llm-models.hintKey"));
   const probe = structuredClone(config);

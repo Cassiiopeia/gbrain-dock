@@ -133,6 +133,3 @@ function uniqueDir(base: string): string {
   return dir;
 }
 
-export function ensureDir(path: string): void {
-  mkdirSync(path, { recursive: true });
-}

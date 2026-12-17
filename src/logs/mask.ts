@@ -1,12 +1,11 @@
 // Masking for what leaves the PC in a support export: the generic secret shapes (redact.ts), the secret values this
 // app stores, and the user's home / install paths (they carry the Windows user name).
 
+import { escapeRegExp } from "../core/fsutil.ts";
 import type { Ctx } from "../core/context.ts";
 import { redactText } from "../core/redact.ts";
 
 export const HOME_MASK = "%USERPROFILE%";
-
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** A regex matching a path in every spelling a log can hold: either slash, or a JSON-escaped backslash. */
 function pathPattern(path: string): RegExp | null {

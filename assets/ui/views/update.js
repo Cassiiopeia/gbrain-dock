@@ -63,6 +63,8 @@ function appChannelHtml(updateState) {
       </div>`;
 }
 
+const canRollBack = (updateState) => typeof updateState.rollbackVersion === "string" && !updateState.updating;
+
 function versionCardHtml(updateState) {
   return `
     <div class="card">
@@ -82,9 +84,11 @@ function versionCardHtml(updateState) {
         </div>
         <div class="row">
           <button id="upd-check" class="btn btn-sm" type="button">${t("update.checkBtn")}</button>
+          ${canRollBack(updateState) ? `<button id="upd-rollback" class="btn btn-danger btn-sm" type="button">${updateState.rollbackVersion ? t("update.appRollbackTo", { version: esc(updateState.rollbackVersion) }) : t("update.appRollback")}</button>` : ""}
           <button id="upd-apply" class="btn btn-primary btn-sm" type="button" ${updateState.hasUpdate && !updateState.updating ? "" : "disabled"}>${t("update.applyBtn")}</button>
         </div>
       </div>
+      ${canRollBack(updateState) ? `<div class="muted" style="margin-top:8px;">${t("update.appRollbackNote")}</div>` : ""}
       ${
         updateState.progressPct > 0
           ? `<div class="progress-track" style="margin-top:14px;"><div class="progress-fill" style="width:${updateState.progressPct}%;"></div></div>`
@@ -188,6 +192,17 @@ function bindAppUpdateActions() {
         // The engine updates in the background and restarts the app: the banner follows it and reloads this page afterwards.
         onSuccess: (state) => state.updating && watchUpdate(state.currentVersion),
         successMessage: (state) => (state.updating ? t("update.appStarted", { product: productName() }) : t("update.applied")),
+      }),
+    ),
+  );
+
+  const rollbackBtn = document.getElementById("upd-rollback");
+  rollbackBtn?.addEventListener("click", () =>
+    withBusy(rollbackBtn, () =>
+      runAction("/api/update/apply", {
+        body: JSON.stringify({ rollback: true }),
+        onSuccess: (state) => state.updating && watchUpdate(state.currentVersion),
+        successMessage: t("update.appRollbackStarted"),
       }),
     ),
   );

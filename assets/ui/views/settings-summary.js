@@ -17,6 +17,7 @@ export function summarySectionHtml(summary) {
     rowHtml({ label: t("aiSettings.onStartLabel", { product }), help: t("aiSettings.onStartHelp", { product }), control: toggleHtml("sum-onstart", summary.onStart, t("aiSettings.onStartAria", { product })) }),
     rowHtml({ label: t("aiSettings.everyLabel"), help: t("aiSettings.everyHelp", { product }), forId: "sum-every", control: numberInput("sum-every", summary.everyMinutes, 'min="0" max="10080" step="1"') }),
     rowHtml({ label: t("aiSettings.parallelLabel"), help: t("aiSettings.parallelHelp"), forId: "sum-parallel", control: numberInput("sum-parallel", summary.parallel, 'min="1" max="6" step="1"') }),
+    rowHtml({ label: t("aiSettings.timeoutLabel"), help: t("aiSettings.timeoutHelp"), forId: "sum-timeout", control: numberInput("sum-timeout", summary.timeoutSeconds, 'min="30" max="7200" step="30"') }),
     rowHtml({ label: t("aiSettings.retentionLabel"), help: t("aiSettings.retentionHelp"), forId: "sum-retention", control: numberInput("sum-retention", summary.retentionDays, 'min="0" max="3650"') }),
     `<div class="set-row set-row-end"><button id="sum-save" class="btn btn-primary btn-sm" type="button">${t("aiSettings.save")}</button></div>`,
   ]);
@@ -28,12 +29,14 @@ export function bindSummarySection(root) {
     const retentionDays = Number(root.querySelector("#sum-retention").value);
     const everyMinutes = Number(root.querySelector("#sum-every").value);
     const parallel = Number(root.querySelector("#sum-parallel").value);
+    const timeoutSeconds = Number(root.querySelector("#sum-timeout").value);
+    if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 30 || timeoutSeconds > 7200) return showToast(t("aiSettings.timeoutInvalid"), "err");
     if (!Number.isInteger(retentionDays) || retentionDays < 0) return showToast(t("aiSettings.retentionInvalid"), "err");
     if (!Number.isInteger(everyMinutes) || everyMinutes < 0) return showToast(t("aiSettings.everyInvalid"), "err");
     if (!Number.isInteger(parallel) || parallel < 1 || parallel > 6) return showToast(t("aiSettings.parallelInvalid"), "err");
     void withBusy(button, () =>
       runAction("/api/settings", {
-        body: JSON.stringify({ ai: { summarize: { enabled: root.querySelector("#sum-enabled").checked, onStart: root.querySelector("#sum-onstart").checked, everyMinutes, parallel, retentionDays } } }),
+        body: JSON.stringify({ ai: { summarize: { enabled: root.querySelector("#sum-enabled").checked, onStart: root.querySelector("#sum-onstart").checked, everyMinutes, parallel, retentionDays, timeoutSeconds } } }),
         successMessage: t("aiSettings.saved"),
       }),
     );

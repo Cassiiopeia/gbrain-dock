@@ -1,17 +1,19 @@
 // EngineAdapter over the gbrain-dock engine API (ENGINE_ROUTES) via an EngineClient.
 // Features the engine lacks throw UiUnavailableError instead of returning invented data.
 
+import { existsSync } from "node:fs";
 import type { EngineStatus } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
+import { hostPlatform } from "../core/platform.ts";
 import { redactText } from "../core/redact.ts";
 import { deleteSecret, hasSecret, setSecret } from "../core/secrets.ts";
 import type { DoctorReport } from "../commands/doctor.ts";
 import type { SetupStep } from "../commands/setup.ts";
-import type { UpdatePlan, UpdateResult } from "../core/update.ts";
+import { installLayout, readMarker, type UpdatePlan, type UpdateResult } from "../core/update.ts";
 import type { SelfUpdateView } from "../serve/self-update.ts";
 import type { EngineClient } from "../serve/client.ts";
 import { makeApiKeyAccess, type ApiKeyAccess } from "./engine-apikey.ts";
-import { EngineCallError, makeEngineCalls, type EngineCalls } from "./engine-calls.ts";
+import { EngineCallError, makeEngineCalls, type EngineCalls, engineError } from "./engine-calls.ts";
 import { harnessMethods } from "./engine-harness.ts";
 import { checkHours, gbrainUpdateMethods } from "./engine-gbrain-update.ts";
 import { captureMethods, folderMethods, scheduleSettingsPatch, summarySettingsPatch } from "./engine-maintenance.ts";
@@ -156,6 +158,12 @@ function onboardingMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: 
   };
 }
 
+/** The previous version kept next to the installed exe, on platforms that can swap it back. */
+function rollbackTarget(ctx: Ctx): { rollbackVersion?: string } {
+  if (!hostPlatform.canSelfUpdate || !existsSync(installLayout(ctx).old)) return {};
+  return { rollbackVersion: readMarker(installLayout(ctx))?.previous?.version ?? "" };
+}
+
 function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUpdateState" | "checkUpdates" | "updateUpdateSettings" | "applyUpdate"> {
   let lastUpdate: UpdateState | null = null;
 
@@ -171,7 +179,7 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
   }
 
   async function updateState(): Promise<UpdateState> {
-    return withUpdateProgress(await baseState(), await readProgress());
+    return withUpdateProgress({ ...(await baseState()), ...rollbackTarget(ctx) }, await readProgress());
   }
 
   async function baseState(): Promise<UpdateState> {
@@ -218,11 +226,16 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
       return updateState();
     },
 
-    async applyUpdate() {
-      const response = await calls.callRaw<UpdateResult | SelfUpdateView>("POST", "/update/apply");
+    async applyUpdate(request) {
+      const isRollback = request?.rollback === true;
+      // Off before going back, or the next automatic check installs the same release again.
+      const wasAuto = isRollback && (await calls.getConfig()).update.auto;
+      if (wasAuto) await calls.putConfig({ update: { auto: false } });
+      const response = await calls.callRaw<UpdateResult | SelfUpdateView>("POST", "/update/apply", isRollback ? { rollback: true } : undefined);
       if (!response.ok) {
+        if (wasAuto) await calls.putConfig({ update: { auto: true } });
         if (response.code === "not_implemented") throw new UiUnavailableError(m("engine-adapter.03"));
-        throw new EngineCallError(response.code, response.error?.message ?? response.code);
+        throw engineError(response);
       }
       // "updating": the engine downloads, stops the app, swaps and starts the new version by itself; the page follows the progress.
       if (response.code === "updating") return withUpdateProgress(await baseState(), response.data as SelfUpdateView);
@@ -258,7 +271,7 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
       externalChecks: config.update.check,
       agentGuide: config.agentGuide.settings,
       hasUpdateToken: hasSecret(ctx, "update-token"),
-      ai: { summarize: { enabled: config.summarize.enabled, retentionDays: config.summarize.retentionDays, onStart: config.summarize.onStart, everyMinutes: config.summarize.everyMinutes, parallel: config.summarize.parallel } },
+      ai: { summarize: { enabled: config.summarize.enabled, retentionDays: config.summarize.retentionDays, onStart: config.summarize.onStart, everyMinutes: config.summarize.everyMinutes, parallel: config.summarize.parallel, timeoutSeconds: config.summarize.timeoutSeconds } },
       schedule: { enabled: config.schedule.enabled, days: [...config.schedule.days], times: [...config.schedule.times] },
     };
   }

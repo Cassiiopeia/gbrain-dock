@@ -3,7 +3,7 @@
 // Paths outside /api/v1 go to the optional UI mount (the management web UI), which shares the port and token.
 
 import { metricsRoutes } from "./api-metrics.ts";
-import { loadConfig, managesOllama } from "../core/config.ts";
+import { loadConfig } from "../core/config.ts";
 import { storeRoutes } from "./api-stores.ts";
 import { ENGINE_API_PREFIX, ENGINE_TOKEN_HEADER, fail, ok, DockError, type CommandResult, type HarnessRequest, type SetupRequest } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -20,7 +20,7 @@ import { makeGbrainRunner } from "../core/gbrain.ts";
 import { runSetup, setupResult, type Exclusive } from "../commands/setup.ts";
 import { buildEngineStatus } from "../commands/status.ts";
 import type { ParsedArgs } from "../cli.ts";
-import { probeOllama, type FetchLike } from "./probes.ts";
+import type { FetchLike } from "./probes.ts";
 import { maintenanceViewRoutes } from "./api-maintenance-view.ts";
 import { logRoutes, logStreamRoutes, type LogRouteDeps } from "./api-logs.ts";
 import { storageRoutes } from "./api-storage.ts";
@@ -37,6 +37,7 @@ import { engineSystemSources } from "../feedback/system-sources.ts";
 import { openUrlInBrowser, revealFile } from "../core/open-url.ts";
 import type { DocDiscover } from "../maintenance/doc-discover.ts";
 import { body, systemRoutes } from "./api-system.ts";
+import { ollamaRoutes } from "./api-ollama.ts";
 import { updateRoutes, type UpdateRouteDeps } from "./api-update.ts";
 import type { AppLog } from "../core/app-log.ts";
 import type { MaintenanceQueue } from "./queue.ts";
@@ -48,10 +49,8 @@ import { maintenanceLogPath } from "../maintenance/ingest.ts";
 import { docsFolderStatus, registeredDocsFolder } from "../maintenance/docs-status.ts";
 import { openFolderInExplorer, type FolderOpener } from "../core/open-folder.ts";
 import { listWorklogs, readWorklog } from "../maintenance/worklog.ts";
-import type { MaintenanceStepName, OllamaInstallProgress } from "../core/contract.ts";
-import type { ProgressFn } from "../core/download.ts";
+import type { MaintenanceStepName } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
-import { installModel, installOllama } from "../core/ollama-install.ts";
 import type { GbrainUpdater } from "./gbrain-updater.ts";
 import type { OnboardingFlow } from "../onboarding/flow.ts";
 import type { FlowStepId } from "../onboarding/types.ts";
@@ -133,28 +132,6 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
   };
   const exclusive: Exclusive = (label, fn) => queue.submit({ kind: "gbrain_cli", label, run: fn }).result;
   const statusDeps = () => ({ fetch: deps.fetch, ollamaState: deps.ollama?.snapshot().state, steady: deps.onboarding?.watch.steady });
-  // Progress of the latest Ollama or model install job, for GET /ollama.
-  let ollamaInstall: OllamaInstallProgress | null = null;
-  const queueOllamaInstall = (label: string, work: (ctx: Ctx, onProgress: ProgressFn) => Promise<string>) =>
-    queue.submit({
-      kind: "gbrain_cli",
-      label,
-      stopServer: false,
-      run: async () => {
-        ollamaInstall = { phase: "queued", pct: null, bytes: 0, total: null, error: null };
-        try {
-          const detail = await work(requestCtx(true), (p) => (ollamaInstall = { ...p, error: null }));
-          ollamaInstall = { phase: "done", pct: 100, bytes: ollamaInstall?.bytes ?? 0, total: ollamaInstall?.total ?? null, error: null };
-          return detail;
-        } catch (e) {
-          // Kept for GET /ollama; the queue records the failure in the job too.
-          ollamaInstall = { ...(ollamaInstall ?? { pct: null, bytes: 0, total: null }), phase: "failed", error: errorMessage(e) };
-          throw e;
-        }
-      },
-      describe: (detail) => detail,
-    }).job;
-
   const logDeps: LogRouteDeps = {
     requestCtx,
     openFolder: (path) => (deps.openFolder ?? openFolderInExplorer)(path),
@@ -168,6 +145,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
   const streams = logStreamRoutes(logDeps);
   const routes: Record<string, (req: Request, url: URL) => Promise<CommandResult>> = {
     ...systemRoutes({ ctx: deps.ctx, requestCtx, reg: deps.reg, shutdown: deps.shutdown }),
+    ...ollamaRoutes({ requestCtx, queue, needOllama, ollama: deps.ollama, fetch: deps.fetch }),
     ...updateRoutes({ requestCtx, loadUpdate: deps.loadUpdate, selfUpdate: deps.selfUpdate }),
     ...docsDiscoverRoutes({ requestCtx, fetch: deps.fetch, discover: deps.discover }),
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),
@@ -308,27 +286,6 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       const markdown = readWorklog(deps.ctx, date, id);
       if (markdown === null) throw new DockError("not_found", `no worklog ${date}/${id}`);
       return ok("worklogs", "status", { date, id, markdown });
-    },
-    "GET /ollama": async () => ok("ollama", "status", { ...(await needOllama().status()), install: ollamaInstall }),
-    "POST /ollama/install": async () =>
-      ok("ollama", "queued", queueOllamaInstall("install Ollama", async (ctx, onProgress) => {
-        const result = await installOllama(ctx, { fetch: deps.fetch, onProgress });
-        // A fresh install sets ollama.manage; start it now instead of at the next serve start.
-        if (deps.ollama && managesOllama(ctx.config) && !(await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: deps.fetch })).reachable) await deps.ollama.start();
-        return result.installed ? `installed ${result.exe}` : (result.skippedReason ?? result.exe);
-      }), { apply: true }),
-    "POST /ollama/model/install": async () =>
-      ok("ollama", "queued", queueOllamaInstall("install embedding model", async (ctx, onProgress) => {
-        const result = await installModel(ctx, { fetch: deps.fetch, onProgress });
-        return `${result.model} (${result.via})`;
-      }), { apply: true }),
-    "POST /ollama/start": async () => {
-      await needOllama().start();
-      return ok("ollama", "applied", await needOllama().status(), { apply: true });
-    },
-    "POST /ollama/stop": async () => {
-      await needOllama().stop({ byUser: true });
-      return ok("ollama", "applied", await needOllama().status(), { apply: true });
     },
     "GET /gbrain/update": async () => ok("gbrain-update", "status", needGbrainUpdate().status()),
     "POST /gbrain/update/check": async () => ok("gbrain-update", "status", await needGbrainUpdate().check()),

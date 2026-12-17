@@ -3,6 +3,7 @@
 // brain's chat and expansion models with `setup/apply`, which restarts the gbrain server when its environment changed.
 
 import { inspectBrain } from "../core/brain.ts";
+import type { OllamaInstallProgress } from "../core/contract.ts";
 import { loadConfig } from "../core/config.ts";
 import type { Ctx } from "../core/context.ts";
 import { listModels } from "../core/llm-models.ts";
@@ -49,7 +50,7 @@ function choiceOf(form: LlmForm): LlmChoice {
   return { provider: form.provider, baseUrl: form.baseUrl ?? "", model: form.model, claudeBin: form.claudeBin ?? null };
 }
 
-export function llmMethods(ctx: Ctx, calls: EngineCalls, apiKey: ApiKeyAccess, deps: LlmDeps = {}): Pick<EngineAdapter, "getLlm" | "testLlm" | "saveLlm" | "listLlmModels"> {
+export function llmMethods(ctx: Ctx, calls: EngineCalls, apiKey: ApiKeyAccess, deps: LlmDeps = {}): Pick<EngineAdapter, "getLlm" | "testLlm" | "saveLlm" | "listLlmModels" | "pullOllamaModel" | "ollamaModelPull"> {
   async function state(): Promise<LlmState> {
     const config = loadConfig(ctx.stateDir);
     const hasApiKey = hasSecret(ctx, "api-key");
@@ -70,6 +71,14 @@ export function llmMethods(ctx: Ctx, calls: EngineCalls, apiKey: ApiKeyAccess, d
     getLlm: state,
 
     listLlmModels: (request) => listModels(ctx, request, { fetch: deps.fetch }),
+
+    async pullOllamaModel(request) {
+      if (typeof request.model !== "string" || !request.model.trim()) throw new EngineCallError("bad_request", m("engine-llm.02"));
+      await calls.call("POST", "/ollama/model/install", request);
+      return { queued: true };
+    },
+
+    ollamaModelPull: async () => (await calls.call<{ install: OllamaInstallProgress | null }>("GET", "/ollama")).install,
 
     async testLlm(form): Promise<ConnectionTest> {
       const config = structuredClone(loadConfig(ctx.stateDir));

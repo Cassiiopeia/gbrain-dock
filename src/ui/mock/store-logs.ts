@@ -128,6 +128,7 @@ export function mockLogMethods(): LogViewMethods {
       return { filename: "gbrain-dock-logs-mock.zip", body: new Response(await mockZip()).body! };
     },
     getMaintenanceProgress: async () => progress(Date.now()),
+    runMaintenance: async () => ({ started: true }),
     cancelMaintenance: async () => ({ cancelled: true }),
     retrySummaryFailures: async () => progress(Date.now()).run!,
     getSessions: async (params) => mockSessions(params),

@@ -1,5 +1,6 @@
 // The read-only worklog view the web UI shows: list the worklog pages on disk and read one page's body.
 
+import { escapeRegExp } from "../core/fsutil.ts";
 import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -11,10 +12,6 @@ const VIEW_FIELD = () => new RegExp(`${JAVA_LINE_START}(title|cwd|summarized_by)
 const VIEW_ID = /^[a-z0-9]{1,12}$/;
 /** "[Work] " and its translations: the title tag of a worklog page in any language GBrain-Dock writes. */
 const WORKLOG_PREFIX = new RegExp(`^\\[(?:${Object.values(MESSAGES).map((strings) => strings["worklog.tag"]).filter(Boolean).map(escapeRegExp).join("|")})\\]${JAVA_WS}*`);
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 /** View-side front matter: title, cwd, summarized_by, with YAML quotes undone ('' is one '). */
 function viewFrontmatter(text: string): Map<string, string> {

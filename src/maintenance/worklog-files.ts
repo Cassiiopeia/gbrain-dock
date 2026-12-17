@@ -1,5 +1,6 @@
 // Disk access shared by the worklog job and the worklog view: Java regex pieces, file checks and gbrain's content folder.
 
+import { isDirectory } from "../core/fsutil.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -14,15 +15,6 @@ export const JAVA_DOT = "[^\\n\\r\\u0085\\u2028\\u2029]";
 export const JAVA_LINE_START = "(?<=^|[\\n\\u0085\\u2028\\u2029]|\\r(?!\\n))";
 export const JAVA_LINE_END = "(?=[\\r\\u0085\\u2028\\u2029]|(?<!\\r)\\n|$)";
 export const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-export function isDirectory(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    // Missing or unreadable: not a folder we can use.
-    return false;
-  }
-}
 
 export function isFile(path: string): boolean {
   try {
@@ -54,3 +46,5 @@ export function contentRoot(ctx: Ctx): string {
 export function readUtf8(path: string): string {
   return new TextDecoder("utf-8", { ignoreBOM: true }).decode(readFileSync(path));
 }
+
+export { isDirectory };

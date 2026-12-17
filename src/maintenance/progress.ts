@@ -1,6 +1,8 @@
 // The progress view of a maintenance run: its stages (import, embed, session summary, retention) in order with a state
 // each, derived from the run record the runner keeps up to date.
 
+import type { MaintenanceScope } from "../core/contract.ts";
+import { touchesScope } from "./last-runs.ts";
 import { labels, m } from "../core/i18n.ts";
 import { WORKLOG_FAILURE_PREFIX } from "./worklog.ts";
 import type { MaintenanceRun, MaintenanceStatus } from "../core/contract.ts";
@@ -21,6 +23,12 @@ function unreached(run: MaintenanceRun): StageState {
   return run.finishedAt ? "skipped" : "pending";
 }
 
+/** A step result ("timeout", "exit 1") as a sentence; the raw value stays in the log. */
+function failedReason(result: string | undefined): string | null {
+  if (!result) return null;
+  return result === "timeout" ? m("progress.failedTimeout") : m("progress.failedError");
+}
+
 function cliStage(run: MaintenanceRun, id: "import" | "embed"): MaintenanceStage {
   const steps = run.steps.filter((step) => step.name === id);
   if (!run.planned?.includes(id) && !steps.length) return { id, label: LABELS[id], state: "skipped", detail: m("progress.notInRun") };
@@ -28,7 +36,7 @@ function cliStage(run: MaintenanceRun, id: "import" | "embed"): MaintenanceStage
   const states = steps.map((step) => stepState(step.result));
   const state: StageState = states.includes("running") ? "running" : states.includes("failed") ? "failed" : states.every((s) => s === "skipped") ? "skipped" : "done";
   const done = steps.filter((step) => step.result !== "running").length;
-  const detail = id === "import" && steps.length > 1 ? m("progress.folders", { done, total: steps.length }) : (steps.find((step) => stepState(step.result) === "failed")?.result ?? steps[steps.length - 1].detail);
+  const detail = id === "import" && steps.length > 1 ? m("progress.folders", { done, total: steps.length }) : (failedReason(steps.find((step) => stepState(step.result) === "failed")?.result) ?? steps[steps.length - 1].detail);
   return { id, label: LABELS[id], state, detail };
 }
 
@@ -71,9 +79,15 @@ function explained(run: MaintenanceRun): MaintenanceRun {
   return { ...run, issues: run.issues.map(explain), summaryIssues: run.summaryIssues?.map(explain), summarize: { ...run.summarize, failures } };
 }
 
+function runView(run: MaintenanceRun, status: MaintenanceStatus, isRunning: boolean): MaintenanceProgress {
+  const stages = [cliStage(run, "import"), cliStage(run, "embed"), ...summaryStages(run, status.summarize.retentionDays, status.summarize.enabled)];
+  return { isRunning, run: explained(run), stages };
+}
+
 export function buildProgress(status: MaintenanceStatus): MaintenanceProgress {
   const run = status.running ?? status.last;
   if (!run) return { isRunning: false, run: null, stages: [] };
-  const stages = [cliStage(run, "import"), cliStage(run, "embed"), ...summaryStages(run, status.summarize.retentionDays, status.summarize.enabled)];
-  return { isRunning: status.running !== null, run: explained(run), stages };
+  const view = runView(run, status, status.running !== null);
+  const kept = Object.entries(status.kept ?? {}).flatMap(([scope, own]) => (own && !touchesScope(run, scope as MaintenanceScope) ? [[scope, runView(own, status, false)]] : []));
+  return kept.length ? { ...view, kept: Object.fromEntries(kept) } : view;
 }

@@ -189,7 +189,12 @@ export interface MaintenanceStatus {
   summarize: { enabled: boolean; provider: string; model: string; retentionDays: number };
   running: MaintenanceRun | null;
   last: MaintenanceRun | null;
+  /** The latest run of each screen's work, however long ago. */
+  kept?: Partial<Record<MaintenanceScope, MaintenanceRun | null>>;
 }
+
+/** The screen a run's steps belong to: documents (import, embed) or session summaries. */
+export type MaintenanceScope = "index" | "summary";
 
 /** One folder a docs entry stands for (a "*" pattern stands for several), with what the last runs recorded. */
 export interface DocsTargetStatus {

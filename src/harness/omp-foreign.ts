@@ -1,10 +1,7 @@
 // Detection of a gbrain section outside gbrain-dock markers in an omp or pi AGENTS.md (reported, never touched).
 
+import { escapeRegExp } from "../core/fsutil.ts";
 import { PRODUCT_NAME } from "../core/product.ts";
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 /** Text with gbrain-dock marker blocks blanked out (same length), so detection never matches inside them. */
 function maskDockBlocks(text: string): string {

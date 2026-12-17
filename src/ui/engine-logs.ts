@@ -22,6 +22,10 @@ export function logMethods(calls: EngineCalls): LogMethods {
       return { filename, body: response.body ?? new Response("").body! };
     },
     getMaintenanceProgress: () => calls.call<MaintenanceProgress>("GET", "/maintenance/progress"),
+    runMaintenance: async () => {
+      await calls.call("POST", "/maintenance/run", {});
+      return { started: true };
+    },
     cancelMaintenance: () => calls.call<{ cancelled: boolean }>("POST", "/maintenance/cancel", {}),
     retrySummaryFailures: () => calls.call<MaintenanceRun>("POST", "/summarize/retry-failed", {}),
     getSessions: (params) => calls.call<SessionsOverview>("GET", `/sessions?${new URLSearchParams(params).toString()}`),

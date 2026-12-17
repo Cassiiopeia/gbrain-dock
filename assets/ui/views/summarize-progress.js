@@ -10,6 +10,7 @@ import { bindFailureGroups, failureGroupHtml } from "./failure-group.js";
 import { adviceHtml, bindAdvice, isOnlyResumable, stageDetailText } from "./run-advice.js";
 import { errorCard } from "../loader.js";
 
+const IDLE_EVERY_TICKS = 15;
 const POLL_MS = 1000;
 const STATE_ICON = { pending: "circle", running: "progress", done: "check", skipped: "minus", failed: "close" };
 export const STATE_TEXT = {
@@ -156,7 +157,11 @@ export function progressCardHtml(progress, scopeKey = "summary") {
   const summary = run.summarize;
   // A run that did not plan this scope's stages (a summary-only run on the index screen) has nothing to show here.
   const involved = run.planned ? run.planned.some((name) => scope.stages.includes(name)) : run.cancelled || stages.some((stage) => stage.state !== "skipped");
-  if (!stages.length || !involved) return "";
+  if (!stages.length || !involved) {
+    // Another screen's work was the latest run: show the last one of this screen instead of nothing.
+    const kept = !running && progress.kept?.[scopeKey];
+    return kept ? progressCardHtml(kept, scopeKey) : "";
+  }
   const pill = outcome(scopeKey, progress);
   const isSummary = scopeKey === "summary";
   const model = isSummary && summary ? `<span class="mono" title="${t("summarizeProgress.modelTitle")}">${esc(summary.provider)}/${esc(summary.model)}</span>` : "";
@@ -270,8 +275,12 @@ export async function mountProgressCard(card, signal, { scope = "summary", start
     draw(card, null, scope, signal);
   }
   signal.addEventListener("abort", stopTimers, { once: true });
-  if (!(await poll(card, signal, scope))) return;
+  let isActive = await poll(card, signal, scope);
+  let idleTicks = 0;
   timer = setInterval(async () => {
-    if (!(await poll(card, signal, scope))) stopTimers();
+    // Idle, it looks only now and then, so a run that starts later is still noticed
+    if (!isActive && ++idleTicks % IDLE_EVERY_TICKS !== 0) return;
+    if (signal.aborted || !card.isConnected) return stopTimers();
+    isActive = await poll(card, signal, scope);
   }, POLL_MS);
 }

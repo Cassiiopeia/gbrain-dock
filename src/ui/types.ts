@@ -1,5 +1,6 @@
 import type { FeatureSettings } from "../core/trial-features.ts";
 import type { ConnectionTest, LlmProvider } from "../core/llm.ts";
+import type { OllamaInstallProgress } from "../core/contract.ts";
 import type { ModelList, ModelListRequest } from "../core/llm-models.ts";
 import type { AppConfig } from "../core/config.ts";
 import type { describePlan } from "../harness/executor.ts";
@@ -121,6 +122,8 @@ export interface StatusAlert {
   detail: string;
   /** CLI command that fixes it. */
   command?: string;
+  /** The screen that fixes it (a button). */
+  view?: string;
 }
 
 export interface DoctorCheck {
@@ -213,6 +216,8 @@ export interface CaptureState {
   scheduleDays: string[];
   scheduleTimes: string[];
   nextRunAt: string | null;
+  /** Background summaries while the app runs; 0: none. */
+  summarizeEveryMinutes: number;
   summarizeRunning: boolean;
   lastSummarize: SummarizeLastRun | null;
   worklogs: WorklogEntry[];
@@ -230,6 +235,8 @@ export interface UpdateState {
   lastCheckedAt: string | null;
   status: "idle" | "checking" | "updating" | "up_to_date" | "error";
   progressPct: number;
+  /** A previous version that can be restored from this screen ("" when its number is unknown); absent: none. */
+  rollbackVersion?: string;
   releaseNotes: string;
   /** Last check failure (feed unreachable, invalid feed), redacted. */
   error?: string;
@@ -333,7 +340,8 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   getUpdateState(): Promise<UpdateState>;
   checkUpdates(): Promise<UpdateState>;
   updateUpdateSettings(patch: { auto?: boolean; channel?: UpdateChannel; checkIntervalHours?: number }): Promise<UpdateState>;
-  applyUpdate(): Promise<UpdateState>;
+  /** rollback: back to the previous version; automatic updates are turned off so it is not reinstalled. */
+  applyUpdate(request?: { rollback?: boolean }): Promise<UpdateState>;
   getGbrainUpdate(): Promise<GbrainUpdateState>;
   checkGbrainUpdate(): Promise<GbrainUpdateState>;
   updateGbrainSettings(patch: { autoUpdate?: boolean; channel?: string; checkIntervalHours?: number }): Promise<GbrainUpdateState>;
@@ -346,6 +354,9 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   saveLlm(form: LlmForm): Promise<LlmState>;
   /** Model list of a provider for the typed (or stored) key. */
   listLlmModels(request: ModelListRequest): Promise<ModelList>;
+  /** Downloads a chat model into Ollama; progress through ollamaModelPull. */
+  pullOllamaModel(request: { model: string; baseUrl: string | null }): Promise<{ queued: true }>;
+  ollamaModelPull(): Promise<OllamaInstallProgress | null>;
   saveSettings(patch: SettingsPatch): Promise<SettingsView>;
   /** Where the app keeps things on this PC, with sizes (settings view). */
   getStorage(): Promise<StorageView>;

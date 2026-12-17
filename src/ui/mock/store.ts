@@ -22,10 +22,10 @@ import type {
   SettingsPatch,
   SettingsView,
   SystemStatus,
-  UpdateChannel,
   UpdateState,
 } from "../types.ts";
-import { applyScheduleSettings, nextMockVersion, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-fixtures.ts";
+import { mockUpdateMethods } from "./store-update.ts";
+import { applyScheduleSettings, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-fixtures.ts";
 import { mockGbrainUpdateMethods } from "./store-gbrain-update.ts";
 import { mockFirstSetupMethods, mockLegacyNoticeMethods } from "./first-setup.ts";
 import { mockFlowMethods } from "./store-flow.ts";
@@ -300,32 +300,6 @@ function captureMethods(state: MockState): Pick<EngineAdapter, "getCapture" | "g
   };
 }
 
-function updateMethods(state: MockState): Pick<EngineAdapter, "getUpdateState" | "checkUpdates" | "updateUpdateSettings" | "applyUpdate"> {
-  return {
-    async getUpdateState() {
-      return { ...state.updateState };
-    },
-    async checkUpdates() {
-      state.updateState = { ...state.updateState, lastCheckedAt: new Date().toISOString(), status: state.updateState.hasUpdate ? "idle" : "up_to_date" };
-      pushLog(state, "info", "update", `Checked updates on ${state.updateState.channel} channel (latest: ${state.updateState.latestVersion})`);
-      return { ...state.updateState };
-    },
-    async updateUpdateSettings(patch: { auto?: boolean; channel?: UpdateChannel; checkIntervalHours?: number }) {
-      const { checkIntervalHours: _hours, ...rest } = patch;
-      const channel = patch.channel ?? state.updateState.channel;
-      const latestVersion = nextMockVersion(state.updateState.currentVersion, channel === "beta" ? "beta.1" : "");
-      state.updateState = { ...state.updateState, ...rest, latestVersion, hasUpdate: true };
-      pushLog(state, "info", "update", `Updated channel=${state.updateState.channel}, auto=${state.updateState.auto}`);
-      return { ...state.updateState };
-    },
-    async applyUpdate() {
-      state.updateState = { ...state.updateState, currentVersion: state.updateState.latestVersion, hasUpdate: false, status: "up_to_date", progressPct: 100 };
-      pushLog(state, "info", "update", `Updated gbrain-dock to ${state.updateState.currentVersion}`);
-      return { ...state.updateState };
-    },
-  };
-}
-
 function settingsMethods(state: MockState): Pick<EngineAdapter, "getSettings" | "saveSettings"> {
   const { settings } = state;
   const getSettings = async () => ({ ...settings });
@@ -387,7 +361,7 @@ export function createMockAdapter(opts: { now?: () => number; firstRun?: boolean
     ...harnessMethods(state),
     ...withMockDiscover(folderMethods(state)),
     ...captureMethods(state),
-    ...updateMethods(state),
+    ...mockUpdateMethods(state),
     // The preview is a normal install: no management connection, so no server menu.
     adminRequest: async () => ({ enabled: false, url: null }),
     ...mockGbrainUpdateMethods((level, source, message) => pushLog(state, level, source, message)),

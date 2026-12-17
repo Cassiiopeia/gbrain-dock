@@ -6,7 +6,7 @@ import { findBlock, normalizeBody, removeBlock, upsertBlock } from "../core/bloc
 import {
   deletePointer,
   detectIndent,
-  fileSha256,
+  fileSha256OrNull,
   getPointer,
   jsonEqual,
   readJsonObject,
@@ -65,7 +65,7 @@ export function stepResult(step: Step, outcome: StepOutcome, detail?: string): S
 
 function fileWrite(step: StepOf<"file_write">, run: StepRun): StepResult {
   const record = findFileItem(run.receipt, step.path);
-  const current = fileSha256(step.path);
+  const current = fileSha256OrNull(step.path);
   const next = sha256(step.content);
   if (current === null) {
     writeTextAtomic(step.path, step.content);
@@ -140,7 +140,7 @@ function blockUpsert(step: StepOf<"block_upsert">, run: StepRun): StepResult {
 function fileRemove(step: StepOf<"file_remove">, run: StepRun): StepResult {
   const record = findFileItem(run.receipt, step.path);
   if (!record) return stepResult(step, "skipped", "not in receipt");
-  const current = fileSha256(step.path);
+  const current = fileSha256OrNull(step.path);
   if (current === null) {
     run.dropItem(record);
     return stepResult(step, "removed", "already gone");

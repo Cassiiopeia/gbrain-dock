@@ -73,7 +73,9 @@ async function load(root, { more = false } = {}) {
     state.error = "";
   } catch (error) {
     if (mine !== request || !results.isConnected) return;
-    state.error = error.message;
+    // A run holds the store for a while: that is not a broken server
+    const progress = await apiFetch("/api/maintenance/progress").catch(() => null);
+    state.error = progress?.isRunning ? t("memory.busy") : error.message;
   }
   state.loaded = true;
   paint(root);

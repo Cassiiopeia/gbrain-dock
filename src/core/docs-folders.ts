@@ -2,6 +2,7 @@
 // it imports into and the file extensions that count as documents. Also the one-time conversion of the older
 // docsFolders / ingest.sourceFolders / ingest.copyDocs* settings into that model.
 
+import { isDirectory } from "./fsutil.ts";
 import { readdirSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, win32 } from "node:path";
 import { m } from "./i18n.ts";
@@ -150,15 +151,6 @@ export function migrateDocsConfig(raw: Record<string, unknown>): boolean {
   raw.docsFolders = entries;
   if (ingest) for (const key of LEGACY_INGEST_KEYS) delete ingest[key];
   return true;
-}
-
-function isDirectory(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    // Missing or unreadable path: not a folder.
-    return false;
-  }
 }
 
 /**

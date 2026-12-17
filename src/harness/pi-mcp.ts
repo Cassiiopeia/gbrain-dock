@@ -35,11 +35,6 @@ const PROBE_TTL_MS = 10 * 60_000;
 const PROBE_TIMEOUT_MS = 10_000;
 let probeCache: { at: number; value: PiMcpSupport } | null = null;
 
-/** Forgets the cached answer (tests). */
-export function resetPiMcpProbe(): void {
-  probeCache = null;
-}
-
 export type PiHelpRunner = () => Promise<{ code: number; out: string }>;
 
 const runPiHelp: PiHelpRunner = async () => {

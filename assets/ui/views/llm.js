@@ -4,6 +4,7 @@
 
 import { apiFetch, copyText, esc, renderCurrentView, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
+import { bindModelPull } from "./llm-pull.js";
 
 const EYE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
 
@@ -22,7 +23,7 @@ const PROVIDER_HELP = {
 };
 
 /** Providers whose public API lists models for a key. */
-const LISTS_MODELS = new Set(["anthropic", "google", "openai-compatible", "google-compatible"]);
+const LISTS_MODELS = new Set(["anthropic", "google", "openai-compatible", "google-compatible", "ollama"]);
 
 let state = null;
 
@@ -94,8 +95,10 @@ function otherFieldsHtml(providerId) {
         <div class="row" style="flex-wrap:nowrap;">
           <input id="llm-model" class="input mono" style="flex:1;" type="text" list="llm-model-list" value="${esc(same ? state.model : "")}" placeholder="${esc(info.exampleModel)}">
           ${LISTS_MODELS.has(providerId) ? `<button id="llm-load" class="btn btn-sm" type="button">${t("llm.loadModels")}</button>` : ""}
+          ${isOllama ? `<button id="llm-pull" class="btn btn-sm" type="button">${t("llm.pullModel")}</button>` : ""}
         </div>
         <datalist id="llm-model-list"></datalist>
+        ${isOllama ? `<div id="llm-pull-status" class="muted" role="status"></div>` : ""}
       </div>
     </div>
     ${info.needsKey ? `${keyStored ? storedKeyHtml("llm-") : ""}${keyInputHtml("llm-", keyStored)}` : `<div class="muted" style="margin-bottom:12px;">${t("llm.42")}</div>`}`;
@@ -248,6 +251,7 @@ async function loadModels(button, form, fill) {
 
 function bindOtherFields() {
   bindKeyButtons("llm-");
+  bindModelPull(document.getElementById("llm-pull"), () => readForm());
   const load = document.getElementById("llm-load");
   load?.addEventListener("click", () =>
     loadModels(load, readForm(), (models, suggested) => {

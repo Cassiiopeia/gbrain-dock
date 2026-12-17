@@ -7,8 +7,6 @@ import { join } from "node:path";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import type { CommentStyle } from "../core/blocks.ts";
 
-export const RECEIPT_SCHEMA = 1;
-
 export type ReceiptItem =
   | {
       kind: "file";

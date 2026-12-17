@@ -31,12 +31,12 @@ function profileRowHtml(profile, checked, disabled) {
     </div>`;
 }
 
-function rangeRowHtml(range, disabled) {
+function rangeRowHtml(range, disabled, retentionFrom) {
   const custom = range.mode === "custom";
   const dates = custom
     ? `<input id="bf-from" class="input" type="date" value="${esc(range.from)}" aria-label="${esc(t("backfill.startDate"))}" ${disabled ? "disabled" : ""}><span class="muted">~</span><input id="bf-to" class="input" type="date" value="${esc(range.to)}" aria-label="${esc(t("backfill.endDate"))}" ${disabled ? "disabled" : ""}>`
     : "";
-  return rowHtml({ label: t("backfill.rangeLabel"), help: t("backfill.rangeHelp"), control: `${segmentedHtml("bf-range", [["all", t("backfill.rangeAll")], ["custom", t("backfill.rangeCustom")]], range.mode, { disabled })}${dates}` });
+  return rowHtml({ label: t("backfill.rangeLabel"), help: t("backfill.rangeHelp"), control: `${segmentedHtml("bf-range", [["all", retentionFrom ? t("backfill.rangeSince", { date: retentionFrom }) : t("backfill.rangeAll")], ["custom", t("backfill.rangeCustom")]], range.mode, { disabled })}${dates}` });
 }
 
 function selectionHtml(state, disabled) {
@@ -49,7 +49,7 @@ function selectionHtml(state, disabled) {
   const rows = preview.profiles.map((profile) => profileRowHtml(profile, selected.has(profile.id), disabled));
   const totals = preview.totals;
   const retention = preview.retentionFrom ? ` ${t("backfill.retentionNote", { date: preview.retentionFrom })}` : "";
-  rows.push(rangeRowHtml(range, disabled));
+  rows.push(rangeRowHtml(range, disabled, preview.retentionFrom));
   rows.push(rowHtml({ label: t("backfill.pendingLabel"), help: `${t("backfill.pendingHelp", { sessions: num(totals.sessions), existing: num(totals.existing) })}${totals.empty ? t("backfill.pendingEmpty", { empty: num(totals.empty) }) : ""}${t("backfill.pendingSkip")}${retention}`, control: `<span class="set-value" id="bf-pending">${t("backfill.pendingValue", { count: num(selected.size ? totals.pending : 0) })}</span>` }));
   const canStart = preview.isReady && preview.isCaptureOn && selected.size > 0 && totals.pending > 0 && !disabled;
   const why = !preview.isReady ? t("backfill.whyNotReady", { product: productName() }) : !preview.isCaptureOn ? "" : !selected.size ? t("backfill.whyNoneSelected") : totals.pending === 0 ? t("backfill.whyNothingNew") : "";

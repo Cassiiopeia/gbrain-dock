@@ -22,6 +22,28 @@ export class EngineCallError extends Error {
 export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
 /** Engine API calls shared by the adapter's method groups. */
+/** Refusals a person can meet on a screen, in the app's language. */
+const REFUSALS: Record<string, string> = {
+  already_running: "engine-calls.01",
+  queue_busy: "engine-calls.01",
+  brain_not_initialized: "engine-calls.noBrain",
+  mcp_token_missing: "engine-calls.notConnected",
+  gbrain_not_installed: "engine-calls.noGbrain",
+  bun_not_found: "engine-calls.noGbrain",
+  up_to_date: "engine-calls.upToDate",
+  no_backup: "engine-calls.noBackup",
+  gbrain_files_in_use: "engine-calls.filesInUse",
+};
+
+/** A command-line hint helps nobody on a screen. */
+export function engineError(response: { code: string; error?: { message?: string; hint?: string } | null }): EngineCallError {
+  const known = REFUSALS[response.code];
+  if (known) return new EngineCallError(response.code, m(known));
+  const message = response.error?.message ?? response.code;
+  const hint = response.error?.hint;
+  return new EngineCallError(response.code, hint && !hint.startsWith("gbrain-dock ") ? `${message} (${hint})` : message);
+}
+
 export interface EngineCalls {
   callRaw<T>(method: HttpMethod, path: string, body?: unknown): Promise<CommandResult<T>>;
   /** Unwraps data; ok: false becomes UiUnavailableError (not_implemented) or EngineCallError. */
@@ -60,9 +82,7 @@ export function makeEngineCalls(ctx: Ctx, client: EngineClient): EngineCalls {
     const response = await callRaw<T>(method, path, body);
     if (!response.ok) {
       if (response.code === "not_implemented") throw new UiUnavailableError(path);
-      if (response.code === "already_running") throw new EngineCallError("already_running", m("engine-calls.01"));
-      const message = response.error?.message ?? response.code;
-      throw new EngineCallError(response.code, response.error?.hint ? `${message} (${response.error.hint})` : message);
+      throw engineError(response);
     }
     return response.data as T;
   }

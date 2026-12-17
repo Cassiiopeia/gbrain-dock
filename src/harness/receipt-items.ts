@@ -1,7 +1,7 @@
 // Looks up receipt items and compares them with what is on disk now.
 
 import { findBlock, normalizeBody } from "../core/blocks.ts";
-import { fileSha256, getPointer, jsonEqual, readJsonObject, readText, sha256 } from "../core/fsutil.ts";
+import { fileSha256OrNull, getPointer, jsonEqual, readJsonObject, readText, sha256 } from "../core/fsutil.ts";
 import type { Receipt, ReceiptItem } from "./receipts.ts";
 import { isRecordedValue } from "./receipts.ts";
 import type { ItemState } from "./types.ts";
@@ -31,7 +31,7 @@ export function findBlockItem(receipt: Receipt | null, path: string, id: string)
 export function fileState(receipt: Receipt | null, path: string): ItemState | null {
   const record = findFileItem(receipt, path);
   if (!record) return null;
-  const current = fileSha256(path);
+  const current = fileSha256OrNull(path);
   return current === null ? "absent" : current === record.sha256 ? "managed" : "modified";
 }
 

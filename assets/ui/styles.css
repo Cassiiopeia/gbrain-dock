@@ -1489,3 +1489,6 @@ summary:not(.install-summary)::before {
 details[open] > summary:not(.install-summary)::before { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { summary:not(.install-summary)::before { transition: none; } }
 .legacy-title, .legacy-body { word-break: keep-all; text-wrap: pretty; }
+
+/* A result sentence: wraps inside its card, unlike a pill */
+.result-note { display: block; max-width: 100%; padding: 6px 12px; border-radius: var(--radius-l); background: var(--err-soft); color: var(--err); font-size: 12px; white-space: normal; overflow-wrap: anywhere; }

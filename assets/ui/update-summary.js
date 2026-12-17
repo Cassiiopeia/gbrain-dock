@@ -24,6 +24,7 @@ export function buildSummary({ app, gbrain, gbrainError }) {
   const withHead = (tail) => ({ text: head ? `${head} · ${tail.text}` : tail.text, tone: tail.tone });
 
   if (app?.updating || gbrain?.inProgress) return withHead({ text: t("us.updating"), tone: "info" });
+  if (gbrain?.isRestoreNeeded) return withHead({ text: t("us.restoreNeeded"), tone: "err" });
   const waiting = [];
   if (app?.hasUpdate) waiting.push(`${name} ${app.latestVersion}`);
   if (gbrain?.updateAvailable) waiting.push(`gbrain ${gbrainName(gbrain.latest)}`);

@@ -29,6 +29,7 @@ function failedBannerText(flow, step) {
  */
 export function setupState({ flow, health, status, maintenance = null } = {}) {
   if (status?.isJoinOnly) return NO_SETUP;
+  if (status?.isRestoreNeeded) return NO_SETUP;
   if (status?.onboardingCompleted === false) {
     return { pending: true, kind: "setup", text: t("dashboardState.finishSetup") };
   }

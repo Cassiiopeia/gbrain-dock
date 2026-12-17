@@ -6,6 +6,7 @@ import { brainConfigPath, brainValue, desiredBrainAi, inspectBrain, SCHEMA_SIZIN
 import type { AppConfig } from "../core/config.ts";
 import { DockError } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
+import { readUpdateState } from "../core/gbrain-update.ts";
 import { backupFile, detectIndent, readJsonObject, readText, setPointer, stamp, writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { installGbrainPackage } from "../core/runtime-install.ts";
@@ -79,6 +80,8 @@ export function writeBrainAi(ctx: Ctx, change: Record<string, string>): string |
 }
 
 export async function initBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
+  // An empty brain over a restorable one would hide it
+  if (readUpdateState(ctx).isRestoreNeeded) throw new DockError("restore_needed", "the brain could not be put back after an update; a backup holds it", "gbrain-dock gbrain-update --rollback --apply");
   const run = await gbrain.run(brainInitArgs(ctx.config), { timeoutMs: 600_000 });
   if (run.exitCode !== 0) throw new Error(`gbrain init exited ${run.exitCode}: ${(run.stderr || run.stdout).trim().split("\n").slice(-1)[0] ?? ""}`);
   if (!inspectBrain(ctx).initialized) throw new Error("gbrain init finished but no brain was found");

@@ -218,7 +218,8 @@ async function refreshOnboardingSidebar(statusPromise, progressPromise) {
   const progress = progressRes.status === "fulfilled" ? progressRes.value : null;
   // A new install without a brain yet starts the first-run steps (AI tools, documents, sessions); no model or key is needed.
   if (status?.isJoinOnly) setFirstRunStep(null);
-  else if (status?.onboardingCompleted === false) beginFirstRun();
+  // A brain waiting to be put back is not a new install
+  else if (status?.onboardingCompleted === false && !status.isRestoreNeeded) beginFirstRun();
   if (flow || health || status) syncOnboardingNav(!setupState({ flow, health, status, maintenance: maintenanceFrom(status, progress) }).pending);
 }
 

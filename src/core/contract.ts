@@ -259,6 +259,8 @@ export interface EngineStatus {
   llm: { ready: boolean; needsKey: boolean };
   /** The local brain exists: setup is done even with no language model (gbrain search and the AI tools need none). */
   isBrainReady: boolean;
+  /** A backup holds the brain and it is not back in place: roll back, do not set up anew. */
+  isRestoreNeeded?: boolean;
   queue: QueueSnapshot;
   update: { auto: boolean; current: string; latest: string | null };
   /** Why the management UI was last shown in the Edge app window or the browser instead of the WebView2 window; null when it was the WebView2 window. */

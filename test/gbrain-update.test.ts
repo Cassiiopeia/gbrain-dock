@@ -3,7 +3,7 @@
 // fake bun global folder, fake bun/gbrain processes and a fake GitHub.
 
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeCtx, type Ctx } from "../src/core/context.ts";
@@ -20,6 +20,7 @@ import {
   readInstalledGbrain,
   recoverInterruptedUpdate,
   writeInProgressMarker,
+  writeUpdateState,
   readUpdateState,
   repoOf,
   restoreBackup,
@@ -90,6 +91,8 @@ function harness(ctx: Ctx, overrides: Partial<GbrainUpdaterDeps> = {}, build = N
     return { exitCode: 0, stdout: "installed", stderr: "" };
   };
   const gbrain = fakeGbrain((args) => {
+    // Reads (the restore's read check and source re-stamp) change nothing
+    if (args[0] === "list" || args[0] === "sources") return { exitCode: 0, stdout: "" };
     events.push(`gbrain ${args.join(" ")}`);
     // A migration that changes the brain: a rollback must undo it.
     writeFileSync(join(ctx.home, ".gbrain", "brain.pglite", "data"), "v2-migrated");
@@ -190,10 +193,11 @@ describe("backups", () => {
       },
     };
     expect(await restoreBackup(ctx, backup, { gbrain })).toBe("all sources in place");
-    expect(calls.map((c) => c.slice(0, 4).join(" "))).toEqual(["sources list --json", "sources writer transfer prepare"]);
+    expect(calls.map((c) => c.slice(0, 4).join(" "))).toEqual(["list --limit 1", "sources list --json", "sources writer transfer prepare"]);
     expect(readInstalledGbrain(ctx)?.version).toBe(OLD.version);
     expect(readFileSync(join(ctx.home, ".gbrain", "brain.pglite", "data"), "utf8")).toBe("v1");
-    expect(existsSync(backup.dir)).toBe(false);
+    // The backup is only copied from; the job removes it when done
+    expect(existsSync(backup.dir)).toBe(true);
   });
 
   test("pruneBackups keeps the newest two", async () => {
@@ -350,6 +354,60 @@ describe("the update job", () => {
     const { updater, events } = harness(ctx, { mcpToken: async () => null });
     await expect(updater.apply({ trigger: "manual" })).rejects.toMatchObject({ code: "mcp_token_missing" });
     expect(events).toEqual([]);
+  });
+});
+
+describe("a brain left out of place by a failed restore (0.16.2)", () => {
+  /** What 0.16.2 left behind: the package moved back out of the backup, the brain aside, two status files in place. */
+  async function stuck() {
+    const ctx = homeWithGbrain();
+    const location = locateGbrainPackage(ctx)!;
+    const backup = await createBackup(ctx, location, "update");
+    renameSync(join(backup.dir, "package"), location.globalDir);
+    const brain = join(ctx.home, ".gbrain");
+    const aside = `${brain}.gbrain-dock-replaced-20261217-131639`;
+    renameSync(brain, aside);
+    mkdirSync(brain);
+    writeFileSync(join(brain, "serve-http-status-4701.json"), "{}");
+    writeFileSync(join(brain, "update-check.stable.json"), "{}");
+    writeUpdateState(ctx, { lastResult: { action: "update", state: "failed", from: null, to: null, at: ctx.now().toISOString(), error: "restore failed", steps: ["restore failed: EPERM"] } });
+    return { ctx, backup, aside, brain };
+  }
+
+  test("the state asks for a restore and offers the backup", async () => {
+    const { ctx } = await stuck();
+    const state = readUpdateState(ctx);
+    expect(state.isRestoreNeeded).toBe(true);
+    expect(state.rollbackTo?.version).toBe(OLD.version);
+  });
+
+  test("rollback puts the brain back and leaves the old set-aside folder alone", async () => {
+    const { ctx, aside, brain } = await stuck();
+    const { updater } = harness(ctx);
+    const result = await (await updater.rollback()).done;
+    expect(result.state).toBe("rollback_done");
+    expect(readFileSync(join(brain, "brain.pglite", "data"), "utf8")).toBe("v1");
+    expect(existsSync(aside)).toBe(true);
+    expect(readUpdateState(ctx).isRestoreNeeded).toBe(false);
+  });
+
+  test("a rollback that cannot read the backup keeps asking for a restore and keeps the backup", async () => {
+    const { ctx, backup } = await stuck();
+    const unreadable = fakeGbrain(() => ({ exitCode: 1, stdout: "", stderr: "cannot open" }));
+    const { updater } = harness(ctx, { gbrain: () => unreadable });
+    const result = await (await updater.rollback()).done;
+    expect(result.state).toBe("failed");
+    expect(readUpdateState(ctx).isRestoreNeeded).toBe(true);
+    expect(existsSync(join(backup.dir, "brain", "brain.pglite", "data"))).toBe(true);
+  });
+
+  test("a rollback that fails its checks keeps the restored brain and the backup", async () => {
+    const { ctx, backup, brain } = await stuck();
+    const { updater } = harness(ctx, { verify: async () => Promise.reject(new Error("search failed")) });
+    const result = await (await updater.rollback()).done;
+    expect(result.state).toBe("failed");
+    expect(readFileSync(join(brain, "brain.pglite", "data"), "utf8")).toBe("v1");
+    expect(existsSync(join(backup.dir, "brain", "brain.pglite", "data"))).toBe(true);
   });
 });
 

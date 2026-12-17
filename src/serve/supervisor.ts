@@ -29,6 +29,7 @@ import { lastRunStartedAt, MaintenanceRunner, type MaintenanceDeps } from "../ma
 import { MaintenanceScheduler } from "../maintenance/schedule.ts";
 import { installGate } from "./quiet.ts";
 import { GbrainUpdater, type GbrainUpdaterDeps } from "./gbrain-updater.ts";
+import { removeDisposableCopies } from "../core/gbrain-restore.ts";
 import { recoverInterruptedUpdate } from "../core/gbrain-update.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -160,6 +161,7 @@ async function recoverGbrainUpdate(ctx: Ctx, server: GbrainServer): Promise<void
   try {
     const recovered = await recoverInterruptedUpdate(ctx, realProcessOps.isAlive);
     if (recovered) server.log.write("gbrain-update", recovered);
+    for (const path of removeDisposableCopies(ctx)) server.log.write("gbrain-update", `removed a leftover copy: ${path}`);
   } catch (e) {
     // The backup folder stays in place for a manual restore; the server start reports a missing gbrain itself.
     server.log.write("gbrain-update", `recovery after an interrupted update failed: ${errorMessage(e)}`);

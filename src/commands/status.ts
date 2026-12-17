@@ -1,5 +1,6 @@
 // gbrain-dock status: EngineStatus from the running supervisor, or computed directly when none runs.
 
+import { readUpdateState } from "../core/gbrain-update.ts";
 import { aiKeyRejected } from "../core/ai-key-health.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
 import { ok, type CommandResult, type EngineStatus, type QueueSnapshot } from "../core/contract.ts";
@@ -42,6 +43,7 @@ export async function buildEngineStatus(
     apiKey: { stored: hasSecret(ctx, "api-key"), ...(aiKeyRejected() ? { rejected: true } : {}) },
     llm: { ready: llmReady(ctx), needsKey: providerNeedsKey(loadConfig(ctx.stateDir)) },
     isBrainReady: inspectBrain(ctx).initialized,
+    ...(readUpdateState(ctx).isRestoreNeeded ? { isRestoreNeeded: true } : {}),
     queue,
     update: { auto: ctx.config.update.auto, current: VERSION, latest: null },
     windowFallback: readWindowFallback(ctx),

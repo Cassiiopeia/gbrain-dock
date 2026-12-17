@@ -16,12 +16,14 @@ function resultMessageKey({ action, state, steps = [] }, canRollback) {
   return action === "rollback" ? "update.rollbackResult.kept" : "update.result.restored";
 }
 
-export function gbrainResultHtml(lastResult, canRollback) {
+export function gbrainResultHtml(lastResult, canRollback, isRestoreNeeded = isRestoreBroken(lastResult)) {
   if (!lastResult?.error) return "";
-  const broken = isRestoreBroken(lastResult)
+  const broken = isRestoreNeeded
     ? `<div class="muted" style="margin-top:4px;">${t("update.autoPaused")}</div><button id="gb-report" class="btn btn-sm" type="button" style="margin-top:6px;">${t("update.sendFeedback")}</button>`
     : "";
-  return `<div class="pill pill-err" style="margin-top:6px;">${t(resultMessageKey(lastResult, canRollback))}</div>${broken}
+  // Needed without a failed restore (the brain went missing later): say what to do, not what happened then
+  const key = isRestoreNeeded && !isRestoreBroken(lastResult) ? (canRollback ? "update.result.notRestored" : "update.result.notRestoredNoRollback") : resultMessageKey(lastResult, canRollback);
+  return `<div class="result-note" style="margin-top:6px;">${t(key)}</div>${broken}
     <details style="margin-top:4px;"><summary class="muted">${t("update.resultDetails")}</summary><div class="mono muted">${esc(lastResult.error)}</div></details>`;
 }
 

@@ -100,7 +100,12 @@ mkdir -p "$MOUNT"
 hdiutil attach -nobrowse -mountpoint "$MOUNT" "$WORK/volume.dmg"
 trap 'hdiutil detach "$MOUNT" || true' EXIT
 SetFile -a C "$MOUNT"
-hdiutil detach "$MOUNT"
+# The runner's indexer can still hold the new volume ("Resource busy"): try again before giving up.
+for attempt in 1 2 3 4; do
+  hdiutil detach "$MOUNT" && break
+  sleep $((attempt * 5))
+done
+[ ! -e "$MOUNT/Applications" ] || hdiutil detach -force "$MOUNT"
 trap - EXIT
 hdiutil convert "$WORK/volume.dmg" -format UDZO -o "$DMG"
 rm -f "$WORK/volume.dmg"

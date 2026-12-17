@@ -3,6 +3,7 @@
 // /api/pull or, when Ollama cannot reach its registry, by fetching the manifest and blobs from registry.ollama.ai.
 // An Ollama that already answers or is installed elsewhere is used as is.
 
+import { m } from "./i18n.ts";
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -23,6 +24,8 @@ export interface InstallOpts {
   probeTimeoutMs?: number;
   /** An ollama pull with no new bytes for this long is given up for the registry download (default 90 s). */
   pullStallMs?: number;
+  /** A chat model picked on the AI screen: failures a second download route cannot fix are reported as they are. */
+  isChatModel?: boolean;
 }
 
 export interface OllamaInstallResult {
@@ -274,6 +277,14 @@ export function removePartials(blobFile: string): void {
   for (const name of names) if (name.startsWith(prefix)) rmSync(join(dirname(blobFile), name), { force: true });
 }
 
+/** Wrong name, full disk or a stopped Ollama: the registry download would only hide them behind a second error. */
+async function throwPullFailure(ctx: Ctx, model: string, error: string | null, opts: InstallOpts): Promise<void> {
+  if (/no space left|not enough space|disk full/i.test(error ?? "")) throw new DockError("disk_full", m("ollama-install.diskFull", { model }));
+  if (/file does not exist|model .*not found/i.test(error ?? "")) throw new DockError("model_not_found", m("ollama-install.notFound", { model }));
+  const after = await probeOllama(ctx.config.ollama.url, model, { fetch: opts.fetch, timeoutMs: opts.probeTimeoutMs ?? 5000 });
+  if (!after.reachable) throw new DockError("ollama_lost", m("ollama-install.lost", { url: ctx.config.ollama.url }));
+}
+
 /**
  * Put config.ollama.embeddingModel in place: present already, else POST /api/pull on the running Ollama, else (Ollama
  * down, or its pull failed, e.g. intranet) the registry download into the models folder, confirmed with /api/tags
@@ -290,6 +301,7 @@ export async function installModel(ctx: Ctx, opts: InstallOpts = {}): Promise<Mo
     const pulled = await pullViaApi(ctx, opts.fetch ?? fetch, model, opts.onProgress, opts.pullStallMs);
     if (pulled.ok) return { model, via: "pull", bytes: pulled.bytes };
     pullError = pulled.error;
+    if (opts.isChatModel) await throwPullFailure(ctx, model, pulled.error, opts);
   }
   if (ctx.config.ollama.remote) {
     // The models folder belongs to the other computer: only its own ollama pull can place the model.
@@ -305,6 +317,8 @@ export async function installModel(ctx: Ctx, opts: InstallOpts = {}): Promise<Mo
   if (probe.reachable) {
     const after = await probeOllama(ctx.config.ollama.url, model, { fetch: opts.fetch, timeoutMs: opts.probeTimeoutMs ?? 5000 });
     if (!hasOllamaModel(after.models, model)) {
+      // A chat model: what Ollama itself said is the useful part, not where the second route put its copy.
+      if (opts.isChatModel && pullError) throw new DockError("model_install_failed", m("ollama-install.pullFailed", { model, error: pullError }));
       throw new DockError("model_not_listed", `${model} was placed in ${ollamaModelsDir(ctx)} but the running Ollama does not list it`, "the running Ollama may use another models folder (OLLAMA_MODELS); restart it or set ollama.modelsDir");
     }
   }

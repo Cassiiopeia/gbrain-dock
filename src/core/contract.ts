@@ -245,6 +245,8 @@ export interface OllamaStatus {
 }
 
 export interface OllamaInstallProgress {
+  /** The chat model this download is for; absent for Ollama itself and the embedding model. */
+  model?: string;
   /** "ollama: download", "model: registry download", ..., "done" or "failed". */
   phase: string;
   pct: number | null;

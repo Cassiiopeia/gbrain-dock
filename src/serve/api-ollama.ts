@@ -31,16 +31,19 @@ function withModel(ctx: Ctx, request: { model?: unknown; baseUrl?: unknown }): C
 export function ollamaRoutes(deps: OllamaRouteDeps): Record<string, (req: Request) => Promise<CommandResult>> {
   // Progress of the latest Ollama or model install job, for GET /ollama.
   let install: OllamaInstallProgress | null = null;
-  const queueInstall = (label: string, work: (ctx: Ctx, onProgress: ProgressFn) => Promise<string>) =>
-    deps.queue.submit({
+  const isActive = () => install !== null && install.phase !== "done" && install.phase !== "failed";
+  const queueInstall = (label: string, work: (ctx: Ctx, onProgress: ProgressFn) => Promise<string>, model?: string) => {
+    // Shown until this job runs, so a finished earlier download is not read as this one.
+    if (!isActive()) install = { model, phase: "queued", pct: null, bytes: 0, total: null, error: null };
+    return deps.queue.submit({
       kind: "gbrain_cli",
       label,
       stopServer: false,
       run: async () => {
-        install = { phase: "queued", pct: null, bytes: 0, total: null, error: null };
+        install = { model, phase: "queued", pct: null, bytes: 0, total: null, error: null };
         try {
-          const detail = await work(deps.requestCtx(true), (p) => (install = { ...p, error: null }));
-          install = { phase: "done", pct: 100, bytes: install?.bytes ?? 0, total: install?.total ?? null, error: null };
+          const detail = await work(deps.requestCtx(true), (p) => (install = { ...p, model, error: null }));
+          install = { model, phase: "done", pct: 100, bytes: install?.bytes ?? 0, total: install?.total ?? null, error: null };
           return detail;
         } catch (e) {
           // Kept for GET /ollama; the queue records the failure in the job too.
@@ -50,6 +53,7 @@ export function ollamaRoutes(deps: OllamaRouteDeps): Record<string, (req: Reques
       },
       describe: (detail) => detail,
     }).job;
+  };
 
   return {
     "GET /ollama": async () => ok("ollama", "status", { ...(await deps.needOllama().status()), install }),
@@ -68,11 +72,12 @@ export function ollamaRoutes(deps: OllamaRouteDeps): Record<string, (req: Reques
       } catch {
         throw new DockError("bad_request", "the request body is not valid JSON");
       }
-      const label = typeof request.model === "string" && request.model.trim() ? "install chat model" : "install embedding model";
+      const model = typeof request.model === "string" && request.model.trim() ? request.model.trim() : undefined;
+      const label = model ? "install chat model" : "install embedding model";
       return ok("ollama", "queued", queueInstall(label, async (ctx, onProgress) => {
-        const result = await installModel(withModel(ctx, request), { fetch: deps.fetch, onProgress });
+        const result = await installModel(withModel(ctx, request), { fetch: deps.fetch, onProgress, isChatModel: model !== undefined });
         return `${result.model} (${result.via})`;
-      }), { apply: true });
+      }, model), { apply: true });
     },
     "POST /ollama/start": async () => {
       await deps.needOllama().start();

@@ -26,7 +26,13 @@ export function bindModelPull(button, readForm) {
       while (button.isConnected) {
         await new Promise((resolve) => setTimeout(resolve, POLL_MS));
         const pull = await read();
-        if (!pull || pull.phase === "queued") continue;
+        if (!pull) continue;
+        // Downloads run one after another: another model's progress is not this one's.
+        if (pull.model !== model) {
+          show(t("llm.pullWaiting", { model }));
+          continue;
+        }
+        if (pull.phase === "queued") continue;
         if (pull.phase === "failed") return show(t("llm.pullFailed", { error: pull.error ?? "" }), true);
         if (pull.phase === "done") return show(t("llm.pulled", { model }));
         show(`${t("llm.pulling", { model })}${pull.pct === null ? "" : ` ${Math.floor(pull.pct)}%`}`);

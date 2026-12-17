@@ -14,6 +14,12 @@ import logoSvg from "../../assets/ui/logo.svg" with { type: "text" };
 import stylesCss from "../../assets/ui/styles.css" with { type: "text" };
 import firstSetupCss from "../../assets/ui/first-setup.css" with { type: "text" };
 import installPanelCss from "../../assets/ui/install-panel.css" with { type: "text" };
+import featuresCss from "../../assets/ui/features.css" with { type: "text" };
+import featuresJs from "../../assets/ui/features.js" with { type: "text" };
+import viewsActivityStripJs from "../../assets/ui/views/activity-strip.js" with { type: "text" };
+import viewsFeatureTrialJs from "../../assets/ui/views/feature-trial.js" with { type: "text" };
+import viewsFeatureArtJs from "../../assets/ui/views/feature-art.js" with { type: "text" };
+import viewsFeatureSettingsJs from "../../assets/ui/views/feature-settings.js" with { type: "text" };
 import guideCss from "../../assets/ui/guide.css" with { type: "text" };
 import viewsGuideJs from "../../assets/ui/views/guide.js" with { type: "text" };
 import viewsGuideFinishJs from "../../assets/ui/views/guide-finish.js" with { type: "text" };
@@ -126,6 +132,12 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/styles.css": { body: text(stylesCss), contentType: "text/css; charset=utf-8" },
   "/first-setup.css": { body: text(firstSetupCss), contentType: "text/css; charset=utf-8" },
   "/install-panel.css": { body: text(installPanelCss), contentType: "text/css; charset=utf-8" },
+  "/features.css": { body: text(featuresCss), contentType: "text/css; charset=utf-8" },
+  "/features.js": { body: text(featuresJs), contentType: JS },
+  "/views/activity-strip.js": { body: text(viewsActivityStripJs), contentType: JS },
+  "/views/feature-trial.js": { body: text(viewsFeatureTrialJs), contentType: JS },
+  "/views/feature-art.js": { body: text(viewsFeatureArtJs), contentType: JS },
+  "/views/feature-settings.js": { body: text(viewsFeatureSettingsJs), contentType: JS },
   "/guide.css": { body: text(guideCss), contentType: "text/css; charset=utf-8" },
   "/update-banner.js": { body: text(updateBannerJs), contentType: JS },
   "/update-summary.js": { body: text(updateSummaryJs), contentType: JS },

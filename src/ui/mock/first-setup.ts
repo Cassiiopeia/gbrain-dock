@@ -8,12 +8,16 @@ const TARGET = "/Users/example/.gbrain-dock/brain-home/.gbrain";
 
 /** The legacy-connection notice mock rides with the first-setup mocks (same screen family: what an older version set up). */
 export { mockLegacyNoticeMethods } from "./store-legacy-notice.ts";
+import type { FeatureViewMethods } from "../types.ts";
+import { featureSettingsMethods } from "./store-features.ts";
 
-export function mockFirstSetupMethods(): FirstSetupViewMethods {
+export function mockFirstSetupMethods(): FirstSetupViewMethods & FeatureViewMethods {
   let isCopied = false;
   let isRepointed = false;
   let startedAt = 0;
   return {
+    // Kept here: the store file is at its size limit.
+    ...featureSettingsMethods(),
     discoverFirstSetup: async () => ({
       local: [{ folder: SOURCE, origins: ["default-folder", "claude-code"], isValid: true, engine: "pglite", embeddingModel: "nomic-embed-text", embeddingDimensions: 768, sizeBytes: 412_000_000, newestChangeAt: "2026-12-14T09:20:00.000Z", isInUse: false, holder: null, connectedTools: ["claude-code", "codex"] }],
       remote: [],

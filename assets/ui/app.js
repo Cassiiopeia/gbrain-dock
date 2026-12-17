@@ -1,5 +1,8 @@
 // Web UI entry: the sidebar router. Each view lives in views/, shared helpers in core.js, loading in loader.js.
 
+import { isFeatureOn, loadTrialFeatures, onFeaturesChanged, previewedFeatureId } from "./features.js";
+import { mountActivityStrip } from "./views/activity-strip.js";
+import { bindTrialKeys, paintTrial } from "./views/feature-trial.js";
 import { apiFetch, beginFirstRun, closeModal, esc, initTheme, initVersionBadge, loadFeatures, setFirstRunStep, setNavigator, setViewRenderer, syncOnboardingNav, updateTopStatus } from "./core.js";
 import { createViewContext } from "./loader.js";
 import { hydrateIcons } from "./icons.js";
@@ -70,6 +73,26 @@ let controller = null;
  * Draws the current view. A navigation (refresh false) switches the content area at once to the view's frame;
  * a refresh (after an action) keeps the view on screen and replaces its cards in place. A navigation also starts at the top of the page.
  */
+/** Screens of a first setup or an install: no introduction and no strip over them. */
+const SETUP_VIEWS = ["onboarding", "first-setup", "guide"];
+/** An introduction also waits out an update or a repair. */
+let isBusyInstalling = true;
+
+async function refreshBusyInstalling() {
+  const [flow, activity, status] = await Promise.all(["/api/onboarding/flow", "/api/activity", "/api/status"].map((path) => apiFetch(path).catch(() => null)));
+  const isUpdating = (activity?.items ?? []).some((item) => item.state === "running" && /update/i.test(item.id));
+  isBusyInstalling = !status || status.onboardingCompleted === false || flow?.status === "running" || isUpdating;
+  paintFeatures();
+}
+
+/** The strip, the card or the preview bar for the screen that is showing. */
+function paintFeatures() {
+  const isSetup = SETUP_VIEWS.includes(currentView);
+  const isStripShown = isFeatureOn("activityStrip") && !isSetup && currentView !== "dashboard";
+  mountActivityStrip(document.getElementById("activity-strip"), isStripShown, previewedFeatureId() === "activityStrip");
+  paintTrial({ canIntroduce: !isSetup && !isBusyInstalling });
+}
+
 async function renderActiveView({ refresh = false } = {}) {
   const root = document.getElementById("content");
   document.getElementById("page-title").textContent = VIEW_TITLES[currentView] ?? "";
@@ -82,6 +105,7 @@ async function renderActiveView({ refresh = false } = {}) {
     root.classList.add("view-enter");
     setTimeout(() => root.classList.remove("view-enter"), 600);
   }
+  paintFeatures();
   const own = new AbortController();
   controller = own;
   const token = ++renderToken;
@@ -229,6 +253,8 @@ function refreshSetupStatus() {
   void refreshOnboardingSidebar(statusPromise, progressPromise);
 }
 refreshSetupStatus();
+bindTrialKeys();
+onFeaturesChanged(paintFeatures);
 void showServerMenu();
 /** Screens the launcher opens; only these give way to the first-run guide. */
 const START_VIEWS = ["", "onboarding", "dashboard"];
@@ -244,5 +270,6 @@ void loadFeatures().then(async () => {
   }
   void paintBrainSwitch();
   void renderActiveView();
+  void loadTrialFeatures().then(refreshBusyInstalling);
   void initUpdateBanner();
 });

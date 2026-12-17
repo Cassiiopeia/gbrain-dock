@@ -20,6 +20,7 @@ import { firstSetupRoute } from "./server-first-setup.ts";
 import { setupRoute } from "./server-setup.ts";
 import { memoryRoute } from "./server-memory.ts";
 import { backfillRoute } from "./server-backfill.ts";
+import { featureRoute } from "./server-features.ts";
 import { activityRoute } from "./server-activity.ts";
 import { windowRoute } from "./server-window.ts";
 import { summaryRoute } from "./server-summary.ts";
@@ -305,6 +306,9 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
         const body = await readJsonBody<Record<string, unknown>>(req);
         return jsonResponse({ ok: true, data: await api.updateCapture(body) });
       }
+
+      const features = await featureRoute(api, method, pathname, () => readJsonBody(req));
+      if (features) return jsonResponse({ ok: true, ...features });
 
       const updates = await updateRoute(api, method, pathname, () => readJsonBody(req));
       if (updates) return jsonResponse({ ok: true, ...updates });

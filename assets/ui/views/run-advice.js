@@ -6,11 +6,14 @@ import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 
 /** Turns one issue line into user wording. kind: resume (continue), retry (run again), folder (check folder), log (check log). */
+// The engine writes these lines in the app's language, so the words come from the locale
+const TIMED_OUT = new RegExp(t("runAdvice.timedOutWords"), "i");
+
 export function explainIssue(issue) {
   if (/^embed: /.test(issue)) {
     return { kind: "resume", text: t("runAdvice.embedInterrupted") };
   }
-  if (/^import: /.test(issue) && /(timed out|timeout|no progress)/i.test(issue)) {
+  if (/^import: /.test(issue) && TIMED_OUT.test(issue)) {
     return { kind: "retry", text: t("runAdvice.importTimedOut") };
   }
   const missing = /^import: folder not found: (.+?)(?: \([^)]*\))?$/.exec(issue);
@@ -26,7 +29,7 @@ export function isOnlyResumable(issues) {
 
 /** Turns a stage card cause code (exit 1 etc.) into user wording. */
 export function stageDetailText(stage) {
-  if (stage.state === "failed" && /embed/i.test(stage.label ?? "") && /exit|timed out|timeout|no progress/i.test(stage.detail ?? "")) return t("runAdvice.stoppedResumable");
+  if (stage.state === "failed" && stage.id === "embed") return t("runAdvice.stoppedResumable");
   return stage.detail ?? "";
 }
 

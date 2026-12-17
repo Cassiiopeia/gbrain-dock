@@ -30,7 +30,7 @@ export function mapSetupSteps(steps: SetupStep[], applied: boolean): OnboardingS
     else if (step.outcome === "failed") status = "error";
     else if (step.outcome === "done" || (step.outcome === "skipped" && step.kind === "none")) status = "done";
     else status = "pending";
-    const detail = status === "error" ? step.error ?? step.detail : status === "pending" && step.command ? step.command : step.detail;
+    const detail = status === "error" ? step.error ?? step.detail : status === "pending" && step.kind === "manual" && step.command ? step.command : step.detail;
     return { id: step.id, label: step.label, status, detail: redactText(detail ?? "") };
   });
 }
@@ -68,6 +68,7 @@ export function portConflictAlert(conflict: PortConflict | null | undefined): St
     title: `${m("engine-mappers.05", { port: conflict.port })}`,
     detail: `${m("engine-mappers.06", { port: conflict.port, holder, free })}`,
     command: conflict.fix,
+    view: "settings",
   };
 }
 

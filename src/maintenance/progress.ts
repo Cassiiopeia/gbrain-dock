@@ -21,6 +21,12 @@ function unreached(run: MaintenanceRun): StageState {
   return run.finishedAt ? "skipped" : "pending";
 }
 
+/** A step result ("timeout", "exit 1") as a sentence; the raw value stays in the log. */
+function failedReason(result: string | undefined): string | null {
+  if (!result) return null;
+  return result === "timeout" ? m("progress.failedTimeout") : m("progress.failedError");
+}
+
 function cliStage(run: MaintenanceRun, id: "import" | "embed"): MaintenanceStage {
   const steps = run.steps.filter((step) => step.name === id);
   if (!run.planned?.includes(id) && !steps.length) return { id, label: LABELS[id], state: "skipped", detail: m("progress.notInRun") };
@@ -28,7 +34,7 @@ function cliStage(run: MaintenanceRun, id: "import" | "embed"): MaintenanceStage
   const states = steps.map((step) => stepState(step.result));
   const state: StageState = states.includes("running") ? "running" : states.includes("failed") ? "failed" : states.every((s) => s === "skipped") ? "skipped" : "done";
   const done = steps.filter((step) => step.result !== "running").length;
-  const detail = id === "import" && steps.length > 1 ? m("progress.folders", { done, total: steps.length }) : (steps.find((step) => stepState(step.result) === "failed")?.result ?? steps[steps.length - 1].detail);
+  const detail = id === "import" && steps.length > 1 ? m("progress.folders", { done, total: steps.length }) : (failedReason(steps.find((step) => stepState(step.result) === "failed")?.result) ?? steps[steps.length - 1].detail);
   return { id, label: LABELS[id], state, detail };
 }
 

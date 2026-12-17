@@ -1,5 +1,6 @@
 // gbrain update methods for the engine adapter: status, check, channel/pin, apply, rollback.
 
+import { engineError } from "./engine-calls.ts";
 import { EngineCallError, type EngineCalls, type HttpMethod } from "./engine-calls.ts";
 import { UiUnavailableError, type EngineAdapter, type GbrainUpdateState } from "./types.ts";
 import { m } from "../core/i18n.ts";
@@ -20,8 +21,7 @@ export function gbrainUpdateMethods(calls: EngineCalls): GbrainUpdateMethods {
     const response = await calls.callRaw<GbrainUpdateState>(method, path, body);
     if (response.ok) return response.data as GbrainUpdateState;
     if (response.code === "not_implemented") throw new UiUnavailableError(m("engine-gbrain-update.01"));
-    const message = response.error?.message ?? response.code;
-    throw new EngineCallError(response.code, response.error?.hint ? `${message} (${response.error.hint})` : message);
+    throw engineError(response);
   }
 
   return {

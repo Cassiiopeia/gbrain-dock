@@ -1,6 +1,6 @@
 // Status dashboard view: health card, discover prompt, activity and log preview.
 
-import { apiFetch, closeModal, esc, features, openModal, productName, renderCurrentView, runAction, showToast, withBusy } from "../core.js";
+import { apiFetch, closeModal, esc, features, navigateTo, openModal, productName, renderCurrentView, runAction, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { skelCard, slot } from "../loader.js";
 import { mountActivity } from "./dashboard-activity.js";
@@ -82,7 +82,7 @@ function alertCardHtml(alert) {
         <span class="pill pill-err">${esc(t("dashboard.actionNeeded"))}</span>
       </div>
       <div>${esc(alert.detail)}</div>
-      ${alert.command ? `<div class="muted mono" style="margin-top:6px;">${esc(alert.command)}</div>` : ""}
+      ${alert.view ? `<button class="btn btn-sm" type="button" data-alert-view="${esc(alert.view)}" style="margin-top:8px;">${esc(t("dashboard.openSettings"))}</button>` : ""}${alert.command && !alert.view ? `<div class="muted mono" style="margin-top:6px;">${esc(alert.command)}</div>` : ""}
     </div>`;
 }
 
@@ -127,7 +127,10 @@ export async function renderDashboard(root, ctx) {
     check: ctx.refresh,
     onStatus: (status) => {
       const alertSlot = root.querySelector("#dash-alert");
-      if (alertSlot) alertSlot.innerHTML = alertCardHtml(status.alert);
+      if (alertSlot) {
+        alertSlot.innerHTML = alertCardHtml(status.alert);
+        alertSlot.querySelector("[data-alert-view]")?.addEventListener("click", (event) => void navigateTo(event.currentTarget.dataset.alertView));
+      }
       renderWindowNotice(root.querySelector("#dash-window-notice"), status.windowNotice);
     },
     onRendered: () => bindServerActions(),

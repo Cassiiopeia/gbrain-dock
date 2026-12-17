@@ -48,11 +48,6 @@ function folderStatusHtml(folder, { showReason = true } = {}) {
   return `<span class="pill ${changed ? "pill-info" : meta.cls}" title="${esc(changed ? t("folders.changedTitle") : folder.error ?? "")}">${icon(changed ? "refresh" : meta.icon, { size: 13, className: `status-icon${folder.status === "indexing" ? " spin" : ""}` })}<span>${stateText}</span></span>${hint ? `<div class="muted folder-reason">${esc(hint)}</div>` : ""}`;
 }
 
-// Engine ingest runs in the background (folders come back "indexing"); the mock finishes at once.
-function ingestMessage(folders, done) {
-  return folders.some((folder) => folder.status === "indexing") ? t("folders.ingestStarted") : done;
-}
-
 function countText(folder) {
   return folder.docCount === null || folder.docCount === undefined ? "-" : t("folders.docCount", { count: esc(folder.docCount) });
 }
@@ -193,7 +188,7 @@ function drawFolders(items, element, root) {
         </tbody>
       </table>
     </div>`;
-  bindFolderRows(root);
+  bindFolderRows(root, signal);
   element.querySelectorAll("[data-filter]").forEach((chip) =>
     chip.addEventListener("click", () => {
       activeFilter = chip.dataset.filter;
@@ -224,12 +219,12 @@ function addedMessage(folders, path) {
 }
 
 // Index now: shows the progress card at once and follows an existing run if one is already going.
-async function runIndex(root, button, signal) {
+async function runIndex(root, button, signal, body = {}) {
   button.disabled = true;
   const card = root.querySelector("#idx-progress");
   card.innerHTML = progressCardHtml(null, "index");
   try {
-    await apiFetch("/api/folders/ingest", { method: "POST", body: "{}" });
+    await apiFetch("/api/folders/ingest", { method: "POST", body: JSON.stringify(body) });
   } catch (error) {
     showToast(error.message, "err");
     if (error.code !== "already_running") {
@@ -276,15 +271,10 @@ function bindFolderForm(root, signal) {
   run.addEventListener("click", () => void runIndex(root, run, signal));
 }
 
-function bindFolderRows(root) {
+function bindFolderRows(root, signal) {
 
-  root.querySelectorAll(".folder-ingest").forEach((button) =>
-    button.addEventListener("click", () =>
-      withBusy(button, () =>
-        runAction("/api/folders/ingest", { body: JSON.stringify({ path: button.dataset.path }), successMessage: (data) => ingestMessage(data, t("folders.ingestDone")) }),
-      ),
-    ),
-  );
+  // Followed like "index all": a refused start shows the run that is going
+  root.querySelectorAll(".folder-ingest").forEach((button) => button.addEventListener("click", () => void runIndex(root, button, signal, { path: button.dataset.path })));
 
   root.querySelectorAll(".folder-open").forEach((button) =>
     button.addEventListener("click", () =>

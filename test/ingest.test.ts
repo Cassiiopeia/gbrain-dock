@@ -189,7 +189,7 @@ describe("runCliStep", () => {
     const exit = await runCliStep(failing, "import", ["import", "x"], 900_000, log, clock());
     expect(exit.result).toBe("exit 2");
     expect(exit.ok).toBe(false);
-    expect(exit.issue).toBe("import: exit code 2 (see the log)");
+    expect(exit.issue).toBe("import: stopped with an error (see the logs)");
 
     const slow = fakeGbrain(() => ({ exitCode: 1, timedOut: true }));
     const timeout = await runCliStep(slow, "import", ["import", "x"], 900_000, log, clock());

@@ -121,6 +121,8 @@ export interface StatusAlert {
   detail: string;
   /** CLI command that fixes it. */
   command?: string;
+  /** The screen that fixes it (a button). */
+  view?: string;
 }
 
 export interface DoctorCheck {

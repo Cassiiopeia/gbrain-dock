@@ -11,7 +11,7 @@ import type { UpdatePlan, UpdateResult } from "../core/update.ts";
 import type { SelfUpdateView } from "../serve/self-update.ts";
 import type { EngineClient } from "../serve/client.ts";
 import { makeApiKeyAccess, type ApiKeyAccess } from "./engine-apikey.ts";
-import { EngineCallError, makeEngineCalls, type EngineCalls } from "./engine-calls.ts";
+import { EngineCallError, makeEngineCalls, type EngineCalls, engineError } from "./engine-calls.ts";
 import { harnessMethods } from "./engine-harness.ts";
 import { checkHours, gbrainUpdateMethods } from "./engine-gbrain-update.ts";
 import { captureMethods, folderMethods, scheduleSettingsPatch, summarySettingsPatch } from "./engine-maintenance.ts";
@@ -222,7 +222,7 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
       const response = await calls.callRaw<UpdateResult | SelfUpdateView>("POST", "/update/apply");
       if (!response.ok) {
         if (response.code === "not_implemented") throw new UiUnavailableError(m("engine-adapter.03"));
-        throw new EngineCallError(response.code, response.error?.message ?? response.code);
+        throw engineError(response);
       }
       // "updating": the engine downloads, stops the app, swaps and starts the new version by itself; the page follows the progress.
       if (response.code === "updating") return withUpdateProgress(await baseState(), response.data as SelfUpdateView);

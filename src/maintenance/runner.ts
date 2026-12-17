@@ -256,7 +256,7 @@ export class MaintenanceRunner {
       const mcp = await (this.deps.mcp ?? defaultMcp(ctx))(ctx.config);
       if (!mcp) {
         step.result = "skipped";
-        step.detail = "no MCP token (gbrain-dock setup --apply issues one)";
+        step.detail = m("runner.notConnected");
         return;
       }
       // The server was started again right after the embed; wait until it answers before the first page is written.

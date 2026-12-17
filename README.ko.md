@@ -9,7 +9,7 @@
   <img src="docs/images/dashboard-ko.png" alt="상태 대시보드: 상시 점검, gbrain 서버, Ollama, 임베딩 모델, LLM" width="100%">
 </picture>
 
-**[gbrain](https://github.com/garrytan/gbrain)용 비공식 데스크톱 콘솔입니다.** 컴퓨터 한 대에 gbrain을 설치하고 계속 실행되게 관리하며, 그 컴퓨터의 AI 코딩 도구를 gbrain에 연결합니다. gbrain 프로젝트와는 관계가 없습니다.
+**AI 코딩 도구들이 하나의 기억을 함께 씁니다.** GBrain-Dock은 [gbrain](https://github.com/garrytan/gbrain)을 한 번에 설치하고, 계속 실행되게 지키고, 내 도구를 연결하고, 세션을 요약합니다. 폐쇄망에서도 동작합니다.
 
 지식 서버를 손으로 꾸리지 않고, 내 컴퓨터의 AI 코딩 도구들이 같은 노트와 대화를 기억하게 하고 싶은 사람을 위한 도구입니다.
 
@@ -228,4 +228,6 @@ Windows: **설정 → 앱 → 설치된 앱 → GBrain-Dock → 제거**, 또는
 
 ## 라이선스
 
-[MIT](LICENSE). gbrain은 별도 라이선스를 가진 별개 프로젝트입니다.
+[MIT](LICENSE). 
+
+<sub>gbrain은 garrytan의 별도 프로젝트이며 자체 라이선스를 가집니다. GBrain-Dock은 독립 프로젝트입니다.</sub>

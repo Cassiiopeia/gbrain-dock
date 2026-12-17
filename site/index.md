@@ -4,7 +4,7 @@ title: GBrain-Dock
 hero:
   name: GBrain-Dock
   text: "One-click gbrain for your computer"
-  tagline: "An unofficial desktop console for gbrain: installs it, keeps it running, connects your AI coding tools, summarizes sessions. Works on closed networks."
+  tagline: "Your AI coding tools, sharing one memory. Installs gbrain, keeps it running, connects your tools and summarizes sessions, even on closed networks."
   image:
     src: /logo.svg
     alt: GBrain-Dock

@@ -45,7 +45,7 @@ export default withMermaid(
       socialLinks: [{ icon: "github", link: repo }],
       search: { provider: "local" },
       editLink: { pattern: `${repo}/edit/main/site/:path` },
-      footer: { message: "Released under the MIT License. Not affiliated with the gbrain project.", copyright: "GBrain-Dock contributors" },
+      footer: { message: "Released under the MIT License. gbrain is its own project by garrytan; GBrain-Dock is independent.", copyright: "GBrain-Dock contributors" },
     },
     locales: {
       root: {

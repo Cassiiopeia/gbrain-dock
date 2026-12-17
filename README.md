@@ -9,7 +9,7 @@
   <img src="docs/images/dashboard.png" alt="Dashboard: health check, gbrain server, Ollama, embedding model and LLM" width="100%">
 </picture>
 
-**An unofficial desktop console for [gbrain](https://github.com/garrytan/gbrain).** It installs gbrain on one computer, keeps it running, and connects the AI coding tools on that computer to it. It is not affiliated with the gbrain project.
+**Your AI coding tools, sharing one memory.** GBrain-Dock puts [gbrain](https://github.com/garrytan/gbrain) on your computer in one click, keeps it running, connects your tools to it and summarizes your sessions, even on closed networks.
 
 For people who want the AI coding tools on their computer to remember the same notes and conversations, without setting up a knowledge server by hand.
 
@@ -245,7 +245,9 @@ Full site: **https://cassiiopeia.github.io/gbrain-dock/**
 
 ## License
 
-[MIT](LICENSE). gbrain itself is a separate project with its own license.
+[MIT](LICENSE). 
+
+<sub>gbrain is its own project by garrytan, with its own license. GBrain-Dock is independent.</sub>
 
 ---
 

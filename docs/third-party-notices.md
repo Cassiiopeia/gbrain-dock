@@ -18,7 +18,7 @@ GBrain-Dock fetches these from their own publishers when you set up. It does not
 
 | Component | License | Notes |
 |---|---|---|
-| [gbrain](https://github.com/garrytan/gbrain) | its own license, set by that project | GBrain-Dock is unofficial and not affiliated with it |
+| [gbrain](https://github.com/garrytan/gbrain) | its own license, set by that project | A separate project by garrytan; GBrain-Dock is independent of it |
 | [Ollama](https://ollama.com) | MIT | Installed from the Ollama download (or your configured mirror) |
 | The embedding model you pull through Ollama | the model's own license | Check the model page before commercial use |
 | The LLM you choose (OpenAI, Anthropic, Google, a gateway, ...) | the provider's terms | GBrain-Dock only sends the requests you configure |

@@ -61,6 +61,8 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     testLlm: (form) => impl.testLlm(form),
     saveLlm: (form) => impl.saveLlm(form),
     listLlmModels: (request) => impl.listLlmModels(request),
+    pullOllamaModel: (request) => impl.pullOllamaModel(request),
+    ollamaModelPull: () => impl.ollamaModelPull(),
     saveSettings: (patch) => impl.saveSettings(patch),
     getMergedLogs: (params) => impl.getMergedLogs(params),
     getLogFiles: () => impl.getLogFiles(),

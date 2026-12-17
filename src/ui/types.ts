@@ -1,5 +1,6 @@
 import type { FeatureSettings } from "../core/trial-features.ts";
 import type { ConnectionTest, LlmProvider } from "../core/llm.ts";
+import type { OllamaInstallProgress } from "../core/contract.ts";
 import type { ModelList, ModelListRequest } from "../core/llm-models.ts";
 import type { AppConfig } from "../core/config.ts";
 import type { describePlan } from "../harness/executor.ts";
@@ -350,6 +351,9 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   saveLlm(form: LlmForm): Promise<LlmState>;
   /** Model list of a provider for the typed (or stored) key. */
   listLlmModels(request: ModelListRequest): Promise<ModelList>;
+  /** Downloads a chat model into Ollama; progress through ollamaModelPull. */
+  pullOllamaModel(request: { model: string; baseUrl: string | null }): Promise<{ queued: true }>;
+  ollamaModelPull(): Promise<OllamaInstallProgress | null>;
   saveSettings(patch: SettingsPatch): Promise<SettingsView>;
   /** Where the app keeps things on this PC, with sizes (settings view). */
   getStorage(): Promise<StorageView>;

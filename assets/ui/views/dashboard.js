@@ -1,5 +1,6 @@
 // Status dashboard view: health card, discover prompt, activity and log preview.
 
+import { bindRunNowCard, runNowCardHtml } from "./dashboard-run.js";
 import { apiFetch, closeModal, esc, features, navigateTo, openModal, productName, renderCurrentView, runAction, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { skelCard, slot } from "../loader.js";
@@ -108,6 +109,7 @@ export async function renderDashboard(root, ctx) {
     <div id="dash-discover"></div>
     ${healthCardHtml()}
     ${slot("dash-activity", "")}
+    ${runNowCardHtml()}
     ${slot("dash-performance", skelCard(3))}
     ${logPreviewHtml()}
   `);
@@ -116,6 +118,7 @@ export async function renderDashboard(root, ctx) {
   void mountDiscoverPrompt(root.querySelector("#dash-discover"), ctx.signal);
   void mountLogPreview(root.querySelector("#log-preview"), ctx.signal);
   mountActivity(root.querySelector("#dash-activity"), ctx.signal);
+  bindRunNowCard(root);
   void ctx.card(root.querySelector("#dash-performance"), {
     key: "performance",
     label: t("performance.title"),

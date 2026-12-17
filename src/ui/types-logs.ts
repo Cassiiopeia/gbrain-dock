@@ -18,6 +18,8 @@ export interface LogViewMethods {
   exportLogs(): Promise<{ filename: string; body: ReadableStream<Uint8Array> }>;
   /** The running maintenance run (or the last one) with its stages. */
   getMaintenanceProgress(): Promise<MaintenanceProgress>;
+  /** Starts every step of the maintenance run now (the settings decide what each one does). */
+  runMaintenance(): Promise<{ started: true }>;
   /** Stops the run in progress (the server is started again by itself); cancelled false when none runs. */
   cancelMaintenance(): Promise<{ cancelled: boolean }>;
   /** Summarizes again only the sessions the last summary failed on, in the background (the progress card follows it). */

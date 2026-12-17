@@ -70,6 +70,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     getLogProblem: (since) => impl.getLogProblem(since),
     exportLogs: () => impl.exportLogs(),
     getMaintenanceProgress: () => impl.getMaintenanceProgress(),
+    runMaintenance: () => impl.runMaintenance(),
     cancelMaintenance: () => impl.cancelMaintenance(),
     retrySummaryFailures: () => impl.retrySummaryFailures(),
     getSessions: (params) => impl.getSessions(params),

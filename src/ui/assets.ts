@@ -66,6 +66,7 @@ import viewsHarnessJs from "../../assets/ui/views/harness.js" with { type: "text
 import viewsHealthJs from "../../assets/ui/views/health.js" with { type: "text" };
 import viewsLanguageJs from "../../assets/ui/views/language.js" with { type: "text" };
 import viewsLlmJs from "../../assets/ui/views/llm.js" with { type: "text" };
+import viewsDashboardRunJs from "../../assets/ui/views/dashboard-run.js" with { type: "text" };
 import viewsLlmPullJs from "../../assets/ui/views/llm-pull.js" with { type: "text" };
 import viewsLogFormatJs from "../../assets/ui/views/log-format.js" with { type: "text" };
 import viewsLogPreviewJs from "../../assets/ui/views/log-preview.js" with { type: "text" };
@@ -185,6 +186,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/health.js": { body: text(viewsHealthJs), contentType: JS },
   "/views/language.js": { body: text(viewsLanguageJs), contentType: JS },
   "/views/llm.js": { body: text(viewsLlmJs), contentType: JS },
+  "/views/dashboard-run.js": { body: text(viewsDashboardRunJs), contentType: JS },
   "/views/llm-pull.js": { body: text(viewsLlmPullJs), contentType: JS },
   "/views/log-format.js": { body: text(viewsLogFormatJs), contentType: JS },
   "/views/log-preview.js": { body: text(viewsLogPreviewJs), contentType: JS },

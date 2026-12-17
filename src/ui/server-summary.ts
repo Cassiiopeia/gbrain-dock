@@ -7,6 +7,9 @@ export async function summaryRoute(api: EngineAdapter, method: string, pathname:
   switch (`${method} ${pathname}`) {
     case "GET /api/maintenance/progress":
       return { data: await api.getMaintenanceProgress() };
+    case "POST /api/maintenance/run":
+      await readBody<Record<string, never>>();
+      return { data: await api.runMaintenance() };
     case "POST /api/maintenance/cancel":
       await readBody<Record<string, never>>();
       return { data: await api.cancelMaintenance() };

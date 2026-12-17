@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.16.1  
-**Last updated:** 2026-12-17T00:29:26Z  
+**Current version:** 0.16.2  
+**Last updated:** 2026-12-17T00:35:02Z  
+
+---
+
+## [0.16.2] - 2026-12-17
+
+**PR:** #211  
+
+**Bug fixes**
+- A documents folder behind a symlink is now imported
+- A failed import shows as failed instead of done
 
 ---
 

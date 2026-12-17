@@ -50,7 +50,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     getUpdateState: () => impl.getUpdateState(),
     checkUpdates: () => impl.checkUpdates(),
     updateUpdateSettings: (patch) => impl.updateUpdateSettings(patch),
-    applyUpdate: () => impl.applyUpdate(),
+    applyUpdate: (request) => impl.applyUpdate(request),
     getGbrainUpdate: () => impl.getGbrainUpdate(),
     checkGbrainUpdate: () => impl.checkGbrainUpdate(),
     updateGbrainSettings: (patch) => impl.updateGbrainSettings(patch),

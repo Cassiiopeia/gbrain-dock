@@ -13,8 +13,7 @@ export async function updateRoute(api: EngineAdapter, method: string, pathname: 
     case "POST /api/update/settings":
       return { data: await api.updateUpdateSettings(await readBody<{ auto?: boolean; channel?: "stable" | "beta"; checkIntervalHours?: number }>()) };
     case "POST /api/update/apply":
-      await readBody<Record<string, never>>();
-      return { data: await api.applyUpdate() };
+      return { data: await api.applyUpdate(await readBody<{ rollback?: boolean }>()) };
     case "GET /api/gbrain/update":
       return { data: await api.getGbrainUpdate() };
     case "POST /api/gbrain/update/check":

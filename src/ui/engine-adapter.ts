@@ -1,13 +1,15 @@
 // EngineAdapter over the gbrain-dock engine API (ENGINE_ROUTES) via an EngineClient.
 // Features the engine lacks throw UiUnavailableError instead of returning invented data.
 
+import { existsSync } from "node:fs";
 import type { EngineStatus } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
+import { hostPlatform } from "../core/platform.ts";
 import { redactText } from "../core/redact.ts";
 import { deleteSecret, hasSecret, setSecret } from "../core/secrets.ts";
 import type { DoctorReport } from "../commands/doctor.ts";
 import type { SetupStep } from "../commands/setup.ts";
-import type { UpdatePlan, UpdateResult } from "../core/update.ts";
+import { installLayout, readMarker, type UpdatePlan, type UpdateResult } from "../core/update.ts";
 import type { SelfUpdateView } from "../serve/self-update.ts";
 import type { EngineClient } from "../serve/client.ts";
 import { makeApiKeyAccess, type ApiKeyAccess } from "./engine-apikey.ts";
@@ -156,6 +158,12 @@ function onboardingMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: 
   };
 }
 
+/** The previous version kept next to the installed exe, on platforms that can swap it back. */
+function rollbackTarget(ctx: Ctx): { rollbackVersion?: string } {
+  if (!hostPlatform.canSelfUpdate || !existsSync(installLayout(ctx).old)) return {};
+  return { rollbackVersion: readMarker(installLayout(ctx))?.previous?.version ?? "" };
+}
+
 function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUpdateState" | "checkUpdates" | "updateUpdateSettings" | "applyUpdate"> {
   let lastUpdate: UpdateState | null = null;
 
@@ -171,7 +179,7 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
   }
 
   async function updateState(): Promise<UpdateState> {
-    return withUpdateProgress(await baseState(), await readProgress());
+    return withUpdateProgress({ ...(await baseState()), ...rollbackTarget(ctx) }, await readProgress());
   }
 
   async function baseState(): Promise<UpdateState> {
@@ -218,9 +226,14 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
       return updateState();
     },
 
-    async applyUpdate() {
-      const response = await calls.callRaw<UpdateResult | SelfUpdateView>("POST", "/update/apply");
+    async applyUpdate(request) {
+      const isRollback = request?.rollback === true;
+      // Off before going back, or the next automatic check installs the same release again.
+      const wasAuto = isRollback && (await calls.getConfig()).update.auto;
+      if (wasAuto) await calls.putConfig({ update: { auto: false } });
+      const response = await calls.callRaw<UpdateResult | SelfUpdateView>("POST", "/update/apply", isRollback ? { rollback: true } : undefined);
       if (!response.ok) {
+        if (wasAuto) await calls.putConfig({ update: { auto: true } });
         if (response.code === "not_implemented") throw new UiUnavailableError(m("engine-adapter.03"));
         throw engineError(response);
       }

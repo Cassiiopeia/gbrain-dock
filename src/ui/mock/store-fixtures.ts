@@ -188,6 +188,7 @@ export function nextMockVersion(version: string, suffix = ""): string {
 const UPDATE_STATE: UpdateState = {
   currentVersion: VERSION,
   latestVersion: nextMockVersion(VERSION),
+  rollbackVersion: "",
   hasUpdate: true,
   auto: DEFAULT_CONFIG.update.auto,
   channel: "stable",

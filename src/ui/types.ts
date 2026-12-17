@@ -235,6 +235,8 @@ export interface UpdateState {
   lastCheckedAt: string | null;
   status: "idle" | "checking" | "updating" | "up_to_date" | "error";
   progressPct: number;
+  /** A previous version that can be restored from this screen ("" when its number is unknown); absent: none. */
+  rollbackVersion?: string;
   releaseNotes: string;
   /** Last check failure (feed unreachable, invalid feed), redacted. */
   error?: string;
@@ -338,7 +340,8 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   getUpdateState(): Promise<UpdateState>;
   checkUpdates(): Promise<UpdateState>;
   updateUpdateSettings(patch: { auto?: boolean; channel?: UpdateChannel; checkIntervalHours?: number }): Promise<UpdateState>;
-  applyUpdate(): Promise<UpdateState>;
+  /** rollback: back to the previous version; automatic updates are turned off so it is not reinstalled. */
+  applyUpdate(request?: { rollback?: boolean }): Promise<UpdateState>;
   getGbrainUpdate(): Promise<GbrainUpdateState>;
   checkGbrainUpdate(): Promise<GbrainUpdateState>;
   updateGbrainSettings(patch: { autoUpdate?: boolean; channel?: string; checkIntervalHours?: number }): Promise<GbrainUpdateState>;

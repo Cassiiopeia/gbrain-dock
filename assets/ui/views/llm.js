@@ -88,7 +88,7 @@ function otherFieldsHtml(providerId) {
           ? `<div class="field"><label for="llm-claude-bin">${t("llm.29")}</label>
         <input id="llm-claude-bin" class="input mono" type="text" value="${esc(state.claudeBin ?? "")}" placeholder="${t("llm.30")}"></div>`
           : `<div class="field"><label for="llm-base-url">${isOllama ? t("llm.31") : info.needsBaseUrl ? t("llm.32") : t("llm.33")}</label>
-        <input id="llm-base-url" class="input mono" type="url" value="${esc(same ? state.baseUrl : "")}" placeholder="${esc(isOllama ? "http://127.0.0.1:11434" : info.defaultBaseUrl ?? "")}"></div>`
+        <input id="llm-base-url" class="input mono" type="url" value="${esc(same ? state.baseUrl : "")}" placeholder="${esc(isOllama ? state.network.ollamaUrl : info.defaultBaseUrl ?? "")}"></div>`
       }
       <div class="field">
         <label for="llm-model">${t("llm.09")}</label>
@@ -98,7 +98,7 @@ function otherFieldsHtml(providerId) {
           ${isOllama ? `<button id="llm-pull" class="btn btn-sm" type="button">${t("llm.pullModel")}</button>` : ""}
         </div>
         <datalist id="llm-model-list"></datalist>
-        ${isOllama ? `<div id="llm-pull-status" class="muted" role="status"></div>` : ""}
+        ${isOllama ? `<div id="llm-pull-target" class="muted">${t("llm.pullTarget", { url: esc((same && state.baseUrl) || state.network.ollamaUrl) })}</div><div id="llm-pull-status" class="muted" role="status"></div>` : ""}
       </div>
     </div>
     ${info.needsKey ? `${keyStored ? storedKeyHtml("llm-") : ""}${keyInputHtml("llm-", keyStored)}` : `<div class="muted" style="margin-bottom:12px;">${t("llm.42")}</div>`}`;
@@ -252,6 +252,11 @@ async function loadModels(button, form, fill) {
 function bindOtherFields() {
   bindKeyButtons("llm-");
   bindModelPull(document.getElementById("llm-pull"), () => readForm());
+  // The line under the buttons follows the typed address.
+  document.getElementById("llm-base-url")?.addEventListener("input", (event) => {
+    const target = document.getElementById("llm-pull-target");
+    if (target) target.textContent = t("llm.pullTarget", { url: event.target.value.trim() || state.network.ollamaUrl });
+  });
   const load = document.getElementById("llm-load");
   load?.addEventListener("click", () =>
     loadModels(load, readForm(), (models, suggested) => {

@@ -224,7 +224,7 @@ describe("runCliStep", () => {
 });
 
 test("a symlinked folder is imported by its resolved path, a plain one as configured", () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "gbd-link-")));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "gbd-link-"))); // native: long names on Windows
   mkdirSync(join(root, "real"));
   symlinkSync(join(root, "real"), join(root, "linked"), "junction");
   const config = tempCtx().config;

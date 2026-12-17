@@ -23,7 +23,7 @@ const PROVIDER_HELP = {
 };
 
 /** Providers whose public API lists models for a key. */
-const LISTS_MODELS = new Set(["anthropic", "google", "openai-compatible", "google-compatible"]);
+const LISTS_MODELS = new Set(["anthropic", "google", "openai-compatible", "google-compatible", "ollama"]);
 
 let state = null;
 

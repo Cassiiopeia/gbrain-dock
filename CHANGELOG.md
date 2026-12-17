@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 0.15.1  
-**Last updated:** 2026-12-16T13:51:19Z  
+**Current version:** 0.16.0  
+**Last updated:** 2026-12-17T00:08:47Z  
+
+---
+
+## [0.16.0] - 2026-12-17
+
+**PR:** #207  
+
+**New features**
+- Try a new feature first: preview it, then go back or keep it. Switches are under Settings, New features
+- First one to try: a line at the top that shows running work on every screen
+
+**Bug fixes**
+- A failed gbrain update says what happened and what to press, with the raw engine line behind Details
+- When the engine cannot be put back, automatic updates pause and rolling back comes first, with a feedback button
 
 ---
 

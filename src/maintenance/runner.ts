@@ -2,6 +2,7 @@
 // embed stale chunks, then the session summaries (worklog), written through the running server's MCP endpoint.
 // Runs never overlap: a trigger while one runs is refused (manual) or skipped (schedule).
 
+import { readLastRun, touchesScope, writeLastRun } from "./last-runs.ts";
 import { type AppConfig } from "../core/config.ts";
 import { DockError, type MaintenanceRun, type MaintenanceStatus, type MaintenanceStep, type MaintenanceStepName } from "../core/contract.ts";
 import type { SummarizeProgress } from "../core/maintenance-progress.ts";
@@ -87,7 +88,15 @@ export class MaintenanceRunner {
       summarize: { enabled: config.summarize.enabled, provider: config.ai.provider ?? "none", model: config.ai.model, retentionDays: config.summarize.retentionDays },
       running: this.current ? structuredClone(this.current) : null,
       last: last ? structuredClone(last) : null,
+      kept: { index: readLastRun(this.ctx, "index"), summary: this.keptSummary() },
     };
+  }
+
+  /** The last run that summarized, without the failures resolved since. */
+  private keptSummary(): MaintenanceRun | null {
+    const run = readLastRun(this.ctx, "summary");
+    if (run?.summarize?.failures.length) reconcileSummaryFailures(this.freshCtx(), run);
+    return run;
   }
 
   /** The last run without the failures that are resolved (the session was summarized since); re-read only when a run or worklog-state.json changed. */
@@ -125,7 +134,8 @@ export class MaintenanceRunner {
 
   /** Summarizes again only the sessions the last run failed on; refused when none is left. */
   retrySummaryFailures(): { run: MaintenanceRun; done: Promise<MaintenanceRun> } {
-    const sessionIds = [...failedSessionIds(this.lastRun())];
+    const last = this.lastRun();
+    const sessionIds = [...failedSessionIds(last && touchesScope(last, "summary") ? last : this.keptSummary())];
     if (!sessionIds.length) throw new DockError("bad_request", m("runner.noFailedSessions"));
     return this.start({ trigger: "manual", steps: ["summarize"], sessionIds });
   }
@@ -362,27 +372,4 @@ function stepView(outcome: MaintenanceStep): Pick<MaintenanceStep, "result" | "s
 
 function seconds(startedMs: number): number {
   return Math.round((Date.now() - startedMs) / 1000);
-}
-
-const lastRunPath = (ctx: Ctx) => join(ctx.stateDir, "maintenance-last.json");
-
-/** The last run, kept on disk so the progress view still has it after a restart. */
-function readLastRun(ctx: Ctx): MaintenanceRun | null {
-  const read = readJsonObject(lastRunPath(ctx));
-  return read.state === "ok" && typeof read.value.startedAt === "string" && Array.isArray(read.value.steps) ? (read.value as unknown as MaintenanceRun) : null;
-}
-
-/** When the last maintenance run started (any trigger); null before the first run. The scheduler uses it to catch up a missed slot. */
-export function lastRunStartedAt(ctx: Ctx): Date | null {
-  const run = readLastRun(ctx);
-  const started = run ? new Date(run.startedAt) : null;
-  return started && !Number.isNaN(started.getTime()) ? started : null;
-}
-
-function writeLastRun(ctx: Ctx, run: MaintenanceRun): void {
-  try {
-    writeJsonAtomic(lastRunPath(ctx), run);
-  } catch {
-    // The record only feeds the progress view; a locked state folder must not fail the run.
-  }
 }

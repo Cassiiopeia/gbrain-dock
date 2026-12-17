@@ -157,7 +157,11 @@ export function progressCardHtml(progress, scopeKey = "summary") {
   const summary = run.summarize;
   // A run that did not plan this scope's stages (a summary-only run on the index screen) has nothing to show here.
   const involved = run.planned ? run.planned.some((name) => scope.stages.includes(name)) : run.cancelled || stages.some((stage) => stage.state !== "skipped");
-  if (!stages.length || !involved) return "";
+  if (!stages.length || !involved) {
+    // Another screen's work was the latest run: show the last one of this screen instead of nothing.
+    const kept = !running && progress.kept?.[scopeKey];
+    return kept ? progressCardHtml(kept, scopeKey) : "";
+  }
   const pill = outcome(scopeKey, progress);
   const isSummary = scopeKey === "summary";
   const model = isSummary && summary ? `<span class="mono" title="${t("summarizeProgress.modelTitle")}">${esc(summary.provider)}/${esc(summary.model)}</span>` : "";

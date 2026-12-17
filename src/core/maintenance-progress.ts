@@ -1,4 +1,4 @@
-import type { MaintenanceRun } from "./contract.ts";
+import type { MaintenanceScope, MaintenanceRun } from "./contract.ts";
 
 // Types of the maintenance progress view: the summary step's counters, the stages of a run and the recent captures.
 
@@ -78,4 +78,6 @@ export interface MaintenanceProgress {
   isRunning: boolean;
   run: MaintenanceRun | null;
   stages: MaintenanceStage[];
+  /** Screens the run above did not work for, with their own last run. */
+  kept?: Partial<Record<MaintenanceScope, MaintenanceProgress>>;
 }

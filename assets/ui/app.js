@@ -1,6 +1,6 @@
 // Web UI entry: the sidebar router. Each view lives in views/, shared helpers in core.js, loading in loader.js.
 
-import { isFeatureOn, loadTrialFeatures, onFeaturesChanged, previewedFeatureId } from "./features.js";
+import { isFeatureOn, loadTrialFeatures, onFeaturesChanged } from "./features.js";
 import { mountActivityStrip } from "./views/activity-strip.js";
 import { bindTrialKeys, paintTrial } from "./views/feature-trial.js";
 import { apiFetch, beginFirstRun, closeModal, esc, initTheme, initVersionBadge, loadFeatures, setFirstRunStep, setNavigator, setViewRenderer, syncOnboardingNav, updateTopStatus } from "./core.js";
@@ -89,7 +89,7 @@ async function refreshBusyInstalling() {
 function paintFeatures() {
   const isSetup = SETUP_VIEWS.includes(currentView);
   const isStripShown = isFeatureOn("activityStrip") && !isSetup && currentView !== "dashboard";
-  mountActivityStrip(document.getElementById("activity-strip"), isStripShown, previewedFeatureId() === "activityStrip");
+  mountActivityStrip(document.getElementById("activity-strip"), isStripShown);
   paintTrial({ canIntroduce: !isSetup && !isBusyInstalling });
 }
 

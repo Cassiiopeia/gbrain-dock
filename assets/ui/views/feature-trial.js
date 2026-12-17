@@ -1,4 +1,4 @@
-// The three faces of a trial feature: the introduction card, the preview mode (outline and bar) and nothing.
+// The three faces of a trial feature: the introduction card, the preview mode (the bar) and nothing.
 import { esc, showToast } from "../core.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
@@ -6,7 +6,6 @@ import { knownFeatures, previewedFeatureId, saveFeature, startPreview, stopPrevi
 import { featureArtHtml } from "./feature-art.js";
 
 const cardSlot = () => document.getElementById("trial-root");
-// Sticky above the whole app, so the bar stays while scrolling and never covers the title.
 const barSlot = () => document.getElementById("trial-bar-slot");
 
 function cardHtml(id) {
@@ -25,10 +24,9 @@ function cardHtml(id) {
 }
 
 function barHtml(id) {
-  return `<div class="trial-outline" aria-hidden="true"></div>
-  <div class="trial-bar" role="region" aria-label="${esc(t("features.previewRegion"))}">
+  return `<div class="trial-bar" role="region" aria-label="${esc(t("features.previewRegion"))}">
     <span class="trial-bar-icon" aria-hidden="true">${icon("eye", { size: 16 })}</span>
-    <span class="trial-bar-text"><strong>${t("features.previewing", { title: t(`features.${id}.title`) })}</strong><span>${t("features.previewHint")}</span></span>
+    <span class="trial-bar-text"><strong>${t("features.previewing", { title: t(`features.${id}.title`) })}</strong><span>${t(`features.${id}.previewHint`)}</span></span>
     <span class="trial-bar-actions">
       <button type="button" class="btn btn-sm" data-back>${t("features.goBack")}</button>
       <button type="button" class="btn btn-sm btn-primary" data-keep>${t("features.keep")}</button>
@@ -58,13 +56,6 @@ async function keep(button, id) {
   }
 }
 
-/** The sidebar and the header stick below the bar, whatever its height is. */
-function followBarHeight(holder) {
-  if (holder.dataset.isMeasured) return;
-  holder.dataset.isMeasured = "true";
-  new ResizeObserver(() => document.documentElement.style.setProperty("--trial-bar-height", `${holder.offsetHeight}px`)).observe(holder);
-}
-
 function paintBar(id) {
   const holder = barSlot();
   if (!id) {
@@ -72,7 +63,6 @@ function paintBar(id) {
     return;
   }
   if (holder.querySelector(".trial-bar")) return;
-  followBarHeight(holder);
   holder.innerHTML = barHtml(id);
   holder.querySelector("[data-back]").addEventListener("click", stopPreview);
   holder.querySelector("[data-keep]").addEventListener("click", (event) => void keep(event.currentTarget, id));

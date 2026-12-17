@@ -1108,7 +1108,7 @@ html, body {
 .day-chips .seg span { border: 1px solid var(--border); padding: 3px 9px; }
 .day-chips .seg input:checked + span { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .set-row .switch input { transition: background-color var(--quick) ease; }
-@media (max-width: 720px) { .set-row { flex-direction: column; align-items: flex-start; } .set-control { justify-content: flex-start; } }
+@media (max-width: 720px) { .set-row { flex-direction: column; align-items: flex-start; } .set-control { justify-content: flex-start; } .set-row.fb-opt { flex-direction: row; align-items: center; } }
 @media (prefers-reduced-motion: reduce) { .set-row, .seg span { transition: none; } }
 .segmented.day-chips { border: 0; background: none; padding: 0; }
 .sum-banner { background: var(--warn-soft); border: 1px solid var(--warn); border-radius: var(--radius-m); padding: 8px 12px; font-size: 13px; line-height: 1.45; }
@@ -1422,6 +1422,15 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 @media (max-width: 760px) {
   .app-shell { grid-template-columns: minmax(0, 1fr); }
   .topbar, .content { padding-left: 16px; padding-right: 16px; }
+  /* The menu wraps into a few rows, so the screen itself is visible without scrolling. */
+  .app-shell { grid-template-rows: auto 1fr; }
+  .sidebar { padding: 10px 12px; }
+  .brand { padding-bottom: 8px; margin-bottom: 8px; }
+  .nav { flex-direction: row; flex-wrap: wrap; }
+  .nav-bottom { display: contents; }
+  .nav .nav-divider, .nav-sub { display: none; }
+  .nav-item { width: auto; padding: 6px 10px; }
+  .nav-label { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .content.view-enter > *, .modal-backdrop:not(.hidden), .modal-backdrop:not(.hidden) .modal, .toast { animation: none; }

@@ -6,7 +6,7 @@ import { knownFeatures, previewedFeatureId, saveFeature, startPreview, stopPrevi
 import { featureArtHtml } from "./feature-art.js";
 
 const cardSlot = () => document.getElementById("trial-root");
-// In the page flow above the header, so the bar never covers the title.
+// Sticky above the whole app, so the bar stays while scrolling and never covers the title.
 const barSlot = () => document.getElementById("trial-bar-slot");
 
 function cardHtml(id) {
@@ -29,8 +29,10 @@ function barHtml(id) {
   <div class="trial-bar" role="region" aria-label="${esc(t("features.previewRegion"))}">
     <span class="trial-bar-icon" aria-hidden="true">${icon("eye", { size: 16 })}</span>
     <span class="trial-bar-text"><strong>${t("features.previewing", { title: t(`features.${id}.title`) })}</strong><span>${t("features.previewHint")}</span></span>
-    <button type="button" class="btn btn-sm" data-back>${t("features.goBack")}</button>
-    <button type="button" class="btn btn-sm btn-primary" data-keep>${t("features.keep")}</button>
+    <span class="trial-bar-actions">
+      <button type="button" class="btn btn-sm" data-back>${t("features.goBack")}</button>
+      <button type="button" class="btn btn-sm btn-primary" data-keep>${t("features.keep")}</button>
+    </span>
   </div>`;
 }
 
@@ -56,6 +58,13 @@ async function keep(button, id) {
   }
 }
 
+/** The sidebar and the header stick below the bar, whatever its height is. */
+function followBarHeight(holder) {
+  if (holder.dataset.isMeasured) return;
+  holder.dataset.isMeasured = "true";
+  new ResizeObserver(() => document.documentElement.style.setProperty("--trial-bar-height", `${holder.offsetHeight}px`)).observe(holder);
+}
+
 function paintBar(id) {
   const holder = barSlot();
   if (!id) {
@@ -63,6 +72,7 @@ function paintBar(id) {
     return;
   }
   if (holder.querySelector(".trial-bar")) return;
+  followBarHeight(holder);
   holder.innerHTML = barHtml(id);
   holder.querySelector("[data-back]").addEventListener("click", stopPreview);
   holder.querySelector("[data-keep]").addEventListener("click", (event) => void keep(event.currentTarget, id));

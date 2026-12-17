@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/features.css">
 </head>
 <body>
+  <div id="trial-bar-slot"></div>
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand">
@@ -102,7 +103,6 @@
     </aside>
 
     <div class="main-wrap">
-      <div id="trial-bar-slot"></div>
       <header class="topbar">
         <div class="topbar-left">
           <h1 id="page-title" class="page-title">{{nav.dashboard}}</h1>
@@ -114,7 +114,7 @@
         </div>
       </header>
 
-      <div id="activity-strip" class="activity-strip hidden" role="status"></div>
+      <div id="activity-strip" class="activity-strip hidden"></div>
 
       <main id="content" class="content" aria-live="polite">
         <div class="card" aria-busy="true"><span class="sr-only">{{common.loading}}</span><span class="skel skel-title"></span><span class="skel skel-line" style="width:92%"></span><span class="skel skel-line" style="width:78%"></span><span class="skel skel-line" style="width:60%"></span></div>

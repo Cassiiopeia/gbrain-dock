@@ -10,7 +10,8 @@ export async function featureRoute(api: EngineAdapter, method: string, pathname:
   if (typeof id !== "string" || !isKnownFeature(id) || (isEnabled !== undefined && typeof isEnabled !== "boolean")) throw new Error("unknown feature or wrong value");
   const stored = await api.getFeatureSettings();
   // Without isEnabled the person only saw the introduction.
-  const seen = stored.seen.includes(id) ? stored.seen : [...stored.seen, id];
+  // Ids of features that are gone are dropped here: the config refuses them.
+  const seen = [...new Set([...stored.seen.filter(isKnownFeature), id])];
   await api.saveFeatureSettings({ seen, choices: isEnabled === undefined ? {} : { [id]: isEnabled } });
   return { data: featureViews(await api.getFeatureSettings()) };
 }

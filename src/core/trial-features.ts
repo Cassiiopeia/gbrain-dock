@@ -1,7 +1,7 @@
 // The one list of features a person can try before they become the default. Adding one = an entry here, its texts
 // (features.<id>.title / .line in the UI locales), its picture and one isFeatureOn(id) check in its screen.
 
-/** trial: off until kept. default: on unless turned off. removed: the stored value is cleaned up. */
+/** trial: off until kept. default: on unless turned off. removed: hidden, and its id leaves `seen` on the next save. */
 export type TrialStage = "trial" | "default" | "removed";
 
 export interface TrialFeature {

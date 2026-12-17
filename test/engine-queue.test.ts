@@ -17,6 +17,13 @@ function fakeServer(events: string[], opts: { failStart?: boolean } = {}): Queue
 }
 
 describe("maintenance queue", () => {
+  test("a job that reports a failure ends failed although it ran to the end", async () => {
+    const q = new MaintenanceQueue(null);
+    const { job, result } = q.submit({ kind: "maintenance", label: "import", run: async () => null, failure: () => "import: exit code 1" });
+    await result;
+    expect(q.get(job.id)).toMatchObject({ state: "failed", detail: "import: exit code 1" });
+  });
+
   test("runs jobs one at a time in FIFO order around a server stop/start", async () => {
     const events: string[] = [];
     const q = new MaintenanceQueue(fakeServer(events));

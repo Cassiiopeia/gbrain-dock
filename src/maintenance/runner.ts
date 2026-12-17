@@ -189,6 +189,7 @@ export class MaintenanceRunner {
 
     const { importTimeoutMinutes, embedTimeoutMinutes, stallMinutes } = ctx.config.ingest;
     const stallMs = stallMinutes * 60_000;
+    const importFailures: string[] = [];
     const { result } = this.deps.queue.submit({
       kind: "maintenance",
       label: `${plan.changed.length ? `import ${plan.changed.length} folder(s)` : "no import"}${steps.has("embed") ? " + embed" : ""}`,
@@ -209,6 +210,7 @@ export class MaintenanceRunner {
           Object.assign(step, stepView(outcome), { detail: `${target.source}: ${target.folder}${outcome.detail ? ` (${outcome.detail})` : ""}` });
           if (outcome.ok) markImported(ctx, target, target.fingerprint, target.docCount);
           else markFailed(ctx, target, outcome.issue ?? outcome.result);
+          if (!outcome.ok && outcome.result !== "cancelled") importFailures.push(outcome.issue ?? outcome.result);
           if (outcome.issue) run.issues.push(outcome.issue);
         }
         if (steps.has("embed") && !signal?.aborted) {
@@ -238,6 +240,8 @@ export class MaintenanceRunner {
         }
         return null;
       },
+      // A failed folder must not leave the job "done"; the later steps still run.
+      failure: () => (importFailures.length ? [...new Set(importFailures)].join("; ") : null),
     });
     await result;
   }

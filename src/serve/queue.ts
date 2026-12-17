@@ -19,6 +19,8 @@ export interface JobSpec<T> {
   run: () => Promise<T>;
   /** One-line, secret-free summary of a result for the job's detail. */
   describe?: (value: T) => string | null;
+  /** Why a job that ran to its end still counts as failed, or null. */
+  failure?: (value: T) => string | null;
 }
 
 interface Entry {
@@ -132,6 +134,11 @@ export class MaintenanceQueue {
       jobResult = await spec.run();
       const summary = spec.describe ? spec.describe(jobResult) : null;
       if (summary) notes.push(summary);
+      const failure = spec.failure?.(jobResult) ?? null;
+      if (failure) {
+        isFailed = true;
+        notes.push(failure);
+      }
     } catch (e) {
       // Recorded in the job and passed on to the submitter through entry.reject below.
       isFailed = true;

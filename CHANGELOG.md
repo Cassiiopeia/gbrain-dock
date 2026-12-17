@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 0.16.2  
-**Last updated:** 2026-12-17T00:35:02Z  
+**Current version:** 0.16.3  
+**Last updated:** 2026-12-17T09:44:23Z  
+
+---
+
+## [0.16.3] - 2026-12-17
+
+**PR:** #214  
+
+**Bug fixes**
+- A failed restore after a gbrain update no longer leaves your brain out of place: nothing is deleted before the restored brain has been read
+- Rolling back now works when the brain or the gbrain package is missing, including for anyone stuck after 0.16.2
+- The screen says that a restore is needed and shows the one button that does it
+- The error message wraps inside its card
 
 ---
 

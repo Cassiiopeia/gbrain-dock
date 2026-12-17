@@ -51,9 +51,11 @@ export async function runRollback(
     // Nothing moved yet.
     return result("aborted", `backup failed, nothing was changed: ${errorMessage(e)}`);
   }
+  let isTargetInPlace = false;
   try {
     run.setPhase("restore", steps);
     const rebind = await restoreBackup(ctx, job.target, { gbrain: run.runner(ctx) });
+    isTargetInPlace = true;
     steps.push(`restored ${back.version ?? "previous"} from ${job.target.dir}${rebind ? ` (${rebind})` : ""}`);
     await run.startAndVerify(ctx, { ctx, expectedVersion: back.version, token: job.token, harnessBefore: job.harnessBefore }, steps);
     writeVersionRecord(ctx, { ref: back.ref ?? "unknown", commit: back.commit, version: back.version, installedAt: ctx.now().toISOString() });
@@ -65,7 +67,11 @@ export async function runRollback(
     const reason = errorMessage(e);
     steps.push(`failed: ${reason}`);
     // Nothing readable to go back to: whatever the restore put in place stays.
-    if (!isCurrentReadable) return result("failed", reason);
+    if (!isCurrentReadable) {
+      // Still not restored: said as such, so the screen keeps asking for the rollback
+      if (!isTargetInPlace) steps.push(`restore failed: ${reason}`);
+      return result("failed", reason);
+    }
     const restoreError = await run.restoreAfterFailure(ctx, current, steps, job.harnessBefore);
     return result("failed", restoreError ? `${reason}; ${restoreError}` : `${reason}; the state before the rollback was restored`);
   }

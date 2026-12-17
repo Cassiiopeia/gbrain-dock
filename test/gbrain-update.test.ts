@@ -391,6 +391,16 @@ describe("a brain left out of place by a failed restore (0.16.2)", () => {
     expect(readUpdateState(ctx).isRestoreNeeded).toBe(false);
   });
 
+  test("a rollback that cannot read the backup keeps asking for a restore and keeps the backup", async () => {
+    const { ctx, backup } = await stuck();
+    const unreadable = fakeGbrain(() => ({ exitCode: 1, stdout: "", stderr: "cannot open" }));
+    const { updater } = harness(ctx, { gbrain: () => unreadable });
+    const result = await (await updater.rollback()).done;
+    expect(result.state).toBe("failed");
+    expect(readUpdateState(ctx).isRestoreNeeded).toBe(true);
+    expect(existsSync(join(backup.dir, "brain", "brain.pglite", "data"))).toBe(true);
+  });
+
   test("a rollback that fails its checks keeps the restored brain and the backup", async () => {
     const { ctx, backup, brain } = await stuck();
     const { updater } = harness(ctx, { verify: async () => Promise.reject(new Error("search failed")) });

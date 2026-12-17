@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 0.17.0  
-**Last updated:** 2026-12-17T10:28:24Z  
+**Current version:** 0.17.1  
+**Last updated:** 2026-12-17T10:50:55Z  
+
+---
+
+## [0.17.1] - 2026-12-17
+
+**PR:** #218  
+
+**Bug fixes**
+- Model download failures are explained in plain words (wrong name, full disk, Ollama stopped).
+- A second download no longer shows the first one's progress.
+- The AI screen shows which Ollama address the model is downloaded to.
 
 ---
 

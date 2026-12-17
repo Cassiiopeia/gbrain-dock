@@ -174,7 +174,7 @@ function summaryBarHtml(items) {
   return `<div class="folder-summary"><div class="chip-row" role="group" aria-label="${t("folders.statusFilter")}">${chips}</div></div>`;
 }
 
-function drawFolders(items, element, root) {
+function drawFolders(items, element, root, signal) {
   lastItems = items;
   element.innerHTML = `
     ${summaryBarHtml(items)}
@@ -192,20 +192,20 @@ function drawFolders(items, element, root) {
   element.querySelectorAll("[data-filter]").forEach((chip) =>
     chip.addEventListener("click", () => {
       activeFilter = chip.dataset.filter;
-      drawFolders(lastItems, element, root);
+      drawFolders(lastItems, element, root, signal);
     }),
   );
   element.querySelectorAll("[data-sort]").forEach((header) =>
     header.addEventListener("click", () => {
       sortKey = sortKey === "count" ? "path" : "count";
-      drawFolders(lastItems, element, root);
+      drawFolders(lastItems, element, root, signal);
     }),
   );
   element.querySelectorAll(".folder-toggle").forEach((toggle) =>
     toggle.addEventListener("click", () => {
       const folder = lastItems.find((item) => item.path === toggle.dataset.path);
       toggled.set(folder.path, !isOpen(folder));
-      drawFolders(lastItems, element, root);
+      drawFolders(lastItems, element, root, signal);
     }),
   );
 }
@@ -345,7 +345,7 @@ export async function renderFolders(root, ctx) {
     render: (items, element) => {
       element.innerHTML = statusSectionHtml(items);
       const list = root.querySelector("#folder-rows");
-      drawFolders(items, list, root);
+      drawFolders(items, list, root, ctx.signal);
       noteRegistered(items.length);
     },
   });

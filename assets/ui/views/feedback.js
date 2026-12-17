@@ -9,7 +9,7 @@ import { t } from "../i18n.js";
 /** Kept at module level so a draft survives leaving and returning to the screen. */
 const state = {
   composing: false,
-  input: { kind: "bug", title: "", body: "", attachLogs: true, includeSystem: true, anonymous: false, sender: "" },
+  input: { kind: "bug", title: "", body: "", attachLogs: true, includeSystem: true, anonymous: true, sender: "" },
   defaultsLoaded: false,
   canAttachImages: false,
   listUrl: "",

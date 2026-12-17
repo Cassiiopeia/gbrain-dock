@@ -14,16 +14,16 @@ function rowHtml(item) {
 }
 
 /** One line: the first running job, how many more, and a way to the full list. */
-function stripHtml(items, isPreview) {
+function stripHtml(items) {
   const running = items.filter((item) => item.state === "running" || item.state === "queued");
-  // A kept strip takes no room while idle; the preview still has to show where it sits.
-  if (!running.length) return isPreview ? `<span class="muted">${t("features.stripIdle")}</span>` : "";
+  // Takes no room while idle.
+  if (!running.length) return "";
   const more = running.length > 1 ? `<span class="pill pill-muted">${t("features.stripMore", { count: running.length - 1 })}</span>` : "";
   return `${rowHtml(running[0])}${more}<button type="button" class="btn btn-sm btn-ghost" data-strip-open>${t("features.stripOpen")}</button>`;
 }
 
 /** Shows or hides the strip; calling it again restarts the one refresh loop. */
-export function mountActivityStrip(slot, isShown, isPreview = false) {
+export function mountActivityStrip(slot, isShown) {
   stopLoop();
   slot.classList.toggle("hidden", !isShown);
   if (!isShown) {
@@ -38,7 +38,7 @@ export function mountActivityStrip(slot, isShown, isPreview = false) {
       try {
         const { items } = await apiFetch("/api/activity");
         if (isStopped) return;
-        slot.innerHTML = stripHtml(items, isPreview);
+        slot.innerHTML = stripHtml(items);
         isBusy = items.some((item) => item.state === "running");
       } catch {
         // Keep what is drawn and read again next time.

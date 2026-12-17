@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 0.17.1  
-**Last updated:** 2026-12-17T10:50:55Z  
+**Current version:** 0.17.2  
+**Last updated:** 2026-12-17T12:39:28Z  
+
+---
+
+## [0.17.2] - 2026-12-17
+
+**PR:** #223  
+
+**Bug fixes**
+- The Document index screen opens again.
+- Previewing a new feature no longer shifts or tints the screen; the preview bar sits at the bottom.
+- The running-work line appears only while work runs.
+- Feedback leaves your name out of the public draft unless you choose otherwise.
+- The menu in a narrow window stays together on short pages.
 
 ---
 

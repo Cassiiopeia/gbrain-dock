@@ -1,14 +1,37 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T10:50:55Z",
-    "currentVersion": "0.17.1",
+    "lastUpdated": "2026-12-17T12:39:28Z",
+    "currentVersion": "0.17.2",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 25
+    "totalReleases": 26
   },
   "releases": [
+    {
+      "version": "0.17.2",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 223,
+      "raw_summary": "## Summary by CodeRabbit\n\n* **Bug fixes**\n  * The Document index screen opens again.\n  * Previewing a new feature no longer shifts or tints the screen; the preview bar sits at the bottom.\n  * The running-work line appears only while work runs.\n  * Feedback leaves your name out of the public draft unless you choose otherwise.\n  * The menu in a narrow window stays together on short pages.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The Document index screen opens again.",
+            "Previewing a new feature no longer shifts or tints the screen; the preview bar sits at the bottom.",
+            "The running-work line appears only while work runs.",
+            "Feedback leaves your name out of the public draft unless you choose otherwise.",
+            "The menu in a narrow window stays together on short pages."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.17.1",
       "project_type": "node",

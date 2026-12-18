@@ -55,8 +55,10 @@
   },
   "recall": {
     "enabled": true,
+    "mode": "always",
     "minPromptChars": 8,
-    "timeoutMs": 20000,
+    "timeoutMs": 8000,
+    "pauseSeconds": 60,
     "limit": 5,
     "snippetChars": 400
   },

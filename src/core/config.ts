@@ -10,6 +10,10 @@ import { PRODUCT_NAME } from "./product.ts";
 
 export type { DocsFolder } from "./docs-folders.ts";
 
+/** How automatic search of the brain picks its prompts (recall.mode). */
+export const RECALL_MODES = ["always", "when_needed"] as const;
+export type RecallMode = (typeof RECALL_MODES)[number];
+
 /** ~/.gbrain-dock/config.json. Never holds secrets: the API key and MCP token live in secrets/. */
 export interface AppConfig {
   version: 1;
@@ -97,8 +101,13 @@ export interface AppConfig {
   recall: {
     /** Inject brain search results into each main-session prompt. */
     enabled: boolean;
+    /** always: search for every prompt; when_needed: only for prompts that point back to earlier work (past words, #numbers). */
+    mode: RecallMode;
     minPromptChars: number;
+    /** One limit for the whole search of a prompt (documents and memories together). */
     timeoutMs: number;
+    /** After a search that timed out or was slow, automatic search rests this long; 0: never rests. */
+    pauseSeconds: number;
     limit: number;
     snippetChars: number;
   };
@@ -235,7 +244,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   network: { proxy: null, noProxy: null, verifyTls: true, npmRegistry: null },
   capture: { sessions: true, maskSecrets: false, shouldSkipNonConversations: true },
   features: { choices: {}, seen: [] },
-  recall: { enabled: true, minPromptChars: 8, timeoutMs: 20000, limit: 5, snippetChars: 400 },
+  recall: { enabled: true, mode: "always", minPromptChars: 8, timeoutMs: 8000, pauseSeconds: 60, limit: 5, snippetChars: 400 },
   language: "en",
   docsFolders: [],
   ingest: {

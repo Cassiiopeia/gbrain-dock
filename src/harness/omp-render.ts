@@ -18,8 +18,10 @@ export function renderExtension(kind: Kind, config: AppConfig): string {
     language: config.language,
     recall: {
       enabled: config.recall.enabled,
+      mode: config.recall.mode,
       minPromptChars: config.recall.minPromptChars,
       timeoutMs: config.recall.timeoutMs,
+      pauseSeconds: config.recall.pauseSeconds,
       limit: config.recall.limit,
       snippetChars: config.recall.snippetChars,
     },

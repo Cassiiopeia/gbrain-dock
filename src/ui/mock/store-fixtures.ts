@@ -4,8 +4,8 @@ import { DEFAULT_CONFIG } from "../../core/config.ts";
 import { maskSecret } from "../../core/redact.ts";
 import { VERSION } from "../../version.ts";
 import { hasDockConnection } from "../../harness/choices.ts";
-import { scheduleSettingsPatch } from "../engine-maintenance.ts";
-import type { CaptureState, DocsFolderEntry, HarnessItem, OnboardingState, ScheduleSettings, SettingsPatch, SettingsView, UpdateState } from "../types.ts";
+import { mapRecall, scheduleSettingsPatch } from "../engine-maintenance.ts";
+import type { CaptureState, DocsFolderEntry, HarnessItem, OnboardingState, RecallPatch, RecallState, ScheduleSettings, SettingsPatch, SettingsView, UpdateState } from "../types.ts";
 import { m } from "../../core/i18n.ts";
 
 /** API key a fresh mock starts with. */
@@ -144,6 +144,7 @@ const CAPTURE: CaptureState = {
   sessions: DEFAULT_CONFIG.capture.sessions,
   maskSecrets: DEFAULT_CONFIG.capture.maskSecrets,
   shouldSkipNonConversations: DEFAULT_CONFIG.capture.shouldSkipNonConversations,
+  recall: mapRecall(DEFAULT_CONFIG.recall),
   schedule: "daily",
   scheduleTime: "12:00",
   scheduleDays: ["mon", "tue", "wed", "thu", "fri"],
@@ -269,6 +270,12 @@ function nextMockRun(schedule: ScheduleSettings, now: Date): string | null {
 }
 
 /** The automatic-run fields of a settings patch (checked like the engine does); the capture state follows so the screen shows the new schedule. */
+/** The recall settings after a change on the screen (isReset: the defaults), as the engine would store them. */
+export function applyRecallPatch(current: RecallState, patch: RecallPatch): RecallState {
+  const { isReset, ...values } = patch;
+  return isReset ? mapRecall(DEFAULT_CONFIG.recall) : { ...current, ...values };
+}
+
 export function applyScheduleSettings(settings: SettingsView, capture: CaptureState, patch: SettingsPatch["schedule"]): void {
   const next = scheduleSettingsPatch(patch);
   if (!next) return;

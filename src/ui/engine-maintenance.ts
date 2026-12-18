@@ -1,12 +1,12 @@
 // Docs folders, the summary schedule and worklogs: config.json plus the engine's maintenance runner and docs state.
 
 import { m } from "../core/i18n.ts";
-import type { AppConfig, DocsFolder } from "../core/config.ts";
+import { DEFAULT_CONFIG, type AppConfig, type DocsFolder } from "../core/config.ts";
 import type { DocsFolderStatus, MaintenanceRun, WorklogEntry as EngineWorklogEntry } from "../core/contract.ts";
 import { DEFAULT_DOC_EXTENSIONS, docsPathProblem, pathKey } from "../core/docs-folders.ts";
 import { redactText } from "../core/redact.ts";
 import { EngineCallError, type EngineCalls } from "./engine-calls.ts";
-import { UiUnavailableError, type CaptureState, type DocsFolderEntry, type DocsSubfolder, type EngineAdapter, type ScheduleSettings, type SummarizeLastRun, type SummarySettings, type SummarySchedule, type WorklogEntry, type WorklogPage } from "./types.ts";
+import { UiUnavailableError, type CaptureState, type RecallPatch, type RecallState, type DocsFolderEntry, type DocsSubfolder, type EngineAdapter, type ScheduleSettings, type SummarizeLastRun, type SummarySettings, type SummarySchedule, type WorklogEntry, type WorklogPage } from "./types.ts";
 
 /** UI rows from the engine's per-folder state: a "*" entry sums the folders it expands to. */
 export function mapFolderEntries(statuses: DocsFolderStatus[]): DocsFolderEntry[] {
@@ -215,6 +215,25 @@ function mapLastSummarize(run: MaintenanceRun | null): SummarizeLastRun | null {
   };
 }
 
+export function mapRecall(recall: AppConfig["recall"]): RecallState {
+  return { mode: recall.enabled ? recall.mode : "off", timeoutSeconds: Math.round(recall.timeoutMs / 1000), limit: recall.limit, pauseSeconds: recall.pauseSeconds };
+}
+
+/** The config.recall keys a change on the screen sets (isReset: the defaults). */
+export function recallConfigPatch(patch: RecallPatch): Record<string, unknown> {
+  if (patch.isReset) {
+    const { enabled, mode, timeoutMs, pauseSeconds, limit } = DEFAULT_CONFIG.recall;
+    return { enabled, mode, timeoutMs, pauseSeconds, limit };
+  }
+  const next: Record<string, unknown> = {};
+  if (patch.mode === "off") next.enabled = false;
+  else if (patch.mode) Object.assign(next, { enabled: true, mode: patch.mode });
+  if (typeof patch.timeoutSeconds === "number") next.timeoutMs = Math.round(patch.timeoutSeconds * 1000);
+  if (typeof patch.limit === "number") next.limit = patch.limit;
+  if (typeof patch.pauseSeconds === "number") next.pauseSeconds = patch.pauseSeconds;
+  return next;
+}
+
 export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapture" | "getWorklogs" | "updateCapture" | "runSummarize" | "getWorklog"> {
   async function worklogs(): Promise<WorklogEntry[]> {
     try {
@@ -235,6 +254,7 @@ export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapt
       sessions: config.capture.sessions,
       maskSecrets: config.capture.maskSecrets,
       shouldSkipNonConversations: config.capture.shouldSkipNonConversations,
+      recall: mapRecall(config.recall),
       ...mapSchedule(schedule, maintenance ? maintenance.summarize.enabled : config.summarize.enabled),
       scheduleDays: [...schedule.days],
       scheduleTimes: [...schedule.times],
@@ -266,6 +286,8 @@ export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapt
       if (typeof patch.maskSecrets === "boolean") captureNext.maskSecrets = patch.maskSecrets;
       if (typeof patch.shouldSkipNonConversations === "boolean") captureNext.shouldSkipNonConversations = patch.shouldSkipNonConversations;
       if (Object.keys(captureNext).length) next.capture = captureNext;
+      const recallNext = patch.recall ? recallConfigPatch(patch.recall) : {};
+      if (Object.keys(recallNext).length) next.recall = recallNext;
       return capture(Object.keys(next).length ? await calls.putConfig(next) : config);
     },
 

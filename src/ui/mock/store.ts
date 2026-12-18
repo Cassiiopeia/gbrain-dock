@@ -25,7 +25,7 @@ import type {
   UpdateState,
 } from "../types.ts";
 import { mockUpdateMethods } from "./store-update.ts";
-import { applyScheduleSettings, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-fixtures.ts";
+import { applyRecallPatch, applyScheduleSettings, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-fixtures.ts";
 import { mockGbrainUpdateMethods } from "./store-gbrain-update.ts";
 import { mockFirstSetupMethods, mockLegacyNoticeMethods } from "./first-setup.ts";
 import { mockFlowMethods } from "./store-flow.ts";
@@ -286,7 +286,8 @@ function captureMethods(state: MockState): Pick<EngineAdapter, "getCapture" | "g
       return getCapture();
     },
     async updateCapture(patch) {
-      state.capture = { ...state.capture, ...patch };
+      const { recall, ...rest } = patch;
+      state.capture = { ...state.capture, ...rest, recall: recall ? applyRecallPatch(state.capture.recall, recall) : state.capture.recall };
       const { sessions, maskSecrets, schedule } = state.capture;
       pushLog(state, "info", "capture", `Updated capture settings (sessions=${sessions}, maskSecrets=${maskSecrets}, schedule=${schedule})`);
       return getCapture();

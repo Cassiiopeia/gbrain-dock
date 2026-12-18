@@ -11,6 +11,7 @@ import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { getSecret } from "../core/secrets.ts";
 import { choiceKey, isHarnessConnected, isHarnessOptedOut, normalizeRoot, readHarnessChoices, setHarnessChoice } from "../harness/choices.ts";
 import { applyPlan, describePlan, hasPlanWrites, type OfficialRunner } from "../harness/executor.ts";
+import { otherBrainOf } from "../harness/other-brain.ts";
 import { HARNESSES, getHarness } from "../harness/registry.ts";
 import type { HarnessCtx, HarnessModule, Operation, Target } from "../harness/types.ts";
 
@@ -88,7 +89,8 @@ async function statusReport(hctx: HarnessCtx, selected: Selection): Promise<Comm
     const statuses = [];
     for (const target of targets) {
       const key = choiceKey(target);
-      statuses.push({ ...(await module.status(hctx, target)), optedOut: data.choices[key]?.enabled === false, isNew: !data.seen[key] });
+      const status = await module.status(hctx, target);
+      statuses.push({ ...status, optedOut: data.choices[key]?.enabled === false, isNew: !data.seen[key], otherBrain: otherBrainOf(status.findings, hctx.config.port) });
     }
     harnesses.push({ id: module.id, label: module.label, detected: targets.length > 0, targets: statuses });
   }

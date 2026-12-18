@@ -333,11 +333,21 @@ export async function setupRequestFromArgs(args: ParsedArgs, deps: Pick<SetupDep
   return request;
 }
 
+/** The one manual step that leaves the brain unusable for new text: it was built with another embedding model or dimension. */
+const EMBEDDING_REBUILD_STEP_ID = "embedding-model";
+
 export function setupResult(run: SetupRun, apply: boolean): CommandResult {
   const payload = { steps: run.steps };
-  if (!apply) return ok("setup", run.pending ? "plan" : "up_to_date", payload, { next: run.pending ? "gbrain-dock setup --apply" : null });
+  // Result code when the embedding model of the brain differs (a person has to run the re-embed migration), so no screen reads it as done
+  const rebuild = run.steps.find((step) => step.id === EMBEDDING_REBUILD_STEP_ID && step.kind === "manual");
+  if (!apply) {
+    if (run.pending) return ok("setup", "plan", payload, { next: "gbrain-dock setup --apply" });
+    return rebuild ? ok("setup", "needs_embedding_rebuild", payload, { next: rebuild.command }) : ok("setup", "up_to_date", payload);
+  }
   const manual = run.steps.find((step) => step.outcome === "manual" || step.outcome === "failed");
-  return ok("setup", run.failed ? "partial" : "applied", payload, { apply: true, next: manual?.command ?? (run.failed ? "gbrain-dock doctor" : "gbrain-dock serve") });
+  const next = manual?.command ?? (run.failed ? "gbrain-dock doctor" : "gbrain-dock serve");
+  if (run.failed) return ok("setup", "partial", payload, { apply: true, next });
+  return ok("setup", rebuild ? "needs_embedding_rebuild" : "applied", payload, { apply: true, next: rebuild?.command ?? next });
 }
 
 export async function setupCommand(ctx: Ctx, args: ParsedArgs, deps: SetupDeps = {}): Promise<CommandResult> {

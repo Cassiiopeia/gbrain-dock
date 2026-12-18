@@ -20,6 +20,7 @@ import {
   bearerHeaders,
   hasOfficialBrainFirstBlock,
   hasSameBearer,
+  withMcpAddress,
 } from "./shared.ts";
 import { settingsGuideSteps } from "./settings-guide.ts";
 import type { Finding, HarnessCtx, HarnessModule, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
@@ -207,7 +208,7 @@ function inspect(ctx: HarnessCtx, target: Target): Inspection {
   const want = desiredEntry(ctx);
   let mcpDetail = userConfig.state === "invalid" ? `${profile.userConfig} is not valid JSON` : current === undefined ? "no user-scope gbrain entry" : describeEntry(current);
   if (current !== undefined && want) mcpDetail += jsonEqual(current, want) ? " (same as gbrain-dock's entry)" : hasSameBearer(current, want) ? " (gbrain-dock's token, other shape)" : " (differs from gbrain-dock's entry)";
-  findings.push({ item: ITEM_MCP, path: profile.userConfig, owner: mcpState === "foreign" ? "user" : "gbrain-dock", state: mcpState, detail: mcpDetail });
+  findings.push({ item: ITEM_MCP, path: profile.userConfig, owner: mcpState === "foreign" ? "user" : "gbrain-dock", state: mcpState, detail: mcpDetail, ...(mcpState === "foreign" ? withMcpAddress(current) : {}) });
 
   const mdText = readText(profile.claudeMd);
   const hasOfficial = hasOfficialBrainFirstBlock(mdText);

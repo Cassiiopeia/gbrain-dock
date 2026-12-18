@@ -4,6 +4,7 @@ import type { OllamaInstallProgress } from "../core/contract.ts";
 import type { ModelList, ModelListRequest } from "../core/llm-models.ts";
 import type { AppConfig } from "../core/config.ts";
 import type { describePlan } from "../harness/executor.ts";
+import type { OtherBrain } from "../harness/other-brain.ts";
 import type { HarnessId, Operation, TargetStatus } from "../harness/types.ts";
 import type { FlowStepId, FlowView, HealthView } from "../onboarding/types.ts";
 import type { GbrainUpdateState } from "../core/gbrain-update.ts";
@@ -157,6 +158,8 @@ export interface HarnessItem {
   optedOut: boolean;
   /** gbrain-dock has never recorded this profile before. */
   isNew: boolean;
+  /** The tool's own gbrain entry leads somewhere other than gbrain-dock's server; null when it does not. */
+  otherBrain: OtherBrain | null;
 }
 
 export interface LegacyNoticeView {

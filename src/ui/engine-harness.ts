@@ -2,6 +2,7 @@
 
 import { hasDockConnection } from "../harness/choices.ts";
 import type { ApplyResult } from "../harness/executor.ts";
+import type { OtherBrain } from "../harness/other-brain.ts";
 import type { TargetStatus } from "../harness/types.ts";
 import { EngineCallError, type EngineCalls } from "./engine-calls.ts";
 import type { EngineAdapter, HarnessItem, LegacyNoticeView, PlanView } from "./types.ts";
@@ -9,7 +10,7 @@ import { m } from "../core/i18n.ts";
 
 interface HarnessStatusData {
   mcpTokenStored: boolean;
-  harnesses: { id: string; label: string; detected: boolean; targets: (TargetStatus & { optedOut?: boolean; isNew?: boolean })[] }[];
+  harnesses: { id: string; label: string; detected: boolean; targets: (TargetStatus & { optedOut?: boolean; isNew?: boolean; otherBrain?: OtherBrain | null })[] }[];
 }
 
 export function mapHarnessStatus(data: HarnessStatusData): HarnessItem[] {
@@ -25,6 +26,7 @@ export function mapHarnessStatus(data: HarnessStatusData): HarnessItem[] {
         enabled: !target.optedOut && hasDockConnection(target.findings),
         optedOut: target.optedOut === true,
         isNew: target.isNew === true,
+        otherBrain: target.otherBrain ?? null,
       });
     }
   }

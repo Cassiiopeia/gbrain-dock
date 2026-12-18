@@ -3,6 +3,8 @@
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { isTokenMatch } from "../core/token.ts";
+import { redactText } from "../core/redact.ts";
+import type { McpAddress } from "./types.ts";
 
 /** Name of the gbrain MCP server entry in every harness config. */
 export const MCP_SERVER_NAME = "gbrain";
@@ -30,6 +32,34 @@ export function bearerValue(token: string): string {
 
 export function bearerHeaders(token: string): { Authorization: string } {
   return { Authorization: bearerValue(token) };
+}
+
+/** Where an MCP entry (Claude Code, Cursor, omp, Antigravity, Codex shapes) points; null when it names neither an address nor a program. */
+export function mcpAddressOf(entry: unknown): McpAddress | null {
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+  const fields = entry as Record<string, unknown>;
+  const url = typeof fields.url === "string" ? fields.url : typeof fields.serverUrl === "string" ? fields.serverUrl : null;
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      const defaultPort = parsed.protocol === "https:" ? 443 : parsed.protocol === "http:" ? 80 : null;
+      return { kind: "http", host: parsed.hostname, port: parsed.port ? Number(parsed.port) : defaultPort };
+    } catch {
+      // Not a URL a tool could call: it names no address
+      return null;
+    }
+  }
+  if (typeof fields.command === "string") {
+    const args = Array.isArray(fields.args) ? fields.args.filter((arg): arg is string => typeof arg === "string") : [];
+    return { kind: "program", command: redactText([fields.command, ...args].join(" ")) };
+  }
+  return null;
+}
+
+/** `{ address }` for a Finding of an entry that names one, `{}` otherwise. */
+export function withMcpAddress(entry: unknown): { address?: McpAddress } {
+  const address = mcpAddressOf(entry);
+  return address ? { address } : {};
 }
 
 /** The Authorization header value of an MCP entry, or null when it has none. */

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { getPointer, jsonEqual, readJsonObject } from "../core/fsutil.ts";
 import { jsonState, planRemoveFromReceipt } from "./executor.ts";
 import { readReceipt } from "./receipts.ts";
-import { ITEM_MCP, MCP_POINTER, MCP_SERVER_NAME, bearerHeaders } from "./shared.ts";
+import { ITEM_MCP, MCP_POINTER, MCP_SERVER_NAME, bearerHeaders, withMcpAddress } from "./shared.ts";
 import type { Finding, HarnessCtx, HarnessModule, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
 
 export function cursorRoot(ctx: HarnessCtx): string {
@@ -68,7 +68,7 @@ function inspect(ctx: HarnessCtx, target: Target): Inspection {
   if (fromReceipt === "managed" || fromReceipt === "modified") state = fromReceipt;
   else state = current === undefined ? "absent" : "foreign";
   if (state === "absent") findings.push({ item: ITEM_MCP, path, owner: "gbrain-dock", state, detail: read.state === "missing" ? "mcp.json does not exist" : "no mcpServers.gbrain entry" });
-  else if (state === "foreign") findings.push({ item: ITEM_MCP, path, owner: "user", state, detail: `mcpServers.gbrain not written by gbrain-dock: ${describeEntry(current)}` });
+  else if (state === "foreign") findings.push({ item: ITEM_MCP, path, owner: "user", state, detail: `mcpServers.gbrain not written by gbrain-dock: ${describeEntry(current)}`, ...withMcpAddress(current) });
   else findings.push({ item: ITEM_MCP, path, owner: "gbrain-dock", state, detail: `gbrain-dock entry: ${describeEntry(current)}` });
   for (const name of lookalikes(doc, ctx.mcp.url)) {
     findings.push({ item: "mcp_other", path, owner: "user", state: "foreign", detail: `mcpServers.${name} also points at gbrain; gbrain-dock does not manage other names (remove it by hand to avoid duplicate tools)` });

@@ -208,10 +208,24 @@ export interface SummarizeLastRun {
   issues: string[];
 }
 
+/** Automatic search of the brain for each prompt of an AI tool; off: no automatic search. */
+export interface RecallState {
+  mode: "always" | "when_needed" | "off";
+  /** One limit for the whole search of a prompt. */
+  timeoutSeconds: number;
+  limit: number;
+  /** After a slow or timed-out search, automatic search rests this long; 0: never. */
+  pauseSeconds: number;
+}
+
+/** isReset: back to the defaults (the other fields are then ignored). */
+export type RecallPatch = Partial<RecallState> & { isReset?: boolean };
+
 export interface CaptureState {
   sessions: boolean;
   maskSecrets: boolean;
   shouldSkipNonConversations: boolean;
+  recall: RecallState;
   schedule: SummarySchedule;
   scheduleTime: string;
   scheduleDays: string[];
@@ -335,7 +349,7 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   /** worklogs: false leaves the (slow to list) worklog table out; the page asks for it with getWorklogs. */
   getCapture(opts?: { worklogs?: boolean }): Promise<CaptureState>;
   getWorklogs(opts?: { limit?: number; offset?: number }): Promise<{ items: WorklogEntry[]; total: number }>;
-  updateCapture(patch: Partial<Pick<CaptureState, "sessions" | "maskSecrets" | "shouldSkipNonConversations" | "schedule" | "scheduleTime" | "scheduleDays" | "scheduleTimes">>): Promise<CaptureState>;
+  updateCapture(patch: Partial<Pick<CaptureState, "sessions" | "maskSecrets" | "shouldSkipNonConversations" | "schedule" | "scheduleTime" | "scheduleDays" | "scheduleTimes">> & { recall?: RecallPatch }): Promise<CaptureState>;
   runSummarize(): Promise<CaptureState>;
   getWorklog(date: string, id: string): Promise<WorklogPage>;
   getUpdateState(): Promise<UpdateState>;

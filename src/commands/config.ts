@@ -6,7 +6,7 @@ import { LOG_SOURCE_IDS } from "../logs/sources.ts";
 import { isAbsolutePath, isInstallSource } from "../core/gbrain-source.ts";
 import { isLanguage, LANGUAGES, setLanguage } from "../core/i18n.ts";
 import { isProvider, PROVIDERS } from "../core/llm.ts";
-import { DEFAULT_CONFIG, configPath, loadConfig, type AppConfig } from "../core/config.ts";
+import { DEFAULT_CONFIG, RECALL_MODES, configPath, loadConfig, type AppConfig } from "../core/config.ts";
 import { DISCOVER_EXTENSIONS } from "../core/discover-defaults.ts";
 import { docsPathProblem, migrateDocsConfig, normalizeDocsFolder } from "../core/docs-folders.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
@@ -92,6 +92,7 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
     intMin("summarize.retentionDays", 0);
     numMin("recall.limit", 1);
     numMin("recall.timeoutMs", 1);
+    numMin("recall.pauseSeconds", 0);
     numMin("recall.snippetChars", 1);
     numMin("recall.minPromptChars", 0);
     numMin("ai.embeddingDimensions", 1);
@@ -105,6 +106,7 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
   }
   if (typeof value !== "string") throw new DockError("bad_config_value", `${key} takes a string`);
   if (key === "ollama.url" && !/^https?:\/\/[^/]/i.test(value)) throw new DockError("bad_config_value", "ollama.url takes an http(s) URL, e.g. http://ollama.lan:11434");
+  if (key === "recall.mode" && !(RECALL_MODES as readonly string[]).includes(value)) throw new DockError("bad_config_value", `recall.mode is one of ${RECALL_MODES.join(", ")}`);
   if (key === "language" && !isLanguage(value)) throw new DockError("bad_config_value", `language is one of ${LANGUAGES.map((entry) => entry.id).join(", ")}`);
   if (key === "gbrain.channel" && !/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/.test(value)) throw new DockError("bad_config_value", "gbrain.channel is stable or a tag or commit of garrytan/gbrain");
   return value;

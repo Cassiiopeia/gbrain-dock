@@ -7,6 +7,7 @@ import { bindLanguagePicker, languagePickerHtml } from "./language.js";
 import { bindNetworkSection, networkSectionHtml } from "./settings-network.js";
 import { bindSummarySection, summarySectionHtml } from "./settings-summary.js";
 import { bindScheduleSection, bindStoreSection, scheduleSectionHtml, storeSectionHtml } from "./settings-sections.js";
+import { bindRecallSection, recallSectionHtml } from "./settings-recall.js";
 import { bindUninstallSection, uninstallSectionHtml } from "./settings-uninstall.js";
 import { rowHtml, sectionHtml, toggleHtml } from "./set-rows.js";
 
@@ -174,8 +175,9 @@ export async function renderSettings(root, ctx) {
     label: t("settings.sessionStoreLabel"),
     load: (signal) => apiFetch("/api/capture?worklogs=0", { signal }),
     render: (capture, element) => {
-      element.innerHTML = storeSectionHtml(capture);
+      element.innerHTML = storeSectionHtml(capture) + recallSectionHtml(capture);
       bindStoreSection();
+      bindRecallSection();
     },
   });
   const settingsLoaded = ctx.card(root.querySelector("#settings-form"), {

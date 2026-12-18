@@ -371,6 +371,23 @@ describe("engine adapter with maintenance routes", () => {
     await expect(adapter.updateCapture({ schedule: "weekly" as never })).rejects.toThrow("schedule");
   });
 
+  test("automatic search settings round-trip through config.recall: off keeps the mode, reset restores the defaults", async () => {
+    const ctx = tempCtx();
+    const { adapter } = makeServe(ctx, { maintenance: fakeMaintenance(ctx) });
+    const standard = { mode: "always" as const, timeoutSeconds: 8, limit: 5, pauseSeconds: 60 };
+    expect((await adapter.getCapture({ worklogs: false })).recall).toEqual(standard);
+
+    const changed = { mode: "when_needed" as const, timeoutSeconds: 5, limit: 3, pauseSeconds: 0 };
+    expect((await adapter.updateCapture({ recall: changed })).recall).toEqual(changed);
+    expect(loadConfig(ctx.stateDir).recall).toMatchObject({ enabled: true, mode: "when_needed", timeoutMs: 5000, limit: 3, pauseSeconds: 0 });
+
+    expect((await adapter.updateCapture({ recall: { mode: "off" } })).recall.mode).toBe("off");
+    expect(loadConfig(ctx.stateDir).recall).toMatchObject({ enabled: false, mode: "when_needed" });
+
+    expect((await adapter.updateCapture({ recall: { isReset: true } })).recall).toEqual(standard);
+    await expect(adapter.updateCapture({ recall: { pauseSeconds: -1 } })).rejects.toThrow("at least 0");
+  });
+
   test("worklog list and page come from the worklog routes", async () => {
     const ctx = tempCtx();
     const seen: string[] = [];

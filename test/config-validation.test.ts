@@ -22,6 +22,7 @@ test.each([
   ["summarize.retentionDays", 0, -5, "at least 0"],
   ["recall.limit", 1, 0, "at least 1"],
   ["recall.timeoutMs", 1, -1, "at least 1"],
+  ["recall.pauseSeconds", 0, -1, "at least 0"],
   ["recall.snippetChars", 1, 0, "at least 1"],
   ["recall.minPromptChars", 0, -1, "at least 0"],
   ["ai.embeddingDimensions", 1, 0, "at least 1"],

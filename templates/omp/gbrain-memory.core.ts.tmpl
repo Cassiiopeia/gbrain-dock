@@ -6,7 +6,13 @@ type Lang = "ko" | "en";
 const MCP_URL_DEFAULT = "http://127.0.0.1:3131/mcp";
 // Agent harnesses cancel slow extension handlers (omp after 30 s), so recall gives up before that.
 const RECALL_TIMEOUT_MS = Math.min(Math.max(SETTINGS.recall.timeoutMs, 1000), 25000);
+/** After a search that timed out or was slow, no automatic search runs for this long; 0: never rests. */
+const RECALL_PAUSE_MS = Math.max(SETTINGS.recall.pauseSeconds, 0) * 1000;
+/** A search that used this share of the time limit counts as slow, like a timeout (a brain whose embedding provider is down answers late, not never). */
+const RECALL_SLOW_SHARE = 0.5;
 const CAPTURE_TIMEOUT_MS = 15000;
+/** A save that did not finish is sent once more, with the same request_id, after this wait. */
+const CAPTURE_RETRY_DELAY_MS = 1500;
 const RECALL_QUERY_CHARS = 600;
 /** Per cycle (one user message and its answer): longer text is clipped. */
 const CAPTURE_USER_MAX_CHARS = 8_000;
@@ -21,7 +27,7 @@ const TEXT = {
 		recallHint: "더 필요하면 gbrain 의 query/get_page 로 직접 찾는다.",
 		memory: "기억",
 		document: "문서",
-		recallTimeout: (s: number) => `검색 시간 초과(${s}초) — 자동 검색 없이 진행합니다.`,
+		recallTimeout: (s: number, pauseSeconds: number) => `검색 시간 초과(${s}초) — 자동 검색 없이 진행합니다.${pauseSeconds ? ` ${pauseSeconds}초 동안은 자동 검색을 쉽니다.` : ""}`,
 		recallFailed: (r: string) => `검색 실패(${r}) — 자동 검색 없이 진행합니다.`,
 		captureFailed: (r: string) => `대화 저장 실패 — ${r}`,
 		clipped: "…(생략)",
@@ -37,7 +43,7 @@ const TEXT = {
 		recallHint: "If you need more, search gbrain directly with query/get_page.",
 		memory: "memory",
 		document: "document",
-		recallTimeout: (s: number) => `search timed out (${s}s); continuing without recall.`,
+		recallTimeout: (s: number, pauseSeconds: number) => `search timed out (${s}s); continuing without recall.${pauseSeconds ? ` Automatic search rests for ${pauseSeconds}s.` : ""}`,
 		recallFailed: (r: string) => `search failed (${r}); continuing without recall.`,
 		captureFailed: (r: string) => `saving the conversation failed: ${r}`,
 		clipped: "…(truncated)",
@@ -218,21 +224,36 @@ function formatRecall(docs: Record<string, unknown>[], facts: Record<string, unk
 	return [T.recallHeader, T.recallHint, ...lines].join("\n");
 }
 
+/** Words and marks that point back to earlier work (en, ko, zh-CN): what the when_needed mode searches for. */
+const EARLIER_WORK_HINTS = /\b(?:earlier|previous(?:ly)?|last (?:time|week|session)|remember|we (?:discussed|decided|talked|agreed)|as (?:i|we) (?:said|mentioned)|yesterday|did we|have we)\b|#\d+|이전|아까|저번|지난|전에|기억|했던|말했|어제|之前|上次|刚才|刚刚|记得|以前|昨天/i;
+
+/** Automatic search rests until this time (ms) after a search that timed out or was slow. */
+let recallPausedUntilMs = 0;
+
 /** Searches documents (query) and memories (recall) for a prompt. null = nothing to add. */
 async function recallFor(conn: Conn, rawPrompt: string): Promise<{ text: string } | { warn: string } | null> {
 	const prompt = stripInjected(rawPrompt);
 	if (prompt.length < SETTINGS.recall.minPromptChars) return null;
+	if (SETTINGS.recall.mode === "when_needed" && !EARLIER_WORK_HINTS.test(prompt)) return null;
+	// Resting after a timeout: the prompt goes on without a search and without a second warning
+	if (Date.now() < recallPausedUntilMs) return null;
 	const query = prompt.slice(0, RECALL_QUERY_CHARS);
 	// recall gets the prompt as `question` so facts are ranked by relevance; passing `query` would repeat
 	// the document search and return facts newest-first.
+	const startedAtMs = Date.now();
 	const [docs, facts] = await Promise.allSettled([
 		callTool(conn, "query", { query, limit: SETTINGS.recall.limit, snippet_chars: SETTINGS.recall.snippetChars }, RECALL_TIMEOUT_MS),
 		callTool(conn, "recall", { question: query, limit: SETTINGS.recall.limit }, RECALL_TIMEOUT_MS),
 	]);
+	// Rest after a timeout, after both calls failed, or after an answer that took half the limit (one quick error of the two does not count)
+	const isTimedOut = [docs, facts].some(call => call.status === "rejected" && isTimeout(call.reason));
+	const hasBothFailed = docs.status === "rejected" && facts.status === "rejected";
+	const isSlow = Date.now() - startedAtMs >= RECALL_TIMEOUT_MS * RECALL_SLOW_SHARE;
+	if (isTimedOut || hasBothFailed || isSlow) recallPausedUntilMs = Date.now() + RECALL_PAUSE_MS;
 	if (docs.status === "rejected" && facts.status === "rejected") {
 		return {
 			warn: [docs.reason, facts.reason].every(isTimeout)
-				? T.recallTimeout(RECALL_TIMEOUT_MS / 1000)
+				? T.recallTimeout(RECALL_TIMEOUT_MS / 1000, SETTINGS.recall.pauseSeconds)
 				: T.recallFailed(errorText(docs.reason)),
 		};
 	}
@@ -356,9 +377,15 @@ function sessionPage(tool: string, s: SessionInfo): { slug: string; content: str
 	return { slug, content };
 }
 
+/** A save the server may still finish: the client gave up, the server failed for a moment, or the write is accepted but not committed yet. */
+function isSaveMaybeInProgress(err: unknown): boolean {
+	return isTimeout(err) || /HTTP 5\d\d/.test(errorText(err)) || errorText(err).includes("write_pending");
+}
+
 /**
  * Serialized session page writes. An existing page needs its revision (revision_required): the last one this
  * process wrote is used, and when unknown (resumed session, reloaded extension) it is read once with get_page.
+ * A save that timed out is sent again once with the same request_id: gbrain replays the write it already has instead of starting a second one.
  */
 function makePageWriter() {
 	const written = new Map<string, { revision?: string; content: string }>();
@@ -367,17 +394,33 @@ function makePageWriter() {
 	async function upsert(c: Conn, slug: string, content: string): Promise<void> {
 		const last = written.get(slug);
 		if (last?.content === content) return;
-		const put = (revision?: string) => callTool(c, "put_page", {
-			slug, content, ingested_via: `${c.tool}-extension`, request_id: crypto.randomUUID(),
-			...(revision ? { expected_revision: revision } : {}),
-		}, CAPTURE_TIMEOUT_MS);
+		const put = async (revision?: string) => {
+			const args = {
+				slug, content, ingested_via: `${c.tool}-extension`, request_id: crypto.randomUUID(),
+				...(revision ? { expected_revision: revision } : {}),
+			};
+			try {
+				return await callTool(c, "put_page", args, CAPTURE_TIMEOUT_MS);
+			} catch (err) {
+				if (!isSaveMaybeInProgress(err)) throw err;
+				await new Promise(resolve => setTimeout(resolve, CAPTURE_RETRY_DELAY_MS));
+				return callTool(c, "put_page", args, CAPTURE_TIMEOUT_MS);
+			}
+		};
 		let result: unknown;
 		try {
-			result = await put(last?.revision);
+			try {
+				result = await put(last?.revision);
+			} catch (err) {
+				if (errorText(err).includes("write_pending") || !errorText(err).includes("revision")) throw err;
+				const page = await callTool(c, "get_page", { slug }, CAPTURE_TIMEOUT_MS);
+				result = await put(isRecord(page) && typeof page.revision === "string" ? page.revision : undefined);
+			}
 		} catch (err) {
-			if (!errorText(err).includes("revision")) throw err;
-			const page = await callTool(c, "get_page", { slug }, CAPTURE_TIMEOUT_MS);
-			result = await put(isRecord(page) && typeof page.revision === "string" ? page.revision : undefined);
+			// Accepted and still committing: not a failure; the revision is read again with the next save
+			if (!errorText(err).includes("write_pending")) throw err;
+			written.set(slug, { content });
+			return;
 		}
 		written.set(slug, { revision: isRecord(result) && typeof result.revision === "string" ? result.revision : undefined, content });
 	}

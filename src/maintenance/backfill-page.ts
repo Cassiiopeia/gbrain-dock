@@ -40,7 +40,7 @@ export function sessionCore(config: AppConfig): SessionCore {
   // The core only needs these names from its surroundings; its network and file helpers are never called here.
   const settings = {
     language: config.language,
-    recall: { timeoutMs: 20000, enabled: false, minPromptChars: 8, limit: 5, snippetChars: 400 },
+    recall: { timeoutMs: 8000, pauseSeconds: 0, mode: "always", enabled: false, minPromptChars: 8, limit: 5, snippetChars: 400 },
     capture: { sessions: true, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations },
   };
   const build = new Function("SETTINGS", "existsSync", "readFileSync", "basename", `${transpiled}\nreturn { sessionPage, sessionSkipReason, storedPageUserTexts };`);

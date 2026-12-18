@@ -178,6 +178,8 @@ gbrain-dock config --set network.proxy=http://proxy.example.internal:8080 --appl
 gbrain-dock secret set api-key --stdin --apply   # 密钥只从标准输入读取
 gbrain-dock update --apply                 # 安装最新发布（Windows）
 gbrain-dock harness remove --apply         # 断开 AI 工具（只移除 GBrain-Dock 添加的内容）
+gbrain-dock harness replace --harness claude-code --profile <文件夹> --apply   # 把工具自己的 gbrain 条目替换为 GBrain-Dock 的（先备份文件）
+gbrain-dock harness restore --harness claude-code --profile <文件夹> --apply   # 从备份恢复该条目
 gbrain-dock help
 ```
 

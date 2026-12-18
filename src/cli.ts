@@ -51,7 +51,7 @@ const HELP = {
     "ui-window": "open the management window (WebView2 on Windows, the default browser on macOS) on the running gbrain-dock serve's web UI; one window per user, a second start brings it to the front",
     serve: "run the supervisor: owns the gbrain HTTP server, the maintenance queue and the engine API (--tray adds the tray icon on Windows and in the macOS app)",
     autostart: "autostart [status|on|off] [--apply]: start gbrain-dock serve --tray at sign-in (Windows: HKCU Run, macOS: LaunchAgent)",
-    harness: "harness [status|apply|remove] [--profile <path>] [--harness id] [--target id]: connect or disconnect agent profiles one by one (install = apply)",
+    harness: "harness [status|apply|remove|replace|restore] [--profile <path>] [--harness id] [--target id]: connect or disconnect agent profiles one by one (install = apply); replace swaps a tool's own gbrain entry for gbrain-dock's after a backup, restore puts it back",
     secret: "secret [status|set <name> --stdin --apply]: store api-key, mcp-token or update-token from stdin (values are never printed)",
     maintenance: "show the maintenance schedule and last run (--apply runs import, embed and summarize now; --steps a;b picks steps)",
     ingest: "plan importing the changed document folders (--source s for one source, --folder path for one folder; --apply starts it in gbrain-dock serve)",
@@ -85,8 +85,8 @@ async function dispatch(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
   if (args.flags.help === true) return { ok: true, command: "help", code: "help", apply: false, data: HELP, next: null, contract_version: 1 };
   switch (args.command) {
     case "harness": {
-      const action = (args.positionals[0] ?? "status") as "status" | "apply" | "install" | "remove";
-      if (!["status", "apply", "install", "remove"].includes(action)) throw new DockError("bad_arguments", `unknown harness action: ${action}`, "gbrain-dock harness [status|apply|remove] [--profile <path>]");
+      const action = (args.positionals[0] ?? "status") as "status" | "apply" | "install" | "remove" | "replace" | "restore";
+      if (!["status", "apply", "install", "remove", "replace", "restore"].includes(action)) throw new DockError("bad_arguments", `unknown harness action: ${action}`, "gbrain-dock harness [status|apply|remove|replace|restore] [--profile <path>]");
       return harnessCommand(ctx, {
         action,
         profile: typeof args.flags.profile === "string" ? args.flags.profile : undefined,

@@ -217,12 +217,12 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     "GET /harness": async () => harnessCommand(requestCtx(false), { action: "status" }),
     "POST /harness/plan": async (req) => {
       const request = await body<HarnessRequest>(req);
-      if (!["install", "remove"].includes(request.operation)) throw new DockError("bad_request", "operation must be install or remove");
+      if (!["install", "remove", "replace"].includes(request.operation)) throw new DockError("bad_request", "operation must be install, remove or replace");
       return harnessCommand(requestCtx(false), { action: request.operation, harness: request.harness, target: request.target });
     },
     "POST /harness/apply": async (req) => {
       const request = await body<HarnessRequest>(req);
-      if (!["install", "remove"].includes(request.operation)) throw new DockError("bad_request", "operation must be install or remove");
+      if (!["install", "remove", "replace"].includes(request.operation)) throw new DockError("bad_request", "operation must be install, remove or replace");
       return harnessCommand(requestCtx(true), { action: request.operation, harness: request.harness, target: request.target });
     },
     "POST /brain/restore": async (req) => {

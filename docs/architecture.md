@@ -23,7 +23,7 @@ flowchart LR
 | `src/core/` | Shared building blocks: config, secrets (DPAPI / Keychain / 0600 file), network (proxy, CA, TLS), LLM providers (`llm.ts`), downloads, autostart, self-update |
 | `src/serve/` | The supervisor: owns the gbrain HTTP server, Ollama, the maintenance queue and the engine API |
 | `src/onboarding/` | The first-run flow: ordered steps, each retryable, with a manual fallback text |
-| `src/harness/` | Connecting AI tools: writes only marked blocks, keeps receipts and backups, never adopts what the user made |
+| `src/harness/` | Connecting AI tools: writes only marked blocks, keeps receipts and backups, never adopts what the user made, except a replace of a tool's own gbrain entry the user asks for per profile (backup first, restore puts it back) |
 | `src/maintenance/` | Document import and discovery, embeddings, session summaries, past-conversation import, memory search |
 | `src/feedback/`, `src/logs/` | Sending feedback as a GitHub issue; reading, merging and exporting logs |
 | `src/ui/`, `assets/ui/` | The management page: plain HTML/CSS/JS embedded into the binary, served next to the engine API |

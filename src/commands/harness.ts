@@ -1,7 +1,9 @@
-// gbrain-dock harness [status|apply|remove] [--profile <path>] [--harness h] [--target id] [--apply]
+// gbrain-dock harness [status|apply|remove|replace|restore] [--profile <path>] [--harness h] [--target id] [--apply]
 // install is an alias of apply. Without --apply nothing is written: apply/remove print the plan.
 // With --apply and a named --profile/--target the user's choice is recorded (apply = on, remove = off); a run over
 // every profile skips the profiles the user turned off.
+// replace takes over the tool's own gbrain entry (the file is backed up first) and only runs for a named profile the user chose;
+// restore (= remove for a profile where the entry was replaced) puts the user's entry back from that backup.
 
 import { join, resolve } from "node:path";
 import { syncTeamTools } from "../brains/tools.ts";
@@ -12,12 +14,14 @@ import { getSecret } from "../core/secrets.ts";
 import { choiceKey, isHarnessConnected, isHarnessOptedOut, normalizeRoot, readHarnessChoices, setHarnessChoice } from "../harness/choices.ts";
 import { applyPlan, describePlan, hasPlanWrites, type OfficialRunner } from "../harness/executor.ts";
 import { otherBrainOf } from "../harness/other-brain.ts";
+import { readReceipt } from "../harness/receipts.ts";
 import { HARNESSES, getHarness } from "../harness/registry.ts";
+import { replacedOriginalOf } from "../harness/replaced-entry.ts";
 import type { HarnessCtx, HarnessModule, Operation, Target } from "../harness/types.ts";
 
 export interface HarnessArgs {
-  /** "apply" and "install" are the same operation. */
-  action: "status" | "apply" | Operation;
+  /** "apply" and "install" are the same operation; "restore" is "remove" for a profile whose own entry was replaced. */
+  action: "status" | "apply" | "restore" | Operation;
   harness?: string;
   target?: string;
   /** Profile folder (target root), matched case-insensitively whatever the slash style. */
@@ -90,7 +94,16 @@ async function statusReport(hctx: HarnessCtx, selected: Selection): Promise<Comm
     for (const target of targets) {
       const key = choiceKey(target);
       const status = await module.status(hctx, target);
-      statuses.push({ ...status, optedOut: data.choices[key]?.enabled === false, isNew: !data.seen[key], otherBrain: otherBrainOf(status.findings, hctx.config.port) });
+      const otherBrain = otherBrainOf(status.findings, hctx.config.port);
+      statuses.push({
+        ...status,
+        optedOut: data.choices[key]?.enabled === false,
+        isNew: !data.seen[key],
+        otherBrain,
+        // The button to take over the tool's own entry shows only where there is one that leads elsewhere
+        canReplaceOwnEntry: module.canReplaceOwnEntry === true && otherBrain !== null,
+        replacedOriginal: replacedOriginalOf(readReceipt(hctx.stateDir, module.id, target.root)),
+      });
     }
     harnesses.push({ id: module.id, label: module.label, detected: targets.length > 0, targets: statuses });
   }
@@ -115,7 +128,9 @@ export async function harnessCommand(
   if (named && selected.every((s) => s.targets.length === 0)) throw new DockError("unknown_target", `no profile matches ${named}`, "gbrain-dock harness status");
   if (args.action === "status") return statusReport(hctx, selected);
 
-  const action: Operation = args.action === "remove" ? "remove" : "install";
+  const action: Operation = args.action === "remove" || args.action === "restore" ? "remove" : args.action === "replace" ? "replace" : "install";
+  // Taking over the tool's own entry is never part of a run over every profile: the user names the profile
+  if (action === "replace" && !named) throw new DockError("bad_arguments", "replace changes a tool's own gbrain entry, so it needs the profile you chose", 'gbrain-dock harness replace --profile "<path>" --harness <id>');
   // A run over every profile leaves out the ones the user turned off; naming a profile is the user's own choice.
   const isBulkInstall = action === "install" && !named;
   const optedOut: string[] = [];
@@ -127,6 +142,8 @@ export async function harnessCommand(
         continue;
       }
       if (isBulkInstall && args.onlyConnected && !isHarnessConnected(ctx.stateDir, target)) continue;
+      if (action === "replace" && !module.canReplaceOwnEntry) throw new DockError("replace_unsupported", `${module.label}: gbrain-dock does not replace this tool's own gbrain entry`, `remove the gbrain entry from ${target.root} by hand, then turn the tool on here`);
+      if (args.action === "restore" && !replacedOriginalOf(readReceipt(ctx.stateDir, module.id, target.root))) throw new DockError("nothing_to_restore", `${target.label}: gbrain-dock has not replaced an entry of yours here`, "gbrain-dock harness status");
       plans.push(await module.plan(hctx, target, action));
     }
   }
@@ -140,9 +157,9 @@ export async function harnessCommand(
   const runOfficial = deps.runOfficial ?? gbrainOfficialRunner(hctx.gbrain);
   for (const plan of pending) results.push(await applyPlan(hctx, plan, runOfficial));
   // A profile connected just now also gets the team brains that are offered to the AI tools.
-  if (action === "install") await syncTeamTools(ctx);
+  if (action !== "remove") await syncTeamTools(ctx);
   // Only a named profile records a choice; a bulk remove must not turn every profile off.
-  if (named) for (const plan of plans) setHarnessChoice(ctx, plan.target, action === "install");
+  if (named) for (const plan of plans) setHarnessChoice(ctx, plan.target, action !== "remove");
   const failed = results.some((r) => r.results.some((s) => s.outcome === "failed"));
   return ok(command, failed ? "partial" : "applied", { results, optedOut }, { apply: true, next: "restart the changed agent sessions so they load the new configuration" });
 }

@@ -3,8 +3,9 @@ import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { skelTable, slot } from "../loader.js";
 
+// Keys are the engine's `connection` values (TargetStatus.connection)
 const CONNECTION_META = {
-  managed: { label: t("harness.connManaged"), cls: "pill-ok" },
+  "gbrain-dock": { label: t("harness.connManaged"), cls: "pill-ok" },
   not_connected: { label: t("harness.connNone"), cls: "pill-muted" },
   user: { label: t("harness.connUser"), cls: "pill-info" },
   modified: { label: t("harness.connModified"), cls: "pill-warn" },
@@ -22,6 +23,7 @@ const OP_LABEL = {
   file_write: t("harness.opFileWrite"),
   file_remove: t("harness.opFileRemove"),
   json_set: t("harness.opJsonSet"),
+  json_replace: t("harness.opJsonReplace"),
   json_remove: t("harness.opJsonRemove"),
   block_upsert: t("harness.opBlockUpsert"),
   block_remove: t("harness.opBlockRemove"),
@@ -32,7 +34,7 @@ const OP_LABEL = {
 function renderStepDiff(step) {
   let cls = "mod";
   let badge = OP_LABEL[step.op] ?? step.op;
-  if (step.op === "file_write" || step.op === "json_set" || step.op === "block_upsert") {
+  if (step.op === "file_write" || step.op === "json_set" || step.op === "json_replace" || step.op === "block_upsert") {
     cls = "add";
   } else if (step.op === "file_remove" || step.op === "json_remove" || step.op === "block_remove") {
     cls = "rem";
@@ -42,7 +44,7 @@ function renderStepDiff(step) {
 
   let detail = "";
   if (step.op === "file_write") detail = `${step.bytes ?? "?"} bytes${step.sha256 ? `, sha256 ${step.sha256.slice(0, 12)}…` : ""}`;
-  else if (step.op === "json_set") detail = `${step.pointer.join(".")} = ${JSON.stringify(step.value, null, 2)}`;
+  else if (step.op === "json_set" || step.op === "json_replace") detail = `${step.pointer.join(".")} = ${JSON.stringify(step.value, null, 2)}`;
   else if (step.op === "block_upsert") detail = t("harness.blockLines", { id: step.id, lines: step.lines ?? "?" });
   else if (step.op === "run") detail = (step.argv ?? []).join(" ");
   else if (step.op === "skip") detail = t("harness.skipReason", { reason: step.reason });
@@ -69,18 +71,28 @@ function planWarningsHtml(plan) {
     : "";
 }
 
-async function openHarnessPlanModal(harness, targetId, operation) {
+/** The button text and the sentence above the change list: connect, disconnect, take over the tool's own entry, or put it back. */
+function planModalWording(operation, isRestore, plan) {
+  if (operation === "replace") {
+    const ownEntryPath = plan.steps.find((step) => step.op === "json_replace")?.path ?? "";
+    return { opLabel: t("harness.opUseDockBrain"), intro: t("harness.replaceIntro", { path: ownEntryPath }) };
+  }
+  if (isRestore) return { opLabel: t("harness.opRestoreEntry"), intro: t("harness.restoreIntro") };
+  return { opLabel: operation === "install" ? t("harness.opApply") : t("harness.opDisconnect"), intro: t("harness.planIntro") };
+}
+
+async function openHarnessPlanModal(harness, targetId, operation, isRestore = false) {
   try {
     const plan = await apiFetch("/api/harnesses/plan", {
       method: "POST",
       body: JSON.stringify({ harness, targetId, operation }),
     });
 
-    const opLabel = operation === "install" ? t("harness.opApply") : t("harness.opDisconnect");
+    const { opLabel, intro } = planModalWording(operation, isRestore, plan);
     openModal({
       title: t("harness.planTitle", { target: plan.target.label, op: opLabel }),
       bodyHtml: `
-        <div class="muted">${t("harness.planIntro")}</div>
+        <div class="muted">${esc(intro)}</div>
         ${planWarningsHtml(plan)}
         <div class="diff-list">
           ${plan.steps.map(renderStepDiff).join("")}
@@ -90,12 +102,16 @@ async function openHarnessPlanModal(harness, targetId, operation) {
         { label: t("harness.cancel"), cls: "btn-ghost", onClick: closeModal },
         {
           label: t("harness.confirmRun", { op: opLabel }),
-          cls: operation === "remove" ? "btn-danger" : "btn-primary",
+          cls: operation === "remove" && !isRestore ? "btn-danger" : "btn-primary",
           onClick: () =>
             runAction("/api/harnesses/apply", {
               body: JSON.stringify({ harness, targetId, operation, confirmed: true }),
               onSuccess: closeModal,
-              successMessage: (result) => t("harness.appliedToast", { target: plan.target.label, count: result.appliedSteps }),
+              successMessage: (result) => {
+                if (operation === "replace" && result.item.replacedOriginal) return t("harness.replacedToast", { target: plan.target.label, backup: result.item.replacedOriginal.backup });
+                if (isRestore) return t("harness.restoredToast", { target: plan.target.label });
+                return t("harness.appliedToast", { target: plan.target.label, count: result.appliedSteps });
+              },
             }),
         },
       ],
@@ -109,29 +125,53 @@ async function openHarnessPlanModal(harness, targetId, operation) {
 function harnessToggleHtml(item) {
   const harnessId = esc(item.target.harness);
   const targetId = esc(item.target.id);
+  const toggleOffTitle = item.replacedOriginal ? t("harness.toggleOffRestoreTitle") : t("harness.toggleOffTitle", { product: productName() });
   return `
-                      <label class="switch" title="${esc(item.enabled ? t("harness.toggleOffTitle", { product: productName() }) : t("harness.toggleOnTitle"))}">
+                      <label class="switch" title="${esc(item.enabled ? toggleOffTitle : t("harness.toggleOnTitle"))}">
                         <input class="harness-toggle" aria-label="${esc(t("harness.colConnection"))} · ${esc(item.target.label)}" type="checkbox" data-h="${harnessId}" data-id="${targetId}" ${item.enabled ? "checked" : ""}>
                       </label>`;
 }
 
 /** The tool's own gbrain entry leads to another brain than gbrain-dock's: which one, and how to switch. */
-function otherBrainHtml(other) {
+function otherBrainHtml(item) {
+  const other = item.otherBrain;
   const text = other.kind === "program"
     ? t("harness.otherBrainProgram", { command: other.command, dockPort: other.dockPort })
     : other.host === "127.0.0.1" || other.host === "localhost"
       ? t("harness.otherBrainLocal", { port: other.port ?? "?", dockPort: other.dockPort })
       : t("harness.otherBrainRemote", { address: other.port ? `${other.host}:${other.port}` : other.host, dockPort: other.dockPort });
+  // A tool that can take over its own entry gets the button; the others keep the manual steps
+  const fix = item.canReplaceOwnEntry
+    ? `<div class="row" style="margin-top:6px;align-items:center;gap:10px;">
+        <button class="btn btn-primary btn-xs harness-act" type="button" data-h="${esc(item.target.harness)}" data-id="${esc(item.target.id)}" data-op="replace">${esc(t("harness.useDockBrain"))}</button>
+        <span class="muted">${esc(t("harness.useDockBrainHint"))}</span>
+      </div>`
+    : `<div class="muted">${esc(t("harness.otherBrainFix", { path: other.path }))}</div>`;
   return `
     <div class="row" style="margin-top:6px;align-items:flex-start;">${icon("statusWarn")}<div>
       <div>${esc(text)}</div>
-      <div class="muted">${esc(t("harness.otherBrainFix", { path: other.path }))}</div>
+      ${fix}
+    </div></div>`;
+}
+
+/** After a replace: where the user's own entry is saved, and the button that puts it back. */
+function replacedOriginalHtml(item) {
+  const original = item.replacedOriginal;
+  if (!original) return "";
+  const text = original.isBackupPresent ? t("harness.replacedNotice", { backup: original.backup }) : t("harness.replacedNoticeGone", { backup: original.backup });
+  const restoreButton = original.isBackupPresent
+    ? `<div style="margin-top:6px;"><button class="btn btn-ghost btn-xs harness-act" type="button" data-h="${esc(item.target.harness)}" data-id="${esc(item.target.id)}" data-op="remove" data-restore="1">${esc(t("harness.restoreOwnEntry"))}</button></div>`
+    : "";
+  return `
+    <div class="row" style="margin-top:6px;align-items:flex-start;">${icon("statusInfo")}<div>
+      <div>${esc(text)}</div>
+      ${restoreButton}
     </div></div>`;
 }
 
 /** The main line under the profile name: whether the connection format was verified, and a notice when the tool uses another brain. */
 function harnessSummaryHtml(item) {
-  return `<div class="muted" style="margin-top:3px;">${esc(VERIFICATION_LABEL[item.verification] ?? item.verification)}</div>${item.otherBrain ? otherBrainHtml(item.otherBrain) : ""}`;
+  return `<div class="muted" style="margin-top:3px;">${esc(VERIFICATION_LABEL[item.verification] ?? item.verification)}</div>${item.otherBrain ? otherBrainHtml(item) : ""}${replacedOriginalHtml(item)}`;
 }
 
 /** Collapsed details: the engine's notes and the list of changes a switch would make. */
@@ -178,7 +218,7 @@ function bindHarnessToggles(root) {
   });
   root.querySelectorAll(".harness-act").forEach((button) => {
     button.addEventListener("click", () =>
-      withBusy(button, () => openHarnessPlanModal(button.dataset.h, button.dataset.id, button.dataset.op)),
+      withBusy(button, () => openHarnessPlanModal(button.dataset.h, button.dataset.id, button.dataset.op, button.dataset.restore === "1")),
     );
   });
 }

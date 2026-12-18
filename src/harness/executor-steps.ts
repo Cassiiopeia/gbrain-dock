@@ -18,6 +18,7 @@ import {
 } from "../core/fsutil.ts";
 import { findBlockItem, findFileItem, findJsonItem } from "./receipt-items.ts";
 import type { Receipt, ReceiptItem } from "./receipts.ts";
+import { originalEntryOf } from "./replaced-entry.ts";
 import type { Plan, Step } from "./types.ts";
 
 export type StepOutcome =
@@ -26,6 +27,8 @@ export type StepOutcome =
   | "unchanged"
   | "removed"
   | "restored"
+  /** The user's own entry was swapped for gbrain-dock's after a backup. */
+  | "replaced"
   | "ran"
   | "skipped"
   | "skipped_modified"
@@ -108,9 +111,29 @@ function jsonSet(step: StepOf<"json_set">, run: StepRun): StepResult {
     jsonc: step.jsonc,
     sha256: jsonDigest(step.value),
     previous: record?.previous,
+    replaced: record?.replaced,
     createdFile: record?.createdFile ?? read.state === "missing",
   });
   return stepResult(step, outcome);
+}
+
+/** Replaces the user's own entry (the one gbrain-dock did not write) after backing the whole file up; nothing else in the file changes. */
+function jsonReplace(step: StepOf<"json_replace">, run: StepRun): StepResult {
+  const read = readJsonObject(step.path, { jsonc: step.jsonc });
+  if (read.state === "invalid") return stepResult(step, "skipped_invalid", `not valid JSON (${read.error}); fix it by hand`);
+  if (read.state === "missing") return stepResult(step, "skipped", "no file, so no entry of yours to replace");
+  const current = getPointer(read.value, step.pointer);
+  if (current === undefined) return stepResult(step, "skipped", "no entry of yours to replace");
+  if (findJsonItem(run.receipt, step.path, step.pointer)) return stepResult(step, "skipped", "the entry is gbrain-dock's already");
+  if (jsonEqual(current, step.value)) return stepResult(step, "unchanged");
+  // Backup first: without a copy of the original nothing is written
+  const backup = run.backup(step.path);
+  if (!backup) return stepResult(step, "failed", "the backup could not be made; nothing was changed");
+  const text = readText(step.path);
+  setPointer(read.value, step.pointer, step.value);
+  writeJsonAtomic(step.path, read.value, { indent: detectIndent(text), hasFinalNewline: text === null || text.endsWith("\n") });
+  run.upsertItem({ kind: "json", item: step.item, path: step.path, pointer: step.pointer, jsonc: step.jsonc, sha256: jsonDigest(step.value), replaced: { backup } });
+  return stepResult(step, "replaced", `your entry was saved in ${backup}`);
 }
 
 function blockUpsert(step: StepOf<"block_upsert">, run: StepRun): StepResult {
@@ -186,7 +209,9 @@ function jsonRemove(step: StepOf<"json_remove">, run: StepRun): StepResult {
     return stepResult(step, "kept_modified", "entry edited by hand; left in place and no longer managed");
   }
   run.backup(step.path);
-  if (record.previous !== undefined) setPointer(read.value, step.pointer, record.previous);
+  // The user's own entry comes back from its backup (replaced) or from the legacy copy in the receipt (previous)
+  const original = originalEntryOf(record, step.pointer, step.jsonc);
+  if (original !== undefined) setPointer(read.value, step.pointer, original);
   else deletePointer(read.value, step.pointer);
   // A file gbrain-dock created and nothing else lives in goes away, so disconnecting leaves the folder as it was.
   if (record.createdFile && isEmptyShell(read.value)) rmSync(step.path, { force: true });
@@ -195,7 +220,8 @@ function jsonRemove(step: StepOf<"json_remove">, run: StepRun): StepResult {
     writeJsonAtomic(step.path, read.value, { indent: detectIndent(before), hasFinalNewline: before === null || before.endsWith("\n") });
   }
   run.dropItem(record);
-  return stepResult(step, record.previous !== undefined ? "restored" : "removed");
+  if (original !== undefined) return stepResult(step, "restored", record.replaced ? `your entry is back (from ${record.replaced.backup})` : undefined);
+  return stepResult(step, "removed", record.replaced ? `the backup ${record.replaced.backup} is gone, so your entry could not be put back` : undefined);
 }
 
 function blockRemove(step: StepOf<"block_remove">, run: StepRun): StepResult {
@@ -237,6 +263,7 @@ const stepHandlers: { [K in Step["op"]]: StepHandler<K> } = {
   block_upsert: blockUpsert,
   file_remove: fileRemove,
   json_remove: jsonRemove,
+  json_replace: jsonReplace,
   block_remove: blockRemove,
   run: runOfficialStep,
 };

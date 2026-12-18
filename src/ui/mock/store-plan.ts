@@ -70,8 +70,14 @@ function removeStep(finding: HarnessItem["findings"][number]): Step {
   return { op: "file_remove", path: finding.path, item: finding.item, summary: `${m("store-plan.12", { path: finding.path })}` };
 }
 
+/** The user's own entry replaced by gbrain-dock's (the mock only shows the plan, nothing is saved). */
+function replaceSteps(harnessItem: HarnessItem, port: number): Step[] {
+  const path = harnessItem.otherBrain?.path ?? `${harnessItem.target.root}/mcp.json`;
+  return [{ op: "json_replace", path, pointer: ["mcpServers", "gbrain"], value: { type: "http", url: `http://127.0.0.1:${port}/mcp`, headers: { Authorization: "Bearer ***" } }, item: "mcp_entry", summary: m("store-plan.13") }];
+}
+
 export function buildMockPlan(harnessItem: HarnessItem, req: HarnessPlanRequest, port: number): Plan {
   const warnings: string[] = [];
-  const steps = req.operation === "install" ? installSteps(harnessItem, port, warnings) : harnessItem.findings.map(removeStep);
+  const steps = req.operation === "replace" ? replaceSteps(harnessItem, port) : req.operation === "install" ? installSteps(harnessItem, port, warnings) : harnessItem.findings.map(removeStep);
   return { harness: harnessItem.target.harness, target: harnessItem.target, operation: req.operation, steps, warnings };
 }

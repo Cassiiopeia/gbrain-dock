@@ -259,6 +259,7 @@
   "store-plan.10": "移除受管理的 MCP 条目",
   "store-plan.11": "移除 gbrain-dock 说明区块",
   "store-plan.12": "移除受管理的文件（{path}）",
+  "store-plan.13": "将我的条目替换为 gbrain-dock 的条目",
   "store.01": "gbrain 服务",
   "store.02": "127.0.0.1:{port} 响应正常",
   "store.03": "已停止",

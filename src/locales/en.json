@@ -259,6 +259,7 @@
   "store-plan.10": "Remove the managed MCP entry",
   "store-plan.11": "Remove the gbrain-dock instruction block",
   "store-plan.12": "Remove the managed file ({path})",
+  "store-plan.13": "Replace your own entry with gbrain-dock's",
   "store.01": "gbrain server",
   "store.02": "127.0.0.1:{port} answering",
   "store.03": "stopped",

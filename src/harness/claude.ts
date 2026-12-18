@@ -10,6 +10,7 @@ import { redactText, redactValue } from "../core/redact.ts";
 import { discoverProfiles, gbrainLauncher, officialEnv, profileOf, type ClaudeProfile } from "./claude-profile.ts";
 import { blockState, jsonState, planRemoveFromReceipt } from "./executor.ts";
 import { readReceipt } from "./receipts.ts";
+import { replaceOwnEntryStep } from "./replaced-entry.ts";
 import {
   BRAIN_FIRST_BLOCK_ID,
   ITEM_INSTRUCTIONS,
@@ -267,7 +268,10 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
   else if (ins.mcp.readState === "invalid") steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: "user config is not valid JSON; fix it by hand", summary: "MCP entry not written" });
   else if (ins.mcp.state === "modified") steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: "entry edited by hand since gbrain-dock wrote it", summary: "MCP entry left as is" });
   else if (ins.mcp.state === "managed" && jsonEqual(ins.mcp.current, want)) steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: "already up to date", summary: "MCP entry unchanged" });
-  else if (ins.mcp.state === "foreign") steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: "a gbrain entry gbrain-dock did not write is present; left as is", summary: "MCP entry left as is" });
+  else if (ins.mcp.state === "foreign") {
+    // Only the replace operation (the user pressed the button for this profile) takes over the user's own entry
+    steps.push(op === "replace" ? replaceOwnEntryStep(profile.userConfig, want) : { op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: "a gbrain entry gbrain-dock did not write is present; left as is", summary: "MCP entry left as is" });
+  }
   else steps.push({ op: "json_set", path: profile.userConfig, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.mcp.state === "absent" ? "add mcpServers.gbrain (HTTP)" : "update mcpServers.gbrain" });
 
   // brain-first instructions
@@ -310,6 +314,7 @@ function planRemove(ctx: HarnessCtx, target: Target): Plan {
 export const claudeModule: HarnessModule = {
   id: "claude-code",
   label: "Claude Code",
+  canReplaceOwnEntry: true,
   detect(ctx) {
     const taken = new Set<string>();
     return discoverProfiles(ctx).map((profile) => targetFor(profile, taken));

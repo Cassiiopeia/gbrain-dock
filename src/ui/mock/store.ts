@@ -204,6 +204,8 @@ function appliedFindings(harnessItem: HarnessItem, operation: HarnessApplyReques
 }
 
 function harnessMethods(state: MockState): Pick<EngineAdapter, "listHarnesses" | "planHarness" | "applyHarness"> {
+  // The tool's own entry a mock replace took over: Restore brings the notice back
+  const replacedOtherBrains = new Map<HarnessItem, NonNullable<HarnessItem["otherBrain"]>>();
   const planFor = (req: HarnessPlanRequest) => buildMockPlan(findHarness(state, req.harness, req.targetId), req, state.settings.port);
   return {
     async listHarnesses() {
@@ -218,8 +220,22 @@ function harnessMethods(state: MockState): Pick<EngineAdapter, "listHarnesses" |
       const harnessItem = findHarness(state, req.harness, req.targetId);
       const appliedSteps = plan.steps.filter((s) => s.op !== "skip").length;
       const isRemove = req.operation === "remove";
-      harnessItem.connection = isRemove ? "not_connected" : "gbrain-dock";
-      harnessItem.findings = appliedFindings(harnessItem, req.operation);
+      const ownEntry = replacedOtherBrains.get(harnessItem);
+      const isRestore = isRemove && ownEntry !== undefined;
+      if (req.operation === "replace" && harnessItem.otherBrain) {
+        replacedOtherBrains.set(harnessItem, harnessItem.otherBrain);
+        harnessItem.replacedOriginal = { path: harnessItem.otherBrain.path, backup: `~/.gbrain-dock/backups/${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-101500/${harnessItem.target.harness}/${harnessItem.target.id}/mcp.json`, isBackupPresent: true };
+      }
+      if (req.operation === "replace" || isRestore) {
+        harnessItem.otherBrain = isRestore ? ownEntry : null;
+        harnessItem.canReplaceOwnEntry = isRestore;
+      }
+      if (isRestore) {
+        harnessItem.replacedOriginal = null;
+        replacedOtherBrains.delete(harnessItem);
+      }
+      harnessItem.connection = isRestore ? "user" : isRemove ? "not_connected" : "gbrain-dock";
+      harnessItem.findings = isRestore ? [{ item: "mcp_entry", path: harnessItem.findings[0]?.path ?? `${harnessItem.target.root}/mcp.json`, owner: "user", state: "foreign" }] : appliedFindings(harnessItem, req.operation);
       harnessItem.notes = [isRemove ? m("store.15") : m("store.16")];
       // Like the engine: applying or removing one named profile records the user's on/off choice.
       harnessItem.optedOut = isRemove;

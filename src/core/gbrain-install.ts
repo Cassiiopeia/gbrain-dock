@@ -42,6 +42,42 @@ export async function installGbrainRef(
   return version;
 }
 
+/** Longest time the check before an update may take; the server is still running while it waits. */
+export const INSTALL_CHECK_TIMEOUT_MS = 5 * 60_000;
+/** Package names listed in a reason before "and N more". */
+const LISTED_PACKAGES = 4;
+
+/** Packages bun reports as not resolvable ("error: openai@^4.0.0 failed to resolve"): missing from the registry or mirror, or unreachable. */
+export function unresolvedPackages(run: { stdout: string; stderr: string }): string[] {
+  const names = [...`${run.stderr}\n${run.stdout}`.matchAll(/^error: (\S+) failed to resolve/gm)].map((match) => match[1]);
+  return [...new Set(names)];
+}
+
+/** Why a check failed, in plain words (the raw bun lines come last). */
+export function installCheckReason(run: { exitCode: number; stdout: string; stderr: string }): string {
+  if (run.exitCode === 124) return `bun did not finish within ${Math.round(INSTALL_CHECK_TIMEOUT_MS / 60_000)} min: the network is slow or blocked`;
+  const missing = unresolvedPackages(run);
+  if (missing.length) {
+    const rest = missing.length - LISTED_PACKAGES;
+    return `bun could not get ${missing.length} package(s) (${missing.slice(0, LISTED_PACKAGES).join(", ")}${rest > 0 ? ` and ${rest} more` : ""}): the registry or mirror lacks them, or the network is blocked`;
+  }
+  return `bun exited ${run.exitCode}: ${outputTail(run)}`;
+}
+
+/**
+ * Whether bun can fetch the target and every package it needs, before anything is stopped: `bun add -g --dry-run` resolves and
+ * downloads them into bun's cache and installs nothing (the global folder stays as it is). The real install then reads the warm cache.
+ */
+export async function checkGbrainInstallable(
+  location: GbrainPackageLocation,
+  spec: string,
+  opts: { bun: string; env: Record<string, string>; exec: ExecFn; timeoutMs?: number },
+): Promise<void> {
+  const env = { ...opts.env, BUN_INSTALL: location.bunInstall };
+  const { run } = await execWithTlsFallback(opts.exec, [opts.bun, ...BUN_ADD_ARGS, "--dry-run", spec], { env, timeoutMs: opts.timeoutMs ?? INSTALL_CHECK_TIMEOUT_MS }, `bun add -g --dry-run ${spec}`);
+  if (run.exitCode !== 0) throw new DockError("gbrain_install_unavailable", installCheckReason(run));
+}
+
 /** Dependencies of a backed-up global package.json other than gbrain itself. */
 export function otherGlobalDependencies(backupPackageDir: string): Record<string, string> {
   const pkg = readJsonObject(join(backupPackageDir, "package.json"));

@@ -28,6 +28,8 @@ export * from "./gbrain-restore.ts";
 export * from "./gbrain-install.ts";
 
 export const STABLE_CHANNEL = "stable";
+/** After an update that could not start (nothing was changed), the automatic check tries the same build again this many hours later. */
+export const RETRY_AFTER_NOT_STARTED_HOURS = 24;
 export const DEFAULT_GBRAIN_REPO = "garrytan/gbrain";
 
 export interface LatestGbrain extends GbrainBuild {
@@ -192,11 +194,16 @@ export function readUpdateState(ctx: Ctx): GbrainUpdateState {
 /** A failed update or rollback whose restore failed too. */
 export const isRestoreBroken = (result: GbrainUpdateResult | null): boolean => result?.state === "failed" && result.steps.some((step) => step.startsWith("restore failed"));
 
-/** Why an automatic run leaves `latest` alone: restore failed (any build), an update to it failed, or a manual rollback left it. Manual apply still works. */
-export function autoHoldReason(lastResult: GbrainUpdateResult | null, latest: GbrainBuild | null): string | null {
+/** Why an automatic run leaves `latest` alone: restore failed (any build), an update to it failed, it could not start a moment ago, or a manual rollback left it. Manual apply still works. */
+export function autoHoldReason(lastResult: GbrainUpdateResult | null, latest: GbrainBuild | null, now: Date = new Date()): string | null {
   if (!lastResult || !latest) return null;
   // The engine could not be put back: installing any build on top of it could make it worse.
   if (isRestoreBroken(lastResult)) return "the last update could not be undone; automatic updates are paused";
+  // Nothing was changed and the server kept running: the same build is tried again after a day, not never
+  if (lastResult.action === "update" && lastResult.state === "aborted" && isSameBuild(lastResult.to, latest)) {
+    const retryAt = new Date(Date.parse(lastResult.at) + RETRY_AFTER_NOT_STARTED_HOURS * 3_600_000);
+    return retryAt > now ? `the update to ${latest.version ?? latest.commit} could not start and nothing was changed; trying again after ${retryAt.toISOString()}` : null;
+  }
   if (lastResult.action === "update" && lastResult.state !== "updated" && isSameBuild(lastResult.to, latest)) {
     return `the update to ${latest.version ?? latest.commit} ended ${lastResult.state}; not retried automatically`;
   }
@@ -207,10 +214,10 @@ export function autoHoldReason(lastResult: GbrainUpdateResult | null, latest: Gb
 }
 
 /** The state with updateAvailable and autoHold recomputed against what is installed now. */
-export function withAvailability(state: GbrainUpdateState): GbrainUpdateState {
+export function withAvailability(state: GbrainUpdateState, now: Date = new Date()): GbrainUpdateState {
   const latestForChannel = state.latest && state.latest.ref === state.channel ? state.latest : null;
   const updateAvailable = isUpdateWanted(state.channel, state.current, latestForChannel);
-  return { ...state, updateAvailable, autoHold: updateAvailable ? autoHoldReason(state.lastResult, latestForChannel) : null };
+  return { ...state, updateAvailable, autoHold: updateAvailable ? autoHoldReason(state.lastResult, latestForChannel, now) : null };
 }
 
 export function writeUpdateState(ctx: Ctx, patch: Partial<Pick<GbrainUpdateState, "latest" | "lastCheckAt" | "lastCheckError" | "lastResult">>): void {
@@ -230,7 +237,7 @@ export async function checkGbrainUpdate(ctx: Ctx, opts: { fetch?: FetchLike } = 
     // Offline or rate limited: keep the previous answer and report the error; the next interval retries.
     writeUpdateState(ctx, { lastCheckAt: at, lastCheckError: errorMessage(e) });
   }
-  return withAvailability(readUpdateState(ctx));
+  return withAvailability(readUpdateState(ctx), ctx.now());
 }
 
 export function gbrainUpdateMarkerPath(ctx: Pick<Ctx, "stateDir">): string {

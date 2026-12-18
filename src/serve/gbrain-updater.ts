@@ -1,7 +1,9 @@
 // gbrain update inside `gbrain-dock serve`: one queue job per update (the queue stops the server first): back up the brain
 // and the bun global folder, install the target ref, run gbrain's migrations, start the server, verify it (/health,
 // MCP initialize + tools/list with gbrain-dock's token, one search, harness status unchanged) and on any failure stop the
-// server and restore the backup. A rollback job restores the newest kept backup the same way.
+// server and restore the backup. Before the job is queued (the server still running) bun resolves and downloads the target
+// (`bun add -g --dry-run`): a version that cannot be installed ends the update there, nothing stopped, and is tried again a day later.
+// A rollback job restores the newest kept backup the same way.
 // A timer checks GitHub every gbrain.checkIntervalHours while gbrain.autoUpdate is on and installs what the channel names.
 // The checks on the started server live in gbrain-verify.ts.
 
@@ -23,6 +25,7 @@ import {
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
 } from "../core/gbrain-update.ts";
 import { runRollback, type RollbackSteps } from "./gbrain-rollback-job.ts";
+import { abortedIfNotInstallable, type UpdateJob } from "./gbrain-update-precheck.ts";
 import { defaultHarnessSnapshot, reapplyHarness, verifyGbrain, type VerifyInput } from "./gbrain-verify.ts";
 import { probeHealth, type FetchLike } from "./probes.ts";
 import type { InstallGate } from "./quiet.ts";
@@ -65,7 +68,7 @@ const USER_INSTALL_HOLD = "this gbrain was not installed by gbrain-dock, so it i
 
 const startingError = () => new DockError("already_running", "a gbrain update or rollback is already being started", "gbrain-dock gbrain-update  (progress)");
 
-export type Phase = "queued" | "backup" | "install" | "migrate" | "start" | "verify" | "harness" | "restore" | "done";
+export type Phase = "queued" | "precheck" | "backup" | "install" | "migrate" | "start" | "verify" | "harness" | "restore" | "done";
 
 export class GbrainUpdater {
   private progress: { action: "update" | "rollback"; phase: Phase; startedAt: string } | null = null;
@@ -98,7 +101,7 @@ export class GbrainUpdater {
 
   status(): GbrainUpdateState {
     const ctx = this.freshCtx();
-    return this.withSchedule(ctx, withAvailability(readUpdateState(ctx)));
+    return this.withSchedule(ctx, withAvailability(readUpdateState(ctx), ctx.now()));
   }
 
   private withSchedule(ctx: Ctx, state: Omit<GbrainUpdateState, "inProgress">): GbrainUpdateState {
@@ -152,15 +155,30 @@ export class GbrainUpdater {
       this.progress = null;
       throw new DockError("harness_status_failed", `cannot read the harness status before the update: ${errorMessage(e)}`);
     }
-    this.log(`gbrain update queued (${opts.trigger}): ${installed?.version ?? "?"} -> ${latest.version ?? latest.commit} (${channel})`);
+    const job = { token, bun, latest, spec, from: installed, harnessBefore };
+    this.log(`gbrain update starting (${opts.trigger}): ${installed?.version ?? "?"} -> ${latest.version ?? latest.commit} (${channel})`);
+    const done = this.settle(ctx, this.checkThenQueue(ctx, job, opts.trigger));
+    return { started: this.status(), done };
+  }
+
+  /**
+   * The server keeps running until bun has fetched the target and everything it needs: a version that cannot be installed
+   * (a package missing from the registry or mirror, a blocked or slow network) ends here as `aborted`, nothing stopped or changed.
+   */
+  private async checkThenQueue(ctx: Ctx, job: UpdateJob, trigger: "manual" | "auto"): Promise<GbrainUpdateResult> {
+    const { latest } = job;
+    this.setPhase("precheck", []);
+    const notInstallable = await abortedIfNotInstallable(ctx, job, { exec: this.deps.exec, log: this.log });
+    if (notInstallable) return notInstallable;
+    this.setPhase("queued", []);
+    this.log(`gbrain update queued (${trigger}): ${job.from?.version ?? "?"} -> ${latest.version ?? latest.commit} (${ctx.config.gbrain.channel})`);
     const { result } = this.deps.queue.submit({
       kind: "gbrain_upgrade",
-      label: `update gbrain to ${latest.version ?? latest.commit} (${channel})`,
-      run: () => this.runUpdate(ctx, { token, bun, latest, spec, from: installed, harnessBefore }),
+      label: `update gbrain to ${latest.version ?? latest.commit} (${ctx.config.gbrain.channel})`,
+      run: () => this.runUpdate(ctx, job),
       describe: (r: GbrainUpdateResult) => `${r.state}: ${r.steps.join(", ")}`,
     });
-    const done = this.settle(ctx, result);
-    return { started: this.status(), done };
+    return result;
   }
 
   /** Restore the newest kept backup (code and brain) as one queue job; the current state is backed up first. */
@@ -273,10 +291,7 @@ export class GbrainUpdater {
     return (this.deps.gbrain ?? makeGbrainRunner)(ctx);
   }
 
-  private async runUpdate(
-    ctx: Ctx,
-    job: { token: string; bun: string; latest: LatestGbrain; spec: string; from: (GbrainBuild & { ref: string | null }) | null; harnessBefore: string },
-  ): Promise<GbrainUpdateResult> {
+  private async runUpdate(ctx: Ctx, job: UpdateJob): Promise<GbrainUpdateResult> {
     const steps: string[] = [];
     const to: GbrainBuild = { version: job.latest.version, commit: job.latest.commit };
     const result = (state: GbrainUpdateResult["state"], error: string | null): GbrainUpdateResult => ({ action: "update", state, from: job.from ? { version: job.from.version, commit: job.from.commit } : null, to, at: ctx.now().toISOString(), error, steps });

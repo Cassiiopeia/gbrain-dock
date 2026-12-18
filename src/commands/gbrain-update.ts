@@ -28,7 +28,7 @@ export async function gbrainUpdateCommand(ctx: Ctx, args: ParsedArgs, deps: Gbra
   const isRollback = args.flags.rollback === true;
   if (isRollback) {
     if (!ctx.apply) {
-      const state = engine ? (await engine.call<GbrainUpdateState>("GET", "/gbrain/update")).data ?? null : withAvailability(readUpdateState(ctx));
+      const state = engine ? (await engine.call<GbrainUpdateState>("GET", "/gbrain/update")).data ?? null : withAvailability(readUpdateState(ctx), ctx.now());
       if (!state?.rollbackTo) throw new DockError("no_backup", "no gbrain backup to roll back to", "a backup is made by each update");
       return ok("gbrain-update", "plan", { from: state.current, to: state.rollbackTo }, { next: "gbrain-dock gbrain-update --rollback --apply" });
     }
@@ -45,6 +45,6 @@ export async function gbrainUpdateCommand(ctx: Ctx, args: ParsedArgs, deps: Gbra
     return ok("gbrain-update", "status", state, { next: nextHint(state) });
   }
   if (engine) return engine.call("GET", "/gbrain/update");
-  const state = withAvailability(readUpdateState(ctx));
+  const state = withAvailability(readUpdateState(ctx), ctx.now());
   return ok("gbrain-update", "status", state, { next: nextHint(state) });
 }

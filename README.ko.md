@@ -178,6 +178,8 @@ gbrain-dock config --set network.proxy=http://proxy.example.internal:8080 --appl
 gbrain-dock secret set api-key --stdin --apply   # 키는 표준 입력으로만
 gbrain-dock update --apply                 # 최신 릴리스 설치(Windows)
 gbrain-dock harness remove --apply         # AI 도구 연결 해제(GBrain-Dock이 넣은 것만)
+gbrain-dock harness replace --harness claude-code --profile <폴더> --apply   # 도구가 직접 둔 gbrain 항목을 GBrain-Dock 것으로 교체(파일을 먼저 백업)
+gbrain-dock harness restore --harness claude-code --profile <폴더> --apply   # 백업에서 그 항목을 되돌림
 gbrain-dock help
 ```
 

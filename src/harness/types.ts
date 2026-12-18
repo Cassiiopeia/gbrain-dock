@@ -68,12 +68,15 @@ export type Step =
   | { op: "block_upsert"; path: string; id: string; style: CommentStyle; body: string; item: string; summary: string }
   | { op: "file_remove"; path: string; item: string; summary: string }
   | { op: "json_remove"; path: string; pointer: string[]; jsonc?: boolean; item: string; summary: string }
+  /** The user's own entry replaced by gbrain-dock's after the user asked for it: the file is backed up first and remove puts the entry back. */
+  | { op: "json_replace"; path: string; pointer: string[]; value: unknown; jsonc?: boolean; item: string; summary: string }
   | { op: "block_remove"; path: string; id: string; style: CommentStyle; item: string; summary: string }
   /** Delegate to gbrain (official setup). maintenance: needs the gbrain server stopped first. */
   | { op: "run"; argv: string[]; maintenance: boolean; item: string; undoArgv?: string[]; env?: Record<string, string>; summary: string }
   | { op: "skip"; item: string; path?: string; reason: string; summary: string };
 
-export type Operation = "install" | "remove";
+/** replace: install that also takes over a gbrain entry gbrain-dock did not write (only for a profile the user named). */
+export type Operation = "install" | "remove" | "replace";
 
 export interface Plan {
   harness: HarnessId;
@@ -111,6 +114,8 @@ export interface HarnessModule {
   detect(ctx: HarnessCtx): Target[];
   /** Set for tools that can take a team store on its own, without gbrain-dock's local entry. */
   mcpFile?(target: Target): McpFile;
+  /** True when the replace operation can take over this harness' own gbrain entry (JSON mcpServers.gbrain with a backup). */
+  canReplaceOwnEntry?: boolean;
   status(ctx: HarnessCtx, target: Target): Promise<TargetStatus>;
   /** Steps for one target. remove is usually planRemoveFromReceipt(); install must never touch foreign items. */
   plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Plan>;

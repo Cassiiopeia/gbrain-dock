@@ -80,8 +80,8 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "GET", path: "/api/v1/config", cli: "gbrain-dock config", data: "AppConfig" },
   { method: "PUT", path: "/api/v1/config", cli: "gbrain-dock config --set k=v --apply", body: "Partial<AppConfig>", data: "AppConfig" },
   { method: "GET", path: "/api/v1/harness", cli: "gbrain-dock harness status", data: "HarnessStatusReport" },
-  { method: "POST", path: "/api/v1/harness/plan", cli: "gbrain-dock harness <install|remove> [--harness h] [--target t]", body: "HarnessRequest", data: "HarnessPlanReport" },
-  { method: "POST", path: "/api/v1/harness/apply", cli: "gbrain-dock harness <install|remove> ... --apply", body: "HarnessRequest", data: "HarnessApplyReport" },
+  { method: "POST", path: "/api/v1/harness/plan", cli: "gbrain-dock harness <install|remove|replace> [--harness h] [--target t]", body: "HarnessRequest", data: "HarnessPlanReport" },
+  { method: "POST", path: "/api/v1/harness/apply", cli: "gbrain-dock harness <install|remove|replace> ... --apply", body: "HarnessRequest", data: "HarnessApplyReport" },
   { method: "GET", path: "/api/v1/harness/legacy-notice", cli: "(one-time notice: tools an older version connected without asking)", data: "LegacyNoticeView" },
   { method: "POST", path: "/api/v1/harness/legacy-notice/answer", cli: "(answer the notice: disconnect the listed tools, keep the rest)", body: "{ disconnect: { harness: string; target: string }[] }", data: "{ failed: string[] }" },
   { method: "GET", path: "/api/v1/queue", cli: "gbrain-dock serve --status", data: "QueueSnapshot" },
@@ -351,7 +351,8 @@ export interface QueueSnapshot {
 }
 
 export interface HarnessRequest {
-  operation: "install" | "remove";
+  /** replace: take over the tool's own gbrain entry after a backup (a named target only). */
+  operation: "install" | "remove" | "replace";
   harness?: string;
   target?: string;
 }

@@ -13,6 +13,7 @@ import { getPointer, jsonEqual, readJsonObject, readText } from "../core/fsutil.
 import { instructionsBody } from "./codex.ts";
 import { blockState, jsonState, planRemoveFromReceipt } from "./executor.ts";
 import { readReceipt } from "./receipts.ts";
+import { replaceOwnEntryStep } from "./replaced-entry.ts";
 import { BRAIN_FIRST_BLOCK_ID, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_POINTER, MCP_SERVER_NAME, bearerHeaders, hasOfficialBrainFirstBlock, isDir, withMcpAddress } from "./shared.ts";
 import { settingsGuideSteps } from "./settings-guide.ts";
 import type { Finding, HarnessCtx, HarnessModule, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
@@ -160,13 +161,14 @@ async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   return { target, connection: connectionOf(ins), findings: ins.findings, verification: "unverified", notes };
 }
 
-function mcpSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
+function mcpSteps(ctx: HarnessCtx, ins: Inspection, op: Operation): Step[] {
   const path = ins.paths.mcp;
   const want = desiredEntry(ctx);
   const skip = (reason: string, summary = "MCP entry not written"): Step[] => [{ op: "skip", item: ITEM_MCP, path, reason, summary }];
   if (!want) return skip("no MCP token yet (run gbrain-dock setup first)");
   if (ins.readState === "invalid") return skip("mcp_config.json is not valid JSON; fix it by hand");
   if (ins.mcp === "modified") return skip("entry edited by hand since gbrain-dock wrote it", "MCP entry left as is");
+  if (ins.mcp === "foreign" && op === "replace") return [replaceOwnEntryStep(path, want)];
   if (ins.mcp === "foreign") return skip("a gbrain entry gbrain-dock did not write is present; left as is", "MCP entry left as is");
   if (ins.mcp === "managed" && jsonEqual(ins.current, want)) return skip("already up to date", "MCP entry unchanged");
   return [{ op: "json_set", path, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.mcp === "absent" ? "add mcpServers.gbrain (HTTP, serverUrl)" : "update mcpServers.gbrain" }];
@@ -186,12 +188,13 @@ function rulesSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
 async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Plan> {
   if (op === "remove") return planRemoveFromReceipt(ctx, target);
   const ins = inspect(ctx, target);
-  return { harness: "antigravity", target, operation: op, steps: [...mcpSteps(ctx, ins), ...rulesSteps(ctx, ins), ...settingsGuideSteps(ctx, target, ins.paths.rules)], warnings: [] };
+  return { harness: "antigravity", target, operation: op, steps: [...mcpSteps(ctx, ins, op), ...rulesSteps(ctx, ins), ...settingsGuideSteps(ctx, target, ins.paths.rules)], warnings: [] };
 }
 
 export const antigravityModule: HarnessModule = {
   id: "antigravity",
   label: "Antigravity",
+  canReplaceOwnEntry: true,
   detect(ctx) {
     const defaultRoot = join(ctx.home, ".gemini");
     return discoverRoots(ctx).map((root) => {

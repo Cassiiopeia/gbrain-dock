@@ -13,6 +13,7 @@ import { findForeignRulesSection, type ForeignSection } from "./omp-foreign.ts";
 import { mcpEntry, renderExtension, rulesBody, type Kind, type RulesEnv } from "./omp-render.ts";
 import { PI_MCP_UPDATE_HINT, piMcpEntry, probePiMcp } from "./pi-mcp.ts";
 import { readReceipt, type Receipt } from "./receipts.ts";
+import { replaceOwnEntryStep } from "./replaced-entry.ts";
 import { BRAIN_FIRST_BLOCK_ID, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_POINTER, UP_TO_DATE, isDir, withMcpAddress } from "./shared.ts";
 import type { Finding, HarnessCtx, HarnessId, HarnessModule, ItemState, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
 
@@ -293,10 +294,11 @@ function entryFor(kind: Kind, url: string, token: string): unknown {
   return kind === "pi" ? piMcpEntry(url, token) : mcpEntry(url, token);
 }
 
-function mcpStep(ctx: HarnessCtx, inspection: Inspection): Step {
+function mcpStep(ctx: HarnessCtx, inspection: Inspection, op: Operation): Step {
   const token = ctx.mcp.token;
   const path = inspection.mcpPath;
   if (token === null) return { op: "skip", item: ITEM.mcp, path, reason: NO_TOKEN, summary: "gbrain MCP entry not written" };
+  if (inspection.mcp.state === "foreign" && op === "replace") return replaceOwnEntryStep(path, entryFor(inspection.kind, ctx.mcp.url, token));
   if (inspection.mcp.state === "foreign") return { op: "skip", item: ITEM.mcp, path, reason: `existing mcpServers.gbrain ${FOREIGN_HINT}`, summary: "existing gbrain MCP entry left alone" };
   if (inspection.mcp.state === "modified") return { op: "skip", item: ITEM.mcp, path, reason: "edited by hand since gbrain-dock wrote it", summary: "gbrain MCP entry left alone" };
   const entry = entryFor(inspection.kind, ctx.mcp.url, token);
@@ -336,12 +338,12 @@ function rulesStep(inspection: Inspection): Step {
   return { op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body: inspection.desiredRules, item: ITEM.rules, summary: "add the brain-first rules block to AGENTS.md" };
 }
 
-function planInstall(ctx: HarnessCtx, target: Target): Plan {
+function planInstall(ctx: HarnessCtx, target: Target, op: Operation): Plan {
   const inspection = inspect(ctx, target);
-  const steps = [mcpStep(ctx, inspection), extensionStep(inspection), rulesStep(inspection)];
+  const steps = [mcpStep(ctx, inspection, op), extensionStep(inspection), rulesStep(inspection)];
   // The connection file of older gbrain-dock versions goes away (an unchanged one) now that the extension reads mcp.json.
   if (inspection.connection.state !== "absent") steps.push({ op: "file_remove", path: inspection.connectionPath, item: ITEM.connection, summary: "remove the old pi connection file (the extension reads mcp.json now)" });
-  return { harness: target.harness, target, operation: "install", steps, warnings: [] };
+  return { harness: target.harness, target, operation: op, steps, warnings: [] };
 }
 
 function makeModule(id: "omp" | "pi", label: string, detect: (ctx: HarnessCtx) => Target[]): HarnessModule {
@@ -350,10 +352,11 @@ function makeModule(id: "omp" | "pi", label: string, detect: (ctx: HarnessCtx) =
     label,
     detect,
     mcpFile: (target) => ({ kind: "json", path: join(target.root, "mcp.json") }),
+    canReplaceOwnEntry: true,
     status,
     plan: async (ctx, target, op) => {
       if (op === "remove") return planRemoveFromReceipt(ctx, target);
-      const plan = planInstall(ctx, target);
+      const plan = planInstall(ctx, target, op);
       if (id === "pi" && (await probePiMcp()) === "unsupported") plan.warnings.push(PI_MCP_UPDATE_HINT);
       // omp starts through a `#!/usr/bin/env bun` shim (pi's is `env node`): without bun on PATH it cannot launch (macOS, Linux).
       const bunPlan = id === "omp" ? await planBunPath(ctx) : null;

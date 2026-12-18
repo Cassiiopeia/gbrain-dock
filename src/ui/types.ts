@@ -5,6 +5,7 @@ import type { ModelList, ModelListRequest } from "../core/llm-models.ts";
 import type { AppConfig } from "../core/config.ts";
 import type { describePlan } from "../harness/executor.ts";
 import type { OtherBrain } from "../harness/other-brain.ts";
+import type { ReplacedOriginal } from "../harness/replaced-entry.ts";
 import type { HarnessId, Operation, TargetStatus } from "../harness/types.ts";
 import type { FlowStepId, FlowView, HealthView } from "../onboarding/types.ts";
 import type { GbrainUpdateState } from "../core/gbrain-update.ts";
@@ -160,6 +161,10 @@ export interface HarnessItem {
   isNew: boolean;
   /** The tool's own gbrain entry leads somewhere other than gbrain-dock's server; null when it does not. */
   otherBrain: OtherBrain | null;
+  /** The "Use gbrain-dock's brain" button is offered: the tool's own entry leads elsewhere and the harness can swap it after a backup. */
+  canReplaceOwnEntry: boolean;
+  /** Set after the user had gbrain-dock replace the tool's own entry: where the original is saved (the Restore button puts it back). */
+  replacedOriginal: ReplacedOriginal | null;
 }
 
 export interface LegacyNoticeView {

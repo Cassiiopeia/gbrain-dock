@@ -259,6 +259,7 @@
   "store-plan.10": "관리 중인 MCP 엔트리 제거",
   "store-plan.11": "gbrain-dock 지침 블록 제거",
   "store-plan.12": "관리 파일 제거 ({path})",
+  "store-plan.13": "내 항목을 gbrain-dock의 항목으로 교체",
   "store.01": "gbrain 서버",
   "store.02": "127.0.0.1:{port} 응답 정상",
   "store.03": "중지됨",

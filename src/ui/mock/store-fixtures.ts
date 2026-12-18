@@ -32,7 +32,7 @@ const ONBOARDING: OnboardingState = {
 };
 
 /** Seed harness rows; enabled is derived from the findings like the real adapter does. */
-type HarnessSeed = Omit<HarnessItem, "enabled" | "optedOut" | "isNew" | "otherBrain"> & { optedOut?: boolean; isNew?: boolean; otherBrain?: HarnessItem["otherBrain"] };
+type HarnessSeed = Omit<HarnessItem, "enabled" | "optedOut" | "isNew" | "otherBrain" | "canReplaceOwnEntry" | "replacedOriginal"> & { optedOut?: boolean; isNew?: boolean; otherBrain?: HarnessItem["otherBrain"]; canReplaceOwnEntry?: boolean };
 
 const HARNESSES: HarnessSeed[] = [
   {
@@ -80,6 +80,7 @@ const HARNESSES: HarnessSeed[] = [
     verification: "verified",
     notes: [m("store-fixtures.20")],
     otherBrain: { kind: "program", host: null, port: null, command: "gbrain serve", path: "C:\\Users\\me\\.claude.json", dockPort: 3131 },
+    canReplaceOwnEntry: true,
     findings: [
       { item: "mcp_entry", path: "~/.claude.json", owner: "gbrain", state: "official" },
       { item: "hooks", path: "~/.claude/settings.json", owner: "gbrain", state: "official" },
@@ -213,7 +214,7 @@ export const SEED_LOGS: [level: "info" | "warn", source: string, message: string
 
 function toHarnessItem(seed: HarnessSeed): HarnessItem {
   const optedOut = seed.optedOut === true;
-  return { ...seed, optedOut, isNew: seed.isNew === true, otherBrain: seed.otherBrain ?? null, enabled: !optedOut && hasDockConnection(seed.findings) };
+  return { ...seed, optedOut, isNew: seed.isNew === true, otherBrain: seed.otherBrain ?? null, canReplaceOwnEntry: seed.canReplaceOwnEntry === true, replacedOriginal: null, enabled: !optedOut && hasDockConnection(seed.findings) };
 }
 
 export interface MockSeed {

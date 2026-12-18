@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { getPointer, jsonEqual, readJsonObject } from "../core/fsutil.ts";
 import { jsonState, planRemoveFromReceipt } from "./executor.ts";
 import { readReceipt } from "./receipts.ts";
+import { replaceOwnEntryStep } from "./replaced-entry.ts";
 import { ITEM_MCP, MCP_POINTER, MCP_SERVER_NAME, bearerHeaders, withMcpAddress } from "./shared.ts";
 import type { Finding, HarnessCtx, HarnessModule, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
 
@@ -105,6 +106,7 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
   else if (ins.readState === "invalid") skip("mcp.json is not valid JSON; fix it by hand");
   else if (ins.state === "modified") skip("entry edited by hand since gbrain-dock wrote it", "MCP entry left as is");
   else if (ins.state === "managed" && jsonEqual(ins.current, want)) skip("already up to date", "MCP entry unchanged");
+  else if (ins.state === "foreign" && op === "replace") steps.push(replaceOwnEntryStep(ins.path, want));
   else if (ins.state === "foreign") skip("a gbrain entry gbrain-dock did not write is present; left as is", "MCP entry left as is");
   else
     steps.push({ op: "json_set", path: ins.path, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.state === "absent" ? "add mcpServers.gbrain (HTTP)" : "update mcpServers.gbrain" });
@@ -115,6 +117,7 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
 export const cursorModule: HarnessModule = {
   id: "cursor",
   label: "Cursor",
+  canReplaceOwnEntry: true,
   detect(ctx) {
     const root = cursorRoot(ctx);
     return existsSync(root) ? [{ harness: "cursor", id: "default", label: "Cursor", root }] : [];

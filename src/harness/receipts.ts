@@ -31,6 +31,8 @@ export type ReceiptItem =
       previous?: unknown;
       /** True when gbrain-dock created the file. */
       createdFile?: boolean;
+      /** Set when gbrain-dock replaced the user's own entry on request: the backup copy of the whole file that still holds it; remove puts the entry back. */
+      replaced?: { backup: string };
     }
   | {
       kind: "block";

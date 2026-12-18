@@ -34,7 +34,7 @@ export function describePlan(plan: Plan) {
       const base: Record<string, unknown> = { op: step.op, item: step.item, summary: step.summary };
       if ("path" in step && step.path) base.path = step.path;
       if (step.op === "file_write") Object.assign(base, { bytes: Buffer.byteLength(step.content), sha256: sha256(step.content) });
-      if (step.op === "json_set") Object.assign(base, { pointer: step.pointer, value: redactValue(step.value) });
+      if (step.op === "json_set" || step.op === "json_replace") Object.assign(base, { pointer: step.pointer, value: redactValue(step.value) });
       if (step.op === "json_remove") base.pointer = step.pointer;
       if (step.op === "block_upsert") Object.assign(base, { id: step.id, lines: step.body.split("\n").length });
       if (step.op === "run") Object.assign(base, { argv: step.argv, maintenance: step.maintenance, env: step.env });
@@ -55,7 +55,7 @@ export function planRemoveFromReceipt(ctx: HarnessCtx, target: Target): Plan {
   const steps: Step[] = [];
   for (const record of receipt?.items ?? []) {
     if (record.kind === "file") steps.push({ op: "file_remove", path: record.path, item: record.item, summary: record.adopted ? "restore the original file from backup" : "delete the file gbrain-dock wrote" });
-    else if (record.kind === "json") steps.push({ op: "json_remove", path: record.path, pointer: record.pointer, jsonc: record.jsonc, item: record.item, summary: record.previous !== undefined ? "restore the previous entry" : "remove the entry gbrain-dock added" });
+    else if (record.kind === "json") steps.push({ op: "json_remove", path: record.path, pointer: record.pointer, jsonc: record.jsonc, item: record.item, summary: record.replaced ? "put your own entry back from its backup" : record.previous !== undefined ? "restore the previous entry" : "remove the entry gbrain-dock added" });
     else if (record.kind === "block") steps.push({ op: "block_remove", path: record.path, id: record.id, style: record.style, item: record.item, summary: record.adopted ? "restore the original section" : "remove the gbrain-dock block" });
     else if (record.kind === "official" && record.undoArgv) steps.push({ op: "run", argv: record.undoArgv, maintenance: false, env: record.env, item: record.item, summary: "undo with gbrain's own --remove" });
   }

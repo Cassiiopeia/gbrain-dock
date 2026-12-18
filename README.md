@@ -195,6 +195,8 @@ gbrain-dock config --set network.proxy=http://proxy.example.internal:8080 --appl
 gbrain-dock secret set api-key --stdin --apply   # store a key from stdin (never from the command line)
 gbrain-dock update --apply                 # install the newest GBrain-Dock release (Windows)
 gbrain-dock harness remove --apply         # disconnect the AI tools (only what GBrain-Dock added)
+gbrain-dock harness replace --harness claude-code --profile <folder> --apply   # swap a tool's own gbrain entry for GBrain-Dock's (file backed up first)
+gbrain-dock harness restore --harness claude-code --profile <folder> --apply   # put that entry back from the backup
 gbrain-dock help
 ```
 

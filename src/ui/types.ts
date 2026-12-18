@@ -360,7 +360,8 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   getGbrainUpdate(): Promise<GbrainUpdateState>;
   checkGbrainUpdate(): Promise<GbrainUpdateState>;
   updateGbrainSettings(patch: { autoUpdate?: boolean; channel?: string; checkIntervalHours?: number }): Promise<GbrainUpdateState>;
-  applyGbrainUpdate(): Promise<GbrainUpdateState>;
+  /** isBusyConfirmed: go on although an AI tool called gbrain in the last minutes (the engine answers code tool_in_use first). */
+  applyGbrainUpdate(request?: { isBusyConfirmed?: boolean }): Promise<GbrainUpdateState>;
   rollbackGbrainUpdate(): Promise<GbrainUpdateState>;
   getSettings(): Promise<SettingsView>;
   /** The language model: current choice, connection test with form values, save (config, key, brain). */

@@ -54,6 +54,7 @@
   "engine-calls.filesInUse": "Another program is using the gbrain files. Close your AI tools and try again.",
   "engine-calls.noBackup": "There is no earlier version to go back to yet.",
   "engine-calls.upToDate": "Already up to date.",
+  "engine-calls.toolInUse": "An AI tool used gbrain a moment ago. Updating stops gbrain for a short time, so confirm first.",
   "engine-calls.noGbrain": "gbrain is not installed yet. Press Repair on the Dashboard.",
   "engine-calls.notConnected": "GBrain-Dock is not connected to gbrain yet. Press Repair on the Dashboard.",
   "engine-calls.noBrain": "The knowledge store is not set up yet. Finish setup first.",

@@ -49,7 +49,7 @@ export class GbrainServer {
   private readonly brainHolder: () => BrainHolder | null;
   /** True once this instance has spawned a server (a busy port may then be our own one still closing). */
   private hasLaunched = false;
-  private readonly activity = new ServerActivity();
+  readonly activity = new ServerActivity();
   // The last gbrain child this instance spawned.
   private lastChild: { pid: number; port: number } | null = null;
   /** True while the server should be running (start called, stop/maintenance not). */

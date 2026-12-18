@@ -340,6 +340,8 @@ export interface QueueJob {
   createdAt: string;
   finishedAt: string | null;
   detail: string | null;
+  /** Milliseconds the gbrain server was stopped for this job (before the stop > healthy again); absent for a job that kept it running. */
+  serverDownMs?: number | null;
 }
 
 export interface QueueSnapshot {

@@ -1,9 +1,19 @@
 // Before an update stops anything: can bun fetch the target and every package it needs? A target that cannot be installed
 // (a package missing from the registry or mirror, a blocked or slow network) ends the update as `aborted` with the server untouched.
+// A manual Update also asks first when an AI tool called gbrain a moment ago.
 
 import { gbrainEnv, type Ctx } from "../core/context.ts";
+import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
+import { QUIET_MS } from "./quiet.ts";
 import { checkGbrainInstallable, locateGbrainPackage, realExec, type ExecFn, type GbrainBuild, type GbrainUpdateResult, type LatestGbrain } from "../core/gbrain-update.ts";
+
+/** isBusyConfirmed: a manual Update the person confirmed although an AI tool used gbrain a moment ago. */
+export interface UpdateRequest {
+  trigger: "manual" | "auto";
+  force?: boolean;
+  isBusyConfirmed?: boolean;
+}
 
 /** What one update job needs, gathered before anything starts. */
 export interface UpdateJob {
@@ -39,4 +49,12 @@ export async function abortedIfNotInstallable(ctx: Ctx, job: UpdateJob, deps: { 
       steps: [`install check failed: ${reason}`],
     };
   }
+}
+
+/** A manual Update has no quiet gate; it asks once when an AI tool called gbrain in the last minutes (the install stops the server for a moment). */
+export function refuseUnconfirmedWhileToolInUse(ctx: Ctx, request: UpdateRequest, lastToolCallAt?: () => number | null): void {
+  if (request.trigger !== "manual" || request.isBusyConfirmed) return;
+  const lastCall = lastToolCallAt?.() ?? null;
+  if (lastCall === null || ctx.now().getTime() - lastCall >= QUIET_MS) return;
+  throw new DockError("tool_in_use", "an AI tool called gbrain in the last few minutes, and the update stops the gbrain server for a moment; ask again with confirmation to update now", "gbrain-dock gbrain-update --apply --even-if-busy");
 }

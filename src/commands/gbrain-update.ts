@@ -1,6 +1,7 @@
 // gbrain-dock gbrain-update                      installed gbrain, the channel's latest build, the last result and backups
 // gbrain-dock gbrain-update --check              ask GitHub now
-// gbrain-dock gbrain-update --apply [--force]    install the channel's build (backup, install, migrate, verify, roll back on failure)
+// gbrain-dock gbrain-update --apply [--force] [--even-if-busy]  install the channel's build (backup, install, migrate, verify, roll back on failure);
+//                                                 --even-if-busy: go on although an AI tool called gbrain in the last minutes
 // gbrain-dock gbrain-update --rollback [--apply] plan / restore the newest kept backup
 // Installing stops the gbrain server, so apply and rollback run inside `gbrain-dock serve` (its queue); status and the check
 // also work without it.
@@ -37,7 +38,7 @@ export async function gbrainUpdateCommand(ctx: Ctx, args: ParsedArgs, deps: Gbra
   }
   if (ctx.apply) {
     if (!engine) throw new DockError("not_running", "gbrain-dock serve is not running; the update stops and restarts its gbrain server", "gbrain-dock serve  (or double-click gbrain-dock.exe)");
-    return engine.call("POST", "/gbrain/update/apply", args.flags.force === true ? { force: true } : {});
+    return engine.call("POST", "/gbrain/update/apply", { ...(args.flags.force === true ? { force: true } : {}), ...(args.flags["even-if-busy"] === true ? { isBusyConfirmed: true } : {}) });
   }
   if (args.flags.check === true) {
     if (engine) return engine.call("POST", "/gbrain/update/check", {});

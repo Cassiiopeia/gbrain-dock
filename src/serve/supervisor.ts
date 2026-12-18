@@ -198,6 +198,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
     queue,
     server,
     gate: deps.gbrainUpdate?.gate ?? (() => installGate({ ctx, queue, lastActivityAt: () => server.lastActivityAt() })),
+    lastToolCallAt: deps.gbrainUpdate?.lastToolCallAt ?? (() => server.activity.lastExternalToolCallAt()),
     log: deps.gbrainUpdate?.log ?? ((line) => server.log.write("gbrain-update", line)),
   });
   const background = new BackgroundSummaries({

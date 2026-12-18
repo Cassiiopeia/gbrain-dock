@@ -54,6 +54,7 @@
   "engine-calls.filesInUse": "其他程序正在使用 gbrain 文件。请关闭 AI 工具后重试。",
   "engine-calls.noBackup": "目前没有可回滚的上一版本。",
   "engine-calls.upToDate": "已是最新。",
+  "engine-calls.toolInUse": "AI 工具刚刚使用过 gbrain。更新会让 gbrain 暂停片刻，请先确认。",
   "engine-calls.noGbrain": "gbrain 尚未安装。请在仪表盘点击修复。",
   "engine-calls.notConnected": "尚未连接到 gbrain。请在仪表盘点击修复。",
   "engine-calls.noBrain": "知识库尚未建立，请先完成初始设置。",

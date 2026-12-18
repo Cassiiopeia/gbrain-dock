@@ -6,14 +6,28 @@ import { t } from "../i18n.js";
 /** The engine could not be put back: automatic updates are paused and rolling back comes first. */
 export const isRestoreBroken = (result) => result?.state === "failed" && (result.steps ?? []).some((step) => step.startsWith("restore failed"));
 
+/** The step names that have a sentence (failedPhase of a rolled back update). */
+const FAILED_STEPS = new Set(["install", "migrate", "start", "verify", "harness"]);
+const REASON_MAX_CHARS = 200;
+
 /** Picks the sentence by what the engine guarantees for that state. */
-function resultMessageKey({ action, state, steps = [] }, canRollback) {
+function resultMessageKey({ action, state, steps = [], failedPhase }, canRollback) {
   const prefix = action === "rollback" ? "update.rollbackResult" : "update.result";
   if (state === "aborted") return `${prefix}.aborted`;
-  if (state === "rolled_back") return "update.result.restored";
+  if (state === "rolled_back") return FAILED_STEPS.has(failedPhase) ? "update.result.restoredAt" : "update.result.restored";
   // "failed": either the earlier state was put back, or restoring it failed and only the backup folder is certain.
   if (isRestoreBroken({ state, steps })) return canRollback ? `${prefix}.notRestored` : `${prefix}.notRestoredNoRollback`;
   return action === "rollback" ? "update.rollbackResult.kept" : "update.result.restored";
+}
+
+/** What a person using gbrain felt: how long the server was stopped, and the reason in one line (the whole text stays under Details). */
+function restoredFactsHtml(result) {
+  const reason = result.error.length > REASON_MAX_CHARS ? `${result.error.slice(0, REASON_MAX_CHARS)}...` : result.error;
+  const reasonLine = result.state === "rolled_back" ? `<div class="muted mono" style="margin-top:4px;">${t("update.result.reason", { reason: esc(reason) })}</div>` : "";
+  // Only a job that stopped the server has a number; an aborted update never did
+  const seconds = Number.isFinite(result.serverDownMs) ? Math.max(1, Math.round(result.serverDownMs / 1000)) : null;
+  const downtimeLine = seconds ? `<div class="muted" style="margin-top:4px;">${t("update.result.downtime", { seconds })}</div>` : "";
+  return `${reasonLine}${downtimeLine}`;
 }
 
 export function gbrainResultHtml(lastResult, canRollback, isRestoreNeeded = isRestoreBroken(lastResult)) {
@@ -23,7 +37,7 @@ export function gbrainResultHtml(lastResult, canRollback, isRestoreNeeded = isRe
     : "";
   // Needed without a failed restore (the brain went missing later): say what to do, not what happened then
   const key = isRestoreNeeded && !isRestoreBroken(lastResult) ? (canRollback ? "update.result.notRestored" : "update.result.notRestoredNoRollback") : resultMessageKey(lastResult, canRollback);
-  return `<div class="result-note" style="margin-top:6px;">${t(key)}</div>${broken}
+  return `<div class="result-note" style="margin-top:6px;">${t(key, { step: FAILED_STEPS.has(lastResult.failedPhase) ? t(`update.result.step.${lastResult.failedPhase}`) : "" })}</div>${broken}${restoredFactsHtml(lastResult)}
     <details style="margin-top:4px;"><summary class="muted">${t("update.resultDetails")}</summary><div class="mono muted">${esc(lastResult.error)}</div></details>`;
 }
 

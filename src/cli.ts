@@ -58,7 +58,7 @@ const HELP = {
     summarize: "summarize captured sessions into worklog pages (--apply starts it in gbrain-dock serve)",
     sessions: "sessions [cleanup|restore] [--apply]: list the stored sessions that are no conversation of a person (runs a tool started itself, greeting-only, empty); --apply removes them and their summaries (gbrain keeps them 72 hours); restore --apply puts them back",
     brain: "brain restore --from <brain folder> [--apply]: put an existing brain (an earlier setup or a backup) in place of the current one, which is set aside; sources are re-stamped, a new MCP token is issued and the AI tools reconnected",
-    "gbrain-update": "gbrain version on GitHub vs installed (--check asks now; --apply installs with backup, verification and rollback; --rollback --apply restores the previous version)",
+    "gbrain-update": "gbrain version on GitHub vs installed (--check asks now; --apply installs with backup, verification and rollback (--even-if-busy goes on although an AI tool called gbrain in the last minutes); --rollback --apply restores the previous version)",
     team: "team brains read over MCP: team [list|connect --name n --url u --key-stdin|enable|disable|remove --id x|search --q words|invite create --id x --person n --out file|invite accept --file f (or --stdin) [--device n]] [--apply]",
     admin: "for whoever runs the shared gbrain server: admin [connect --url u --key-stdin|disconnect|server [start|stop|restart|logs|dashboard]|config|team|token|member|key <action>] (changes need --apply)",
     config: "show config.json (--set key=value --apply to change one value)",

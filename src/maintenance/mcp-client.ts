@@ -5,6 +5,7 @@ import { PRODUCT_NAME } from "../core/product.ts";
 import { randomUUID } from "node:crypto";
 import type { FetchLike } from "../serve/probes.ts";
 import { errorMessage } from "../core/errors.ts";
+import { noteOwnToolCall } from "../core/own-tool-calls.ts";
 
 export interface McpClient {
   /** tools/call; returns the parsed JSON of the first text block. With missingOk, page_not_found yields null. */
@@ -91,6 +92,8 @@ export function makeMcpClient(opts: { url: string; token: string; fetch?: FetchL
 
   async function callTool(name: string, args: Record<string, unknown>, callOpts: { missingOk?: boolean } = {}): Promise<unknown> {
     const body = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } };
+    // The server output line of this call must not read as an AI tool's call
+    noteOwnToolCall();
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), timeoutMs);
     let code: number;

@@ -25,7 +25,7 @@ import {
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
 } from "../core/gbrain-update.ts";
 import { runRollback, type RollbackSteps } from "./gbrain-rollback-job.ts";
-import { abortedIfNotInstallable, type UpdateJob } from "./gbrain-update-precheck.ts";
+import { abortedIfNotInstallable, refuseUnconfirmedWhileToolInUse, type UpdateJob, type UpdateRequest } from "./gbrain-update-precheck.ts";
 import { defaultHarnessSnapshot, reapplyHarness, verifyGbrain, type VerifyInput } from "./gbrain-verify.ts";
 import { probeHealth, type FetchLike } from "./probes.ts";
 import type { InstallGate } from "./quiet.ts";
@@ -62,6 +62,8 @@ export interface GbrainUpdaterDeps {
   healthTimeoutMs?: number;
   /** Whether an automatic install may start now (see quiet.ts); the check itself always runs. Absent: always. */
   gate?: () => InstallGate;
+  /** Time of the last tool call to gbrain that gbrain-dock did not make itself (epoch ms), or null; a manual Update asks first when it was minutes ago. Absent: never asks. */
+  lastToolCallAt?: () => number | null;
 }
 
 const USER_INSTALL_HOLD = "this gbrain was not installed by gbrain-dock, so it is not replaced automatically; press Update to let gbrain-dock manage it";
@@ -132,11 +134,11 @@ export class GbrainUpdater {
    * Install the channel's build (or `target`) as one queue job. Resolves `started` at once; `done` settles with the
    * recorded result. Throws up_to_date when nothing newer is there (unless force).
    */
-  apply(opts: { trigger: "manual" | "auto"; force?: boolean } = { trigger: "manual" }): Promise<{ started: GbrainUpdateState; done: Promise<GbrainUpdateResult> }> {
+  apply(opts: UpdateRequest = { trigger: "manual" }): Promise<{ started: GbrainUpdateState; done: Promise<GbrainUpdateResult> }> {
     return this.starting.run(() => this.queueUpdate(opts), startingError);
   }
 
-  private async queueUpdate(opts: { trigger: "manual" | "auto"; force?: boolean }): Promise<{ started: GbrainUpdateState; done: Promise<GbrainUpdateResult> }> {
+  private async queueUpdate(opts: UpdateRequest): Promise<{ started: GbrainUpdateState; done: Promise<GbrainUpdateResult> }> {
     const ctx = this.freshCtx();
     const { token, bun } = await this.preflight(ctx);
     const channel = ctx.config.gbrain.channel;
@@ -146,6 +148,7 @@ export class GbrainUpdater {
     if (!opts.force && !isUpdateWanted(channel, installed, latest)) {
       throw new DockError("up_to_date", `gbrain ${installed?.version ?? "?"} is current for channel ${channel} (${latest.version ?? latest.commit})`);
     }
+    refuseUnconfirmedWhileToolInUse(ctx, opts, this.deps.lastToolCallAt);
     this.progress = { action: "update", phase: "queued", startedAt: ctx.now().toISOString() };
     let harnessBefore: string;
     try {
@@ -172,13 +175,15 @@ export class GbrainUpdater {
     if (notInstallable) return notInstallable;
     this.setPhase("queued", []);
     this.log(`gbrain update queued (${trigger}): ${job.from?.version ?? "?"} -> ${latest.version ?? latest.commit} (${ctx.config.gbrain.channel})`);
-    const { result } = this.deps.queue.submit({
-      kind: "gbrain_upgrade",
-      label: `update gbrain to ${latest.version ?? latest.commit} (${ctx.config.gbrain.channel})`,
-      run: () => this.runUpdate(ctx, job),
-      describe: (r: GbrainUpdateResult) => `${r.state}: ${r.steps.join(", ")}`,
-    });
-    return result;
+    return this.submitJob(`update gbrain to ${latest.version ?? latest.commit} (${ctx.config.gbrain.channel})`, () => this.runUpdate(ctx, job));
+  }
+
+  /** One queue job; the result carries how long the server was stopped for it (read from the finished job). */
+  private async submitJob(label: string, run: () => Promise<GbrainUpdateResult>): Promise<GbrainUpdateResult> {
+    const { job, result } = this.deps.queue.submit({ kind: "gbrain_upgrade", label, run, describe: (r: GbrainUpdateResult) => `${r.state}: ${r.steps.join(", ")}` });
+    const outcome = await result;
+    const serverDownMs = this.deps.queue.get(job.id)?.serverDownMs;
+    return serverDownMs === undefined ? outcome : { ...outcome, serverDownMs };
   }
 
   /** Restore the newest kept backup (code and brain) as one queue job; the current state is backed up first. */
@@ -201,12 +206,7 @@ export class GbrainUpdater {
     this.progress = { action: "rollback", phase: "queued", startedAt: ctx.now().toISOString() };
     const from = readInstalledGbrain(ctx);
     this.log(`gbrain rollback queued: ${from?.version ?? "?"} -> ${target.manifest.build.version ?? "?"}`);
-    const { result } = this.deps.queue.submit({
-      kind: "gbrain_upgrade",
-      label: `roll back gbrain to ${target.manifest.build.version ?? target.manifest.build.commit ?? "the previous version"}`,
-      run: () => runRollback(this.jobSteps(), ctx, { token, target, from, harnessBefore }),
-      describe: (r: GbrainUpdateResult) => `${r.state}: ${r.steps.join(", ")}`,
-    });
+    const result = this.submitJob(`roll back gbrain to ${target.manifest.build.version ?? target.manifest.build.commit ?? "the previous version"}`, () => runRollback(this.jobSteps(), ctx, { token, target, from, harnessBefore }));
     const done = this.settle(ctx, result);
     return { started: this.status(), done };
   }
@@ -227,7 +227,7 @@ export class GbrainUpdater {
     clearInProgressMarker(ctx);
     writeUpdateState(ctx, { lastResult: outcome });
     this.progress = null;
-    this.log(`gbrain ${outcome.action} ${outcome.state}${outcome.error ? `: ${outcome.error}` : ""}`);
+    this.log(`gbrain ${outcome.action} ${outcome.state}${outcome.error ? `: ${outcome.error}` : ""}${outcome.serverDownMs != null ? ` (server stopped ${(outcome.serverDownMs / 1000).toFixed(1)} s)` : ""}`);
     return outcome;
   }
 
@@ -325,9 +325,10 @@ export class GbrainUpdater {
     } catch (e) {
       // Any failure after the backup: stop the server, put the backup back; the queue restarts the old version.
       const reason = errorMessage(e);
+      const failedPhase = this.progress?.phase ?? null;
       steps.push(`failed: ${reason}`);
       const restoreError = await this.restoreAfterFailure(ctx, backup, steps, job.harnessBefore);
-      return result(restoreError ? "failed" : "rolled_back", restoreError ? `${reason}; ${restoreError}` : reason);
+      return { ...result(restoreError ? "failed" : "rolled_back", restoreError ? `${reason}; ${restoreError}` : reason), failedPhase };
     }
     writeVersionRecord(ctx, { ref: job.latest.ref, commit: job.latest.commit, version: to.version, installedAt: ctx.now().toISOString() });
     this.setPhase("done", steps);

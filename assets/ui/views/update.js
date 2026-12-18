@@ -1,3 +1,4 @@
+import { startGbrainUpdate } from "./gbrain-apply.js";
 import { bindGbrainResult, gbrainResultHtml } from "./gbrain-result.js";
 import { apiFetch, esc, features, fmtTime, productName, renderCurrentView, runAction, showToast, updateNavBadge, withBusy } from "../core.js";
 import { icon } from "../icons.js";
@@ -224,7 +225,7 @@ function bindGbrainUpdateActions() {
   gbCheckBtn?.addEventListener("click", () => updateAction(gbCheckBtn, "/api/gbrain/update/check", "{}", t("update.gbrainChecked")));
 
   const gbApplyBtn = document.getElementById("gb-apply");
-  gbApplyBtn?.addEventListener("click", () => updateAction(gbApplyBtn, "/api/gbrain/update/apply", "{}", t("update.gbrainStarted")));
+  gbApplyBtn?.addEventListener("click", () => startGbrainUpdate(gbApplyBtn, false));
 
   const gbRollbackBtn = document.getElementById("gb-rollback");
   gbRollbackBtn?.addEventListener("click", () => updateAction(gbRollbackBtn, "/api/gbrain/update/rollback", "{}", t("update.rollbackStarted")));

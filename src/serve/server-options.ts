@@ -1,7 +1,10 @@
 // Options of the gbrain server supervisor (GbrainServer): timing, injectable dependencies and the port conflict message.
 
 import { readFileSync } from "node:fs";
+import type { Ctx } from "../core/context.ts";
+import { getSecret } from "../core/secrets.ts";
 import type { PortConflict } from "../core/contract.ts";
+import type { BrainHolder } from "./brain-holder.ts";
 import { errorMessage } from "../core/errors.ts";
 import type { PortAssignDeps } from "./port-assign.ts";
 import type { PortInUse } from "./ports.ts";
@@ -51,6 +54,8 @@ export interface ServerDeps {
   freePort?: (start: number, avoid: number[]) => Promise<number | null>;
   /** Moves the gbrain port off a taken one (saves it and rewires harnesses); the new port, or null to report the conflict. */
   relocate?: (conflict: PortConflict) => Promise<number | null>;
+  /** Who has the brain database open (default: gbrain's lock file); tests pass a stub. */
+  brainHolder?: () => BrainHolder | null;
   /** Harness context for the rewiring after a move (tests pass a stub). */
   harnessCtx?: PortAssignDeps["harnessCtx"];
   log?: RedactedLog;
@@ -69,4 +74,14 @@ export function readAdminToken(file: string | null): { token: string | null; err
   }
   if (!/^[A-Za-z0-9_-]{32,}$/.test(text)) return { token: null, error: `admin token file ${file} does not hold a token of 32+ characters [A-Za-z0-9_-]` };
   return { token: text, error: null };
+}
+
+/** The stored LLM API key; none readable starts gbrain without a provider key (gbrain reports the missing key itself). */
+export async function readStoredApiKey(ctx: Ctx): Promise<string | null> {
+  try {
+    return await getSecret(ctx, "api-key");
+  } catch {
+    // An unreadable secret store is the same as no key.
+    return null;
+  }
 }

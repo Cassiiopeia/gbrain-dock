@@ -24,6 +24,7 @@ import { applyBunPathStep, applyInstalls, markStep, planBunPathStep, planGbrainI
 import { applyPorts, planPorts, type SetupPortDeps } from "./setup-ports.ts";
 import { aiDiff, brainInitArgs, initBrain, issueMcpToken, writeBrainAi } from "./setup-brain.ts";
 import { errorMessage } from "../core/errors.ts";
+import { redactText } from "../core/redact.ts";
 
 export { parseAuthToken } from "./setup-brain.ts";
 export type { SetupStep } from "./setup-install.ts";
@@ -123,7 +124,7 @@ function planBrain(ctx: Ctx, willHaveGbrain: boolean): SetupStep[] {
       });
     }
   }
-  const diff = brain.initialized ? aiDiff(ctx) : { change: { "provider_base_urls.openai": ctx.config.ai.baseUrl }, sizing: [] };
+  const diff = brain.initialized ? aiDiff(ctx) : { change: { "provider_base_urls.openai": ctx.config.ai.baseUrl }, sizing: [], before: {} as Record<string, string> };
   if (diff.sizing.length) {
     steps.push({
       id: "embedding-model",
@@ -136,7 +137,7 @@ function planBrain(ctx: Ctx, willHaveGbrain: boolean): SetupStep[] {
   const aiKeys = Object.keys(diff.change);
   steps.push(
     aiKeys.length
-      ? { id: "ai-config", label: "gbrain AI settings", kind: "write", exclusive: true, detail: `${brainConfigPath(ctx)}: ${aiKeys.map((key) => `${key} = ${diff.change[key]}`).join(", ")}` }
+      ? { id: "ai-config", label: "gbrain AI settings", kind: "write", exclusive: true, detail: `${brainConfigPath(ctx)}: ${aiKeys.map((key) => `${key} = ${diff.change[key]}${key in diff.before ? ` (replaces ${redactText(diff.before[key]!)})` : ""}`).join(", ")}` }
       : { id: "ai-config", label: "gbrain AI settings", kind: "none", detail: "chat, expansion and base URL already set" },
   );
   steps.push(

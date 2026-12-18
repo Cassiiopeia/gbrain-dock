@@ -53,19 +53,24 @@ export function brainInitArgs(config: AppConfig): string[] {
 }
 
 /** File-plane AI keys of the brain that differ from what gbrain-dock wants (schema-sizing keys reported separately). */
-export function aiDiff(ctx: Ctx): { change: Record<string, string>; sizing: string[] } {
+export function aiDiff(ctx: Ctx): { change: Record<string, string>; sizing: string[]; before: Record<string, string> } {
   const read = readJsonObject(brainConfigPath(ctx));
   const brainConfig = read.state === "ok" ? read.value : null;
   const change: Record<string, string> = {};
   const sizing: string[] = [];
+  // What the brain holds now for a key about to be replaced: the plan names it, so nothing changes silently
+  const before: Record<string, string> = {};
   for (const [key, want] of Object.entries(desiredBrainAi(ctx.config))) {
     const have = brainValue(brainConfig, key);
     if (String(have) === String(want)) continue;
     if (SCHEMA_SIZING_KEYS.includes(key)) {
       if (have !== undefined) sizing.push(`${key}: ${have} (want ${want})`);
-    } else change[key] = String(want);
+    } else {
+      change[key] = String(want);
+      if (have !== undefined && have !== null && String(have) !== "") before[key] = String(have);
+    }
   }
-  return { change, sizing };
+  return { change, sizing, before };
 }
 
 export function writeBrainAi(ctx: Ctx, change: Record<string, string>): string | null {

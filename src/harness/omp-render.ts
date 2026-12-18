@@ -23,7 +23,7 @@ export function renderExtension(kind: Kind, config: AppConfig): string {
       limit: config.recall.limit,
       snippetChars: config.recall.snippetChars,
     },
-    capture: { sessions: config.capture.sessions, maskSecrets: config.capture.maskSecrets },
+    capture: { sessions: config.capture.sessions, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations },
   };
   const entry = kind === "omp" ? ompTemplate : piTemplate;
   return entry

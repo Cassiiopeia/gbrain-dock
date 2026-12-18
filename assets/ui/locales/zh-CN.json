@@ -1006,6 +1006,8 @@
   "settingsSections.scheduleEnabledLabel": "按计划自动运行",
   "settingsSections.scheduleSaved": "自动运行计划已保存。",
   "settingsSections.scheduleTitle": "自动运行计划",
+  "settingsSections.skipNonConversationsHelp": "工具自行发起的运行（提取事实、生成标题等）以及只有问候的会话不会被保存或总结。已保存的会话在清理之前会保留。",
+  "settingsSections.skipNonConversationsLabel": "跳过非对话会话",
   "settingsSections.storeLiveHelp": "每次回复结束时,将 AI 工具的会话原文复制到 gbrain。",
   "settingsSections.storeLiveLabel": "实时保存对话原文",
   "settingsSections.storeTitle": "会话存储",

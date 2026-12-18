@@ -60,3 +60,6 @@ export interface SessionsOverview {
   offset: number;
   limit: number;
 }
+
+/** Why a stored session is no conversation of a person (see the skip rules in templates/omp/gbrain-memory.core.ts.tmpl). */
+export type SessionSkipReason = "tool-folder" | "tool-instruction" | "greeting-only" | "empty";

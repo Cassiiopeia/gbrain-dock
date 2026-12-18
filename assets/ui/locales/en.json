@@ -1006,6 +1006,8 @@
   "settingsSections.scheduleEnabledLabel": "Run automatically on schedule",
   "settingsSections.scheduleSaved": "Run schedule saved.",
   "settingsSections.scheduleTitle": "Automatic run schedule",
+  "settingsSections.skipNonConversationsHelp": "Runs a tool started on its own (fact extraction, titles), and sessions that are only a greeting, are not saved or summarized. Sessions already stored stay until you clean them up.",
+  "settingsSections.skipNonConversationsLabel": "Skip non-conversations",
   "settingsSections.storeLiveHelp": "Copies the raw AI tool session into gbrain every time a reply finishes.",
   "settingsSections.storeLiveLabel": "Save conversations live",
   "settingsSections.storeTitle": "Session storage",

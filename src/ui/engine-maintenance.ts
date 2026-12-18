@@ -234,6 +234,7 @@ export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapt
     return {
       sessions: config.capture.sessions,
       maskSecrets: config.capture.maskSecrets,
+      shouldSkipNonConversations: config.capture.shouldSkipNonConversations,
       ...mapSchedule(schedule, maintenance ? maintenance.summarize.enabled : config.summarize.enabled),
       scheduleDays: [...schedule.days],
       scheduleTimes: [...schedule.times],
@@ -263,6 +264,7 @@ export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapt
       const captureNext: Record<string, boolean> = {};
       if (typeof patch.sessions === "boolean") captureNext.sessions = patch.sessions;
       if (typeof patch.maskSecrets === "boolean") captureNext.maskSecrets = patch.maskSecrets;
+      if (typeof patch.shouldSkipNonConversations === "boolean") captureNext.shouldSkipNonConversations = patch.shouldSkipNonConversations;
       if (Object.keys(captureNext).length) next.capture = captureNext;
       return capture(Object.keys(next).length ? await calls.putConfig(next) : config);
     },

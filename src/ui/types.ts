@@ -211,6 +211,7 @@ export interface SummarizeLastRun {
 export interface CaptureState {
   sessions: boolean;
   maskSecrets: boolean;
+  shouldSkipNonConversations: boolean;
   schedule: SummarySchedule;
   scheduleTime: string;
   scheduleDays: string[];
@@ -334,7 +335,7 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   /** worklogs: false leaves the (slow to list) worklog table out; the page asks for it with getWorklogs. */
   getCapture(opts?: { worklogs?: boolean }): Promise<CaptureState>;
   getWorklogs(opts?: { limit?: number; offset?: number }): Promise<{ items: WorklogEntry[]; total: number }>;
-  updateCapture(patch: Partial<Pick<CaptureState, "sessions" | "maskSecrets" | "schedule" | "scheduleTime" | "scheduleDays" | "scheduleTimes">>): Promise<CaptureState>;
+  updateCapture(patch: Partial<Pick<CaptureState, "sessions" | "maskSecrets" | "shouldSkipNonConversations" | "schedule" | "scheduleTime" | "scheduleDays" | "scheduleTimes">>): Promise<CaptureState>;
   runSummarize(): Promise<CaptureState>;
   getWorklog(date: string, id: string): Promise<WorklogPage>;
   getUpdateState(): Promise<UpdateState>;

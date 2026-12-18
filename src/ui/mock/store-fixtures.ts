@@ -143,6 +143,7 @@ const FOLDERS: DocsFolderEntry[] = [
 const CAPTURE: CaptureState = {
   sessions: DEFAULT_CONFIG.capture.sessions,
   maskSecrets: DEFAULT_CONFIG.capture.maskSecrets,
+  shouldSkipNonConversations: DEFAULT_CONFIG.capture.shouldSkipNonConversations,
   schedule: "daily",
   scheduleTime: "12:00",
   scheduleDays: ["mon", "tue", "wed", "thu", "fri"],

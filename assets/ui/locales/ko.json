@@ -1006,6 +1006,8 @@
   "settingsSections.scheduleEnabledLabel": "일정에 따라 자동 실행",
   "settingsSections.scheduleSaved": "자동 실행 일정을 저장했습니다.",
   "settingsSections.scheduleTitle": "자동 실행 일정",
+  "settingsSections.skipNonConversationsHelp": "도구가 스스로 시작한 실행(사실 추출, 제목 만들기 등)과 인사만 있는 세션은 저장하지도 요약하지도 않습니다. 이미 저장된 세션은 정리하기 전까지 그대로 남습니다.",
+  "settingsSections.skipNonConversationsLabel": "대화가 아닌 세션 건너뛰기",
   "settingsSections.storeLiveHelp": "답변이 끝날 때마다 AI 도구 세션 원문을 gbrain에 복사합니다.",
   "settingsSections.storeLiveLabel": "대화 원문 실시간 저장",
   "settingsSections.storeTitle": "세션 저장",

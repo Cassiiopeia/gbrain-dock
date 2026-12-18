@@ -22,6 +22,7 @@ import { buildEngineStatus } from "../commands/status.ts";
 import type { ParsedArgs } from "../cli.ts";
 import type { FetchLike } from "./probes.ts";
 import { maintenanceViewRoutes } from "./api-maintenance-view.ts";
+import { sessionCleanupRoutes } from "./api-session-cleanup.ts";
 import { logRoutes, logStreamRoutes, type LogRouteDeps } from "./api-logs.ts";
 import { storageRoutes } from "./api-storage.ts";
 import { uninstallRoutes } from "./api-uninstall.ts";
@@ -171,6 +172,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       log: deps.log,
     }),
     ...maintenanceViewRoutes({ requestCtx, status: () => needMaintenance().status(), cancel: () => needMaintenance().cancel() }),
+    ...sessionCleanupRoutes({ requestCtx, fetch: deps.fetch, log: deps.log, isMaintenanceRunning: () => deps.maintenance?.status().running != null }),
     "GET /status": async () => ok("status", "status", await buildEngineStatus(requestCtx(false), deps.server.snapshot(), queue.snapshot(), statusDeps())),
     "GET /doctor": async () => doctorCommand(requestCtx(false), NO_ARGS("doctor"), { fetch: deps.fetch, supervised: async () => true }),
     "POST /setup/plan": async (req) => setupResult(await runSetup(requestCtx(false), await body<SetupRequest>(req), { fetch: deps.fetch, exclusive }), false),

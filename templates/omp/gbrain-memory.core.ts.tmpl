@@ -243,6 +243,59 @@ async function recallFor(conn: Conn, rawPrompt: string): Promise<{ text: string 
 	return text ? { text } : null;
 }
 
+// ---- sessions that are no conversation of a person ----
+// One place for the rules: the live capture (omp, pi), the past-conversation import, the summaries and the cleanup of stored sessions all ask here.
+
+type SkipReason = "tool-folder" | "tool-instruction" | "greeting-only" | "empty";
+
+/** Scratch working folder a tool makes for its own run: <name>-cwd-<number> (gbrain-claude-cli-cwd-4242). */
+const TOOL_SCRATCH_FOLDER = /^[a-z][a-z0-9._-]*-cwd-\d+$/i;
+/** A folder inside an OS temp folder: /tmp, /var/folders, /var/tmp (also below /private) and Windows ...\AppData\Local\Temp or C:\Windows\Temp. */
+const TEMP_FOLDER = /^(?:\/private)?\/(?:tmp|var\/tmp|var\/folders)\/|^[a-z]:[\\/]+(?:Users[\\/]+[^\\/]+[\\/]+AppData[\\/]+Local[\\/]+|Windows[\\/]+)Temp[\\/]/i;
+/** How instructions a tool writes for its own run in a temp folder begin: fact extraction, a title for a conversation. */
+const TOOL_INSTRUCTION_OPENERS = [/^extract\b[^\n]{0,80}?\bfacts?\b/i, /^(?:generate|write|create|suggest)\b[^\n]{0,60}?\btitle\b/i];
+/** Start of the work-summary prompts gbrain-dock sends through claude --print (summarizer.ts: en, ko, zh-CN); Claude Code stores those runs as sessions. */
+const SUMMARY_PROMPT_OPENERS = ["You read the transcript of one session between a developer and an AI coding tool", "너는 개발자가 AI 코딩 도구", "你要阅读开发者与 AI 编程工具"];
+/** Whole messages that carry no work. */
+const GREETINGS = new Set([
+	"hi", "hello", "hey", "hi there", "hello there", "hey there", "yo", "good morning", "good afternoon", "good evening",
+	"thanks", "thank you", "thx", "ok", "okay", "test", "testing", "ping", "bye",
+	"안녕", "안녕하세요", "하이", "헬로", "고마워", "고마워요", "감사합니다", "테스트",
+	"你好", "您好", "嗨", "谢谢", "测试",
+]);
+
+function isGreeting(text: string): boolean {
+	return GREETINGS.has(text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim());
+}
+
+/**
+ * Why a session is no conversation of a person; null when it is one.
+ * userTexts: the user messages in order; null when the page layout is unknown (then only the folder can tell).
+ */
+function sessionSkipReason(cwd: string, userTexts: readonly string[] | null): SkipReason | null {
+	const folderName = cwd.split(/[\\/]+/).filter(Boolean).pop() ?? "";
+	if (TOOL_SCRATCH_FOLDER.test(folderName)) return "tool-folder";
+	if (userTexts === null) return null;
+	if (!userTexts.length) return "empty";
+	const first = userTexts[0].trim();
+	const isOwnSummaryPrompt = SUMMARY_PROMPT_OPENERS.some(opener => first.startsWith(opener));
+	if (isOwnSummaryPrompt || (TEMP_FOLDER.test(cwd) && TOOL_INSTRUCTION_OPENERS.some(opener => opener.test(first)))) return "tool-instruction";
+	if (userTexts.every(isGreeting)) return "greeting-only";
+	return null;
+}
+
+/** "## User (date)" block of a stored page, in either page language. */
+const STORED_USER_BLOCK = /^## (?:User|사용자)(?: \([^)\n]*\))?\r?\n\r?\n([\s\S]*?)\r?\n\r?\n### (?:Assistant|어시스턴트)\r?\n/gm;
+/** A page body that holds nothing but the heading and the Tool / Working folder / Cycles lines. */
+const STORED_HEADER_ONLY = /^\s*# [^\r\n]*(?:\r?\n\s*- (?:Tool|도구|Working folder|작업 폴더|Cycles|사이클): [^\r\n]*)*\s*$/;
+
+/** User messages of a stored session page body (after the front matter); [] for a header-only body, null when the body is not in this layout. */
+function storedPageUserTexts(body: string): string[] | null {
+	const texts = [...body.matchAll(STORED_USER_BLOCK)].map(block => block[1].trim());
+	if (texts.length) return texts;
+	return STORED_HEADER_ONLY.test(body) ? [] : null;
+}
+
 // ---- session capture ----
 
 interface SessionInfo {
@@ -257,6 +310,7 @@ interface SessionInfo {
 function sessionPage(tool: string, s: SessionInfo): { slug: string; content: string } | null {
 	const exchanges = sessionExchanges(s.entries);
 	if (!exchanges.length) return null;
+	if (SETTINGS.capture.shouldSkipNonConversations && sessionSkipReason(s.cwd, exchanges.map(e => e.user))) return null;
 	const mask = SETTINGS.capture.maskSecrets ? maskSecrets : (t: string) => t;
 	// Slugs allow lower-case letters, digits and hyphens: <tool>/<start date>/<first 12 of the session id>
 	const sid = s.sessionId.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 12) || "unknown";

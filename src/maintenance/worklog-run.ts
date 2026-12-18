@@ -10,6 +10,7 @@ import { summaryModel, summaryStamp } from "./summarizer.ts";
 import { clearSessionFailure, FailureBreaker, isGivenUp, readFailureLedger, recordSessionFailure, writeFailureLedger } from "./summary-failure.ts";
 import { contentRoot, localDate, minusDays, readSessions, readWorklogState, renderWorklogPage, RETENTION_REASON_PREFIX, truncateTranscript, worklogResultText, worklogSlug, writeWorklogState, type WorklogDeps, type WorklogResult } from "./worklog.ts";
 import { recordWorklogOrigin } from "./worklog-origin.ts";
+import { skipReasonOfStoredSession } from "./session-skip.ts";
 
 /** Summarize changed sessions, then soft-delete raw pages of summarized sessions past the retention period. */
 export async function runWorklog(ctx: Ctx, deps: WorklogDeps): Promise<WorklogResult> {
@@ -17,7 +18,10 @@ export async function runWorklog(ctx: Ctx, deps: WorklogDeps): Promise<WorklogRe
   const progress = deps.progress ?? (() => {});
   const log = deps.log ?? (() => {});
   const today = localDate(ctx.now());
-  const sessions = readSessions(contentRoot(ctx), today).filter((session) => !deps.onlyIds || deps.onlyIds.has(session.id));
+  const stored = readSessions(contentRoot(ctx), today).filter((session) => !deps.onlyIds || deps.onlyIds.has(session.id));
+  // Runs a tool started itself and greeting-only sessions are not sent to the model (they are listed by `sessions cleanup`)
+  const sessions = stored.filter((session) => !skipReasonOfStoredSession(ctx.config, session));
+  if (sessions.length < stored.length) log(`[Worklog] ${stored.length - sessions.length} session(s) skipped: no conversation of a person`);
   if (deps.newestFirst) sessions.sort((a, b) => (a.lastDate < b.lastDate ? 1 : a.lastDate > b.lastDate ? -1 : 0));
   const state = readWorklogState(ctx);
   const result: WorklogResult = { summarized: 0, unchanged: 0, pruned: 0, failures: [], text: "" };

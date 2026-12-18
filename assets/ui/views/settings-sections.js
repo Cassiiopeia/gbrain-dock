@@ -13,6 +13,7 @@ export function storeSectionHtml(capture) {
   return sectionHtml({ title: t("settingsSections.storeTitle"), concept: "store", about: CONCEPTS.store.about, id: "set-sec-store" }, [
     rowHtml({ label: t("settingsSections.storeLiveLabel"), help: t("settingsSections.storeLiveHelp"), control: toggleHtml("set-store-sessions", capture.sessions, t("settingsSections.storeLiveLabel")) }),
     rowHtml({ label: t("settingsSections.maskLabel"), help: t("settingsSections.maskHelp"), control: toggleHtml("set-store-mask", capture.maskSecrets, t("settingsSections.maskLabel")) }),
+    rowHtml({ label: t("settingsSections.skipNonConversationsLabel"), help: t("settingsSections.skipNonConversationsHelp"), control: toggleHtml("set-store-skip", capture.shouldSkipNonConversations, t("settingsSections.skipNonConversationsLabel")) }),
   ]);
 }
 
@@ -29,6 +30,7 @@ async function saveCapture(patch) {
 export function bindStoreSection() {
   document.getElementById("set-store-sessions")?.addEventListener("change", (event) => void saveCapture({ sessions: event.target.checked }));
   document.getElementById("set-store-mask")?.addEventListener("change", (event) => void saveCapture({ maskSecrets: event.target.checked }));
+  document.getElementById("set-store-skip")?.addEventListener("change", (event) => void saveCapture({ shouldSkipNonConversations: event.target.checked }));
 }
 
 /** Automatic run schedule: enabled flag, days and times shared by document indexing and session summaries. `schedule` is { enabled, days, times } from the settings. */

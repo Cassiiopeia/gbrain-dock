@@ -91,6 +91,8 @@ export interface AppConfig {
     sessions: boolean;
     /** Mask secret-looking strings before a transcript leaves the machine-local harness. */
     maskSecrets: boolean;
+    /** Leave out sessions that are no conversation of a person: runs a tool started itself (temp working folder, fact or title prompts, gbrain-dock's own summary prompts) and greeting-only ones; they are not saved and not summarized. */
+    shouldSkipNonConversations: boolean;
   };
   recall: {
     /** Inject brain search results into each main-session prompt. */
@@ -231,7 +233,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   paths: { bun: null, gbrainCli: null, gbrainHome: null, ollama: null, caFile: null },
   network: { proxy: null, noProxy: null, verifyTls: true, npmRegistry: null },
-  capture: { sessions: true, maskSecrets: false },
+  capture: { sessions: true, maskSecrets: false, shouldSkipNonConversations: true },
   features: { choices: {}, seen: [] },
   recall: { enabled: true, minPromptChars: 8, timeoutMs: 20000, limit: 5, snippetChars: 400 },
   language: "en",

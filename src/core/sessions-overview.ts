@@ -60,3 +60,44 @@ export interface SessionsOverview {
   offset: number;
   limit: number;
 }
+
+/** Why a stored session is no conversation of a person (see the skip rules in templates/omp/gbrain-memory.core.ts.tmpl). */
+export type SessionSkipReason = "tool-folder" | "tool-instruction" | "greeting-only" | "empty";
+
+/** A stored session the cleanup would remove. */
+export interface SessionCleanupCandidate {
+  sessionId: string;
+  tool: string;
+  title: string;
+  cwd: string | null;
+  reason: SessionSkipReason;
+  /** Slugs of the session pages. */
+  slugs: string[];
+  /** Slug of the worklog page that summarizes it; null when there is none. */
+  worklog: string | null;
+}
+
+/** Hours gbrain keeps a soft-deleted page: a restore works until then (gbrain's delete_page recovery window). */
+export const CLEANUP_RESTORE_HOURS = 72;
+
+export interface SessionCleanupPlan {
+  candidates: SessionCleanupCandidate[];
+  /** Candidates per reason. */
+  byReason: Record<SessionSkipReason, number>;
+  /** Pages the cleanup would remove (session pages and their worklog pages). */
+  pages: number;
+  restoreHours: number;
+}
+
+export interface SessionCleanupResult {
+  removedSessions: number;
+  removedPages: number;
+  failures: { sessionId: string; reason: string }[];
+  restoreHours: number;
+}
+
+export interface SessionRestoreResult {
+  restoredPages: number;
+  /** Pages the record names that gbrain no longer holds (the recovery window passed) or refused. */
+  failures: { slug: string; reason: string }[];
+}

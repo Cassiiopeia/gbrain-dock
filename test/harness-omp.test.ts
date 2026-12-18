@@ -248,7 +248,7 @@ describe("helpers", () => {
 
   test("templates render with settings and language", () => {
     const cfg = makeCtx({ home: mkdtempSync(join(tmpdir(), "gbrain-dock-omp-")) }).config;
-    const omp = renderExtension("omp", { ...cfg, capture: { sessions: false, maskSecrets: false } });
+    const omp = renderExtension("omp", { ...cfg, capture: { sessions: false, maskSecrets: false, shouldSkipNonConversations: true } });
     expect(omp).toContain('"sessions": false');
     expect(omp).not.toContain("\r\n");
     expect(omp).not.toMatch(/8083|D:\\\\/);

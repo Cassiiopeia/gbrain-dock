@@ -5,6 +5,7 @@ import { apiFetch, esc, fmtTime, navigateTo, renderCurrentView, showToast } from
 import { skelCard, skelTable, slot } from "../loader.js";
 import { nextRunSlotHtml, mountNextRun } from "./next-run.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
+import { mountSessionsCleanup, sessionsCleanupSlotHtml } from "./sessions-cleanup.js";
 import { bindSessionList, sessionListHtml, sessionQuery } from "./sessions-list.js";
 import { mountProgressCard, progressCardHtml, progressSlotHtml } from "./summarize-progress.js";
 import { mountBackfill } from "./backfill.js";
@@ -79,6 +80,7 @@ export async function renderSessions(root, ctx) {
     </div>
     <div id="ses-sec-summary" data-section>${slot("sessions-summary", skelCard(3))}</div>
     <div id="ses-sec-tools" data-section>${slot("sessions-tools", skelCard(3))}</div>
+    <div id="ses-sec-cleanup" data-section>${slot("sessions-cleanup", sessionsCleanupSlotHtml())}</div>
     <div id="ses-sec-backfill" data-section><div id="bf-root"></div></div>
     <div id="ses-sec-list" data-section>${slot("sessions-list", skelTable(6))}</div>
   `);
@@ -102,6 +104,7 @@ export async function renderSessions(root, ctx) {
         run.addEventListener("click", () => void runSummarize(root, run, ctx.signal));
       },
     }),
+    mountSessionsCleanup(root.querySelector("#sessions-cleanup"), ctx),
     ctx.card(root.querySelector("#sessions-list"), {
       label: t("sessions.listLabel"),
       load: (signal) => apiFetch(`/api/sessions?${sessionQuery()}`, { signal }),

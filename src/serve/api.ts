@@ -15,6 +15,7 @@ import { isTokenMatch } from "../core/token.ts";
 import { applyConfigPatch, configCommand, isRestartRequired } from "../commands/config.ts";
 import { doctorCommand } from "../commands/doctor.ts";
 import { harnessCommand } from "../commands/harness.ts";
+import { hasHarnessRenderChanged } from "./harness-sync.ts";
 import { reconnectHarness, runBrainRestore } from "../commands/brain.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
 import { runSetup, setupResult, type Exclusive } from "../commands/setup.ts";
@@ -88,6 +89,8 @@ export interface EngineApiDeps {
   shutdown?: (reason: string) => void;
   /** Loads the update command for GET /update; returns null when this build has none. */
   loadUpdate?: UpdateRouteDeps["loadUpdate"];
+  /** Brings the managed omp and pi files to the current settings after a settings change (absent: they follow at the next start). */
+  syncHarnesses?: (ctx: Ctx) => Promise<void>;
   /** Self update behind POST /update/apply and GET /update/progress (absent: the update command swaps the files only). */
   selfUpdate?: UpdateRouteDeps["selfUpdate"];
 }
@@ -206,6 +209,9 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     "GET /config": async () => configCommand(requestCtx(false), NO_ARGS("config")),
     "PUT /config": async (req) => {
       const { config, changed } = applyConfigPatch(requestCtx(true), await body<unknown>(req));
+      // The omp and pi extension has the capture and recall settings baked in: a changed setting reaches it now, not at the next start
+      const savedCtx = requestCtx(false);
+      if (changed.length && deps.syncHarnesses && hasHarnessRenderChanged(savedCtx)) void deps.syncHarnesses(savedCtx);
       return ok("config", changed.length ? "applied" : "up_to_date", config, { apply: changed.length > 0, next: isRestartRequired(changed) ? "restart gbrain-dock serve to apply port, bind or path changes" : null });
     },
     "GET /harness": async () => harnessCommand(requestCtx(false), { action: "status" }),

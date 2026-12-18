@@ -3,14 +3,12 @@
 
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
-import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import { CLEANUP_RESTORE_HOURS, type SessionCleanupCandidate, type SessionCleanupPlan, type SessionCleanupResult, type SessionRestoreResult, type SessionSkipReason } from "../core/sessions-overview.ts";
-import { worklogsOf } from "./captures.ts";
+import { loadSessionRows, worklogKey, worklogsOf } from "./captures.ts";
 import { callWrite, type McpClient } from "./mcp-client.ts";
-import { skipReasonOfStoredSession } from "./session-skip.ts";
-import { contentRoot, localDate, readSessions, worklogSlug } from "./worklog.ts";
+import { skipReasonsOfRows } from "./session-skip.ts";
 
 interface RemovalRun {
   /** ISO time of the removal. */
@@ -39,25 +37,22 @@ function writeRuns(ctx: Ctx, runs: RemovalRun[]): void {
 /** Stored sessions the rules call no conversation, with the pages that go with them. Nothing is changed. */
 export function planCleanup(ctx: Ctx): SessionCleanupPlan {
   const byReason: Record<SessionSkipReason, number> = { "tool-folder": 0, "tool-instruction": 0, "greeting-only": 0, empty: 0 };
-  const plan: SessionCleanupPlan = { candidates: [], byReason, pages: 0, restoreHours: CLEANUP_RESTORE_HOURS };
-  let root: string;
-  try {
-    root = contentRoot(ctx);
-  } catch (error) {
-    // No content folder yet: gbrain stored nothing, so there is nothing to clean.
-    if (error instanceof DockError && error.code === "worklog_no_content") return plan;
-    throw error;
-  }
-  const worklogs = worklogsOf(root);
-  for (const session of readSessions(root, localDate(ctx.now()))) {
-    const reason = skipReasonOfStoredSession(ctx.config, session);
+  const restorablePages = readRecentRuns(ctx).reduce((sum, run) => sum + run.slugs.length, 0);
+  const plan: SessionCleanupPlan = { candidates: [], byReason, pages: 0, restoreHours: CLEANUP_RESTORE_HOURS, restorablePages };
+  // No content folder yet (or no sessions folder): gbrain stored nothing, so there is nothing to clean.
+  const loaded = loadSessionRows(ctx);
+  if (!loaded) return plan;
+  const reasons = skipReasonsOfRows(ctx, loaded.root, loaded.rows);
+  const worklogs = worklogsOf(loaded.root);
+  for (const row of [...loaded.rows].sort((a, b) => (a.sessionId < b.sessionId ? -1 : a.sessionId > b.sessionId ? 1 : 0))) {
+    const reason = reasons.get(row.sessionId);
     if (!reason) continue;
-    const [, date, id] = worklogSlug(session).split("/");
-    const worklog = worklogs.has(`${date}/${id}`) ? worklogSlug(session) : null;
-    const candidate: SessionCleanupCandidate = { sessionId: session.id, tool: session.slugs[0]?.split("/")[1] ?? "", title: session.title, cwd: session.cwd || null, reason, slugs: session.slugs, worklog };
-    plan.candidates.push(candidate);
+    const { date, id } = worklogKey(row);
+    const worklog = worklogs.has(`${date}/${id}`) ? `worklog/${date}/${id}` : null;
+    const slugs = row.pages.map((page) => page.slug).sort();
+    plan.candidates.push({ sessionId: row.sessionId, tool: row.tool, title: row.title, cwd: row.cwd || null, reason, slugs, worklog });
     byReason[reason]++;
-    plan.pages += session.slugs.length + (worklog ? 1 : 0);
+    plan.pages += slugs.length + (worklog ? 1 : 0);
   }
   return plan;
 }

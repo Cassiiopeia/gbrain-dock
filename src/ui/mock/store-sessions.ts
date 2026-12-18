@@ -1,6 +1,6 @@
 // Mock sessions overview for the dev server (--mock): a fixed list over four tools, filtered like the engine does.
 
-import type { SessionCounts, SessionListItem, SessionsOverview, SessionToolCounts } from "../../core/sessions-overview.ts";
+import { CLEANUP_RESTORE_HOURS, type SessionCleanupCandidate, type SessionCleanupPlan, type SessionCleanupResult, type SessionCounts, type SessionListItem, type SessionRestoreResult, type SessionSkipReason, type SessionsOverview, type SessionToolCounts } from "../../core/sessions-overview.ts";
 
 const HOUR = 3_600_000;
 
@@ -60,4 +60,29 @@ export function mockSessions(params: Record<string, string>, now = Date.now()): 
   const limit = Math.min(200, Math.max(1, Number(params.limit) || 30));
   const offset = Math.max(0, Number(params.offset) || 0);
   return { totals: count(all), tools, items: hits.slice(offset, offset + limit), matched: hits.length, offset, limit };
+}
+
+/** Runs of the cleanup the mock holds: three stored sessions that are no conversation, until they are removed (and put back). */
+const CLEANUP_SEEDS: [SessionSkipReason, string][] = [
+  ["tool-folder", "Extract durable facts"],
+  ["tool-folder", "Generate a title"],
+  ["greeting-only", "hello"],
+];
+const state = { isRemoved: false };
+
+export function mockSessionCleanupPlan(): SessionCleanupPlan {
+  const byReason: Record<SessionSkipReason, number> = { "tool-folder": 0, "tool-instruction": 0, "greeting-only": 0, empty: 0 };
+  const candidates = state.isRemoved ? [] : CLEANUP_SEEDS.map(([reason, title], index): SessionCleanupCandidate => ({ sessionId: `mock-skip-${index}`, tool: "claude-code", title, cwd: null, reason, slugs: [`sessions/claude-code/2026-12-17/skip${index}`], worklog: null }));
+  for (const candidate of candidates) byReason[candidate.reason]++;
+  return { candidates, byReason, pages: candidates.length, restoreHours: CLEANUP_RESTORE_HOURS, restorablePages: state.isRemoved ? CLEANUP_SEEDS.length : 0 };
+}
+
+export function mockCleanupSessions(): SessionCleanupResult {
+  state.isRemoved = true;
+  return { removedSessions: CLEANUP_SEEDS.length, removedPages: CLEANUP_SEEDS.length, failures: [], restoreHours: CLEANUP_RESTORE_HOURS };
+}
+
+export function mockRestoreSessionCleanup(): SessionRestoreResult {
+  state.isRemoved = false;
+  return { restoredPages: CLEANUP_SEEDS.length, failures: [] };
 }

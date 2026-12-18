@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import type { CommandResult } from "../src/core/contract.ts";
+import { ENGINE_TOKEN_HEADER, type CommandResult } from "../src/core/contract.ts";
+import { createEngineHandler } from "../src/serve/api.ts";
+import { MaintenanceQueue } from "../src/serve/queue.ts";
 import { harnessSyncPath, syncManagedHarnesses } from "../src/serve/harness-sync.ts";
-import { tempCtx } from "./engine-helpers.ts";
+import { fakeFetch, tempCtx } from "./engine-helpers.ts";
 
 const changed = { ok: true, code: "ok", data: { plans: [], results: [{ harness: "omp", target: "default", results: [{ item: "AGENTS.md", outcome: "updated" }] }] } } as unknown as CommandResult;
 
@@ -27,5 +29,39 @@ describe("harness sync state", () => {
     expect(lines.some((line) => line.includes("gbrain-dock 1.0.0 -> 1.1.0"))).toBe(true);
     expect(state.appVersion).toBe("1.1.0");
     expect(state).not.toHaveProperty("sgbVersion");
+  });
+});
+
+describe("a settings change reaches the omp and pi files at once", () => {
+  const ENGINE_TOKEN = "harness-sync-token-0123456789";
+
+  /** Engine handler whose syncHarnesses records the contexts it is asked to sync with. */
+  async function enginePutConfig(patch: Record<string, unknown>) {
+    const ctx = tempCtx();
+    // The last sync is on record, so only a changed render starts another
+    await syncManagedHarnesses(ctx, { apply: async () => changed, log: () => {}, version: "1.0.0" });
+    const synced: boolean[] = [];
+    const handler = createEngineHandler({
+      ctx,
+      token: ENGINE_TOKEN,
+      queue: new MaintenanceQueue(null),
+      server: { snapshot: () => ({ state: "running", pid: 1, port: ctx.config.port, version: "0.0.0-test", lastError: null }) },
+      fetch: fakeFetch({}),
+      syncHarnesses: async (savedCtx) => {
+        synced.push(savedCtx.config.capture.shouldSkipNonConversations);
+      },
+    });
+    const response = await handler(new Request(`http://127.0.0.1:${ctx.config.uiPort}/api/v1/config`, { method: "PUT", headers: { [ENGINE_TOKEN_HEADER]: ENGINE_TOKEN, "content-type": "application/json", host: `127.0.0.1:${ctx.config.uiPort}` }, body: JSON.stringify(patch) }));
+    expect(response.status).toBe(200);
+    return synced;
+  }
+
+  test("a setting baked into the extension starts a sync with the new value", async () => {
+    expect(await enginePutConfig({ capture: { shouldSkipNonConversations: false } })).toEqual([false]);
+  });
+
+  test("a setting the extension does not carry, or a value that did not change, starts none", async () => {
+    expect(await enginePutConfig({ summarize: { retentionDays: 90 } })).toEqual([]);
+    expect(await enginePutConfig({ capture: { shouldSkipNonConversations: true } })).toEqual([]);
   });
 });

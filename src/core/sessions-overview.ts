@@ -87,6 +87,8 @@ export interface SessionCleanupPlan {
   /** Pages the cleanup would remove (session pages and their worklog pages). */
   pages: number;
   restoreHours: number;
+  /** Pages removed by cleanups inside the recovery window: what a restore would put back. */
+  restorablePages: number;
 }
 
 export interface SessionCleanupResult {

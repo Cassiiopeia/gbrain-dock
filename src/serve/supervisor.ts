@@ -39,6 +39,7 @@ import { OnboardingFlow } from "../onboarding/flow.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { buildFlowTasks, type FlowServices } from "../onboarding/flow-tasks.ts";
 import { HealthWatch } from "../onboarding/watch.ts";
+import { markLegacyDockInstall } from "../core/gbrain-build.ts";
 import { syncManagedHarnessesInOrder, type HarnessSyncDeps } from "./harness-sync.ts";
 import { snapshotLegacyConnections } from "../harness/legacy-notice.ts";
 import { Steady } from "./steady.ts";
@@ -248,6 +249,8 @@ function startServices(ctx: Ctx, deps: SupervisorDeps, services: Services): void
     services.background.start();
     services.backfill.resumeIfInterrupted();
   }
+  // A gbrain an older gbrain-dock installed has no marker yet; without it the automatic update would hold it as user-installed
+  if (markLegacyDockInstall(ctx)) server.log.write("gbrain-update", `gbrain was installed by an older gbrain-dock (${ctx.config.gbrain.pinnedRef}); recorded as gbrain-dock's, so automatic updates apply`);
   services.gbrainUpdate.start();
   services.watch.start();
   // Managed omp/pi files follow the running app: a new version brings new extension and MCP entry renders.

@@ -27,6 +27,11 @@ export interface Target {
   meta?: Record<string, unknown>;
 }
 
+/** Where an MCP entry points: an HTTP address, or a program the tool starts by itself (its own gbrain process). */
+export type McpAddress =
+  | { kind: "http"; host: string; port: number | null }
+  | { kind: "program"; command: string };
+
 export interface Finding {
   /** What this is: mcp_entry | recall_extension | instructions_block | hooks | rules_file | ... */
   item: string;
@@ -34,6 +39,8 @@ export interface Finding {
   owner: Owner;
   state: ItemState;
   detail?: string;
+  /** Set on the gbrain MCP entry of a user's own setup (foreign or official): where it points. */
+  address?: McpAddress;
 }
 
 /** How far the wiring format of a harness was confirmed. */

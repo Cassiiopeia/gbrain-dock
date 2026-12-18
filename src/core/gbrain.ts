@@ -51,6 +51,11 @@ export function findGbrainOnPath(ctx: Pick<Ctx, "env" | "isolated">): string | n
   return Bun.which("gbrain", { PATH: ctx.env.PATH ?? ctx.env.Path ?? "" });
 }
 
+/** The cli.ts path a wrapper script (a shell script, or a .cmd shim on Windows) names in its text; null when it names none. */
+export function cliPathNamedIn(scriptText: string): string | null {
+  return CLI_PATH_IN_TEXT.exec(scriptText)?.[1] ?? null;
+}
+
 /** The cli.ts a `gbrain` command on PATH runs: the target of a link to it, or the one a wrapper script names; null when unknown. */
 export function findGbrainCliOnPath(ctx: Pick<Ctx, "env" | "isolated">): string | null {
   const command = findGbrainOnPath(ctx);
@@ -59,7 +64,7 @@ export function findGbrainCliOnPath(ctx: Pick<Ctx, "env" | "isolated">): string 
     const real = realpathSync(command);
     if (basename(real) === "cli.ts") return real;
     if (statSync(real).size > WRAPPER_SCRIPT_MAX_BYTES) return null;
-    const named = CLI_PATH_IN_TEXT.exec(readFileSync(real, "utf8"))?.[1];
+    const named = cliPathNamedIn(readFileSync(real, "utf8"));
     return named && existsSync(named) ? named : null;
   } catch {
     // An unreadable or dangling command is not a gbrain gbrain-dock can run.

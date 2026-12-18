@@ -40,7 +40,7 @@ export function bypassesProxy(host: string, noProxy: string | null): boolean {
 }
 
 /** Loopback hosts never go through the proxy. */
-function isLoopback(host: string): boolean {
+export function isLoopback(host: string): boolean {
   return host === "127.0.0.1" || host === "localhost" || host === "::1" || host === "[::1]";
 }
 

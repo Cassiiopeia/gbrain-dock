@@ -9,7 +9,7 @@ import { readJsonObject, readText } from "../core/fsutil.ts";
 import { codexPaths, codexTargets, type CodexPaths } from "./codex-profile.ts";
 import { blockState, planRemoveFromReceipt } from "./executor.ts";
 import { readReceipt, type Receipt } from "./receipts.ts";
-import { BRAIN_FIRST_BLOCK_ID, GBRAIN_BRAIN_FIRST_BEGIN, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_SERVER_NAME, TEAM_ENTRY_PREFIX, bearerValue } from "./shared.ts";
+import { BRAIN_FIRST_BLOCK_ID, GBRAIN_BRAIN_FIRST_BEGIN, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_SERVER_NAME, TEAM_ENTRY_PREFIX, bearerValue, withMcpAddress } from "./shared.ts";
 import { settingsGuideSteps } from "./settings-guide.ts";
 import type { Finding, HarnessCtx, HarnessModule, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -185,10 +185,10 @@ function inspectOutsideTable(paths: CodexPaths, text: string, findings: Finding[
     (headerIndex > 0 && GBRAIN_SETUP_COMMENT.test(lines[headerIndex - 1].trim())) ||
     existsSync(join(paths.root, GBRAIN_RECEIPT));
   if (isOfficial) {
-    findings.push({ item: ITEM_MCP, path: paths.config, owner: "gbrain", state: "official", detail: `[mcp_servers.${MCP_SERVER_NAME}] written by gbrain setup/bootstrap: ${describeServer(outside)}` });
+    findings.push({ item: ITEM_MCP, path: paths.config, owner: "gbrain", state: "official", detail: `[mcp_servers.${MCP_SERVER_NAME}] written by gbrain setup/bootstrap: ${describeServer(outside)}`, ...withMcpAddress(outside) });
     return "official";
   }
-  findings.push({ item: ITEM_MCP, path: paths.config, owner: "user", state: "foreign", detail: `[mcp_servers.${MCP_SERVER_NAME}] not written by gbrain-dock: ${describeServer(outside)}` });
+  findings.push({ item: ITEM_MCP, path: paths.config, owner: "user", state: "foreign", detail: `[mcp_servers.${MCP_SERVER_NAME}] not written by gbrain-dock: ${describeServer(outside)}`, ...withMcpAddress(outside) });
   return "foreign";
 }
 

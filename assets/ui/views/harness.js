@@ -115,9 +115,23 @@ function harnessToggleHtml(item) {
                       </label>`;
 }
 
-/** The main line under the profile name: whether the connection format was verified. */
+/** The tool's own gbrain entry leads to another brain than gbrain-dock's: which one, and how to switch. */
+function otherBrainHtml(other) {
+  const text = other.kind === "program"
+    ? t("harness.otherBrainProgram", { command: other.command, dockPort: other.dockPort })
+    : other.host === "127.0.0.1" || other.host === "localhost"
+      ? t("harness.otherBrainLocal", { port: other.port ?? "?", dockPort: other.dockPort })
+      : t("harness.otherBrainRemote", { address: other.port ? `${other.host}:${other.port}` : other.host, dockPort: other.dockPort });
+  return `
+    <div class="row" style="margin-top:6px;align-items:flex-start;">${icon("statusWarn")}<div>
+      <div>${esc(text)}</div>
+      <div class="muted">${esc(t("harness.otherBrainFix", { path: other.path }))}</div>
+    </div></div>`;
+}
+
+/** The main line under the profile name: whether the connection format was verified, and a notice when the tool uses another brain. */
 function harnessSummaryHtml(item) {
-  return `<div class="muted" style="margin-top:3px;">${esc(VERIFICATION_LABEL[item.verification] ?? item.verification)}</div>`;
+  return `<div class="muted" style="margin-top:3px;">${esc(VERIFICATION_LABEL[item.verification] ?? item.verification)}</div>${item.otherBrain ? otherBrainHtml(item.otherBrain) : ""}`;
 }
 
 /** Collapsed details: the engine's notes and the list of changes a switch would make. */

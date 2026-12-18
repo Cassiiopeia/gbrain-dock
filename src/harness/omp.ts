@@ -13,7 +13,7 @@ import { findForeignRulesSection, type ForeignSection } from "./omp-foreign.ts";
 import { mcpEntry, renderExtension, rulesBody, type Kind, type RulesEnv } from "./omp-render.ts";
 import { PI_MCP_UPDATE_HINT, piMcpEntry, probePiMcp } from "./pi-mcp.ts";
 import { readReceipt, type Receipt } from "./receipts.ts";
-import { BRAIN_FIRST_BLOCK_ID, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_POINTER, UP_TO_DATE, isDir } from "./shared.ts";
+import { BRAIN_FIRST_BLOCK_ID, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_POINTER, UP_TO_DATE, isDir, withMcpAddress } from "./shared.ts";
 import type { Finding, HarnessCtx, HarnessId, HarnessModule, ItemState, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
 
 export { findForeignRulesSection, type ForeignSection } from "./omp-foreign.ts";
@@ -239,7 +239,7 @@ async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   if (inspection.mcp.state === "managed" && ctx.mcp.token && !jsonEqual(inspection.mcp.current, entryFor(inspection.kind, ctx.mcp.url, ctx.mcp.token))) mcpDetail = "update available (url, token or exposure changed): run harness install";
   if (inspection.mcp.state === "foreign") mcpDetail = "gbrain entry not written by gbrain-dock: left alone";
   if (inspection.mcp.state === "modified") mcpDetail = "edited by hand since gbrain-dock wrote it: left alone";
-  findings.push({ item: ITEM.mcp, path: inspection.mcpPath, owner: inspection.mcp.state === "foreign" ? "user" : inspection.mcp.state === "absent" ? "unknown" : "gbrain-dock", state: inspection.mcp.state, detail: mcpDetail });
+  findings.push({ item: ITEM.mcp, path: inspection.mcpPath, owner: inspection.mcp.state === "foreign" ? "user" : inspection.mcp.state === "absent" ? "unknown" : "gbrain-dock", state: inspection.mcp.state, detail: mcpDetail, ...(inspection.mcp.state === "foreign" ? withMcpAddress(inspection.mcp.current) : {}) });
   if (inspection.connection.state !== "absent") {
     findings.push({ item: ITEM.connection, path: inspection.connectionPath, owner: "gbrain-dock", state: inspection.connection.state, detail: "old pi connection file: removed by the next harness install (the extension reads mcp.json now)" });
   }

@@ -133,6 +133,26 @@ export function markGbrainInstalledByDock(ctx: Ctx): void {
   writeJsonAtomic(gbrainInstallMarkerPath(ctx), { installedAt: ctx.now().toISOString() });
 }
 
+/** What bun recorded for gbrain in the global package.json (e.g. "github:garrytan/gbrain#stable"); null when there is none. */
+function globalGbrainSpec(globalDir: string): string | null {
+  const manifest = readJsonObject(join(globalDir, "package.json"));
+  const dependencies = manifest.state === "ok" ? (manifest.value.dependencies as Record<string, unknown> | undefined) : undefined;
+  const spec = dependencies?.gbrain;
+  return typeof spec === "string" ? spec : null;
+}
+
+/**
+ * Older gbrain-dock versions left no marker. A bun global gbrain installed with exactly the spec gbrain-dock installs
+ * (gbrain.pinnedRef) is gbrain-dock's: the marker is written without asking. Returns true when it was written.
+ */
+export function markLegacyDockInstall(ctx: Ctx): boolean {
+  if (isGbrainInstalledByDock(ctx)) return false;
+  const location = locateGbrainPackage(ctx);
+  if (!location || globalGbrainSpec(location.globalDir) !== ctx.config.gbrain.pinnedRef) return false;
+  markGbrainInstalledByDock(ctx);
+  return true;
+}
+
 /** True when gbrain-dock installed (or already updated) this gbrain; a gbrain the user installed first is only updated on request. */
 export function isGbrainInstalledByDock(ctx: Pick<Ctx, "stateDir">): boolean {
   return existsSync(gbrainInstallMarkerPath(ctx)) || readVersionRecord(ctx) !== null;

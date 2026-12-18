@@ -13,7 +13,7 @@ import { getPointer, jsonEqual, readJsonObject, readText } from "../core/fsutil.
 import { instructionsBody } from "./codex.ts";
 import { blockState, jsonState, planRemoveFromReceipt } from "./executor.ts";
 import { readReceipt } from "./receipts.ts";
-import { BRAIN_FIRST_BLOCK_ID, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_POINTER, MCP_SERVER_NAME, bearerHeaders, hasOfficialBrainFirstBlock, isDir } from "./shared.ts";
+import { BRAIN_FIRST_BLOCK_ID, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_POINTER, MCP_SERVER_NAME, bearerHeaders, hasOfficialBrainFirstBlock, isDir, withMcpAddress } from "./shared.ts";
 import { settingsGuideSteps } from "./settings-guide.ts";
 import type { Finding, HarnessCtx, HarnessModule, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
 
@@ -122,7 +122,7 @@ function inspect(ctx: HarnessCtx, target: Target): Inspection {
     if (fromReceipt === "managed" || fromReceipt === "modified") mcp = fromReceipt;
     else mcp = current === undefined ? "absent" : "foreign";
     if (mcp === "absent") findings.push({ item: ITEM_MCP, path: paths.mcp, owner: "gbrain-dock", state: "absent", detail: read.state === "missing" ? "mcp_config.json does not exist" : "no mcpServers.gbrain entry" });
-    else if (mcp === "foreign") findings.push({ item: ITEM_MCP, path: paths.mcp, owner: "user", state: "foreign", detail: `mcpServers.gbrain not written by gbrain-dock: ${describeEntry(current)}` });
+    else if (mcp === "foreign") findings.push({ item: ITEM_MCP, path: paths.mcp, owner: "user", state: "foreign", detail: `mcpServers.gbrain not written by gbrain-dock: ${describeEntry(current)}`, ...withMcpAddress(current) });
     else findings.push({ item: ITEM_MCP, path: paths.mcp, owner: "gbrain-dock", state: mcp, detail: `gbrain-dock entry: ${describeEntry(current)}` });
     for (const name of lookalikes(doc, ctx.mcp.url)) {
       findings.push({ item: "mcp_other", path: paths.mcp, owner: "user", state: "foreign", detail: `mcpServers.${name} also points at gbrain; gbrain-dock does not manage other names (remove it by hand to avoid duplicate tools)` });

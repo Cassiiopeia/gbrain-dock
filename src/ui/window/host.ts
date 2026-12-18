@@ -8,6 +8,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DockError } from "../../core/contract.ts";
 import type { Ctx } from "../../core/context.ts";
+import { describeFront, type FrontResult } from "./front.ts";
 import { icoBytes } from "./icon.ts";
 import type { Placement, Webview } from "./native.ts";
 import {
@@ -29,8 +30,8 @@ export function windowTitle(): string {
 }
 const DEFAULT_SIZE = { width: 1180, height: 820 };
 const MIN_SIZE = { width: 760, height: 540 };
-/** Exit codes the opener reads to choose the next path. */
-export const WINDOW_EXIT = { webviewUnavailable: 3, runtimeMissing: 4, otherWindowStarting: 5 } as const;
+/** Exit codes the opener reads to choose the next path (6: the open window was asked to come forward and is still behind others). */
+export const WINDOW_EXIT = { webviewUnavailable: 3, runtimeMissing: 4, otherWindowStarting: 5, openButBehind: 6 } as const;
 
 /** The page can tell it runs in this window (the dashboard hides its "app window not opened" notice there). */
 const APP_WINDOW_FLAG = "__dockAppWindow";
@@ -45,7 +46,8 @@ const SAVE_SCRIPT = `(() => {
 })();`;
 
 export interface HostResult {
-  outcome: "closed" | "focused";
+  /** "focused_behind": the open window could not be brought in front of the window Windows keeps active. */
+  outcome: "closed" | "focused" | "focused_behind";
   hwnd: number | null;
 }
 
@@ -61,10 +63,12 @@ async function loadNative(): Promise<{ native: Native; library: string }> {
   }
 }
 
-/** Brings the window another process opened to the front; false when that process has no usable window yet. */
-function focusExisting(ctx: Ctx, native: Native): boolean {
+/** Brings the window another process opened to the front; null when that process has no usable window yet. */
+async function focusExisting(ctx: Ctx, native: Native): Promise<FrontResult | null> {
   const record = readWindowRecord(ctx);
-  if (!record || record.closedAt) return false;
+  if (!record || record.closedAt) return null;
+  // A record left by a crashed window may name a handle another program owns now.
+  if (!native.isWindowOfProcess(record.hwnd, record.pid)) return null;
   return native.focusWindow(record.hwnd);
 }
 
@@ -90,9 +94,10 @@ export async function runWindowHost(ctx: Ctx, url: string): Promise<HostResult> 
   const { native, library } = await loadNative();
 
   if (!native.acquireSingleInstance(windowMutexName(ctx))) {
-    if (focusExisting(ctx, native)) {
-      logWindow(ctx, `already open: brought the WebView2 window to the front (pid ${process.pid} exits)`);
-      return { outcome: "focused", hwnd: readWindowRecord(ctx)?.hwnd ?? null };
+    const front = await focusExisting(ctx, native);
+    if (front) {
+      logWindow(ctx, `already open: WebView2 window ${describeFront(front)} (pid ${process.pid} exits)`);
+      return { outcome: front.state === "behind" ? "focused_behind" : "focused", hwnd: readWindowRecord(ctx)?.hwnd ?? null };
     }
     throw new DockError("window_starting", "another management window is still starting");
   }
@@ -118,6 +123,8 @@ export async function runWindowHost(ctx: Ctx, url: string): Promise<HostResult> 
   const saved = readWindowState(ctx);
   const restored = saved ? native.applyPlacement(hwnd, saved) : false;
   native.showWindow(hwnd, restored && saved?.maximized ? native.SW_SHOWMAXIMIZED : native.SW_SHOW);
+  // The saved position may still hang off a monitor that was unplugged or resized; the log keeps what really happened.
+  const front = await native.focusWindow(hwnd);
 
   let last: Placement | null = saved;
   view.bind("__dockSaveWindow", () => {
@@ -136,7 +143,7 @@ export async function runWindowHost(ctx: Ctx, url: string): Promise<HostResult> 
 
   const record = { pid: process.pid, hwnd, mode: "webview2" as const, url, startedAt: ctx.now().toISOString() };
   writeWindowRecord(ctx, record);
-  logWindow(ctx, `WebView2 window opened (pid ${process.pid}, ${restored ? "saved size" : "default size"}): ${url}`);
+  logWindow(ctx, `WebView2 window opened (pid ${process.pid}, ${restored ? "saved size" : "default size"}): ${url}; ${describeFront(front)}`);
   view.run();
   view.destroy();
   writeWindowRecord(ctx, { ...record, closedAt: ctx.now().toISOString() });

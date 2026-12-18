@@ -4,8 +4,10 @@ import type { Ctx } from "../src/core/context.ts";
 import { isLocalUi, windowExitCode } from "../src/commands/ui-window.ts";
 import { FIRST_RUN_HINT, trayHints, WINDOW_CLOSED_HINT } from "../src/ui/tray-hints.ts";
 import { icoBytes } from "../src/ui/window/icon.ts";
+import { platformFor } from "../src/core/platform.ts";
 import { findEdge, openUiWindow, windowCommand, type OpenDeps, type StartedChild } from "../src/ui/window/open.ts";
 import {
+  isDuplicateOpen,
   readTrayHints,
   readWindowState,
   windowLogPath,
@@ -58,6 +60,53 @@ describe("management window opener", () => {
     const result = await openUiWindow(ctx, URL, deps);
     expect(result).toEqual({ mode: "webview2", focused: true, pid: 7, fallbacks: [] });
     expect(started).toHaveLength(1);
+  });
+
+  test("an open window that stays behind others is reported as such, not as a success and not as a reason to open another window", async () => {
+    const ctx = ctxWith();
+    writeWindowRecord(ctx, { pid: 7, hwnd: 42, mode: "webview2", url: URL, startedAt: "t" });
+    const { deps, started } = starter(ctx, [{ match: "ui-window", exitCode: 6 }]);
+    const result = await openUiWindow(ctx, URL, deps);
+    expect(result).toEqual({ mode: "webview2", focused: true, isBehindOtherWindows: true, pid: 7, fallbacks: [] });
+    expect(started).toHaveLength(1);
+    const log = readFileSync(windowLogPath(ctx), "utf8");
+    expect(log).toContain("still behind other windows");
+    expect(log).not.toContain("brought to the front");
+  });
+
+  test("another window still starting (exit 5) is waited for, so no second kind of window opens next to it", async () => {
+    const ctx = ctxWith();
+    const { deps, started } = starter(ctx, [{ match: "ui-window", exitCode: 5 }]);
+    setTimeout(() => writeWindowRecord(ctx, { pid: 9, hwnd: 42, mode: "webview2", url: URL, startedAt: "t" }), 40);
+    const result = await openUiWindow(ctx, URL, { ...deps, windowWaitMs: 2000 });
+    expect(result).toEqual({ mode: "webview2", pid: 9, fallbacks: [] });
+    expect(started).toHaveLength(1);
+  });
+
+  test("a refused foreground grant is logged, and the window still opens", async () => {
+    const ctx = ctxWith();
+    const { deps } = starter(ctx, [{ match: "ui-window", writesRecord: true }]);
+    await openUiWindow(ctx, URL, { ...deps, allowForeground: () => false });
+    expect(readFileSync(windowLogPath(ctx), "utf8")).toContain("foreground right not granted");
+  });
+
+  test("opened five times quickly without the WebView2 window: one Edge app window", async () => {
+    const ctx = ctxWith();
+    const { deps, started } = starter(ctx, [{ match: "ui-window", exitCode: 4 }]);
+    const results = [];
+    for (let attempt = 0; attempt < 5; attempt++) results.push(await openUiWindow(ctx, URL, deps));
+    expect(started.filter((cmd) => cmd[0].includes("msedge"))).toHaveLength(1);
+    expect(results.map((result) => result.mode)).toEqual(["edge-app", "edge-app", "edge-app", "edge-app", "edge-app"]);
+    expect(results.slice(1).every((result) => result.isReused)).toBe(true);
+    expect(readFileSync(windowLogPath(ctx), "utf8")).toContain("not opened again");
+  });
+
+  test("a repeat counts only for the same page and only within a few seconds", () => {
+    const lastOpen = { url: URL, mode: "browser" as const, at: "2026-12-18T10:00:00.000Z" };
+    expect(isDuplicateOpen(lastOpen, URL, new Date("2026-12-18T10:00:02.000Z"))).toBe(true);
+    expect(isDuplicateOpen(lastOpen, URL, new Date("2026-12-18T10:00:05.000Z"))).toBe(false);
+    expect(isDuplicateOpen(lastOpen, `${URL}x`, new Date("2026-12-18T10:00:01.000Z"))).toBe(false);
+    expect(isDuplicateOpen(null, URL, new Date())).toBe(false);
   });
 
   test("WebView2 runtime missing (exit 4) falls back to the Edge app window", async () => {
@@ -134,6 +183,7 @@ describe("ui-window command helpers", () => {
     expect(windowExitCode("webview_unavailable", false)).toBe(3);
     expect(windowExitCode("webview2_runtime_missing", false)).toBe(4);
     expect(windowExitCode("window_starting", false)).toBe(5);
+    expect(windowExitCode("focused_behind", true)).toBe(6);
     expect(windowExitCode("internal_error", false)).toBe(1);
   });
 
@@ -179,5 +229,26 @@ describe("tray balloons", () => {
     hints.windowClosed();
     expect(shown).toEqual([FIRST_RUN_HINT.title, WINDOW_CLOSED_HINT.title]);
     expect(Object.keys(readTrayHints(ctx)).sort()).toEqual(["firstRunShownAt", "windowClosedShownAt"]);
+  });
+});
+
+describe("macOS first run: the page in the default browser", () => {
+  const mac = platformFor("darwin");
+
+  test("open ends with code 0: logged as opened, and five quick opens run open once", async () => {
+    const ctx = ctxWith();
+    const { deps, started } = starter(ctx, [{ match: "/usr/bin/open", exitCode: 0 }]);
+    for (let attempt = 0; attempt < 5; attempt++) await openUiWindow(ctx, URL, { ...deps, platform: mac });
+    expect(started).toEqual([["/usr/bin/open", URL]]);
+    expect(readFileSync(windowLogPath(ctx), "utf8")).toContain("opened by: default browser (open)");
+  });
+
+  test("open failing is not reported as opened, and the log names the address to open by hand", async () => {
+    const ctx = ctxWith();
+    const { deps } = starter(ctx, [{ match: "/usr/bin/open", exitCode: 1 }]);
+    const result = await openUiWindow(ctx, URL, { ...deps, platform: mac });
+    expect(result.mode).toBe("none");
+    expect(result.fallbacks).toEqual(["default browser: open exited with code 1"]);
+    expect(readFileSync(windowLogPath(ctx), "utf8")).toContain(`default browser not opened: open exited with code 1; the page is at ${URL}`);
   });
 });

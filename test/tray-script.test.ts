@@ -13,6 +13,13 @@ describe("tray helper script", () => {
     expect(PS_SCRIPT).toContain('GetEnvironmentVariable("GBRAIN_DOCK_TRAY_LABELS")');
   });
 
+  test("a click that opens the window hands the foreground right on before serve starts the window process", () => {
+    const sendAction = PS_SCRIPT.slice(PS_SCRIPT.indexOf("function Send-Action"), PS_SCRIPT.indexOf("$notify = New-Object"));
+    expect(sendAction).toContain("[ForegroundGrant]::AllowAny()");
+    expect(sendAction.indexOf("AllowAny")).toBeLessThan(sendAction.indexOf("WriteLine"));
+    expect(PS_SCRIPT).toContain("AllowSetForegroundWindow(-1)");
+  });
+
   test("the bundled build (what gbrain-dock.exe runs) passes no unicode escapes to PowerShell and keeps the localized labels", async () => {
     const out = mkdtempSync(join(tmpdir(), "gbrain-dock-tray-bundle-"));
     const built = await Bun.build({ entrypoints: [join(import.meta.dir, "..", "src", "ui", "tray.ts")], target: "bun", outdir: out });

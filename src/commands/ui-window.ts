@@ -13,6 +13,7 @@ import { needsOnboarding, uiUrl } from "./launch.ts";
 
 /** Process exit code for a ui-window result, so the opener can tell why the window did not open. */
 export function windowExitCode(code: string, isOk: boolean): number {
+  if (code === "focused_behind") return WINDOW_EXIT.openButBehind;
   if (isOk) return 0;
   if (code === "webview_unavailable") return WINDOW_EXIT.webviewUnavailable;
   if (code === "webview2_runtime_missing") return WINDOW_EXIT.runtimeMissing;

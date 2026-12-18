@@ -176,9 +176,9 @@ export function javaUtf8(text: string): Uint8Array {
   return new TextEncoder().encode(text.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "?"));
 }
 
-/** Command line for provider claude-cli. Empty strings reach claude as real empty arguments (Bun quotes them). */
+/** Command line for provider claude-cli. Empty strings reach claude as real empty arguments (Bun quotes them). No session file is kept, so Dock's own call never shows up as a conversation. */
 export function claudeArgs(claudeBin: string, model: string): string[] {
-  return [claudeBin, "--print", "--output-format", "json", "--model", model, "--tools", "", "--strict-mcp-config", "--setting-sources", ""];
+  return [claudeBin, "--print", "--no-session-persistence", "--output-format", "json", "--model", model, "--tools", "", "--strict-mcp-config", "--setting-sources", ""];
 }
 
 /** Environment for claude: API-key routing removed so the CLI uses its own subscription login. */

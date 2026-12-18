@@ -7,6 +7,7 @@ import type { Ctx } from "../core/context.ts";
 import { DockError, type WorklogEntry } from "../core/contract.ts";
 import type { CaptureItem } from "../core/maintenance-progress.ts";
 import { contentRoot, isDirectory, readUtf8 } from "./worklog-files.ts";
+import { skipReasonsOfRows } from "./session-skip.ts";
 import { readWorklogOrigins } from "./worklog-origin.ts";
 import { listWorklogsIn } from "./worklog-view.ts";
 import { dateOfSlug, localDate, sessionFrontmatter, worklogSlug } from "./worklog.ts";
@@ -24,6 +25,14 @@ interface PageInfo {
 /** Header of each page by path; a page with the same time and size is not read again. */
 const pageCache = new Map<string, PageInfo>();
 
+/** One stored page file of a session. */
+export interface StoredPage {
+  /** sessions/<tool>/<date>/<file> without .md */
+  slug: string;
+  mtime: number;
+  size: number;
+}
+
 export interface SessionRow {
   sessionId: string;
   tool: string;
@@ -33,9 +42,10 @@ export interface SessionRow {
   firstDate: string;
   /** Pages (answer cycles) of the session. */
   cycles: number;
+  pages: StoredPage[];
 }
 
-function collectPages(dir: string, relative: string[], out: { path: string; slug: string; mtime: number; size: number }[]): void {
+function collectPages(dir: string, relative: string[], out: (StoredPage & { path: string })[]): void {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) collectPages(path, [...relative, entry.name], out);
@@ -50,7 +60,7 @@ function collectPages(dir: string, relative: string[], out: { path: string; slug
   }
 }
 
-function pageInfo(page: { path: string; slug: string; mtime: number; size: number }): PageInfo {
+function pageInfo(page: StoredPage & { path: string }): PageInfo {
   const signature = `${page.mtime}:${page.size}`;
   const cached = pageCache.get(page.path);
   if (cached?.signature === signature) return cached;
@@ -73,7 +83,7 @@ export function loadSessionRows(ctx: Ctx): { root: string; rows: SessionRow[] } 
   }
   const sessionsDir = join(root, "sessions");
   if (!isDirectory(sessionsDir)) return null;
-  const pages: { path: string; slug: string; mtime: number; size: number }[] = [];
+  const pages: (StoredPage & { path: string })[] = [];
   collectPages(sessionsDir, [], pages);
   const today = localDate(ctx.now());
   const sessions = new Map<string, SessionRow>();
@@ -81,14 +91,24 @@ export function loadSessionRows(ctx: Ctx): { root: string; rows: SessionRow[] } 
     const header = pageInfo(page);
     const date = dateOfSlug(page.slug, today);
     const row = sessions.get(header.sessionId);
-    if (!row) sessions.set(header.sessionId, { sessionId: header.sessionId, tool: page.slug.split("/")[1] ?? "", title: header.title, cwd: header.cwd, capturedAt: page.mtime, firstDate: date, cycles: 1 });
+    const stored: StoredPage = { slug: page.slug, mtime: page.mtime, size: page.size };
+    if (!row) sessions.set(header.sessionId, { sessionId: header.sessionId, tool: page.slug.split("/")[1] ?? "", title: header.title, cwd: header.cwd, capturedAt: page.mtime, firstDate: date, cycles: 1, pages: [stored] });
     else {
       row.cycles++;
+      row.pages.push(stored);
       row.capturedAt = Math.max(row.capturedAt, page.mtime);
       if (date < row.firstDate) row.firstDate = date;
     }
   }
   return { root, rows: [...sessions.values()] };
+}
+
+/** The stored sessions that are conversations of a person (the lists and counts show these); the import still sees every stored session through loadSessionRows. */
+export function loadConversationRows(ctx: Ctx): { root: string; rows: SessionRow[] } | null {
+  const loaded = loadSessionRows(ctx);
+  if (!loaded) return null;
+  const skippedIds = skipReasonsOfRows(ctx, loaded.root, loaded.rows);
+  return skippedIds.size ? { root: loaded.root, rows: loaded.rows.filter((row) => !skippedIds.has(row.sessionId)) } : loaded;
 }
 
 /** The worklog page of each session, by "<date>/<id>" (the worklog slug without its prefix). */
@@ -104,7 +124,7 @@ export function worklogKey(row: Pick<SessionRow, "sessionId" | "firstDate">): { 
 
 /** The newest `limit` captured sessions and how many there are in all. */
 export function listRecentCaptures(ctx: Ctx, limit: number): { items: CaptureItem[]; total: number } {
-  const loaded = loadSessionRows(ctx);
+  const loaded = loadConversationRows(ctx);
   if (!loaded) return { items: [], total: 0 };
   const newest = [...loaded.rows].sort((a, b) => b.capturedAt - a.capturedAt).slice(0, Math.max(1, limit));
   const worklogs = worklogsOf(loaded.root);

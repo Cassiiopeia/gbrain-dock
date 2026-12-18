@@ -39,7 +39,7 @@ import { OnboardingFlow } from "../onboarding/flow.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { buildFlowTasks, type FlowServices } from "../onboarding/flow-tasks.ts";
 import { HealthWatch } from "../onboarding/watch.ts";
-import { syncManagedHarnesses, type HarnessSyncDeps } from "./harness-sync.ts";
+import { syncManagedHarnessesInOrder, type HarnessSyncDeps } from "./harness-sync.ts";
 import { snapshotLegacyConnections } from "../harness/legacy-notice.ts";
 import { Steady } from "./steady.ts";
 
@@ -251,15 +251,18 @@ function startServices(ctx: Ctx, deps: SupervisorDeps, services: Services): void
   services.gbrainUpdate.start();
   services.watch.start();
   // Managed omp/pi files follow the running app: a new version brings new extension and MCP entry renders.
-  if (deps.scheduleTickMs !== 0 || deps.harnessSync) void syncManagedHarnesses(ctx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) });
+  if (shouldSyncHarnesses(deps)) void syncManagedHarnessesInOrder(ctx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) });
 }
+
+/** Tests that turn the ticks off do not touch the harness files unless they ask for it. */
+const shouldSyncHarnesses = (deps: SupervisorDeps): boolean => deps.scheduleTickMs !== 0 || deps.harnessSync !== undefined;
 
 async function openEngineApi(ctx: Ctx, deps: SupervisorDeps, token: string, services: Services, selfUpdate: SelfUpdater, shutdown: (reason: string) => void): Promise<ReturnType<typeof startEngineApi>> {
   const { server, queue, ollama, maintenance, gbrainUpdate, flow, watch } = services;
   try {
     const log = makeAppLog(ctx, () => [token]);
     const ui = deps.ui === undefined ? serveUiMount(ctx, token, log) : (deps.ui ?? undefined);
-    return startEngineApi({ ctx, log, token, queue, server, ollama, maintenance, backfill: services.backfill, gbrainUpdate, onboarding: { flow, watch }, fetch: deps.fetch, reg: deps.reg, shutdown, loadUpdate: deps.loadUpdate, selfUpdate, ui }, ctx.config.uiPort);
+    return startEngineApi({ ctx, log, token, queue, server, ollama, maintenance, backfill: services.backfill, gbrainUpdate, onboarding: { flow, watch }, syncHarnesses: shouldSyncHarnesses(deps) ? (savedCtx) => syncManagedHarnessesInOrder(savedCtx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) }) : undefined, fetch: deps.fetch, reg: deps.reg, shutdown, loadUpdate: deps.loadUpdate, selfUpdate, ui }, ctx.config.uiPort);
   } catch (e) {
     // Bun.serve fails here only when it cannot bind the port; the message carries the OS detail.
     rmSync(uiTokenPath(ctx), { force: true });

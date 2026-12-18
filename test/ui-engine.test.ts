@@ -18,6 +18,7 @@ import { createEngineAdapter, countAppliedSteps, mapDoctorChecks, mapFolderEntri
 import { serveUiMount } from "../src/ui/server.ts";
 import type { PlanView } from "../src/ui/types.ts";
 import { fakeFetch, tempCtx } from "./engine-helpers.ts";
+import { seedStoredSessions } from "./session-fixtures.ts";
 
 // Storing a secret starts a real PowerShell process: 4-5 s per test on a quiet PC, over the 5 s default on a busy one.
 setDefaultTimeout(30_000);
@@ -507,5 +508,18 @@ describe("language model that needs no API key", () => {
     const view = mapEngineStatus(status, ctx.config, [], null, new Date());
     expect(view.onboardingCompleted).toBe(false);
     expect(view.components.find((component) => component.id === "llm")!.health).toBe("degraded");
+  });
+});
+
+describe("cleanup of sessions that are no conversation, through the UI API", () => {
+  test("the plan reaches the screen and a removal without a stored token is refused in plain words", async () => {
+    const { ui, adapter } = makeServe(seedStoredSessions());
+    const plan = (await (await ui("GET", "/api/sessions/cleanup")).json()).data;
+    expect(plan.candidates.map((candidate: { sessionId: string }) => candidate.sessionId)).toEqual(["greet-1", "run-1"]);
+    expect(plan.restorablePages).toBe(0);
+    expect((await adapter.getSessionCleanupPlan()).pages).toBe(3);
+    const refused = await (await ui("POST", "/api/sessions/cleanup", { body: {} })).json();
+    expect(refused.ok).toBe(false);
+    expect(refused.code).toBe("gbrain_unreachable");
   });
 });

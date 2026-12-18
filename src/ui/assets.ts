@@ -86,6 +86,7 @@ import viewsServerMembersJs from "../../assets/ui/views/server-members.js" with 
 import viewsServerSharedJs from "../../assets/ui/views/server-shared.js" with { type: "text" };
 import viewsServerTeamsJs from "../../assets/ui/views/server-teams.js" with { type: "text" };
 import viewsServerJs from "../../assets/ui/views/server.js" with { type: "text" };
+import viewsSessionsCleanupJs from "../../assets/ui/views/sessions-cleanup.js" with { type: "text" };
 import viewsSessionsListJs from "../../assets/ui/views/sessions-list.js" with { type: "text" };
 import viewsSessionsJs from "../../assets/ui/views/sessions.js" with { type: "text" };
 import viewsSetRowsJs from "../../assets/ui/views/set-rows.js" with { type: "text" };
@@ -208,6 +209,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/server-shared.js": { body: text(viewsServerSharedJs), contentType: JS },
   "/views/server-teams.js": { body: text(viewsServerTeamsJs), contentType: JS },
   "/views/server.js": { body: text(viewsServerJs), contentType: JS },
+  "/views/sessions-cleanup.js": { body: text(viewsSessionsCleanupJs), contentType: JS },
   "/views/sessions-list.js": { body: text(viewsSessionsListJs), contentType: JS },
   "/views/sessions.js": { body: text(viewsSessionsJs), contentType: JS },
   "/views/set-rows.js": { body: text(viewsSetRowsJs), contentType: JS },

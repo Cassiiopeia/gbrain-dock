@@ -39,6 +39,13 @@ function renderHash(ctx: Ctx): string {
   return sha256(renderExtension("omp", ctx.config) + renderExtension("pi", ctx.config)).slice(0, 16);
 }
 
+/** True when the omp and pi files rendered from this config differ from what the last sync wrote: a setting changed and the files still hold the old one. */
+export function hasHarnessRenderChanged(ctx: Ctx): boolean {
+  const previous = readJsonObject(harnessSyncPath(ctx));
+  const last = previous.state === "ok" ? (previous.value as Partial<SyncState>) : {};
+  return last.renderHash !== renderHash(ctx);
+}
+
 interface PlanReport {
   plans?: { target: { id: string }; steps: { op: string; item: string; reason?: string }[] }[];
 }
@@ -48,6 +55,14 @@ interface ApplyReport {
 }
 
 const CHANGED = new Set(["written", "updated", "removed", "restored"]);
+
+let syncInFlight: Promise<void> = Promise.resolve();
+
+/** Runs a sync after the one that is going (a setting changed during a sync is applied right after it, never at the same time). */
+export function syncManagedHarnessesInOrder(ctx: Ctx, deps: HarnessSyncDeps): Promise<void> {
+  syncInFlight = syncInFlight.then(() => syncManagedHarnesses(ctx, deps));
+  return syncInFlight;
+}
 
 /** Applies omp and pi once and logs one `[harness]` line per profile that changed or kept something back. Never throws. */
 export async function syncManagedHarnesses(ctx: Ctx, deps: HarnessSyncDeps): Promise<void> {

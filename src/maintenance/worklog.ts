@@ -170,12 +170,8 @@ function walkMarkdown(dir: string, rel: string, out: string[]): void {
   }
 }
 
-/** sessions/**.md grouped by session id, files joined in path order, sessions ordered by id. */
-export function readSessions(root: string, today: string): SessionDoc[] {
-  const sessionsDir = join(root, "sessions");
-  if (!isDirectory(sessionsDir)) return [];
-  const files: string[] = [];
-  walkMarkdown(sessionsDir, "", files);
+/** Page files (relative to sessions/, platform separator) grouped by session id, files joined in path order, sessions ordered by id. */
+function groupSessionFiles(sessionsDir: string, files: string[], today: string): SessionDoc[] {
   files.sort(comparePaths);
   const sessions = new Map<string, SessionDoc>();
   for (const rel of files) {
@@ -203,6 +199,22 @@ export function readSessions(root: string, today: string): SessionDoc[] {
     session.lastDate = session.lastDate === "" || date > session.lastDate ? date : session.lastDate;
   }
   return [...sessions.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** sessions/**.md grouped by session id, files joined in path order, sessions ordered by id. */
+export function readSessions(root: string, today: string): SessionDoc[] {
+  const sessionsDir = join(root, "sessions");
+  if (!isDirectory(sessionsDir)) return [];
+  const files: string[] = [];
+  walkMarkdown(sessionsDir, "", files);
+  return groupSessionFiles(sessionsDir, files, today);
+}
+
+/** One stored session read from its own page slugs (sessions/<tool>/<date>/<file>): the same result as readSessions for it, without walking every folder. */
+export function readSessionPages(root: string, slugs: readonly string[], today: string): SessionDoc | null {
+  const separator = process.platform === "win32" ? "\\" : "/";
+  const files = slugs.map((slug) => `${slug.slice("sessions/".length)}.md`.replace(/\//g, separator));
+  return groupSessionFiles(join(root, "sessions"), files, today)[0] ?? null;
 }
 
 /** Jackson's writeValueAsString for a string: escapes " \ and control chars (\\uXXXX upper-case hex); non-ASCII stays raw. */

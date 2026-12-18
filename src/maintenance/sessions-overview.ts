@@ -1,9 +1,10 @@
 // The sessions overview: totals, counts per tool and a filtered page of the sessions gbrain stored.
 // A session is summarized when a worklog page exists for it (the same rule the recent-captures list uses).
+// Sessions that are no conversation of a person (tool runs, greetings) are left out of every count and list.
 
 import type { Ctx } from "../core/context.ts";
 import type { SessionCounts, SessionListItem, SessionsOverview, SessionsQuery, SessionToolCounts } from "../core/sessions-overview.ts";
-import { loadSessionRows, worklogKey, worklogsOf, type SessionRow } from "./captures.ts";
+import { loadConversationRows, worklogKey, worklogsOf, type SessionRow } from "./captures.ts";
 import { summaryStamp } from "./summarizer.ts";
 import { actionFor } from "../core/failure-reason.ts";
 import { isGivenUp, MAX_SESSION_ATTEMPTS, readFailureLedger } from "./summary-failure.ts";
@@ -50,7 +51,7 @@ function givenUpSessions(ctx: Ctx, root: string, pendingIds: Set<string>): Map<s
 export function buildSessionsOverview(ctx: Ctx, query: SessionsQuery = {}): SessionsOverview {
   const limit = Math.min(MAX_LIMIT, Math.max(1, Math.floor(query.limit ?? DEFAULT_LIMIT)));
   const offset = Math.max(0, Math.floor(query.offset ?? 0));
-  const loaded = loadSessionRows(ctx);
+  const loaded = loadConversationRows(ctx);
   const totals = emptyCounts();
   if (!loaded) return { totals, tools: [], items: [], matched: 0, offset, limit };
 

@@ -2,7 +2,7 @@
 
 import type { MaintenanceRun } from "../core/contract.ts";
 import type { MaintenanceProgress } from "../core/maintenance-progress.ts";
-import type { SessionsOverview } from "../core/sessions-overview.ts";
+import type { SessionCleanupPlan, SessionCleanupResult, SessionRestoreResult, SessionsOverview } from "../core/sessions-overview.ts";
 import type { LogFileList } from "../logs/files.ts";
 import type { LogPage } from "../logs/merge.ts";
 import type { EngineCalls } from "./engine-calls.ts";
@@ -29,6 +29,9 @@ export function logMethods(calls: EngineCalls): LogMethods {
     cancelMaintenance: () => calls.call<{ cancelled: boolean }>("POST", "/maintenance/cancel", {}),
     retrySummaryFailures: () => calls.call<MaintenanceRun>("POST", "/summarize/retry-failed", {}),
     getSessions: (params) => calls.call<SessionsOverview>("GET", `/sessions?${new URLSearchParams(params).toString()}`),
+    getSessionCleanupPlan: () => calls.call<SessionCleanupPlan>("GET", "/sessions/cleanup"),
+    cleanupSessions: () => calls.call<SessionCleanupResult>("POST", "/sessions/cleanup", {}),
+    restoreSessionCleanup: () => calls.call<SessionRestoreResult>("POST", "/sessions/cleanup/restore", {}),
   };
 }
 

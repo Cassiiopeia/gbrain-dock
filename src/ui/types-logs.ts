@@ -2,7 +2,7 @@
 
 import type { MaintenanceRun } from "../core/contract.ts";
 import type { MaintenanceProgress } from "../core/maintenance-progress.ts";
-import type { SessionsOverview } from "../core/sessions-overview.ts";
+import type { SessionCleanupPlan, SessionCleanupResult, SessionRestoreResult, SessionsOverview } from "../core/sessions-overview.ts";
 import type { LogFileList } from "../logs/files.ts";
 import type { LogPage } from "../logs/merge.ts";
 
@@ -26,4 +26,10 @@ export interface LogViewMethods {
   retrySummaryFailures(): Promise<MaintenanceRun>;
   /** The stored sessions: totals, counts per tool and one filtered page; params are the query string of GET /sessions (tool, from, to, state, q, offset, limit). */
   getSessions(params: Record<string, string>): Promise<SessionsOverview>;
+  /** The stored sessions that are no conversation of a person (nothing is changed) and what a restore would put back. */
+  getSessionCleanupPlan(): Promise<SessionCleanupPlan>;
+  /** Soft-removes the planned sessions; gbrain keeps the pages for restoreHours. */
+  cleanupSessions(): Promise<SessionCleanupResult>;
+  /** Puts back the pages the cleanups inside the recovery window removed. */
+  restoreSessionCleanup(): Promise<SessionRestoreResult>;
 }

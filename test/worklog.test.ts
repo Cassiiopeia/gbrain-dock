@@ -237,7 +237,7 @@ describe("summarizer", () => {
     };
     const summary = await makeSummarizer(ctx, { spawn })("대화");
     expect(summary).toBe("요약 본문");
-    expect(calls[0].cmd).toEqual(["C:/bin/claude.exe", "--print", "--output-format", "json", "--model", "claude-haiku-5-5", "--tools", "", "--strict-mcp-config", "--setting-sources", ""]);
+    expect(calls[0].cmd).toEqual(["C:/bin/claude.exe", "--print", "--no-session-persistence", "--output-format", "json", "--model", "claude-haiku-5-5", "--tools", "", "--strict-mcp-config", "--setting-sources", ""]);
     expect(calls[0].cmd).toEqual(claudeArgs("C:/bin/claude.exe", "claude-haiku-5-5"));
     const expectedEnv: Record<string, string> = { PATH: "x", KEEP: "y" };
     if (process.platform !== "win32") expectedEnv.anthropic_auth_token = "t";

@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 0.19.0  
-**Last updated:** 2026-12-18T03:53:13Z  
+**Current version:** 0.20.0  
+**Last updated:** 2026-12-18T07:38:54Z  
+
+---
+
+## [0.20.0] - 2026-12-18
+
+**PR:** #259  
+
+**New features**
+- When an AI tool uses its own gbrain instead of gbrain-dock's, the AI tools screen now has a "Use gbrain-dock's brain" button that saves your own entry to a backup first and then switches the tool over
+- "Restore my entry" (or turning the tool off) puts your own entry back from that backup, and nothing is ever replaced without your click
+- The same switch is available from the command line for a profile you name: `harness replace` and `harness restore`
+
+**Bug fixes**
+- AI tools that gbrain-dock connected now show "Connected" in the AI tools list instead of "Not connected"
 
 ---
 

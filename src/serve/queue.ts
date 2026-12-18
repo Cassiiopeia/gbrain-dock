@@ -126,6 +126,7 @@ export class MaintenanceQueue {
     this.onEvent(`running job ${job.id} (${job.kind})`);
     const shouldStopServer = spec.stopServer !== false && this.server !== null;
     const notes: string[] = [];
+    const stoppedAtMs = Date.now();
     let isFailed = false;
     let jobResult: unknown = undefined;
     let error: unknown = null;
@@ -154,6 +155,8 @@ export class MaintenanceQueue {
           isFailed = true;
           notes.push(`server restart: ${errorMessage(e)}`);
         }
+        // Stop > job > start > healthy (or the wait gave up): what a person using gbrain meanwhile felt
+        job.serverDownMs = Date.now() - stoppedAtMs;
       }
     }
     job.state = isFailed ? "failed" : "done";

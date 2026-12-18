@@ -54,6 +54,7 @@
   "engine-calls.filesInUse": "다른 프로그램이 gbrain 파일을 쓰고 있습니다. AI 도구를 닫고 다시 시도해 주세요.",
   "engine-calls.noBackup": "아직 되돌아갈 이전 버전이 없습니다.",
   "engine-calls.upToDate": "이미 최신입니다.",
+  "engine-calls.toolInUse": "방금 AI 도구가 gbrain을 사용했습니다. 업데이트하면 gbrain이 잠시 멈추니 먼저 확인해 주세요.",
   "engine-calls.noGbrain": "gbrain이 아직 설치되지 않았습니다. 대시보드에서 복구를 눌러 주세요.",
   "engine-calls.notConnected": "아직 gbrain에 연결되지 않았습니다. 대시보드에서 복구를 눌러 주세요.",
   "engine-calls.noBrain": "지식 저장소가 아직 없습니다. 초기 설정을 먼저 마쳐 주세요.",

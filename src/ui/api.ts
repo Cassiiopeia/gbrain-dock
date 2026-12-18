@@ -54,7 +54,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     getGbrainUpdate: () => impl.getGbrainUpdate(),
     checkGbrainUpdate: () => impl.checkGbrainUpdate(),
     updateGbrainSettings: (patch) => impl.updateGbrainSettings(patch),
-    applyGbrainUpdate: () => impl.applyGbrainUpdate(),
+    applyGbrainUpdate: (request) => impl.applyGbrainUpdate(request),
     rollbackGbrainUpdate: () => impl.rollbackGbrainUpdate(),
     getSettings: () => impl.getSettings(),
     getLlm: () => impl.getLlm(),

@@ -28,8 +28,8 @@ export * from "./gbrain-restore.ts";
 export * from "./gbrain-install.ts";
 
 export const STABLE_CHANNEL = "stable";
-/** After an update that could not start (nothing was changed), the automatic check tries the same build again this many hours later. */
-export const RETRY_AFTER_NOT_STARTED_HOURS = 24;
+/** After an update that could not start (nothing changed) or was rolled back (old version restored), the automatic check tries the same build again this many hours later. */
+export const RETRY_AFTER_FAILED_UPDATE_HOURS = 24;
 export const DEFAULT_GBRAIN_REPO = "garrytan/gbrain";
 
 export interface LatestGbrain extends GbrainBuild {
@@ -48,6 +48,10 @@ export interface GbrainUpdateResult {
   error: string | null;
   /** Step log: "backup ok", "install ok", ... */
   steps: string[];
+  /** Milliseconds the gbrain server was stopped for this job (stop > job > start > healthy); absent when it was never stopped. */
+  serverDownMs?: number | null;
+  /** The phase that failed (install, migrate, start, verify, harness), set when a failed update was rolled back. */
+  failedPhase?: string | null;
 }
 
 export interface GbrainUpdateState {
@@ -194,15 +198,16 @@ export function readUpdateState(ctx: Ctx): GbrainUpdateState {
 /** A failed update or rollback whose restore failed too. */
 export const isRestoreBroken = (result: GbrainUpdateResult | null): boolean => result?.state === "failed" && result.steps.some((step) => step.startsWith("restore failed"));
 
-/** Why an automatic run leaves `latest` alone: restore failed (any build), an update to it failed, it could not start a moment ago, or a manual rollback left it. Manual apply still works. */
+/** Why an automatic run leaves `latest` alone: restore failed (any build), it could not start or was rolled back a moment ago, or a manual rollback left it. Manual apply still works. */
 export function autoHoldReason(lastResult: GbrainUpdateResult | null, latest: GbrainBuild | null, now: Date = new Date()): string | null {
   if (!lastResult || !latest) return null;
   // The engine could not be put back: installing any build on top of it could make it worse.
   if (isRestoreBroken(lastResult)) return "the last update could not be undone; automatic updates are paused";
-  // Nothing was changed and the server kept running: the same build is tried again after a day, not never
-  if (lastResult.action === "update" && lastResult.state === "aborted" && isSameBuild(lastResult.to, latest)) {
-    const retryAt = new Date(Date.parse(lastResult.at) + RETRY_AFTER_NOT_STARTED_HOURS * 3_600_000);
-    return retryAt > now ? `the update to ${latest.version ?? latest.commit} could not start and nothing was changed; trying again after ${retryAt.toISOString()}` : null;
+  // Could not start (nothing changed) or was rolled back (old version restored): the same build is tried again after a day, not never
+  if (lastResult.action === "update" && (lastResult.state === "aborted" || lastResult.state === "rolled_back") && isSameBuild(lastResult.to, latest)) {
+    const retryAt = new Date(Date.parse(lastResult.at) + RETRY_AFTER_FAILED_UPDATE_HOURS * 3_600_000);
+    const outcome = lastResult.state === "aborted" ? "could not start and nothing was changed" : "failed and the previous version was put back";
+    return retryAt > now ? `the update to ${latest.version ?? latest.commit} ${outcome}; trying again after ${retryAt.toISOString()}` : null;
   }
   if (lastResult.action === "update" && lastResult.state !== "updated" && isSameBuild(lastResult.to, latest)) {
     return `the update to ${latest.version ?? latest.commit} ended ${lastResult.state}; not retried automatically`;

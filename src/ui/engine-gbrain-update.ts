@@ -39,7 +39,7 @@ export function gbrainUpdateMethods(calls: EngineCalls): GbrainUpdateMethods {
       await calls.putConfig({ gbrain: next });
       return send("GET", "/gbrain/update");
     },
-    applyGbrainUpdate: () => send("POST", "/gbrain/update/apply", {}),
+    applyGbrainUpdate: (request) => send("POST", "/gbrain/update/apply", request?.isBusyConfirmed === true ? { isBusyConfirmed: true } : {}),
     rollbackGbrainUpdate: () => send("POST", "/gbrain/update/rollback", {}),
   };
 }

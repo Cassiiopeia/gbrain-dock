@@ -2,6 +2,7 @@
 //   run/ui-window.json   the open window (pid, window handle, how it opened; closedAt once it is closed)
 //   ui-window-state.json the last size and position, restored on the next start
 //   run/ui-window-fallback.json  why the last open did not end in the WebView2 window (absent once it did)
+//   run/ui-last-open.json  the last Edge app window or browser open (url, time): a repeat within a few seconds is not opened again
 //   logs/ui-window.log   one line per open: which path (WebView2 window, Edge app window, browser) and why
 //   tray-hints.json      which one-time tray balloons were already shown
 
@@ -34,6 +35,13 @@ export interface WindowFallback {
   at: string;
 }
 
+/** The last open that went to the Edge app window or the browser (the WebView2 window keeps itself single). */
+export interface LastOpen {
+  url: string;
+  mode: Exclude<WindowMode, "webview2">;
+  at: string;
+}
+
 export interface TrayHints {
   firstRunShownAt?: string;
   windowClosedShownAt?: string;
@@ -43,6 +51,7 @@ type StateCtx = Pick<Ctx, "stateDir">;
 
 export const windowRecordPath = (ctx: StateCtx) => join(ctx.stateDir, "run", "ui-window.json");
 export const windowFallbackPath = (ctx: StateCtx) => join(ctx.stateDir, "run", "ui-window-fallback.json");
+export const lastOpenPath = (ctx: StateCtx) => join(ctx.stateDir, "run", "ui-last-open.json");
 export const windowStatePath = (ctx: StateCtx) => join(ctx.stateDir, "ui-window-state.json");
 export const windowLogPath = (ctx: StateCtx) => join(ctx.stateDir, "logs", "ui-window.log");
 export const trayHintsPath = (ctx: StateCtx) => join(ctx.stateDir, "tray-hints.json");
@@ -80,6 +89,27 @@ export function writeWindowFallback(ctx: StateCtx, fallback: WindowFallback): vo
 
 export function clearWindowFallback(ctx: StateCtx): void {
   rmSync(windowFallbackPath(ctx), { force: true });
+}
+
+/** A second open of the same address inside this time shows nothing new: a page outside the WebView2 window cannot be found again to bring forward. */
+export const DUPLICATE_OPEN_WINDOW_MILLISECONDS = 3000;
+
+export function readLastOpen(ctx: StateCtx): LastOpen | null {
+  const read = readJsonObject(lastOpenPath(ctx));
+  if (read.state !== "ok") return null;
+  const { url, mode, at } = read.value as Partial<LastOpen>;
+  return typeof url === "string" && (mode === "edge-app" || mode === "browser") && typeof at === "string" ? { url, mode, at } : null;
+}
+
+export function writeLastOpen(ctx: StateCtx, lastOpen: LastOpen): void {
+  writeJsonAtomic(lastOpenPath(ctx), lastOpen);
+}
+
+/** The same address was opened outside the WebView2 window moments ago. */
+export function isDuplicateOpen(lastOpen: LastOpen | null, url: string, now: Date): boolean {
+  if (!lastOpen || lastOpen.url !== url) return false;
+  const ageMilliseconds = now.getTime() - Date.parse(lastOpen.at);
+  return ageMilliseconds >= 0 && ageMilliseconds < DUPLICATE_OPEN_WINDOW_MILLISECONDS;
 }
 
 const isFiniteInt = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value);

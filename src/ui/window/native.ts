@@ -3,6 +3,8 @@
 // Loaded only by `gbrain-dock ui-window` and the opener, never by tests on other platforms.
 
 import { dlopen, FFIType, JSCallback, ptr, type Pointer } from "bun:ffi";
+import { bringToFront, type FrontOps, type FrontResult } from "./front.ts";
+import { centerOf, moveRectIntoView, packPoint, type Rect } from "./placement.ts";
 
 /** UTF-8 C string for the webview API. */
 const utf8 = (text: string) => ptr(new TextEncoder().encode(`${text}\0`));
@@ -17,15 +19,25 @@ const WM_SETICON = 0x80;
 const IMAGE_ICON = 1;
 const LR_LOADFROMFILE = 0x10;
 const MONITOR_DEFAULTTONULL = 0;
+const GA_ROOT = 2;
+const HWND_TOPMOST = -1n;
+const HWND_NOTOPMOST = -2n;
+const SWP_NOSIZE = 0x1;
+const SWP_NOMOVE = 0x2;
+const SWP_NOZORDER = 0x4;
+const SWP_NOACTIVATE = 0x10;
+const SWP_SHOWWINDOW = 0x40;
+/** FlashWindowEx: flash the caption and the taskbar button until the window comes to the foreground (FLASHW_ALL | FLASHW_TIMERNOFG). */
+const FLASH_UNTIL_FOREGROUND = 0xf;
+/** sizeof(FLASHWINFO) on x64: cbSize, padding, hwnd, dwFlags, uCount, dwTimeout. */
+const FLASHINFO_BYTES = 32;
+/** sizeof(MONITORINFO): cbSize, rcMonitor, rcWork, dwFlags (10 x 4 bytes). */
+const MONITORINFO_BYTES = 40;
 /** sizeof(WINDOWPLACEMENT): length, flags, showCmd, ptMinPosition, ptMaxPosition, rcNormalPosition (11 x 4 bytes). */
 const PLACEMENT_BYTES = 44;
 export const SW_SHOWMAXIMIZED = 3;
 
-export interface Placement {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
+export interface Placement extends Rect {
   maximized: boolean;
 }
 
@@ -48,21 +60,148 @@ function loadUser32() {
 let user32: ReturnType<typeof loadUser32> | null = null;
 const user = () => (user32 ??= loadUser32());
 
-/** Brings an existing top-level window to the front, restoring it when minimized. */
-export function focusWindow(hwnd: number): boolean {
-  const u = user().symbols;
-  const handle = hwnd as unknown as Pointer;
-  if (!u.IsWindow(handle)) return false;
-  if (u.IsIconic(handle)) u.ShowWindow(handle, SW_RESTORE);
-  else u.ShowWindow(handle, SW_SHOW);
-  u.BringWindowToTop(handle);
-  u.SetForegroundWindow(handle);
-  return true;
+/** Window functions behind the front switch and the move into view; loaded apart so a missing export cannot break the rest. */
+function loadFrontApi() {
+  return {
+    user: dlopen("user32.dll", {
+      GetForegroundWindow: { args: [], returns: FFIType.ptr },
+      GetWindowThreadProcessId: { args: [FFIType.ptr, FFIType.ptr], returns: FFIType.u32 },
+      AttachThreadInput: { args: [FFIType.u32, FFIType.u32, FFIType.i32], returns: FFIType.i32 },
+      SetWindowPos: { args: [FFIType.ptr, FFIType.i64, FFIType.i32, FFIType.i32, FFIType.i32, FFIType.i32, FFIType.u32], returns: FFIType.i32 },
+      FlashWindowEx: { args: [FFIType.ptr], returns: FFIType.i32 },
+      GetWindowRect: { args: [FFIType.ptr, FFIType.ptr], returns: FFIType.i32 },
+      IsZoomed: { args: [FFIType.ptr], returns: FFIType.i32 },
+      WindowFromPoint: { args: [FFIType.i64], returns: FFIType.ptr },
+      GetAncestor: { args: [FFIType.ptr, FFIType.u32], returns: FFIType.ptr },
+      EnumDisplayMonitors: { args: [FFIType.ptr, FFIType.ptr, FFIType.function, FFIType.ptr], returns: FFIType.i32 },
+      GetMonitorInfoW: { args: [FFIType.ptr, FFIType.ptr], returns: FFIType.i32 },
+    }).symbols,
+    currentThreadId: dlopen("kernel32.dll", { GetCurrentThreadId: { args: [], returns: FFIType.u32 } }).symbols.GetCurrentThreadId,
+  };
 }
 
-/** Lets the window process this process starts take the foreground (the launcher holds it after a double-click). */
-export function allowForegroundForChildren(): void {
-  user().symbols.AllowSetForegroundWindow(0xffffffff);
+let frontApi: ReturnType<typeof loadFrontApi> | null = null;
+const front = () => (frontApi ??= loadFrontApi());
+const frontUser = () => front().user;
+
+const asHandle = (hwnd: number) => hwnd as unknown as Pointer;
+
+/** The window belongs to the process that recorded it (a window handle can be reused by another program after a crash). */
+export function isWindowOfProcess(hwnd: number, pid: number): boolean {
+  if (!user().symbols.IsWindow(asHandle(hwnd))) return false;
+  const owner = new Uint32Array(1);
+  frontUser().GetWindowThreadProcessId(asHandle(hwnd), ptr(owner));
+  return owner[0] === pid;
+}
+
+/** Work areas (monitor minus taskbar) of every connected monitor. */
+function listWorkAreas(): Rect[] {
+  const areas: Rect[] = [];
+  const api = frontUser();
+  const callback = new JSCallback(
+    (monitor: Pointer) => {
+      const info = new Int32Array(MONITORINFO_BYTES / 4);
+      info[0] = MONITORINFO_BYTES;
+      if (api.GetMonitorInfoW(monitor, ptr(info))) areas.push({ left: info[5], top: info[6], right: info[7], bottom: info[8] });
+      return 1;
+    },
+    { args: [FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.ptr], returns: FFIType.i32 },
+  );
+  try {
+    api.EnumDisplayMonitors(null, null, callback.ptr, null);
+  } finally {
+    callback.close();
+  }
+  return areas;
+}
+
+function windowRect(hwnd: number): Rect | null {
+  const rect = new Int32Array(4);
+  return frontUser().GetWindowRect(asHandle(hwnd), ptr(rect)) ? { left: rect[0], top: rect[1], right: rect[2], bottom: rect[3] } : null;
+}
+
+/** Moves a window that lies outside every monitor (or has its title bar out of reach) into the nearest work area; null when it was fine. */
+export function moveWindowIntoView(hwnd: number): { from: Rect; to: Rect } | null {
+  const handle = asHandle(hwnd);
+  // A minimized window reports a parked rectangle far off screen, and a maximized one is placed by Windows itself.
+  if (user().symbols.IsIconic(handle) || frontUser().IsZoomed(handle)) return null;
+  const from = windowRect(hwnd);
+  if (!from) return null;
+  const to = moveRectIntoView(from, listWorkAreas());
+  if (!to) return null;
+  frontUser().SetWindowPos(handle, 0n, to.left, to.top, to.right - to.left, to.bottom - to.top, SWP_NOZORDER | SWP_NOACTIVATE);
+  return { from, to };
+}
+
+const describeRect = (rect: Rect) => `${rect.left},${rect.top} ${rect.right - rect.left}x${rect.bottom - rect.top}`;
+
+/** The real Win32 operations of the front switch for one window. */
+function frontOps(hwnd: number): FrontOps {
+  const u = user().symbols;
+  const f = frontUser();
+  const handle = asHandle(hwnd);
+  const requestForeground = () => {
+    u.BringWindowToTop(handle);
+    u.SetForegroundWindow(handle);
+  };
+  return {
+    isMinimized: () => u.IsIconic(handle) !== 0,
+    showOrRestore: () => void u.ShowWindow(handle, u.IsIconic(handle) ? SW_RESTORE : SW_SHOW),
+    moveIntoView() {
+      const moved = moveWindowIntoView(hwnd);
+      return moved ? `moved into view (${describeRect(moved.from)} -> ${describeRect(moved.to)})` : null;
+    },
+    isForeground: () => Number(f.GetForegroundWindow()) === hwnd,
+    requestForeground,
+    requestForegroundWithInputAttached() {
+      const foreground = f.GetForegroundWindow();
+      if (!foreground || Number(foreground) === hwnd) return;
+      // Windows lets a thread switch the foreground when it shares input state with the thread that owns it.
+      const foregroundThread = f.GetWindowThreadProcessId(foreground, null);
+      const thisThread = front().currentThreadId();
+      f.AttachThreadInput(thisThread, foregroundThread, 1);
+      try {
+        requestForeground();
+      } finally {
+        f.AttachThreadInput(thisThread, foregroundThread, 0);
+      }
+    },
+    raiseAboveOthers() {
+      const flags = SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW;
+      const isRaised = f.SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0, flags) !== 0;
+      f.SetWindowPos(handle, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+      return isRaised;
+    },
+    flashTaskbarButton() {
+      const bytes = new Uint8Array(FLASHINFO_BYTES);
+      const info = new DataView(bytes.buffer);
+      info.setUint32(0, FLASHINFO_BYTES, true);
+      info.setBigUint64(8, BigInt(hwnd), true);
+      info.setUint32(16, FLASH_UNTIL_FOREGROUND, true);
+      // The return value is the previous caption state, not a success flag.
+      f.FlashWindowEx(ptr(bytes));
+    },
+    isVisibleAtCenter() {
+      const rect = windowRect(hwnd);
+      if (!rect) return false;
+      const { x, y } = centerOf(rect);
+      const top = f.WindowFromPoint(packPoint(x, y));
+      return !!top && Number(f.GetAncestor(top, GA_ROOT)) === hwnd;
+    },
+  };
+}
+
+/** Brings an existing top-level window to the front (restore, move into view, foreground request, raise and flash) and says how far it got. */
+export function focusWindow(hwnd: number): Promise<FrontResult> {
+  return bringToFront(frontOps(hwnd));
+}
+
+/**
+ * Lets the window process this process starts take the foreground (the launcher holds it after a double-click).
+ * False when Windows refused: this process holds no foreground right itself, so it has none to hand on.
+ */
+export function allowForegroundForChildren(): boolean {
+  return user().symbols.AllowSetForegroundWindow(0xffffffff) !== 0;
 }
 
 export function readPlacement(hwnd: number): Placement | null {
@@ -98,7 +237,6 @@ export function setWindowIcon(hwnd: number, icoPath: string): boolean {
 
 export function showWindow(hwnd: number, command: number): void {
   user().symbols.ShowWindow(hwnd as unknown as Pointer, command);
-  if (command !== 0) user().symbols.SetForegroundWindow(hwnd as unknown as Pointer);
 }
 
 /**

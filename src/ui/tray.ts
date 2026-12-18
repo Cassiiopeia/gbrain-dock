@@ -95,6 +95,12 @@ function Get-StatusIcon([string]$health) {
 }
 
 function Send-Action([string]$act) {
+  # The click gave this helper the foreground right, serve has none: hand it on before serve starts the window process.
+  if ($act -eq "open_ui" -or $act -eq "feedback") {
+    try { [ForegroundGrant]::AllowAny() } catch {
+      # Without the grant the window may open behind others; it still opens.
+    }
+  }
   [Console]::Out.WriteLine(('{"action":"' + $act + '"}'))
   [Console]::Out.Flush()
 }
@@ -138,7 +144,13 @@ $notify.ContextMenuStrip = $menu
 Add-Type -TypeDefinition @"
 using System;
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using System.Threading;
+public static class ForegroundGrant {
+  [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
+  // ASFW_ANY (-1): any process may take the foreground until the next input.
+  public static void AllowAny() { AllowSetForegroundWindow(-1); }
+}
 public static class TrayInput {
   public static readonly ConcurrentQueue<string> Lines = new ConcurrentQueue<string>();
   public static volatile bool Closed;

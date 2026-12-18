@@ -60,7 +60,7 @@ test("a plan with sessions shows the count and asks before removing; the yes sen
   expect(seen.asked.body).toContain("<strong>2</strong> ran in a work folder an AI tool made for itself");
   expect(seen.asked.body).toContain("<strong>1</strong> only a greeting");
   expect(seen.asked.body).not.toContain("no message from you");
-  expect(seen.asked.body).toContain("included: 4");
+  expect(seen.asked.body).toContain("removes 4 page(s)");
   expect(seen.asked.body).toContain("72 hours");
   expect(seen.asked.labels).toEqual(["Cancel", "Remove sessions"]);
   expect(seen.calls[1]).toEqual(["POST", "/api/sessions/cleanup"]);

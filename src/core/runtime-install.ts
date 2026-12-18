@@ -14,6 +14,7 @@ import { downloadDir, downloadFile, extractZip, fetchText, findSha256, realSpawn
 import { errorMessage } from "./errors.ts";
 import { PUBLIC_NPM_REGISTRY } from "./endpoints.ts";
 import { findBun, findGbrainCli } from "./gbrain.ts";
+import { markGbrainInstalledByDock } from "./gbrain-build.ts";
 import { prepareGbrainSource } from "./gbrain-source.ts";
 import { CLI_NAME } from "./product.ts";
 import { maskSecret, redactText } from "./redact.ts";
@@ -295,6 +296,7 @@ export async function installGbrainPackage(ctx: Ctx, bun: string, opts: RuntimeI
     return { ok: false, detail, cli: null };
   }
   if (cli !== findGbrainCli(ctx)) saveConfigValues(ctx, [[["paths", "gbrainCli"], cli]]);
+  markGbrainInstalledByDock(ctx);
   log(`installed ${ref} from ${used}: ${cli}`);
   opts.onProgress?.({ phase: "gbrain: installed", pct: 100, bytes: 0, total: null });
   return { ok: true, detail: `installed ${ref} from ${used}`, cli };

@@ -35,7 +35,8 @@ import { fakeFetch, fakeGbrain, jsonResponse } from "./engine-helpers.ts";
 const OLD = { version: "0.60.743.0", sha: "1fd8812aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
 const NEW = { version: "0.60.794.0", sha: "54bee78af91a07f14aee87af707d9a72a7592f32" };
 
-function homeWithGbrain(opts: { config?: Record<string, unknown> } = {}): Ctx {
+/** isUserInstalled: a gbrain the user installed before gbrain-dock (no install marker, no update record). */
+function homeWithGbrain(opts: { config?: Record<string, unknown>; isUserInstalled?: boolean } = {}): Ctx {
   const home = mkdtempSync(join(tmpdir(), "gbrain-dock-gbu-"));
   writePackage(join(home, ".bun"), OLD.version, OLD.sha.slice(0, 7));
   const brain = join(home, ".gbrain");
@@ -47,6 +48,7 @@ function homeWithGbrain(opts: { config?: Record<string, unknown> } = {}): Ctx {
   writeFileSync(join(brain, "brain.pglite", ".gbrain-persistence.sock"), "");
   mkdirSync(join(home, ".gbrain-dock"), { recursive: true });
   if (opts.config) writeFileSync(join(home, ".gbrain-dock", "config.json"), JSON.stringify(opts.config));
+  if (!opts.isUserInstalled) writeFileSync(join(home, ".gbrain-dock", "gbrain-installed-by-dock.json"), JSON.stringify({ installedAt: "2026-12-01T00:00:00.000Z" }));
   return makeCtx({ home, env: { ...process.env, BUN_INSTALL: join(home, ".bun") } });
 }
 
@@ -428,6 +430,19 @@ describe("the automatic check", () => {
     const count = events.length;
     await updater.tick();
     expect(events.length).toBe(count);
+  });
+
+  test("a gbrain the user installed first is never replaced automatically; Update still works on request", async () => {
+    const ctx = homeWithGbrain({ isUserInstalled: true });
+    const { updater, events } = harness(ctx);
+    await updater.tick();
+    expect(readInstalledGbrain(ctx)?.version).toBe(OLD.version);
+    expect(events.some((event) => event.startsWith("exec "))).toBe(false);
+    expect(updater.status().autoHold).toContain("not installed by gbrain-dock");
+    const { done } = await updater.apply({ trigger: "manual" });
+    expect((await done).state).toBe("updated");
+    expect(readInstalledGbrain(ctx)?.version).toBe(NEW.version);
+    expect(updater.status().autoHold).toBeNull();
   });
 
   test("a build that rolled back is not retried automatically", async () => {

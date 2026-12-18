@@ -1,7 +1,7 @@
 // Runs the gbrain CLI as `bun <cli.ts>` (never the gbrain.exe shim: it leaves the real server running after exit).
 
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
 import { gbrainEnv, type Ctx } from "./context.ts";
 import { lowerPriority } from "./process-priority.ts";
 import { hostPlatform, type Platform } from "./platform.ts";
@@ -40,6 +40,33 @@ export function findBun(ctx: Ctx, platform: Platform = hostPlatform, exists: (pa
   return null;
 }
 
+/** gbrain's cli.ts as a path in text (a wrapper script that runs `bun <clone>/src/cli.ts "$@"`). */
+const CLI_PATH_IN_TEXT = /(?:^|[\s"'=])((?:[A-Za-z]:)?[^\s"'$=]*[\\/]src[\\/]cli\.ts)(?=$|[\s"'])/m;
+/** A wrapper script is small; anything bigger is a binary, not text to search. */
+const WRAPPER_SCRIPT_MAX_BYTES = 8192;
+
+/** The `gbrain` command on PATH (null when none, or in an isolated run: the real PATH is not part of a test home). */
+export function findGbrainOnPath(ctx: Pick<Ctx, "env" | "isolated">): string | null {
+  if (ctx.isolated) return null;
+  return Bun.which("gbrain", { PATH: ctx.env.PATH ?? ctx.env.Path ?? "" });
+}
+
+/** The cli.ts a `gbrain` command on PATH runs: the target of a link to it, or the one a wrapper script names; null when unknown. */
+export function findGbrainCliOnPath(ctx: Pick<Ctx, "env" | "isolated">): string | null {
+  const command = findGbrainOnPath(ctx);
+  if (!command) return null;
+  try {
+    const real = realpathSync(command);
+    if (basename(real) === "cli.ts") return real;
+    if (statSync(real).size > WRAPPER_SCRIPT_MAX_BYTES) return null;
+    const named = CLI_PATH_IN_TEXT.exec(readFileSync(real, "utf8"))?.[1];
+    return named && existsSync(named) ? named : null;
+  } catch {
+    // An unreadable or dangling command is not a gbrain gbrain-dock can run.
+    return null;
+  }
+}
+
 export function findGbrainCli(ctx: Ctx): string | null {
   const candidates = [
     ctx.config.paths.gbrainCli,
@@ -47,7 +74,8 @@ export function findGbrainCli(ctx: Ctx): string | null {
     ctx.env.BUN_INSTALL ? join(ctx.env.BUN_INSTALL, "install", "global", "node_modules", "gbrain", "src", "cli.ts") : null,
   ];
   for (const candidate of candidates) if (candidate && existsSync(candidate)) return candidate;
-  return null;
+  // gbrain installed another way (git clone linked onto PATH, a wrapper script): use it, never install a second copy.
+  return findGbrainCliOnPath(ctx);
 }
 
 /** Decode the last complete JSON value in a text (gbrain prints a description line before its JSON). */

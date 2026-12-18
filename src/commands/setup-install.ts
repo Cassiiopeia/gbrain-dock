@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import type { SetupRequest } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
+import { findGbrainOnPath } from "../core/gbrain.ts";
 import { installModel, installOllama, manifestPath, modelManualText, ollamaInstallDir, ollamaManualText, ollamaModelsDir, type ModelInstallResult, type OllamaInstallResult } from "../core/ollama-install.ts";
 import { BUN_MANUAL, bunAssetName, installBun } from "../core/runtime-install.ts";
 import { hostPlatform } from "../core/platform.ts";
@@ -51,7 +52,12 @@ export function planGbrainInstall(ctx: Ctx, request: SetupRequest, bun: string |
         : { id: "bun", label: "bun runtime", kind: "manual", detail: "bun not found", command: "gbrain-dock setup --install --apply" },
     );
   }
-  if (!isGbrainLocated) {
+  // A gbrain on PATH whose cli.ts cannot be found: a second copy would share its data folder.
+  const onPath = isGbrainLocated ? null : findGbrainOnPath(ctx);
+  if (onPath) {
+    // Nothing is installed: both copies would open the same data folder.
+    steps.push({ id: "gbrain-install", label: "gbrain on PATH", kind: "manual", detail: `a gbrain is already on PATH (${onPath}) but gbrain-dock cannot tell which src/cli.ts it runs; installing another copy would put two gbrain copies on one data folder`, command: "gbrain-dock config --set paths.gbrainCli=<folder of that gbrain>/src/cli.ts --apply" });
+  } else if (!isGbrainLocated) {
     const command = `bun install -g ${ctx.config.gbrain.pinnedRef}`;
     steps.push(
       request.installMissing

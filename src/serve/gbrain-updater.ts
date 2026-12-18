@@ -18,7 +18,7 @@ import { isInside } from "../maintenance/doc-discover-paths.ts";
 import { getSecret } from "../core/secrets.ts";
 import {
   checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, createBackup, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
-  locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, restoreBackup,
+  isGbrainInstalledByDock, locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, restoreBackup,
   runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, writeInProgressMarker, writeVersionRecord, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
 } from "../core/gbrain-update.ts";
@@ -61,6 +61,8 @@ export interface GbrainUpdaterDeps {
   gate?: () => InstallGate;
 }
 
+const USER_INSTALL_HOLD = "this gbrain was not installed by gbrain-dock, so it is not replaced automatically; press Update to let gbrain-dock manage it";
+
 const startingError = () => new DockError("already_running", "a gbrain update or rollback is already being started", "gbrain-dock gbrain-update  (progress)");
 
 export type Phase = "queued" | "backup" | "install" | "migrate" | "start" | "verify" | "harness" | "restore" | "done";
@@ -100,7 +102,9 @@ export class GbrainUpdater {
   }
 
   private withSchedule(ctx: Ctx, state: Omit<GbrainUpdateState, "inProgress">): GbrainUpdateState {
-    return { ...scheduleOf(ctx, state, this.deferReason), inProgress: this.progress ? { ...this.progress } : null };
+    // A gbrain the user installed first is not replaced behind their back: Update in the settings does it on request.
+    const ownHold = state.updateAvailable && !isGbrainInstalledByDock(ctx) ? USER_INSTALL_HOLD : null;
+    return { ...scheduleOf(ctx, state, this.deferReason), autoHold: state.autoHold ?? ownHold, inProgress: this.progress ? { ...this.progress } : null };
   }
 
   async check(): Promise<GbrainUpdateState> {

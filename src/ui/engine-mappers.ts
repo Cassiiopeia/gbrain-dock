@@ -1,7 +1,7 @@
 // Engine API results mapped to the web UI's view types (doctor, setup steps, status, logs, update).
 
 import type { AppConfig } from "../core/config.ts";
-import type { EngineStatus, PortConflict } from "../core/contract.ts";
+import type { EngineStatus, ExternalServer, PortConflict } from "../core/contract.ts";
 import type { UpdatePlan } from "../core/update.ts";
 import type { SelfUpdateView } from "../serve/self-update.ts";
 import { redactText } from "../core/redact.ts";
@@ -68,6 +68,19 @@ export function portConflictAlert(conflict: PortConflict | null | undefined): St
     title: `${m("engine-mappers.05", { port: conflict.port })}`,
     detail: `${m("engine-mappers.06", { port: conflict.port, holder, free })}`,
     command: conflict.fix,
+    view: "settings",
+  };
+}
+
+/** Dashboard alert for a gbrain server the user started that holds this brain (used as is, or the reason none was started). */
+export function externalServerAlert(external: ExternalServer | null | undefined): StatusAlert | null {
+  if (!external) return null;
+  const where = external.port ? m("engine-mappers.external-port", { port: external.port }) : m("engine-mappers.external-port-unknown");
+  const kind = external.mode === "adopted" ? "adopted" : "blocked";
+  return {
+    title: m(`engine-mappers.external-${kind}-title`),
+    detail: m(`engine-mappers.external-${kind}-detail`, { pid: external.pid, where }),
+    ...(external.fix ? { command: external.fix } : {}),
     view: "settings",
   };
 }
@@ -144,7 +157,7 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
     ...(status.isRestoreNeeded ? { isRestoreNeeded: true } : {}),
     components,
     logs: logs.map(parseLogLine),
-    alert: portConflictAlert((server as { conflict?: PortConflict | null }).conflict) ?? portChangeAlert(portChange),
+    alert: portConflictAlert((server as { conflict?: PortConflict | null }).conflict) ?? externalServerAlert(server.external) ?? portChangeAlert(portChange),
     windowNotice: windowNotice(status.windowFallback),
   };
 }

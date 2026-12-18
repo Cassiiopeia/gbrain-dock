@@ -674,5 +674,11 @@
   "ollama-install.notFound": "There is no model named {model}. Check the name.",
   "ollama-install.diskFull": "Not enough disk space to download {model}.",
   "ollama-install.lost": "Ollama at {url} stopped answering. Start it and press Download model again.",
-  "ollama-install.pullFailed": "Ollama could not download {model}: {error}"
+  "ollama-install.pullFailed": "Ollama could not download {model}: {error}",
+  "engine-mappers.external-port": "port {port}",
+  "engine-mappers.external-port-unknown": "an unknown port",
+  "engine-mappers.external-adopted-title": "Using the gbrain server you started",
+  "engine-mappers.external-adopted-detail": "A gbrain server you started yourself (process {pid}) already holds this brain on {where}. GBrain-Dock uses it as is and starts no second server on the same data. Maintenance that needs the brain to itself can run after you stop that server.",
+  "engine-mappers.external-blocked-title": "Your own gbrain server holds the brain",
+  "engine-mappers.external-blocked-detail": "A gbrain server you started yourself (process {pid}, {where}) already holds this brain, so GBrain-Dock started no second server and leaves yours running. To use it, set the gbrain port to the one it uses in Settings; or stop it and restart GBrain-Dock."
 }

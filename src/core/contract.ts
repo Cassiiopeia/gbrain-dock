@@ -258,7 +258,7 @@ export interface OllamaInstallProgress {
 export interface EngineStatus {
   version: string;
   home: string;
-  server: { state: "running" | "starting" | "stopped" | "maintenance" | "failed"; pid: number | null; port: number; version: string | null; lastError: string | null; conflict?: PortConflict | null };
+  server: { state: "running" | "starting" | "stopped" | "maintenance" | "failed"; pid: number | null; port: number; version: string | null; lastError: string | null; conflict?: PortConflict | null; external?: ExternalServer | null };
   ollama: { reachable: boolean; model: boolean; managed?: boolean; state?: OllamaStatus["state"] };
   /** rejected: the AI provider refused the stored key (HTTP 401/403) in its last answer. */
   apiKey: { stored: boolean; rejected?: boolean };
@@ -302,6 +302,19 @@ export interface StorageLocation {
 export interface StorageCleanup {
   removed: string[];
   freedBytes: number;
+}
+
+/**
+ * A `gbrain serve --http` the user started themselves holds this brain. gbrain-dock never stops it and never starts a second
+ * server on the same data. adopted: it listens on gbrain-dock's own port, so gbrain-dock uses it as is. blocked: it listens
+ * on another port, so gbrain-dock waits and `fix` points the tools at it.
+ */
+export interface ExternalServer {
+  pid: number;
+  port: number | null;
+  mode: "adopted" | "blocked";
+  /** The command that makes gbrain-dock use that server (blocked mode); null when none applies. */
+  fix: string | null;
 }
 
 /** The gbrain port is held by a process gbrain-dock did not start; gbrain-dock never stops it and does not retry on its own. */

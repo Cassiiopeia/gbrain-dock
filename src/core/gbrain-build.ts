@@ -1,6 +1,6 @@
 // Identity of the installed gbrain: where bun keeps it, which version and commit it is, and how two builds compare.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { DockError } from "./contract.ts";
 import type { Ctx } from "./context.ts";
@@ -60,6 +60,15 @@ export function isSameBuild(a: GbrainBuild | null, b: GbrainBuild | null): boole
   return !!a.version && a.version === b.version;
 }
 
+function isSymbolicLink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    // Unreadable: treated as a plain folder, the caller's own checks report what is wrong.
+    return false;
+  }
+}
+
 /** The bun global folder holding gbrain; null when gbrain is not a bun global install (e.g. a source checkout). */
 export function locateGbrainPackage(ctx: Ctx): GbrainPackageLocation | null {
   const cli = findGbrainCli(ctx);
@@ -69,6 +78,8 @@ export function locateGbrainPackage(ctx: Ctx): GbrainPackageLocation | null {
   const globalDir = dirname(nodeModules);
   const installDir = dirname(globalDir);
   if (basename(packageDir) !== "gbrain" || basename(nodeModules) !== "node_modules" || basename(globalDir) !== "global" || basename(installDir) !== "install") return null;
+  // A linked folder (bun link onto a git clone) is the user's own source: an update must never replace it.
+  if (isSymbolicLink(packageDir)) return null;
   return { bunInstall: dirname(installDir), globalDir, packageDir };
 }
 
@@ -111,4 +122,18 @@ export function readInstalledGbrain(ctx: Ctx, location: GbrainPackageLocation | 
 
 export function writeVersionRecord(ctx: Ctx, record: VersionRecord): void {
   writeJsonAtomic(gbrainVersionRecordPath(ctx), record);
+}
+
+/** Written when gbrain-dock itself installs gbrain: the proof that this copy is gbrain-dock's to replace. */
+export function gbrainInstallMarkerPath(ctx: Pick<Ctx, "stateDir">): string {
+  return join(ctx.stateDir, "gbrain-installed-by-dock.json");
+}
+
+export function markGbrainInstalledByDock(ctx: Ctx): void {
+  writeJsonAtomic(gbrainInstallMarkerPath(ctx), { installedAt: ctx.now().toISOString() });
+}
+
+/** True when gbrain-dock installed (or already updated) this gbrain; a gbrain the user installed first is only updated on request. */
+export function isGbrainInstalledByDock(ctx: Pick<Ctx, "stateDir">): boolean {
+  return existsSync(gbrainInstallMarkerPath(ctx)) || readVersionRecord(ctx) !== null;
 }

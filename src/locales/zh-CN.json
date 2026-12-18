@@ -674,5 +674,11 @@
   "ollama-install.notFound": "没有名为 {model} 的模型。请检查名称。",
   "ollama-install.diskFull": "磁盘空间不足，无法下载 {model}。",
   "ollama-install.lost": "{url} 上的 Ollama 没有响应。请启动它后再次点击“下载模型”。",
-  "ollama-install.pullFailed": "Ollama 无法下载 {model}：{error}"
+  "ollama-install.pullFailed": "Ollama 无法下载 {model}：{error}",
+  "engine-mappers.external-port": "端口 {port}",
+  "engine-mappers.external-port-unknown": "未知端口",
+  "engine-mappers.external-adopted-title": "正在使用您自己启动的 gbrain 服务",
+  "engine-mappers.external-adopted-detail": "您自己启动的 gbrain 服务（进程 {pid}）已在{where}打开此 gbrain 数据。GBrain-Dock 直接使用它，不会在同一数据上再启动第二个服务。需要独占数据的维护，请在停止该服务后进行。",
+  "engine-mappers.external-blocked-title": "您自己的 gbrain 服务正占用数据",
+  "engine-mappers.external-blocked-detail": "您自己启动的 gbrain 服务（进程 {pid}，{where}）已打开此 gbrain 数据，因此 GBrain-Dock 没有启动第二个服务，并保持您的服务运行。要使用它，请在设置中把 gbrain 端口改为它使用的端口；或停止它后重新启动 GBrain-Dock。"
 }

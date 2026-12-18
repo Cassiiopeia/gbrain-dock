@@ -1,22 +1,23 @@
 // Supervisor for exactly one gbrain HTTP server (`bun <gbrain>/src/cli.ts serve --http`).
-// PGLite lets only one process open the brain, so this class never runs two servers and never
-// touches a server it did not start: orphan cleanup only kills the pid recorded in our own pid file
-// when its command line is still a gbrain HTTP server on our port.
+// PGLite lets only one process open the brain: never a second server (a user's own gbrain server is used or reported),
+// never a kill of a server it did not start (orphan cleanup only takes the pid in our own pid file).
 import { mkdirSync } from "node:fs";
-import type { EngineStatus, PortConflict } from "../core/contract.ts";
+import type { EngineStatus, ExternalServer, PortConflict } from "../core/contract.ts";
 import { gbrainEnv, withSavedConfig, type Ctx } from "../core/context.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
 import { gbrainLlmEnv } from "../core/llm.ts";
-import { getSecret } from "../core/secrets.ts";
+import { readBrainHolder, type BrainHolder } from "./brain-holder.ts";
+import { checkExternalServer, maintenanceRefusal } from "./external-server.ts";
+import { killOrphanServer } from "./server-orphan.ts";
 import { movePort } from "./port-assign.ts";
 import { findFreePort, isPortInUse, type PortInUse } from "./ports.ts";
 import { probeHealth, type HealthProbe } from "./probes.ts";
-import { isGbrainHttpServer, realProcessOps, type ProcessOps } from "./proc.ts";
+import { realProcessOps, type ProcessOps } from "./proc.ts";
 import { clearServerPid, readServerPid, RedactedLog, serverLogPath, writeServerPid } from "./runtime.ts";
 import { ServerActivity } from "./server-activity.ts";
 import { realSpawn, withBunOnPath, type ChildHandle, type SpawnFn } from "./spawn.ts";
 import { errorMessage } from "../core/errors.ts";
-import { DEFAULT_TIMING, portConflictMessage, readAdminToken, type ServerDeps, type ServerTiming } from "./server-options.ts";
+import { DEFAULT_TIMING, portConflictMessage, readAdminToken, readStoredApiKey, type ServerDeps, type ServerTiming } from "./server-options.ts";
 
 export { realSpawn, type ChildHandle, type SpawnFn } from "./spawn.ts";
 export type ServerState = EngineStatus["server"]["state"];
@@ -32,6 +33,8 @@ export class GbrainServer {
   lastError: string | null = null;
   startedAt: Date | null = null;
   conflict: PortConflict | null = null;
+  /** The server the user started that holds this brain (adopted or blocking); null when gbrain-dock runs its own. */
+  external: ExternalServer | null = null;
   port: number;
   readonly log: RedactedLog;
   private readonly timing: ServerTiming;
@@ -43,6 +46,7 @@ export class GbrainServer {
   private readonly portInUse: PortInUse;
   private readonly freePort: (start: number, avoid: number[]) => Promise<number | null>;
   private readonly relocate: (conflict: PortConflict) => Promise<number | null>;
+  private readonly brainHolder: () => BrainHolder | null;
   /** True once this instance has spawned a server (a busy port may then be our own one still closing). */
   private hasLaunched = false;
   private readonly activity = new ServerActivity();
@@ -67,16 +71,7 @@ export class GbrainServer {
     this.spawnFn = deps.spawn ?? realSpawn;
     this.health = deps.health ?? ((port) => probeHealth(port, { host: ctx.config.bind }));
     this.locate = deps.locate ?? (() => makeGbrainRunner(ctx).locate());
-    this.apiKey =
-      deps.apiKey ??
-      (async () => {
-        try {
-          return await getSecret(ctx, "api-key");
-        } catch {
-          // No readable key: start without a provider key; gbrain reports the missing key itself.
-          return null;
-        }
-      });
+    this.apiKey = deps.apiKey ?? (() => readStoredApiKey(ctx));
     this.portInUse = deps.portInUse ?? ((port) => isPortInUse(port, { host: ctx.config.bind }));
     this.freePort = deps.freePort ?? ((start, avoid) => findFreePort(start, avoid));
     this.relocate =
@@ -85,6 +80,7 @@ export class GbrainServer {
         const moved = await movePort(ctx, "port", { freePort: this.freePort, harnessCtx: deps.harnessCtx, shownBy: process.pid });
         return moved?.change.to ?? null;
       });
+    this.brainHolder = deps.brainHolder ?? (() => readBrainHolder(withSavedConfig(ctx), this.proc.isAlive));
     this.log = deps.log ?? new RedactedLog(serverLogPath(ctx));
   }
 
@@ -105,7 +101,7 @@ export class GbrainServer {
   }
 
   snapshot(): ServerSnapshot {
-    return { state: this.state, pid: this.pid, port: this.port, version: this.version, lastError: this.lastError, conflict: this.conflict };
+    return { state: this.state, pid: this.pid, port: this.port, version: this.version, lastError: this.lastError, conflict: this.conflict, external: this.external };
   }
 
   /** The port conflict on the gbrain port, or null when the port is free. */
@@ -149,24 +145,8 @@ export class GbrainServer {
     });
   }
 
-  /** Kill a server left behind by an earlier supervisor run, only if our pid file names it and it still is one. */
-  async cleanupOrphan(): Promise<{ killed: number | null; note: string | null }> {
-    const record = readServerPid(this.ctx);
-    if (!record) return { killed: null, note: null };
-    if (!this.proc.isAlive(record.pid)) {
-      clearServerPid(this.ctx);
-      return { killed: null, note: `stale pid file (pid ${record.pid} is gone)` };
-    }
-    const cmdline = await this.proc.commandLine(record.pid);
-    if (record.port !== this.port || !isGbrainHttpServer(cmdline, this.port)) {
-      clearServerPid(this.ctx);
-      return { killed: null, note: `pid ${record.pid} from the pid file is not a gbrain HTTP server on port ${this.port}; left untouched` };
-    }
-    await this.proc.killTree(record.pid);
-    clearServerPid(this.ctx);
-    this.log.write("gbrain-dock", `killed orphaned gbrain server pid ${record.pid}`);
-    await Bun.sleep(500);
-    return { killed: record.pid, note: null };
+  cleanupOrphan(): Promise<{ killed: number | null; note: string | null }> {
+    return killOrphanServer(this.ctx, this.proc, this.port, this.log);
   }
 
   start(): Promise<void> {
@@ -181,6 +161,7 @@ export class GbrainServer {
   }
 
   stop(opts: { maintenance?: boolean } = {}): Promise<void> {
+    if (opts.maintenance && this.external?.mode === "adopted") return Promise.reject(maintenanceRefusal(this.external));
     // Invalidate a launch in progress right away so it does not hold the lock until its health deadline.
     this.desired = false;
     this.generation++;
@@ -196,6 +177,7 @@ export class GbrainServer {
       this.state = opts.maintenance ? "maintenance" : "stopped";
       this.activity.setNotice(opts.maintenance === true, this.ctx.config.bind, this.port);
       this.conflict = null;
+      this.external = null;
       this.version = null;
       this.startedAt = null;
     });
@@ -226,6 +208,7 @@ export class GbrainServer {
     this.version = null;
     this.conflict = null;
 
+    if (await this.yieldToExternalServer(launchGeneration)) return;
     const conflict = await this.resolvePortConflict(launchGeneration);
     if (conflict === "stale") return;
     if (conflict) {
@@ -238,6 +221,23 @@ export class GbrainServer {
     if (!child) return;
     this.watchExit(launchGeneration, child);
     await this.waitUntilHealthy(launchGeneration, child);
+  }
+
+  /** True when a server the user started holds the brain: it is used as is (our port) or reported, never replaced by a second one. */
+  private async yieldToExternalServer(launchGeneration: number): Promise<boolean> {
+    const ownPids = [process.pid, this.child?.pid, this.lastChild?.pid, readServerPid(this.ctx)?.pid].filter((pid): pid is number => typeof pid === "number");
+    const outcome = await checkExternalServer({ holder: this.brainHolder(), ownPids, port: this.port, health: () => this.health(this.port) });
+    if (launchGeneration !== this.generation) return true;
+    this.external = outcome.action === "spawn" ? null : outcome.external;
+    if (outcome.action === "spawn") return false;
+    if (outcome.action === "block") {
+      // Retrying cannot free the brain: stay failed until the user's server stops and gbrain-dock restarts.
+      this.fail(launchGeneration, outcome.message, { retry: false });
+      return true;
+    }
+    this.log.write("gbrain-dock", `using the gbrain server you started (pid ${outcome.external.pid}) on port ${this.port}; it is left running and no second server is started`);
+    this.markHealthy(outcome.version);
+    return true;
   }
 
   /** The conflict left after trying to move off a taken port; "stale" when a newer launch or stop took over. */

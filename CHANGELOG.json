@@ -1,14 +1,58 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T13:48:29Z",
-    "currentVersion": "0.17.3",
+    "lastUpdated": "2026-12-18T01:44:20Z",
+    "currentVersion": "0.18.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 27
+    "totalReleases": 28
   },
   "releases": [
+    {
+      "version": "0.18.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-18",
+      "pr_number": 237,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Settings: a new \"Automatic search\" section to choose when AI tools search your brain (every prompt, only when a prompt points back to earlier work, or never), the time limit, the number of results and the rest after a slow search\n  * New \"sessions cleanup\" command and button to find stored sessions that are no real conversation and remove them softly for 72 hours, with a restore\n\n* **Bug fixes**\n  * If you already run your own gbrain server on the same brain, gbrain-dock now uses it instead of starting a second one, and says clearly when a different port needs to be set\n  * A gbrain that is only on your PATH (not installed by bun) is found and used, and a gbrain you installed yourself is no longer replaced automatically\n  * A gbrain update is checked before anything is stopped: if the new version cannot be installed (a package missing from the registry or mirror, a blocked or slow network) the server keeps running, the reason is shown in plain words and the update is tried again a day later\n  * Runs that an AI tool starts by itself (fact extraction, titles, summaries) and greeting-only sessions are no longer saved or summarized as sessions\n  * Automatic search no longer makes every prompt wait when the search is slow or the embedding provider is down: it rests for a while after a slow search, and a timed-out save is sent again safely\n  * Windows: the management page comes to the front more reliably, flashes in the taskbar when Windows refuses to raise it, and moves back into view if it was left off-screen\n\n* **Improvements**\n  * The default time limit of the automatic search is now 8 seconds (it was 20)\n  * Setup lists the AI settings it replaces with their old values\n\n* **Other**\n  * Added checks for the new search, update and log-reading behavior",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Settings: a new \"Automatic search\" section to choose when AI tools search your brain (every prompt, only when a prompt points back to earlier work, or never), the time limit, the number of results and the rest after a slow search",
+            "New \"sessions cleanup\" command and button to find stored sessions that are no real conversation and remove them softly for 72 hours, with a restore"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "If you already run your own gbrain server on the same brain, gbrain-dock now uses it instead of starting a second one, and says clearly when a different port needs to be set",
+            "A gbrain that is only on your PATH (not installed by bun) is found and used, and a gbrain you installed yourself is no longer replaced automatically",
+            "A gbrain update is checked before anything is stopped: if the new version cannot be installed (a package missing from the registry or mirror, a blocked or slow network) the server keeps running, the reason is shown in plain words and the update is tried again a day later",
+            "Runs that an AI tool starts by itself (fact extraction, titles, summaries) and greeting-only sessions are no longer saved or summarized as sessions",
+            "Automatic search no longer makes every prompt wait when the search is slow or the embedding provider is down: it rests for a while after a slow search, and a timed-out save is sent again safely",
+            "Windows: the management page comes to the front more reliably, flashes in the taskbar when Windows refuses to raise it, and moves back into view if it was left off-screen"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "The default time limit of the automatic search is now 8 seconds (it was 20)",
+            "Setup lists the AI settings it replaces with their old values"
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "Added checks for the new search, update and log-reading behavior"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.17.3",
       "project_type": "node",

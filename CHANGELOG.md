@@ -1,7 +1,32 @@
 # Changelog
 
-**Current version:** 0.17.3  
-**Last updated:** 2026-12-17T13:48:29Z  
+**Current version:** 0.18.0  
+**Last updated:** 2026-12-18T01:44:20Z  
+
+---
+
+## [0.18.0] - 2026-12-18
+
+**PR:** #237  
+
+**New features**
+- Settings: a new "Automatic search" section to choose when AI tools search your brain (every prompt, only when a prompt points back to earlier work, or never), the time limit, the number of results and the rest after a slow search
+- New "sessions cleanup" command and button to find stored sessions that are no real conversation and remove them softly for 72 hours, with a restore
+
+**Bug fixes**
+- If you already run your own gbrain server on the same brain, gbrain-dock now uses it instead of starting a second one, and says clearly when a different port needs to be set
+- A gbrain that is only on your PATH (not installed by bun) is found and used, and a gbrain you installed yourself is no longer replaced automatically
+- A gbrain update is checked before anything is stopped: if the new version cannot be installed (a package missing from the registry or mirror, a blocked or slow network) the server keeps running, the reason is shown in plain words and the update is tried again a day later
+- Runs that an AI tool starts by itself (fact extraction, titles, summaries) and greeting-only sessions are no longer saved or summarized as sessions
+- Automatic search no longer makes every prompt wait when the search is slow or the embedding provider is down: it rests for a while after a slow search, and a timed-out save is sent again safely
+- Windows: the management page comes to the front more reliably, flashes in the taskbar when Windows refuses to raise it, and moves back into view if it was left off-screen
+
+**Improvements**
+- The default time limit of the automatic search is now 8 seconds (it was 20)
+- Setup lists the AI settings it replaces with their old values
+
+**Other**
+- Added checks for the new search, update and log-reading behavior
 
 ---
 

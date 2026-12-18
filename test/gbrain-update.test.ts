@@ -24,6 +24,7 @@ import {
   readUpdateState,
   repoOf,
   restoreBackup,
+  withAvailability,
   type ExecFn,
 } from "../src/core/gbrain-update.ts";
 import { GbrainUpdater, verifyGbrain, type GbrainUpdaterDeps } from "../src/serve/gbrain-updater.ts";
@@ -86,7 +87,13 @@ function harness(ctx: Ctx, overrides: Partial<GbrainUpdaterDeps> = {}, build = N
     waitHealthy: async () => void events.push("server.healthy"),
   };
   const queue = new MaintenanceQueue(server);
+  // What the check before the update (bun add --dry-run) answers; a test changes it to make the check fail
+  const check = { answer: { exitCode: 0, stdout: "", stderr: "" } };
   const exec: ExecFn = async (argv, opts) => {
+    if (argv.includes("--dry-run")) {
+      events.push(`check ${argv.slice(1).filter((arg) => arg !== "--dry-run").join(" ")}`);
+      return check.answer;
+    }
     events.push(`exec ${argv.slice(1).join(" ")}`);
     expect(existsSync(join(opts.env.BUN_INSTALL, "install", "global", "node_modules", "gbrain"))).toBe(false);
     writePackage(opts.env.BUN_INSTALL, build.version, build.sha.slice(0, 7));
@@ -121,7 +128,7 @@ function harness(ctx: Ctx, overrides: Partial<GbrainUpdaterDeps> = {}, build = N
     tickMs: 0,
     ...overrides,
   });
-  return { updater, events, queue };
+  return { updater, events, queue, check };
 }
 
 describe("versions and the GitHub check", () => {
@@ -249,6 +256,8 @@ describe("the update job", () => {
     expect(result.from?.version).toBe(OLD.version);
     expect(result.to).toEqual({ version: NEW.version, commit: NEW.sha });
     expect(events).toEqual([
+      // The check runs while the server is still up
+      `check add -g --backend=copyfile github:garrytan/gbrain#${NEW.sha}`,
       "server.stop",
       `exec add -g --backend=copyfile github:garrytan/gbrain#${NEW.sha}`,
       "gbrain apply-migrations --yes --non-interactive --no-autopilot-install",
@@ -312,7 +321,9 @@ describe("the update job", () => {
 
   test("a failed install rolls back without running migrations", async () => {
     const ctx = homeWithGbrain();
-    const { updater, events } = harness(ctx, { exec: async () => ({ exitCode: 1, stdout: "", stderr: "error: DependencyLoop" }) });
+    // The check passes; the install itself fails after the server was stopped
+    const failInstall: ExecFn = async (argv) => ({ exitCode: argv.includes("--dry-run") ? 0 : 1, stdout: "", stderr: "error: DependencyLoop" });
+    const { updater, events } = harness(ctx, { exec: failInstall });
     const result = await (await updater.apply({ trigger: "manual" })).done;
     expect(result.state).toBe("rolled_back");
     expect(result.error).toContain("DependencyLoop");
@@ -465,10 +476,85 @@ describe("the automatic check", () => {
     const { updater, events } = harness(ctx, {}, pinned);
     await updater.tick();
     expect(events).toContain(`exec add -g --backend=copyfile github:garrytan/gbrain#${pinned.sha}`);
+    expect(events[0]).toBe(`check add -g --backend=copyfile github:garrytan/gbrain#${pinned.sha}`);
     expect(readInstalledGbrain(ctx)).toEqual({ version: pinned.version, commit: pinned.sha, ref: "v0.60.700.0" });
     const count = events.length;
     await updater.tick();
     expect(events.length).toBe(count);
+  });
+});
+
+describe("a version that cannot be installed right now", () => {
+  const MISSING = { exitCode: 1, stdout: "", stderr: "error: openai@^4.0.0 failed to resolve\nerror: zod@^4.6.6 failed to resolve\nerror: pgvector@^0.2.0 failed to resolve" };
+
+  test("case 1, a package missing from the registry: the server is not stopped, nothing changes, the reason names the packages", async () => {
+    const ctx = homeWithGbrain();
+    const { updater, events, check } = harness(ctx);
+    check.answer = MISSING;
+    const { started, done } = await updater.apply({ trigger: "manual" });
+    expect(started.inProgress?.phase).toBe("precheck");
+    const result = await done;
+    expect(result.state).toBe("aborted");
+    expect(result.error).toContain("openai@^4.0.0, zod@^4.6.6, pgvector@^0.2.0");
+    expect(result.error).toContain("registry or mirror lacks them");
+    expect(result.error).toContain(`gbrain ${OLD.version} stays installed and the server was not stopped`);
+    // Only the check ran: no stop, no backup, no install, no start
+    expect(events).toEqual([`check add -g --backend=copyfile github:garrytan/gbrain#${NEW.sha}`]);
+    expect(readInstalledGbrain(ctx)?.version).toBe(OLD.version);
+    expect(listBackups(ctx)).toEqual([]);
+    expect(readFileSync(join(ctx.home, ".gbrain", "brain.pglite", "data"), "utf8")).toBe("v1");
+    expect(updater.status().inProgress).toBeNull();
+    expect(updater.status().lastResult?.state).toBe("aborted");
+  });
+
+  test("case 2, a blocked or slow network: the check times out and says so", async () => {
+    const ctx = homeWithGbrain();
+    const { updater, events, check } = harness(ctx);
+    check.answer = { exitCode: 124, stdout: "", stderr: "timed out after 300s" };
+    const result = await (await updater.apply({ trigger: "manual" })).done;
+    expect(result.state).toBe("aborted");
+    expect(result.error).toContain("network is slow or blocked");
+    expect(events.every((event) => event.startsWith("check "))).toBe(true);
+  });
+
+  test("a failure that names no package shows the end of bun's output", async () => {
+    const ctx = homeWithGbrain();
+    const { updater, check } = harness(ctx);
+    check.answer = { exitCode: 1, stdout: "", stderr: "error: ConnectionRefused downloading tarball" };
+    expect((await (await updater.apply({ trigger: "manual" })).done).error).toContain("ConnectionRefused downloading tarball");
+  });
+
+  test("the automatic check tries again a day later, not at every tick and not never", async () => {
+    const ctx = homeWithGbrain({ config: { gbrain: { checkIntervalHours: 1 } } });
+    let now = Date.UTC(2026, 11, 4, 1, 0, 0);
+    const timed: Ctx = { ...ctx, now: () => new Date(now) };
+    const { updater, events, check } = harness(timed);
+    check.answer = MISSING;
+    await updater.tick();
+    expect(readUpdateState(timed).lastResult?.state).toBe("aborted");
+    expect(events).toHaveLength(1);
+
+    // Two hours later: held, so no second check
+    now += 2 * 3_600_000;
+    await updater.tick();
+    expect(events).toHaveLength(1);
+    expect(updater.status().autoHold).toContain("could not start and nothing was changed; trying again after");
+
+    // A day later the registry has the packages: the same build installs
+    check.answer = { exitCode: 0, stdout: "", stderr: "" };
+    now += 23 * 3_600_000;
+    await updater.tick();
+    expect(readInstalledGbrain(timed)?.version).toBe(NEW.version);
+    expect(readUpdateState(timed).lastResult?.state).toBe("updated");
+  });
+
+  test("a newer build is not held back by the failure of an older one", async () => {
+    const ctx = homeWithGbrain();
+    const { updater, check } = harness(ctx);
+    check.answer = MISSING;
+    await (await updater.apply({ trigger: "manual" })).done;
+    const newer = { ...readUpdateState(ctx), latest: { ref: "stable", version: "0.60.800.0", commit: "b".repeat(40) } };
+    expect(withAvailability(newer, new Date()).autoHold).toBeNull();
   });
 });
 

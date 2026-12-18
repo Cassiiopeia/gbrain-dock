@@ -1,7 +1,32 @@
 # Changelog
 
-**Current version:** 0.18.0  
-**Last updated:** 2026-12-18T01:44:20Z  
+**Current version:** 0.19.0  
+**Last updated:** 2026-12-18T03:53:13Z  
+
+---
+
+## [0.19.0] - 2026-12-18
+
+**PR:** #246  
+
+**New features**
+- The AI tools screen now warns when a tool uses a different gbrain than the one gbrain-dock runs (another port, or its own gbrain server) and says how to switch
+- The Sessions screen has a "Not conversations" section: preview the stored tool runs and greeting-only sessions, remove them softly for 72 hours and put them back
+- Pressing Update while an AI tool is using gbrain now asks first, because the update stops gbrain for a moment
+
+**Bug fixes**
+- A gbrain update that failed halfway is tried again a day later, and the status shows which step failed, why, and how long gbrain was stopped
+- Setup no longer reports success when the brain was built with another embedding model: it says a rebuild is needed and shows the command
+- A gbrain installed by an older gbrain-dock is recognised again, so automatic updates apply to it
+- Session counts and summaries no longer include tool runs and greeting-only sessions that were stored earlier
+- gbrain-dock's own summary runs no longer show up as Claude Code sessions
+- Changing a capture or search setting now reaches the omp and pi tools at once, without restarting
+
+**Improvements**
+- The confirmation before removing stored sessions lists how many sessions go for each reason and how many pages gbrain removes
+
+**Other**
+- Added checks for the new update, session cleanup and tool-connection behavior
 
 ---
 

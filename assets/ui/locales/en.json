@@ -937,7 +937,7 @@
   "sessionsCleanup.help": "Stored sessions: {count}. Removing them keeps your lists and summaries to real work.",
   "sessionsCleanup.review": "Review and remove",
   "sessionsCleanup.confirmTitle": "Remove {count} session(s)?",
-  "sessionsCleanup.confirmText": "Pages removed from gbrain, the summaries of these sessions included: {pages}. gbrain keeps them for {hours} hours, and you can put them back here until then.",
+  "sessionsCleanup.confirmText": "This removes {pages} page(s) from gbrain, the summaries of these sessions included. gbrain keeps them for {hours} hours, and you can put them back here until then.",
   "sessionsCleanup.reasonToolFolder": "ran in a work folder an AI tool made for itself",
   "sessionsCleanup.reasonToolInstruction": "instructions a tool gave itself (facts, titles, summaries)",
   "sessionsCleanup.reasonGreetingOnly": "only a greeting",

@@ -94,6 +94,11 @@ export async function initBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
   if (!inspectBrain(ctx).initialized) throw new Error("gbrain init finished but no brain was found");
   // The uninstall may delete this brain only when gbrain-dock made it
   if (isBrainNew) recordCreated(ctx, "brain-folder", join(ctx.gbrainHome, ".gbrain"));
+  // Started without embeddings: the brain keeps the chosen model's width, so turning them on later keeps every page
+  if (!ctx.config.ai.isEmbeddingEnabled) {
+    const disabled = await gbrain.run(["config", "set", "embedding_disabled", "true"], { timeoutMs: 120_000 });
+    if (disabled.exitCode !== 0) throw new Error(`gbrain config set embedding_disabled exited ${disabled.exitCode}: ${(disabled.stderr || disabled.stdout).trim().split("\n").slice(-1)[0] ?? ""}`);
+  }
 }
 
 /** Revoke an active token of the configured name, issue a new one and store it (DPAPI). */

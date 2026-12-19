@@ -115,7 +115,7 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
   const health = SERVER_HEALTH[server.state] ?? "error";
   const gbrainDetail = server.state === "running" ? m("engine-mappers.running") : server.state === "stopped" ? m("engine-mappers.stopped") : server.state === "starting" || server.state === "maintenance" ? m("engine-mappers.preparing") : m("engine-mappers.offline");
   const gbrainNote = server.lastError ? redactText(server.lastError) : server.version ? `gbrain ${server.version}` : undefined;
-  const components: ComponentStatus[] = [
+  const allComponents: ComponentStatus[] = [
     {
       id: "gbrain",
       name: m("engine-mappers.14"),
@@ -145,6 +145,7 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
       endpoint: config.ai.baseUrl,
     },
   ];
+  const components = config.ai.isEmbeddingEnabled ? allComponents : allComponents.filter((component) => component.id !== "ollama" && component.id !== "embedding");
   const started = server.state === "running" && serverStartedAt ? Date.parse(serverStartedAt) : NaN;
   return {
     dockVersion: status.version,

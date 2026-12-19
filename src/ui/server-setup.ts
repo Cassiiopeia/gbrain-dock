@@ -10,6 +10,10 @@ export async function setupRoute(api: EngineAdapter, method: string, pathname: s
       return { data: await api.getSetupModes() };
     case "POST /api/setup/step":
       return { data: await api.runSetupStep(await readBody()) };
+    case "GET /api/setup/embedding":
+      return { data: await api.getEmbeddingChoice() };
+    case "POST /api/setup/embedding":
+      return { data: await api.setEmbeddingChoice(await readBody()) };
     default:
       return undefined;
   }

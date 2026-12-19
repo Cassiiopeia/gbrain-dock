@@ -1,9 +1,10 @@
 // One step of the first-run guide. Steps come from the engine's registry: any step is drawn from its title, text and
-// asked fields, so a newly registered one needs nothing here. Only picking AI tools and offering them the team store
+// asked fields, so a newly registered one needs nothing here. Only the search choice, picking AI tools and offering them the team store
 // have their own forms. Nothing runs until its button is pressed.
 
 import { apiFetch, esc } from "../core.js";
 import { t } from "../i18n.js";
+import { applyEmbeddingEvent, checkedSelection, embeddingChoiceHtml, loadEmbeddingChoice, startingSelection } from "./embedding-choice.js";
 
 const post = (path, body) => apiFetch(path, { method: "POST", body: JSON.stringify(body) });
 const runStep = (mode, step, answers) => post("/api/setup/step", { mode, step, ...(answers ? { answers } : {}) });
@@ -213,7 +214,34 @@ async function teamToolsStep(body, env) {
   });
 }
 
-const SPECIAL = { "ai-tools": toolsStep, "team-ai-tools": teamToolsStep };
+/** The search choice card with what this PC recommends; the answer is the card's selection, applied when the step runs. */
+async function embeddingStep(body, env) {
+  body.innerHTML = busyHtml();
+  let view;
+  try {
+    view = await loadEmbeddingChoice();
+  } catch (error) {
+    if (!body.isConnected) return;
+    body.innerHTML = `<p class="guide-error" role="alert">${esc(error.message)}</p><div class="guide-actions"><button class="btn" type="button" data-skip>${t("guide.skipStep")}</button></div>`;
+    return;
+  }
+  if (!body.isConnected) return;
+  const selection = startingSelection(view);
+  body.innerHTML = `<form class="guide-form" novalidate>${embeddingChoiceHtml(view, selection)}${actionsHtml(env.step, t("guide.next"))}</form>`;
+  const form = body.querySelector("form");
+  form.addEventListener("change", (event) => applyEmbeddingEvent(event, body, selection));
+  form.addEventListener("input", (event) => {
+    if (event.target.matches("[data-embedding-url]")) applyEmbeddingEvent(event, body, selection);
+    body.querySelector("[data-note]").replaceChildren();
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const checked = checkedSelection(selection);
+    void attempt(body, env, async () => (checked.error ? { status: "failed", detail: checked.error } : runStep(env.mode.id, env.step.id, checked.value)));
+  });
+}
+
+const SPECIAL = { "ai-tools": toolsStep, "team-ai-tools": teamToolsStep, embedding: embeddingStep };
 
 /** Draws `env.step` into `body`. env: { mode, step, done(outcome), skip(), joined(store), showProgress() }. */
 export function mountStep(body, env) {

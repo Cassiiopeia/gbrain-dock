@@ -11,7 +11,8 @@
     "chatModel": "",
     "expansionModel": "",
     "embeddingModel": "ollama:embeddinggemma",
-    "embeddingDimensions": 768
+    "embeddingDimensions": 768,
+    "isEmbeddingEnabled": true
   },
   "ollama": {
     "url": "http://127.0.0.1:11434",

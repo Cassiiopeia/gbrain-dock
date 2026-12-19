@@ -1,0 +1,69 @@
+// Settings, "Search by meaning": the choice card with an Apply button. Applying on a store that exists changes the search
+// model in the background; this section follows it until it ends and says what search does meanwhile.
+
+import { esc, showToast } from "../core.js";
+import { t } from "../i18n.js";
+import { applyEmbeddingEvent, changeLine, checkedSelection, embeddingChoiceHtml, loadEmbeddingChoice, saveEmbeddingChoice, startingSelection } from "./embedding-choice.js";
+import { sectionHtml } from "./set-rows.js";
+
+const CHANGE_POLL_MILLISECONDS = 1500;
+
+/** The section as a whole card; `view` comes from GET /api/setup/embedding. */
+export function embeddingSectionHtml(view, selection) {
+  const line = changeLine(view.change);
+  const status = `<p class="emb-status ${line?.isError ? "is-error" : "muted"}" data-embedding-status role="status" ${line ? "" : "hidden"}>${line ? esc(line.text) : ""}</p>`;
+  const body = `<div class="set-row emb-row"><div class="set-text">${embeddingChoiceHtml(view, selection)}${status}</div></div>
+    <div class="set-row set-row-end"><button class="btn btn-primary btn-sm" type="button" data-embedding-apply ${line?.isRunning ? "disabled" : ""}>${t("embedding.save")}</button></div>`;
+  return sectionHtml({ title: t("embedding.title"), about: t("embedding.about"), id: "set-sec-embedding" }, [body]);
+}
+
+function showLine(root, change) {
+  const line = changeLine(change);
+  const status = root.querySelector("[data-embedding-status]");
+  status.hidden = !line;
+  status.textContent = line?.text ?? "";
+  status.classList.toggle("is-error", Boolean(line?.isError));
+  status.classList.toggle("muted", !line?.isError);
+  root.querySelector("[data-embedding-apply]").disabled = Boolean(line?.isRunning);
+  return line;
+}
+
+/** Asks again until the change ends or the screen is left. */
+async function followChange(root, ctx) {
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, CHANGE_POLL_MILLISECONDS));
+    if (!ctx.alive || !root.isConnected) return;
+    let view;
+    try {
+      view = await loadEmbeddingChoice();
+    } catch {
+      // The line stays as it was; the next visit asks again.
+      return;
+    }
+    if (!showLine(root, view.change)?.isRunning) return;
+  }
+}
+
+/** Fills `host` with the section and binds it. */
+export function mountEmbeddingSection(host, view, ctx) {
+  const selection = startingSelection(view);
+  host.innerHTML = embeddingSectionHtml(view, selection);
+  host.onchange = (event) => void applyEmbeddingEvent(event, host, selection);
+  host.oninput = (event) => void (event.target.matches("[data-embedding-url]") && applyEmbeddingEvent(event, host, selection));
+  if (changeLine(view.change)?.isRunning) void followChange(host, ctx);
+  host.querySelector("[data-embedding-apply]").addEventListener("click", async (event) => {
+    const checked = checkedSelection(selection);
+    if (checked.error) return showToast(checked.error, "err");
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const { change } = await saveEmbeddingChoice(checked.value);
+      const line = showLine(host, change);
+      if (line?.isRunning) void followChange(host, ctx);
+      else showToast(t("settings.saved"));
+    } catch (error) {
+      button.disabled = false;
+      showToast(error.message, "err");
+    }
+  });
+}

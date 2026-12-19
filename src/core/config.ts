@@ -36,6 +36,8 @@ export interface AppConfig {
     expansionModel: string;
     embeddingModel: string;
     embeddingDimensions: number;
+    /** false: "start without embeddings": no Ollama is installed, started or probed, no embedding pass runs, and the brain is switched to keyword search. */
+    isEmbeddingEnabled: boolean;
   };
   ollama: {
     url: string;
@@ -221,6 +223,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     expansionModel: "",
     embeddingModel: "ollama:embeddinggemma",
     embeddingDimensions: 768,
+    isEmbeddingEnabled: true,
   },
   ollama: {
     url: OLLAMA_DEFAULT_URL,
@@ -286,9 +289,9 @@ function merge<T>(base: T, over: unknown): T {
   return out as T;
 }
 
-/** Whether gbrain-dock starts and watches an Ollama on this computer: asked for (ollama.manage) and not a remote one. */
-export function managesOllama(config: Pick<AppConfig, "ollama">): boolean {
-  return config.ollama.manage && !config.ollama.remote;
+/** Whether gbrain-dock starts and watches an Ollama on this computer: asked for (ollama.manage), not a remote one, and embeddings are on. */
+export function managesOllama(config: Pick<AppConfig, "ollama" | "ai">): boolean {
+  return config.ai.isEmbeddingEnabled && config.ollama.manage && !config.ollama.remote;
 }
 
 export function configPath(stateDir: string): string {

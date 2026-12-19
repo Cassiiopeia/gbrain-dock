@@ -1,0 +1,21 @@
+/* Search choice card (first setup, guide, Settings): flat lined options; the accent line marks the chosen one. */
+.emb { display: flex; flex-direction: column; gap: 12px; }
+.emb-options, .emb-models { display: flex; flex-direction: column; gap: 8px; }
+.emb-option, .emb-model { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--surface); cursor: pointer; }
+.emb-model { padding: 8px 12px; }
+.emb-option:hover, .emb-model:hover { border-color: var(--border-strong); }
+.emb-option.is-selected, .emb-model.is-selected { border-color: var(--accent); }
+.emb-model.is-unavailable { cursor: not-allowed; opacity: 0.7; }
+.emb-option input, .emb-model input { margin-top: 3px; flex: none; }
+.emb-text { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.emb-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.emb-text small { color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+.emb-url { display: block; padding-top: 4px; }
+.emb-url[hidden] { display: none; }
+.emb-url .input { width: 100%; }
+.emb-note { margin: 0; }
+.guide-more > .emb-advanced-body { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.emb-subtitle { margin: 8px 0 0; font-size: 13px; font-weight: 700; }
+.emb-status { margin: 0; }
+.emb-status.is-error { color: var(--err); }
+.emb-actions { display: flex; justify-content: flex-end; gap: 8px; }

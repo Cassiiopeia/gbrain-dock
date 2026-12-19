@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 0.24.0  
-**Last updated:** 2026-12-19T07:00:35Z  
+**Current version:** 0.24.1  
+**Last updated:** 2026-12-19T07:14:39Z  
+
+---
+
+## [0.24.1] - 2026-12-19
+
+**PR:** #338  
+
+**Bug Fixes**
+- Double-clicking the Windows app no longer flashes a terminal window; it now runs as a normal desktop program with its own name and details in file properties.
+- A brain folder that GBrain-Dock created is now recognised as its own even after later updates, so "Delete everything" lists it correctly instead of treating it as yours.
+- The delete plan now names the gbrain program that GBrain-Dock installed into bun's shared folder as GBrain-Dock's, and tells you how to remove it (`bun remove -g gbrain`); it is still kept, not deleted.
+- Two slow test cases no longer time out on the Windows build.
+
+**Chores**
+- The automated test set is cut from 927 cases in 106 files to 37 cases in 23 files, keeping only the checks that are costly to miss.
 
 ---
 

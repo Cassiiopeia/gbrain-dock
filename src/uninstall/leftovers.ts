@@ -31,6 +31,16 @@ export interface LeftoverReport {
   isProcessListChecked: boolean;
 }
 
+/** The program of the process (start of its command line, quoted on Windows) lives in one of the folders; a shell that only names the folder is not a leftover. */
+function isRunFromFolder(commandLine: string, folders: string[]): boolean {
+  const program = commandLine.replace(/^"/, "");
+  return folders.some((folder) => {
+    const start = program.slice(0, folder.length);
+    const isSameFolder = hostPlatform.isWindows ? start.toLowerCase() === folder.toLowerCase() : start === folder;
+    return isSameFolder && /[\\/]/.test(program.charAt(folder.length));
+  });
+}
+
 /** What must be gone after this run, by the plan: every delete item that is a path, plus the login entry and (when the state folder went) the tool connection records. */
 export async function scanLeftovers(ctx: Ctx, plan: UninstallPlanView, deps: LeftoverDeps = {}): Promise<LeftoverReport> {
   const exists = deps.exists ?? existsSync;
@@ -59,7 +69,7 @@ export async function scanLeftovers(ctx: Ctx, plan: UninstallPlanView, deps: Lef
   const folders = plan.deletes.filter((item) => item.id === "app" || item.id === "program-folder").flatMap((item) => (item.path ? item.path.split(", ") : []));
   if (rows) {
     for (const row of rows) {
-      if (row.pid === process.pid || !folders.some((folder) => row.commandLine.includes(folder))) continue;
+      if (row.pid === process.pid || !isRunFromFolder(row.commandLine, folders)) continue;
       leftovers.push({ kind: "process", ref: `${row.pid} ${row.commandLine.slice(0, 120)}` });
     }
   }

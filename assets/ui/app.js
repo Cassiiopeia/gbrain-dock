@@ -229,12 +229,31 @@ async function refreshOnboardingSidebar(statusPromise, progressPromise) {
 const VIEW_REQUEST_POLL_MS = 2000;
 
 /** The tray menu asks for a screen (feedback) while this window is already open: go there. */
+/** Version this page was served with (null in a dev run where the server did not fill it in). */
+const pageVersion = (() => {
+  const content = document.querySelector('meta[name="gbrain-dock-version"]')?.getAttribute("content") ?? "";
+  return content && !content.includes("__GBRAIN_DOCK_VERSION__") ? content : null;
+})();
+const RELOAD_GUARD_KEY = "gbrain-dock-reloaded-at";
+const RELOAD_GUARD_MS = 30_000;
+
+/** Reloads at most once per 30 s, so a server that keeps failing cannot cause a reload loop. */
+function reloadPageOnce() {
+  const lastReload = Number(sessionStorage.getItem(RELOAD_GUARD_KEY) ?? 0);
+  if (Date.now() - lastReload < RELOAD_GUARD_MS) return;
+  sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()));
+  location.reload();
+}
+
 async function followViewRequest() {
   try {
-    const { view } = await apiFetch("/api/ui/requested-view");
+    const { view, dockVersion } = await apiFetch("/api/ui/requested-view");
+    // A newer program replaced the server: this page's scripts and token belong to the old one
+    if (pageVersion && dockVersion && dockVersion !== pageVersion) return reloadPageOnce();
     if (view) void navigate(view);
-  } catch {
-    // The request is a convenience; a failed poll is tried again on the next tick.
+  } catch (error) {
+    // After a restart the old token is refused; a reload brings the new page with its token
+    if (error.code === "unauthorized") reloadPageOnce();
   }
 }
 

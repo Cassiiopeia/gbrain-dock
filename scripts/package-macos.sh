@@ -2,8 +2,8 @@
 # Build GBrain-Dock.app for one CPU and wrap it in a dmg. Runs on macOS only (hdiutil, codesign).
 #   scripts/package-macos.sh <version> <arm64|x64>
 # Output: dist/GBrain-Dock-<version>-macos-<arch>.dmg and its .sha256.
-# MACOS_SIGN_IDENTITY set (release CI with the Developer ID secrets): hardened-runtime Developer ID signature, notarize afterwards
-# with scripts/notarize-macos.sh. Not set: ad-hoc signature, Gatekeeper asks once (see README, "macOS: first start").
+# MACOS_SIGN_IDENTITY set (release CI with the Developer ID secrets): hardened-runtime Developer ID signature; with the APPLE_NOTARY_* variables
+# the app is notarized and stapled before the dmg is built, and the dmg is notarized afterwards with scripts/notarize-macos.sh. Not set: ad-hoc signature, Gatekeeper asks once (see README, "macOS: first start").
 set -euo pipefail
 
 VERSION="${1:?version}"
@@ -82,6 +82,12 @@ else
   # Apple Silicon refuses unsigned code; ad-hoc is not a Developer ID signature
   codesign --force --deep --sign - "$APP"
   codesign --verify --verbose=2 "$APP"
+fi
+
+# 앱 안쪽에도 공증 티켓을 붙인다 (dmg 밖으로 꺼낸 앱이 오프라인에서도 열리도록). 실패해도 dmg 공증으로 배포는 계속된다.
+if [ -n "$SIGN_IDENTITY" ] && [ -n "${APPLE_NOTARY_KEY_ID:-}" ]; then
+  bash "$ROOT/scripts/notarize-macos.sh" "$APP" || echo "::warning::the app itself was not notarized; the dmg notarization still covers it"
+  codesign --verify --strict --deep --verbose=2 "$APP"
 fi
 
 STAGE="$WORK/dmg"

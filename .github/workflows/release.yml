@@ -153,6 +153,9 @@ jobs:
       - name: Build GBrain-Dock.app and the dmg
         env:
           MACOS_SIGN_IDENTITY: ${{ steps.signing.outputs.identity }}
+          APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: bash scripts/package-macos.sh "${{ needs.resolve.outputs.version }}" "${{ matrix.arch }}"
       - name: Notarize and staple the dmg
         if: steps.signing.outputs.is_signing_enabled == 'true'
@@ -173,6 +176,8 @@ jobs:
           trap 'hdiutil detach "$MNT" || true' EXIT
           codesign --verify --strict --deep --verbose=2 "$MNT/GBrain-Dock.app"
           spctl --assess --type execute --verbose=2 "$MNT/GBrain-Dock.app"
+          # The ticket on the app itself: it opens without a network lookup after it is copied out of the dmg
+          xcrun stapler validate "$MNT/GBrain-Dock.app"
           codesign -dv "$MNT/GBrain-Dock.app" 2>&1 | grep -E "flags|Authority=Developer ID Application|Timestamp"
       - uses: actions/upload-artifact@v7
         with:

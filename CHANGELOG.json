@@ -1,14 +1,37 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-18T07:38:54Z",
-    "currentVersion": "0.20.0",
+    "lastUpdated": "2026-12-19T01:34:44Z",
+    "currentVersion": "0.20.1",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 30
+    "totalReleases": 31
   },
   "releases": [
+    {
+      "version": "0.20.1",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-19",
+      "pr_number": 262,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * An update or a rollback of gbrain-dock now ends a process only after checking that it really is gbrain-dock, so a terminal or tool you have open is no longer closed by mistake\n  * An automatic gbrain update now waits while a program of yours runs from bun's global folder, and tells you why; you can still press Update yourself\n  * Screens no longer stay on grey loading bars after an update: they show \"Could not load\" with a Try again button within 8 seconds, try again by themselves while the server restarts, and fill in when it is back\n  * The logs list now shows its Try again button instead of hiding it behind \"No logs match\"\n  * The dashboard no longer waits up to 10 seconds for Ollama before showing its status",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "An update or a rollback of gbrain-dock now ends a process only after checking that it really is gbrain-dock, so a terminal or tool you have open is no longer closed by mistake",
+            "An automatic gbrain update now waits while a program of yours runs from bun's global folder, and tells you why; you can still press Update yourself",
+            "Screens no longer stay on grey loading bars after an update: they show \"Could not load\" with a Try again button within 8 seconds, try again by themselves while the server restarts, and fill in when it is back",
+            "The logs list now shows its Try again button instead of hiding it behind \"No logs match\"",
+            "The dashboard no longer waits up to 10 seconds for Ollama before showing its status"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.20.0",
       "project_type": "node",

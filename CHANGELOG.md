@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 0.20.0  
-**Last updated:** 2026-12-18T07:38:54Z  
+**Current version:** 0.20.1  
+**Last updated:** 2026-12-19T01:34:44Z  
+
+---
+
+## [0.20.1] - 2026-12-19
+
+**PR:** #262  
+
+**Bug fixes**
+- An update or a rollback of gbrain-dock now ends a process only after checking that it really is gbrain-dock, so a terminal or tool you have open is no longer closed by mistake
+- An automatic gbrain update now waits while a program of yours runs from bun's global folder, and tells you why; you can still press Update yourself
+- Screens no longer stay on grey loading bars after an update: they show "Could not load" with a Try again button within 8 seconds, try again by themselves while the server restarts, and fill in when it is back
+- The logs list now shows its Try again button instead of hiding it behind "No logs match"
+- The dashboard no longer waits up to 10 seconds for Ollama before showing its status
 
 ---
 

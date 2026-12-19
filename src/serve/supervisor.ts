@@ -10,6 +10,7 @@ import { makeAppLog } from "../core/app-log.ts";
 import { startEngineApi, type EngineApiDeps } from "./api.ts";
 import { connectEngine } from "./client.ts";
 import type { FetchLike } from "./probes.ts";
+import { globalFolderSessionsHold } from "./global-folder-sessions.ts";
 import { realProcessOps } from "./proc.ts";
 import { claimPortChange, movePort, type PortAssignDeps } from "./port-assign.ts";
 import { findFreePort, isPortInUse } from "./ports.ts";
@@ -200,6 +201,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
     server,
     gate: deps.gbrainUpdate?.gate ?? (() => installGate({ ctx, queue, lastActivityAt: () => server.lastActivityAt() })),
     lastToolCallAt: deps.gbrainUpdate?.lastToolCallAt ?? (() => server.activity.lastExternalToolCallAt()),
+    sessionsHold: deps.gbrainUpdate?.sessionsHold ?? (() => globalFolderSessionsHold(ctx, () => [process.pid, ...(server.pid ? [server.pid] : [])])),
     log: deps.gbrainUpdate?.log ?? ((line) => server.log.write("gbrain-update", line)),
   });
   const background = new BackgroundSummaries({

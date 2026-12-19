@@ -62,6 +62,8 @@ export interface GbrainUpdaterDeps {
   healthTimeoutMs?: number;
   /** Whether an automatic install may start now (see quiet.ts); the check itself always runs. Absent: always. */
   gate?: () => InstallGate;
+  /** Why an automatic install waits for programs running from bun's global folder (checked after the gate), or null. Absent: never. */
+  sessionsHold?: () => Promise<string | null>;
   /** Time of the last tool call to gbrain that gbrain-dock did not make itself (epoch ms), or null; a manual Update asks first when it was minutes ago. Absent: never asks. */
   lastToolCallAt?: () => number | null;
 }
@@ -361,11 +363,11 @@ export class GbrainUpdater {
         return;
       }
       const gate = this.deps.gate?.() ?? { ok: true as const };
-      if (!gate.ok) {
-        const note = `${state.latest.version ?? state.latest.commit}: ${gate.reason}`;
+      const holdReason = gate.ok ? ((await this.deps.sessionsHold?.()) ?? null) : gate.reason;
+      if (holdReason) {
+        const note = `${state.latest.version ?? state.latest.commit}: ${holdReason}`;
         if (note !== this.deferNote) this.log(`gbrain update ${note}; installing at the next quiet moment`);
-        this.deferNote = note;
-        this.deferReason = gate.reason;
+        [this.deferNote, this.deferReason] = [note, holdReason];
         return;
       }
       this.deferNote = "";

@@ -124,6 +124,25 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 
 ## 选择 LLM
 
+### 无需密钥即可开始
+
+首次设置不会询问模型或密钥。gbrain 的关键词和图谱搜索无需模型即可使用，思考由你自己的 Claude Code、Codex、omp 或 pi 通过 MCP 连接完成。模型只用于 GBrain-Dock 自己运行的后台功能（工作摘要、自动提取事实），在你于下方选择提供方之前保持关闭；因没有模型而不可用的页面会说明原因，并链接到此设置。
+
+### 四种 AI 工具
+
+设置会查找每个工具（默认文件夹、所有 `~/.claude-*` / `~/.codex-*` 配置文件夹，以及 `CLAUDE_CONFIG_DIR` / `CODEX_HOME`），为找到的工具逐个打勾列出，一次确认即可全部连接。未安装的工具显示为"未安装"，而不是错误。重复连接不会改变任何内容；断开时会还原 gbrain-dock 写入的文件，保留你自己的 MCP 条目和注释，只有当文件由 gbrain-dock 创建且其中没有其他内容时才会删除。
+
+| 工具 | MCP 连接 | 回忆与记录 | 说明 |
+|---|---|---|---|
+| Claude Code | `~/.claude.json` 中的 `mcpServers.gbrain` | gbrain 自带的 hooks | `claude mcp list` 显示为 Connected |
+| Codex | `config.toml` 中带标记的块 | gbrain 自带的 hooks | 提问前需要先执行 `codex login` |
+| omp | 配置文件夹中的 `mcp.json` | 回忆扩展和说明块 | `PATH` 中需要有 `bun`（macOS、Linux）：设置会显示要添加的那一行，不会修改你的 shell 配置 |
+| pi | 配置文件夹中的 `mcp.json` | 回忆扩展和说明块 | 没有 `pi mcp add` 的 pi 版本没有 MCP 客户端：只有回忆扩展可用 |
+
+`bun scripts/e2e-tools.ts --brain` 会在临时目录中重复这项检查，不会触及你真实的配置文件夹。
+
+### 提供方
+
 设置页面和**设置 → LLM**中提供以下选项。API 密钥会被遮盖显示（眼睛按钮可查看），并保存在 Windows DPAPI 或 macOS 钥匙串中。
 
 | 分类 | 提供方 | 需要 | gbrain 模型前缀 |

@@ -124,6 +124,25 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 
 ## LLM 고르기
 
+### 키 없이 시작
+
+처음 설정에서는 모델도 키도 묻지 않습니다. gbrain의 키워드·그래프 검색은 모델 없이 동작하고, 생각하는 일은 MCP 연결을 통해 직접 쓰는 Claude Code, Codex, omp, pi가 맡습니다. 모델은 GBrain-Dock이 직접 돌리는 백그라운드 기능(작업 요약, 사실 자동 추출)에만 쓰이며, 아래에서 제공자를 고를 때까지 꺼져 있습니다. 모델이 비어 있어 못 쓰는 화면에는 이유와 이 설정으로 가는 링크가 보입니다.
+
+### AI 도구 네 가지
+
+설정은 각 도구를 찾아서(기본 폴더, 모든 `~/.claude-*` / `~/.codex-*` 프로필, `CLAUDE_CONFIG_DIR` / `CODEX_HOME`) 찾은 것에 체크를 달아 보여 주고, 한 번의 확인으로 연결합니다. 설치되지 않은 도구는 오류가 아니라 "설치 안 됨"으로 표시합니다. 두 번 연결해도 달라지는 것이 없고, 연결을 끊으면 gbrain-dock이 쓴 파일을 되돌리며 사용자의 MCP 항목과 주석은 그대로 둡니다. 파일은 gbrain-dock이 만들었고 다른 내용이 없을 때만 지웁니다.
+
+| 도구 | MCP 연결 | 기억 불러오기와 저장 | 참고 |
+|---|---|---|---|
+| Claude Code | `~/.claude.json`의 `mcpServers.gbrain` | gbrain 자체 훅 | `claude mcp list`에 Connected로 보임 |
+| Codex | `config.toml`의 표시된 블록 | gbrain 자체 훅 | 질문하려면 `codex login`이 먼저 필요 |
+| omp | 프로필의 `mcp.json` | 기억 확장과 지침 블록 | `PATH`에 `bun` 필요(macOS, Linux): 추가할 줄을 보여 주며 셸 프로필은 고치지 않음 |
+| pi | 프로필의 `mcp.json` | 기억 확장과 지침 블록 | `pi mcp add`가 없는 pi 버전은 MCP 클라이언트가 없어 기억 확장만 동작 |
+
+`bun scripts/e2e-tools.ts --brain`은 실제 프로필을 건드리지 않고 임시 홈에서 이 확인을 되풀이합니다.
+
+### 제공자
+
 설정 화면과 **설정 → LLM**에 아래 제공자가 있습니다. API 키는 가려서 보여 주고(눈 버튼으로 보기), Windows DPAPI 또는 macOS 키체인에 저장합니다.
 
 | 분류 | 제공자 | 필요한 것 | gbrain 모델 접두사 |

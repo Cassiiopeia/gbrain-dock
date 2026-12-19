@@ -6,6 +6,9 @@ import { DockError } from "./contract.ts";
 import type { Ctx } from "./context.ts";
 import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 import { findGbrainCli } from "./gbrain.ts";
+import { markGbrainManagedAtUserRequest } from "./gbrain-install-record.ts";
+
+export * from "./gbrain-install-record.ts";
 
 export interface GbrainBuild {
   version: string | null;
@@ -124,36 +127,8 @@ export function writeVersionRecord(ctx: Ctx, record: VersionRecord): void {
   writeJsonAtomic(gbrainVersionRecordPath(ctx), record);
 }
 
-/** Written when gbrain-dock itself installs gbrain: the proof that this copy is gbrain-dock's to replace. */
-export function gbrainInstallMarkerPath(ctx: Pick<Ctx, "stateDir">): string {
-  return join(ctx.stateDir, "gbrain-installed-by-dock.json");
-}
-
-export function markGbrainInstalledByDock(ctx: Ctx): void {
-  writeJsonAtomic(gbrainInstallMarkerPath(ctx), { installedAt: ctx.now().toISOString() });
-}
-
-/** What bun recorded for gbrain in the global package.json (e.g. "github:garrytan/gbrain#stable"); null when there is none. */
-function globalGbrainSpec(globalDir: string): string | null {
-  const manifest = readJsonObject(join(globalDir, "package.json"));
-  const dependencies = manifest.state === "ok" ? (manifest.value.dependencies as Record<string, unknown> | undefined) : undefined;
-  const spec = dependencies?.gbrain;
-  return typeof spec === "string" ? spec : null;
-}
-
-/**
- * Older gbrain-dock versions left no marker. A bun global gbrain installed with exactly the spec gbrain-dock installs
- * (gbrain.pinnedRef) is gbrain-dock's: the marker is written without asking. Returns true when it was written.
- */
-export function markLegacyDockInstall(ctx: Ctx): boolean {
-  if (isGbrainInstalledByDock(ctx)) return false;
-  const location = locateGbrainPackage(ctx);
-  if (!location || globalGbrainSpec(location.globalDir) !== ctx.config.gbrain.pinnedRef) return false;
-  markGbrainInstalledByDock(ctx);
-  return true;
-}
-
-/** True when gbrain-dock installed (or already updated) this gbrain; a gbrain the user installed first is only updated on request. */
-export function isGbrainInstalledByDock(ctx: Pick<Ctx, "stateDir">): boolean {
-  return existsSync(gbrainInstallMarkerPath(ctx)) || readVersionRecord(ctx) !== null;
+/** The version record of a finished update; an update the user asked for also records that gbrain-dock manages this gbrain from now on. */
+export function recordGbrainUpdate(ctx: Ctx, record: VersionRecord, isUserRequested: boolean): void {
+  writeVersionRecord(ctx, record);
+  if (isUserRequested) markGbrainManagedAtUserRequest(ctx);
 }

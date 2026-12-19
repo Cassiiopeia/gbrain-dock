@@ -26,7 +26,7 @@ export function homeWithGbrain(opts: { config?: Record<string, unknown>; isUserI
   writeFileSync(join(brain, "brain.pglite", ".gbrain-persistence.sock"), "");
   mkdirSync(join(home, ".gbrain-dock"), { recursive: true });
   if (opts.config) writeFileSync(join(home, ".gbrain-dock", "config.json"), JSON.stringify(opts.config));
-  if (!opts.isUserInstalled) writeFileSync(join(home, ".gbrain-dock", "gbrain-installed-by-dock.json"), JSON.stringify({ installedAt: "2026-12-01T00:00:00.000Z" }));
+  if (!opts.isUserInstalled) writeFileSync(join(home, ".gbrain-dock", "gbrain-installed-by-dock.json"), JSON.stringify({ installedAt: "2026-12-01T00:00:00.000Z", source: "dock-install" }));
   return makeCtx({ home, env: { ...process.env, BUN_INSTALL: join(home, ".bun") } });
 }
 

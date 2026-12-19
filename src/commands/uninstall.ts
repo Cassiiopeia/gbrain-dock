@@ -1,4 +1,4 @@
-// gbrain-dock uninstall [--apply] [--ask] [--remove-data] [--remove-brain] [--remove-ollama]
+// gbrain-dock uninstall [--apply] [--ask] [--remove-data] [--remove-backups] [--remove-brain] [--remove-ollama]
 // Take gbrain-dock off this PC. Without --apply it lists what would happen. With --apply: the AI tool connections are removed,
 // sign-in start is turned off, the running gbrain-dock is stopped, the Apps & features entry is removed and the installed files are deleted.
 // The data stays unless chosen: --remove-data (gbrain-dock settings, API key, logs), --remove-brain (saved pages and memories),
@@ -25,6 +25,8 @@ import { askUninstallChoices, type UninstallChoices } from "../core/uninstall-di
 import type { ParsedArgs } from "../cli.ts";
 import { harnessCommand } from "./harness.ts";
 import { serveCommand } from "./serve.ts";
+import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
+import { ollamaModelsDir } from "../core/ollama-install.ts";
 import { runBackup } from "../uninstall/backup.ts";
 import { scanLeftovers, type LeftoverDeps } from "../uninstall/leftovers.ts";
 import { buildUninstallPlan, type PlanDeps, type UninstallPlanView } from "../uninstall/plan.ts";
@@ -151,11 +153,12 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   // macOS: the app bundle in an Applications folder is what gets deleted; the exe files below are the Windows layout.
   const bundles = platform.isMac ? macBundlePaths(ctx.home).filter((bundle) => (deps.exists ?? existsSync)(bundle)) : [];
   const files = platform.isMac ? bundles : [layout.exe, layout.old, layout.next, layout.marker].filter((file) => existsSync(file));
-  let choices: UninstallChoices = { settings: args.flags["remove-data"] === true, brain: args.flags["remove-brain"] === true, ollama: args.flags["remove-ollama"] === true };
+  let choices: UninstallChoices = { settings: args.flags["remove-data"] === true, backups: args.flags["remove-backups"] === true, brain: args.flags["remove-brain"] === true, ollama: args.flags["remove-ollama"] === true };
   // An Ollama the user installed themselves (other tools use it) is never deleted, whatever was asked.
   const ollamaDir = platform.ollamaDir(ctx);
   const ollamaOwned = deps.ollamaOwned ?? isOllamaOwnedByDock(ctx, platform, deps.exists);
-  const ollamaDirs = ollamaOwned ? [platform.path.resolve(ollamaDir), platform.path.resolve(ctx.home, ".ollama")] : [];
+  // What the screen lists is what goes: the Ollama folder and the models folder, never ~/.ollama as a whole (it holds the Ollama keys)
+  const ollamaDirs = ollamaOwned ? [platform.path.resolve(ollamaDir), platform.path.resolve(ollamaModelsDir(ctx))] : [];
   // The same file check serves the plan and the leftover scan (tests pass a fake for macOS paths)
   const planDeps: PlanDeps = { exists: deps.exists, ...deps.plan };
   const describe = (c: UninstallChoices, view: UninstallPlanView) => ({
@@ -167,11 +170,13 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
       ...(platform.isMac ? [] : [m("uninstall.step.registry")]),
       m("uninstall.step.files", { dir: platform.isMac ? [...bundles, layout.dir].join(", ") : layout.dir }),
       ...(c.settings ? [m("uninstall.step.settings", { product: DISPLAY_NAME, dir: ctx.stateDir })] : []),
+      ...(c.backups ? [m("uninstall.step.backups", { dir: gbrainBackupRoot(ctx) })] : []),
       ...(view.brainDeleteDir ? [m("uninstall.step.brain", { dir: view.brainDeleteDir })] : []),
       ...(c.ollama ? [m("uninstall.step.ollama", { dirs: ollamaDirs.join(", ") })] : []),
     ],
     keeps: [
       c.settings ? null : m("uninstall.keep.settings", { product: DISPLAY_NAME, dir: ctx.stateDir }),
+      c.backups ? null : m("uninstall.keep.backups", { dir: gbrainBackupRoot(ctx) }),
       view.brainDeleteDir ? null : m("uninstall.keep.brain", { dir: resolve(ctx.gbrainHome, ".gbrain") }),
       c.ollama ? null : ollamaOwned ? m("uninstall.keep.ollama") : m("uninstall.keep.ollamaOwn"),
     ].filter((line): line is string => !!line),
@@ -223,7 +228,14 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   if (choices.ollama) for (const dir of ollamaDirs) await attempt(`ollama ${dir}`, async () => removeDir(dir));
   // Only a brain gbrain-dock created goes; the plan keeps any other, whatever was asked
   if (view.brainDeleteDir) await attempt("brain", async () => removeDir(view.brainDeleteDir!));
-  if (choices.settings) await attempt("settings", async () => removeDir(ctx.stateDir));
+  // Settings go without the backups folder unless it was chosen too (it holds the only copy of the brain before updates and of the original AI tool files)
+  const backupsDir = gbrainBackupRoot(ctx);
+  if (choices.settings) {
+    await attempt("settings", async () => {
+      if (choices.backups) return removeDir(ctx.stateDir);
+      for (const name of existsSync(ctx.stateDir) ? readdirSync(ctx.stateDir) : []) if (join(ctx.stateDir, name) !== backupsDir) removeDir(join(ctx.stateDir, name));
+    });
+  } else if (choices.backups) await attempt("backups", async () => removeDir(backupsDir));
   await attempt("files", async () => {
     if (deps.deleteFiles) return deps.deleteFiles(files, layout.dir);
     if (platform.isMac) return removeMacFiles(layout.dir, platform.path.basename(ollamaDir), bundles, removeDir);

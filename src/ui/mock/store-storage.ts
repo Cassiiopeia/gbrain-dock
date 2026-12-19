@@ -32,8 +32,9 @@ export function mockStorageMethods(): Pick<EngineAdapter, "getStorage" | "openSt
       confirmName: "GBrain-Dock",
       options: [
         { key: "settings", label: m(UNINSTALL_OPTIONS[0].labelKey, { product: DISPLAY_NAME }), paths: [locations[1]!.path], bytes: locations[1]!.bytes },
-        { key: "brain", label: m(UNINSTALL_OPTIONS[1].labelKey, { product: DISPLAY_NAME }), paths: [locations[3]!.path], bytes: locations[3]!.bytes },
-        { key: "ollama", label: m(UNINSTALL_OPTIONS[2].labelKey, { product: DISPLAY_NAME }), paths: [locations[5]!.path, locations[6]!.path], bytes: (locations[5]!.bytes ?? 0) + (locations[6]!.bytes ?? 0) },
+        { key: "backups", label: m(UNINSTALL_OPTIONS[1].labelKey, { product: DISPLAY_NAME }), paths: [locations[2]!.path], bytes: locations[2]!.bytes },
+        { key: "brain", label: m(UNINSTALL_OPTIONS[2].labelKey, { product: DISPLAY_NAME }), paths: [locations[3]!.path], bytes: locations[3]!.bytes },
+        { key: "ollama", label: m(UNINSTALL_OPTIONS[3].labelKey, { product: DISPLAY_NAME }), paths: [locations[5]!.path, locations[6]!.path], bytes: (locations[5]!.bytes ?? 0) + (locations[6]!.bytes ?? 0) },
       ],
     }),
     // Mock plan: the program goes; the data gbrain-dock made goes only when chosen; the user's own things stay

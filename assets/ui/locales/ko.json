@@ -1079,7 +1079,7 @@
   "settingsSections.timesInvalid": "실행 시각은 12:00처럼 시:분으로 쓰고 쉼표로 나눠 주세요.",
   "settingsSections.timesLabel": "실행 시각",
   "settingsUninstall.cancel": "취소",
-  "settingsUninstall.confirmPrompt": "데이터를 삭제하려면 {name}을(를) 입력하세요.",
+  "settingsUninstall.confirmPrompt": "제거하려면 {name}을(를) 입력하세요.",
   "settingsUninstall.heading": "어떻게 제거할까요?",
   "settingsUninstall.headingNote": "자동 시작, 트레이 아이콘, AI 도구 연결은 어느 쪽이든 함께 제거됩니다.",
   "settingsUninstall.keepNote": "설정, 키, brain 데이터, Ollama는 남겨 두어 다시 설치하면 이어서 씁니다.",

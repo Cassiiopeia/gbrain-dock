@@ -1,4 +1,6 @@
 {
+  "setup.targetChanged": "所选知识库已更改或无法读取设置。请确认后重新设置。",
+  "setup.authListFailed": "无法读取令牌列表，未更改任何令牌。",
   "launch.01": "登录时自动启动：开（关闭方法：gbrain-dock autostart off --apply、设置页面或托盘菜单）",
   "launch.02": "登录时自动启动：关（开启方法：gbrain-dock autostart on --apply）",
   "serve.01": "运行中",

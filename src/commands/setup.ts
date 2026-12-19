@@ -22,7 +22,7 @@ import { connectEngine, type EngineClient } from "../serve/client.ts";
 import { probeHealth } from "../serve/probes.ts";
 import { applyBunPathStep, applyInstalls, markStep, planBunPathStep, planGbrainInstall, planOllama, type InstallDeps, type SetupStep } from "./setup-install.ts";
 import { applyPorts, planPorts, type SetupPortDeps } from "./setup-ports.ts";
-import { aiDiff, brainInitArgs, initBrain, issueMcpToken, writeBrainAi } from "./setup-brain.ts";
+import { assertSetupTarget, aiDiff, brainInitArgs, initBrain, issueMcpToken, writeBrainAi } from "./setup-brain.ts";
 import { errorMessage } from "../core/errors.ts";
 import { redactText } from "../core/redact.ts";
 
@@ -226,6 +226,8 @@ async function applyExclusive(ctx: Ctx, deps: SetupDeps, gbrain: GbrainRunner, s
   const work = async () => {
     for (const step of exclusiveSteps) {
       try {
+        // The runner was bound before the queue acquired its lock.
+        assertSetupTarget(ctx);
         await runExclusiveStep(ctx, gbrain, step);
       } catch (e) {
         // Reported in the step's outcome; without a brain the later steps cannot run.

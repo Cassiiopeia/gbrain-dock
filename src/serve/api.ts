@@ -3,10 +3,9 @@
 // Paths outside /api/v1 go to the optional UI mount (the management web UI), which shares the port and token.
 
 import { metricsRoutes } from "./api-metrics.ts";
-import { loadConfig } from "../core/config.ts";
 import { storeRoutes } from "./api-stores.ts";
 import { ENGINE_API_PREFIX, ENGINE_TOKEN_HEADER, fail, ok, DockError, type CommandResult, type HarnessRequest, type SetupRequest } from "../core/contract.ts";
-import type { Ctx } from "../core/context.ts";
+import { withSavedConfig, type Ctx } from "../core/context.ts";
 import { LOOPBACK_HOST } from "../core/endpoints.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { setSecret } from "../core/secrets.ts";
@@ -111,14 +110,8 @@ function json(result: CommandResult, status?: number): Response {
 
 export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Promise<Response> {
   const { queue } = deps;
-  // A fresh view of config.json per request; port/bind/uiPort stay those the supervisor runs with.
-  const requestCtx = (apply: boolean): Ctx => {
-    const config = loadConfig(deps.ctx.stateDir);
-    config.port = deps.ctx.config.port;
-    config.bind = deps.ctx.config.bind;
-    config.uiPort = deps.ctx.config.uiPort;
-    return { ...deps.ctx, apply, config };
-  };
+  // After copy or separate setup, refresh the home together with settings so writes reach the selected brain.
+  const requestCtx = (apply: boolean): Ctx => ({ ...withSavedConfig(deps.ctx), apply });
   const needMaintenance = () => {
     if (!deps.maintenance) throw new DockError("not_implemented", "maintenance is not available in this engine");
     return deps.maintenance;

@@ -217,7 +217,8 @@ function importRoot(folder: string): string {
 }
 
 export function importArgs(config: AppConfig, target: Pick<IngestTarget, "source" | "folder">): string[] {
-  const args = ["import", importRoot(target.folder), "--source", target.source];
+  // The later embed step handles vectors so import works without a model.
+  const args = ["import", importRoot(target.folder), "--source", target.source, "--no-embed"];
   if (config.ingest.allowNoncanonicalRoot) args.push("--allow-noncanonical-root");
   args.push("--workers", String(config.ingest.workers));
   return args;

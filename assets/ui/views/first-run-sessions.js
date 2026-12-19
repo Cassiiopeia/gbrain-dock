@@ -1,12 +1,22 @@
-// First-run sessions step: lists the connected AI tools and explains in three lines how sessions are saved.
-// "Done" goes to the sessions screen, "Skip" goes to the dashboard. The sessions screen can be opened again at any time.
+// First-run sessions step: lists the connected AI tools and says how sessions are saved, as the settings really are
+// (session storage off: it says nothing is saved). "Done" goes to the sessions screen, "Skip" goes to the dashboard.
 
 import { apiFetch, esc, navigateTo } from "../core.js";
 import { t } from "../i18n.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 import { mountBackfill } from "./backfill.js";
+import { loadSessionStorageState } from "./session-storage-state.js";
 
-const NOTES = [t("firstRunSessions.noteSaved"), t("firstRunSessions.noteSummarized"), t("firstRunSessions.noteMasked")];
+/** The lines under "How sessions are saved": what is true for the current settings; none when the settings could not be read. */
+function noteLines({ isSessionStorageOn, isSecretMaskingOn }) {
+  if (isSessionStorageOn === null) return [];
+  if (!isSessionStorageOn) return [t("firstRunSessions.noteNotSaved")];
+  const maskNote = isSecretMaskingOn === null ? [] : [t(isSecretMaskingOn ? "firstRunSessions.noteMasked" : "firstRunSessions.noteMaskedOff")];
+  return [t("firstRunSessions.noteSaved"), t("firstRunSessions.noteSummarized"), ...maskNote];
+}
+
+/** "Open settings" is offered only when a line sends the reader there (session storage or masking is off). */
+const shouldOfferSettingsButton = ({ isSessionStorageOn, isSecretMaskingOn }) => isSessionStorageOn === false || (isSessionStorageOn === true && isSecretMaskingOn === false);
 
 function toolRows(items) {
   const connected = items.filter((item) => item.enabled);
@@ -20,13 +30,9 @@ function toolRows(items) {
 export function mountSessionsStep(outer, { finish }) {
   const host = document.createElement("div");
   outer.replaceChildren(host);
-  const notes = NOTES.map((line) => `<li>${esc(line)}</li>`).join("");
   host.innerHTML = `
-    ${sectionHtml({ title: t("firstRunSessions.toolsTitle"), about: t("firstRunSessions.toolsAbout") }, [`<div id="fr-tools"><div class="set-row"><div class="set-text"><div class="set-help">${t("firstRunSessions.loading")}</div></div></div></div>`])}
-    <section class="set-section">
-      <h3 class="set-heading">${t("firstRunSessions.notesTitle")}</h3>
-      <div class="card"><ul class="first-run-notes">${notes}</ul></div>
-    </section>
+    <div id="fr-tools-section">${sectionHtml({ title: t("firstRunSessions.toolsTitle") }, [`<div class="set-row"><div class="set-text"><div class="set-help">${t("firstRunSessions.loading")}</div></div></div>`])}</div>
+    <div id="fr-notes"></div>
     <div id="fr-backfill"></div>
     <div class="row first-run-actions">
       <button class="btn btn-primary" type="button" data-act="done">${t("firstRunSessions.done")}</button>
@@ -35,14 +41,22 @@ export function mountSessionsStep(outer, { finish }) {
 
   void mountBackfill(host.querySelector("#fr-backfill"), { variant: "setup" });
 
-  void apiFetch("/api/harnesses")
-    .then((items) => {
-      if (host.isConnected) host.querySelector("#fr-tools").innerHTML = toolRows(items).join("");
-    })
-    .catch((error) => {
-      // Even if the connection state can't be read, the notes and the done button still work.
-      if (host.isConnected) host.querySelector("#fr-tools").innerHTML = rowHtml({ label: t("firstRunSessions.loadFailedLabel"), help: t("firstRunSessions.loadFailedHelp"), extra: `<details class="set-more"><summary class="muted">${t("firstRunSessions.details")}</summary><div class="muted">${esc(error.message)}</div></details>` });
-    });
+  // The tools line and the notes both depend on the real session storage setting, so they are drawn together
+  const storage = loadSessionStorageState();
+  const toolRowsResult = apiFetch("/api/harnesses").then((items) => toolRows(items), (error) => [rowHtml({ label: t("firstRunSessions.loadFailedLabel"), help: t("firstRunSessions.loadFailedHelp"), extra: `<details class="set-more"><summary class="muted">${t("firstRunSessions.details")}</summary><div class="muted">${esc(error.message)}</div></details>` })]);
+  void Promise.all([storage, toolRowsResult]).then(([state, rows]) => {
+    if (!host.isConnected) return;
+    const about = state.isSessionStorageOn === true ? t("firstRunSessions.toolsAbout") : state.isSessionStorageOn === false ? t("firstRunSessions.toolsAboutOff") : "";
+    host.querySelector("#fr-tools-section").innerHTML = sectionHtml({ title: t("firstRunSessions.toolsTitle"), about }, rows);
+    const lines = noteLines(state);
+    if (!lines.length) return;
+    const settingsButton = shouldOfferSettingsButton(state) ? `<div class="row"><button class="btn btn-sm" type="button" data-act="settings">${t("firstRunSessions.openSettings")}</button></div>` : "";
+    host.querySelector("#fr-notes").innerHTML = `
+      <section class="set-section">
+        <h3 class="set-heading">${t("firstRunSessions.notesTitle")}</h3>
+        <div class="card"><ul class="first-run-notes">${lines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>${settingsButton}</div>
+      </section>`;
+  });
 
   host.addEventListener("click", (event) => {
     const act = event.target.closest("[data-act]")?.dataset.act;
@@ -53,5 +67,6 @@ export function mountSessionsStep(outer, { finish }) {
       finish();
       void navigateTo("dashboard");
     } else if (act === "connect") void navigateTo("harnesses");
+    else if (act === "settings") void navigateTo("settings", { focusId: "set-sec-store" });
   });
 }

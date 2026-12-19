@@ -7,6 +7,7 @@ import { t } from "../i18n.js";
 import { artSlotHtml, mountArt } from "./first-setup-art.js";
 import { existingHtml, formatSize, loadPlan } from "./first-setup-existing.js";
 import { historyHtml, loadHistory, mountDetails, startHistory } from "./first-setup-history.js";
+import { loadSessionStorageState } from "./session-storage-state.js";
 import { connectTools, isRepointable, loadTools, toolsHtml } from "./first-setup-tools.js";
 import { whereHtml } from "./first-setup-where.js";
 
@@ -25,6 +26,12 @@ let state = null;
 const post = (path, body) => apiFetch(path, { method: "POST", body: JSON.stringify(body) });
 const validBrains = () => state.discovery?.local.filter((brain) => brain.isValid) ?? [];
 
+/** What is said about new chats follows the real session storage setting (unreadable: nothing is promised). */
+function chatsNoneHelp() {
+  if (state.sessionStorage.isSessionStorageOn === true) return t("firstSetup.chatsNoneHelp");
+  return state.sessionStorage.isSessionStorageOn === false ? t("firstSetup.chatsNoneHelpOff") : "";
+}
+
 /** The rows of the plan page: brain found (or none), AI tools, past chats, where it lives. */
 function rowsOf() {
   const [brain] = validBrains();
@@ -36,7 +43,7 @@ function rowsOf() {
   const counts = state.history;
   rows.push(counts.length
     ? { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsFound"), sub: counts.map((entry) => `${entry.name} ${entry.count.toLocaleString()}`).join(" · "), go: t("firstSetup.change") }
-    : { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsNone"), sub: t("firstSetup.chatsNoneHelp") });
+    : { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsNone"), sub: chatsNoneHelp() });
   rows.push({ id: "where", art: "row-location", fallback: "folders", title: t("firstSetup.where"), sub: t("firstSetup.whereHelp"), go: t("firstSetup.show") });
   // A row shows once the check has found it
   return rows.filter((row) => state.revealed.has(row.id));
@@ -45,7 +52,7 @@ function rowsOf() {
 function bodyOf(id) {
   if (id === "brain") return validBrains().length ? existingHtml({ plan: state.plan, isSkipped: state.isBrainSkipped }) : "";
   if (id === "tools") return toolsHtml({ tools: state.tools, isCopyChosen: willCopy(), plan: state.plan });
-  if (id === "history") return historyHtml(state.history);
+  if (id === "history") return historyHtml(state.history, state.sessionStorage);
   return whereHtml({ brain: state.plan?.target ?? t("firstSetup.whereDefault"), original: state.plan && willCopy() ? state.plan.source : null });
 }
 
@@ -112,6 +119,7 @@ async function scan() {
     if (state.tools.length) await reveal("tools", startedAt);
     startedAt = Date.now();
     state.history = await loadHistory(state.signal).catch(() => []);
+    state.sessionStorage = await loadSessionStorageState(state.signal);
     await reveal("history", startedAt);
     await reveal("where", Date.now());
     state.openRows = new Set(brain ? ["brain"] : []);
@@ -245,7 +253,7 @@ function onChange(event) {
 
 export async function renderFirstSetup(root, ctx) {
   if (ctx.refresh && state) return;
-  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, applied: null, failedTools: [], error: null, failureCode: null, retry: null };
+  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], sessionStorage: { isSessionStorageOn: null, isSecretMaskingOn: null }, openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, applied: null, failedTools: [], error: null, failureCode: null, retry: null };
   root.onclick = onClick;
   root.onchange = onChange;
   paint(true);

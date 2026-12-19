@@ -1,7 +1,31 @@
 # Changelog
 
-**Current version:** 0.22.1  
-**Last updated:** 2026-12-19T03:22:31Z  
+**Current version:** 0.23.0  
+**Last updated:** 2026-12-19T06:37:10Z  
+
+---
+
+## [0.23.0] - 2026-12-19
+
+**PR:** #321  
+
+**New features**
+- Settings now has "Delete everything" (macOS and Windows). It shows a plan first: what is deleted, what stays and why, and where the backup goes
+- Only what gbrain-dock created is deleted. A gbrain, brain, Ollama, documents folder or AI tool entry you had before stays, even if you ask to remove the data
+- Before data is deleted, a copy is saved in a folder in your home. If the disk is too small for it, nothing is deleted and the screen says how much space is missing
+- After the removal, a check lists anything left behind (files, the sign-in entry, running processes)
+- macOS: a one-line cleanup for an app that was dragged to the Trash is in the README
+
+**Bug fixes**
+- Starting a newer gbrain-dock while an older one is still running no longer leaves the old version running
+- Windows: the check of the pi and omp AI tools no longer opens a console window
+
+**Improvements**
+- The folder finder no longer suggests gbrain's own data, gbrain-dock's folder or hidden tool folders, and asks before such a path is added by hand
+
+**Documentation**
+- The README, SECURITY page and website say the macOS app is signed and notarized
+- The contributing guide explains the commit format and how to add an AI tool or a provider
 
 ---
 

@@ -84,7 +84,7 @@ describe("starting and stopping the jobs by the answer", () => {
 
 describe("the answer through the engine routes", () => {
   const post = (routes: ReturnType<typeof existingGbrainRoutes>, body: unknown) => routes["POST /existing-gbrain/choose"]!(new Request("http://127.0.0.1/x", { method: "POST", body: JSON.stringify(body) }), new URL("http://127.0.0.1/x"));
-  const routesFor = (ctx: Ctx, events: string[] = []) => existingGbrainRoutes({ requestCtx: (apply) => ({ ...freshCtx(ctx), apply }), applyJobPolicy: () => void events.push("apply"), restartServer: () => void events.push("restart") });
+  const routesFor = (ctx: Ctx, events: string[] = []) => existingGbrainRoutes({ requestCtx: (apply) => ({ ...freshCtx(ctx), apply }), applyJobPolicy: () => void events.push("apply"), restartServer: () => void events.push("restart"), probes: { listProcesses: async () => [], readScheduledTasks: async () => null, inUse: async () => false } });
 
   test("GET changes nothing: no state file appears", async () => {
     const ctx = homeWithGbrain({ isUserInstalled: true });

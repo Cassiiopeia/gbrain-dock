@@ -39,7 +39,7 @@ describe("the database address", () => {
 describe("finding the user's own gbrain", () => {
   test("a Postgres brain reached through an ssh tunnel is remote, and no secret reaches the view", async () => {
     const ctx = homeWithPostgresBrain(`postgresql://me:${SECRET}@127.0.0.1:15433/brain`);
-    const view = await findExistingGbrain(ctx, { listProcesses: async () => [row(7, "ssh -N -L 15433:db.internal:5432 me@gateway"), row(22639, "bun /x/gbrain/src/cli.ts serve --http --port 3134 --bind 127.0.0.1")], inUse: noInUse });
+    const view = await findExistingGbrain(ctx, { listProcesses: async () => [row(7, "ssh -N -L 15433:db.internal:5432 me@gateway"), row(22639, "bun /x/gbrain/src/cli.ts serve --http --port 3134 --bind 127.0.0.1")], inUse: noInUse, readScheduledTasks: async () => null });
     expect(view).toMatchObject({ isFound: true, isPending: true, choice: null });
     expect(view.brain).toMatchObject({ engine: "postgres", databaseEndpoint: "127.0.0.1:15433", isRemote: true, canCopy: false });
     expect(view.servers).toEqual([{ pid: 22639, port: 3134 }]);
@@ -48,14 +48,14 @@ describe("finding the user's own gbrain", () => {
   });
 
   test("a Postgres brain on this PC with no tunnel is local; one on another host, or an unreadable address, counts as shared", async () => {
-    const probes = { listProcesses: async () => [], inUse: noInUse };
+    const probes = { listProcesses: async () => [], inUse: noInUse, readScheduledTasks: async () => null };
     expect((await findExistingGbrain(homeWithPostgresBrain("postgresql://me@127.0.0.1:5432/brain"), probes)).brain?.isRemote).toBe(false);
     expect((await findExistingGbrain(homeWithPostgresBrain("postgresql://me@db.example.com:5432/brain"), probes)).brain?.isRemote).toBe(true);
     expect((await findExistingGbrain(homeWithPostgresBrain("not a url"), probes)).brain).toMatchObject({ isRemote: true, databaseEndpoint: null });
   });
 
   test("a PGlite brain is a folder: it can be copied, and its size is known", async () => {
-    const view = await findExistingGbrain(homeWithGbrain({ isUserInstalled: true }), { listProcesses: async () => [], inUse: noInUse });
+    const view = await findExistingGbrain(homeWithGbrain({ isUserInstalled: true }), { listProcesses: async () => [], inUse: noInUse, readScheduledTasks: async () => null });
     expect(view.brain).toMatchObject({ engine: "pglite", isRemote: false, canCopy: true });
     expect(view.brain?.sizeBytes).toBeGreaterThan(0);
   });
@@ -73,7 +73,7 @@ describe("finding the user's own gbrain", () => {
     // The same entry in a second profile of the tool is listed once
     mkdirSync(join(ctx.home, ".claude-b"), { recursive: true });
     writeFileSync(join(ctx.home, ".claude-b", ".claude.json"), JSON.stringify(entries));
-    const view = await findExistingGbrain(ctx, { listProcesses: async () => [], inUse: noInUse });
+    const view = await findExistingGbrain(ctx, { listProcesses: async () => [], inUse: noInUse, readScheduledTasks: async () => null });
     expect(view.backgroundJobs).toEqual(["me.gbrain-tunnel"]);
     expect(view.connectedTools).toEqual([{ tool: "claude-code", serverName: "gbrain" }]);
     expect(JSON.stringify(view)).not.toContain(SECRET);
@@ -83,13 +83,13 @@ describe("finding the user's own gbrain", () => {
     const ctx = homeWithGbrain({ isUserInstalled: true });
     mkdirSync(join(ctx.home, ".codex"), { recursive: true });
     writeFileSync(join(ctx.home, ".codex", "config.toml"), ["[mcp_servers.gbrain-team]", 'url = "https://brain.example.com/mcp"', "", "[mcp_servers.gbrain-team.http_headers]", `Authorization = "Bearer ${SECRET}"`, "", '[mcp_servers."gbrain-quoted"]', 'url = "https://other.example.com/mcp"'].join("\n"));
-    const view = await findExistingGbrain(ctx, { listProcesses: async () => [], inUse: noInUse });
+    const view = await findExistingGbrain(ctx, { listProcesses: async () => [], inUse: noInUse, readScheduledTasks: async () => null });
     expect(view.connectedTools).toEqual([{ tool: "codex", serverName: "gbrain-team" }, { tool: "codex", serverName: "gbrain-quoted" }]);
     expect(JSON.stringify(view)).not.toContain(SECRET);
   });
 
   test("a gbrain gbrain-dock installed is not 'found': nothing to ask", async () => {
-    const view = await findExistingGbrain(homeWithGbrain({ isUserInstalled: false }), { listProcesses: async () => [], inUse: noInUse });
+    const view = await findExistingGbrain(homeWithGbrain({ isUserInstalled: false }), { listProcesses: async () => [], inUse: noInUse, readScheduledTasks: async () => null });
     expect(view).toMatchObject({ isFound: false, isPending: false, brain: null, backgroundJobs: [], connectedTools: [] });
   });
 
@@ -98,7 +98,7 @@ describe("finding the user's own gbrain", () => {
     const claudeJson = join(ctx.home, ".claude.json");
     writeFileSync(claudeJson, JSON.stringify({ mcpServers: { gbrain: { url: "http://127.0.0.1:3134/mcp" } } }));
     const before = [readFileSync(claudeJson, "utf8"), readFileSync(join(ctx.home, ".gbrain", "config.json"), "utf8")];
-    await findExistingGbrain(ctx, { listProcesses: async () => [], inUse: noInUse });
+    await findExistingGbrain(ctx, { listProcesses: async () => [], inUse: noInUse, readScheduledTasks: async () => null });
     expect([readFileSync(claudeJson, "utf8"), readFileSync(join(ctx.home, ".gbrain", "config.json"), "utf8")]).toEqual(before);
   });
 });
@@ -130,7 +130,7 @@ describe("what 'start a separate new gbrain' would create", () => {
     const agents = join(ctx.home, "Library", "LaunchAgents");
     mkdirSync(agents, { recursive: true });
     writeFileSync(join(agents, "me.gbrain-sync.plist"), `<plist><dict><key>Label</key><string>me.gbrain-sync</string></dict></plist>`);
-    const view = await findExistingGbrain(ctx, { listProcesses: async () => [], inUse: noInUse });
+    const view = await findExistingGbrain(ctx, { listProcesses: async () => [], inUse: noInUse, readScheduledTasks: async () => null });
     expect(view.backgroundJobs).not.toContain(BUNDLE_ID);
     expect(view.backgroundJobs).toEqual(["me.gbrain-sync"]);
   });

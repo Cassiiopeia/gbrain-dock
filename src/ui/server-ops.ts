@@ -33,6 +33,8 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
       return { data: await api.cleanupStorage() };
     case "GET /api/uninstall/options":
       return { data: await api.getUninstallOptions() };
+    case "POST /api/uninstall/plan":
+      return { data: await api.getUninstallPlan((await readBody<{ choices: UninstallChoices }>()).choices) };
     case "POST /api/uninstall/run": {
       const body = await readBody<{ confirm: string; choices: UninstallChoices }>();
       return { data: await api.runUninstall(body.confirm, body.choices) };

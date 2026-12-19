@@ -3,6 +3,8 @@
 import type { AppConfig } from "../core/config.ts";
 import type { StorageLocation } from "../core/contract.ts";
 import type { UninstallOptionView } from "../core/uninstall-launch.ts";
+import type { UninstallPlanView } from "../uninstall/plan.ts";
+export type { UninstallPlanView };
 
 /** Company network settings shown and edited in Settings (see core/network.ts). */
 export interface NetworkSettings {

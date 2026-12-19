@@ -25,6 +25,9 @@ import { askUninstallChoices, type UninstallChoices } from "../core/uninstall-di
 import type { ParsedArgs } from "../cli.ts";
 import { harnessCommand } from "./harness.ts";
 import { serveCommand } from "./serve.ts";
+import { runBackup } from "../uninstall/backup.ts";
+import { scanLeftovers, type LeftoverDeps } from "../uninstall/leftovers.ts";
+import { buildUninstallPlan, type PlanDeps, type UninstallPlanView } from "../uninstall/plan.ts";
 
 export interface UninstallDeps {
   /** reg.exe runner for the sign-in start and the Apps & features entry (tests pass a recorder: the registry is the real user's). */
@@ -47,6 +50,10 @@ export interface UninstallDeps {
   removeDir?: (dir: string) => void;
   /** Deletes the installed files; the default waits for this process to exit when it runs from the installed exe. */
   deleteFiles?: (files: string[], dir: string) => void;
+  /** Facts for the plan (tests pass free disk space and file existence). */
+  plan?: PlanDeps;
+  /** Facts for the leftover scan (tests pass the process list and file existence). */
+  leftovers?: LeftoverDeps;
 }
 
 /** Runs a PowerShell script (UTF-16 encoded command: no quoting problems) with values handed over as environment variables. */
@@ -104,10 +111,12 @@ async function stopMacProcesses(prefixes: string[]): Promise<void> {
   }
 }
 
-/** macOS: the app bundles, and the program folder minus the Ollama folder (it goes only when the user chose to remove Ollama). */
+/** macOS: the app bundles and the program folder's content except the Ollama folder (it goes only when the user chose to remove Ollama); the folder itself once empty. */
 function removeMacFiles(dir: string, keepName: string, bundles: string[], removeDir: (dir: string) => void): void {
   for (const name of existsSync(dir) ? readdirSync(dir) : []) if (name !== keepName) removeDir(join(dir, name));
   for (const bundle of bundles) removeDir(bundle);
+  // The folder itself goes once nothing is left in it (a kept Ollama keeps it)
+  if (existsSync(dir) && readdirSync(dir).length === 0) removeDir(dir);
 }
 
 /** Every other gbrain-dock of this install (the window, the tray, an update helper running from gbrain-dock.old.exe) holds a file of it: end them, not this uninstall. */
@@ -143,12 +152,13 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   const bundles = platform.isMac ? macBundlePaths(ctx.home).filter((bundle) => (deps.exists ?? existsSync)(bundle)) : [];
   const files = platform.isMac ? bundles : [layout.exe, layout.old, layout.next, layout.marker].filter((file) => existsSync(file));
   let choices: UninstallChoices = { settings: args.flags["remove-data"] === true, brain: args.flags["remove-brain"] === true, ollama: args.flags["remove-ollama"] === true };
-  const brainDir = resolve(ctx.gbrainHome, ".gbrain");
   // An Ollama the user installed themselves (other tools use it) is never deleted, whatever was asked.
   const ollamaDir = platform.ollamaDir(ctx);
   const ollamaOwned = deps.ollamaOwned ?? isOllamaOwnedByDock(ctx, platform, deps.exists);
   const ollamaDirs = ollamaOwned ? [platform.path.resolve(ollamaDir), platform.path.resolve(ctx.home, ".ollama")] : [];
-  const describe = (c: UninstallChoices) => ({
+  // The same file check serves the plan and the leftover scan (tests pass a fake for macOS paths)
+  const planDeps: PlanDeps = { exists: deps.exists, ...deps.plan };
+  const describe = (c: UninstallChoices, view: UninstallPlanView) => ({
     steps: [
       m("uninstall.step.harness"),
       m("uninstall.step.autostart"),
@@ -157,25 +167,30 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
       ...(platform.isMac ? [] : [m("uninstall.step.registry")]),
       m("uninstall.step.files", { dir: platform.isMac ? [...bundles, layout.dir].join(", ") : layout.dir }),
       ...(c.settings ? [m("uninstall.step.settings", { product: DISPLAY_NAME, dir: ctx.stateDir })] : []),
-      ...(c.brain ? [m("uninstall.step.brain", { dir: brainDir })] : []),
+      ...(view.brainDeleteDir ? [m("uninstall.step.brain", { dir: view.brainDeleteDir })] : []),
       ...(c.ollama ? [m("uninstall.step.ollama", { dirs: ollamaDirs.join(", ") })] : []),
     ],
     keeps: [
       c.settings ? null : m("uninstall.keep.settings", { product: DISPLAY_NAME, dir: ctx.stateDir }),
-      c.brain ? null : m("uninstall.keep.brain", { dir: brainDir }),
+      view.brainDeleteDir ? null : m("uninstall.keep.brain", { dir: resolve(ctx.gbrainHome, ".gbrain") }),
       c.ollama ? null : ollamaOwned ? m("uninstall.keep.ollama") : m("uninstall.keep.ollamaOwn"),
     ].filter((line): line is string => !!line),
     files,
   });
   if (ctx.apply && args.flags.ask === true) {
     const answer = await (deps.askChoices ?? askUninstallChoices)(ollamaOwned);
-    if (!answer) return ok("uninstall", "cancelled", describe(choices), { apply: false });
+    if (!answer) return ok("uninstall", "cancelled", describe(choices, await buildUninstallPlan(ctx, choices, planDeps)), { apply: false });
     choices = answer;
   }
   choices = { ...choices, ollama: choices.ollama && ollamaOwned };
-  const plan = describe(choices);
+  // One plan for the command, the settings screen and the Apps & features window (delete list, keep list with reasons, backup)
+  const view = await buildUninstallPlan(ctx, choices, planDeps);
+  const plan = { ...describe(choices, view), plan: view };
   if (!ctx.apply) return ok("uninstall", "plan", plan, { next: "gbrain-dock uninstall --apply" });
   if (ctx.isolated) throw new DockError("isolated_registry", "uninstall is not applied in an isolated (--home) run: the registry is shared with the real user", "run without --home");
+  // Nothing is deleted when the copy of what goes does not fit; the copy is made first, while the connection records still exist
+  if (view.backup.isNeeded && !view.backup.isEnoughSpace) throw new DockError("not_enough_disk_space", m("uninstall.error.diskSpace", { needed: String(view.backup.bytes), free: String(view.backup.freeBytes ?? 0), dir: view.backup.dir }), "free disk space or run without deleting the data");
+  if (view.backup.isNeeded) runBackup(view.backup);
 
   const problems: string[] = [];
   const attempt = async (label: string, run: () => Promise<unknown>): Promise<void> => {
@@ -206,7 +221,8 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   const removeDir = deps.removeDir ?? removeFolder;
   if (choices.ollama) await attempt("ollama", async () => (deps.removeDir ? undefined : await stopOllama(ctx, ollamaDirs, platform, stopProcesses)));
   if (choices.ollama) for (const dir of ollamaDirs) await attempt(`ollama ${dir}`, async () => removeDir(dir));
-  if (choices.brain) await attempt("brain", async () => removeDir(brainDir));
+  // Only a brain gbrain-dock created goes; the plan keeps any other, whatever was asked
+  if (view.brainDeleteDir) await attempt("brain", async () => removeDir(view.brainDeleteDir!));
   if (choices.settings) await attempt("settings", async () => removeDir(ctx.stateDir));
   await attempt("files", async () => {
     if (deps.deleteFiles) return deps.deleteFiles(files, layout.dir);
@@ -230,5 +246,9 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
       deleteAfterExit(ctx, files, layout.dir);
     }
   });
-  return ok("uninstall", problems.length ? "partial" : "removed", { ...plan, problems }, { apply: true, next: problems.length ? "see problems; run gbrain-dock uninstall --apply again" : null });
+  // Is anything of gbrain-dock still on the PC (the running exe on Windows is removed by the helper after exit)
+  const leftoverReport = await scanLeftovers(ctx, view, { exists: deps.exists, pendingPaths: fromInstalledExe && !platform.isMac ? [layout.dir] : [], ...deps.leftovers });
+  for (const leftover of leftoverReport.leftovers) problems.push(`leftover ${leftover.kind}: ${leftover.ref}`);
+  const backup = view.backup.isNeeded ? { dir: view.backup.dir, bytes: view.backup.bytes } : null;
+  return ok("uninstall", problems.length ? "partial" : "removed", { ...plan, problems, leftovers: leftoverReport, backup }, { apply: true, next: problems.length ? "see problems; run gbrain-dock uninstall --apply again" : null });
 }

@@ -127,6 +127,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     openStorage: (id) => impl.openStorage(id),
     cleanupStorage: () => impl.cleanupStorage(),
     getUninstallOptions: () => impl.getUninstallOptions(),
+    getUninstallPlan: (choices) => impl.getUninstallPlan(choices),
     runUninstall: (confirm, choices) => impl.runUninstall(confirm, choices),
   };
 }

@@ -120,7 +120,7 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 | **更新** | GBrain-Dock 从 GitHub Releases 自动更新（自动或手动，可回滚）；gbrain 更新前会备份，失败则回滚。 |
 | **日志、托盘** | 合并的日志视图，可遮盖密钥后导出；托盘图标提供状态、打开、反馈和退出。 |
 | **反馈** | 打开已填好系统信息和截图的 GitHub issue。 |
-| **卸载** | 在 Windows **设置 → 应用**中：仅卸载程序（推荐），或同时删除设置、brain 和 Ollama。 |
+| **卸载** | **设置 → 全部删除**（或 Windows **设置 → 应用**）：先显示计划，只删除 GBrain-Dock 创建的内容，删除前先备份，结束后检查是否有残留。 |
 
 ## 选择 LLM
 
@@ -198,16 +198,27 @@ gbrain-dock help
 
 ## 卸载
 
-Windows：**设置 → 应用 → 已安装的应用 → GBrain-Dock → 卸载**，或 `gbrain-dock uninstall --apply`。弹出的窗口会询问还要删除什么：
+使用应用内的 **设置 → 全部删除**（macOS 和 Windows），或 `gbrain-dock uninstall --apply`。Windows 上 **设置 → 应用 → 已安装的应用 → GBrain-Dock → 卸载** 也会给出同样的选项。它会先显示计划：将删除什么、保留什么及原因、备份放在哪里。
 
 | 选择 | 删除内容 |
 |---|---|
-| 不选额外项（推荐） | 程序、开机启动、托盘和开始菜单项。设置、brain 和 Ollama 保留，重装后可继续使用 |
+| 不选额外项（默认） | 程序、开机启动、托盘和开始菜单项，以及 GBrain-Dock 添加的 AI 工具连接。设置、brain 和 Ollama 保留，重装后可继续使用 |
 | 设置和 API 密钥 | `~/.gbrain-dock/`（`--remove-data`） |
 | Brain | `~/.gbrain/`，已保存的页面和记忆，无法恢复（`--remove-brain`） |
 | Ollama 和模型 | GBrain-Dock 安装的 Ollama（`--remove-ollama`） |
 
-不带 `--apply` 运行 `gbrain-dock uninstall` 只会列出将要执行的操作。macOS 上请退出应用并删除 `/Applications/GBrain-Dock.app`；先运行 `gbrain-dock harness remove --apply` 断开 AI 工具。
+- 只删除 GBrain-Dock 创建的内容。你原有的 gbrain、Ollama、文档文件夹和 AI 工具条目即使勾选了上面的选项也会保留，计划中会逐项说明原因。
+- 删除数据之前，会先复制一份到 `~/gbrain-dock-uninstall-backup-<时间>/`。磁盘空间不足时不会删除任何内容，并告知缺少多少空间。
+- 结束后会检查残留（文件、登录项、运行中的进程），并列出无法删除的部分。
+- 不带 `--apply` 运行 `gbrain-dock uninstall` 只显示计划。
+
+**macOS：不要只把应用拖进废纸篓。** 之后不会再有任何程序运行，登录项和 AI 工具连接会残留。请先使用 **设置 → 全部删除**，再把应用拖进废纸篓。如果已经拖进去了，运行下面这一行：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Cassiiopeia/gbrain-dock/main/scripts/uninstall-mac.sh | sh
+```
+
+它会下载最新版本并校验 sha256，显示计划后，删除前再确认一次。
 
 ## 安全
 

@@ -12,6 +12,7 @@ import { ensureInstalled, type SelfInstallResult } from "../core/self-install.ts
 import { registerUninstallEntry } from "../core/uninstall-entry.ts";
 import { VERSION } from "../version.ts";
 import { ensureDefaultAutostart, type DefaultAutostartResult, type RegRunner } from "../core/autostart.ts";
+import { recordCurrentFacts } from "../uninstall/manifest.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { uiUrl as uiPageUrl } from "../core/endpoints.ts";
@@ -92,6 +93,7 @@ export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps
   const connect = deps.connect ?? ((c: Ctx) => connectEngine(c));
   const onboarding = needsOnboarding(ctx);
   const autostart = await ensureDefaultAutostart(ctx, { reg: deps.reg, exeExists: deps.exeExists });
+  recordCurrentFacts(ctx);
 
   const running = await connect(ctx);
   if (running) {

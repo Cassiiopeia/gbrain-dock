@@ -15,7 +15,31 @@ const UNINSTALL_LABELS = {
   summaryCount: t("settingsUninstall.summaryCount"),
   ok: t("settingsUninstall.ok"),
   cancel: t("settingsUninstall.cancel"),
+  planDeleteTitle: t("settingsUninstall.planDeleteTitle"),
+  planKeepTitle: t("settingsUninstall.planKeepTitle"),
 };
+
+// The last plan the engine answered: the backup it needs may not fit on the disk, which blocks the delete button
+let isSpaceMissing = false;
+
+function itemMeta(item, extra) {
+  const parts = [item.path, item.bytes === null ? null : fmtBytes(item.bytes), extra].filter(Boolean);
+  return parts.length ? `<span class="uninstall-option-meta mono">${esc(parts.join(" · "))}</span>` : "";
+}
+
+function planListHtml(title, items, isKeep) {
+  if (!items.length) return "";
+  const rows = items.map((item) => `<li><span class="uninstall-option-title">${esc(item.label)}</span>${itemMeta(item, isKeep ? item.reason : null)}</li>`).join("");
+  return `<div class="uninstall-plan-group"><h5 class="uninstall-plan-title">${esc(title)}</h5><ul class="uninstall-plan-list">${rows}</ul></div>`;
+}
+
+function planHtml(plan) {
+  const backup = plan.backup;
+  const backupLine = !backup.isNeeded ? "" : backup.isEnoughSpace
+    ? `<p class="uninstall-plan-backup muted">${esc(t("settingsUninstall.planBackup", { dir: backup.dir, size: fmtBytes(backup.bytes) }))}</p>`
+    : `<p class="uninstall-plan-backup uninstall-plan-error">${esc(t("settingsUninstall.planNoSpace", { size: fmtBytes(backup.bytes), free: fmtBytes(backup.freeBytes ?? 0), dir: backup.dir }))}</p>`;
+  return planListHtml(UNINSTALL_LABELS.planDeleteTitle, plan.deletes, false) + planListHtml(UNINSTALL_LABELS.planKeepTitle, plan.keeps, true) + backupLine;
+}
 
 export function uninstallSectionHtml() {
   return sectionHtml({ title: t("settingsUninstall.sectionTitle"), id: "set-sec-uninstall" }, [
@@ -74,6 +98,7 @@ async function openUninstallModal() {
         </label>
       </div>
       <div class="uninstall-list" role="group" aria-label="${esc(UNINSTALL_LABELS.summaryCount)}">${view.options.map(optionHtml).join("")}</div>
+      <div id="uninstall-plan" class="uninstall-plan" aria-live="polite"></div>
       <div id="uninstall-confirm-box" class="uninstall-confirm-box hidden">
         <label class="set-label" for="uninstall-confirm">${t("settingsUninstall.confirmPrompt", { name: `<strong>${esc(view.confirmName)}</strong>` })}</label>
         <input id="uninstall-confirm" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(view.confirmName)}">
@@ -93,6 +118,20 @@ async function openUninstallModal() {
   const boxes = [...modalBody.querySelectorAll(".uninstall-choice")];
 
   const isWiping = () => modalBody.querySelector('input[name="uninstall-mode"]:checked')?.value === "wipe";
+  const planBox = document.getElementById("uninstall-plan");
+
+  // Same plan the command prints: what goes, what stays and why, and the backup (read-only call)
+  const refreshPlan = async () => {
+    const choices = Object.fromEntries(boxes.map((box) => [box.value, isWiping() && box.checked]));
+    try {
+      const plan = await apiFetch("/api/uninstall/plan", { method: "POST", body: JSON.stringify({ choices }) });
+      planBox.innerHTML = planHtml(plan);
+      isSpaceMissing = plan.backup.isNeeded && !plan.backup.isEnoughSpace;
+    } catch (error) {
+      planBox.textContent = error.message;
+    }
+    syncState();
+  };
 
   const syncState = () => {
     const wiping = isWiping();
@@ -108,17 +147,18 @@ async function openUninstallModal() {
     if (wiping) {
       submitBtn.classList.remove("btn-primary");
       submitBtn.classList.add("uninstall-delete-btn");
-      submitBtn.disabled = input.value.trim().toLowerCase() !== view.confirmName.toLowerCase();
+      submitBtn.disabled = isSpaceMissing || input.value.trim().toLowerCase() !== view.confirmName.toLowerCase();
     } else {
       submitBtn.classList.remove("uninstall-delete-btn");
       submitBtn.classList.add("btn-primary");
-      submitBtn.disabled = false;
+      submitBtn.disabled = isSpaceMissing;
     }
   };
 
   for (const radio of radios) {
     radio.addEventListener("change", () => {
       syncState();
+      void refreshPlan();
       if (isWiping()) input.focus();
     });
     radio.addEventListener("keydown", (event) => {
@@ -130,6 +170,7 @@ async function openUninstallModal() {
     });
   }
   for (const box of boxes) {
+    box.addEventListener("change", () => void refreshPlan());
     box.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
@@ -147,7 +188,9 @@ async function openUninstallModal() {
       void run(view.confirmName);
     }
   });
+  isSpaceMissing = false;
   syncState();
+  void refreshPlan();
   modalBody.querySelector('input[name="uninstall-mode"]:checked')?.focus();
 }
 

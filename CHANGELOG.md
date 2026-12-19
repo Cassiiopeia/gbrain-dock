@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.24.1  
-**Last updated:** 2026-12-19T07:14:39Z  
+**Current version:** 0.24.2  
+**Last updated:** 2026-12-19T07:42:06Z  
+
+---
+
+## [0.24.2] - 2026-12-19
+
+**PR:** #343  
+
+**Bug Fixes**
+- When you copy an existing brain or start a separate one, setup now creates the access token in the selected brain. If the selection changes during setup, the app stops and asks you to check it.
+- You can now import documents into a brain with embeddings disabled. When enabled, embedding runs after the documents are imported.
 
 ---
 

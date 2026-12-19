@@ -72,6 +72,8 @@ export interface GbrainUpdateState {
   autoHold: string | null;
   /** Why the available build is not installed yet (the quiet-time gate); set by serve's status, null when it is not waiting for it. */
   deferred?: string | null;
+  /** The gbrain is the user's own, kept as is: no Update, auto update or rollback from gbrain-dock; set by serve's status. */
+  isUpdateBlocked?: boolean;
   /** Hours between the automatic checks (gbrain.checkIntervalHours); set by serve's status. */
   checkIntervalHours?: number;
   /** When the automatic check looks again: the last check plus the interval; null when auto update is off or nothing was checked yet. */

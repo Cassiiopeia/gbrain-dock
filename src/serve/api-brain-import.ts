@@ -12,11 +12,10 @@ import { discoverBrains, gbrainLockProbe, type LockProbe } from "../onboarding/b
 import { describeSearchByMeaning, planBrainImport, undoBrainImport } from "../onboarding/brain-import.ts";
 import { applyBrainImportWithProgress, copyFailureCodeOf, type CopyPhase } from "../onboarding/brain-import-progress.ts";
 import { applyRepoint, findToolsOnOldBrain, undoRepoint } from "../onboarding/brain-repoint.ts";
+import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 
 const IMPORT_FOLDER_NAME = "brain-import";
-/** The copy's home folder (its `.gbrain` is inside) and the undo ledgers live under the state folder. */
-const COPY_HOME_FOLDER_NAME = "brain-home";
 
 export interface BrainImportDeps {
   requestCtx: (apply: boolean) => Ctx;
@@ -54,7 +53,6 @@ interface SourceRequest {
 export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHandler> {
   const ledgerFolder = (ctx: Ctx) => join(ctx.stateDir, IMPORT_FOLDER_NAME);
   const hasRepointRecord = (ctx: Ctx) => existsSync(join(ledgerFolder(ctx), "brain-repoint.json"));
-  const copyHome = (ctx: Ctx) => join(ctx.stateDir, COPY_HOME_FOLDER_NAME);
   let run: ImportRunState = { phase: "idle", copiedBytes: 0, totalBytes: 0, result: null, error: null };
   let stopCopy = () => {};
   return {
@@ -70,7 +68,7 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
       // The checks run as a plan: a block is an answer (shown on screen), not an error
       let blockedBy: { code: string; message: string } | null = null;
       try {
-        await planBrainImport(ctx, found.folder, join(copyHome(ctx), ".gbrain"), deps.probe(ctx));
+        await planBrainImport(ctx, found.folder, join(dockBrainHome(ctx), ".gbrain"), deps.probe(ctx));
       } catch (error) {
         // Only a failed check is an answer; anything else is a real error
         if (!(error instanceof DockError)) throw error;
@@ -78,7 +76,7 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
       }
       return ok("brain-import", "plan", {
         source: found.folder,
-        target: join(copyHome(ctx), ".gbrain"),
+        target: join(dockBrainHome(ctx), ".gbrain"),
         sizeBytes: found.sizeBytes,
         blockedBy,
         toolsOnOldBrain: findToolsOnOldBrain(ctx, found.folder),
@@ -90,7 +88,7 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
       if (RUNNING_PHASES.has(run.phase)) throw new DockError("bad_request", "a copy is already running");
       const ctx = deps.requestCtx(true);
       // The checks run before anything starts: a block comes back as an error
-      const plan = await planBrainImport(ctx, request.source, join(copyHome(ctx), ".gbrain"), deps.probe(ctx));
+      const plan = await planBrainImport(ctx, request.source, join(dockBrainHome(ctx), ".gbrain"), deps.probe(ctx));
       const controller = new AbortController();
       run = { phase: "copy", copiedBytes: 0, totalBytes: plan.sourceSizeBytes, result: null, error: null };
       stopCopy = () => controller.abort();
@@ -98,7 +96,7 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
         try {
           const ledger = await applyBrainImportWithProgress(ctx, plan, ledgerFolder(ctx), { signal: controller.signal, onProgress: (progress) => void (run = { ...run, ...progress }) });
           run.phase = "switch";
-          deps.setBrainHome(ctx, copyHome(ctx));
+          deps.setBrainHome(ctx, dockBrainHome(ctx));
           deps.restartServer();
           // Tools still on the old brain keep writing there: repointed only on the one yes, otherwise reported
           const tools = findToolsOnOldBrain(ctx, plan.source);

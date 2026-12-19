@@ -12,14 +12,18 @@ function serveHttpWordsOf(commandLine: string): string[] | null {
   return isGbrainProgram && words.includes("serve") && words.includes("--http") ? words : null;
 }
 
-/** The first running gbrain HTTP server that is not one of ownPids (gbrain-dock's own children never count). */
-export function findServeHttpHolder(processes: ProcessCommandLine[], ownPids: number[]): BrainHolder | null {
+/** Every running gbrain HTTP server that is not one of ownPids (gbrain-dock's own children never count). */
+export function listServeHttpHolders(processes: ProcessCommandLine[], ownPids: number[]): BrainHolder[] {
+  const holders: BrainHolder[] = [];
   for (const row of processes) {
     const words = ownPids.includes(row.pid) ? null : serveHttpWordsOf(row.commandLine);
-    if (words) return { pid: row.pid, isServe: true, isHttp: true, port: portOfCommandWords(words) };
+    if (words) holders.push({ pid: row.pid, isServe: true, isHttp: true, port: portOfCommandWords(words) });
   }
-  return null;
+  return holders;
 }
+
+/** The first of them, or null. */
+export const findServeHttpHolder = (processes: ProcessCommandLine[], ownPids: number[]): BrainHolder | null => listServeHttpHolders(processes, ownPids)[0] ?? null;
 
 /**
  * The lock owner when the brain has one; otherwise, only while the user's own gbrain is held, their running server.

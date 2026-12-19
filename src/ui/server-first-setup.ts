@@ -1,9 +1,13 @@
-// /api/first-setup/* routes of the UI server. Returns the data to answer with, or undefined when the request is not one of them.
+// /api/first-setup/* and /api/existing-gbrain routes of the UI server. Returns the data to answer with, or undefined when the request is not one of them.
 
 import type { EngineAdapter } from "./types.ts";
 
 export async function firstSetupRoute(api: EngineAdapter, method: string, pathname: string, readBody: <T>() => Promise<T>): Promise<{ data: unknown } | undefined> {
   switch (`${method} ${pathname}`) {
+    case "GET /api/existing-gbrain":
+      return { data: await api.getExistingGbrain() };
+    case "POST /api/existing-gbrain/answer":
+      return { data: await api.answerExistingGbrain(await readBody()) };
     case "GET /api/first-setup/discover":
       return { data: await api.discoverFirstSetup() };
     case "POST /api/first-setup/plan":

@@ -84,6 +84,8 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "POST", path: "/api/v1/harness/apply", cli: "gbrain-dock harness <install|remove|replace> ... --apply", body: "HarnessRequest", data: "HarnessApplyReport" },
   { method: "GET", path: "/api/v1/harness/legacy-notice", cli: "(one-time notice: tools an older version connected without asking)", data: "LegacyNoticeView" },
   { method: "POST", path: "/api/v1/harness/legacy-notice/answer", cli: "(answer the notice: disconnect the listed tools, keep the rest)", body: "{ disconnect: { harness: string; target: string }[] }", data: "{ failed: string[] }" },
+  { method: "GET", path: "/api/v1/existing-gbrain", cli: "(the gbrain already on this PC: what it is, what runs on it, and the answer given)", data: "ExistingGbrainView" },
+  { method: "POST", path: "/api/v1/existing-gbrain/choose", cli: "(answer: use it as is with chosen jobs, start a separate new one, or decide later)", body: "{ choice: \"use-as-is\" | \"separate\" | \"later\"; jobs?: string[] }", data: "ExistingGbrainView" },
   { method: "GET", path: "/api/v1/queue", cli: "gbrain-dock serve --status", data: "QueueSnapshot" },
   { method: "POST", path: "/api/v1/server/restart", cli: "(serve maintenance: restart)", data: "QueueJob" },
   { method: "POST", path: "/api/v1/serve/stop", cli: "gbrain-dock serve --stop", data: "{ pid: number }" },

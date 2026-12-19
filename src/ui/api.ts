@@ -88,6 +88,8 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     setBrainEnabled: (request) => impl.setBrainEnabled(request),
     removeBrain: (request) => impl.removeBrain(request),
     searchBrains: (q, brains) => impl.searchBrains(q, brains),
+    getExistingGbrain: () => impl.getExistingGbrain(),
+    answerExistingGbrain: (request) => impl.answerExistingGbrain(request),
     discoverFirstSetup: () => impl.discoverFirstSetup(),
     planFirstSetupImport: (request) => impl.planFirstSetupImport(request),
     applyFirstSetupImport: (request) => impl.applyFirstSetupImport(request),

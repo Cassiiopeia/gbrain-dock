@@ -14,6 +14,7 @@ import { paintBrainSwitch } from "./views/brains-switch.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { setupState } from "./views/dashboard-state.js";
 import { renderFolders } from "./views/folders.js";
+import { renderExistingGbrain } from "./views/existing-gbrain.js";
 import { renderFirstSetup } from "./views/first-setup.js";
 import { renderGuide, shouldOpenGuide } from "./views/guide.js";
 import { renderHarnesses } from "./views/harness.js";
@@ -42,6 +43,7 @@ const VIEW_TITLES = {
   feedback: t("nav.feedback"),
   guide: t("guide.title"),
   "first-setup": t("firstSetup.title"),
+  "existing-gbrain": t("existingGbrain.title"),
 };
 
 /** Names of screens that no longer exist: stored links with these hashes open the screen that took over. */
@@ -62,6 +64,7 @@ const VIEW_RENDERERS = {
   feedback: renderFeedback,
   guide: renderGuide,
   "first-setup": renderFirstSetup,
+  "existing-gbrain": renderExistingGbrain,
 };
 
 let currentView = "dashboard";
@@ -74,7 +77,7 @@ let controller = null;
  * a refresh (after an action) keeps the view on screen and replaces its cards in place. A navigation also starts at the top of the page.
  */
 /** Screens of a first setup or an install: no introduction and no strip over them. */
-const SETUP_VIEWS = ["onboarding", "first-setup", "guide"];
+const SETUP_VIEWS = ["onboarding", "first-setup", "existing-gbrain", "guide"];
 /** An introduction also waits out an update or a repair. */
 let isBusyInstalling = true;
 
@@ -148,7 +151,7 @@ function selectView(view) {
   currentView = view;
   // The guide and the first setup cover the whole window.
   document.body.classList.toggle("guide-open", view === "guide");
-  document.body.classList.toggle("first-setup-open", view === "first-setup");
+  document.body.classList.toggle("first-setup-open", view === "first-setup" || view === "existing-gbrain");
   // The install screen sets this itself while it covers the window
   if (view !== "onboarding") document.body.classList.remove("install-open");
   document.querySelectorAll(".nav-item").forEach((other) => other.classList.toggle("active", other.dataset.view === view));
@@ -260,8 +263,17 @@ void showServerMenu();
 /** Screens the launcher opens; only these give way to the first-run guide. */
 const START_VIEWS = ["", "onboarding", "dashboard"];
 
+/** A gbrain of the user's own that was never asked about: its screen opens before anything else. */
+async function shouldOpenExistingGbrain() {
+  const view = await apiFetch("/api/existing-gbrain").catch(() => null);
+  return view?.isPending === true;
+}
+
 void loadFeatures().then(async () => {
-  if (START_VIEWS.includes(location.hash.slice(1)) && (await shouldOpenGuide())) {
+  if (START_VIEWS.includes(location.hash.slice(1)) && (await shouldOpenExistingGbrain())) {
+    selectView("existing-gbrain");
+    history.replaceState(null, "", "#existing-gbrain");
+  } else if (START_VIEWS.includes(location.hash.slice(1)) && (await shouldOpenGuide())) {
     // A new install starts with the first-setup screens; the guide stays reachable from them (join a team)
     // An install already started (window closed and opened again) goes back to its progress screen instead
     const flow = await apiFetch("/api/onboarding/flow").catch(() => null);

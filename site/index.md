@@ -73,7 +73,7 @@ SmartScreen may warn because the exe is not code-signed: choose **More info → 
 2. Open the dmg and drag **GBrain-Dock** into **Applications**.
 3. Start it; the setup page opens in your browser.
 
-The app is ad-hoc signed, not notarized. On first start use right-click → **Open**, or run `xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app`.
+Release dmgs are signed with a Developer ID certificate and notarized, so the first start needs no workaround. Releases from before notarization and builds made by a fork are only ad-hoc signed; for those, use right-click → **Open**, or run `xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app`.
 
 ## Closed networks
 

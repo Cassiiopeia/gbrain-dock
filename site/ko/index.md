@@ -73,7 +73,7 @@ exe에 코드 서명이 없어 SmartScreen 경고가 나올 수 있습니다: **
 2. dmg를 열어 **GBrain-Dock**을 **응용 프로그램**으로 끌어다 놓습니다.
 3. 실행하면 기본 브라우저에서 설정 화면이 열립니다.
 
-앱은 ad-hoc 서명만 되어 있고 공증되지 않았습니다. 처음 실행 때 우클릭 → **열기**를 쓰거나 `xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app`을 실행하세요.
+릴리스 dmg는 Developer ID 인증서로 서명되고 공증되어 처음 실행에 별도 조치가 필요 없습니다. 공증 도입 전 릴리스와 포크가 만든 빌드는 ad-hoc 서명만 있어, 이 경우에는 우클릭 → **열기**를 쓰거나 `xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app`을 실행하세요.
 
 ## 폐쇄망
 

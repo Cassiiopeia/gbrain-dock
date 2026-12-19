@@ -73,7 +73,7 @@ exe 没有代码签名，SmartScreen 可能给出警告：选择**更多信息 �
 2. 打开 dmg，把 **GBrain-Dock** 拖到**应用程序**。
 3. 启动后设置页面会在默认浏览器中打开。
 
-应用仅有 ad-hoc 签名，未经公证。首次启动请右键 → **打开**，或运行 `xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app`。
+发布版 dmg 使用 Developer ID 证书签名并经公证，首次启动无需任何额外操作。公证上线之前的版本以及 fork 自行构建的版本只有 ad-hoc 签名，这种情况请右键 → **打开**，或运行 `xattr -dr com.apple.quarantine /Applications/GBrain-Dock.app`。
 
 ## 封闭网络
 

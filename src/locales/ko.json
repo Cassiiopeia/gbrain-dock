@@ -611,6 +611,7 @@
   "storage.ollamaModels": "Ollama 모델",
   "docs-folders.overlapBelow": "이미 등록된 하위 폴더 {count}개와 겹칩니다. 상위 폴더 대신 필요한 하위 폴더만 등록하세요.",
   "docs-folders.overlapInside": "이미 등록된 폴더({folder}) 안에 포함되어 있습니다.",
+  "docs-folders.internalFolder": "이 폴더에는 GBrain 자체 데이터나 도구 설정이 들어 있어 문서 폴더로 적합하지 않습니다.",
   "serve.updating": "{product}: 업데이트 중",
   "llm-models.01": "{origin}에서 시간 안에 답이 없습니다.",
   "llm-models.02": "{origin}에 연결할 수 없습니다: {reason}",

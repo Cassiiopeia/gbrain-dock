@@ -49,6 +49,7 @@ import type { GbrainServer } from "./server.ts";
 import { ollamaLogPath, type OllamaService } from "./ollama.ts";
 import { ALL_STEPS, type MaintenanceRunner } from "../maintenance/runner.ts";
 import { maintenanceLogPath } from "../maintenance/ingest.ts";
+import { internalFolderKind } from "../core/internal-folders.ts";
 import { docsFolderStatus, registeredDocsFolder } from "../maintenance/docs-status.ts";
 import { openFolderInExplorer, type FolderOpener } from "../core/open-folder.ts";
 import { listWorklogs, readWorklog } from "../maintenance/worklog.ts";
@@ -273,6 +274,12 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       if (!folder) throw new DockError("bad_request", "path is not a registered docs folder");
       (deps.openFolder ?? openFolderInExplorer)(folder);
       return ok("docs", "applied", { opened: folder }, { apply: true });
+    },
+    "POST /docs/check": async (req) => {
+      const request = await body<{ paths?: unknown }>(req);
+      if (!Array.isArray(request.paths) || request.paths.some((path) => typeof path !== "string")) throw new DockError("bad_request", "paths must be a list of strings");
+      const ctx = requestCtx(false);
+      return ok("docs", "status", { results: (request.paths as string[]).map((path) => ({ path, internal: internalFolderKind(ctx, path) })) });
     },
     "POST /summarize/retry-failed": async () => {
       const { run } = needMaintenance().retrySummaryFailures();

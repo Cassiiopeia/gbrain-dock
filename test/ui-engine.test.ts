@@ -322,6 +322,19 @@ describe("engine adapter with maintenance routes", () => {
     await expect(adapter.ingestFolder()).rejects.toMatchObject({ code: "already_running" });
   });
 
+  test("folders holding GBrain's or a tool's own data: a manual add asks first, the finder never adds them", async () => {
+    const ctx = tempCtx();
+    const { adapter } = makeServe(ctx, { maintenance: fakeMaintenance(ctx) });
+    const root = ctx.home.replace(/\\/g, "/");
+    const ownData = [`${root}/.gbrain/content`, `${root}/.claude/projects`, `${root}/.gbrain-dock/logs`];
+    for (const path of ownData) await expect(adapter.addFolder(path)).rejects.toMatchObject({ code: "confirm_internal" });
+    expect((await adapter.addFolder(ownData[0], { hasConfirmedInternalFolder: true })).map((folder) => folder.path)).toEqual([ownData[0]]);
+    // The default documents folder (<home>/gbrain) is not <home>/.gbrain
+    const addResult = await adapter.addFolders([{ path: ownData[1] }, { path: `${root}/gbrain` }]);
+    expect(addResult.added).toEqual([`${root}/gbrain`]);
+    expect(addResult.skipped.map((entry) => entry.path)).toEqual([ownData[1]]);
+  });
+
   test("folder rows show expanded folders, recorded counts and errors; open only takes registered folders", async () => {
     const ctx = tempCtx();
     const opened: string[] = [];

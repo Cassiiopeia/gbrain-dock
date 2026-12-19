@@ -146,14 +146,16 @@ export async function downloadFromApi(path) {
   return { filename, size: blob.size };
 }
 
-/** Sends a mutating request, then toasts and re-renders; any failure is shown as an error toast. */
-export async function runAction(path, { method = "POST", body = "{}", successMessage, onSuccess } = {}) {
+/** Sends a mutating request, then toasts and re-renders; a failure is shown as an error toast unless onError handles it (returns true). */
+export async function runAction(path, { method = "POST", body = "{}", successMessage, onSuccess, onError } = {}) {
   try {
     const data = await apiFetch(path, { method, body });
     onSuccess?.(data);
     showToast(typeof successMessage === "function" ? successMessage(data) : successMessage);
     await renderCurrentView();
   } catch (error) {
+    // onError returns true when it handled the failure itself (a question to the user instead of a toast)
+    if (onError?.(error)) return;
     // Event handlers have no caller to report to: the toast is the user-visible failure.
     showToast(error.message, "err");
   }

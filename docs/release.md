@@ -108,3 +108,12 @@ Try it without a release: run the "Release builds" workflow by hand with `dry_ru
 - **VirusTotal after publishing**: needs the repository secret `VT_API_KEY` (a free VirusTotal account; the free API allows 4 requests per minute and 500 per day, and not for commercial use). Without it the job prints a notice and is skipped. The report links go into the release notes; a flag by one or two engines does not fail the release (unsigned bun-compiled programs often get false alarms).
 - **Build attestation**: the exe and the dmgs get a GitHub artifact attestation (`actions/attest-build-provenance`). Check: `gh attestation verify <file> --repo Cassiiopeia/gbrain-dock`.
 - Third-party actions are pinned to a commit SHA with the version in a comment; Dependabot proposes updates.
+
+## Regenerating the Port G icons
+
+Edit only the three `b-port-g*.svg` masters in `docs/design/brand-candidates/logo/`.
+Run `uv run scripts/generate-brand.py` from the repository root and commit the generated files.
+The web UI and the site receive the same SVG and PNG favicons. The Windows build
+uses the 256 px image for the executable and seven sizes for the window ICO.
+The macOS packager uses a padded tile for the app and volume, and compiles the
+menu bar helper with the system Swift compiler. AppKit tints the monochrome template.

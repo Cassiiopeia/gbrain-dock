@@ -3,7 +3,7 @@
 import { apiFetch, downloadFromApi, esc, fmtBytes, fmtTime, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { SOURCE_LABELS } from "./log-format.js";
-import { skelBody } from "../loader.js";
+import { showFailedBody, skelBody } from "../loader.js";
 
 export function logFilesCardHtml() {
   return `
@@ -37,9 +37,9 @@ export async function exportLogs(button) {
   });
 }
 
-export async function mountLogFilesCard(card, signal) {
+export async function mountLogFilesCard(card, signal, attempt = 0) {
   if (!card) return;
-  card.querySelector("#log-open-folder").addEventListener("click", (event) =>
+  if (attempt === 0) card.querySelector("#log-open-folder").addEventListener("click", (event) =>
     withBusy(event.currentTarget, async () => {
       try {
         const opened = await apiFetch("/api/logs/open", { method: "POST", body: "{}" });
@@ -50,6 +50,7 @@ export async function mountLogFilesCard(card, signal) {
     }),
   );
   const body = card.querySelector(".log-files-body");
+  const placeholderHtml = skelBody([90, 70], { label: t("logsFiles.loading") });
   try {
     const files = await apiFetch("/api/logs/files", { signal });
     if (!card.isConnected) return;
@@ -62,6 +63,6 @@ export async function mountLogFilesCard(card, signal) {
   } catch (error) {
     if (error.name === "AbortError") return;
     card.removeAttribute("aria-busy");
-    body.innerHTML = `<div class="muted" style="color:var(--err);">${esc(error.message)}</div>`;
+    showFailedBody(body, error, { signal, attempt, placeholderHtml, load: (next) => mountLogFilesCard(card, signal, next) });
   }
 }

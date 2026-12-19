@@ -10,7 +10,7 @@ import { hasSecret } from "../core/secrets.ts";
 import { llmReady, providerNeedsKey } from "../core/llm.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { connectEngine, type EngineClient } from "../serve/client.ts";
-import { probeHealth, probeOllama, type FetchLike } from "../serve/probes.ts";
+import { probeHealth, probeOllama, type FetchLike, type OllamaProbe } from "../serve/probes.ts";
 import { realProcessOps, type ProcessOps } from "../serve/proc.ts";
 import { readServerPid } from "../serve/runtime.ts";
 import type { Steady } from "../serve/steady.ts";
@@ -18,6 +18,21 @@ import { readWindowFallback } from "../ui/window/state.ts";
 import { VERSION } from "../version.ts";
 
 const EMPTY_QUEUE: QueueSnapshot = { running: null, queued: [], recent: [] };
+
+/** A status read never waits longer than this for Ollama (restarting, slow or remote); the probe still finishes in the background. */
+export const OLLAMA_STATUS_WAIT_MS = 2500;
+const lastOllamaProbeByTarget = new Map<string, OllamaProbe>();
+
+/** The Ollama probe within OLLAMA_STATUS_WAIT_MS; later than that the last answer for the same target (or "not reachable") is shown. */
+export async function probeOllamaWithinWait(url: string, model: string, opts: { fetch?: FetchLike; waitMs?: number } = {}): Promise<OllamaProbe> {
+  const target = `${url}|${model}`;
+  const probing = probeOllama(url, model, { fetch: opts.fetch }).then((probe) => (lastOllamaProbeByTarget.set(target, probe), probe));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), opts.waitMs ?? OLLAMA_STATUS_WAIT_MS)));
+  const answer = await Promise.race([probing, timedOut]);
+  clearTimeout(timer);
+  return answer ?? lastOllamaProbeByTarget.get(target) ?? { reachable: false, model: false, models: [] };
+}
 
 export interface StatusDeps {
   fetch?: FetchLike;
@@ -33,7 +48,7 @@ export async function buildEngineStatus(
   deps: { fetch?: FetchLike; ollamaState?: EngineStatus["ollama"]["state"]; steady?: Steady } = {},
 ): Promise<EngineStatus> {
   const started = performance.now();
-  const probed = await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: deps.fetch });
+  const probed = await probeOllamaWithinWait(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: deps.fetch });
   const ollama = deps.steady ? deps.steady.hold("probe ollama", probed, probed.reachable, `${ctx.config.ollama.url} gave no Ollama answer`, Math.round(performance.now() - started)).shown : probed;
   return {
     version: VERSION,

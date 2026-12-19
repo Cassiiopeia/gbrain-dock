@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { defaultDocsFolderPath } from "../core/docs-default.ts";
 import { findGbrainCli } from "../core/gbrain.ts";
+import { isGbrainInstallRunByDock } from "../core/gbrain-install-record.ts";
 import { m } from "../core/i18n.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
@@ -17,7 +18,7 @@ import { planBackup, type BackupPlan } from "./backup.ts";
 import { readInstallManifest, type ManifestFacts, type ManifestItem, type ManifestKind } from "./manifest.ts";
 
 export interface PlanItemView {
-  /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, tool-connections, settings, brain, ollama, documents, your-gbrain, your-ollama. */
+  /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, tool-connections, settings, brain, ollama, documents, your-gbrain, dock-gbrain, your-ollama. */
   id: string;
   label: string;
   /** Folder or file; null for an entry that is not a path (tool connections, registry). */
@@ -94,8 +95,11 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   const documents = defaultDocsFolderPath(ctx);
   if (exists(documents)) await keep("documents", m("uninstall.plan.documents"), documents, "uninstall.reason.yourFiles");
   const cli = findGbrainCli(ctx);
-  // A gbrain outside gbrain-dock's program folder (bun global, a clone on PATH) is the user's
-  if (cli && !hostPlatform.contains(ctx.installDir, cli)) await keep("your-gbrain", m("uninstall.plan.yourGbrain"), null, "uninstall.reason.notCreatedByDock");
+  // A gbrain outside gbrain-dock's program folder is the user's (a clone on PATH, their own bun global), except the copy gbrain-dock installed into bun's shared folder: that one stays too, named as gbrain-dock's
+  if (cli && !hostPlatform.contains(ctx.installDir, cli)) {
+    if (isGbrainInstallRunByDock(ctx)) await keep("dock-gbrain", m("uninstall.plan.dockGbrain", { product: DISPLAY_NAME }), null, "uninstall.reason.sharedBunFolder");
+    else await keep("your-gbrain", m("uninstall.plan.yourGbrain"), null, "uninstall.reason.notCreatedByDock");
+  }
 
   const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDir: brainDeleteDir }, { freeBytes: deps.freeBytes });
   return { deletes, keeps, backup, brainDeleteDir };

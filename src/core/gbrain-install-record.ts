@@ -36,8 +36,23 @@ export function isGbrainInstalledByDock(ctx: Pick<Ctx, "stateDir">): boolean {
   return source !== null && TRUSTED_SOURCES.includes(source);
 }
 
-export function markGbrainInstalledByDock(ctx: Ctx): void {
-  writeJsonAtomic(gbrainInstallMarkerPath(ctx), { installedAt: ctx.now().toISOString(), source: "dock-install", ref: ctx.config.gbrain.pinnedRef });
+/** Time of the first install gbrain-dock ran here: the record keeps it across updates; a log-proven old install passes the time its log line shows. */
+export function readFirstInstalledAt(ctx: Pick<Ctx, "stateDir">): string | null {
+  const read = readJsonObject(gbrainInstallMarkerPath(ctx));
+  if (read.state !== "ok") return null;
+  const first = read.value.firstInstalledAt ?? read.value.installedAt;
+  return typeof first === "string" ? first : null;
+}
+
+/** True only when gbrain-dock itself ran the install; isGbrainInstalledByDock also counts a gbrain the user asked it to manage. */
+export function isGbrainInstallRunByDock(ctx: Pick<Ctx, "stateDir">): boolean {
+  return readInstallRecordSource(ctx).source === "dock-install";
+}
+
+export function markGbrainInstalledByDock(ctx: Ctx, firstInstalledAt?: string | null): void {
+  // An update rewrites the record: the first install time stays, so a brain made after the first install is still recognised
+  const first = firstInstalledAt ?? (isGbrainInstallRunByDock(ctx) ? readFirstInstalledAt(ctx) : null) ?? ctx.now().toISOString();
+  writeJsonAtomic(gbrainInstallMarkerPath(ctx), { installedAt: ctx.now().toISOString(), firstInstalledAt: first, source: "dock-install", ref: ctx.config.gbrain.pinnedRef });
 }
 
 /** The user pressed Update on a gbrain gbrain-dock did not install: from here on gbrain-dock manages it. Keeps a stronger record as it is. */
@@ -56,19 +71,32 @@ function logFilesOf(ctx: Pick<Ctx, "stateDir">): string[] {
   }
 }
 
-/** True when a gbrain-dock log shows that gbrain-dock itself installed the gbrain at `cliPath`. */
-function hasDockInstallLine(ctx: Pick<Ctx, "stateDir">, cliPath: string): boolean {
+/** Leading ISO time of a log line ("2026-12-15T09:00:00.000Z INFO [..] ..."), or null for a bare line. */
+function lineTimeAt(text: string, index: number): string | null {
+  const first = text.slice(text.lastIndexOf("\n", index - 1) + 1, index).split(" ")[0];
+  return Number.isFinite(Date.parse(first)) ? first : null;
+}
+
+/** What the gbrain-dock logs show about the install of the gbrain at `cliPath`: whether gbrain-dock ran it, and the earliest time a line gives. */
+function findDockInstallInLogs(ctx: Pick<Ctx, "stateDir">, cliPath: string): { isFound: boolean; firstAt: string | null } {
   const wanted = normalize(cliPath).toLowerCase();
+  let isFound = false;
+  let firstAt: string | null = null;
   for (const file of logFilesOf(ctx)) {
     try {
       if (statSync(file).size > MAX_LOG_BYTES_READ) continue;
       const text = readFileSync(file, "utf8");
-      for (const match of text.matchAll(INSTALL_LINE)) if (normalize(match[1].trim()).toLowerCase() === wanted) return true;
+      for (const match of text.matchAll(INSTALL_LINE)) {
+        if (normalize(match[1].trim()).toLowerCase() !== wanted) continue;
+        isFound = true;
+        const at = lineTimeAt(text, match.index ?? 0);
+        if (at && (!firstAt || Date.parse(at) < Date.parse(firstAt))) firstAt = at;
+      }
     } catch {
       // An unreadable log is no proof either way.
     }
   }
-  return false;
+  return { isFound, firstAt };
 }
 
 export type LegacyRecordOutcome = "trusted" | "verified-by-install-log" | "not-trusted" | "no-record";
@@ -82,8 +110,10 @@ export function settleLegacyInstallRecord(ctx: Ctx): LegacyRecordOutcome {
   if (record.source && TRUSTED_SOURCES.includes(record.source)) return "trusted";
   if (record.source === "unverified-legacy") return "not-trusted";
   const cli = findGbrainCli(ctx);
-  if (cli && existsSync(cli) && hasDockInstallLine(ctx, cli)) {
-    markGbrainInstalledByDock(ctx);
+  const install = cli && existsSync(cli) ? findDockInstallInLogs(ctx, cli) : null;
+  if (install?.isFound) {
+    // The install time is the log line's, not now: a brain made after that install is gbrain-dock's, one made before it is the user's
+    markGbrainInstalledByDock(ctx, install.firstAt);
     return "verified-by-install-log";
   }
   if (!record.isPresent) return "no-record";

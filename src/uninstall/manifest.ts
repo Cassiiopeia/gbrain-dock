@@ -8,7 +8,7 @@ import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import { launchAgentPath } from "../core/autostart.ts";
 import { bunPathRecordPath } from "../core/bun-path.ts";
-import { gbrainInstallMarkerPath } from "../core/gbrain-install-record.ts";
+import { gbrainInstallMarkerPath, readFirstInstalledAt } from "../core/gbrain-install-record.ts";
 import { isOllamaOwnedByDock } from "../core/ollama-install.ts";
 import { hostPlatform, macBundlePaths } from "../core/platform.ts";
 import { installLayout } from "../core/update.ts";
@@ -47,16 +47,16 @@ export function recordCreated(ctx: Pick<Ctx, "stateDir" | "now">, kind: Manifest
   writeJsonAtomic(installManifestPath(ctx), { schema: 1, items: [...items, { kind, ref, recordedAt: ctx.now().toISOString() }] } satisfies ManifestFile);
 }
 
-/** The brain folder is gbrain-dock's when it was recorded, a copy or separate brain was made for it, or it appeared after gbrain-dock installed gbrain. */
+/** The brain folder is gbrain-dock's when it was recorded, a copy or separate brain was made for it, or it appeared after gbrain-dock first installed gbrain. */
 function isBrainMadeByDock(ctx: Ctx, brainDir: string, recorded: ManifestFile["items"]): boolean {
   if (recorded.some((item) => item.kind === "brain-folder" && item.ref === brainDir)) return true;
   if (ctx.config.paths.gbrainHome) return true;
   const record = readJsonObject(gbrainInstallMarkerPath(ctx));
-  if (record.state !== "ok" || record.value.source !== "dock-install" || typeof record.value.installedAt !== "string") return false;
-  // A folder older than the install record is the user's
-  const installedAt = Date.parse(record.value.installedAt);
+  if (record.state !== "ok" || record.value.source !== "dock-install") return false;
+  // A folder older than the first install gbrain-dock ran is the user's
+  const firstInstalledAt = Date.parse(readFirstInstalledAt(ctx) ?? "");
   try {
-    return Number.isFinite(installedAt) && statSync(brainDir).birthtimeMs >= installedAt - 60_000;
+    return Number.isFinite(firstInstalledAt) && statSync(brainDir).birthtimeMs >= firstInstalledAt - 60_000;
   } catch {
     return false;
   }

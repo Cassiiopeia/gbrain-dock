@@ -15,7 +15,7 @@ import { homeWithGbrain } from "./gbrain-update-fixtures.ts";
 const synced = { ok: true, code: "ok", data: { plans: [], results: [] } } as unknown as CommandResult;
 
 /** Starts the supervisor on a home with a gbrain and counts the AI-tool file syncs it runs. */
-async function startAndCountSyncs(ctx: ReturnType<typeof homeWithGbrain>, wait: { isServerAwaited?: boolean; isSyncAwaited?: boolean } = {}): Promise<{ syncs: number; spawns: number; log: string }> {
+async function startAndCountSyncs(ctx: ReturnType<typeof homeWithGbrain>, wait: { isServerAwaited?: boolean; isSyncAwaited?: boolean; isHoldLogAwaited?: boolean } = {}): Promise<{ syncs: number; spawns: number; log: string }> {
   let syncs = 0;
   let spawns = 0;
   let endChild: (code: number) => void = () => {};
@@ -38,11 +38,14 @@ async function startAndCountSyncs(ctx: ReturnType<typeof homeWithGbrain>, wait: 
     harnessSync: { apply: async () => { syncs += 1; return synced; }, version: "1.0.0" },
   });
   try {
-    // The start-up sync and the server start run in the background; a held start shows nothing, so it only waits a moment
-    const deadline = Date.now() + (wait.isServerAwaited || wait.isSyncAwaited ? 10_000 : 300);
-    while (Date.now() < deadline && !((!wait.isServerAwaited || spawns > 0) && (!wait.isSyncAwaited || syncs > 0) && (wait.isServerAwaited || wait.isSyncAwaited))) await new Promise((resolve) => setTimeout(resolve, 25));
+    // The start-up sync and the server start run in the background; a held start shows nothing, so it only waits a moment unless a log line is awaited
     const logPath = join(ctx.stateDir, "logs", "gbrain-server.log");
-    return { syncs, spawns, log: (() => { try { return readFileSync(logPath, "utf8"); } catch { return ""; } })() };
+    const readLog = () => { try { return readFileSync(logPath, "utf8"); } catch { return ""; } };
+    const isAwaitedThingDone = () => (!wait.isServerAwaited || spawns > 0) && (!wait.isSyncAwaited || syncs > 0) && (!wait.isHoldLogAwaited || readLog().includes("gbrain server not started"));
+    const isAnythingAwaited = wait.isServerAwaited || wait.isSyncAwaited || wait.isHoldLogAwaited;
+    const deadline = Date.now() + (isAnythingAwaited ? 15_000 : 300);
+    while (Date.now() < deadline && !(isAnythingAwaited && isAwaitedThingDone())) await new Promise((resolve) => setTimeout(resolve, 25));
+    return { syncs, spawns, log: readLog() };
   } finally {
     await sup.stop("test");
   }
@@ -105,7 +108,8 @@ describe("the supervisor on a PC with the user's own gbrain", () => {
   });
 
   test("starts no gbrain server of its own before the person switches the AI tool connection on", async () => {
-    const startOutcome = await startAndCountSyncs(await homeWithFreePorts(true));
+    // Windows scans the process list slower: wait for the hold line instead of a fixed moment
+    const startOutcome = await startAndCountSyncs(await homeWithFreePorts(true), { isHoldLogAwaited: true });
     expect(startOutcome.spawns).toBe(0);
     expect(startOutcome.log).toContain("gbrain server not started");
   });

@@ -14,6 +14,7 @@ import { getSecret, secretPath } from "../src/core/secrets.ts";
 import { probeHealth } from "../src/serve/probes.ts";
 import { isGbrainHttpServer, realProcessOps } from "../src/serve/proc.ts";
 import { readServerPid, readSupervisor, readUiToken, serverLogPath, writeServerPid } from "../src/serve/runtime.ts";
+import { killOnProcessEnd, processesLeftIn, sweepScratchSupervisors } from "./integration-leftovers.ts";
 
 const REPO = resolve(import.meta.dir, "..");
 const GBRAIN_CLI = [
@@ -197,8 +198,14 @@ describe.skipIf(!GBRAIN_CLI)("integration: setup + serve with the real gbrain", 
       }
     });
 
+  /** Pids this run started or recorded: its serve child, the supervisor and the gbrain server it manages. */
+  const runPids = () => [serveChild?.pid, orphan?.pid, home ? readSupervisor(freshCtx())?.pid : null, home ? readServerPid(freshCtx())?.pid : null];
+
   beforeAll(async () => {
     await acquireLock();
+    // A run that was killed left its supervisor behind: end it now, then make sure this run cleans up even when it is interrupted
+    await sweepScratchSupervisors();
+    killOnProcessEnd(runPids);
     [port, uiPort] = await pickPorts(2);
     // A short base path: gbrain's IPC socket path under <home>/.gbrain/run must stay under 107 bytes.
     // realpath: macOS /var is a symlink and gbrain refuses a content root below one.
@@ -224,8 +231,11 @@ describe.skipIf(!GBRAIN_CLI)("integration: setup + serve with the real gbrain", 
     } catch {
       // fall through to the hard kill below
     }
-    const pids = [serveChild?.pid, orphan?.pid, readSupervisor(freshCtx())?.pid, readServerPid(freshCtx())?.pid];
-    for (const pid of pids) if (pid && realProcessOps.isAlive(pid)) await realProcessOps.killTree(pid);
+    for (const pid of runPids()) if (pid && realProcessOps.isAlive(pid)) await realProcessOps.killTree(pid);
+    // Nothing of this run may stay alive (also when a test failed or timed out): end what is left, then fail loudly
+    await Bun.sleep(500);
+    const left = await processesLeftIn(home, runPids());
+    for (const pid of left) await realProcessOps.killTree(pid);
     for (let i = 0; i < 20; i++) {
       try {
         rmSync(home, { recursive: true, force: true });
@@ -235,6 +245,7 @@ describe.skipIf(!GBRAIN_CLI)("integration: setup + serve with the real gbrain", 
       }
     }
     releaseLock();
+    expect(left).toEqual([]);
   }, 180_000);
 
   test(

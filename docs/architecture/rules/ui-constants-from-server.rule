@@ -1,0 +1,4 @@
+description=PERSONAL_STORE, LOCAL_BRAIN and APP_WINDOW_FLAG are defined in src/ (the server side); the UI must receive them instead of redefining the literals (#306)
+paths=assets/ui/
+extensions=.js
+pattern=(?:const|let|var)\s+(?:PERSONAL_STORE|LOCAL_BRAIN|APP_WINDOW_FLAG)\s*=

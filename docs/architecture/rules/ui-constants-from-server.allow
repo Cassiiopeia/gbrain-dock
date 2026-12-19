@@ -1,0 +1,4 @@
+# Frozen list: UI files that redefine a server constant today (#306 gives them one source). Lines can only be removed.
+assets/ui/views/brains.js
+assets/ui/views/dashboard-window-notice.js
+assets/ui/views/server-shared.js

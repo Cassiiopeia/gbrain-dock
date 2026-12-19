@@ -1,0 +1,3 @@
+description=site/docs is generated from docs/ by site/copy-docs.mjs and must stay in .gitignore (a hand copy there drifts from docs/); this rule fails when .gitignore has no site/docs/ line
+paths=.gitignore
+pattern=(?<![\s\S])(?![\s\S]*^site/docs/\r?$)

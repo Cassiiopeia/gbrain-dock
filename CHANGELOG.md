@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 0.23.0  
-**Last updated:** 2026-12-19T06:37:10Z  
+**Current version:** 0.23.1  
+**Last updated:** 2026-12-19T06:48:28Z  
+
+---
+
+## [0.23.1] - 2026-12-19
+
+**PR:** #327  
+
+**Bug fixes**
+- After "Delete everything", the leftover check no longer reports a terminal window that only mentions the app's folder as a program still running, so a clean removal is reported as removed
 
 ---
 

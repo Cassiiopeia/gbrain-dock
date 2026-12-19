@@ -1,7 +1,24 @@
 # Changelog
 
-**Current version:** 0.21.1  
-**Last updated:** 2026-12-19T02:18:24Z  
+**Current version:** 0.22.0  
+**Last updated:** 2026-12-19T02:41:14Z  
+
+---
+
+## [0.22.0] - 2026-12-19
+
+**PR:** #276  
+
+**New features**
+- When a gbrain of your own is already set up on the PC, gbrain-dock now opens a screen that shows what it found (version, where the brain lives, whether the database is shared on another computer, running servers, background jobs, connected AI tools) and what it will and will not do, before anything changes
+- You choose: use it as it is (every gbrain-dock job stays off until you switch it on, one by one), start a separate new gbrain in gbrain-dock's own folder, copy it into gbrain-dock (folder brains only), or decide later; a notice on the dashboard asks again after "later"
+
+**Improvements**
+- For a gbrain you keep as it is, the gbrain Update, the automatic update and the rollback are off, and the Update page says why
+- When the brain is in a shared database, the screen warns that jobs would write to a brain other people use
+
+**Bug fixes**
+- Codex entries with their own headers sub-section are no longer counted as extra gbrain servers
 
 ---
 

@@ -84,8 +84,8 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
 
   /** Ends a gbrain-dock process after its command line proves it is one; anything else is left alone and logged. */
   async function endVerifiedDock(pid: number, label: string): Promise<void> {
-    const result = await endIfExpected(proc, pid, isGbrainDockProcess, label);
-    if (result.note) note(result.note);
+    const verifiedEnd = await endIfExpected(proc, pid, isGbrainDockProcess, label);
+    if (verifiedEnd.note) note(verifiedEnd.note);
   }
 
   /** Ends whatever a failed start left behind: the started process, its supervisor and the gbrain server of its run. */

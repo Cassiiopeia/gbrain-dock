@@ -1,6 +1,8 @@
 // Process helpers for the supervisor: tree kill, liveness and command-line lookup by pid.
 // Every kill goes through a pid we recorded ourselves and verified by command line; nothing here searches processes by pattern or image name.
 
+import { parseProcessList } from "../core/platform.ts";
+
 const isWindows = process.platform === "win32";
 
 export interface ProcessOps {
@@ -114,28 +116,14 @@ export interface ProcessCommandLine {
 /** Every running process with its command line, or null when the list cannot be read. */
 export async function listProcessCommandLines(): Promise<ProcessCommandLine[] | null> {
   try {
-    if (isWindows) {
-      const script = "Get-CimInstance Win32_Process | ForEach-Object { if ($_.CommandLine) { '{0}|{1}' -f $_.ProcessId, ($_.CommandLine -replace '\\r?\\n', ' ') } }";
-      const listed = await capture(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script]);
-      return listed.code === 0 ? parseCommandLines(listed.out, "|") : null;
-    }
-    const listed = await capture(["ps", "-axo", "pid=,args="]);
-    return listed.code === 0 ? parseCommandLines(listed.out, " ") : null;
+    // Both lists are `pid command line` per line, which parseProcessList reads
+    const listed = isWindows
+      ? await capture(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process | ForEach-Object { if ($_.CommandLine) { '{0} {1}' -f $_.ProcessId, ($_.CommandLine -replace '\\r?\\n', ' ') } }"])
+      : await capture(["ps", "-axo", "pid=,args="]);
+    return listed.code === 0 ? parseProcessList(listed.out).map((row) => ({ pid: row.pid, commandLine: row.args })) : null;
   } catch {
     return null;
   }
-}
-
-/** Lines are `pid<separator>command line`; unparsable lines are skipped. */
-export function parseCommandLines(text: string, separator: "|" | " "): ProcessCommandLine[] {
-  const rows: ProcessCommandLine[] = [];
-  for (const line of text.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    const cut = trimmed.indexOf(separator);
-    const pid = Number(trimmed.slice(0, cut));
-    if (cut > 0 && Number.isInteger(pid) && pid > 0) rows.push({ pid, commandLine: trimmed.slice(cut + 1).trim() });
-  }
-  return rows;
 }
 
 async function endOne(pid: number): Promise<void> {

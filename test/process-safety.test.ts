@@ -39,9 +39,9 @@ describe("ending a recorded PID", () => {
 
   test("another program on a reused PID is left alone and the log says why", async () => {
     const { proc, ended } = fakeProc("/opt/homebrew/bin/omp --resume");
-    const result = await endIfExpected(proc, 4242, isGbrainDockProcess, "the gbrain-dock supervisor");
+    const verifiedEnd = await endIfExpected(proc, 4242, isGbrainDockProcess, "the gbrain-dock supervisor");
     expect(ended).toEqual([]);
-    expect(result.note).toContain("not the gbrain-dock supervisor");
+    expect(verifiedEnd.note).toContain("not the gbrain-dock supervisor");
   });
 
   test("an unreadable command line is treated as not verified", async () => {
@@ -59,8 +59,8 @@ describe("ending a recorded PID", () => {
   test("a real unrelated process survives a rollback cleanup", async () => {
     const dummy = Bun.spawn([process.execPath, "-e", "setTimeout(() => {}, 120000)"], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
     try {
-      const result = await endIfExpected(realProcessOps, dummy.pid, isGbrainDockProcess, "the gbrain-dock supervisor");
-      expect(result.ended).toBe(false);
+      const verifiedEnd = await endIfExpected(realProcessOps, dummy.pid, isGbrainDockProcess, "the gbrain-dock supervisor");
+      expect(verifiedEnd.ended).toBe(false);
       expect(realProcessOps.isAlive(dummy.pid)).toBe(true);
     } finally {
       dummy.kill();

@@ -63,7 +63,7 @@ const HELP = {
     team: "team brains read over MCP: team [list|connect --name n --url u --key-stdin|enable|disable|remove --id x|search --q words|invite create --id x --person n --out file|invite accept --file f (or --stdin) [--device n]] [--apply]",
     admin: "for whoever runs the shared gbrain server: admin [connect --url u --key-stdin|disconnect|server [start|stop|restart|logs|dashboard]|config|team|token|member|key <action>] (changes need --apply)",
     config: "show config.json (--set key=value --apply to change one value)",
-    uninstall: "uninstall [--apply] [--ask] [--remove-data] [--remove-brain] [--remove-ollama]: remove gbrain-dock from this PC (--ask opens the choice window Apps & features shows); data stays unless chosen",
+    uninstall: "uninstall [--apply] [--ask] [--remove-data] [--remove-backups] [--remove-brain] [--remove-ollama]: remove gbrain-dock from this PC (--ask opens the choice window Apps & features shows); data stays unless chosen",
     storage: "storage [cleanup] [--apply]: where gbrain-dock keeps things on this PC and how big they are; cleanup removes old backups and download leftovers",
     update: "check for a new gbrain-dock release (--apply to install it; a running gbrain-dock serve is stopped, replaced and started again by itself, and the old version comes back if the new one does not start; --rollback --apply goes back one version)",
     "update-run": "internal: carries out a self update after gbrain-dock serve stopped (started by serve, not by hand)",

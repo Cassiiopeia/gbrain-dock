@@ -30,9 +30,9 @@ test("the user's own brain and documents are not deleted, whatever the options a
       leftovers: { exists: () => false, processes: async () => [] },
     },
   );
-  expect(removed).toContain(ctx.stateDir);
   // Inside or equal to: ".gbrain-dock" only starts with the text ".gbrain", it is not inside it
   const isInside = (dir: string, parent: string) => dir === parent || dir.startsWith(parent + sep);
+  expect(removed.some((dir) => isInside(dir, ctx.stateDir))).toBe(true);
   expect(removed.filter((dir) => isInside(dir, brainDir) || isInside(dir, documentsDir))).toEqual([]);
   expect(existsSync(join(brainDir, "page.md")) && existsSync(join(documentsDir, "page.md"))).toBe(true);
 });

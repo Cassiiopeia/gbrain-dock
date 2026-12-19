@@ -1079,7 +1079,7 @@
   "settingsSections.timesInvalid": "Write run times as HH:MM, like 12:00, separated by commas.",
   "settingsSections.timesLabel": "Run times",
   "settingsUninstall.cancel": "Cancel",
-  "settingsUninstall.confirmPrompt": "To delete the data, type {name}.",
+  "settingsUninstall.confirmPrompt": "To remove, type {name}.",
   "settingsUninstall.heading": "How do you want to remove it?",
   "settingsUninstall.headingNote": "Autostart, the tray icon and AI tool connections are removed either way.",
   "settingsUninstall.keepNote": "Settings, keys, brain data and Ollama stay, so a reinstall picks up where you left off.",

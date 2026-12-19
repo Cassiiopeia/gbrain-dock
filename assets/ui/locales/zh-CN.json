@@ -1079,7 +1079,7 @@
   "settingsSections.timesInvalid": "运行时间请写成 12:00 这样的时:分格式,并用逗号分隔。",
   "settingsSections.timesLabel": "运行时间",
   "settingsUninstall.cancel": "取消",
-  "settingsUninstall.confirmPrompt": "要删除数据,请输入 {name}。",
+  "settingsUninstall.confirmPrompt": "要卸载,请输入 {name}。",
   "settingsUninstall.heading": "要如何卸载？",
   "settingsUninstall.headingNote": "无论选择哪种方式，自动启动、托盘图标和 AI 工具连接都会一并移除。",
   "settingsUninstall.keepNote": "保留设置、密钥、brain 数据和 Ollama，重新安装后可继续使用。",

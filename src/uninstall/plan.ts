@@ -8,6 +8,8 @@ import { defaultDocsFolderPath } from "../core/docs-default.ts";
 import { findGbrainCli } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
+import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
+import { ollamaModelsDir } from "../core/ollama-install.ts";
 import { pathBytesAsync } from "../core/storage-sizes.ts";
 import { hostPlatform } from "../core/platform.ts";
 import type { UninstallChoices } from "../core/uninstall-dialog.ts";
@@ -67,6 +69,12 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   const state = byKind(items, "state-folder");
   if (state && choices.settings) await add("settings", m("uninstall.option.settings", { product: DISPLAY_NAME }), state.ref);
   else if (state) await keep("settings", m("uninstall.option.settings", { product: DISPLAY_NAME }), state.ref, "uninstall.reason.dataChoice");
+  // The backups folder inside the state folder is its own choice: the only copy of the brain before updates and of the AI tools' original files
+  const backupsDir = gbrainBackupRoot(ctx);
+  if (state && exists(backupsDir)) {
+    if (choices.backups) await add("backups", m("uninstall.option.backups"), backupsDir);
+    else await keep("backups", m("uninstall.option.backups"), backupsDir, "uninstall.reason.yourBackups");
+  }
   const brainDir = join(ctx.gbrainHome, ".gbrain");
   const brain = byKind(items, "brain-folder");
   let brainDeleteDir: string | null = null;
@@ -76,8 +84,10 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   } else if (brain) await keep("brain", m("uninstall.plan.brain"), brain.ref, "uninstall.reason.dataChoice");
   else if (exists(brainDir)) await keep("brain", m("uninstall.plan.yourBrain"), brainDir, "uninstall.reason.notCreatedByDock");
   const ollama = byKind(items, "ollama");
-  if (ollama && choices.ollama) await add("ollama", m("uninstall.plan.ollama"), ollama.ref);
-  else if (ollama) await keep("ollama", m("uninstall.plan.ollama"), ollama.ref, "uninstall.reason.dataChoice");
+  // What goes is what the screen lists: the Ollama folder and the models folder; ~/.ollama as a whole (its keys) is never touched
+  const ollamaPaths = ollama ? [ollama.ref, ollamaModelsDir(ctx)].filter((path) => exists(path)).join(", ") : null;
+  if (ollama && choices.ollama) await add("ollama", m("uninstall.plan.ollama"), ollamaPaths);
+  else if (ollama) await keep("ollama", m("uninstall.plan.ollama"), ollamaPaths, "uninstall.reason.dataChoice");
   else if (exists(hostPlatform.ollamaDir(ctx))) await keep("your-ollama", m("uninstall.plan.yourOllama"), hostPlatform.ollamaDir(ctx), "uninstall.reason.notCreatedByDock");
 
   // Never deleted: the user's own things

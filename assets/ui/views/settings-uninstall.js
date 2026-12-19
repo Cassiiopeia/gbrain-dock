@@ -1,4 +1,4 @@
-// Bottom "Remove" section of the settings view. [Uninstall] opens a modal; the user picks what to delete and, for data removal, types the product name to enable [Delete].
+// Bottom "Remove" section of the settings view. [Delete everything] opens a modal; the user picks what to delete and, for every kind of removal, types the product name once the plan is shown.
 
 import { apiFetch, closeModal, esc, fmtBytes, openModal, productName, showToast } from "../core.js";
 import { t } from "../i18n.js";
@@ -21,6 +21,8 @@ const UNINSTALL_LABELS = {
 
 // The last plan the engine answered: the backup it needs may not fit on the disk, which blocks the delete button
 let isSpaceMissing = false;
+// The button stays off until the plan of the current choices is on screen (nothing is removed unseen)
+let isPlanReady = false;
 
 function itemMeta(item, extra) {
   const parts = [item.path, item.bytes === null ? null : fmtBytes(item.bytes), extra].filter(Boolean);
@@ -99,7 +101,7 @@ async function openUninstallModal() {
       </div>
       <div class="uninstall-list" role="group" aria-label="${esc(UNINSTALL_LABELS.summaryCount)}">${view.options.map(optionHtml).join("")}</div>
       <div id="uninstall-plan" class="uninstall-plan" aria-live="polite"></div>
-      <div id="uninstall-confirm-box" class="uninstall-confirm-box hidden">
+      <div id="uninstall-confirm-box" class="uninstall-confirm-box">
         <label class="set-label" for="uninstall-confirm">${t("settingsUninstall.confirmPrompt", { name: `<strong>${esc(view.confirmName)}</strong>` })}</label>
         <input id="uninstall-confirm" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(view.confirmName)}">
       </div>
@@ -111,7 +113,6 @@ async function openUninstallModal() {
   });
 
   const modalBody = document.getElementById("modal-body");
-  const confirmBox = document.getElementById("uninstall-confirm-box");
   const input = document.getElementById("uninstall-confirm");
   const submitBtn = submitButton();
   const radios = [...modalBody.querySelectorAll('input[name="uninstall-mode"]')];
@@ -123,10 +124,13 @@ async function openUninstallModal() {
   // Same plan the command prints: what goes, what stays and why, and the backup (read-only call)
   const refreshPlan = async () => {
     const choices = Object.fromEntries(boxes.map((box) => [box.value, isWiping() && box.checked]));
+    isPlanReady = false;
+    syncState();
     try {
       const plan = await apiFetch("/api/uninstall/plan", { method: "POST", body: JSON.stringify({ choices }) });
       planBox.innerHTML = planHtml(plan);
       isSpaceMissing = plan.backup.isNeeded && !plan.backup.isEnoughSpace;
+      isPlanReady = true;
     } catch (error) {
       planBox.textContent = error.message;
     }
@@ -143,23 +147,16 @@ async function openUninstallModal() {
       if (!wiping) box.checked = false;
       box.closest(".uninstall-option")?.classList.toggle("is-disabled", !wiping);
     }
-    confirmBox.classList.toggle("hidden", !wiping);
-    if (wiping) {
-      submitBtn.classList.remove("btn-primary");
-      submitBtn.classList.add("uninstall-delete-btn");
-      submitBtn.disabled = isSpaceMissing || input.value.trim().toLowerCase() !== view.confirmName.toLowerCase();
-    } else {
-      submitBtn.classList.remove("uninstall-delete-btn");
-      submitBtn.classList.add("btn-primary");
-      submitBtn.disabled = isSpaceMissing;
-    }
+    const isNameTyped = input.value.trim().toLowerCase() === view.confirmName.toLowerCase();
+    submitBtn.classList.toggle("btn-primary", !wiping);
+    submitBtn.classList.toggle("uninstall-delete-btn", wiping);
+    submitBtn.disabled = !isPlanReady || isSpaceMissing || !isNameTyped;
   };
 
   for (const radio of radios) {
     radio.addEventListener("change", () => {
       syncState();
       void refreshPlan();
-      if (isWiping()) input.focus();
     });
     radio.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
@@ -189,6 +186,7 @@ async function openUninstallModal() {
     }
   });
   isSpaceMissing = false;
+  isPlanReady = false;
   syncState();
   void refreshPlan();
   modalBody.querySelector('input[name="uninstall-mode"]:checked')?.focus();
@@ -204,8 +202,7 @@ async function run(confirmName) {
   const choices = Object.fromEntries(
     [...document.querySelectorAll(".uninstall-choice")].map((box) => [box.value, wiping && box.checked]),
   );
-  // Program-only removal skips the input field but still sends the confirm name the server contract requires.
-  const confirm = wiping ? input.value : confirmName;
+  const confirm = input.value;
   for (const element of controls) element.disabled = true;
   try {
     await apiFetch("/api/uninstall/run", { method: "POST", body: JSON.stringify({ confirm, choices }) });
@@ -220,7 +217,7 @@ async function run(confirmName) {
     for (const element of controls) element.disabled = false;
     const nowWiping = document.querySelector('#modal-body input[name="uninstall-mode"]:checked')?.value === "wipe";
     for (const box of document.querySelectorAll(".uninstall-choice")) box.disabled = !nowWiping;
-    submitButton().disabled = nowWiping && input.value.trim().toLowerCase() !== confirmName.toLowerCase();
+    submitButton().disabled = input.value.trim().toLowerCase() !== confirmName.toLowerCase();
   }
 }
 

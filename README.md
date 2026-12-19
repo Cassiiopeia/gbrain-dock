@@ -222,9 +222,10 @@ Use **Settings → Delete everything** in the app (macOS and Windows), or `gbrai
 | Choice | Removed |
 |---|---|
 | Nothing extra (default) | the program, autostart, tray and Start menu entry, the AI tool connections GBrain-Dock added; settings, brain and Ollama stay, so a reinstall picks up where you left off |
-| Settings and API key | `~/.gbrain-dock/` (`--remove-data`) |
+| Settings and API key | `~/.gbrain-dock/` without its `backups` folder (`--remove-data`) |
+| Backups | `~/.gbrain-dock/backups/`, the brain before gbrain updates and the original AI tool files, cannot be undone (`--remove-backups`) |
 | Brain | `~/.gbrain/`, your saved pages and memories, cannot be undone (`--remove-brain`) |
-| Ollama and models | the Ollama GBrain-Dock installed (`--remove-ollama`) |
+| Ollama and models | the Ollama GBrain-Dock installed and its models folder; the rest of `~/.ollama` (your keys) stays (`--remove-ollama`) |
 
 - Only what GBrain-Dock created is deleted. A gbrain, Ollama, documents folder or AI tool entry you had before stays, even with the options above; the plan lists each one with the reason.
 - Before data is deleted, a copy goes to `~/gbrain-dock-uninstall-backup-<time>/`. If the disk has too little room for it, nothing is deleted and you are told how much is missing.

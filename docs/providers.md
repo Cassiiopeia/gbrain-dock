@@ -61,7 +61,7 @@ gbrain-dock config --set ai.model=company/model-a --apply
 gbrain-dock secret set api-key --stdin --apply < key.txt   # then delete key.txt
 ```
 
-`examples/presets/internal-gateway.json` is a complete config fragment for this case.
+[`examples/presets/internal-gateway.json`](https://github.com/Cassiiopeia/gbrain-dock/blob/main/examples/presets/internal-gateway.json) is a complete config fragment for this case.
 
 ## Local: Ollama
 

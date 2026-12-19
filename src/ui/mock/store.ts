@@ -252,9 +252,11 @@ function folderMethods(state: MockState): Pick<EngineAdapter, "listFolders" | "a
   const isNamed = (folder: DocsFolderEntry, path: string) => folder.path === path || folder.folders.some((sub) => sub.path === path);
   return {
     listFolders,
-    async addFolder(path) {
+    async addFolder(path, options) {
       const clean = path.trim();
       if (!clean) throw new Error(m("store.17"));
+      // Same question as the engine: a hidden folder under the home folder holds a tool's or GBrain's own data
+      if (!options?.hasConfirmedInternalFolder && /\/\.[^/]/.test(clean.replace(/\\/g, "/"))) throw Object.assign(new Error(m("docs-folders.internalFolder")), { code: "confirm_internal" });
       if (state.folders.some((f) => f.path.toLowerCase() === clean.toLowerCase())) throw new Error(m("store.18"));
       const now = new Date().toISOString();
       const wildcard = clean.replace(/\\/g, "/").split("/").includes("*");

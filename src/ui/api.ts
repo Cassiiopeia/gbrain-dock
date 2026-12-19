@@ -33,7 +33,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     getLegacyNotice: () => impl.getLegacyNotice(),
     answerLegacyNotice: (req) => impl.answerLegacyNotice(req),
     listFolders: () => impl.listFolders(),
-    addFolder: (path) => impl.addFolder(path),
+    addFolder: (path, options) => impl.addFolder(path, options),
     removeFolder: (path) => impl.removeFolder(path),
     ingestFolder: (path) => impl.ingestFolder(path),
     openFolder: (path) => impl.openFolder(path),

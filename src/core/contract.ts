@@ -106,6 +106,7 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "POST", path: "/api/v1/ingest", cli: "gbrain-dock ingest [--source s] [--folder path] --apply", body: "{ source?: string; folder?: string }", data: "QueueJob" },
   { method: "GET", path: "/api/v1/docs", cli: "gbrain-dock ingest", data: "DocsFolderStatus[]" },
   { method: "POST", path: "/api/v1/docs/open", cli: "(open a docs folder in Explorer)", body: "{ path: string }", data: "{ opened: string }" },
+  { method: "POST", path: "/api/v1/docs/check", cli: "(ask whether folders hold GBrain's or a tool's own data)", body: "{ paths: string[] }", data: "{ results: { path: string; internal: \"engine-data\" | \"app-state\" | \"tool-folder\" | null }[] }" },
   { method: "POST", path: "/api/v1/docs/discover", cli: "(find document folder candidates)", body: "{ ai?: boolean }", data: "DiscoverView" },
   { method: "GET", path: "/api/v1/docs/discover", cli: "(progress and result of the folder discovery)", data: "DiscoverView" },
   { method: "DELETE", path: "/api/v1/docs/discover", cli: "(cancel the folder discovery)", data: "DiscoverView" },

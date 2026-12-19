@@ -1,4 +1,4 @@
-import { apiFetch, esc, estimateIndexText, features, fmtTime, renderCurrentView, runAction, showToast, unavailableNote, withBusy } from "../core.js";
+import { apiFetch, closeModal, esc, estimateIndexText, features, fmtTime, openModal, renderCurrentView, runAction, showToast, unavailableNote, withBusy } from "../core.js";
 import { LOCALE, t } from "../i18n.js";
 import { icon } from "../icons.js";
 import { skelCard, slot } from "../loader.js";
@@ -237,6 +237,24 @@ async function runIndex(root, button, signal, body = {}) {
   await renderCurrentView();
 }
 
+function hasConfirmedInternalFolderFolder(message, onContinue) {
+  openModal({
+    title: t("folders.internalTitle"),
+    bodyHtml: `<p>${esc(message)}</p>`,
+    footerButtons: [
+      { label: t("folders.internalCancel"), onClick: closeModal },
+      {
+        label: t("folders.internalContinue"),
+        cls: "btn-primary",
+        onClick: () => {
+          closeModal();
+          void onContinue();
+        },
+      },
+    ],
+  });
+}
+
 function bindFolderForm(root, signal) {
   const form = document.getElementById("folder-add-form");
   const input = document.getElementById("folder-path-input");
@@ -255,18 +273,24 @@ function bindFolderForm(root, signal) {
       input.focus();
       return;
     }
-    await withBusy(form.querySelector('button[type="submit"]'), () =>
-      runAction("/api/folders", {
-        body: JSON.stringify({ path: trimmed }),
-        successMessage: (folders) => addedMessage(folders, trimmed),
-        onSuccess: () => {
-          input.value = "";
-          form.hidden = true;
-          toggle.setAttribute("aria-expanded", "false");
-        },
-      }),
-    );
+    await withBusy(form.querySelector('button[type="submit"]'), () => addTypedFolder(trimmed, false));
   });
+  // Own data of GBrain or a tool is added only after the user says yes (hasConfirmedInternalFolder)
+  const addTypedFolder = (path, hasConfirmedInternalFolder) =>
+    runAction("/api/folders", {
+      body: JSON.stringify({ path, hasConfirmedInternalFolder }),
+      successMessage: (folders) => addedMessage(folders, path),
+      onSuccess: () => {
+        input.value = "";
+        form.hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+      },
+      onError: (error) => {
+        if (error.code !== "confirm_internal") return false;
+        hasConfirmedInternalFolderFolder(error.message, () => addTypedFolder(path, true));
+        return true;
+      },
+    });
   const run = document.getElementById("ingest-all");
   run.addEventListener("click", () => void runIndex(root, run, signal));
 }

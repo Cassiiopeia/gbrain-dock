@@ -141,6 +141,8 @@ Setup finds each tool (default folder, every `~/.claude-*` / `~/.codex-*` profil
 
 `bun scripts/e2e-tools.ts --brain` repeats this check in a throwaway home without touching your real profiles.
 
+### Providers
+
 The setup page and **Settings → LLM** list these providers. The API key is shown masked (an eye button reveals it) and is stored with Windows DPAPI or the macOS Keychain, never in plain text.
 
 | Group | Provider | Needs | gbrain model prefix |

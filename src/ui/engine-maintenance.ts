@@ -8,6 +8,12 @@ import { redactText } from "../core/redact.ts";
 import { EngineCallError, type EngineCalls } from "./engine-calls.ts";
 import { UiUnavailableError, type CaptureState, type RecallPatch, type RecallState, type DocsFolderEntry, type DocsSubfolder, type EngineAdapter, type ScheduleSettings, type SummarizeLastRun, type SummarySettings, type SummarySchedule, type WorklogEntry, type WorklogPage } from "./types.ts";
 
+/** Which of paths hold GBrain's or a tool's own data (same order; null for an ordinary folder), asked of the engine that knows the home and state folders. */
+export async function internalFolderKinds(calls: EngineCalls, paths: string[]): Promise<(string | null)[]> {
+  const answer = await calls.call<{ results: { path: string; internal: string | null }[] }>("POST", "/docs/check", { paths });
+  return paths.map((_, index) => answer.results[index]?.internal ?? null);
+}
+
 /** UI rows from the engine's per-folder state: a "*" entry sums the folders it expands to. */
 export function mapFolderEntries(statuses: DocsFolderStatus[]): DocsFolderEntry[] {
   return statuses.map((entry) => {
@@ -166,10 +172,12 @@ export function folderMethods(calls: EngineCalls): Pick<EngineAdapter, "listFold
   return {
     listFolders: folders,
 
-    async addFolder(path) {
+    async addFolder(path, options) {
       const clean = typeof path === "string" ? path.trim() : "";
       const problem = docsPathProblem(clean);
       if (problem) throw new EngineCallError("bad_request", problem);
+      // Engine data and tool folders are allowed only after the user confirmed
+      if (!options?.hasConfirmedInternalFolder && (await internalFolderKinds(calls, [clean]))[0]) throw new EngineCallError("confirm_internal", m("docs-folders.internalFolder"));
       const config = await calls.getConfig();
       if (config.docsFolders.some((entry) => pathKey(entry.path) === pathKey(clean))) throw new EngineCallError("bad_request", m("engine-maintenance.05"));
       const entry: DocsFolder = { path: clean, source: config.ingest.source, extensions: [...DEFAULT_DOC_EXTENSIONS] };

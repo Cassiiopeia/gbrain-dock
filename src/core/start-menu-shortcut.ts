@@ -8,6 +8,7 @@ import type { Ctx } from "./context.ts";
 import { errorMessage } from "./errors.ts";
 import { m } from "./i18n.ts";
 import { DISPLAY_NAME, exeName } from "./product.ts";
+import { spawnHidden } from "./hidden-process.ts";
 
 const SHORTCUT_NAME = `${DISPLAY_NAME}.lnk`;
 
@@ -25,7 +26,7 @@ export type ShortcutRunner = (script: string, env: Record<string, string>) => Pr
 
 const realRunner: ShortcutRunner = async (script, env) => {
   const argv = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")];
-  const child = Bun.spawn(argv, { env: { ...process.env, ...env }, stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true });
+  const child = spawnHidden(argv, { env: { ...process.env, ...env }, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
   return child.exited;
 };
 

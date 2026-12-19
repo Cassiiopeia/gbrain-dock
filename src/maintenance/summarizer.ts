@@ -10,6 +10,7 @@ import { complete, gbrainModel } from "../core/llm.ts";
 import { netFetch, type NetFetch } from "../core/network.ts";
 import { getSecret } from "../core/secrets.ts";
 import { asBooleanOr, asTextOr } from "./mcp-client.ts";
+import { spawnHidden } from "../core/hidden-process.ts";
 
 /** Takes the (already truncated) transcript, returns the summary markdown. `onModel` is told which model wrote the answer (the main one, or the fallback after the main one failed). */
 export type Summarizer = (input: string, onModel?: (model: string) => void) => Promise<string>;
@@ -223,7 +224,7 @@ export function parseClaudeOutput(stdout: string, exitCode: number | null): stri
 }
 
 export const realSummarizerSpawn: SummarizerSpawn = async (cmd, opts) => {
-  const child = Bun.spawn(cmd, { env: opts.env, stdin: opts.stdin, stdout: "pipe", stderr: "ignore", windowsHide: true });
+  const child = spawnHidden(cmd, { env: opts.env, stdin: opts.stdin, stdout: "pipe", stderr: "ignore" });
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;

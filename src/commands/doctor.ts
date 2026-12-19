@@ -17,6 +17,7 @@ import { CLI_NAME } from "../core/product.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { connectEngine } from "../serve/client.ts";
 import { probeHealth, probeOllama, probeReachable, type FetchLike } from "../serve/probes.ts";
+import { spawnHidden } from "../core/hidden-process.ts";
 
 export interface DoctorCheck {
   id: string;

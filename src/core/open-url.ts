@@ -1,7 +1,7 @@
 // Opens an address in the user's default browser. GBRAIN_DOCK_OPEN_URL_LOG=<file> appends the address to that file instead (the
 // switch test runs and UI checks use, same as the management window's); GBRAIN_DOCK_HEADLESS=1 opens nothing.
 
-import { spawn } from "node:child_process";
+import { spawnDetachedHidden } from "./hidden-process.ts";
 import { appendFileSync } from "node:fs";
 import type { Ctx } from "./context.ts";
 import { isHeadless } from "./headless.ts";
@@ -17,7 +17,7 @@ export async function openUrlInBrowser(ctx: Pick<Ctx, "env">, url: string): Prom
   if (isHeadless(ctx)) return false;
   const [command, args] =
     process.platform === "win32" ? ["rundll32.exe", ["url.dll,FileProtocolHandler", url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
-  const child = spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true });
+  const child = spawnDetachedHidden(command, args);
   // A launcher that cannot start is reported as "not opened"; the screen then shows the address to copy.
   const started = await new Promise<boolean>((resolve) => {
     child.once("error", () => resolve(false));

@@ -51,16 +51,19 @@ Tests are in `test/`, grouped by area (`harness-*.test.ts`, `engine-*.test.ts`, 
 
 ## Commit messages
 
-[Conventional Commits](https://www.conventionalcommits.org/). The release version is computed from them:
+Two forms are accepted. The release version is computed from the commit titles in the range, and the release workflow reads both (`.github/scripts/changelog_manager.py`, the tier-1 and tier-2 patterns).
 
-| Prefix | Example | Version bump |
+- [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): text`.
+- The maintainers' form: `<issue title> : <type> : <detail> <issue url>`, for example `Keep tool-internal folders out of recommended folders : fix : the folder finder skips GBrain data https://github.com/Cassiiopeia/gbrain-dock/issues/253`. The issue title comes first, so a commit tells you which issue it belongs to.
+
+| Type | Conventional example | Version bump |
 |---|---|---|
-| `feat:` | `feat(llm): add a Google-compatible endpoint` | minor |
-| `fix:` | `fix(tray): keep the menu labels in UTF-8` | patch |
-| `docs:`, `test:`, `refactor:`, `chore:`, `ci:` | `docs: explain the proxy settings` | patch |
-| `feat!:` or `BREAKING CHANGE:` in the body | `feat!: rename the config key` | major |
+| `feat` | `feat(llm): add a Google-compatible endpoint` | minor |
+| `fix` | `fix(tray): keep the menu labels in UTF-8` | patch |
+| `docs`, `test`, `refactor`, `chore`, `ci` | `docs: explain the proxy settings` | patch |
+| `feat!` or `BREAKING CHANGE:` in the body | `feat!: rename the config key` | major |
 
-Reference the issue in the body (`Closes #12`).
+A title in neither form is counted as a patch. In either form, reference the issue (`Closes #12` in the body, or the issue URL at the end of the title).
 
 ## When CI fails
 
@@ -80,6 +83,31 @@ Maintainers merge a release pull request from `develop` into `main`. The version
 ## Architecture rules
 
 `docs/architecture/rules/*.rule` are regular-expression rules checked by `bun test`. Do not add lines to an `.allow` file; fix the code instead. Product names come from `src/core/product.ts` and service URLs from `src/core/endpoints.ts`.
+
+## Adding an AI tool
+
+An AI tool (Claude Code, Codex, omp, pi, Antigravity, Cursor) is one module in `src/harness/`. The module only describes: it finds the tool on this computer, reports what is already wired, and returns the steps to connect or disconnect. Writing, backups, receipts and removal safety live in `src/harness/executor.ts`, so every tool follows the same rules.
+
+1. Add the tool's id to `HarnessId` in `src/harness/types.ts`.
+2. Create `src/harness/<tool>.ts` that exports a `HarnessModule` (`id`, `label`, `detect`, `status`, `plan`; the contract and the `Verification` levels are in `types.ts`). `plan` must never touch an entry that is not gbrain-dock's.
+3. Register it in `HARNESSES` in `src/harness/registry.ts` (the array order is the display order).
+4. If the tool needs files written into its profile (an extension, an instructions block), put the templates in `templates/` and add the user-visible texts to the locale files.
+5. Run `bun run typecheck` and `bun test`; the architecture rules and the locale test catch a missing translation or a bypass of the executor.
+
+The Antigravity module (`src/harness/antigravity.ts`, first added in commit `191e52a`) is a compact example: one MCP entry and one instructions block, no hooks or extension. It reports `verification: "unverified"` where the file format was taken from the tool's documentation and not exercised against a real install; say the same for a tool you could not try.
+
+## Adding an LLM provider
+
+A provider is one entry of `PROVIDERS` in `src/core/llm.ts`.
+
+1. Add the id to the `LlmProvider` type and an entry to `PROVIDERS` (label, group, gbrain model prefix, key environment variable, default base URL, example model).
+2. Add a `case` for it in `complete()` in the same file, which sends one prompt and returns the text. A provider that speaks the OpenAI or Google API can share the existing `case`, as `openai-compatible` and `google-compatible` do.
+3. If its public API lists models for a key, add it to the list in `src/core/llm-models.ts` and to `LISTS_MODELS` in `assets/ui/views/llm.js`.
+4. Add the short help line under the form: a key in `assets/ui/locales/*.json` (all three languages) and an entry in `PROVIDER_HELP` in `assets/ui/views/llm.js`.
+5. Describe it in [docs/providers.md](docs/providers.md) and in the README provider table (all three READMEs).
+6. Run `bun run typecheck` and `bun test`; the locale test fails when a language lacks the key.
+
+The existing `google-compatible` entry is the closest template to copy.
 
 ## Adding a language
 

@@ -2,6 +2,7 @@
 // Every kill goes through a pid we recorded ourselves and verified by command line; nothing here searches processes by pattern or image name.
 
 import { parseProcessList } from "../core/platform.ts";
+import { spawnHidden } from "../core/hidden-process.ts";
 
 const isWindows = process.platform === "win32";
 
@@ -24,7 +25,7 @@ function isAlive(pid: number): boolean {
 }
 
 async function capture(cmd: string[]): Promise<{ code: number; out: string }> {
-  const child = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
+  const child = spawnHidden(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   const out = await new Response(child.stdout).text();
   await new Response(child.stderr).text();
   return { code: await child.exited, out };

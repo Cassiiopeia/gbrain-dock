@@ -626,6 +626,7 @@
   "storage.ollamaModels": "Ollama 模型",
   "docs-folders.overlapBelow": "与已登记的 {count} 个子文件夹重叠。请只登记所需的子文件夹，而不是上级文件夹。",
   "docs-folders.overlapInside": "已包含在已登记的文件夹（{folder}）中。",
+  "docs-folders.internalFolder": "此文件夹存放的是 GBrain 自身的数据或工具设置，不适合作为文档文件夹。",
   "serve.updating": "{product}：正在更新",
   "llm-models.01": "{origin} 未在规定时间内响应。",
   "llm-models.02": "无法连接到 {origin}：{reason}",

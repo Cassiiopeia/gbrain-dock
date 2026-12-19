@@ -1,4 +1,5 @@
 // The console window of this process on Windows. When gbrain-dock.exe is started from Explorer it gets a console of its
+import { spawnShownWindowSync } from "./hidden-process.ts";
 // own (the only process attached to it); from a terminal it shares the terminal's console with the shell.
 
 interface ConsoleApi {
@@ -53,7 +54,7 @@ export function showMessageBox(title: string, text: string): void {
   const script = "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show($env:GBRAIN_DOCK_MESSAGE_TEXT, $env:GBRAIN_DOCK_MESSAGE_TITLE)";
   // No windowsHide: its SW_HIDE start flag would also hide the message box, which then waits forever unseen.
   // A locked desktop or a disconnected remote session shows the box to nobody: the launcher must still end after a while.
-  Bun.spawnSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], {
+  spawnShownWindowSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], {
     env: { ...process.env, GBRAIN_DOCK_MESSAGE_TEXT: text, GBRAIN_DOCK_MESSAGE_TITLE: title },
     stdin: "ignore",
     stdout: "ignore",

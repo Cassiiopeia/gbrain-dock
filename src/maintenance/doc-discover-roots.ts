@@ -47,8 +47,8 @@ async function workDirsOfHome(home: string): Promise<string[]> {
   }
 }
 
-/** The start folders of a scan. Network (UNC) paths, which includes WSL shares, are never used. */
-export async function planRoots(platform: DiscoverPlatform, config: DiscoverConfig): Promise<RootPlan> {
+/** The start folders of a scan. Network (UNC) paths (WSL shares included) and own-data folders (isInternalFolder) are never used. */
+export async function planRoots(platform: DiscoverPlatform, config: DiscoverConfig, isInternalFolder: (path: string) => boolean = () => false): Promise<RootPlan> {
   const known = platform.knownFolders();
   const candidates = [known.documents, known.desktop, ...platform.oneDriveRoots(), ...(await workDirsOfHome(known.home)), known.downloads, ...config.extraRoots];
   const priority: string[] = [];
@@ -57,7 +57,8 @@ export async function planRoots(platform: DiscoverPlatform, config: DiscoverConf
     if (!candidate) continue;
     const path = normalizePath(candidate);
     const key = pathKeyOf(path);
-    if (seen.has(key) || isUncPath(path) || !(await isDirectory(path))) continue;
+    // A configured extra root inside engine data or a hidden tool folder is left out
+    if (seen.has(key) || isUncPath(path) || isInternalFolder(path) || !(await isDirectory(path))) continue;
     seen.add(key);
     priority.push(path);
   }

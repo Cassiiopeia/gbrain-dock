@@ -6,6 +6,7 @@ import type { Ctx } from "../core/context.ts";
 import { findGbrainCli } from "../core/gbrain.ts";
 import { readJsonObject } from "../core/fsutil.ts";
 import { listProcessCommandLines, type ProcessCommandLine } from "../serve/proc.ts";
+import { readServerPid } from "../serve/runtime.ts";
 import { listServeHttpHolders } from "../serve/user-server-holder.ts";
 import { claudeEntries, codexEntries, measureFolder } from "./brain-discovery.ts";
 import { readExistingGbrainState, type ExistingGbrainChoice, type ExistingGbrainJob } from "./existing-gbrain-choice.ts";
@@ -92,7 +93,9 @@ export async function findExistingGbrain(ctx: Ctx, probes: ExistingGbrainProbes 
   const state = readExistingGbrainState(ctx);
   const isFound = isUsersOwnGbrain(ctx);
   const processes = (await probes.listProcesses()) ?? [];
-  const servers = listServeHttpHolders(processes, [process.pid]).map((holder) => ({ pid: holder.pid, port: holder.port }));
+  // gbrain-dock's own server is not "found": only servers someone else started
+  const ownServerPid = readServerPid(ctx)?.pid;
+  const servers = listServeHttpHolders(processes, [process.pid, ...(ownServerPid ? [ownServerPid] : [])]).map((holder) => ({ pid: holder.pid, port: holder.port }));
   const cli = findGbrainCli(ctx);
   const separate = await planSeparateStart(ctx, servers.flatMap((server) => (server.port === null ? [] : [server.port])), probes.inUse);
   return {

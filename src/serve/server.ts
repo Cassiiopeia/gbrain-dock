@@ -47,6 +47,7 @@ export class GbrainServer {
   private readonly freePort: (start: number, avoid: number[]) => Promise<number | null>;
   private readonly relocate: (conflict: PortConflict) => Promise<number | null>;
   private readonly brainHolder: NonNullable<ServerDeps["brainHolder"]>;
+  private readonly startHold: NonNullable<ServerDeps["startHold"]>;
   /** True once this instance has spawned a server (a busy port may then be our own one still closing). */
   private hasLaunched = false;
   readonly activity = new ServerActivity();
@@ -74,14 +75,10 @@ export class GbrainServer {
     this.apiKey = deps.apiKey ?? (() => readStoredApiKey(ctx));
     this.portInUse = deps.portInUse ?? ((port) => isPortInUse(port, { host: ctx.config.bind }));
     this.freePort = deps.freePort ?? ((start, avoid) => findFreePort(start, avoid));
-    this.relocate =
-      deps.relocate ??
-      (async () => {
-        const moved = await movePort(ctx, "port", { freePort: this.freePort, harnessCtx: deps.harnessCtx, shownBy: process.pid });
-        return moved?.change.to ?? null;
-      });
+    this.relocate = deps.relocate ?? (async () => (await movePort(ctx, "port", { freePort: this.freePort, harnessCtx: deps.harnessCtx, shownBy: process.pid }))?.change.to ?? null);
     this.brainHolder = deps.brainHolder ?? (() => readBrainHolder(withSavedConfig(ctx), this.proc.isAlive));
     this.log = deps.log ?? new RedactedLog(serverLogPath(ctx));
+    this.startHold = deps.startHold ?? (() => null);
   }
 
   private onOutput(source: string, text: string): void {
@@ -89,9 +86,7 @@ export class GbrainServer {
     this.log.write(source, text);
   }
 
-  lastActivityAt(): number | null {
-    return this.activity.lastActivityAt(this.startedAt?.getTime() ?? null);
-  }
+  lastActivityAt = (): number | null => this.activity.lastActivityAt(this.startedAt?.getTime() ?? null);
 
   private serial<T>(fn: () => Promise<T>): Promise<T> {
     const next = this.lock.then(fn, fn);
@@ -145,9 +140,7 @@ export class GbrainServer {
     });
   }
 
-  cleanupOrphan(): Promise<{ killed: number | null; note: string | null }> {
-    return killOrphanServer(this.ctx, this.proc, this.port, this.log);
-  }
+  cleanupOrphan = (): Promise<{ killed: number | null; note: string | null }> => killOrphanServer(this.ctx, this.proc, this.port, this.log);
 
   start(): Promise<void> {
     return this.serial(async () => {
@@ -209,6 +202,12 @@ export class GbrainServer {
     this.conflict = null;
 
     if (await this.yieldToExternalServer(launchGeneration)) return;
+    // The user's own gbrain, not yet released for gbrain-dock's server: nothing is spawned, so nothing connects to the brain
+    const holdReason = this.startHold();
+    if (holdReason) {
+      [this.desired, this.state] = [false, "stopped"];
+      return this.log.write("gbrain-dock", `gbrain server not started: ${holdReason}`);
+    }
     const conflict = await this.resolvePortConflict(launchGeneration);
     if (conflict === "stale") return;
     if (conflict) {

@@ -11,7 +11,7 @@ import { existingGbrainRoutes, refuseUpdateOfUsersGbrain } from "../src/serve/ap
 import { JobRunner, type DockJob, type JobHook } from "../src/serve/job-runner.ts";
 import { homeWithGbrain } from "./gbrain-update-fixtures.ts";
 
-const ALL_JOBS: DockJob[] = ["scheduler", "summaries", "backfill", "watch", "toolFileSync", "gbrainUpdate"];
+const ALL_JOBS: DockJob[] = ["scheduler", "summaries", "backfill", "watch", "toolFileSync", "toolServer", "gbrainUpdate"];
 
 /** Hooks that only record what the runner did, in order. */
 function recordingHooks(): { hooks: Record<DockJob, JobHook>; events: string[] } {
@@ -126,5 +126,26 @@ describe("the answer through the engine routes", () => {
     expect(() => refuseUpdateOfUsersGbrain(ctx)).toThrow(/does not update it/);
     saveExistingGbrainChoice(ctx, "later");
     expect(() => refuseUpdateOfUsersGbrain(ctx)).not.toThrow();
+  });
+});
+
+describe("the server switch follows the first start", () => {
+  test("a switch answered after the start starts and stops the server; the first apply does not touch it", () => {
+    const ctx = homeWithGbrain({ isUserInstalled: true });
+    saveExistingGbrainChoice(ctx, "use-as-is", ["toolServer"]);
+    const { hooks, events } = recordingHooks();
+    let isStartDone = false;
+    // Like the supervisor: the hook acts only after the first apply (the first server start waits for Ollama)
+    hooks.toolServer = { start: () => void (isStartDone && events.push("server start")), stop: () => void events.push("server stop") };
+    const runner = new JobRunner(ctx, hooks, () => {});
+    runner.apply();
+    isStartDone = runner.hasApplied;
+    expect(events.filter((event) => event.startsWith("server"))).toEqual([]);
+    saveExistingGbrainChoice(ctx, "use-as-is", []);
+    runner.apply();
+    expect(events).toContain("server stop");
+    saveExistingGbrainChoice(ctx, "use-as-is", ["toolServer"]);
+    runner.apply();
+    expect(events).toContain("server start");
   });
 });

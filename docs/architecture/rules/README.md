@@ -1,16 +1,17 @@
 # Architecture rules
 
-One rule = two files. The per-stack rule tests (`architecture_rules_test.dart` · `ArchitectureRulesTest.java` ·
-`test_architecture_rules.py` · `architecture.rules.test.mjs`) read this folder and judge it in CI.
+One rule = a `.rule` file, plus an `.allow` file when violations already exist. The one test file
+`test/architecture/architecture.rules.test.mjs` reads this folder and judges it in `bun test` (one test per `.rule`).
+A new rule is a new data file here, never a new test file.
 
 ## `<id>.rule`
 
 ```
-description=No direct platform loading indicators in screen code (use the common component)
-paths=app/lib/features/
-extensions=.dart
-exclude=app/lib/features/_generated/
-pattern=CupertinoActivityIndicator\(
+description=Service URLs live only in src/core/endpoints.ts; tests and mock fixtures use example hosts
+paths=src/
+extensions=.ts
+exclude=src/core/endpoints.ts,src/ui/mock/
+pattern=https?://(github\.com|registry\.npmjs\.org|ollama\.com)/
 ```
 
 - `paths`, `exclude`: path prefixes relative to the repo root, comma-separated. Not globs

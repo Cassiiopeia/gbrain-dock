@@ -40,7 +40,7 @@ import { OnboardingFlow } from "../onboarding/flow.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { buildFlowTasks, type FlowServices } from "../onboarding/flow-tasks.ts";
 import { HealthWatch } from "../onboarding/watch.ts";
-import { markLegacyDockInstall } from "../core/gbrain-build.ts";
+import { settleLegacyInstallRecord } from "../core/gbrain-install-record.ts";
 import { syncManagedHarnessesInOrder, type HarnessSyncDeps } from "./harness-sync.ts";
 import { snapshotLegacyConnections } from "../harness/legacy-notice.ts";
 import { Steady } from "./steady.ts";
@@ -251,8 +251,10 @@ function startServices(ctx: Ctx, deps: SupervisorDeps, services: Services): void
     services.background.start();
     services.backfill.resumeIfInterrupted();
   }
-  // A gbrain an older gbrain-dock installed has no marker yet; without it the automatic update would hold it as user-installed
-  if (markLegacyDockInstall(ctx)) server.log.write("gbrain-update", `gbrain was installed by an older gbrain-dock (${ctx.config.gbrain.pinnedRef}); recorded as gbrain-dock's, so automatic updates apply`);
+  // A record older versions left is trusted only with proof gbrain-dock ran that install; otherwise it is the user's gbrain and no automatic update applies
+  const recordOutcome = settleLegacyInstallRecord(ctx);
+  if (recordOutcome === "verified-by-install-log") server.log.write("gbrain-update", "gbrain was installed by gbrain-dock (install log found); automatic updates apply");
+  else if (recordOutcome === "not-trusted") server.log.write("gbrain-update", "no proof that gbrain-dock installed this gbrain; it is treated as the user's own and is only updated when Update is pressed");
   services.gbrainUpdate.start();
   services.watch.start();
   // Managed omp/pi files follow the running app: a new version brings new extension and MCP entry renders.

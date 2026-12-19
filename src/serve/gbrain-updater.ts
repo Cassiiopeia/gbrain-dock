@@ -21,7 +21,7 @@ import { getSecret } from "../core/secrets.ts";
 import {
   checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, createBackup, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
   isGbrainInstalledByDock, locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, restoreBackup,
-  runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, writeInProgressMarker, writeVersionRecord, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
+  runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, writeInProgressMarker, recordGbrainUpdate, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
 } from "../core/gbrain-update.ts";
 import { runRollback, type RollbackSteps } from "./gbrain-rollback-job.ts";
@@ -160,7 +160,7 @@ export class GbrainUpdater {
       this.progress = null;
       throw new DockError("harness_status_failed", `cannot read the harness status before the update: ${errorMessage(e)}`);
     }
-    const job = { token, bun, latest, spec, from: installed, harnessBefore };
+    const job = { token, bun, latest, spec, from: installed, harnessBefore, isUserRequested: opts.trigger === "manual" };
     this.log(`gbrain update starting (${opts.trigger}): ${installed?.version ?? "?"} -> ${latest.version ?? latest.commit} (${channel})`);
     const done = this.settle(ctx, this.checkThenQueue(ctx, job, opts.trigger));
     return { started: this.status(), done };
@@ -332,7 +332,7 @@ export class GbrainUpdater {
       const restoreError = await this.restoreAfterFailure(ctx, backup, steps, job.harnessBefore);
       return { ...result(restoreError ? "failed" : "rolled_back", restoreError ? `${reason}; ${restoreError}` : reason), failedPhase };
     }
-    writeVersionRecord(ctx, { ref: job.latest.ref, commit: job.latest.commit, version: to.version, installedAt: ctx.now().toISOString() });
+    recordGbrainUpdate(ctx, { ref: job.latest.ref, commit: job.latest.commit, version: to.version, installedAt: ctx.now().toISOString() }, job.isUserRequested);
     this.setPhase("done", steps);
     return result("updated", null);
   }

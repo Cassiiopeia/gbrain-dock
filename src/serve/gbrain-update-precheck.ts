@@ -23,6 +23,8 @@ export interface UpdateJob {
   spec: string;
   from: (GbrainBuild & { ref: string | null }) | null;
   harnessBefore: string;
+  /** The user pressed Update (not the automatic check): a finished update records that gbrain-dock manages this gbrain. */
+  isUserRequested: boolean;
 }
 
 /** null: the target can be installed; otherwise the `aborted` result to record. */

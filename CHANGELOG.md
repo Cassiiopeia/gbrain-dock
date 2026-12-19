@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 0.22.0  
-**Last updated:** 2026-12-19T02:41:14Z  
+**Current version:** 0.22.1  
+**Last updated:** 2026-12-19T03:22:31Z  
+
+---
+
+## [0.22.1] - 2026-12-19
+
+**PR:** #281  
+
+**Bug fixes**
+- When a gbrain of your own is already set up on the PC, gbrain-dock no longer starts its own gbrain server before you have answered the question screen; the server only starts once you switch on the AI tool connection (or an AI tool was already connected to it)
+- gbrain-dock's own server is no longer listed as a server it "found" on the question screen
+- The screen now says that one gbrain-dock login entry will be added, and warns when the AI tool connection would write to a shared database
+
+**Documentation**
+- The README no longer says the macOS app is not notarized; only the Windows exe is unsigned
 
 ---
 

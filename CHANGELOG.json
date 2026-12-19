@@ -1,14 +1,41 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-19T02:41:14Z",
-    "currentVersion": "0.22.0",
+    "lastUpdated": "2026-12-19T03:22:31Z",
+    "currentVersion": "0.22.1",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 34
+    "totalReleases": 35
   },
   "releases": [
+    {
+      "version": "0.22.1",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-19",
+      "pr_number": 281,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * When a gbrain of your own is already set up on the PC, gbrain-dock no longer starts its own gbrain server before you have answered the question screen; the server only starts once you switch on the AI tool connection (or an AI tool was already connected to it)\n  * gbrain-dock's own server is no longer listed as a server it \"found\" on the question screen\n  * The screen now says that one gbrain-dock login entry will be added, and warns when the AI tool connection would write to a shared database\n* **Documentation**\n  * The README no longer says the macOS app is not notarized; only the Windows exe is unsigned",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "When a gbrain of your own is already set up on the PC, gbrain-dock no longer starts its own gbrain server before you have answered the question screen; the server only starts once you switch on the AI tool connection (or an AI tool was already connected to it)",
+            "gbrain-dock's own server is no longer listed as a server it \"found\" on the question screen",
+            "The screen now says that one gbrain-dock login entry will be added, and warns when the AI tool connection would write to a shared database"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "The README no longer says the macOS app is not notarized; only the Windows exe is unsigned"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.22.0",
       "project_type": "node",

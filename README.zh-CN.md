@@ -188,6 +188,8 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 
 同一个可执行文件也是 CLI。Windows 为 `%LOCALAPPDATA%\gbrain-dock\gbrain-dock.exe`，macOS 为 `/Applications/GBrain-Dock.app/Contents/MacOS/gbrain-dock`。
 
+> Windows 上的 exe 是窗口程序，没有自己的控制台：它会向启动它的终端输出，但 cmd 和 PowerShell 不会等待它，直接运行也不会设置 `%ERRORLEVEL%`。在脚本中请用管道接收（`gbrain-dock doctor | Out-String`），或使用 `start /wait` / `Start-Process -Wait`。
+
 > 无需手动编辑 `config.json` 或亲自输入这些命令：在设置界面中修改，或让 AI 代理代为执行。这些命令是给代理和脚本用的。密钥和令牌请在界面中输入，不要发在对话里。
 
 ```sh

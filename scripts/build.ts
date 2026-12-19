@@ -1,4 +1,4 @@
-// Build dist/gbrain-dock.exe (bun --compile) with the version injected and the brand icon set, plus dist/gbrain-dock.exe.sha256.
+// Build dist/gbrain-dock.exe (bun --compile): version injected, brand icon, file properties, GUI subsystem; plus dist/gbrain-dock.exe.sha256.
 //   GBRAIN_DOCK_VERSION              version to inject (default: package.json version)
 //   GBRAIN_DOCK_TARGET               compile target (default: bun-windows-x64)
 //   GBRAIN_DOCK_COMPILE_EXECUTABLE   windows bun runtime to embed instead of the host's or a downloaded one
@@ -6,8 +6,9 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { CLI_NAME, exeName } from "../src/core/product.ts";
+import { CLI_NAME, COPYRIGHT, DISPLAY_NAME, PUBLISHER, SHORT_DESCRIPTION, exeName } from "../src/core/product.ts";
 import { setExeIcon } from "./set-exe-icon.ts";
+import { setExeProperties } from "./set-exe-properties.ts";
 
 const root = join(import.meta.dir, "..");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string };
@@ -41,13 +42,19 @@ async function windowsRuntime(): Promise<string> {
 }
 
 mkdirSync(dirname(outfile), { recursive: true });
-// The exe icon (Explorer, taskbar, Apps & features) is the brand icon. bun appends the program to the runtime exe
-// behind its resources, so the icon goes into a copy of the runtime first; a finished exe cannot be edited.
+// The exe icon (Explorer, taskbar, Apps & features), the file properties (product, publisher, version) and the GUI subsystem
+// (no console window from a double-click or a shortcut). bun appends the program to the runtime exe behind its resources,
+// so all of it goes into a copy of the runtime first; a finished exe cannot be edited.
 const brandedRuntime = join(dirname(outfile), `${CLI_NAME}-runtime.exe`);
 const windows = target.startsWith("bun-windows");
 if (windows) {
   copyFileSync(await windowsRuntime(), brandedRuntime);
-  setExeIcon(brandedRuntime);
+  const freeResourceBytes = setExeIcon(brandedRuntime);
+  setExeProperties(
+    brandedRuntime,
+    { productName: DISPLAY_NAME, companyName: PUBLISHER, description: SHORT_DESCRIPTION, internalName: CLI_NAME, originalFilename: exeName("win32"), copyright: COPYRIGHT, version },
+    freeResourceBytes,
+  );
   args.push(`--compile-executable-path=${brandedRuntime}`);
 } else if (process.env.GBRAIN_DOCK_COMPILE_EXECUTABLE) {
   args.push(`--compile-executable-path=${process.env.GBRAIN_DOCK_COMPILE_EXECUTABLE}`);
@@ -67,4 +74,4 @@ const hash = createHash("sha256");
 for await (const chunk of Bun.file(outfile).stream()) hash.update(chunk);
 const hex = hash.digest("hex");
 writeFileSync(`${outfile}.sha256`, `${hex}  ${basename(outfile)}\n`);
-console.log(JSON.stringify({ version, target, outfile, sha256: hex, icon: windows ? "brand" : "none" }));
+console.log(JSON.stringify({ version, target, outfile, sha256: hex, icon: windows ? "brand" : "none", subsystem: windows ? "gui" : "none" }));

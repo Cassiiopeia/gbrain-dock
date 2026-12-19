@@ -188,6 +188,8 @@ If [Claude Code](https://docs.claude.com/en/docs/claude-code) is installed and l
 
 The same binary is a CLI. On Windows it is `%LOCALAPPDATA%\gbrain-dock\gbrain-dock.exe`; on macOS `/Applications/GBrain-Dock.app/Contents/MacOS/gbrain-dock`.
 
+> On Windows the exe is a window program, so it has no console of its own: it prints to the terminal that started it, but cmd and PowerShell do not wait for it and a plain run sets no `%ERRORLEVEL%`. In a script pipe it (`gbrain-dock doctor | Out-String`) or use `start /wait` / `Start-Process -Wait`.
+
 > You never have to edit `config.json` or type these commands yourself: change settings on the Settings screen, or ask your AI agent, which runs the command for you. The commands are listed for agents and scripts. Enter keys and tokens on the screen, not in a chat.
 
 ```sh

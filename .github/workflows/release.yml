@@ -119,6 +119,8 @@ jobs:
           GBRAIN_DOCK_VERSION: ${{ needs.resolve.outputs.version }}
         run: bun scripts/build.ts
       - name: Smoke test
+        # bash waits for the exe (a GUI program: PowerShell would not) and its exit code fails the step
+        shell: bash
         run: dist/gbrain-dock.exe version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

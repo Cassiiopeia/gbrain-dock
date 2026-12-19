@@ -2,7 +2,7 @@
 // Size and free disk space are checked first; with too little room nothing is deleted.
 
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, statfsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { stamp } from "../core/fsutil.ts";
 import { pathBytesAsync } from "../core/storage-sizes.ts";
@@ -75,6 +75,10 @@ export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDir:
   return { dir, sources, bytes, freeBytes, isNeeded: sources.length > 0, isEnoughSpace: isBackupSpaceEnough(bytes, freeBytes) };
 }
 
+// Windows refuses even lstat on the live PGlite endpoint. Filter it before cpSync probes it.
+const ipcSuffix = sep + join("brain.pglite", ".gbrain-persistence.sock");
+const copyOptions = { recursive: true, filter: (src: string) => !src.endsWith(ipcSuffix) };
+
 /** Copies every source into the backup folder (readable by the user only). */
 export function runBackup(plan: BackupPlan): void {
   mkdirSync(plan.dir, { recursive: true, mode: 0o700 });
@@ -85,7 +89,7 @@ export function runBackup(plan: BackupPlan): void {
   }
   for (const source of plan.sources) {
     const target = join(plan.dir, source.label);
-    if (source.only === null) cpSync(source.from, target, { recursive: true });
-    else for (const name of source.only) cpSync(join(source.from, name), join(target, name), { recursive: true });
+    if (source.only === null) cpSync(source.from, target, copyOptions);
+    else for (const name of source.only) cpSync(join(source.from, name), join(target, name), copyOptions);
   }
 }

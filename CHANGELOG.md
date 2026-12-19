@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 0.21.0  
-**Last updated:** 2026-12-19T02:07:14Z  
+**Current version:** 0.21.1  
+**Last updated:** 2026-12-19T02:18:24Z  
+
+---
+
+## [0.21.1] - 2026-12-19
+
+**PR:** #274  
+
+**Bug fixes**
+- A gbrain you installed yourself is no longer taken over: gbrain-dock treats a gbrain as its own only when it installed it, or when you pressed Update on it, and no longer decides that from the install line being the same
+- While you already run your own gbrain and brain, gbrain-dock starts none of its own jobs in it (document sync, summaries, automatic update, AI tool file sync) until you press Update; a line in the log says why
+- With your own gbrain server already running on a Postgres brain, gbrain-dock no longer starts a second server next to it
+- On Windows, gbrain-dock now really sees the programs that are running, so an automatic gbrain update waits while a tool of yours runs from bun's global folder, and your own gbrain server is found
+
+**Improvements**
+- The macOS app inside the dmg now carries its own Apple notarization ticket, so it opens without an internet check after you copy it out of the dmg
 
 ---
 

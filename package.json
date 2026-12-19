@@ -1,6 +1,6 @@
 {
   "name": "gbrain-dock",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "private": true,
   "description": "One memory for your AI coding tools: installs and runs gbrain on your computer, connects your tools, works with any LLM provider",
   "license": "MIT",

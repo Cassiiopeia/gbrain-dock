@@ -341,7 +341,8 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   getLegacyNotice(): Promise<LegacyNoticeView>;
   answerLegacyNotice(req: LegacyNoticeAnswer): Promise<{ failed: string[] }>;
   listFolders(): Promise<DocsFolderEntry[]>;
-  addFolder(path: string): Promise<DocsFolderEntry[]>;
+  /** hasConfirmedInternalFolder: the user agreed to a folder that holds GBrain's or a tool's own data. */
+  addFolder(path: string, options?: { hasConfirmedInternalFolder?: boolean }): Promise<DocsFolderEntry[]>;
   removeFolder(path: string): Promise<DocsFolderEntry[]>;
   ingestFolder(path?: string): Promise<DocsFolderEntry[]>;
   /** Shows a registered docs folder (or a folder a "*" entry expands to) in Explorer. */

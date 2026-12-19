@@ -10,7 +10,10 @@ export async function folderRoute(api: EngineAdapter, method: string, pathname: 
     case "GET /api/folders":
       return { data: await api.listFolders() };
     case "POST /api/folders":
-      return { data: await api.addFolder((await readBody<{ path: string }>()).path) };
+      {
+      const request = await readBody<{ path: string; hasConfirmedInternalFolder?: boolean }>();
+      return { data: await api.addFolder(request.path, { hasConfirmedInternalFolder: request.hasConfirmedInternalFolder === true }) };
+    }
     case "DELETE /api/folders":
       return { data: await api.removeFolder((await readBody<{ path: string }>()).path) };
     case "POST /api/folders/ingest":

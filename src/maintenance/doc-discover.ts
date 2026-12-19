@@ -22,6 +22,7 @@ import { runScan } from "./doc-discover-scan.ts";
 import { rankCandidates } from "./doc-discover-score.ts";
 import { createScanState, DEFAULT_SCAN_BUDGETS, type FsOps, type RootPlan, type ScanBudgets, type ScanState } from "./doc-discover-types.ts";
 import { normalizePath } from "./doc-discover-paths.ts";
+import { isInternalFolder } from "../core/internal-folders.ts";
 
 /** Candidates kept in a result. */
 export const MAX_RESULT_CANDIDATES = 100;
@@ -63,7 +64,7 @@ async function isolatedPlan(ctx: Ctx, platform: DiscoverPlatform): Promise<RootP
   const priority = list("DISCOVER_ROOTS");
   const drives = list("DISCOVER_DRIVES");
   if (priority.length || drives.length) return { priority, drives, sweep: [] };
-  return planRoots(platform, cleanDiscoverConfig(ctx.config.discover));
+  return planRoots(platform, cleanDiscoverConfig(ctx.config.discover), (path) => isInternalFolder(ctx, path));
 }
 
 interface Job {
@@ -131,7 +132,7 @@ export function createDocDiscover(deps: DocDiscoverDeps): DocDiscover {
   async function run(current: Job, ctx: Ctx, wantAi: boolean): Promise<void> {
     const config = cleanDiscoverConfig(ctx.config.discover);
     const platform = deps.platform ?? defaultPlatform(ctx);
-    const plan = deps.roots ?? (ctx.isolated ? await isolatedPlan(ctx, platform) : await planRoots(platform, config));
+    const plan = deps.roots ?? (ctx.isolated ? await isolatedPlan(ctx, platform) : await planRoots(platform, config, (path) => isInternalFolder(ctx, path)));
     current.roots = [...plan.priority, ...plan.drives, ...plan.sweep];
     let cache: PersistentCache | undefined;
     if (deps.cache !== false) cache = loadCache(cachePath(ctx), cacheSignature(config), clock);
@@ -160,7 +161,8 @@ export function createDocDiscover(deps: DocDiscoverDeps): DocDiscover {
       }
     }
     const now = clock();
-    const rolled = rollUp(current.state.infos, current.state.repos, registeredPaths(ctx), config);
+    // Engine data, the state folder and hidden tool folders are never proposed
+    const rolled = rollUp(current.state.infos, current.state.repos, registeredPaths(ctx), config).filter((item) => !isInternalFolder(ctx, item.path));
     const candidates = rankCandidates(rolled, now, MAX_RESULT_CANDIDATES);
     current.interim = { at: now, candidates };
     if (!wantAi || !candidates.length) {

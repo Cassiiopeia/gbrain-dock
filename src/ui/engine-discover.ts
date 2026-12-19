@@ -8,7 +8,7 @@ import { DEFAULT_DOC_EXTENSIONS, DOC_EXTENSIONS, docsPathProblem, overlapProblem
 import type { DocsFolder } from "../core/config.ts";
 import { redactText } from "../core/redact.ts";
 import { EngineCallError, type EngineCalls } from "./engine-calls.ts";
-import { mapFolderEntries } from "./engine-maintenance.ts";
+import { internalFolderKinds, mapFolderEntries } from "./engine-maintenance.ts";
 import type { DocsFolderStatus } from "../core/contract.ts";
 import type { AddFoldersRequestItem, AddFoldersResult, EngineAdapter } from "./types.ts";
 
@@ -42,11 +42,17 @@ export function discoverMethods(calls: EngineCalls): Pick<EngineAdapter, "startD
       const added: DocsFolder[] = [];
       const registered = config.docsFolders.map((entry) => entry.path);
       const skipped: { path: string; reason: string }[] = [];
-      for (const item of items) {
+      const internalKinds = await internalFolderKinds(calls, items.map((item) => (typeof item?.path === "string" ? item.path.trim() : "")));
+      for (const [index, item] of items.entries()) {
         const path = typeof item?.path === "string" ? item.path.trim() : "";
         const problem = docsPathProblem(path);
         if (problem) {
           skipped.push({ path, reason: problem });
+          continue;
+        }
+        // Never accepted from the finder: own data of GBrain or a tool
+        if (internalKinds[index]) {
+          skipped.push({ path, reason: m("docs-folders.internalFolder") });
           continue;
         }
         if (known.has(docsPathKey(path))) {

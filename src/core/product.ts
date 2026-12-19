@@ -7,6 +7,12 @@ export const PRODUCT_NAME = "gbrain-dock";
 export const DISPLAY_NAME = "GBrain-Dock";
 /** Command-line name and executable base name (gbrain-dock.exe on Windows, gbrain-dock inside the macOS app bundle). */
 export const CLI_NAME = "gbrain-dock";
+/** Publisher: the company row of the Windows file properties. */
+export const PUBLISHER = "Cassiiopeia";
+/** One line about the product: the description row of the Windows file properties. */
+export const SHORT_DESCRIPTION = "One memory for your AI coding tools";
+/** Same text as LICENSE. */
+export const COPYRIGHT = `Copyright (c) 2026 ${PUBLISHER} and ${DISPLAY_NAME} contributors`;
 /** macOS bundle identifier and LaunchAgent label. */
 export const BUNDLE_ID = "io.github.cassiiopeia.gbrain-dock";
 /** GitHub owner/repo that publishes releases (update feed and download links). */

@@ -188,6 +188,8 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 
 같은 실행 파일이 CLI입니다. Windows는 `%LOCALAPPDATA%\gbrain-dock\gbrain-dock.exe`, macOS는 `/Applications/GBrain-Dock.app/Contents/MacOS/gbrain-dock`.
 
+> Windows 의 exe 는 창 프로그램이라 자체 콘솔이 없습니다. 실행한 터미널에 출력은 하지만 cmd 와 PowerShell 은 끝날 때까지 기다리지 않고, 그냥 실행하면 `%ERRORLEVEL%` 도 설정되지 않습니다. 스크립트에서는 파이프로 받거나(`gbrain-dock doctor | Out-String`) `start /wait` / `Start-Process -Wait` 를 쓰세요.
+
 > `config.json` 을 직접 고치거나 아래 명령을 손으로 입력할 필요가 없습니다. 설정 화면에서 바꾸거나 AI 에이전트에게 말하면 에이전트가 명령을 실행합니다. 명령은 에이전트와 스크립트용입니다. 키와 토큰은 채팅이 아니라 화면에서 넣으세요.
 
 ```sh

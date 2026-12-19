@@ -177,17 +177,28 @@ export async function run(argv: string[]): Promise<{ result: CommandResult; exit
   return { result: commandResult, exitCode: commandResult.ok ? 0 : 1 };
 }
 
-/** The no-command launcher: hide our own console when Explorer started us, and show failures in a message box there. */
+/** The no-command launcher: hide our own console when nothing like a terminal started us, and show failures in a message box there. */
 async function runLauncher(argv: string[]): Promise<{ result: CommandResult; exitCode: number }> {
-  const { ownsConsole, hideConsole, showMessageBox } = await import("./core/console-window.ts");
-  const isOwnConsole = await ownsConsole();
-  if (isOwnConsole) await hideConsole();
+  const { isStartedWithoutTerminal, hideConsole, showMessageBox } = await import("./core/console-window.ts");
+  const isStartedWithoutTerminalWindow = await isStartedWithoutTerminal();
+  if (isStartedWithoutTerminalWindow) await hideConsole();
   const outcome = await run(argv);
-  if (isOwnConsole && !outcome.result.ok && !isHeadless({ env: process.env })) {
+  if (isStartedWithoutTerminalWindow && !outcome.result.ok && !isHeadless({ env: process.env })) {
     const error = outcome.result.error;
     showMessageBox("gbrain-dock", `${error?.message ?? outcome.result.code}${error?.hint ? `\n\n${error.hint}` : ""}`);
   }
   return outcome;
+}
+
+/** The GUI exe has no console: to a terminal user the text goes to the shell's console, to a pipe or file through stdout. */
+async function printOutput(output: string): Promise<void> {
+  if (process.platform === "win32") {
+    const { writeToTerminal } = await import("./core/console-window.ts");
+    if (await writeToTerminal(output)) return;
+  }
+  // Started without any stdout (Explorer, a shortcut): the write fails and nobody is there to read it
+  process.stdout.on("error", () => {});
+  process.stdout.write(output);
 }
 
 if (import.meta.main) {
@@ -199,6 +210,7 @@ if (import.meta.main) {
   // The window opener reads the exit code of ui-window to pick the next way to show the UI.
   const code = parseArgs(argv).command === "ui-window" ? (await import("./commands/ui-window.ts")).windowExitCode(result.code, result.ok) : exitCode;
   // The launcher prints one line; every other command prints indented JSON.
-  process.stdout.write((isLaunch ? JSON.stringify(result) : JSON.stringify(result, null, 2)) + "\n");
+  const output = (isLaunch ? JSON.stringify(result) : JSON.stringify(result, null, 2)) + "\n";
+  await printOutput(output);
   process.exit(code);
 }

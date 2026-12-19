@@ -16,7 +16,13 @@ function findOnce(buffer: Buffer, pattern: Buffer, what: string): number {
   return first;
 }
 
-export function setExeIcon(exePath: string): void {
+/** Bytes of the icon slot behind the brand PNG: nothing reads them, set-exe-properties.ts puts the version info there. */
+export interface FreeRegion {
+  offset: number;
+  length: number;
+}
+
+export function setExeIcon(exePath: string): FreeRegion {
   const exe = readFileSync(exePath);
   const image = findOnce(exe, RUNTIME_IMAGE_HEADER, "256 pixel icon image");
   const group = findOnce(exe, GROUP_PREFIX, "icon group entry");
@@ -27,4 +33,6 @@ export function setExeIcon(exePath: string): void {
   png.copy(exe, image);
   exe.writeUInt32LE(png.length, group + GROUP_PREFIX.length);
   writeFileSync(exePath, exe);
+  const usedBytes = (png.length + 3) & ~3;
+  return { offset: image + usedBytes, length: slot - usedBytes };
 }

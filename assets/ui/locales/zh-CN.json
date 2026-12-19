@@ -1194,7 +1194,7 @@
   "update.applied": "更新已应用。",
   "update.applyBtn": "立即更新",
   "update.busyConfirmTitle": "现在更新 gbrain 吗？",
-  "update.busyConfirmText": "最近几分钟内有 AI 工具使用过 gbrain。更新期间 gbrain 会暂停约半分钟，这段时间内的请求会失败。自动更新则会等到空闲时再进行。",
+  "update.busyConfirmText": "最近几分钟内有 AI 工具使用过 gbrain。更新期间 gbrain 会暂停约 1 到 2 分钟，这段时间内的请求会失败。自动更新则会等到空闲时再进行。",
   "update.busyConfirmCancel": "稍后",
   "update.appRollback": "恢复到上一版本",
   "update.appRollbackTo": "恢复到 {version}",

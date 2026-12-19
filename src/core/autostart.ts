@@ -17,6 +17,7 @@ import { errorMessage } from "./errors.ts";
 import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 import { BUNDLE_ID, CLI_NAME, DISPLAY_NAME, PRODUCT_NAME, STATE_DIR_NAME } from "./product.ts";
 import { hostPlatform, type Platform } from "./platform.ts";
+import { spawnHidden } from "./hidden-process.ts";
 
 export const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 export const RUN_VALUE = PRODUCT_NAME;
@@ -24,7 +25,7 @@ export const RUN_VALUE = PRODUCT_NAME;
 export type RegRunner = (args: string[]) => Promise<{ code: number; stdout: string }>;
 
 export const realReg: RegRunner = async (args) => {
-  const child = Bun.spawn(["reg.exe", ...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
+  const child = spawnHidden(["reg.exe", ...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   const stdout = await new Response(child.stdout).text();
   await new Response(child.stderr).text();
   return { code: await child.exited, stdout };

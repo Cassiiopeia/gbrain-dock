@@ -1,6 +1,7 @@
 // Spawning the gbrain server child: line-buffered output and PATH with the bundled bun first.
 
 import { dirname } from "node:path";
+import { spawnHidden } from "../core/hidden-process.ts";
 
 export interface ChildHandle {
   pid: number;
@@ -27,7 +28,7 @@ function pump(stream: ReadableStream<Uint8Array>, source: string, onOutput: (sou
 }
 
 export const realSpawn: SpawnFn = (cmd, opts) => {
-  const child = Bun.spawn(cmd, { env: opts.env, cwd: opts.cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
+  const child = spawnHidden(cmd, { env: opts.env, cwd: opts.cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   pump(child.stdout, "gbrain", opts.onOutput);
   pump(child.stderr, "gbrain", opts.onOutput);
   return { pid: child.pid, exited: child.exited };

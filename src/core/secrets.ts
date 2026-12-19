@@ -10,6 +10,7 @@ import { join } from "node:path";
 import type { Ctx } from "./context.ts";
 import { writeTextAtomic } from "./fsutil.ts";
 import { BUNDLE_ID } from "./product.ts";
+import { spawnHidden } from "./hidden-process.ts";
 
 export type SecretName = "api-key" | "mcp-token" | "update-token" | "admin-key" | `brain-${string}`;
 
@@ -24,7 +25,7 @@ const isMac = process.platform === "darwin";
 export const SECRET_STORE = isWindows ? "DPAPI" : isMac ? "Keychain" : "0600 file";
 
 async function run(argv: string[], stdin: string, what: string): Promise<string> {
-  const child = Bun.spawn(argv, { stdin: new TextEncoder().encode(stdin), stdout: "pipe", stderr: "pipe", windowsHide: true });
+  const child = spawnHidden(argv, { stdin: new TextEncoder().encode(stdin), stdout: "pipe", stderr: "pipe" });
   const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
   if ((await child.exited) !== 0) throw new Error(`${what} failed: ${err.trim().split("\n")[0] || "unknown error"}`);
   return out;
@@ -57,7 +58,7 @@ async function keychainSet(ctx: Ctx, name: SecretName, value: string): Promise<v
 }
 
 async function keychainGet(ctx: Ctx, name: SecretName): Promise<string | null> {
-  const child = Bun.spawn(["/usr/bin/security", "find-generic-password", "-a", ctx.stateDir, "-s", keychainService(name), "-w"], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  const child = spawnHidden(["/usr/bin/security", "find-generic-password", "-a", ctx.stateDir, "-s", keychainService(name), "-w"], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   const [out] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
   // Exit 44: no such item (deleted outside gbrain-dock).
   if ((await child.exited) !== 0) return null;
@@ -65,7 +66,7 @@ async function keychainGet(ctx: Ctx, name: SecretName): Promise<string | null> {
 }
 
 async function keychainDelete(ctx: Ctx, name: SecretName): Promise<void> {
-  const child = Bun.spawn(["/usr/bin/security", "delete-generic-password", "-a", ctx.stateDir, "-s", keychainService(name)], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+  const child = spawnHidden(["/usr/bin/security", "delete-generic-password", "-a", ctx.stateDir, "-s", keychainService(name)], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
   await child.exited;
 }
 

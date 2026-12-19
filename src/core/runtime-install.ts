@@ -19,6 +19,7 @@ import { prepareGbrainSource } from "./gbrain-source.ts";
 import { CLI_NAME } from "./product.ts";
 import { maskSecret, redactText } from "./redact.ts";
 import { makeAppLog } from "./app-log.ts";
+import { spawnHidden } from "./hidden-process.ts";
 
 /** bun's release asset name for a platform and CPU. */
 export function bunAssetName(platform: string = process.platform, arch: string = process.arch): string {
@@ -207,7 +208,7 @@ function ignoredNpmEnvLine(removed: Record<string, string>): string {
 /** `bun --version`, or null when it cannot be run. BUN_BE_BUN lets a linked exe answer as bun. */
 export async function realBunVersion(bun: string, env: Record<string, string>): Promise<string | null> {
   try {
-    const child = Bun.spawn([bun, "--version"], { env, stdin: "ignore", stdout: "pipe", stderr: "ignore", windowsHide: true });
+    const child = spawnHidden([bun, "--version"], { env, stdin: "ignore", stdout: "pipe", stderr: "ignore" });
     const timer = setTimeout(() => child.kill(), 10_000);
     const out = await new Response(child.stdout).text();
     clearTimeout(timer);

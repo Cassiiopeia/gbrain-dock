@@ -1,6 +1,6 @@
 // Starting a process that outlives this one (the supervisor from the launcher, the new gbrain-dock from the update helper).
 
-import { spawn } from "node:child_process";
+import { spawnDetachedHidden } from "../core/hidden-process.ts";
 
 export interface DetachedChild {
   pid: number;
@@ -10,7 +10,7 @@ export interface DetachedChild {
 
 /** Detached, no window, no stdio: bun ends non-detached children when their parent exits. */
 export function spawnDetached(cmd: string[]): DetachedChild {
-  const child = spawn(cmd[0], cmd.slice(1), { detached: true, stdio: "ignore", windowsHide: true });
+  const child = spawnDetachedHidden(cmd[0], cmd.slice(1));
   const exited = new Promise<number>((resolve) => {
     child.once("exit", (code) => resolve(code ?? -1));
     child.once("error", () => resolve(-1));

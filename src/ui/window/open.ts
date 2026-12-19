@@ -14,7 +14,7 @@
 //   GBRAIN_DOCK_UI_WINDOW=edge-app|browser   start the order at that path (WebView2 trouble on one PC, or tests)
 //   GBRAIN_DOCK_HEADLESS=1            open nothing (scripted runs); the attempt is only logged
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawnShownWindow, type ChildProcess } from "../../core/hidden-process.ts";
 import { appendFileSync, existsSync } from "node:fs";
 import { basename, win32 } from "node:path";
 import type { Ctx } from "../../core/context.ts";
@@ -108,7 +108,7 @@ export function findEdge(env: Record<string, string | undefined>, exists: (path:
 export const startDetached = (cmd: string[]): StartedChild => {
   let child: ChildProcess;
   try {
-    child = spawn(cmd[0], cmd.slice(1), { detached: true, stdio: "ignore", windowsHide: false });
+    child = spawnShownWindow(cmd[0], cmd.slice(1));
   } catch {
     // spawn throws only for bad arguments; report it as "not started" like an asynchronous spawn error.
     return { pid: null, exited: Promise.resolve(-1), started: Promise.resolve(false), kill: () => {} };

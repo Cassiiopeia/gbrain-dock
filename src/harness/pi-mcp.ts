@@ -3,6 +3,7 @@
 // timeout long enough for `think`, and tool exposure so the 185 gbrain tools (183 KB of schemas) do not all land in the model's context.
 
 import { bearerHeaders } from "./shared.ts";
+import { spawnHidden } from "../core/hidden-process.ts";
 
 /** Per-request timeout (seconds) of the pi MCP client; `think` calls the chat model and takes 30-120 s. */
 export const PI_MCP_TIMEOUT_SECONDS = 180;
@@ -38,8 +39,8 @@ let probeCache: { at: number; value: PiMcpSupport } | null = null;
 export type PiHelpRunner = () => Promise<{ code: number; out: string }>;
 
 const runPiHelp: PiHelpRunner = async () => {
-  const proc = Bun.spawn(["pi", "mcp", "--help"], { stdout: "pipe", stderr: "pipe", stdin: "ignore", windowsHide: true, timeout: PROBE_TIMEOUT_MS });
-  const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+  const piHelpProcess = spawnHidden(["pi", "mcp", "--help"], { stdout: "pipe", stderr: "pipe", stdin: "ignore", timeout: PROBE_TIMEOUT_MS });
+  const [out, code] = await Promise.all([new Response(piHelpProcess.stdout).text(), piHelpProcess.exited]);
   return { code, out };
 };
 

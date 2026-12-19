@@ -1,4 +1,6 @@
 {
+  "setup.targetChanged": "The selected brain changed or its settings are unavailable. Check the selection and retry setup.",
+  "setup.authListFailed": "Could not read the token list. No token was changed.",
   "launch.01": "Start at sign-in: on (to switch off: gbrain-dock autostart off --apply, Settings, or the tray menu)",
   "launch.02": "Start at sign-in: off (to switch on: gbrain-dock autostart on --apply)",
   "serve.01": "running",

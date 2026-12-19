@@ -3,9 +3,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { brainConfigPath, brainValue, desiredBrainAi, inspectBrain, SCHEMA_SIZING_KEYS } from "../core/brain.ts";
-import type { AppConfig } from "../core/config.ts";
+import { configPath, type AppConfig } from "../core/config.ts";
+import { m } from "../core/i18n.ts";
 import { DockError } from "../core/contract.ts";
-import type { Ctx } from "../core/context.ts";
+import { gbrainHomeOf, type Ctx } from "../core/context.ts";
 import { readUpdateState } from "../core/gbrain-update.ts";
 import { backupFile, detectIndent, readJsonObject, readText, setPointer, stamp, writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
@@ -101,15 +102,29 @@ export async function initBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
   }
 }
 
+/** A missing or broken file must never redirect a queued write to the default brain. */
+export function assertSetupTarget(ctx: Ctx): void {
+  const saved = readJsonObject(configPath(ctx.stateDir));
+  if (saved.state !== "ok") throw new Error(m("setup.targetChanged"));
+  const paths = saved.value.paths;
+  const home = (paths as { gbrainHome?: unknown } | undefined)?.gbrainHome;
+  if ((home ?? null) !== (ctx.config.paths.gbrainHome ?? null) || gbrainHomeOf(ctx.config, ctx.isolated, ctx.home, ctx.env) !== ctx.gbrainHome) {
+    throw new Error(m("setup.targetChanged"));
+  }
+}
+
 /** Revoke an active token of the configured name, issue a new one and store it (DPAPI). */
 export async function issueMcpToken(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
   const name = ctx.config.gbrain.tokenName;
   const list = await gbrain.run(["auth", "list", "--json"], { timeoutMs: 120_000 });
-  const rows = Array.isArray(list.json) ? (list.json as { name?: string; status?: string }[]) : [];
+  if (list.exitCode !== 0 || !Array.isArray(list.json)) throw new Error(m("setup.authListFailed"));
+  const rows = list.json as { name?: string; status?: string }[];
   if (rows.some((row) => row.name === name && row.status === "active")) {
+    assertSetupTarget(ctx);
     const revoke = await gbrain.run(["auth", "revoke", name], { timeoutMs: 120_000 });
     if (revoke.exitCode !== 0) throw new Error(`gbrain auth revoke exited ${revoke.exitCode}`);
   }
+  assertSetupTarget(ctx);
   const create = await gbrain.run(["auth", "create", name], { timeoutMs: 120_000 });
   if (create.exitCode !== 0) throw new Error(`gbrain auth create exited ${create.exitCode}`);
   const token = parseAuthToken(create.stdout);

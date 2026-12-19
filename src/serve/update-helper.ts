@@ -17,7 +17,7 @@ import { openUiWindow } from "../ui/window/open.ts";
 import { makeEngineClient } from "./client.ts";
 import { spawnDetached, type DetachedChild } from "./detached.ts";
 import { isPortInUse, type PortInUse } from "./ports.ts";
-import { isGbrainHttpServer, realProcessOps, type ProcessOps } from "./proc.ts";
+import { endIfExpected, isGbrainDockProcess, isGbrainHttpServer, realProcessOps, type ProcessOps } from "./proc.ts";
 import { readServerPid, readSupervisor, readUiToken, RedactedLog, serverLogPath, serverPidPath, supervisorPath, uiTokenPath } from "./runtime.ts";
 import { clearUpdatingFlag, updateJobPath, writeUpdateResult, writeUpdatingFlag, type UpdateJob, type UpdateOutcome, type UpdateResultRecord } from "./update-job.ts";
 
@@ -82,11 +82,18 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
     return !proc.isAlive(pid);
   }
 
+  /** Ends a gbrain-dock process after its command line proves it is one; anything else is left alone and logged. */
+  async function endVerifiedDock(pid: number, label: string): Promise<void> {
+    const verifiedEnd = await endIfExpected(proc, pid, isGbrainDockProcess, label);
+    if (verifiedEnd.note) note(verifiedEnd.note);
+  }
+
   /** Ends whatever a failed start left behind: the started process, its supervisor and the gbrain server of its run. */
   async function endNew(child: DetachedChild | null): Promise<void> {
-    if (child && child.pid > 0) await proc.killTree(child.pid);
+    // Recorded PIDs can outlive their process (and be reused by another program): only a gbrain-dock command line is ended.
+    if (child && child.pid > 0) await endVerifiedDock(child.pid, "a gbrain-dock process we started");
     const record = readSupervisor(ctx);
-    if (record && record.pid !== job.oldPid) await proc.killTree(record.pid);
+    if (record && record.pid !== job.oldPid) await endVerifiedDock(record.pid, "the gbrain-dock supervisor");
     const server = readServerPid(ctx);
     if (server && proc.isAlive(server.pid) && isGbrainHttpServer(await proc.commandLine(server.pid), server.port)) await proc.killTree(server.pid);
     for (const path of [supervisorPath(ctx), uiTokenPath(ctx), serverPidPath(ctx)]) rmSync(path, { force: true });
@@ -166,7 +173,7 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
     note(`waiting for gbrain-dock pid ${job.oldPid} (${job.fromVersion}) to exit`);
     if (!(await waitGone(job.oldPid, job.stopTimeoutMs))) {
       note(`gbrain-dock pid ${job.oldPid} did not exit in time; ending its process tree`);
-      await proc.killTree(job.oldPid);
+      await endVerifiedDock(job.oldPid, "the old gbrain-dock");
     }
     const inUse = deps.portInUse ?? ((port: number) => isPortInUse(port));
     const portDeadline = Date.now() + (deps.portFreeMs ?? 30_000);

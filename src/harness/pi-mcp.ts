@@ -38,7 +38,7 @@ let probeCache: { at: number; value: PiMcpSupport } | null = null;
 export type PiHelpRunner = () => Promise<{ code: number; out: string }>;
 
 const runPiHelp: PiHelpRunner = async () => {
-  const proc = Bun.spawn(["pi", "mcp", "--help"], { stdout: "pipe", stderr: "pipe", stdin: "ignore", timeout: PROBE_TIMEOUT_MS });
+  const proc = Bun.spawn(["pi", "mcp", "--help"], { stdout: "pipe", stderr: "pipe", stdin: "ignore", windowsHide: true, timeout: PROBE_TIMEOUT_MS });
   const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
   return { code, out };
 };

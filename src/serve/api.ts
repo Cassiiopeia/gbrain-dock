@@ -41,6 +41,7 @@ import { openUrlInBrowser, revealFile } from "../core/open-url.ts";
 import type { DocDiscover } from "../maintenance/doc-discover.ts";
 import { body, systemRoutes } from "./api-system.ts";
 import { ollamaRoutes } from "./api-ollama.ts";
+import { embeddingRoutes } from "./api-embedding.ts";
 import { updateRoutes, type UpdateRouteDeps } from "./api-update.ts";
 import type { AppLog } from "../core/app-log.ts";
 import type { MaintenanceQueue } from "./queue.ts";
@@ -154,6 +155,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
   const routes: Record<string, (req: Request, url: URL) => Promise<CommandResult>> = {
     ...systemRoutes({ ctx: deps.ctx, requestCtx, reg: deps.reg, shutdown: deps.shutdown }),
     ...ollamaRoutes({ requestCtx, queue, needOllama, ollama: deps.ollama, fetch: deps.fetch }),
+    ...embeddingRoutes({ requestCtx, queue, maintenance: deps.maintenance, ollama: deps.ollama }),
     ...updateRoutes({ requestCtx, loadUpdate: deps.loadUpdate, selfUpdate: deps.selfUpdate }),
     ...docsDiscoverRoutes({ requestCtx, fetch: deps.fetch, discover: deps.discover }),
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "defaultModelId": "embeddinggemma",
+  "minimumFreeDiskGigabytes": 3,
+  "models": [
+    { "id": "embeddinggemma", "bytes": 621875917, "dimensions": 768, "languages": "multilingual" },
+    { "id": "qwen3-embedding:0.6b", "bytes": 639150858, "dimensions": 1024, "languages": "multilingual" },
+    { "id": "bge-m3", "bytes": 1157672605, "dimensions": 1024, "languages": "multilingual" },
+    { "id": "nomic-embed-text", "bytes": 274302450, "dimensions": 768, "languages": "english" }
+  ],
+  "sourceRules": [
+    { "id": "team-server", "when": { "isTeamMember": true }, "then": { "source": "server", "reasonKey": "recommend.reason.teamServer" } },
+    { "id": "company-ollama", "when": { "hasCompanyOllamaUrl": true }, "then": { "source": "remote-ollama", "reasonKey": "recommend.reason.companyOllama" } },
+    { "id": "low-disk", "when": { "freeDiskGigabytesBelow": 3 }, "then": { "source": "none", "reasonKey": "recommend.reason.lowDisk" } },
+    { "id": "mac-apple-silicon", "when": { "operatingSystems": ["darwin"], "isAppleSilicon": true, "memoryGigabytesAtLeast": 8 }, "then": { "source": "local-ollama", "reasonKey": "recommend.reason.macAppleSilicon" } },
+    { "id": "mac-apple-silicon-small", "when": { "operatingSystems": ["darwin"], "isAppleSilicon": true, "memoryGigabytesBelow": 8 }, "then": { "source": "none", "reasonKey": "recommend.reason.lowMemory" } },
+    { "id": "mac-intel-large", "when": { "operatingSystems": ["darwin"], "memoryGigabytesAtLeast": 16 }, "then": { "source": "local-ollama", "reasonKey": "recommend.reason.macIntelLarge" } },
+    { "id": "mac-intel-small", "when": { "operatingSystems": ["darwin"], "memoryGigabytesBelow": 16 }, "then": { "source": "none", "reasonKey": "recommend.reason.macIntelSmall" } },
+    { "id": "pc-nvidia-gpu", "when": { "operatingSystems": ["win32", "linux"], "nvidiaVideoMemoryGigabytesAtLeast": 4 }, "then": { "source": "local-ollama", "reasonKey": "recommend.reason.pcNvidiaGpu" } },
+    { "id": "pc-large-memory", "when": { "operatingSystems": ["win32", "linux"], "memoryGigabytesAtLeast": 16 }, "then": { "source": "local-ollama", "reasonKey": "recommend.reason.pcLargeMemory" } },
+    { "id": "pc-medium-memory", "when": { "operatingSystems": ["win32", "linux"], "memoryGigabytesAtLeast": 8 }, "then": { "source": "local-ollama", "isLightMode": true, "reasonKey": "recommend.reason.pcMediumMemory" } },
+    { "id": "pc-small-memory", "when": { "operatingSystems": ["win32", "linux"], "memoryGigabytesBelow": 8 }, "then": { "source": "none", "reasonKey": "recommend.reason.lowMemory" } },
+    { "id": "unknown-hardware", "when": {}, "then": { "source": "local-ollama", "reasonKey": "recommend.reason.unknownHardware" } }
+  ],
+  "storageRules": [
+    { "id": "team-server", "when": { "isTeamServer": true }, "then": { "storage": "external-postgres", "reasonKey": "recommend.storage.teamServer" } },
+    { "id": "large-brain", "when": { "brainGigabytesAtLeast": 2 }, "then": { "storage": "local-postgres", "reasonKey": "recommend.storage.largeBrain" } },
+    { "id": "many-writing-tools", "when": { "writingToolCountAtLeast": 3 }, "then": { "storage": "local-postgres", "reasonKey": "recommend.storage.manyTools" } },
+    { "id": "one-person", "when": {}, "then": { "storage": "pglite", "reasonKey": "recommend.storage.onePerson" } }
+  ],
+  "installableStorages": ["pglite"]
+}

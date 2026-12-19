@@ -222,9 +222,10 @@ gbrain-dock help
 | 选择 | 删除内容 |
 |---|---|
 | 不选额外项（默认） | 程序、开机启动、托盘和开始菜单项，以及 GBrain-Dock 添加的 AI 工具连接。设置、brain 和 Ollama 保留，重装后可继续使用 |
-| 设置和 API 密钥 | `~/.gbrain-dock/`（`--remove-data`） |
+| 设置和 API 密钥 | `~/.gbrain-dock/`（不含 `backups` 文件夹）（`--remove-data`） |
+| 备份 | `~/.gbrain-dock/backups/`，gbrain 更新前的 brain 和 AI 工具原始文件，无法恢复（`--remove-backups`） |
 | Brain | `~/.gbrain/`，已保存的页面和记忆，无法恢复（`--remove-brain`） |
-| Ollama 和模型 | GBrain-Dock 安装的 Ollama（`--remove-ollama`） |
+| Ollama 和模型 | GBrain-Dock 安装的 Ollama 及其模型文件夹；`~/.ollama` 中的其余内容（密钥）保留（`--remove-ollama`） |
 
 - 只删除 GBrain-Dock 创建的内容。你原有的 gbrain、Ollama、文档文件夹和 AI 工具条目即使勾选了上面的选项也会保留，计划中会逐项说明原因。
 - 删除数据之前，会先复制一份到 `~/gbrain-dock-uninstall-backup-<时间>/`。磁盘空间不足时不会删除任何内容，并告知缺少多少空间。

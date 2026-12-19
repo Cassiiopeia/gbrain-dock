@@ -6,8 +6,10 @@ import { m } from "./i18n.ts";
 import { DISPLAY_NAME } from "./product.ts";
 
 export interface UninstallChoices {
-  /** gbrain-dock settings, API key and logs. */
+  /** gbrain-dock settings, API key and logs (the backups folder is a separate choice). */
   settings: boolean;
+  /** The backups gbrain-dock keeps: the brain before gbrain updates and the original AI tool files. */
+  backups: boolean;
   /** The brain: saved pages, memories and the search index. */
   brain: boolean;
   /** Ollama and the embedding model (other tools may use them too). */
@@ -17,6 +19,7 @@ export interface UninstallChoices {
 /** The data choices of every uninstall window (this one and the settings screen's): label key, the `gbrain-dock uninstall` flag and the storage locations it deletes. */
 export const UNINSTALL_OPTIONS = [
   { key: "settings", flag: "remove-data", labelKey: "uninstall.option.settings", locations: ["data"] },
+  { key: "backups", flag: "remove-backups", labelKey: "uninstall.option.backups", locations: ["backups"] },
   { key: "brain", flag: "remove-brain", labelKey: "uninstall.option.brain", locations: ["brain"] },
   { key: "ollama", flag: "remove-ollama", labelKey: "uninstall.option.ollama", locations: ["ollama", "ollama-models"] },
 ] as const satisfies readonly { key: keyof UninstallChoices; flag: string; labelKey: string; locations: string[] }[];
@@ -128,14 +131,14 @@ foreach ($key in $keys) { $boxes[$key].Add_CheckedChanged({ Refresh-View }) }
 Select-Card $false
 if ($form.ShowDialog() -ne 'OK') { exit 10 }
 $wiping = $wipe.radio.Checked
-@{ settings = ($wiping -and $boxes.settings.Checked); brain = ($wiping -and $boxes.brain.Checked); ollama = ($wiping -and $boxes.ContainsKey('ollama') -and $boxes.ollama.Checked) } | ConvertTo-Json -Compress
+@{ settings = ($wiping -and $boxes.settings.Checked); backups = ($wiping -and $boxes.backups.Checked); brain = ($wiping -and $boxes.brain.Checked); ollama = ($wiping -and $boxes.ContainsKey('ollama') -and $boxes.ollama.Checked) } | ConvertTo-Json -Compress
 `;
 
 /** Exit code of the script when the person pressed Cancel or closed the window; any other failure means the window could not be shown. */
 const CANCEL_EXIT_CODE = 10;
 
 /** What is removed when the window cannot be shown (PowerShell blocked, no desktop): the program only, every data folder stays. */
-const KEEP_ALL: UninstallChoices = { settings: false, brain: false, ollama: false };
+const KEEP_ALL: UninstallChoices = { settings: false, backups: false, brain: false, ollama: false };
 
 /**
  * Shows the window; null when cancelled or not on Windows. A window that cannot be shown (PowerShell blocked) answers
@@ -152,7 +155,7 @@ export async function askUninstallChoices(showOllama = true): Promise<UninstallC
       env: {
         ...process.env,
         GBRAIN_DOCK_UNINSTALL_LABELS: JSON.stringify(uninstallLabels()),
-        GBRAIN_DOCK_UNINSTALL_KEYS: showOllama ? "settings,brain,ollama" : "settings,brain",
+        GBRAIN_DOCK_UNINSTALL_KEYS: showOllama ? "settings,backups,brain,ollama" : "settings,backups,brain",
         GBRAIN_DOCK_UNINSTALL_ICON: BRAND_PNG_BASE64[64],
       },
     });
@@ -169,7 +172,7 @@ export async function askUninstallChoices(showOllama = true): Promise<UninstallC
 export function parseChoices(text: string): UninstallChoices | null {
   try {
     const value = JSON.parse(text.trim()) as Record<string, unknown>;
-    return { settings: value.settings === true, brain: value.brain === true, ollama: value.ollama === true };
+    return { settings: value.settings === true, backups: value.backups === true, brain: value.brain === true, ollama: value.ollama === true };
   } catch {
     return null;
   }

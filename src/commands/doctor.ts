@@ -178,8 +178,10 @@ async function aiCheck(ctx: Ctx, gbrain: GbrainRunner, brain: BrainInfo, isLocat
 
 async function networkChecks(ctx: Ctx, fetchImpl: FetchLike | undefined): Promise<DoctorCheck[]> {
   const { url, embeddingModel } = ctx.config.ollama;
-  const ollama = await probeOllama(url, embeddingModel, { fetch: fetchImpl });
   const llm = await llmReachCheck(ctx, fetchImpl);
+  // Embeddings off: no Ollama is needed, so nothing is probed and nothing fails
+  if (!ctx.config.ai.isEmbeddingEnabled) return [check("embeddings", "embeddings", true, "off (started without embeddings; search by words only)", "gbrain-dock embedding on"), llm];
+  const ollama = await probeOllama(url, embeddingModel, { fetch: fetchImpl });
   const modelDetail = ollama.reachable ? (ollama.model ? "present" : `missing (have: ${ollama.models.join(", ") || "none"})`) : "Ollama not reachable";
   return [
     check("ollama", "Ollama", ollama.reachable, ollama.reachable ? `${url} answers` : `${url} does not answer`, "start Ollama (ollama serve); if missing: gbrain-dock setup prints the install steps"),

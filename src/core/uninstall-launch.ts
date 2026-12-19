@@ -49,7 +49,7 @@ export function parseUninstallChoices(value: unknown): UninstallChoices {
   const input = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const known = new Set<string>(UNINSTALL_OPTIONS.map((option) => option.key));
   if (Object.keys(input).some((key) => !known.has(key))) throw new DockError("bad_request", "unknown uninstall choice");
-  const choices = { settings: false, brain: false, ollama: false };
+  const choices = { settings: false, backups: false, brain: false, ollama: false };
   for (const option of UNINSTALL_OPTIONS) {
     const picked = input[option.key];
     if (picked !== undefined && typeof picked !== "boolean") throw new DockError("bad_request", `${option.key} must be true or false`);

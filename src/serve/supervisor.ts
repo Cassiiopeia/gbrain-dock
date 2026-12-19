@@ -11,7 +11,7 @@ import { startEngineApi, type EngineApiDeps } from "./api.ts";
 import { connectEngine } from "./client.ts";
 import type { FetchLike } from "./probes.ts";
 import { globalFolderSessionsHold } from "./global-folder-sessions.ts";
-import { realProcessOps } from "./proc.ts";
+import { realProcessOps, type ProcessCommandLine } from "./proc.ts";
 import { claimPortChange, movePort, type PortAssignDeps } from "./port-assign.ts";
 import { findFreePort, isPortInUse } from "./ports.ts";
 import { MaintenanceQueue } from "./queue.ts";
@@ -42,12 +42,15 @@ import { buildFlowTasks, type FlowServices } from "../onboarding/flow-tasks.ts";
 import { HealthWatch } from "../onboarding/watch.ts";
 import { settleLegacyInstallRecord } from "../core/gbrain-install-record.ts";
 import { existingGbrainHoldReason } from "../onboarding/existing-gbrain-hold.ts";
+import { readBrainHolderOrUserServer } from "./user-server-holder.ts";
 import { syncManagedHarnessesInOrder, type HarnessSyncDeps } from "./harness-sync.ts";
 import { snapshotLegacyConnections } from "../harness/legacy-notice.ts";
 import { Steady } from "./steady.ts";
 
 export interface SupervisorDeps {
   server?: ServerDeps;
+  /** Process list the user's own gbrain server is looked up in (tests pass a stub); default: the real list. */
+  processList?: () => Promise<ProcessCommandLine[] | null>;
   fetch?: FetchLike;
   /** How often the stop-request file is checked. */
   stopPollMs?: number;
@@ -346,7 +349,7 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   claimPortChange(ctx, process.pid);
   rmSync(stopRequestPath(ctx), { force: true });
 
-  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, ...deps.server });
+  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
   const orphan = await server.cleanupOrphan();
   if (orphan.note) server.log.write("gbrain-dock", orphan.note);
   await recoverGbrainUpdate(ctx, server);

@@ -13,6 +13,7 @@ export const modelStep: OnboardingStep = {
     return m("model.01");
   },
   async check(ctx) {
+    if (!ctx.config.ai.isEmbeddingEnabled) return { ok: true, detail: m("embedding.off.detail") };
     const model = ctx.config.ollama.embeddingModel;
     const probe = await probeOllama(ctx.config.ollama.url, model);
     if (probe.model) return { ok: true, detail: `${model} ${m("model.02")}` };
@@ -21,6 +22,7 @@ export const modelStep: OnboardingStep = {
     return { ok: false, detail: `${model} ${m("model.04")}` };
   },
   async install(ctx, opts = {}) {
+    if (!ctx.config.ai.isEmbeddingEnabled) return { ok: true, detail: m("embedding.off.detail") };
     try {
       const result = await installModel(ctx, { onProgress: opts.onProgress });
       return { ok: true, detail: `${result.model} ${m("model.05")}${result.via}${result.bytes ? `, ${Math.max(1, Math.round(result.bytes / 1_000_000))}MB` : ""})` };

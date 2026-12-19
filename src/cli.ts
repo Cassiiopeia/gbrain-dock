@@ -57,6 +57,7 @@ const HELP = {
     ingest: "plan importing the changed document folders (--source s for one source, --folder path for one folder; --apply starts it in gbrain-dock serve)",
     summarize: "summarize captured sessions into worklog pages (--apply starts it in gbrain-dock serve)",
     sessions: "sessions [cleanup|restore] [--apply]: list the stored sessions that are no conversation of a person (runs a tool started itself, greeting-only, empty); --apply removes them and their summaries (gbrain keeps them 72 hours); restore --apply puts them back",
+    embedding: "embedding [show|set --source local-ollama|remote-ollama|none --model id --url address | --recommended] [--apply]: what this PC recommends for search by meaning and why, and the choice now; set changes it (a brain that exists is re-embedded in the background of gbrain-dock serve)",
     brain: "brain restore --from <brain folder> [--apply]: put an existing brain (an earlier setup or a backup) in place of the current one, which is set aside; sources are re-stamped, a new MCP token is issued and the AI tools reconnected",
     "gbrain-update": "gbrain version on GitHub vs installed (--check asks now; --apply installs with backup, verification and rollback (--even-if-busy goes on although an AI tool called gbrain in the last minutes); --rollback --apply restores the previous version)",
     team: "team brains read over MCP: team [list|connect --name n --url u --key-stdin|enable|disable|remove --id x|search --q words|invite create --id x --person n --out file|invite accept --file f (or --stdin) [--device n]] [--apply]",
@@ -135,6 +136,8 @@ async function dispatch(ctx: Ctx, args: ParsedArgs): Promise<CommandResult> {
       return (await lazy(() => import("./commands/maintenance.ts"), "summarizeCommand"))(ctx, args);
     case "sessions":
       return (await lazy(() => import("./commands/sessions.ts"), "sessionsCommand"))(ctx, args);
+    case "embedding":
+      return (await lazy(() => import("./commands/embedding.ts"), "embeddingCommand"))(ctx, args);
     case "brain":
       return (await lazy(() => import("./commands/brain.ts"), "brainCommand"))(ctx, args);
     case "gbrain-update":

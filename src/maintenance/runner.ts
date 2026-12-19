@@ -25,6 +25,11 @@ import { language, m } from "../core/i18n.ts";
 
 export const ALL_STEPS: MaintenanceStepName[] = ["import", "embed", "summarize"];
 
+/** The requested steps (all by default) without the embed pass while embeddings are off. */
+export function stepsToRun(config: Pick<AppConfig, "ai">, requested: MaintenanceStepName[] | undefined): MaintenanceStepName[] {
+  return (requested ?? ALL_STEPS).filter((step) => step !== "embed" || config.ai.isEmbeddingEnabled);
+}
+
 /** Output of a crashed embedding model on a GPU driver problem (llama-server died: stack overrun, Vulkan queue error). */
 const GPU_CRASH = /0xc0000409|vkQueueSubmit|llama-server process has terminated/;
 
@@ -145,7 +150,7 @@ export class MaintenanceRunner {
     if (this.current) throw new DockError("already_running", `a maintenance run started at ${this.current.startedAt} is still running`, "wait for it to finish (gbrain-dock maintenance)");
     const isSummaryOnly = request.steps?.length === 1 && request.steps[0] === "summarize";
     if (request.trigger === "manual" && isSummaryOnly && !this.freshCtx().config.summarize.enabled) throw new DockError("bad_request", m("runner.summaryOff"));
-    const run: MaintenanceRun = { trigger: request.trigger, startedAt: this.ctx.now().toISOString(), finishedAt: null, steps: [], issues: [], planned: [...(request.steps ?? ALL_STEPS)] };
+    const run: MaintenanceRun = { trigger: request.trigger, startedAt: this.ctx.now().toISOString(), finishedAt: null, steps: [], issues: [], planned: stepsToRun(this.freshCtx().config, request.steps) };
     this.current = run;
     this.abort = new AbortController();
     const done = this.execute(run, request)
@@ -166,7 +171,7 @@ export class MaintenanceRunner {
 
   private async execute(run: MaintenanceRun, request: RunRequest): Promise<void> {
     const ctx = this.freshCtx();
-    const steps = new Set(request.steps ?? ALL_STEPS);
+    const steps = new Set(stepsToRun(ctx.config, request.steps));
     const logPath = maintenanceLogPath(ctx);
     this.log(`maintenance run started (${request.trigger}: ${[...steps].join(", ")})`);
 

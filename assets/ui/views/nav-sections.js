@@ -21,6 +21,7 @@ const SECTIONS = {
     ["set-nav-language", t("settings.languageTitle")],
     ["set-nav-guide", t("guide.settingsTitle")],
     ["set-nav-llm", t("settings.llmLabel")],
+    ["set-nav-embedding", t("embedding.title")],
     ["set-nav-store", t("settingsSections.storeTitle")],
     ["set-nav-summary", t("aiSettings.summaryTitle")],
     ["set-nav-schedule", t("settingsSections.scheduleTitle")],

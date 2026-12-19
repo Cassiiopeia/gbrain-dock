@@ -29,6 +29,9 @@ import viewsGuideStepsJs from "../../assets/ui/views/guide-steps.js" with { type
 import viewsInviteDialogJs from "../../assets/ui/views/invite-dialog.js" with { type: "text" };
 import updateBannerJs from "../../assets/ui/update-banner.js" with { type: "text" };
 import updateSummaryJs from "../../assets/ui/update-summary.js" with { type: "text" };
+import viewsExistingGbrainFoundJs from "../../assets/ui/views/existing-gbrain-found.js" with { type: "text" };
+import viewsExistingGbrainJs from "../../assets/ui/views/existing-gbrain.js" with { type: "text" };
+import viewsExistingGbrainNoticeJs from "../../assets/ui/views/existing-gbrain-notice.js" with { type: "text" };
 import viewsFirstSetupArtJs from "../../assets/ui/views/first-setup-art.js" with { type: "text" };
 import viewsFirstSetupExistingJs from "../../assets/ui/views/first-setup-existing.js" with { type: "text" };
 import viewsFirstSetupHistoryJs from "../../assets/ui/views/first-setup-history.js" with { type: "text" };
@@ -148,6 +151,9 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/guide.css": { body: text(guideCss), contentType: "text/css; charset=utf-8" },
   "/update-banner.js": { body: text(updateBannerJs), contentType: JS },
   "/update-summary.js": { body: text(updateSummaryJs), contentType: JS },
+  "/views/existing-gbrain-found.js": { body: text(viewsExistingGbrainFoundJs), contentType: JS },
+  "/views/existing-gbrain-notice.js": { body: text(viewsExistingGbrainNoticeJs), contentType: JS },
+  "/views/existing-gbrain.js": { body: text(viewsExistingGbrainJs), contentType: JS },
   "/views/first-setup-art.js": { body: text(viewsFirstSetupArtJs), contentType: JS },
   "/views/first-setup-existing.js": { body: text(viewsFirstSetupExistingJs), contentType: JS },
   "/views/first-setup-history.js": { body: text(viewsFirstSetupHistoryJs), contentType: JS },

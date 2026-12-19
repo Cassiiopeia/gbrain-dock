@@ -30,6 +30,7 @@ import { uninstallRoutes } from "./api-uninstall.ts";
 import { docsDiscoverRoutes } from "./api-docs-discover.ts";
 import { backfillRoutes, type BackfillApi } from "./api-backfill.ts";
 import { liveBrainImportRoutes } from "./api-brain-import.ts";
+import { existingGbrainRoutes, refuseUpdateOfUsersGbrain, withUpdateBlock } from "./api-existing-gbrain.ts";
 import { activityRoutes } from "./api-activity.ts";
 import { memoryRoutes } from "./api-memory.ts";
 import { feedbackRoutes } from "./api-feedback.ts";
@@ -93,6 +94,8 @@ export interface EngineApiDeps {
   syncHarnesses?: (ctx: Ctx) => Promise<void>;
   /** Self update behind POST /update/apply and GET /update/progress (absent: the update command swaps the files only). */
   selfUpdate?: UpdateRouteDeps["selfUpdate"];
+  /** Starts or stops the background jobs by the saved answer about the user's own gbrain (absent: no jobs run in this process). */
+  applyJobPolicy?: () => void;
 }
 
 export type UiMount = (engine: (req: Request) => Promise<Response>) => (req: Request) => Promise<Response>;
@@ -155,7 +158,8 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),
     ...metricsRoutes({ requestCtx }),
     ...storeRoutes({ requestCtx, fetch: deps.fetch, exclusive, isFlowRunning: () => deps.onboarding?.flow.isRunning === true }),
-    ...backfillRoutes(needBackfill), ...liveBrainImportRoutes(requestCtx, () => void queue.restart(), (label, run) => queue.submit({ kind: "gbrain_cli", label, stopServer: false, run }).result),
+    ...backfillRoutes(needBackfill), ...liveBrainImportRoutes(requestCtx, () => (void queue.restart(), deps.applyJobPolicy?.()), (label, run) => queue.submit({ kind: "gbrain_cli", label, stopServer: false, run }).result),
+    ...existingGbrainRoutes({ requestCtx, applyJobPolicy: deps.applyJobPolicy, restartServer: () => void queue.restart() }),
     ...activityRoutes({ maintenance: deps.maintenance, backfill: deps.backfill, queue, gbrainUpdate: deps.gbrainUpdate, selfUpdate: deps.selfUpdate }),
     ...storageRoutes({ requestCtx, openFolder: (path) => (deps.openFolder ?? openFolderInExplorer)(path) }),
     ...uninstallRoutes({ requestCtx }),
@@ -295,10 +299,11 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       if (markdown === null) throw new DockError("not_found", `no worklog ${date}/${id}`);
       return ok("worklogs", "status", { date, id, markdown });
     },
-    "GET /gbrain/update": async () => ok("gbrain-update", "status", needGbrainUpdate().status()),
-    "POST /gbrain/update/check": async () => ok("gbrain-update", "status", await needGbrainUpdate().check()),
+    "GET /gbrain/update": async () => ok("gbrain-update", "status", withUpdateBlock(requestCtx(false), needGbrainUpdate().status())),
+    "POST /gbrain/update/check": async () => ok("gbrain-update", "status", withUpdateBlock(requestCtx(false), await needGbrainUpdate().check())),
     "POST /gbrain/update/apply": async (req) => {
       const request = await body<{ force?: unknown; isBusyConfirmed?: unknown }>(req);
+      refuseUpdateOfUsersGbrain(requestCtx(false));
       try {
         const { started } = await needGbrainUpdate().apply({ trigger: "manual", force: request.force === true, isBusyConfirmed: request.isBusyConfirmed === true });
         return ok("gbrain-update", "started", started, { apply: true, next: "gbrain-dock gbrain-update  (progress)" });
@@ -309,6 +314,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       }
     },
     "POST /gbrain/update/rollback": async () => {
+      refuseUpdateOfUsersGbrain(requestCtx(false));
       const { started } = await needGbrainUpdate().rollback();
       return ok("gbrain-update", "started", started, { apply: true, next: "gbrain-dock gbrain-update  (progress)" });
     },

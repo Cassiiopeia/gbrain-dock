@@ -1,6 +1,6 @@
 import { startGbrainUpdate } from "./gbrain-apply.js";
 import { bindGbrainResult, gbrainResultHtml } from "./gbrain-result.js";
-import { apiFetch, esc, features, fmtTime, productName, renderCurrentView, runAction, showToast, updateNavBadge, withBusy } from "../core.js";
+import { apiFetch, esc, features, fmtTime, navigateTo, productName, renderCurrentView, runAction, showToast, updateNavBadge, withBusy } from "../core.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { skelCard, slot } from "../loader.js";
@@ -116,6 +116,16 @@ function gbrainCardHtml(gbrain, errorText) {
         <button id="gb-retry" class="btn btn-sm" type="button" style="margin-top:10px;">${t("update.retry")}</button>
       </div>`;
   }
+  // A gbrain the user installed and keeps as is: no Update, no automatic update, no rollback from here
+  if (gbrain.isUpdateBlocked) {
+    return `
+      <div class="card">
+        <div class="card-title">${t("update.gbrainCardTitle")}</div>
+        ${cardIntro(t("update.gbrainUserOwned", { product: esc(productName()) }))}
+        <div class="row" style="margin-top:8px;"><span>${t("update.installedVersion")}: <strong class="mono">${esc(fmtGbrainBuild(gbrain.current))}</strong></span></div>
+        <button id="gb-change-choice" class="btn btn-sm" type="button" style="margin-top:10px;">${t("update.gbrainUserOwnedChange")}</button>
+      </div>`;
+  }
   const busy = Boolean(gbrain.inProgress);
   const isPinned = gbrain.channel !== "stable";
   const statusPill = busy
@@ -221,6 +231,7 @@ function bindAppUpdateActions() {
 
 function bindGbrainUpdateActions() {
   document.getElementById("gb-retry")?.addEventListener("click", () => void renderCurrentView());
+  document.getElementById("gb-change-choice")?.addEventListener("click", () => navigateTo("existing-gbrain"));
   const gbCheckBtn = document.getElementById("gb-check");
   gbCheckBtn?.addEventListener("click", () => updateAction(gbCheckBtn, "/api/gbrain/update/check", "{}", t("update.gbrainChecked")));
 

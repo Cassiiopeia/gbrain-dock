@@ -1,5 +1,6 @@
-// Mock of the first-setup screens (dev server with --mock): one made-up brain on a made-up PC; nothing touches a real folder.
+// Mock of the first-setup and existing-gbrain screens (dev server with --mock): made-up brains on a made-up PC; nothing touches a real folder.
 
+import type { ExistingGbrainView } from "../../onboarding/existing-gbrain.ts";
 import type { FirstSetupViewMethods } from "../types-first-setup.ts";
 
 const SOURCE = "/Users/example/.gbrain";
@@ -11,13 +12,33 @@ export { mockLegacyNoticeMethods } from "./store-legacy-notice.ts";
 import type { FeatureViewMethods } from "../types.ts";
 import { featureSettingsMethods } from "./store-features.ts";
 
+/** A made-up user's own gbrain: a Postgres brain on another computer (reached through a tunnel), with a server, a tunnel job and AI tools already connected. */
+const MOCK_EXISTING_GBRAIN: ExistingGbrainView = {
+  isFound: true,
+  isPending: true,
+  choice: null,
+  enabledJobs: [],
+  version: null,
+  brain: { folder: SOURCE, engine: "postgres", databaseEndpoint: "127.0.0.1:15433", isRemote: true, canCopy: false, sizeBytes: null },
+  servers: [{ pid: 4242, port: 3134 }],
+  backgroundJobs: ["example.gbrain-tunnel"],
+  connectedTools: [{ tool: "claude-code", serverName: "gbrain" }, { tool: "claude-code", serverName: "gbrain-team" }, { tool: "codex", serverName: "gbrain" }],
+  separate: { brainHome: "/Users/example/.gbrain-dock/brain-home", port: 3131 },
+};
+
 export function mockFirstSetupMethods(): FirstSetupViewMethods & FeatureViewMethods {
+  let existing: ExistingGbrainView = MOCK_EXISTING_GBRAIN;
   let isCopied = false;
   let isRepointed = false;
   let startedAt = 0;
   return {
     // Kept here: the store file is at its size limit.
     ...featureSettingsMethods(),
+    getExistingGbrain: async () => existing,
+    answerExistingGbrain: async (request) => {
+      existing = { ...existing, isPending: false, choice: request.choice === "separate" ? null : request.choice, enabledJobs: request.choice === "use-as-is" ? (request.jobs ?? []) : [] };
+      return existing;
+    },
     discoverFirstSetup: async () => ({
       local: [{ folder: SOURCE, origins: ["default-folder", "claude-code"], isValid: true, engine: "pglite", embeddingModel: "nomic-embed-text", embeddingDimensions: 768, sizeBytes: 412_000_000, newestChangeAt: "2026-12-14T09:20:00.000Z", isInUse: false, holder: null, connectedTools: ["claude-code", "codex"] }],
       remote: [],

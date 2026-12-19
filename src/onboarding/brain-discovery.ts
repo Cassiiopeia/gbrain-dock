@@ -116,15 +116,17 @@ export function codexEntries(ctx: Ctx): ToolEntry[] {
   const entries: ToolEntry[] = [];
   const blocks = text.split(/^\s*\[/m).slice(1);
   for (const block of blocks) {
-    const header = /^\s*mcp_servers\s*\.\s*"?([^\]"]+)"?\s*\]/.exec(block);
-    if (!header || !isGbrainName(header[1]!)) continue;
+    // A server header only: `[mcp_servers.name]` or `[mcp_servers."name"]`; its sub-tables (`[mcp_servers.name.http_headers]`) are not servers
+    const header = /^\s*mcp_servers\s*\.\s*(?:"([^"\]]+)"|([A-Za-z0-9_-]+))\s*\]/.exec(block);
+    const serverName = header?.[1] ?? header?.[2];
+    if (!serverName || !isGbrainName(serverName)) continue;
     const url = /^\s*url\s*=\s*"([^"]+)"/m.exec(block)?.[1];
     if (url) {
-      entries.push({ tool: "codex", file, serverName: header[1]!, transport: "http", folder: null, host: hostOnly(url) });
+      entries.push({ tool: "codex", file, serverName, transport: "http", folder: null, host: hostOnly(url) });
       continue;
     }
     const home = /GBRAIN_HOME\s*=\s*"([^"]+)"/.exec(block)?.[1] ?? ctx.home;
-    entries.push({ tool: "codex", file, serverName: header[1]!, transport: "stdio", folder: folderFromHome(home), host: null });
+    entries.push({ tool: "codex", file, serverName, transport: "stdio", folder: folderFromHome(home), host: null });
   }
   return entries;
 }

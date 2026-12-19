@@ -134,3 +134,17 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 .fs-raw { max-width: 52ch; margin: 8px auto 0; padding: 10px 12px; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-l); }
 .fs-center .fs-more { align-self: center; }
 .fs-raw[hidden] { display: none; }
+
+/* Existing gbrain screen: three flat sheets (found, choice, never), facts as label + text lines. */
+.eg-sheet { background: var(--surface-2); border-radius: var(--radius-xl); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.eg-sheet h3 { margin: 0; font-size: 15px; }
+.eg-facts, .eg-never { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.eg-fact { display: grid; grid-template-columns: minmax(96px, 140px) 1fr; gap: 12px; font-size: 14px; }
+.eg-fact b { color: var(--text-muted); font-weight: 600; }
+.eg-fact span { overflow-wrap: anywhere; }
+.eg-fact .is-warn { color: var(--warn); }
+.eg-choices { display: flex; flex-direction: column; gap: 8px; }
+.eg-choices .fs-choice:disabled { opacity: 0.55; cursor: not-allowed; }
+.eg-jobs { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
+.eg-never { list-style: disc; padding-left: 20px; color: var(--text-muted); font-size: 14px; }
+@media (max-width: 760px) { .eg-fact { grid-template-columns: 1fr; gap: 2px; } }

@@ -6,6 +6,7 @@ import { t } from "../i18n.js";
 import { skelCard, slot } from "../loader.js";
 import { mountActivity } from "./dashboard-activity.js";
 import { renderWindowNotice } from "./dashboard-window-notice.js";
+import { mountExistingGbrainNotice } from "./existing-gbrain-notice.js";
 import { mountLegacyNotice } from "./legacy-notice.js";
 import { mountDiscoverPrompt } from "./folders-discover.js";
 import { healthCardHtml, mountHealthCard } from "./health.js";
@@ -104,6 +105,7 @@ export async function renderDashboard(root, ctx) {
   ctx.frame(`
     ${slot("dash-alert", "")}
     <div id="dash-window-notice"></div>
+    <div id="dash-existing-gbrain-notice"></div>
     <div id="dash-legacy-notice"></div>
     <div id="dash-onboarding"></div>
     <div id="dash-discover"></div>
@@ -114,6 +116,7 @@ export async function renderDashboard(root, ctx) {
     ${logPreviewHtml()}
   `);
 
+  void mountExistingGbrainNotice(root.querySelector("#dash-existing-gbrain-notice"), ctx.signal);
   void mountLegacyNotice(root.querySelector("#dash-legacy-notice"), ctx.signal);
   void mountDiscoverPrompt(root.querySelector("#dash-discover"), ctx.signal);
   void mountLogPreview(root.querySelector("#log-preview"), ctx.signal);

@@ -41,7 +41,7 @@ import { inspectBrain } from "../core/brain.ts";
 import { buildFlowTasks, type FlowServices } from "../onboarding/flow-tasks.ts";
 import { HealthWatch } from "../onboarding/watch.ts";
 import { settleLegacyInstallRecord } from "../core/gbrain-install-record.ts";
-import { existingGbrainHoldReason } from "../onboarding/existing-gbrain-hold.ts";
+import { JobRunner } from "./job-runner.ts";
 import { readBrainHolderOrUserServer } from "./user-server-holder.ts";
 import { syncManagedHarnessesInOrder, type HarnessSyncDeps } from "./harness-sync.ts";
 import { snapshotLegacyConnections } from "../harness/legacy-notice.ts";
@@ -131,7 +131,7 @@ async function claimUiPort(ctx: Ctx, deps: SupervisorDeps, existing: SupervisorR
 }
 
 /** Everything the supervisor owns besides the engine API. */
-type Services = Pick<Supervisor, "server" | "queue" | "ollama" | "maintenance" | "gbrainUpdate" | "flow" | "watch"> & { scheduler: MaintenanceScheduler; background: BackgroundSummaries; backfill: BackfillService; metrics: { stop(): void } };
+type Services = Pick<Supervisor, "server" | "queue" | "ollama" | "maintenance" | "gbrainUpdate" | "flow" | "watch"> & { scheduler: MaintenanceScheduler; background: BackgroundSummaries; backfill: BackfillService; metrics: { stop(): void }; jobs: JobRunner };
 
 /**
  * Chunks written while Ollama or the embedding model was missing have no embedding yet: one maintenance run of
@@ -226,10 +226,26 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
     log: (line) => server.log.write("backfill", line),
   });
   const metrics = startMetrics(ctx, { fetch: deps.fetch, tickMs: deps.scheduleTickMs === 0 ? 0 : undefined, log: (line) => server.log.write("metrics", line) });
-  return { server, queue, ollama, maintenance, gbrainUpdate, scheduler, background, backfill, metrics, ...makeOnboarding(ctx, deps, server, queue, ollama, maintenance) };
+  const onboarding = makeOnboarding(ctx, deps, server, queue, ollama, maintenance);
+  const isScheduleOn = deps.scheduleTickMs !== 0;
+  // Jobs start and stop by the existing-gbrain policy; a test with the ticks off keeps its timers off
+  const jobs = new JobRunner(
+    ctx,
+    {
+      scheduler: { start: () => isScheduleOn && scheduler.start(), stop: () => scheduler.stop() },
+      summaries: { start: () => isScheduleOn && background.start(), stop: () => background.stop() },
+      backfill: { start: () => isScheduleOn && backfill.resumeIfInterrupted() },
+      watch: { start: () => onboarding.watch.start(), stop: () => onboarding.watch.stop() },
+      gbrainUpdate: { start: () => gbrainUpdate.start(), stop: () => gbrainUpdate.stop() },
+      // Managed omp/pi files follow the running app: a new version brings new extension and MCP entry renders.
+      toolFileSync: { start: () => void (shouldSyncHarnesses(deps) && syncManagedHarnessesInOrder(ctx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) })) },
+    },
+    (line) => server.log.write("existing-gbrain", line),
+  );
+  return { server, queue, ollama, maintenance, gbrainUpdate, scheduler, background, backfill, metrics, jobs, ...onboarding };
 }
 
-/** Ollama first: the gbrain server embeds queries through it from its first request on. The jobs follow unless the user's own gbrain holds them. */
+/** Ollama first: the gbrain server embeds queries through it from its first request on. The jobs follow as far as the user's own gbrain allows. */
 function startServices(ctx: Ctx, deps: SupervisorDeps, services: Services): void {
   const { server, ollama } = services;
   // Tools an older version connected without asking: listed before any repair or sync rewrites their receipts
@@ -254,21 +270,8 @@ function startServices(ctx: Ctx, deps: SupervisorDeps, services: Services): void
   const recordOutcome = settleLegacyInstallRecord(ctx);
   if (recordOutcome === "verified-by-install-log") server.log.write("gbrain-update", "gbrain was installed by gbrain-dock (install log found); automatic updates apply");
   else if (recordOutcome === "not-trusted") server.log.write("gbrain-update", "no proof that gbrain-dock installed this gbrain; it is treated as the user's own and is only updated when Update is pressed");
-  // The user's own gbrain and brain: no job of gbrain-dock runs in it until the user decides
-  const holdReason = existingGbrainHoldReason(ctx);
-  if (holdReason) {
-    server.log.write("existing-gbrain", `jobs not started: ${holdReason}`);
-    return;
-  }
-  if (deps.scheduleTickMs !== 0) {
-    services.scheduler.start();
-    services.background.start();
-    services.backfill.resumeIfInterrupted();
-  }
-  services.gbrainUpdate.start();
-  services.watch.start();
-  // Managed omp/pi files follow the running app: a new version brings new extension and MCP entry renders.
-  if (shouldSyncHarnesses(deps)) void syncManagedHarnessesInOrder(ctx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) });
+  // The user's own gbrain and brain: no job of gbrain-dock runs in it unless the user switched it on
+  services.jobs.apply();
 }
 
 /** Tests that turn the ticks off do not touch the harness files unless they ask for it. */
@@ -279,7 +282,7 @@ async function openEngineApi(ctx: Ctx, deps: SupervisorDeps, token: string, serv
   try {
     const log = makeAppLog(ctx, () => [token]);
     const ui = deps.ui === undefined ? serveUiMount(ctx, token, log) : (deps.ui ?? undefined);
-    return startEngineApi({ ctx, log, token, queue, server, ollama, maintenance, backfill: services.backfill, gbrainUpdate, onboarding: { flow, watch }, syncHarnesses: shouldSyncHarnesses(deps) ? (savedCtx) => syncManagedHarnessesInOrder(savedCtx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) }) : undefined, fetch: deps.fetch, reg: deps.reg, shutdown, loadUpdate: deps.loadUpdate, selfUpdate, ui }, ctx.config.uiPort);
+    return startEngineApi({ ctx, log, token, queue, server, ollama, maintenance, backfill: services.backfill, gbrainUpdate, onboarding: { flow, watch }, syncHarnesses: shouldSyncHarnesses(deps) ? (savedCtx) => syncManagedHarnessesInOrder(savedCtx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) }) : undefined, fetch: deps.fetch, reg: deps.reg, shutdown, loadUpdate: deps.loadUpdate, selfUpdate, ui, applyJobPolicy: () => services.jobs.apply() }, ctx.config.uiPort);
   } catch (e) {
     // Bun.serve fails here only when it cannot bind the port; the message carries the OS detail.
     rmSync(uiTokenPath(ctx), { force: true });

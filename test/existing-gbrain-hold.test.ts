@@ -76,12 +76,12 @@ describe("the supervisor on a PC with the user's own gbrain", () => {
   test("starts no job (the AI-tool file sync here) and writes one line saying why", async () => {
     const startOutcome = await startAndCountSyncs(await homeWithFreePorts(true));
     expect(startOutcome.syncs).toBe(0);
-    expect(startOutcome.log).toContain("[existing-gbrain] jobs not started");
+    expect(startOutcome.log).toContain("[existing-gbrain] jobs held");
   });
 
   test("runs its jobs as before on a gbrain it installed", async () => {
     const startOutcome = await startAndCountSyncs(await homeWithFreePorts(false));
     expect(startOutcome.syncs).toBeGreaterThan(0);
-    expect(startOutcome.log).not.toContain("jobs not started");
+    expect(startOutcome.log).not.toContain("jobs held");
   });
 });

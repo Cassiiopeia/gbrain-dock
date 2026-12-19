@@ -44,7 +44,7 @@ function pauseUnlessAborted(ms, signal) {
   });
 }
 
-/** fetch(); a read whose connection was refused is repeated while the time limit allows (nothing was changed on the server). */
+/** fetch(): a read whose connection is refused is repeated while the time limit allows (it changes nothing on the server). */
 export async function fetchRepeatedWhileRefused(path, init, { isRead, limitMs, startedAt, limit }) {
   for (let attempt = 0; ; attempt++) {
     try {

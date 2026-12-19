@@ -46,7 +46,7 @@ export class GbrainServer {
   private readonly portInUse: PortInUse;
   private readonly freePort: (start: number, avoid: number[]) => Promise<number | null>;
   private readonly relocate: (conflict: PortConflict) => Promise<number | null>;
-  private readonly brainHolder: () => BrainHolder | null;
+  private readonly brainHolder: NonNullable<ServerDeps["brainHolder"]>;
   /** True once this instance has spawned a server (a busy port may then be our own one still closing). */
   private hasLaunched = false;
   readonly activity = new ServerActivity();
@@ -226,7 +226,7 @@ export class GbrainServer {
   /** True when a server the user started holds the brain: it is used as is (our port) or reported, never replaced by a second one. */
   private async yieldToExternalServer(launchGeneration: number): Promise<boolean> {
     const ownPids = [process.pid, this.child?.pid, this.lastChild?.pid, readServerPid(this.ctx)?.pid].filter((pid): pid is number => typeof pid === "number");
-    const outcome = await checkExternalServer({ holder: this.brainHolder(), ownPids, port: this.port, health: () => this.health(this.port) });
+    const outcome = await checkExternalServer({ holder: await this.brainHolder(ownPids), ownPids, port: this.port, health: () => this.health(this.port) });
     if (launchGeneration !== this.generation) return true;
     this.external = outcome.action === "spawn" ? null : outcome.external;
     if (outcome.action === "spawn") return false;

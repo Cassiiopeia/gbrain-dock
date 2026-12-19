@@ -54,8 +54,8 @@ export interface ServerDeps {
   freePort?: (start: number, avoid: number[]) => Promise<number | null>;
   /** Moves the gbrain port off a taken one (saves it and rewires harnesses); the new port, or null to report the conflict. */
   relocate?: (conflict: PortConflict) => Promise<number | null>;
-  /** Who has the brain database open (default: gbrain's lock file); tests pass a stub. */
-  brainHolder?: () => BrainHolder | null;
+  /** Who has the brain database open (default: gbrain's lock file); ownPids are gbrain-dock's own server processes. Tests pass a stub. */
+  brainHolder?: (ownPids: number[]) => BrainHolder | null | Promise<BrainHolder | null>;
   /** Harness context for the rewiring after a move (tests pass a stub). */
   harnessCtx?: PortAssignDeps["harnessCtx"];
   log?: RedactedLog;

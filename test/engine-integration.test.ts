@@ -208,6 +208,8 @@ describe.skipIf(!GBRAIN_CLI)("integration: setup + serve with the real gbrain", 
       join(home, ".gbrain-dock", "config.json"),
       JSON.stringify({ port, uiPort, ai: { provider: "openai-compatible", baseUrl: "http://127.0.0.1:9/v1", model: "test-model", chatModel: "openai:test-model", expansionModel: "openai:test-model" }, ollama: { url: "http://127.0.0.1:9" }, paths: { bun: process.execPath, gbrainCli: GBRAIN_CLI } }, null, 2),
     );
+    // A gbrain-dock-managed gbrain: another gbrain server the PC runs for its own brain must not hold this one back
+    writeFileSync(join(home, ".gbrain-dock", "gbrain-installed-by-dock.json"), JSON.stringify({ installedAt: "2026-12-01T00:00:00.000Z", source: "dock-install" }));
     writeFileSync(join(home, "key.txt"), DUMMY_KEY + "\n");
     ctx = freshCtx();
     expect(ctx.gbrainHome).toBe(home);

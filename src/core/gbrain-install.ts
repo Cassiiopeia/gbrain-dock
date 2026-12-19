@@ -7,6 +7,7 @@ import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 import type { GbrainRunner } from "./gbrain.ts";
 import { readVersionFile, type GbrainPackageLocation } from "./gbrain-build.ts";
 import { execWithTlsFallback } from "./tls.ts";
+import { spawnHidden } from "./hidden-process.ts";
 
 export type ExecFn = (argv: string[], opts: { env: Record<string, string>; timeoutMs: number }) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
 
@@ -97,7 +98,7 @@ export async function runGbrainMigrations(gbrain: GbrainRunner, timeoutMs = 30 *
 
 /** Real process runner for bun add. */
 export const realExec: ExecFn = async (argv, opts) => {
-  const child = Bun.spawn(argv, { env: opts.env, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
+  const child = spawnHidden(argv, { env: opts.env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;

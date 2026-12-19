@@ -16,6 +16,7 @@ import { errorMessage } from "./errors.ts";
 import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 import { bunInstallDir, embeddedBunPath } from "./runtime-install.ts";
 import { hostPlatform } from "./platform.ts";
+import { spawnHidden } from "./hidden-process.ts";
 
 export type PathKind = "String" | "ExpandString";
 
@@ -79,7 +80,7 @@ $sent = [UIntPtr]::Zero
 
 async function powershell(script: string, env: Record<string, string>): Promise<string> {
   const argv = ["powershell.exe", ...PS_ARGS, Buffer.from(script, "utf16le").toString("base64")];
-  const child = Bun.spawn(argv, { env: { ...process.env, ...env }, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
+  const child = spawnHidden(argv, { env: { ...process.env, ...env }, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
   const code = await child.exited;
   if (code !== 0) throw new Error(`powershell exited with ${code}: ${stderr.trim().split("\n").slice(-2).join(" | ")}`);

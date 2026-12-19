@@ -4,6 +4,7 @@
 import { BRAND_PNG_BASE64 } from "./brand-icon.ts";
 import { m } from "./i18n.ts";
 import { DISPLAY_NAME } from "./product.ts";
+import { spawnShownWindowSync } from "./hidden-process.ts";
 
 const SCRIPT = `
 Add-Type -AssemblyName System.Windows.Forms
@@ -54,7 +55,7 @@ export function askUpdateNow(version: string, runningVersion: string): boolean {
     running: m("update.prompt.running", { version: runningVersion }),
   };
   // No windowsHide: its SW_HIDE start flag would also hide the window. A locked desktop must still let the launch go on.
-  const run = Bun.spawnSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-EncodedCommand", encoded], {
+  const run = spawnShownWindowSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-EncodedCommand", encoded], {
     env: { ...process.env, GBRAIN_DOCK_PROMPT_LABELS: JSON.stringify(labels), GBRAIN_DOCK_PROMPT_ICON: BRAND_PNG_BASE64[64] },
     stdin: "ignore",
     stdout: "ignore",

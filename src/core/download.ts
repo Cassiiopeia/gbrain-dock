@@ -12,6 +12,7 @@ import { fetchSetup } from "./feed.ts";
 import { withTlsFallback } from "./tls.ts";
 import { detectIndent, readJsonObject, readText, setPointer, writeJsonAtomic } from "./fsutil.ts";
 import { VERSION } from "../version.ts";
+import { spawnHidden } from "./hidden-process.ts";
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -30,7 +31,7 @@ export type ProgressFn = (progress: InstallProgress) => void;
 export type SpawnRun = (cmd: string[], opts?: { env?: Record<string, string>; cwd?: string; timeoutMs?: number; onLine?: (line: string) => void }) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
 
 export const realSpawnRun: SpawnRun = async (cmd, opts = {}) => {
-  const child = Bun.spawn(cmd, { env: opts.env, cwd: opts.cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
+  const child = spawnHidden(cmd, { env: opts.env, cwd: opts.cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   const timer = opts.timeoutMs ? setTimeout(() => child.kill(), opts.timeoutMs) : null;
   const [stdout, stderr] = await Promise.all([readStreamLines(child.stdout, opts.onLine), readStreamLines(child.stderr, opts.onLine)]);
   const exitCode = await child.exited;

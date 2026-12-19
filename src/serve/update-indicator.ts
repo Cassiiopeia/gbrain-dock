@@ -2,7 +2,7 @@
 // PowerShell process (WinForms, like the tray) so it outlives the supervisor, and it closes itself when the flag file
 // <stateDir>\run\updating disappears (or after a safety timeout). The text follows the flag's "message" field.
 
-import { spawn } from "node:child_process";
+import { spawnDetachedHidden } from "../core/hidden-process.ts";
 import type { Ctx } from "../core/context.ts";
 import { isTrayOff } from "../core/headless.ts";
 import { m } from "../core/i18n.ts";
@@ -60,7 +60,7 @@ export function indicatorText(): string {
 export type IndicatorSpawn = (cmd: string[], env: Record<string, string>) => void;
 
 const realSpawn: IndicatorSpawn = (cmd, env) => {
-  const child = spawn(cmd[0], cmd.slice(1), { detached: true, stdio: "ignore", windowsHide: true, env });
+  const child = spawnDetachedHidden(cmd[0], cmd.slice(1), { env });
   child.once("error", () => {
     // No powershell.exe: the update goes on without the window; the web UI banner and the log still show it.
   });

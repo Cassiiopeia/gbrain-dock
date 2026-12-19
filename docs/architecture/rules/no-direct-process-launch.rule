@@ -1,0 +1,5 @@
+description=Child processes start only through src/core/hidden-process.ts (no console window on Windows, stdin closed); no direct Bun.spawn, Bun.spawnSync or node:child_process, and nothing opens Terminal.app or osascript
+paths=src/
+extensions=.ts
+exclude=src/core/hidden-process.ts,src/ui/mock/
+pattern=\bBun\.spawn(?:Sync)?\(|node:child_process|\bBun\.\$|osascript|Terminal\.app

@@ -2,10 +2,11 @@
 // Read-only; no git, no value or a failing git all give "" (the field stays empty).
 
 import { FEEDBACK_SENDER_MAX } from "../core/contract-feedback.ts";
+import { spawnHidden } from "../core/hidden-process.ts";
 
 async function gitConfig(key: string): Promise<string> {
   try {
-    const child = Bun.spawn(["git", "config", "--global", key], { stdin: "ignore", stdout: "pipe", stderr: "ignore", windowsHide: true });
+    const child = spawnHidden(["git", "config", "--global", key], { stdin: "ignore", stdout: "pipe", stderr: "ignore" });
     const timer = setTimeout(() => child.kill(), 3000);
     const [text, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
     clearTimeout(timer);

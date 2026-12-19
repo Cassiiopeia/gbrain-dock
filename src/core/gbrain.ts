@@ -5,6 +5,7 @@ import { basename, join } from "node:path";
 import { gbrainEnv, type Ctx } from "./context.ts";
 import { lowerPriority } from "./process-priority.ts";
 import { hostPlatform, type Platform } from "./platform.ts";
+import { spawnHidden } from "./hidden-process.ts";
 
 export interface GbrainRun {
   exitCode: number;
@@ -121,12 +122,11 @@ export function makeGbrainRunner(ctx: Ctx): GbrainRunner {
     async run(args, opts = {}) {
       const where = locate();
       if (!where) return { exitCode: 127, stdout: "", stderr: "gbrain is not installed", json: null, timedOut: false };
-      const child = Bun.spawn([where.bun, where.cli, ...args], {
+      const child = spawnHidden([where.bun, where.cli, ...args], {
         env: gbrainEnv(ctx, { BUN_BE_BUN: "1", ...(opts.env ?? {}) }),
         stdin: opts.stdin !== undefined ? new TextEncoder().encode(opts.stdin) : "ignore",
         stdout: "pipe",
         stderr: "pipe",
-        windowsHide: true,
       });
       // Import, embed and the like run below the user's programs; the gbrain HTTP server is not started here and keeps its priority.
       lowerPriority(child.pid);

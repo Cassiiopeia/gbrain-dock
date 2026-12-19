@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { BUNDLE_ID } from "../core/product.ts";
 import { hostPlatform } from "../core/platform.ts";
+import { spawnHidden } from "../core/hidden-process.ts";
 
 const LABEL_PATTERN = /<key>Label<\/key>\s*<string>([^<]+)<\/string>/;
 
@@ -43,7 +44,7 @@ export type ScheduledTaskReader = () => Promise<string | null>;
 
 const realScheduledTasks: ScheduledTaskReader = async () => {
   try {
-    const child = Bun.spawn(["schtasks.exe", "/query", "/fo", "csv", "/nh"], { stdin: "ignore", stdout: "pipe", stderr: "ignore", windowsHide: true });
+    const child = spawnHidden(["schtasks.exe", "/query", "/fo", "csv", "/nh"], { stdin: "ignore", stdout: "pipe", stderr: "ignore" });
     const stdout = await new Response(child.stdout).text();
     return (await child.exited) === 0 ? stdout : null;
   } catch {

@@ -4,6 +4,7 @@ import { TRAY_INK, TRAY_WHITE } from "../core/brand-icon.ts";
 import type { ServiceHealth } from "./types.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
 import { labels } from "../core/i18n.ts";
+import { spawnHidden } from "../core/hidden-process.ts";
 
 export type TrayAction = "open_ui" | "restart" | "toggle_autostart" | "menu_opening" | "feedback" | "quit";
 const TRAY_ACTIONS: readonly TrayAction[] = ["open_ui", "restart", "toggle_autostart", "menu_opening", "feedback", "quit"];
@@ -262,9 +263,9 @@ export function startTray(opts: TrayOptions): TrayHandle {
   }
 
   const encoded = Buffer.from(PS_SCRIPT, "utf16le").toString("base64");
-  const child = Bun.spawn(
+  const child = spawnHidden(
     mac ? [menu] : ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
-    { stdin: "pipe", stdout: "pipe", stderr: "ignore", windowsHide: true, env: {
+    { stdin: "pipe", stdout: "pipe", stderr: "ignore", env: {
       ...process.env,
       GBRAIN_DOCK_TRAY_LABELS: JSON.stringify(TRAY_LABELS),
       ...(mac ? { GBRAIN_DOCK_TEMPLATE: TRAY_INK[32] } : { GBRAIN_DOCK_TRAY_ICON: JSON.stringify({ ink: TRAY_INK, white: TRAY_WHITE }) }),

@@ -1,4 +1,5 @@
 // Puts an image file on the clipboard so it can be pasted into the issue page. Windows only (PowerShell with the .NET
+import { spawnHidden } from "../core/hidden-process.ts";
 // clipboard); other systems have no counterpart yet and answer false, the screen then shows the folder instead.
 
 const SCRIPT = [
@@ -12,11 +13,10 @@ const TIMEOUT_MS = 15_000;
 export async function copyImageToClipboard(path: string): Promise<boolean> {
   if (process.platform !== "win32") return false;
   try {
-    const child = Bun.spawn(["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-Command", SCRIPT], {
+    const child = spawnHidden(["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-Command", SCRIPT], {
       stdin: "ignore",
       stdout: "ignore",
       stderr: "ignore",
-      windowsHide: true,
       env: { ...process.env, FEEDBACK_IMAGE: path },
     });
     const timer = setTimeout(() => child.kill(), TIMEOUT_MS);

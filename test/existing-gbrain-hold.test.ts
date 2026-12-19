@@ -68,6 +68,6 @@ describe("the supervisor on a PC with the user's own gbrain", () => {
     const startOutcome = await startAndCountSyncs(await homeWithFreePorts(true), { isHoldLogAwaited: true });
     expect(startOutcome.spawns).toBe(0);
     expect(startOutcome.log).toContain("gbrain server not started");
-  });
+  }, 30_000); // timed out at the 5 s default on Windows CI (the hold line took longer)
 
 });

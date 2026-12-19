@@ -90,6 +90,6 @@ describe.each(TOOLS)("$harness: replace the tool's own gbrain entry", (tool) => 
     const back = await statusOf(ctx, tool.harness);
     expect(back).toMatchObject({ replacedOriginal: null, canReplaceOwnEntry: true });
     expect(back.otherBrain).not.toBeNull();
-  });
+  }, 30_000); // timed out at the 5 s default on one Windows CI run
 
 });

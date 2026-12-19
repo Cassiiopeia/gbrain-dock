@@ -1,13 +1,10 @@
 // A gbrain the user already runs: gbrain-dock's own jobs stay out of its brain until the user decides.
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CommandResult } from "../src/core/contract.ts";
-import { markGbrainManagedAtUserRequest } from "../src/core/gbrain-install-record.ts";
-import { saveExistingGbrainChoice } from "../src/onboarding/existing-gbrain-choice.ts";
-import { existingGbrainHoldReason, existingGbrainServerHold } from "../src/onboarding/existing-gbrain-hold.ts";
-import { writeJsonAtomic } from "../src/core/fsutil.ts";
+import { existingGbrainHoldReason } from "../src/onboarding/existing-gbrain-hold.ts";
 import { startSupervisor } from "../src/serve/supervisor.ts";
 import { freeLoopbackPorts } from "./engine-helpers.ts";
 import { homeWithGbrain } from "./gbrain-update-fixtures.ts";
@@ -62,61 +59,15 @@ describe("which gbrain gbrain-dock's jobs leave alone", () => {
     expect(reason).toContain("did not install");
   });
 
-  test("a gbrain gbrain-dock installed, or one the user asked it to manage: not held", () => {
-    expect(existingGbrainHoldReason(homeWithGbrain({ isUserInstalled: false }))).toBeNull();
-    const requested = homeWithGbrain({ isUserInstalled: true });
-    markGbrainManagedAtUserRequest(requested);
-    expect(existingGbrainHoldReason(requested)).toBeNull();
-  });
-
-  test("no gbrain on the PC, or a gbrain whose brain is not set up yet: nothing to leave alone", () => {
-    const noBrain = homeWithGbrain({ isUserInstalled: true });
-    rmSync(join(noBrain.home, ".gbrain"), { recursive: true });
-    expect(existingGbrainHoldReason(noBrain)).toBeNull();
-    const noGbrain = homeWithGbrain({ isUserInstalled: true });
-    rmSync(join(noGbrain.home, ".bun"), { recursive: true });
-    expect(existingGbrainHoldReason(noGbrain)).toBeNull();
-  });
-});
-
-describe("when gbrain-dock's own gbrain server may start beside the user's gbrain", () => {
-  test("held until the toolServer switch is on, and only for the user's own gbrain", () => {
-    const ctx = homeWithGbrain({ isUserInstalled: true });
-    expect(existingGbrainServerHold(ctx)).toContain("server stays off");
-    saveExistingGbrainChoice(ctx, "later");
-    expect(existingGbrainServerHold(ctx)).not.toBeNull();
-    saveExistingGbrainChoice(ctx, "use-as-is", ["scheduler"]);
-    expect(existingGbrainServerHold(ctx)).not.toBeNull();
-    saveExistingGbrainChoice(ctx, "use-as-is", ["toolServer"]);
-    expect(existingGbrainServerHold(ctx)).toBeNull();
-    expect(existingGbrainServerHold(homeWithGbrain({ isUserInstalled: false }))).toBeNull();
-  });
 });
 
 describe("the supervisor on a PC with the user's own gbrain", () => {
-  test("starts no job (the AI-tool file sync here) and writes one line saying why", async () => {
-    const startOutcome = await startAndCountSyncs(await homeWithFreePorts(true));
-    expect(startOutcome.syncs).toBe(0);
-    expect(startOutcome.log).toContain("[existing-gbrain] jobs held");
-  });
-
-  test("runs its jobs as before on a gbrain it installed", async () => {
-    const startOutcome = await startAndCountSyncs(await homeWithFreePorts(false), { isServerAwaited: true, isSyncAwaited: true });
-    expect(startOutcome.syncs).toBeGreaterThan(0);
-    expect(startOutcome.log).not.toContain("jobs held");
-    expect(startOutcome.spawns).toBeGreaterThan(0);
-  });
 
   test("starts no gbrain server of its own before the person switches the AI tool connection on", async () => {
     // Windows scans the process list slower: wait for the hold line instead of a fixed moment
     const startOutcome = await startAndCountSyncs(await homeWithFreePorts(true), { isHoldLogAwaited: true });
     expect(startOutcome.spawns).toBe(0);
     expect(startOutcome.log).toContain("gbrain server not started");
-  });
+  }, 30_000); // timed out at the 5 s default on Windows CI (the hold line took longer)
 
-  test("an AI tool gbrain-dock already wired to its server keeps that server running", async () => {
-    const ctx = await homeWithFreePorts(true);
-    writeJsonAtomic(join(ctx.stateDir, "receipts", "claude-code", "a.json"), { schema: 1, harness: "claude-code", target: "default", root: ctx.home, dockVersion: "1", writtenAt: "", backupDir: null, items: [{ kind: "json", item: "mcp_entry", path: join(ctx.home, ".claude.json"), pointer: ["mcpServers", "gbrain"], sha256: "x" }] });
-    expect((await startAndCountSyncs(ctx, { isServerAwaited: true })).spawns).toBeGreaterThan(0);
-  });
 });

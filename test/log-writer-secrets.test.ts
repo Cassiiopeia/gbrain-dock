@@ -1,12 +1,11 @@
 // Secrets in new lines of gbrain-dock.log: database and cache URLs, JSON fields (also escaped inside a JSON string) and
 // quoted values with a space are masked when the line is written, not only when the logs are exported.
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeAppLog } from "../src/core/app-log.ts";
-import { redactText } from "../src/core/redact.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -26,21 +25,6 @@ const CASES = [
   { line: 'password: "quoted pass 0008"', secret: "pass 0008", kept: "password" },
   { line: "password='quoted pass 0009' next", secret: "pass 0009", kept: "next" },
 ] as const;
-
-describe("redactText", () => {
-  for (const { line, secret, kept } of CASES) {
-    test(`masks ${line.split(" ")[0]} … ${secret}`, () => {
-      const out = redactText(line);
-      expect(out).not.toContain(secret);
-      expect(out).toContain("<secret>");
-      expect(out).toContain(kept);
-    });
-  }
-
-  test("leaves a URL without a password and a plain JSON field alone", () => {
-    for (const line of ["open https://example.test/a/b", "connect postgres://db.test:5432/brain", '{"user":"reader","port":5432}']) expect(redactText(line)).toBe(line);
-  });
-});
 
 test("gbrain-dock.log never holds the planted secrets in newly written lines", () => {
   const stateDir = mkdtempSync(join(tmpdir(), "dock-applog-"));

@@ -77,19 +77,39 @@ const ruleFiles = rulesDirectory
   ? fs.readdirSync(rulesDirectory).filter((name) => name.endsWith('.rule')).sort()
   : [];
 
-for (const ruleFileName of ruleFiles) {
-  test(`architecture rule: ${ruleFileName}`, () => {
-    const repositoryRoot = path.resolve(rulesDirectory, '..', '..', '..');
+/** {id} placeholders of one text, sorted and unique */
+const placeholdersOf = (text) => [...new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]))].sort();
+
+// One test for every rule file and the translation check; each problem names its rule or language
+test('architecture rules and translations', async () => {
+  const problems = [];
+  const repositoryRoot = path.resolve(rulesDirectory, '..', '..', '..');
+  for (const ruleFileName of ruleFiles) {
     const rule = parseRule(path.join(rulesDirectory, ruleFileName));
-    assert.ok(rule.pattern, `${ruleFileName}: missing pattern key`);
+    if (!rule.pattern) { problems.push(`${ruleFileName}: missing pattern key`); continue; }
     const violating = new Set(findViolatingFiles(repositoryRoot, rule));
     const allowed = new Set(readAllowEntries(path.join(rulesDirectory, `${rule.id}.allow`)));
 
     // New violations (files not in the freeze list) > fix the code
-    const newViolations = [...violating].filter((file) => !allowed.has(file)).sort();
-    assert.deepEqual(newViolations, [], `[${rule.id}] new violations: ${newViolations.join(', ')}`);
+    for (const file of [...violating].filter((candidate) => !allowed.has(candidate)).sort()) problems.push(`[${rule.id}] new violation: ${file}`);
     // Fixed entries > remove them from the freeze list (keeps the list from loosening)
-    const fixedEntries = [...allowed].filter((file) => !violating.has(file)).sort();
-    assert.deepEqual(fixedEntries, [], `[${rule.id}] fixed, so remove from ${rule.id}.allow: ${fixedEntries.join(', ')}`);
-  });
-}
+    for (const file of [...allowed].filter((candidate) => !violating.has(candidate)).sort()) problems.push(`[${rule.id}] fixed, so remove from ${rule.id}.allow: ${file}`);
+  }
+
+  // Translations: same keys and placeholders as en, no empty text (server messages and page texts)
+  const { LANGUAGES, MESSAGES } = await import('../../src/core/i18n.ts');
+  const { UI_LOCALES } = await import('../../src/ui/assets.ts');
+  for (const [name, sets] of [['server', MESSAGES], ['ui', UI_LOCALES]]) {
+    const english = sets.en;
+    for (const { id } of LANGUAGES) {
+      const table = sets[id];
+      for (const key of Object.keys(english)) {
+        if (!(key in table)) problems.push(`[locales] ${name}/${id}: missing key ${key}`);
+        else if (placeholdersOf(english[key]).join() !== placeholdersOf(table[key]).join()) problems.push(`[locales] ${name}/${id}: placeholders differ at ${key}`);
+        else if (!table[key].trim()) problems.push(`[locales] ${name}/${id}: empty text at ${key}`);
+      }
+      for (const key of Object.keys(table)) if (!(key in english)) problems.push(`[locales] ${name}/${id}: extra key ${key}`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});

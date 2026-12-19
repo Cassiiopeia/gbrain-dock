@@ -1,5 +1,5 @@
 // Update now for gbrain: starts the update, and asks first when an AI tool used gbrain a moment ago
-// (the engine answers code tool_in_use; the install stops the server for about half a minute).
+// (the engine answers code tool_in_use; the install stops the server for about 1 to 2 minutes).
 import { apiFetch, closeModal, openModal, renderCurrentView, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 

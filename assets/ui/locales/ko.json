@@ -1194,7 +1194,7 @@
   "update.applied": "업데이트가 적용되었습니다.",
   "update.applyBtn": "지금 업데이트",
   "update.busyConfirmTitle": "지금 gbrain을 업데이트할까요?",
-  "update.busyConfirmText": "최근 몇 분 안에 AI 도구가 gbrain을 사용했습니다. 업데이트하는 동안 gbrain이 30초쯤 멈추고 그사이 들어온 요청은 실패합니다. 자동 업데이트는 조용해질 때까지 기다립니다.",
+  "update.busyConfirmText": "최근 몇 분 안에 AI 도구가 gbrain을 사용했습니다. 업데이트하는 동안 gbrain이 1~2분쯤 멈추고 그사이 들어온 요청은 실패합니다. 자동 업데이트는 조용해질 때까지 기다립니다.",
   "update.busyConfirmCancel": "나중에",
   "update.appRollback": "이전 버전으로 되돌리기",
   "update.appRollbackTo": "{version} 버전으로 되돌리기",

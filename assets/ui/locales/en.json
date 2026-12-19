@@ -1194,7 +1194,7 @@
   "update.applied": "Update applied.",
   "update.applyBtn": "Update now",
   "update.busyConfirmTitle": "Update gbrain now?",
-  "update.busyConfirmText": "An AI tool used gbrain in the last few minutes. The update stops gbrain for about half a minute, and a request that arrives meanwhile fails. Automatic updates wait for a quiet moment instead.",
+  "update.busyConfirmText": "An AI tool used gbrain in the last few minutes. The update stops gbrain for about 1 to 2 minutes, and a request that arrives meanwhile fails. Automatic updates wait for a quiet moment instead.",
   "update.busyConfirmCancel": "Not now",
   "update.appRollback": "Go back to the previous version",
   "update.appRollbackTo": "Go back to {version}",

@@ -1,14 +1,49 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-19T06:48:28Z",
-    "currentVersion": "0.23.1",
+    "lastUpdated": "2026-12-19T07:00:35Z",
+    "currentVersion": "0.24.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 37
+    "totalReleases": 38
   },
   "releases": [
+    {
+      "version": "0.24.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-19",
+      "pr_number": 335,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * First install now detects this PC and recommends where search runs, with a one-line reason. You can change it at first run and in Settings. An existing brain can turn embeddings on or off or move to another model in the background, and its pages and facts are kept\n* **Bug fixes**\n  * \"Delete everything\": the remove button stays off until the plan is shown, and every removal, also program-only, asks you to type the product name\n  * \"Delete everything\": the Ollama choice deletes only the Ollama folder and the models folder it lists; the rest of the Ollama data folder (your Ollama keys) is never deleted\n  * \"Delete everything\": deleting the settings no longer deletes the backups folder (the brain before gbrain updates and the original AI tool files). The backups have their own checkbox with their size\n  * The setup screens now say what is true about session storage and secret masking, and importing past conversations starts with nothing checked\n  * Windows: the hardware check at first install no longer opens a console window\n* **Improvements**\n  * The update confirmation says gbrain stops for 1 to 2 minutes instead of about 30 seconds",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "First install now detects this PC and recommends where search runs, with a one-line reason. You can change it at first run and in Settings. An existing brain can turn embeddings on or off or move to another model in the background, and its pages and facts are kept"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "\"Delete everything\": the remove button stays off until the plan is shown, and every removal, also program-only, asks you to type the product name",
+            "\"Delete everything\": the Ollama choice deletes only the Ollama folder and the models folder it lists; the rest of the Ollama data folder (your Ollama keys) is never deleted",
+            "\"Delete everything\": deleting the settings no longer deletes the backups folder (the brain before gbrain updates and the original AI tool files). The backups have their own checkbox with their size",
+            "The setup screens now say what is true about session storage and secret masking, and importing past conversations starts with nothing checked",
+            "Windows: the hardware check at first install no longer opens a console window"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "The update confirmation says gbrain stops for 1 to 2 minutes instead of about 30 seconds"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.23.1",
       "project_type": "node",

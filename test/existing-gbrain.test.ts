@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { BUNDLE_ID } from "../src/core/product.ts";
+import { writeJsonAtomic } from "../src/core/fsutil.ts";
 import type { Ctx } from "../src/core/context.ts";
 import { databaseEndpointOf, findExistingGbrain, isTunnelLocalPort } from "../src/onboarding/existing-gbrain.ts";
 import { scheduledTaskNamesMentioningGbrain } from "../src/onboarding/existing-gbrain-background.ts";
@@ -133,5 +134,15 @@ describe("what 'start a separate new gbrain' would create", () => {
     const view = await findExistingGbrain(ctx, { listProcesses: async () => [], inUse: noInUse, readScheduledTasks: async () => null });
     expect(view.backgroundJobs).not.toContain(BUNDLE_ID);
     expect(view.backgroundJobs).toEqual(["me.gbrain-sync"]);
+  });
+});
+
+describe("what is found running", () => {
+  test("gbrain-dock's own server is not listed: only servers someone else started", async () => {
+    const ctx = homeWithGbrain({ isUserInstalled: true });
+    writeJsonAtomic(join(ctx.stateDir, "run", "gbrain-server.pid"), { pid: 4242, port: 3133, startedAt: "2026-12-19T00:00:00.000Z" });
+    const serveRow = (pid: number, port: number) => row(pid, `bun /x/gbrain/src/cli.ts serve --http --port ${port} --bind 127.0.0.1`);
+    const view = await findExistingGbrain(ctx, { listProcesses: async () => [serveRow(4242, 3133), serveRow(5151, 3134)], readScheduledTasks: async () => null, inUse: async () => false });
+    expect(view.servers).toEqual([{ pid: 5151, port: 3134 }]);
   });
 });

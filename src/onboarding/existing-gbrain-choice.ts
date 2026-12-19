@@ -5,8 +5,8 @@ import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 
-/** Background work gbrain-dock can do in a brain; each one is off until the person turns it on. */
-export const EXISTING_GBRAIN_JOBS = ["scheduler", "summaries", "backfill", "watch", "toolFileSync"] as const;
+/** Background work gbrain-dock can do in a brain; each one is off until the person turns it on. toolServer: gbrain-dock's own gbrain server for AI tools (it connects to the brain). */
+export const EXISTING_GBRAIN_JOBS = ["scheduler", "summaries", "backfill", "watch", "toolFileSync", "toolServer"] as const;
 export type ExistingGbrainJob = (typeof EXISTING_GBRAIN_JOBS)[number];
 
 /** use-as-is: the brain stays the person's own; later: nothing runs and the question stays. Copy and separate are not saved here: they show as paths.gbrainHome. */

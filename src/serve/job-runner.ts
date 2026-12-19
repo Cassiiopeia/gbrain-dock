@@ -17,6 +17,8 @@ export interface JobHook {
 export class JobRunner {
   private readonly started = new Set<DockJob>();
   private lastLogged = "";
+  /** False until the first apply at start: jobs that must wait for the boot order (the server waits for Ollama) check it. */
+  hasApplied = false;
 
   constructor(
     private readonly ctx: Ctx,
@@ -38,6 +40,7 @@ export class JobRunner {
       this.hooks[job].start();
       this.started.add(job);
     }
+    this.hasApplied = true;
     this.logChange(policy.isHeld ? `jobs held: ${policy.reason}; switched on: ${[...policy.enabledJobs].join(", ") || "none"}` : "jobs run: gbrain-dock manages this gbrain");
   }
 

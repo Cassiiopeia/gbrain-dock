@@ -6,6 +6,7 @@ import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import type { CommentStyle } from "../core/blocks.ts";
+import { ITEM_MCP } from "./shared.ts";
 
 export type ReceiptItem =
   | {
@@ -109,6 +110,11 @@ export function scrubReceipts(stateDir: string): void {
   for (const receipt of listReceipts(stateDir)) {
     if (receipt.items.some((item) => item.kind === "json" && item.value !== undefined)) writeReceipt(stateDir, receipt);
   }
+}
+
+/** True when gbrain-dock wrote an MCP entry into some AI tool: that tool talks to gbrain-dock's server. */
+export function hasMcpEntryReceipt(stateDir: string): boolean {
+  return listReceipts(stateDir).some((receipt) => receipt.items.some((item) => item.kind === "json" && item.item === ITEM_MCP));
 }
 
 export function listReceipts(stateDir: string): Receipt[] {

@@ -42,6 +42,7 @@ import { buildFlowTasks, type FlowServices } from "../onboarding/flow-tasks.ts";
 import { HealthWatch } from "../onboarding/watch.ts";
 import { settleLegacyInstallRecord } from "../core/gbrain-install-record.ts";
 import { JobRunner } from "./job-runner.ts";
+import { existingGbrainServerHold } from "../onboarding/existing-gbrain-hold.ts";
 import { readBrainHolderOrUserServer } from "./user-server-holder.ts";
 import { syncManagedHarnessesInOrder, type HarnessSyncDeps } from "./harness-sync.ts";
 import { snapshotLegacyConnections } from "../harness/legacy-notice.ts";
@@ -238,6 +239,8 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
       watch: { start: () => onboarding.watch.start(), stop: () => onboarding.watch.stop() },
       gbrainUpdate: { start: () => gbrainUpdate.start(), stop: () => gbrainUpdate.stop() },
       // Managed omp/pi files follow the running app: a new version brings new extension and MCP entry renders.
+      // The server follows the switch only after the first start (that one waits for Ollama); switching off stops it
+      toolServer: { start: () => void (jobs.hasApplied && server.start()), stop: () => void server.stop() },
       toolFileSync: { start: () => void (shouldSyncHarnesses(deps) && syncManagedHarnessesInOrder(ctx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) })) },
     },
     (line) => server.log.write("existing-gbrain", line),
@@ -352,7 +355,7 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   claimPortChange(ctx, process.pid);
   rmSync(stopRequestPath(ctx), { force: true });
 
-  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
+  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
   const orphan = await server.cleanupOrphan();
   if (orphan.note) server.log.write("gbrain-dock", orphan.note);
   await recoverGbrainUpdate(ctx, server);

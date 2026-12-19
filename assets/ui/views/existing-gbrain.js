@@ -7,8 +7,10 @@ import { foundHtml } from "./existing-gbrain-found.js";
 
 const CHOICES = ["use-as-is", "copy", "separate", "later"];
 /** Background work, each off until switched on here; the names match the engine's job names. */
-const JOBS = ["scheduler", "summaries", "backfill", "watch", "toolFileSync"];
+const JOBS = ["scheduler", "summaries", "backfill", "watch", "toolFileSync", "toolServer"];
 const NEVER_LINES = ["stopsServer", "ownJobs", "update", "toolEntries"];
+/** What gbrain-dock adds by itself, whatever is chosen. */
+const WILL_LINES = ["autostart"];
 
 /** Where the screen state lives for this visit; null when the view is not open. */
 let state = null;
@@ -21,14 +23,18 @@ function choiceHtml(id) {
   return `<button class="fs-choice ${state.choice === id ? "is-on" : ""}" type="button" role="radio" aria-checked="${state.choice === id}" data-eg-choice="${id}" ${isUnavailable ? "disabled" : ""}><span class="fs-choice-text"><b>${esc(t(`existingGbrain.choice.${id}.title`))}</b><small>${esc(t(subKey, { port: state.view.separate.port }))}</small></span></button>`;
 }
 
+/** The server switch says more when the brain is a database on another computer. */
+const jobSubKey = (job) => (job === "toolServer" && state.view.brain.isRemote ? "existingGbrain.job.toolServer.sub.remote" : `existingGbrain.job.${job}.sub`);
+
 function jobsHtml() {
   const warn = state.view.brain.isRemote ? `<p class="fs-line is-warn">${esc(t("existingGbrain.jobs.remote"))}</p>` : "";
-  const rows = JOBS.map((job) => `<label class="fs-tool"><span class="fs-tool-text"><b>${esc(t(`existingGbrain.job.${job}`))}</b><small>${esc(t(`existingGbrain.job.${job}.sub`))}</small></span><input class="fs-switch" type="checkbox" role="switch" data-eg-job="${job}" ${state.jobs.has(job) ? "checked" : ""}></label>`).join("");
+  const rows = JOBS.map((job) => `<label class="fs-tool"><span class="fs-tool-text"><b>${esc(t(`existingGbrain.job.${job}`))}</b><small>${esc(t(jobSubKey(job)))}</small></span><input class="fs-switch" type="checkbox" role="switch" data-eg-job="${job}" ${state.jobs.has(job) ? "checked" : ""}></label>`).join("");
   return `<div class="eg-jobs"><p class="fs-line">${esc(t("existingGbrain.jobs.lead"))}</p>${rows}${warn}</div>`;
 }
 
 function screenHtml() {
   const never = NEVER_LINES.map((line) => `<li>${esc(t(`existingGbrain.never.${line}`))}</li>`).join("");
+  const will = WILL_LINES.map((line) => `<li>${esc(t(`existingGbrain.will.${line}`, { product: productName() }))}</li>`).join("");
   return `<div class="fs"><div class="fs-stage">
     <header class="fs-top"><img src="/logo.svg" alt="" width="28" height="28"><b>${esc(productName())}</b></header>
     <div class="fs-main">
@@ -37,6 +43,7 @@ function screenHtml() {
       <section class="eg-sheet"><h3>${esc(t("existingGbrain.foundTitle"))}</h3>${foundHtml(state.view)}</section>
       <section class="eg-sheet"><h3>${esc(t("existingGbrain.chooseTitle"))}</h3><div class="eg-choices" role="radiogroup">${CHOICES.map((id) => choiceHtml(id) + (id === "use-as-is" && state.choice === id ? jobsHtml() : "")).join("")}</div></section>
       <section class="eg-sheet"><h3>${esc(t("existingGbrain.neverTitle", { product: productName() }))}</h3><ul class="eg-never">${never}</ul></section>
+      <section class="eg-sheet"><h3>${esc(t("existingGbrain.willTitle", { product: productName() }))}</h3><ul class="eg-never">${will}</ul></section>
     </div>
     <footer class="fs-bar"><span class="muted">${esc(t("existingGbrain.barNote"))}</span><button class="btn btn-primary fs-big" type="button" data-eg-go>${esc(t(`existingGbrain.go.${state.choice}`))}</button></footer>
   </div></div>`;

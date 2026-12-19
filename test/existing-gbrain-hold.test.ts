@@ -5,7 +5,9 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { CommandResult } from "../src/core/contract.ts";
 import { markGbrainManagedAtUserRequest } from "../src/core/gbrain-install-record.ts";
-import { existingGbrainHoldReason } from "../src/onboarding/existing-gbrain-hold.ts";
+import { saveExistingGbrainChoice } from "../src/onboarding/existing-gbrain-choice.ts";
+import { existingGbrainHoldReason, existingGbrainServerHold } from "../src/onboarding/existing-gbrain-hold.ts";
+import { writeJsonAtomic } from "../src/core/fsutil.ts";
 import { startSupervisor } from "../src/serve/supervisor.ts";
 import { freeLoopbackPorts } from "./engine-helpers.ts";
 import { homeWithGbrain } from "./gbrain-update-fixtures.ts";
@@ -13,8 +15,9 @@ import { homeWithGbrain } from "./gbrain-update-fixtures.ts";
 const synced = { ok: true, code: "ok", data: { plans: [], results: [] } } as unknown as CommandResult;
 
 /** Starts the supervisor on a home with a gbrain and counts the AI-tool file syncs it runs. */
-async function startAndCountSyncs(ctx: ReturnType<typeof homeWithGbrain>): Promise<{ syncs: number; log: string }> {
+async function startAndCountSyncs(ctx: ReturnType<typeof homeWithGbrain>, wait: { isServerAwaited?: boolean; isSyncAwaited?: boolean; isHoldLogAwaited?: boolean } = {}): Promise<{ syncs: number; spawns: number; log: string }> {
   let syncs = 0;
+  let spawns = 0;
   let endChild: (code: number) => void = () => {};
   const exited = new Promise<number>((resolve) => (endChild = resolve));
   const sup = await startSupervisor(ctx, {
@@ -22,7 +25,7 @@ async function startAndCountSyncs(ctx: ReturnType<typeof homeWithGbrain>): Promi
     harnessCtx: async (c) => ({ ...c, mcp: { url: "http://127.0.0.1:1/mcp", token: "t" }, gbrain: { locate: () => null, run: async () => ({ exitCode: 0, stdout: "", stderr: "", json: null }) } }),
     server: {
       proc: { isAlive: () => false, commandLine: async () => null, killTree: async () => endChild(0) },
-      spawn: () => ({ pid: 9003, exited }),
+      spawn: () => (spawns++, { pid: 9003, exited }),
       health: async () => ({ ok: false, version: null, answered: false }),
       portInUse: async () => false,
       locate: () => ({ bun: "bun", cli: "cli.ts" }),
@@ -35,10 +38,14 @@ async function startAndCountSyncs(ctx: ReturnType<typeof homeWithGbrain>): Promi
     harnessSync: { apply: async () => { syncs += 1; return synced; }, version: "1.0.0" },
   });
   try {
-    // The start-up sync runs in the background right after the services start
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    // The start-up sync and the server start run in the background; a held start shows nothing, so it only waits a moment unless a log line is awaited
     const logPath = join(ctx.stateDir, "logs", "gbrain-server.log");
-    return { syncs, log: (() => { try { return readFileSync(logPath, "utf8"); } catch { return ""; } })() };
+    const readLog = () => { try { return readFileSync(logPath, "utf8"); } catch { return ""; } };
+    const isAwaitedThingDone = () => (!wait.isServerAwaited || spawns > 0) && (!wait.isSyncAwaited || syncs > 0) && (!wait.isHoldLogAwaited || readLog().includes("gbrain server not started"));
+    const isAnythingAwaited = wait.isServerAwaited || wait.isSyncAwaited || wait.isHoldLogAwaited;
+    const deadline = Date.now() + (isAnythingAwaited ? 15_000 : 300);
+    while (Date.now() < deadline && !(isAnythingAwaited && isAwaitedThingDone())) await new Promise((resolve) => setTimeout(resolve, 25));
+    return { syncs, spawns, log: readLog() };
   } finally {
     await sup.stop("test");
   }
@@ -72,6 +79,20 @@ describe("which gbrain gbrain-dock's jobs leave alone", () => {
   });
 });
 
+describe("when gbrain-dock's own gbrain server may start beside the user's gbrain", () => {
+  test("held until the toolServer switch is on, and only for the user's own gbrain", () => {
+    const ctx = homeWithGbrain({ isUserInstalled: true });
+    expect(existingGbrainServerHold(ctx)).toContain("server stays off");
+    saveExistingGbrainChoice(ctx, "later");
+    expect(existingGbrainServerHold(ctx)).not.toBeNull();
+    saveExistingGbrainChoice(ctx, "use-as-is", ["scheduler"]);
+    expect(existingGbrainServerHold(ctx)).not.toBeNull();
+    saveExistingGbrainChoice(ctx, "use-as-is", ["toolServer"]);
+    expect(existingGbrainServerHold(ctx)).toBeNull();
+    expect(existingGbrainServerHold(homeWithGbrain({ isUserInstalled: false }))).toBeNull();
+  });
+});
+
 describe("the supervisor on a PC with the user's own gbrain", () => {
   test("starts no job (the AI-tool file sync here) and writes one line saying why", async () => {
     const startOutcome = await startAndCountSyncs(await homeWithFreePorts(true));
@@ -80,8 +101,22 @@ describe("the supervisor on a PC with the user's own gbrain", () => {
   });
 
   test("runs its jobs as before on a gbrain it installed", async () => {
-    const startOutcome = await startAndCountSyncs(await homeWithFreePorts(false));
+    const startOutcome = await startAndCountSyncs(await homeWithFreePorts(false), { isServerAwaited: true, isSyncAwaited: true });
     expect(startOutcome.syncs).toBeGreaterThan(0);
     expect(startOutcome.log).not.toContain("jobs held");
+    expect(startOutcome.spawns).toBeGreaterThan(0);
+  });
+
+  test("starts no gbrain server of its own before the person switches the AI tool connection on", async () => {
+    // Windows scans the process list slower: wait for the hold line instead of a fixed moment
+    const startOutcome = await startAndCountSyncs(await homeWithFreePorts(true), { isHoldLogAwaited: true });
+    expect(startOutcome.spawns).toBe(0);
+    expect(startOutcome.log).toContain("gbrain server not started");
+  });
+
+  test("an AI tool gbrain-dock already wired to its server keeps that server running", async () => {
+    const ctx = await homeWithFreePorts(true);
+    writeJsonAtomic(join(ctx.stateDir, "receipts", "claude-code", "a.json"), { schema: 1, harness: "claude-code", target: "default", root: ctx.home, dockVersion: "1", writtenAt: "", backupDir: null, items: [{ kind: "json", item: "mcp_entry", path: join(ctx.home, ".claude.json"), pointer: ["mcpServers", "gbrain"], sha256: "x" }] });
+    expect((await startAndCountSyncs(ctx, { isServerAwaited: true })).spawns).toBeGreaterThan(0);
   });
 });

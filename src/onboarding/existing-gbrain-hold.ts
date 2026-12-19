@@ -1,12 +1,15 @@
-// A gbrain the user already runs: gbrain-dock's own jobs stay out of its brain until the user decides, and then only run where switched on.
+// A gbrain the user already runs: gbrain-dock's own jobs and its own gbrain server stay out of that brain until the user decides, and then only run where switched on.
 
 import { isLocalStoreReady } from "./set-up-state.ts";
+import { withSavedConfig } from "../core/context.ts";
+import { hasMcpEntryReceipt } from "../harness/receipts.ts";
 import { readExistingGbrainState, type ExistingGbrainChoice, type ExistingGbrainJob } from "./existing-gbrain-choice.ts";
 import type { Ctx } from "../core/context.ts";
 import { findGbrainCli } from "../core/gbrain.ts";
 import { isGbrainInstalledByDock } from "../core/gbrain-install-record.ts";
 
 const HOLD_REASON = "a gbrain that gbrain-dock did not install is already set up on this PC; its jobs stay off until you switch them on";
+const SERVER_HOLD_REASON = "a gbrain that gbrain-dock did not install is already set up on this PC; gbrain-dock's own server stays off until you switch on the AI tool connection";
 
 /**
  * The user's own gbrain: CLI and brain exist, no trusted install record, and the brain is not a folder gbrain-dock made
@@ -45,8 +48,18 @@ export function existingGbrainJobPolicy(ctx: Ctx): ExistingGbrainJobPolicy {
 }
 
 /**
+ * Why gbrain-dock must not start its own gbrain server now, or null
+ * Held: the user's own gbrain, the toolServer switch is off and no AI tool was connected to gbrain-dock's server
+ */
+export function existingGbrainServerHold(ctx: Ctx): string | null {
+  const policy = existingGbrainJobPolicy(withSavedConfig(ctx));
+  if (!policy.isHeld || policy.enabledJobs.has("toolServer") || hasMcpEntryReceipt(ctx.stateDir)) return null;
+  return SERVER_HOLD_REASON;
+}
+
+/**
  * Why gbrain-dock's jobs (scheduler, summaries, backfill, update tick, watch, tool-file sync) are held, or null
- * The gbrain server and Ollama are not held, so tools connected through gbrain-dock keep working
+ * Ollama is not held; the gbrain server is held only while no AI tool is connected to it (existingGbrainServerHold)
  */
 export function existingGbrainHoldReason(ctx: Ctx): string | null {
   return existingGbrainJobPolicy(ctx).reason;

@@ -11,6 +11,35 @@ const lastData = new Map();
 
 const LINE_WIDTHS = [92, 78, 60, 85, 70];
 
+/** Waits before a failed card reloads by itself (growing; the Try again button stays for the person). */
+const AUTO_RETRY_WAITS_MS = [3000, 6000, 12000];
+
+/** Runs retry(nextAttempt) after the next wait of a failed card; nothing once the screen was left, the card changed or the tries are used up. */
+export function scheduleAutoRetry(attempt, { signal, isStillFailed, retry }) {
+  const wait = AUTO_RETRY_WAITS_MS[attempt];
+  if (wait === undefined || signal?.aborted) return;
+  const timer = setTimeout(() => {
+    if (!signal?.aborted && isStillFailed()) retry(attempt + 1);
+  }, wait);
+  signal?.addEventListener("abort", () => clearTimeout(timer), { once: true });
+}
+
+/**
+ * Shows "Could not load" with Try again inside a card body and reloads by itself a few times.
+ * `load(attempt)` reloads the body; `placeholderHtml` is drawn again when the person presses Try again.
+ */
+export function showFailedBody(body, error, { title = t("common.loadFailed"), signal, attempt = 0, placeholderHtml, load }) {
+  body.innerHTML = errorCard(error.message, { title, retryLabel: t("common.retry") });
+  body.querySelector("[data-retry]")?.addEventListener("click", () => {
+    body.innerHTML = placeholderHtml;
+    void load(0);
+  });
+  scheduleAutoRetry(attempt, { signal, isStillFailed: () => body.isConnected && !!body.querySelector(".card-error"), retry: (next) => void load(next) });
+}
+
+/** The newest load of each card element; an older chain of automatic retries stops when a newer load started. */
+const newestLoadOfElement = new WeakMap();
+
 /** Shimmer bars only: title bar, text bars (widths in %), one row bar. */
 export function skelBars(widths, { hasTitle = false, hasRow = false } = {}) {
   const bars = widths.map((width) => `<span class="skel skel-line" style="width:${width}%"></span>`).join("");
@@ -103,10 +132,13 @@ export function createViewContext({ root, view, refresh, signal, isCurrent }) {
      * and replaced only when the fresh answer differs. `alsoFills`: other containers the same render fills; a failure
    * empties them so only the error card stays. Resolves with the fresh data, or undefined when it was discarded or failed.
      */
-    async card(element, spec) {
+    async card(element, spec, again) {
       if (!element) return undefined;
       const { key, label = "", load, render, alsoFills = [] } = spec;
-      const placeholder = element.innerHTML;
+      const attempt = again?.attempt ?? 0;
+      const placeholder = again?.placeholder ?? element.innerHTML;
+      const loadId = again?.loadId ?? (newestLoadOfElement.get(element) ?? 0) + 1;
+      newestLoadOfElement.set(element, loadId);
       const known = !refresh && key ? lastData.get(key) : undefined;
       let shown;
       if (known) {
@@ -133,6 +165,12 @@ export function createViewContext({ root, view, refresh, signal, isCurrent }) {
           if (!ctx.alive) return void renderCurrentView();
           element.innerHTML = placeholder;
           void ctx.card(element, spec);
+        });
+        // The error card stays until a later try succeeds; the placeholder is not drawn again (no flicker)
+        scheduleAutoRetry(attempt, {
+          signal,
+          isStillFailed: () => element.isConnected && newestLoadOfElement.get(element) === loadId && !!element.querySelector(".card-error"),
+          retry: (nextAttempt) => void ctx.card(element, spec, { attempt: nextAttempt, placeholder, loadId }),
         });
         return undefined;
       }

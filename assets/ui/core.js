@@ -2,6 +2,7 @@
 
 import { icon } from "./icons.js";
 import { LOCALE, t } from "./i18n.js";
+import { fetchRepeatedWhileRefused, limitedSignal, loadError, READ_TIMEOUT_MS } from "./read-limit.js";
 
 const dockToken = document.querySelector('meta[name="gbrain-dock-token"]')?.getAttribute("content") ?? "";
 
@@ -85,20 +86,36 @@ export function productName() {
   return document.querySelector(".brand-title")?.textContent?.trim() || "gbrain";
 }
 
+/**
+ * Calls the engine API. Reads (GET) end within READ_TIMEOUT_MS: a refused connection (the engine restarting) is repeated
+ * a few times with growing waits inside that time, a hang ends with code "timeout". `timeoutMs` overrides the limit.
+ */
 export async function apiFetch(path, options = {}) {
-  const method = (options.method ?? "GET").toUpperCase();
-  const headers = { ...(options.headers ?? {}), [TOKEN_HEADER]: dockToken };
-  if (method !== "GET" && method !== "HEAD") {
+  const { timeoutMs, ...fetchOptions } = options;
+  const method = (fetchOptions.method ?? "GET").toUpperCase();
+  const headers = { ...(fetchOptions.headers ?? {}), [TOKEN_HEADER]: dockToken };
+  const isRead = method === "GET" || method === "HEAD";
+  if (!isRead) {
     headers["Content-Type"] = "application/json";
   }
-  const response = await fetch(path, { ...options, method, headers });
-  const payload = await response.json();
-  if (!response.ok || !payload.ok) {
-    const error = new Error(payload.code === "not_available" ? `${UNAVAILABLE_TEXT} (${payload.error})` : payload.error || `${t("core.06", { status: response.status })}`);
-    error.code = payload.code;
+  const limitMs = timeoutMs ?? (isRead ? READ_TIMEOUT_MS : null);
+  const limit = limitMs ? limitedSignal(fetchOptions.signal, limitMs) : null;
+  const signal = limit ? limit.signal : fetchOptions.signal;
+  const startedAt = Date.now();
+  try {
+    const response = await fetchRepeatedWhileRefused(path, { ...fetchOptions, method, headers, signal }, { isRead, limitMs, startedAt, limit });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) {
+      throw loadError(payload.code, payload.code === "not_available" ? `${UNAVAILABLE_TEXT} (${payload.error})` : payload.error || `${t("core.06", { status: response.status })}`);
+    }
+    return payload.data;
+  } catch (error) {
+    // The body can also hang or be cut by the limit
+    if (limit?.isTimedOut() && error.code !== "timeout") throw loadError("timeout", t("loader.timeout", { seconds: Math.round(limitMs / 1000) }));
     throw error;
+  } finally {
+    limit?.release();
   }
-  return payload.data;
 }
 
 /** Size as "3.2 MB". */

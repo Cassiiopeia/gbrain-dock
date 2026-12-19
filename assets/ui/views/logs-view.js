@@ -3,7 +3,7 @@
 
 import { apiFetch, esc } from "../core.js";
 import { t } from "../i18n.js";
-import { skelLines, errorCard } from "../loader.js";
+import { skelLines, errorCard, scheduleAutoRetry } from "../loader.js";
 import { icon } from "../icons.js";
 import { exportLogs, logFilesCardHtml, mountLogFilesCard } from "./logs-files.js";
 import { mountRunHistory, runHistorySlotHtml } from "./run-history.js";
@@ -103,6 +103,8 @@ function mountList(root, signal) {
   let cursor = null;
   let shown = 0;
   let isLoading = false;
+  // True from a failed load until the next one starts (the empty message must not cover the error card)
+  let hasLoadFailed = false;
   let generation = 0;
   let isScanLimited = false;
   let timer = null;
@@ -111,7 +113,7 @@ function mountList(root, signal) {
   });
 
   const paint = () => {
-    const empty = shown === 0 && !isLoading;
+    const empty = shown === 0 && !isLoading && !hasLoadFailed;
     count.textContent = shown ? `${t("logsView.shownCount", { count: shown })}${cursor ? t("logsView.scrollForMore") : ""}` : "";
     if (empty && !isScanLimited) list.innerHTML = `<div class="muted log-empty">${t("logsView.empty")}${filters.sources.size || filters.level || filters.text || filters.range !== "all" ? t("logsView.emptyHint") : ""}</div>`;
     more.innerHTML = "";
@@ -124,15 +126,17 @@ function mountList(root, signal) {
     more.querySelector("[data-more]")?.addEventListener("click", () => void load(false));
   };
 
-  async function load(reset) {
+  async function load(reset, attempt = 0) {
     const mine = reset ? ++generation : generation;
     if (isLoading && !reset) return;
+    hasLoadFailed = false;
     observer.disconnect();
     isLoading = true;
     if (reset) {
       cursor = null;
       shown = 0;
-      list.innerHTML = skelLines(5);
+      // An automatic retry keeps the error card until the new answer arrives (no flicker)
+      if (attempt === 0) list.innerHTML = skelLines(5);
     }
     more.innerHTML = cursor ? `<span class="muted">${t("logsView.loading")}</span>` : "";
     try {
@@ -145,8 +149,11 @@ function mountList(root, signal) {
       isScanLimited = page.isScanLimited;
     } catch (error) {
       if (error.name === "AbortError" || mine !== generation) return;
+      hasLoadFailed = true;
       list.innerHTML = errorCard(error.message, { retryLabel: t("logsView.retry"), extraClass: "log-error" });
       list.querySelector("[data-retry]").addEventListener("click", () => void load(true));
+      // The error card stays; the list reloads by itself a few times unless the person changed the filters or left the screen
+      scheduleAutoRetry(attempt, { signal, isStillFailed: () => mine === generation && !!list.querySelector(".log-error"), retry: (next) => void load(true, next) });
       cursor = null;
     } finally {
       if (mine === generation) {

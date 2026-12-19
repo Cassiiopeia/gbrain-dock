@@ -57,6 +57,7 @@ import viewsFeedbackImagesJs from "../../assets/ui/views/feedback-images.js" wit
 import viewsFeedbackJs from "../../assets/ui/views/feedback.js" with { type: "text" };
 import viewsFirstRunDocsJs from "../../assets/ui/views/first-run-docs.js" with { type: "text" };
 import viewsFirstRunSessionsJs from "../../assets/ui/views/first-run-sessions.js" with { type: "text" };
+import viewsSessionStorageStateJs from "../../assets/ui/views/session-storage-state.js" with { type: "text" };
 import viewsFirstRunJs from "../../assets/ui/views/first-run.js" with { type: "text" };
 import viewsFlowJs from "../../assets/ui/views/flow.js" with { type: "text" };
 import viewsLegacyNoticeJs from "../../assets/ui/views/legacy-notice.js" with { type: "text" };
@@ -179,6 +180,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/feedback.js": { body: text(viewsFeedbackJs), contentType: JS },
   "/views/first-run-docs.js": { body: text(viewsFirstRunDocsJs), contentType: JS },
   "/views/first-run-sessions.js": { body: text(viewsFirstRunSessionsJs), contentType: JS },
+  "/views/session-storage-state.js": { body: text(viewsSessionStorageStateJs), contentType: JS },
   "/views/first-run.js": { body: text(viewsFirstRunJs), contentType: JS },
   "/views/flow.js": { body: text(viewsFlowJs), contentType: JS },
   "/views/legacy-notice.js": { body: text(viewsLegacyNoticeJs), contentType: JS },

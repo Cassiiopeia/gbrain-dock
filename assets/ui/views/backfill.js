@@ -257,9 +257,7 @@ export async function mountBackfill(host, { signal, variant = "manage", isTitleS
     if (alive()) host.innerHTML = sectionHtml({ title: t("backfill.title") }, [rowHtml({ label: t("backfill.listFailed"), help: error.message })]);
     return;
   }
-  for (const profile of state.preview.profiles) {
-    state.labels.set(profile.id, profile.label);
-    state.selected.add(profile.id);
-  }
+  // Nothing is checked at the start: importing past conversations is the user's own choice
+  for (const profile of state.preview.profiles) state.labels.set(profile.id, profile.label);
   render();
 }

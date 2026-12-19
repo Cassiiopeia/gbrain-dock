@@ -41,6 +41,7 @@ import { inspectBrain } from "../core/brain.ts";
 import { buildFlowTasks, type FlowServices } from "../onboarding/flow-tasks.ts";
 import { HealthWatch } from "../onboarding/watch.ts";
 import { settleLegacyInstallRecord } from "../core/gbrain-install-record.ts";
+import { existingGbrainHoldReason } from "../onboarding/existing-gbrain-hold.ts";
 import { syncManagedHarnessesInOrder, type HarnessSyncDeps } from "./harness-sync.ts";
 import { snapshotLegacyConnections } from "../harness/legacy-notice.ts";
 import { Steady } from "./steady.ts";
@@ -225,7 +226,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
   return { server, queue, ollama, maintenance, gbrainUpdate, scheduler, background, backfill, metrics, ...makeOnboarding(ctx, deps, server, queue, ollama, maintenance) };
 }
 
-/** Ollama first: the gbrain server embeds queries through it from its first request on. */
+/** Ollama first: the gbrain server embeds queries through it from its first request on. The jobs follow unless the user's own gbrain holds them. */
 function startServices(ctx: Ctx, deps: SupervisorDeps, services: Services): void {
   const { server, ollama } = services;
   // Tools an older version connected without asking: listed before any repair or sync rewrites their receipts
@@ -246,15 +247,21 @@ function startServices(ctx: Ctx, deps: SupervisorDeps, services: Services): void
     }
     await server.start();
   })();
+  // A record older versions left is trusted only with proof gbrain-dock ran that install; otherwise it is the user's gbrain and no automatic update applies
+  const recordOutcome = settleLegacyInstallRecord(ctx);
+  if (recordOutcome === "verified-by-install-log") server.log.write("gbrain-update", "gbrain was installed by gbrain-dock (install log found); automatic updates apply");
+  else if (recordOutcome === "not-trusted") server.log.write("gbrain-update", "no proof that gbrain-dock installed this gbrain; it is treated as the user's own and is only updated when Update is pressed");
+  // The user's own gbrain and brain: no job of gbrain-dock runs in it until the user decides
+  const holdReason = existingGbrainHoldReason(ctx);
+  if (holdReason) {
+    server.log.write("existing-gbrain", `jobs not started: ${holdReason}`);
+    return;
+  }
   if (deps.scheduleTickMs !== 0) {
     services.scheduler.start();
     services.background.start();
     services.backfill.resumeIfInterrupted();
   }
-  // A record older versions left is trusted only with proof gbrain-dock ran that install; otherwise it is the user's gbrain and no automatic update applies
-  const recordOutcome = settleLegacyInstallRecord(ctx);
-  if (recordOutcome === "verified-by-install-log") server.log.write("gbrain-update", "gbrain was installed by gbrain-dock (install log found); automatic updates apply");
-  else if (recordOutcome === "not-trusted") server.log.write("gbrain-update", "no proof that gbrain-dock installed this gbrain; it is treated as the user's own and is only updated when Update is pressed");
   services.gbrainUpdate.start();
   services.watch.start();
   // Managed omp/pi files follow the running app: a new version brings new extension and MCP entry renders.

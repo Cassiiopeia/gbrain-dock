@@ -106,6 +106,8 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     getSetupDetection: () => impl.getSetupDetection(),
     getSetupModes: () => impl.getSetupModes(),
     runSetupStep: (request) => impl.runSetupStep(request),
+    getEmbeddingChoice: () => impl.getEmbeddingChoice(),
+    setEmbeddingChoice: (choice) => impl.setEmbeddingChoice(choice),
     getFeedbackDefaults: () => impl.getFeedbackDefaults(),
     getSentFeedback: () => impl.getSentFeedback(),
     forgetFeedback: (id) => impl.forgetFeedback(id),

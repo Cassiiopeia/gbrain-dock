@@ -10,6 +10,7 @@ import { bindScheduleSection, bindStoreSection, scheduleSectionHtml, storeSectio
 import { bindRecallSection, recallSectionHtml } from "./settings-recall.js";
 import { bindUninstallSection, uninstallSectionHtml } from "./settings-uninstall.js";
 import { rowHtml, sectionHtml, toggleHtml } from "./set-rows.js";
+import { mountEmbeddingSection } from "./settings-embedding.js";
 
 /** General: ports and autostart, saved in one go. Locations are shown by the storage table below. */
 function settingsFormHtml(settings) {
@@ -149,6 +150,7 @@ export async function renderSettings(root, ctx) {
     <div class="sec-group" id="set-nav-guide" data-section><div id="settings-guide">${sectionHtml({ title: t("guide.settingsTitle") }, [rowHtml({ label: t("guide.settingsLabel"), help: t("guide.settingsHelp"), control: `<button class="btn btn-sm" type="button" data-open-guide>${t("guide.settingsOpen")}</button>` })])}</div></div>
     <div class="sec-group" id="set-nav-features"><div id="settings-features"></div></div>
     <div class="sec-group" id="set-nav-llm" data-section>${slot("settings-llm", skelCard(4))}</div>
+    <div class="sec-group" id="set-nav-embedding" data-section>${slot("settings-embedding", skelCard(3))}</div>
     <div class="sec-group" id="set-nav-store" data-section>${slot("settings-store", skelCard(2))}</div>
     <div class="sec-group" id="set-nav-summary" data-section>${slot("settings-summary", skelCard(5))}</div>
     <div class="sec-group" id="set-nav-schedule" data-section>${slot("settings-schedule", skelCard(3))}</div>
@@ -169,6 +171,12 @@ export async function renderSettings(root, ctx) {
       element.innerHTML = llmCardHtml(llm, t("settings.llmTitle"));
       bindLlmCard();
     },
+  });
+  const embeddingLoaded = ctx.card(root.querySelector("#settings-embedding"), {
+    key: "settings:embedding",
+    label: t("embedding.title"),
+    load: (signal) => apiFetch("/api/setup/embedding", { signal }),
+    render: (view, element) => mountEmbeddingSection(element, view, ctx),
   });
   const captureLoaded = ctx.card(root.querySelector("#settings-store"), {
     key: "settings:capture",
@@ -212,6 +220,6 @@ export async function renderSettings(root, ctx) {
       else element.innerHTML = "";
     },
   });
-  const [, , , storage] = await Promise.all([llmLoaded, captureLoaded, settingsLoaded, storageLoaded]);
+  const [, , , , storage] = await Promise.all([llmLoaded, embeddingLoaded, captureLoaded, settingsLoaded, storageLoaded]);
   void pollStorage(root, ctx, storage);
 }

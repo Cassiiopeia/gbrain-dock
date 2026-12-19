@@ -8,6 +8,7 @@ import { artSlotHtml, mountArt } from "./first-setup-art.js";
 import { existingHtml, formatSize, loadPlan } from "./first-setup-existing.js";
 import { historyHtml, loadHistory, mountDetails, startHistory } from "./first-setup-history.js";
 import { loadSessionStorageState } from "./session-storage-state.js";
+import { applyEmbeddingEvent, checkedSelection, embeddingChoiceHtml, loadEmbeddingChoice, saveEmbeddingChoice, selectionSummary, startingSelection } from "./embedding-choice.js";
 import { connectTools, isRepointable, loadTools, toolsHtml } from "./first-setup-tools.js";
 import { whereHtml } from "./first-setup-where.js";
 
@@ -32,7 +33,7 @@ function chatsNoneHelp() {
   return state.sessionStorage.isSessionStorageOn === false ? t("firstSetup.chatsNoneHelpOff") : "";
 }
 
-/** The rows of the plan page: brain found (or none), AI tools, past chats, where it lives. */
+/** The rows of the plan page: brain found (or none), AI tools, past chats, search model, where it lives. */
 function rowsOf() {
   const [brain] = validBrains();
   const rows = [];
@@ -44,6 +45,8 @@ function rowsOf() {
   rows.push(counts.length
     ? { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsFound"), sub: counts.map((entry) => `${entry.name} ${entry.count.toLocaleString()}`).join(" · "), go: t("firstSetup.change") }
     : { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsNone"), sub: chatsNoneHelp() });
+  // A brain brought over keeps its own search model; only a new brain asks which one to make
+  if (state.embedding && !willCopy()) rows.push({ id: "embedding", art: "row-search", fallback: "embedding", title: t("firstSetup.searchTitle"), sub: selectionSummary(state.embedding.view, state.embedding.selection), go: t("firstSetup.change") });
   rows.push({ id: "where", art: "row-location", fallback: "folders", title: t("firstSetup.where"), sub: t("firstSetup.whereHelp"), go: t("firstSetup.show") });
   // A row shows once the check has found it
   return rows.filter((row) => state.revealed.has(row.id));
@@ -53,6 +56,7 @@ function bodyOf(id) {
   if (id === "brain") return validBrains().length ? existingHtml({ plan: state.plan, isSkipped: state.isBrainSkipped }) : "";
   if (id === "tools") return toolsHtml({ tools: state.tools, isCopyChosen: willCopy(), plan: state.plan });
   if (id === "history") return historyHtml(state.history, state.sessionStorage);
+  if (id === "embedding") return `${embeddingChoiceHtml(state.embedding.view, state.embedding.selection)}${state.embedding.error ? `<p class="guide-error" role="alert">${esc(state.embedding.error)}</p>` : ""}`;
   return whereHtml({ brain: state.plan?.target ?? t("firstSetup.whereDefault"), original: state.plan && willCopy() ? state.plan.source : null });
 }
 
@@ -103,7 +107,7 @@ async function reveal(id, startedAt) {
   paint();
 }
 
-/** The check: rows appear one after the other as the PC answers (brain, AI tools, past chats, folders). */
+/** The check: rows appear one after the other as the PC answers (brain, AI tools, past chats, search model, folders). */
 async function scan() {
   Object.assign(state, { screen: "plan", isScanning: true, openRows: new Set() });
   state.revealed.clear();
@@ -121,8 +125,12 @@ async function scan() {
     state.history = await loadHistory(state.signal).catch(() => []);
     state.sessionStorage = await loadSessionStorageState(state.signal);
     await reveal("history", startedAt);
+    startedAt = Date.now();
+    // Without an answer the install goes on with the usual choice
+    state.embedding = await loadEmbeddingChoice(state.signal).then((view) => ({ view, selection: startingSelection(view), error: null })).catch(() => null);
+    if (state.embedding) await reveal("embedding", startedAt);
     await reveal("where", Date.now());
-    state.openRows = new Set(brain ? ["brain"] : []);
+    state.openRows = new Set(brain ? ["brain"] : ["embedding"]);
     state.isScanning = false;
   } catch (error) {
     Object.assign(state, { screen: "failed", error: error.message, failureCode: error.code, retry: scan, isScanning: false });
@@ -210,7 +218,7 @@ function onClick(event) {
     "join-team": () => navigateTo("guide"),
     copy: () => void ((state.isBrainSkipped = false), paint()),
     empty: () => void ((state.isBrainSkipped = true), paint()),
-    go: () => (willCopy() ? copyBrain() : connectAndFinish()),
+    go: async () => ((await saveSearchChoice()) ? (willCopy() ? copyBrain() : connectAndFinish()) : undefined),
     undo: undoCopy,
     "history-details": () => void mountDetails(state.root.querySelector("[data-fs-history]"), state.signal),
     stop: () => post("/api/first-setup/stop", {}),
@@ -223,6 +231,22 @@ function onClick(event) {
     finish,
   };
   void actions[target.dataset.fs]?.();
+}
+
+/** Saves the search choice before anything is installed; false, with the reason on its row, when it cannot be saved. */
+async function saveSearchChoice() {
+  if (!state.embedding || willCopy()) return true;
+  const checked = checkedSelection(state.embedding.selection);
+  try {
+    if (checked.error) throw new Error(checked.error);
+    await saveEmbeddingChoice(checked.value);
+    return true;
+  } catch (error) {
+    state.embedding.error = error.message;
+    state.openRows.add("embedding");
+    paint();
+    return false;
+  }
 }
 
 async function connectAndFinish() {
@@ -239,6 +263,12 @@ async function finish() {
 }
 
 function onChange(event) {
+  if (state.embedding && applyEmbeddingEvent(event, state.root, state.embedding.selection)) {
+    state.embedding.error = null;
+    const summary = state.root.querySelector('[data-fs-row="embedding"] .fs-row-text small');
+    if (summary) summary.textContent = selectionSummary(state.embedding.view, state.embedding.selection);
+    return;
+  }
   const chatTool = state.history.find((entry) => event.target.matches(`[data-fs-history-tool="${entry.id}"]`));
   if (chatTool) {
     chatTool.isOn = event.target.checked;
@@ -253,8 +283,9 @@ function onChange(event) {
 
 export async function renderFirstSetup(root, ctx) {
   if (ctx.refresh && state) return;
-  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], sessionStorage: { isSessionStorageOn: null, isSecretMaskingOn: null }, openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, applied: null, failedTools: [], error: null, failureCode: null, retry: null };
+  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], sessionStorage: { isSessionStorageOn: null, isSecretMaskingOn: null }, openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, embedding: null, applied: null, failedTools: [], error: null, failureCode: null, retry: null };
   root.onclick = onClick;
   root.onchange = onChange;
+  root.oninput = (event) => void (event.target.matches("[data-embedding-url]") && onChange(event));
   paint(true);
 }

@@ -12,6 +12,7 @@ export const ollamaStep: OnboardingStep = {
   id: "ollama",
   label: "Ollama",
   async check(ctx) {
+    if (!ctx.config.ai.isEmbeddingEnabled) return { ok: true, detail: m("embedding.off.detail") };
     const probe = await probeOllama(ctx.config.ollama.url, ctx.config.ollama.embeddingModel);
     if (probe.reachable) return { ok: true, detail: `${m(ctx.config.ollama.remote ? "ollama.09" : "ollama.01", { url: ctx.config.ollama.url })}` };
     if (ctx.config.ollama.remote) return { ok: false, detail: m("ollama.10", { url: ctx.config.ollama.url }) };
@@ -20,6 +21,7 @@ export const ollamaStep: OnboardingStep = {
     return { ok: false, detail: exe ? m("ollama.03", { exe }) : m("ollama.04") };
   },
   async install(ctx, opts = {}) {
+    if (!ctx.config.ai.isEmbeddingEnabled) return { ok: true, detail: m("embedding.off.detail") };
     try {
       const result = await installOllama(ctx, { onProgress: opts.onProgress });
       return { ok: true, detail: result.installed ? `${m("ollama.05")}${result.exe}` : result.exe ? `${m("ollama.06")}${result.exe}` : `${m("ollama.07", { url: ctx.config.ollama.url })}` };

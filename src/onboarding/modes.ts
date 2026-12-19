@@ -10,6 +10,7 @@ import { m } from "../core/i18n.ts";
 import { hasSecret } from "../core/secrets.ts";
 import { listReceipts } from "../harness/receipts.ts";
 import { detectTools } from "./detect.ts";
+import { embeddingStep } from "./embedding-step.ts";
 import { SetupRegistry, type SetupEnv, type SetupStep } from "./registry.ts";
 import { isLocalStoreReady } from "./set-up-state.ts";
 import { bunStep } from "./steps/bun.ts";
@@ -134,6 +135,7 @@ export function buildSetupRegistry(): SetupRegistry {
   const registry = new SetupRegistry();
   registry.addMode({ id: "solo", copy: copy("mode.solo"), asset: "setup/mode-solo", available: true }, [
     installStep("programs", [bunStep, gbrainInstallStep]),
+    embeddingStep,
     storeStep,
     installStep("search", [ollamaStep, modelStep], true),
     toolsStep,

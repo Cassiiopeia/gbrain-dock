@@ -22,6 +22,9 @@ import viewsFeatureTrialJs from "../../assets/ui/views/feature-trial.js" with { 
 import viewsFeatureArtJs from "../../assets/ui/views/feature-art.js" with { type: "text" };
 import viewsFeatureSettingsJs from "../../assets/ui/views/feature-settings.js" with { type: "text" };
 import guideCss from "../../assets/ui/guide.css" with { type: "text" };
+import embeddingCss from "../../assets/ui/embedding.css" with { type: "text" };
+import viewsEmbeddingChoiceJs from "../../assets/ui/views/embedding-choice.js" with { type: "text" };
+import viewsSettingsEmbeddingJs from "../../assets/ui/views/settings-embedding.js" with { type: "text" };
 import viewsGuideJs from "../../assets/ui/views/guide.js" with { type: "text" };
 import viewsGuideFinishJs from "../../assets/ui/views/guide-finish.js" with { type: "text" };
 import viewsGuideSlidesJs from "../../assets/ui/views/guide-slides.js" with { type: "text" };
@@ -150,6 +153,9 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/feature-art.js": { body: text(viewsFeatureArtJs), contentType: JS },
   "/views/feature-settings.js": { body: text(viewsFeatureSettingsJs), contentType: JS },
   "/guide.css": { body: text(guideCss), contentType: "text/css; charset=utf-8" },
+  "/embedding.css": { body: text(embeddingCss), contentType: "text/css; charset=utf-8" },
+  "/views/embedding-choice.js": { body: text(viewsEmbeddingChoiceJs), contentType: JS },
+  "/views/settings-embedding.js": { body: text(viewsSettingsEmbeddingJs), contentType: JS },
   "/update-banner.js": { body: text(updateBannerJs), contentType: JS },
   "/update-summary.js": { body: text(updateSummaryJs), contentType: JS },
   "/views/existing-gbrain-found.js": { body: text(viewsExistingGbrainFoundJs), contentType: JS },

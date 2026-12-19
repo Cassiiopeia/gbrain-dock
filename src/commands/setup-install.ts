@@ -71,6 +71,8 @@ export function planGbrainInstall(ctx: Ctx, request: SetupRequest, bun: string |
 /** Ollama and the embedding model: installed automatically with --install, else manual steps. */
 export async function planOllama(ctx: Ctx, request: SetupRequest, deps: InstallDeps): Promise<SetupStep[]> {
   const steps: SetupStep[] = [];
+  // Started without embeddings: nothing to install or probe for them
+  if (!ctx.config.ai.isEmbeddingEnabled) return steps;
   const model = ctx.config.ollama.embeddingModel;
   const ollama = await probeOllama(ctx.config.ollama.url, model, { fetch: deps.fetch });
   if (!ollama.reachable) {

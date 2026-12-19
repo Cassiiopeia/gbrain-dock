@@ -11,6 +11,7 @@ import { offerLatestOnLaunch, type LaunchUpdateOutcome } from "../core/launch-up
 import { ensureInstalled, type SelfInstallResult } from "../core/self-install.ts";
 import { registerUninstallEntry } from "../core/uninstall-entry.ts";
 import { VERSION } from "../version.ts";
+import { compareSemver, isSemver } from "../core/semver.ts";
 import { ensureDefaultAutostart, type DefaultAutostartResult, type RegRunner } from "../core/autostart.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -43,6 +44,8 @@ export interface LaunchDeps {
   /** Asks to install the latest release before the launch (default: offerLatestOnLaunch; tests pass a stub). */
   offerUpdate?: (ctx: Ctx) => Promise<LaunchUpdateOutcome>;
   waitTimeoutMs?: number;
+  /** How long a running older supervisor gets to stop before it is left running (default 20 s). */
+  stopTimeoutMs?: number;
   pollMs?: number;
   /** reg.exe runner and installed-exe check for the sign-in default (tests pass stubs). */
   reg?: RegRunner;
@@ -79,6 +82,35 @@ async function showUi(ctx: Ctx, deps: LaunchDeps, url: string): Promise<OpenResu
   return opened && typeof opened === "object" && "mode" in opened ? (opened as OpenResult) : null;
 }
 
+/** Version of the running supervisor when it is older than this program, else null (unknown, equal or newer: leave it alone). */
+async function olderRunningVersion(running: EngineClient): Promise<string | null> {
+  try {
+    const status = await running.call<{ version?: string }>("GET", "/status", undefined, 3000);
+    const runningVersion = status.ok ? status.data?.version : undefined;
+    const isOlder = typeof runningVersion === "string" && isSemver(runningVersion) && isSemver(VERSION) && compareSemver(runningVersion, VERSION) < 0;
+    return isOlder ? runningVersion! : null;
+  } catch {
+    // A client that cannot say its version is not replaced
+    return null;
+  }
+}
+
+/** Stops the supervisor through its own engine API (token-checked: never a guessed PID), then waits until its web UI port is free. */
+async function stopSupervisorAndWait(ctx: Ctx, running: EngineClient, deps: LaunchDeps): Promise<boolean> {
+  const record = readSupervisor(ctx);
+  const uiPort = record?.uiPort && Number.isInteger(record.uiPort) ? record.uiPort : ctx.config.uiPort;
+  const stopped = await running.call("POST", "/serve/stop", {}, 5000).catch(() => null);
+  if (!stopped?.ok) return false;
+  const connect = deps.connect ?? ((c: Ctx) => connectEngine(c));
+  const portInUse = deps.portInUse ?? ((port: number) => isPortInUse(port));
+  const deadline = Date.now() + (deps.stopTimeoutMs ?? 20_000);
+  while (Date.now() < deadline) {
+    if (!(await connect(ctx)) && !(await portInUse(uiPort))) return true;
+    await Bun.sleep(deps.pollMs ?? 250);
+  }
+  return false;
+}
+
 export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps = {}): Promise<CommandResult> {
   // An exe downloaded from the release page is copied to the install folder first: the automatic update, the sign-in
   // start entry and the tray all work on that copy, and the supervisor is started from it.
@@ -93,7 +125,14 @@ export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps
   const onboarding = needsOnboarding(ctx);
   const autostart = await ensureDefaultAutostart(ctx, { reg: deps.reg, exeExists: deps.exeExists });
 
-  const running = await connect(ctx);
+  let running = await connect(ctx);
+  // A running supervisor older than this exe is replaced; one that cannot be stopped keeps running and its window opens as before
+  let replacedVersion: string | null = null;
+  const olderVersion = running ? await olderRunningVersion(running) : null;
+  if (running && olderVersion && (await stopSupervisorAndWait(ctx, running, deps))) {
+    replacedVersion = olderVersion;
+    running = null;
+  }
   if (running) {
     const record = readSupervisor(ctx);
     const url = uiUrl(record?.uiPort && Number.isInteger(record.uiPort) ? record.uiPort : ctx.config.uiPort, onboarding);
@@ -137,7 +176,7 @@ export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps
       const record = readSupervisor(ctx);
       const url = uiUrl(record?.uiPort && Number.isInteger(record.uiPort) ? record.uiPort : uiPort, onboarding);
       const window = await showUi(ctx, deps, url);
-      return ok("launch", "started", { url, window, started: !isOwnStarting, supervisorPid: record?.pid ?? null, view: onboarding ? "onboarding" : "dashboard", uiPortMoved: portMove, autostart: autostartSummary(autostart), install: installNote }, { apply: true });
+      return ok("launch", "started", { url, window, started: !isOwnStarting, supervisorPid: record?.pid ?? null, view: onboarding ? "onboarding" : "dashboard", uiPortMoved: portMove, replacedVersion, autostart: autostartSummary(autostart), install: installNote }, { apply: true });
     }
     if (exitCode !== null) {
       // Some PCs end `conhost.exe --headless` at once (code 0) without starting the app: start it directly, still without a window.

@@ -208,7 +208,7 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
       if (memory) return jsonResponse({ ok: true, ...memory });
       const feedback = await feedbackRoute(api, method, pathname, () => readJsonBody(req));
       if (feedback) return jsonResponse({ ok: true, ...feedback });
-      if (method === "GET" && pathname === "/api/ui/requested-view") return jsonResponse({ ok: true, data: { view: takeRequestedView() } });
+      if (method === "GET" && pathname === "/api/ui/requested-view") return jsonResponse({ ok: true, data: { view: takeRequestedView(), dockVersion: VERSION } });
       const backfill = await backfillRoute(api, method, pathname, new URL(req.url).searchParams, () => readJsonBody(req));
       if (backfill) return jsonResponse({ ok: true, ...backfill });
       const activity = await activityRoute(api, method, pathname, () => readJsonBody(req));

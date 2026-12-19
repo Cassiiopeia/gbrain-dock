@@ -81,7 +81,9 @@ describe("gbrain-dock next to the user's own gbrain server on a Postgres brain",
       stopPollMs: 50,
       scheduleTickMs: 0,
     });
-    await Bun.sleep(300);
+    // Listing processes takes seconds on Windows (PowerShell start): wait for the start to settle instead of a fixed time
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline && spawned.length === 0 && sup.server.snapshot().state === "starting") await Bun.sleep(100);
     return { sup, spawned };
   }
 

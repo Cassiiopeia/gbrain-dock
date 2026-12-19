@@ -149,7 +149,8 @@ export function macBundlePaths(home: string): string[] {
 /** `ps -axo pid=,args=` output as pid and command line. */
 export function parseProcessList(text: string): { pid: number; args: string }[] {
   const rows: { pid: number; args: string }[] = [];
-  for (const line of text.split("\n")) {
+  // Windows output ends its lines with CRLF: "." does not match "\r", so the line is cut at both separators
+  for (const line of text.split(/\r?\n/)) {
     const match = /^\s*(\d+)\s+(.*)$/.exec(line);
     if (match) rows.push({ pid: Number(match[1]), args: match[2] });
   }

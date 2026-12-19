@@ -68,7 +68,7 @@ The default update source is `https://github.com/Cassiiopeia/gbrain-dock/release
 ## Testing a release locally
 
 ```bash
-bun test test/release-feed.test.ts          # feed generator
+bun test                                     # tests and architecture rules
 bun scripts/build.ts                         # dist/gbrain-dock.exe + .sha256, icon applied
 dist/gbrain-dock.exe version                 # smoke test
 bun scripts/release-feed.ts 1.2.3 --dry-run  # print latest.json without writing it

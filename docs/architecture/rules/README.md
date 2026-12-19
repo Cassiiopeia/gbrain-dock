@@ -1,7 +1,7 @@
 # Architecture rules
 
 One rule = a `.rule` file, plus an `.allow` file when violations already exist. The one test file
-`test/architecture/architecture.rules.test.mjs` reads this folder and judges it in `bun test` (one test per `.rule`).
+`test/architecture/architecture.rules.test.mjs` reads this folder and judges it in `bun test`: one test runs every `.rule` file and the translation check, and names each rule or language that fails.
 A new rule is a new data file here, never a new test file.
 
 ## `<id>.rule`

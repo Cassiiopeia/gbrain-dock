@@ -40,14 +40,14 @@ bun src/cli.ts doctor --home ./.tmp/home
 | The management page | `src/ui/` (server) and `assets/ui/` (HTML, CSS, JS); see `src/ui/README.md` |
 | Build, macOS packaging, release feed | `scripts/`, `.github/workflows/release.yml`, [docs/release.md](docs/release.md) |
 
-Tests are in `test/`, grouped by area (`harness-*.test.ts`, `engine-*.test.ts`, and so on).
+`test/` holds fewer than 50 test cases in total, one to three for each place where a silent mistake is costly: deleting or keeping user data, the user's own gbrain, ending the right process, never overwriting a config file the user owns, updates and rollback, secrets in logs, and the local server's token check. The architecture rules (`docs/architecture/rules/`) are the other safety net.
 
 ## Branches and pull requests
 
 - Branch from `develop` and open the pull request against `develop`. `main` only receives release pull requests.
-- Keep one topic per pull request. Add or update tests for behaviour you change.
-- Run `bun run typecheck` and the tests for the files you touched before you push; the pull request template has the full checklist.
-- CI runs the tests and the type check on Windows, macOS and Linux. A change that only works on one OS needs a guard and a test for the other.
+- Keep one topic per pull request. Do not add test files or cases for an ordinary change; run it and say what you saw in the pull request. If a mistake can be written as a pattern, add a rule file to `docs/architecture/rules/` instead.
+- Run `bun run typecheck` and `bun test` before you push; the pull request template has the full checklist.
+- CI runs the tests and the type check on Windows, macOS and Linux. A change that only works on one OS needs a guard for the other.
 
 ## Commit messages
 
@@ -71,7 +71,7 @@ A title in neither form is counted as a patch. In either form, reference the iss
 |---|---|
 | Install | `bun.lock` is out of date: run `bun install` and commit the lockfile. |
 | Type check | Run `bun run typecheck`; each line names the file and the error. |
-| Tests | Run `bun test <file>` for the file in the log. An architecture-rule failure prints the rule and the line to fix. A failure on one OS only usually means a path, permission or process difference: add a guard and a test. |
+| Tests | Run `bun test <file>` for the file in the log. An architecture-rule failure prints the rule and the line to fix. A failure on one OS only usually means a path, permission or process difference: add a guard. |
 | Build or package | Run `bun run build` (set `GBRAIN_DOCK_TARGET` for another target); for the macOS app, `bash scripts/package-macos.sh 0.0.0-dev arm64` on a Mac. |
 
 CI uses Bun 1.4.4. Use the same version if a failure does not reproduce.
@@ -92,7 +92,7 @@ An AI tool (Claude Code, Codex, omp, pi, Antigravity, Cursor) is one module in `
 2. Create `src/harness/<tool>.ts` that exports a `HarnessModule` (`id`, `label`, `detect`, `status`, `plan`; the contract and the `Verification` levels are in `types.ts`). `plan` must never touch an entry that is not gbrain-dock's.
 3. Register it in `HARNESSES` in `src/harness/registry.ts` (the array order is the display order).
 4. If the tool needs files written into its profile (an extension, an instructions block), put the templates in `templates/` and add the user-visible texts to the locale files.
-5. Run `bun run typecheck` and `bun test`; the architecture rules and the locale test catch a missing translation or a bypass of the executor.
+5. Run `bun run typecheck` and `bun test`; the architecture rules catch a missing translation or a bypass of the executor.
 
 The Antigravity module (`src/harness/antigravity.ts`, first added in commit `191e52a`) is a compact example: one MCP entry and one instructions block, no hooks or extension. It reports `verification: "unverified"` where the file format was taken from the tool's documentation and not exercised against a real install; say the same for a tool you could not try.
 
@@ -105,7 +105,7 @@ A provider is one entry of `PROVIDERS` in `src/core/llm.ts`.
 3. If its public API lists models for a key, add it to the list in `src/core/llm-models.ts` and to `LISTS_MODELS` in `assets/ui/views/llm.js`.
 4. Add the short help line under the form: a key in `assets/ui/locales/*.json` (all three languages) and an entry in `PROVIDER_HELP` in `assets/ui/views/llm.js`.
 5. Describe it in [docs/providers.md](docs/providers.md) and in the README provider table (all three READMEs).
-6. Run `bun run typecheck` and `bun test`; the locale test fails when a language lacks the key.
+6. Run `bun run typecheck` and `bun test`; the translation check in the architecture test fails when a language lacks the key.
 
 All current providers came in with the first commit (`2e925c3`); the `google-compatible` entry, its `case` in `complete()` and its `llm.05` help text are the closest template to copy.
 
@@ -125,7 +125,7 @@ To add a language (use a BCP 47 tag such as `ja` or `pt-BR`):
 1. Copy `en.json` to `<lang>.json` in both locale folders and translate the values. Keep the keys and the `{placeholders}` unchanged.
 2. Register it: add it to `LANGUAGES` in `src/core/i18n.ts` with its own name (for example `日本語`), import the server file into `MESSAGES` there, and import the page file into `UI_LOCALES` in `src/ui/assets.ts`.
 3. Add a work-summary prompt for it in `src/maintenance/summarizer.ts` (`bun run typecheck` points at the place).
-4. Run `bun test`: the locale test fails if a key is missing, extra, or has different placeholders, and the architecture rules fail if Korean or Chinese text is written outside the locale files.
+4. Run `bun test`: the translation check in the architecture test fails if a key is missing, extra, or has different placeholders, and the architecture rules fail if Korean or Chinese text is written outside the locale files.
 5. Optionally add `README.<lang>.md` and link it from every README's language line.
 
 Missing keys fall back to English, so a partial translation is still useful.

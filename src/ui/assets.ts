@@ -1,5 +1,5 @@
 // Static files of the web UI. Imported as text so bun build --compile embeds every one of them in gbrain-dock.exe;
-// a new file under assets/ui must be added here (test/ui-assets.test.ts checks that nothing is missing).
+// a new file under assets/ui must be added here.
 
 import appJs from "../../assets/ui/app.js" with { type: "text" };
 import coreJs from "../../assets/ui/core.js" with { type: "text" };

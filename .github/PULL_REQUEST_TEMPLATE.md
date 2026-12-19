@@ -5,8 +5,8 @@
 ## How it was checked
 
 - [ ] `bun run typecheck` passes
-- [ ] `bun test` passes (or the tests for the files I touched, with the reason I did not run all)
-- [ ] I added or updated tests for behaviour I changed
+- [ ] `bun test` passes (no test files or cases added for an ordinary change)
+- [ ] I ran the change and wrote down what I saw
 - [ ] User-visible text is in the locale files (`assets/ui/locales/`, `src/locales/`), not in code
 - [ ] I did not add lines to an architecture-rule `.allow` file
 - [ ] Docs or README updated if behaviour a user sees changed

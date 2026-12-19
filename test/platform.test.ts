@@ -64,6 +64,8 @@ describe("platform description", () => {
 
   test("ps output parsing", () => {
     expect(parseProcessList("  12 /a/b --x\n 345 c d\nnoise\n")).toEqual([{ pid: 12, args: "/a/b --x" }, { pid: 345, args: "c d" }]);
+    // PowerShell ends every line with CRLF
+    expect(parseProcessList("12 /a/b --x\r\n345 c d\r\n")).toEqual([{ pid: 12, args: "/a/b --x" }, { pid: 345, args: "c d" }]);
   });
 });
 

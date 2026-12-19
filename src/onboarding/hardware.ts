@@ -4,6 +4,7 @@
 import { statfsSync } from "node:fs";
 import { dirname } from "node:path";
 import { arch as hostArchitecture, platform as hostOperatingSystem, totalmem } from "node:os";
+import { spawnHidden } from "../core/hidden-process.ts";
 
 export type OperatingSystemId = "win32" | "darwin" | "linux";
 
@@ -42,7 +43,7 @@ const WINDOWS_NVIDIA_SMI = ["nvidia-smi", "C:\\Windows\\System32\\nvidia-smi.exe
 
 async function runWithTimeout(command: string[]): Promise<string | null> {
   try {
-    const child = Bun.spawn(command, { stdin: "ignore", stdout: "pipe", stderr: "ignore", windowsHide: true });
+    const child = spawnHidden(command, { stdout: "pipe", stderr: "ignore" });
     const timer = setTimeout(() => child.kill(), COMMAND_TIMEOUT_MILLISECONDS);
     const output = await new Response(child.stdout).text();
     clearTimeout(timer);

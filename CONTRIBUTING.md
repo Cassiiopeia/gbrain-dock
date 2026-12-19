@@ -107,7 +107,7 @@ A provider is one entry of `PROVIDERS` in `src/core/llm.ts`.
 5. Describe it in [docs/providers.md](docs/providers.md) and in the README provider table (all three READMEs).
 6. Run `bun run typecheck` and `bun test`; the locale test fails when a language lacks the key.
 
-The existing `google-compatible` entry is the closest template to copy.
+All current providers came in with the first commit (`2e925c3`); the `google-compatible` entry, its `case` in `complete()` and its `llm.05` help text are the closest template to copy.
 
 ## Adding a language
 

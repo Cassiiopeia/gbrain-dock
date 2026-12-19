@@ -105,7 +105,7 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 
 - 이 앱으로 팀 저장소를 설치하고 운영해야 한다: 참여는 되지만 만들기는 아직 안 됩니다([#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63)).
 - Linux를 쓴다: 아직 Linux 빌드가 없습니다([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)).
-- 지금 당장 서명된 바이너리가 필요하다: exe는 코드 서명이 없고 앱은 공증되지 않았습니다([#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)).
+- 지금 당장 서명된 Windows 바이너리가 필요하다: exe는 코드 서명이 없습니다([#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)). macOS 앱은 서명과 공증이 되어 있습니다.
 
 ## 기능
 

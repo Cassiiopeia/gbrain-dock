@@ -105,7 +105,7 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 
 - 需要用本应用安装并运行团队知识库：目前可以加入，但还不能创建（[#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63)）；
 - 使用 Linux：目前没有 Linux 构建（[#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)）；
-- 要求现在就使用已签名的二进制：exe 没有代码签名，应用也未经公证（[#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)）。
+- 要求现在就使用已签名的 Windows 二进制：exe 没有代码签名（[#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)）；macOS 应用已签名并经公证。
 
 ## 功能
 

@@ -105,7 +105,7 @@ It is built for the AI tools on one computer to share a local memory, with optio
 
 - you want this app to install and serve a team's store: you can join one, but not host one yet ([#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63));
 - you run Linux: there is no Linux build yet ([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13));
-- your policy requires signed binaries today: the exe is not code-signed and the app is not notarized ([#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)).
+- your policy requires a signed Windows binary today: the exe is not code-signed ([#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)); the macOS app is signed and notarized.
 
 ## Features
 

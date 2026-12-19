@@ -1,0 +1,38 @@
+// Data safety: an uninstall asked for everything still never touches a brain or documents folder gbrain-dock did not create.
+
+import { expect, test } from "bun:test";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join, sep } from "node:path";
+import { uninstallCommand } from "../src/commands/uninstall.ts";
+import { defaultDocsFolderPath } from "../src/core/docs-default.ts";
+import { tempCtx } from "./engine-helpers.ts";
+
+test("the user's own brain and documents are not deleted, whatever the options ask", async () => {
+  const ctx = { ...tempCtx({ apply: true }), isolated: false };
+  const brainDir = join(ctx.gbrainHome, ".gbrain");
+  const documentsDir = defaultDocsFolderPath(ctx);
+  for (const dir of [brainDir, documentsDir]) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "page.md"), "# written by the user");
+  }
+  const removed: string[] = [];
+  await uninstallCommand(
+    ctx,
+    { command: "uninstall", positionals: [], flags: { "remove-data": true, "remove-brain": true, "remove-ollama": true } },
+    {
+      platform: "darwin",
+      removeHarness: async () => {},
+      stopServe: async () => {},
+      stopProcesses: async () => {},
+      removeDir: (dir) => void removed.push(dir),
+      reg: async () => ({ code: 0, stdout: "" }),
+      plan: { freeBytes: () => null },
+      leftovers: { exists: () => false, processes: async () => [] },
+    },
+  );
+  expect(removed).toContain(ctx.stateDir);
+  // Inside or equal to: ".gbrain-dock" only starts with the text ".gbrain", it is not inside it
+  const isInside = (dir: string, parent: string) => dir === parent || dir.startsWith(parent + sep);
+  expect(removed.filter((dir) => isInside(dir, brainDir) || isInside(dir, documentsDir))).toEqual([]);
+  expect(existsSync(join(brainDir, "page.md")) && existsSync(join(documentsDir, "page.md"))).toBe(true);
+});

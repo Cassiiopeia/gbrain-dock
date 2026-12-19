@@ -1291,6 +1291,13 @@ html, body {
 .uninstall-option-title { font-size: 13px; color: var(--text); line-height: 1.45; }
 .uninstall-option-meta { font-size: 11px; line-height: 1.35; color: var(--text-muted); overflow-wrap: anywhere; }
 .uninstall-confirm-box { display: flex; flex-direction: column; gap: 6px; padding-top: 2px; }
+.uninstall-plan { display: flex; flex-direction: column; gap: 10px; }
+.uninstall-plan:empty { display: none; }
+.uninstall-plan-title { margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.uninstall-plan-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.uninstall-plan-list li { display: flex; flex-direction: column; gap: 1px; }
+.uninstall-plan-backup { margin: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.uninstall-plan-error { color: var(--err); }
 .uninstall-confirm-box.hidden { display: none; }
 #uninstall-result:empty { display: none; }
 .uninstall-delete-btn:disabled { background: var(--surface-2); border-color: var(--border); color: var(--text-muted); opacity: 0.65; cursor: not-allowed; }

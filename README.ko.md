@@ -120,7 +120,7 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 | **업데이트** | GBrain-Dock은 GitHub Releases에서 스스로 업데이트하고(자동 또는 수동, 롤백 지원), gbrain은 백업 후 업데이트하며 실패하면 되돌립니다. |
 | **로그, 트레이** | 합쳐 보는 로그와 비밀을 가린 내보내기, 상태·열기·의견·종료가 있는 트레이 아이콘. |
 | **의견 보내기** | 시스템 정보와 스크린샷이 채워진 GitHub 이슈를 엽니다. |
-| **제거** | Windows **설정 → 앱**에서: 프로그램만 제거(권장) 또는 설정·brain·Ollama까지 제거. |
+| **제거** | **설정 → 전체 삭제**(또는 Windows **설정 → 앱**): 먼저 계획을 보여 주고, GBrain-Dock이 만든 것만 지우며, 지우기 전에 백업하고, 끝나면 남은 것이 없는지 확인합니다. |
 
 ## LLM 고르기
 
@@ -217,16 +217,27 @@ gbrain-dock help
 
 ## 제거
 
-Windows: **설정 → 앱 → 설치된 앱 → GBrain-Dock → 제거**, 또는 `gbrain-dock uninstall --apply`. 창에서 함께 지울 것을 고릅니다.
+앱의 **설정 → 전체 삭제**(macOS·Windows) 또는 `gbrain-dock uninstall --apply`를 쓰세요. Windows는 **설정 → 앱 → 설치된 앱 → GBrain-Dock → 제거**에서도 같은 선택지가 나옵니다. 먼저 계획을 보여 줍니다. 무엇을 지우는지, 무엇을 남기고 왜 남기는지, 백업이 어디에 생기는지입니다.
 
 | 선택 | 지워지는 것 |
 |---|---|
-| 추가 항목 없음(권장) | 프로그램, 자동 시작, 트레이, 시작 메뉴 항목. 설정·brain·Ollama는 남아 다시 설치하면 이어서 쓸 수 있습니다 |
+| 추가 항목 없음(기본) | 프로그램, 자동 시작, 트레이, 시작 메뉴 항목, GBrain-Dock이 넣은 AI 도구 연결. 설정·brain·Ollama는 남아 다시 설치하면 이어서 쓸 수 있습니다 |
 | 설정과 API 키 | `~/.gbrain-dock/` (`--remove-data`) |
 | brain | `~/.gbrain/`, 저장된 페이지와 기억. 되돌릴 수 없습니다 (`--remove-brain`) |
 | Ollama와 모델 | GBrain-Dock이 설치한 Ollama (`--remove-ollama`) |
 
-`--apply` 없이 `gbrain-dock uninstall`을 실행하면 무엇을 지우는지 미리 보여 줍니다. macOS에서는 앱을 종료하고 `/Applications/GBrain-Dock.app`을 지우세요. 먼저 `gbrain-dock harness remove --apply`로 AI 도구 연결을 해제합니다.
+- GBrain-Dock이 만든 것만 지웁니다. 원래 쓰던 gbrain·Ollama·문서 폴더·AI 도구 항목은 위 옵션을 켜도 남고, 계획에 항목별 이유가 나옵니다.
+- 데이터를 지우기 전에 `~/gbrain-dock-uninstall-backup-<시각>/`에 복사본을 만듭니다. 디스크 여유가 모자라면 아무것도 지우지 않고 부족한 용량을 알려 줍니다.
+- 끝나면 남은 것(파일, 로그인 항목, 실행 중인 프로세스)을 확인해 지우지 못한 것을 알려 줍니다.
+- `--apply` 없이 `gbrain-dock uninstall`을 실행하면 계획만 보여 줍니다.
+
+**macOS: 앱을 휴지통으로 끌어다 버리기만 하지 마세요.** 그 뒤에는 아무것도 실행되지 않아 로그인 항목과 AI 도구 연결이 남습니다. 먼저 **설정 → 전체 삭제**를 쓰고 앱을 휴지통에 버리세요. 이미 끌어다 버렸다면 한 줄이면 됩니다.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Cassiiopeia/gbrain-dock/main/scripts/uninstall-mac.sh | sh
+```
+
+최신 릴리스를 받아 sha256을 확인하고, 계획을 보여 준 뒤 지우기 전에 한 번 더 묻습니다.
 
 ## 안전
 

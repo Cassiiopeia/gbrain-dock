@@ -13,6 +13,7 @@ import { registerUninstallEntry } from "../core/uninstall-entry.ts";
 import { VERSION } from "../version.ts";
 import { compareSemver, isSemver } from "../core/semver.ts";
 import { ensureDefaultAutostart, type DefaultAutostartResult, type RegRunner } from "../core/autostart.ts";
+import { recordCurrentFacts } from "../uninstall/manifest.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { uiUrl as uiPageUrl } from "../core/endpoints.ts";
@@ -124,6 +125,7 @@ export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps
   const connect = deps.connect ?? ((c: Ctx) => connectEngine(c));
   const onboarding = needsOnboarding(ctx);
   const autostart = await ensureDefaultAutostart(ctx, { reg: deps.reg, exeExists: deps.exeExists });
+  recordCurrentFacts(ctx);
 
   let running = await connect(ctx);
   // A running supervisor older than this exe is replaced; one that cannot be stopped keeps running and its window opens as before

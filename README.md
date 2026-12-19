@@ -120,7 +120,7 @@ It is built for the AI tools on one computer to share a local memory, with optio
 | **Updates** | GBrain-Dock updates itself from GitHub Releases (automatic, or on demand with a rollback); gbrain itself is updated with a backup and rollback. |
 | **Logs, tray** | One merged log view you can export with secrets masked; a tray icon with status, open, feedback and quit. |
 | **Feedback** | **Send feedback** opens a GitHub issue with your system details and screenshots filled in. |
-| **Uninstall** | From Windows **Settings → Apps**: remove the program only (recommended), or also your settings, brain and Ollama. |
+| **Uninstall** | **Settings → Delete everything** (or Windows **Settings → Apps**): shows a plan first, removes only what GBrain-Dock created, backs up your data before deleting any, then checks nothing is left. |
 
 ## Choosing an LLM
 
@@ -217,16 +217,27 @@ Logs are in `~/.gbrain-dock/logs/`, or open the **Logs** page.
 
 ## Uninstall
 
-Windows: **Settings → Apps → Installed apps → GBrain-Dock → Uninstall**, or `gbrain-dock uninstall --apply`. A window asks what else to remove:
+Use **Settings → Delete everything** in the app (macOS and Windows), or `gbrain-dock uninstall --apply`. On Windows **Settings → Apps → Installed apps → GBrain-Dock → Uninstall** opens the same choices. It first shows a plan: what will be deleted, what is kept and why, and where the backup goes.
 
 | Choice | Removed |
 |---|---|
-| Nothing extra (recommended) | the program, autostart, tray and Start menu entry; settings, brain and Ollama stay, so a reinstall picks up where you left off |
+| Nothing extra (default) | the program, autostart, tray and Start menu entry, the AI tool connections GBrain-Dock added; settings, brain and Ollama stay, so a reinstall picks up where you left off |
 | Settings and API key | `~/.gbrain-dock/` (`--remove-data`) |
 | Brain | `~/.gbrain/`, your saved pages and memories, cannot be undone (`--remove-brain`) |
 | Ollama and models | the Ollama GBrain-Dock installed (`--remove-ollama`) |
 
-`gbrain-dock uninstall` without `--apply` lists what would happen. On macOS, quit the app and delete `/Applications/GBrain-Dock.app`; run `gbrain-dock harness remove --apply` first to disconnect the AI tools.
+- Only what GBrain-Dock created is deleted. A gbrain, Ollama, documents folder or AI tool entry you had before stays, even with the options above; the plan lists each one with the reason.
+- Before data is deleted, a copy goes to `~/gbrain-dock-uninstall-backup-<time>/`. If the disk has too little room for it, nothing is deleted and you are told how much is missing.
+- At the end it checks for leftovers (files, login entry, running processes) and lists any it could not remove.
+- `gbrain-dock uninstall` without `--apply` only shows the plan.
+
+**macOS: do not just drag the app to the Trash.** Nothing runs after that, so the login entry and AI tool connections stay behind. Use **Settings → Delete everything** first, then drag the app to the Trash. If you already dragged it, run this one line:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Cassiiopeia/gbrain-dock/main/scripts/uninstall-mac.sh | sh
+```
+
+It downloads the latest release, checks its sha256, shows the plan and asks before it deletes anything.
 
 ## Safety
 

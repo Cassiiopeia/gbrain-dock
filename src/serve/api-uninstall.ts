@@ -4,11 +4,17 @@
 import type { Ctx } from "../core/context.ts";
 import { ok, DockError } from "../core/contract.ts";
 import { isUninstallConfirmed, parseUninstallChoices, startUninstall, UNINSTALL_CONFIRM_NAME, uninstallOptions } from "../core/uninstall-launch.ts";
+import { buildUninstallPlan } from "../uninstall/plan.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 
 export function uninstallRoutes(deps: { requestCtx: (apply: boolean) => Ctx }): Record<string, RouteHandler> {
   return {
     "GET /uninstall/options": async () => ok("uninstall", "options", { confirmName: UNINSTALL_CONFIRM_NAME, options: await uninstallOptions(deps.requestCtx(false)) }),
+    // What a run with these choices deletes and keeps (with reasons) and the backup it needs; reads only
+    "POST /uninstall/plan": async (req) => {
+      const request = await body<{ choices?: unknown }>(req);
+      return ok("uninstall", "plan", await buildUninstallPlan(deps.requestCtx(false), parseUninstallChoices(request.choices)));
+    },
     "POST /uninstall/run": async (req) => {
       const request = await body<{ confirm?: unknown; choices?: unknown }>(req);
       if (!isUninstallConfirmed(request.confirm)) throw new DockError("bad_request", `confirm must be ${UNINSTALL_CONFIRM_NAME}`);

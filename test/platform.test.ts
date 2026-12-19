@@ -182,6 +182,8 @@ describe("macOS uninstall", () => {
         removeDir: (dir) => removed.push(dir.replace(/\\/g, "/")),
         stopProcesses: async (prefixes) => void stopped.push(prefixes),
         reg: async () => ({ code: 0, stdout: "" }),
+        // The recorder deletes nothing for real: the leftover scan treats everything as gone (any host platform)
+        leftovers: { exists: () => false, processes: async () => [] },
       },
     );
     expect(result.code).toBe("removed");

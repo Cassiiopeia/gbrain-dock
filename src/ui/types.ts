@@ -29,8 +29,8 @@ export type { StorageLocation } from "../core/contract.ts";
 import type { UninstallOptionView } from "../core/uninstall-launch.ts";
 import type { UninstallChoices } from "../core/uninstall-dialog.ts";
 export type { UninstallChoices, UninstallOptionView };
-import type { NetworkSettings, SettingsPatch, SettingsView, StorageView, UninstallOptions } from "./types-settings.ts";
-export type { NetworkSettings, ScheduleSettings, SettingsPatch, SettingsView, StorageView, SummarySettings, UninstallOptions } from "./types-settings.ts";
+import type { NetworkSettings, SettingsPatch, SettingsView, StorageView, UninstallOptions, UninstallPlanView } from "./types-settings.ts";
+export type { NetworkSettings, ScheduleSettings, SettingsPatch, SettingsView, StorageView, SummarySettings, UninstallOptions, UninstallPlanView } from "./types-settings.ts";
 export type { CaptureItem, MaintenanceProgress } from "../core/maintenance-progress.ts";
 export type { AddFoldersRequestItem, AddFoldersResult, DocsFolderEntry, DocsFolderState, DocsSubfolder } from "./types-folders.ts";
 export type { LogFileList } from "../logs/files.ts";
@@ -390,6 +390,8 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   cleanupStorage(): Promise<{ freedBytes: number; removed: number; storage: StorageView }>;
   /** What the uninstall dialog offers besides the program, with the folders and sizes each deletes. */
   getUninstallOptions(): Promise<UninstallOptions>;
+  /** What a removal with these choices deletes and keeps, with the reasons, and the backup it makes first. */
+  getUninstallPlan(choices: UninstallChoices): Promise<UninstallPlanView>;
   /** Starts the removal with the chosen data (after `confirm` matches the product name). This engine is stopped by it, so the answer may never arrive. */
   runUninstall(confirm: string, choices: UninstallChoices): Promise<{ started: true }>;
 }

@@ -12,6 +12,7 @@ import type { GbrainRunner } from "../core/gbrain.ts";
 import { installGbrainPackage } from "../core/runtime-install.ts";
 import { setSecret } from "../core/secrets.ts";
 import { hostPlatform, type Platform } from "../core/platform.ts";
+import { recordCreated } from "../uninstall/manifest.ts";
 
 /** `bun install -g <ref>` without git; picks an npm registry that answers and applies the update TLS settings. */
 export async function realInstallGbrain(ctx: Ctx, bun: string, ref: string): Promise<{ ok: boolean; detail: string }> {
@@ -87,9 +88,12 @@ export function writeBrainAi(ctx: Ctx, change: Record<string, string>): string |
 export async function initBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
   // An empty brain over a restorable one would hide it
   if (readUpdateState(ctx).isRestoreNeeded) throw new DockError("restore_needed", "the brain could not be put back after an update; a backup holds it", "gbrain-dock gbrain-update --rollback --apply");
+  const isBrainNew = !inspectBrain(ctx).initialized;
   const run = await gbrain.run(brainInitArgs(ctx.config), { timeoutMs: 600_000 });
   if (run.exitCode !== 0) throw new Error(`gbrain init exited ${run.exitCode}: ${(run.stderr || run.stdout).trim().split("\n").slice(-1)[0] ?? ""}`);
   if (!inspectBrain(ctx).initialized) throw new Error("gbrain init finished but no brain was found");
+  // The uninstall may delete this brain only when gbrain-dock made it
+  if (isBrainNew) recordCreated(ctx, "brain-folder", join(ctx.gbrainHome, ".gbrain"));
 }
 
 /** Revoke an active token of the configured name, issue a new one and store it (DPAPI). */

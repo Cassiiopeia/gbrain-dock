@@ -47,7 +47,7 @@
   },
   "capture": {
     "sessions": true,
-    "maskSecrets": false,
+    "maskSecrets": true,
     "shouldSkipNonConversations": true
   },
   "features": {

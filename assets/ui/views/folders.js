@@ -35,9 +35,10 @@ const FILTERS = [
 function reasonText(error) {
   if (!error) return "";
   if (/timed out|timeout/i.test(error)) return t("folders.reasonTimeout");
-  const code = /exit code (\d+)/i.exec(error);
-  if (code) return t("folders.reasonExitCode", { code: code[1] });
-  return error;
+  if (/lock|busy|another process/i.test(error)) return t("folders.busyStore");
+  if (/ollama|embedding/i.test(error)) return t("folders.noModel");
+  if (/EACCES|permission|ENOENT|not readable/i.test(error)) return t("folders.unreadable");
+  return t("folders.importProblem");
 }
 
 function folderStatusHtml(folder, { showReason = true } = {}) {
@@ -45,11 +46,13 @@ function folderStatusHtml(folder, { showReason = true } = {}) {
   const changed = folder.status === "idle" && folder.changed === true;
   const stateText = changed ? t("folders.stateChanged") : folder.status === "idle" && !folder.lastIndexedAt ? t("folders.stateWaiting") : meta.label;
   const hint = !showReason ? "" : folder.status === "missing" ? t("folders.missingHint") : folder.status === "error" ? reasonText(folder.error) : "";
-  return `<span class="pill ${changed ? "pill-info" : meta.cls}" title="${esc(changed ? t("folders.changedTitle") : folder.error ?? "")}">${icon(changed ? "refresh" : meta.icon, { size: 13, className: `status-icon${folder.status === "indexing" ? " spin" : ""}` })}<span>${stateText}</span></span>${hint ? `<div class="muted folder-reason">${esc(hint)}</div>` : ""}`;
+  return `<span class="pill ${changed ? "pill-info" : meta.cls}" title="${esc(changed ? t("folders.changedTitle") : folder.error ?? "")}">${icon(changed ? "refresh" : meta.icon, { size: 13, className: `status-icon${folder.status === "indexing" ? " spin" : ""}` })}<span>${stateText}</span></span>${hint ? `<div class="muted folder-reason">${esc(hint)}${folder.error && folder.status === "error" ? `<details><summary>${t("firstRunSessions.details")}</summary><pre>${esc(folder.error)}</pre></details>` : ""}</div>` : ""}`;
 }
 
 function countText(folder) {
-  return folder.docCount === null || folder.docCount === undefined ? "-" : t("folders.docCount", { count: esc(folder.docCount) });
+  const counts = folder.counts ?? (!folder.wildcard && folder.folders?.[0]?.counts);
+  const summary = counts ? `<div class="muted">${esc(t("folders.results", counts))}</div>` : "";
+  return folder.docCount === null || folder.docCount === undefined ? "-" : t("folders.docCount", { count: esc(folder.docCount) }) + summary;
 }
 
 function timeText(folder) {

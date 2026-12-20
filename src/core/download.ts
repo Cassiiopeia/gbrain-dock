@@ -239,7 +239,7 @@ export function saveConfigValues(ctx: Ctx, values: [string[], unknown][]): void 
   const file = configPath(ctx.stateDir);
   const read = readJsonObject(file);
   if (read.state === "invalid") throw new DockError("config_invalid", `${file} is invalid: ${read.error}`, `fix or delete ${file}`);
-  const base: Record<string, unknown> = read.state === "ok" ? read.value : {};
+  const base: Record<string, unknown> = read.state === "ok" ? read.value : { capture: { maskSecrets: ctx.config.capture.maskSecrets } };
   for (const [path, value] of values) {
     setPointer(base, path, value);
     setPointer(ctx.config as unknown as Record<string, unknown>, path, value);

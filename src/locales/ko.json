@@ -1,4 +1,8 @@
 {
+  "embedding.error.retry": "이전 상태를 복구했습니다. 모델과 연결을 확인하고 다시 시도하세요.",
+  "embedding.error.stopped": "중지했습니다. 이전 데이터와 설정을 복구했습니다.",
+  "embedding.error.restore": "복구하지 못했습니다. 다시 시도하기 전에 백업을 확인하세요.",
+  "embedding.error.owner": "직접 관리하는 gbrain에서 검색 모델을 변경하세요.",
   "setup.targetChanged": "선택한 브레인이 바뀌었거나 설정을 읽을 수 없습니다. 선택을 확인하고 설정을 다시 시도하세요.",
   "setup.authListFailed": "토큰 목록을 읽을 수 없어 토큰을 변경하지 않았습니다.",
   "launch.01": "로그인 시 자동 시작: 켜짐 (끄려면 gbrain-dock autostart off --apply, 관리 화면 설정 또는 트레이 메뉴)",
@@ -725,7 +729,7 @@
   "embedding.off.detail": "뜻으로 찾기 없이 시작했습니다. 검색은 단어로만 합니다.",
   "embedding.change.nothing": "바꿀 내용이 없습니다.",
   "embedding.change.disabled": "뜻으로 찾기를 껐습니다. 검색은 단어로만 하며 페이지와 사실은 그대로입니다.",
-  "embedding.change.enabled": "뜻으로 찾기를 켰습니다. 기존 페이지의 검색 색인을 백그라운드에서 만듭니다.",
+  "embedding.change.enabled": "뜻으로 찾기를 켰습니다. 색인을 만들었습니다.",
   "embedding.change.moved": "이제 {model}로 검색합니다. 페이지와 사실은 그대로입니다.",
   "embedding.error.source": "이 PC, 회사 Ollama, 뜻으로 찾기 없음 중 하나를 고르세요.",
   "embedding.error.model": "{model}은(는) 검색 모델 목록에 없습니다.",

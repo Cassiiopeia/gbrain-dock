@@ -5,7 +5,8 @@ import { extname, join, relative, resolve } from "node:path";
 import type { AppConfig } from "../core/config.ts";
 import { expandDocsPath, pathKey } from "../core/docs-folders.ts";
 import type { Ctx } from "../core/context.ts";
-import type { MaintenanceStep } from "../core/contract.ts";
+import { redactText } from "../core/redact.ts";
+import type { ImportCounts, MaintenanceStep } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
 import { appendRotating, rotateLogFile } from "../core/log-rotate.ts";
 import { readJsonObject, sha256, writeJsonAtomic } from "../core/fsutil.ts";
@@ -29,6 +30,7 @@ export interface IngestStateEntry {
   importedAt: string;
   /** Documents counted at the last successful import or unchanged check. */
   docCount?: number;
+  counts?: ImportCounts;
   /** Last run that found the folder unchanged. */
   checkedAt?: string;
   /** Last failed attempt (import failed, folder missing); cleared by the next success. */
@@ -170,9 +172,10 @@ export function changedTargets(ctx: Ctx, targets: IngestTarget[]): { changed: Ch
 }
 
 /** Record a successful import of the target with the scan taken before it ran. */
-export function markImported(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, fingerprint: string, docCount?: number): void {
+export function markImported(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, fingerprint: string, docCount?: number, counts?: ImportCounts): void {
   updateState(ctx, (targets) => {
     const entry: IngestStateEntry = { source: target.source, folder: target.folder, fingerprint, importedAt: ctx.now().toISOString() };
+    if (counts) entry.counts = counts;
     if (docCount !== undefined) entry.docCount = docCount;
     targets[targetKey(target)] = entry;
   });
@@ -188,6 +191,7 @@ export function markUnchanged(ctx: Ctx, list: UnchangedTarget[]): void {
       if (!entry) continue;
       entry.docCount = target.docCount;
       entry.checkedAt = at;
+      entry.counts = { imported: 0, unchanged: target.docCount, failed: 0, skipped: 0 };
       delete entry.error;
       delete entry.errorAt;
     }
@@ -195,10 +199,12 @@ export function markUnchanged(ctx: Ctx, list: UnchangedTarget[]): void {
 }
 
 /** Record a failed attempt; the last successful import (fingerprint, time) stays. */
-export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string): void {
+export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string, counts?: ImportCounts, docCount?: number): void {
   updateState(ctx, (targets) => {
     const key = targetKey(target);
     const entry = targets[key] ?? { source: target.source, folder: target.folder, fingerprint: "", importedAt: "" };
+    if (docCount !== undefined) entry.docCount = docCount;
+    entry.counts = counts;
     entry.error = error;
     entry.errorAt = ctx.now().toISOString();
     targets[key] = entry;
@@ -218,7 +224,7 @@ function importRoot(folder: string): string {
 
 export function importArgs(config: AppConfig, target: Pick<IngestTarget, "source" | "folder">): string[] {
   // The later embed step handles vectors so import works without a model.
-  const args = ["import", importRoot(target.folder), "--source", target.source, "--no-embed"];
+  const args = ["import", importRoot(target.folder), "--source", target.source, "--no-embed", "--json"];
   if (config.ingest.allowNoncanonicalRoot) args.push("--allow-noncanonical-root");
   args.push("--workers", String(config.ingest.workers));
   return args;
@@ -266,7 +272,7 @@ export async function runCliStep(
   onChunk?: (text: string) => void,
   idleMs?: number,
   signal?: AbortSignal,
-): Promise<MaintenanceStep & { ok: boolean; issue: string | null }> {
+): Promise<MaintenanceStep & { ok: boolean; issue: string | null; counts?: ImportCounts }> {
   const started = now();
   appendLog(logPath, `\n=== ${logTime(started)} gbrain ${args.join(" ")}\n`);
   const seconds = () => Math.max(0, Math.floor((now().getTime() - started.getTime()) / 1000));
@@ -287,8 +293,18 @@ export async function runCliStep(
     const reason = run.stalled ? m("ingest.stalled", { minutes: minutesText(idleMs ?? timeoutMs) }) : m("ingest.02", { timeoutMs: minutesText(timeoutMs) });
     return { name, result: "timeout", seconds: seconds(), detail: null, ok: false, issue: `${name}${reason}` };
   }
+  // The engine includes unchanged and malformed inputs in skipped. Report disjoint counts.
+  const report = name === "import" ? run.json as Record<string, unknown> | null : null;
+  const counts = report && typeof report.imported === "number" ? {
+    imported: report.imported, unchanged: Number(report.unchanged ?? 0),
+    skipped: Number(report.malformed_skipped ?? 0), failed: Number(report.errors ?? 0),
+  } : undefined;
+  if (name === "import" && (run.exitCode !== 0 || counts?.failed)) {
+    const detail = redactText(run.stderr.trim() || run.stdout.trim()).slice(-1200);
+    return { name, result: "failed", seconds: seconds(), detail: null, ok: false, counts, issue: detail || "import: " + run.exitCode };
+  }
   if (run.exitCode !== 0) {
     return { name, result: `exit ${run.exitCode}`, seconds: seconds(), detail: null, ok: false, issue: `${name}${m("ingest.03", { exitCode: run.exitCode })}` };
   }
-  return { name, result: "ok", seconds: seconds(), detail: null, ok: true, issue: null };
+  return { name, result: "ok", seconds: seconds(), detail: null, ok: true, issue: null, counts };
 }

@@ -1,4 +1,8 @@
 {
+  "embedding.error.retry": "已恢复之前的状态。请检查模型和连接后重试。",
+  "embedding.error.stopped": "已停止。已恢复之前的数据和设置。",
+  "embedding.error.restore": "恢复失败。重试前请检查备份。",
+  "embedding.error.owner": "请在原有的 gbrain 中管理搜索模型。",
   "setup.targetChanged": "所选知识库已更改或无法读取设置。请确认后重新设置。",
   "setup.authListFailed": "无法读取令牌列表，未更改任何令牌。",
   "launch.01": "登录时自动启动：开（关闭方法：gbrain-dock autostart off --apply、设置页面或托盘菜单）",
@@ -725,7 +729,7 @@
   "embedding.off.detail": "未启用按含义搜索，搜索只按关键词进行。",
   "embedding.change.nothing": "没有需要更改的内容。",
   "embedding.change.disabled": "已关闭按含义搜索。搜索只按关键词进行，页面和事实保持不变。",
-  "embedding.change.enabled": "已开启按含义搜索。现有页面的搜索索引将在后台生成。",
+  "embedding.change.enabled": "已开启语义搜索并完成索引。",
   "embedding.change.moved": "现在使用 {model} 搜索。页面和事实保持不变。",
   "embedding.error.source": "请在这台电脑、公司 Ollama、不启用按含义搜索中选择一项。",
   "embedding.error.model": "{model} 不在搜索模型列表中。",

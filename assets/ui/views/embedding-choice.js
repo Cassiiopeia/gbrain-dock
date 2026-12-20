@@ -111,6 +111,11 @@ export function changeLine(change) {
   if (!change || change.phase === "idle") return null;
   if (change.phase === "failed") return { text: t("embedding.change.failed", { error: change.error ?? "" }), isError: true, isRunning: false };
   if (change.phase === "done") return { text: change.message ?? t("embedding.change.done"), isError: false, isRunning: false };
-  if (change.phase === "embedding" && change.progress) return { text: t("embedding.change.embedding", { done: change.progress.done.toLocaleString(), total: change.progress.total.toLocaleString() }), isError: false, isRunning: true };
+  if (change.progress) {
+    const { done, total, eta } = change.progress;
+    const progress = change.phase === "embedding" ? t("embedding.change.embedding", { done: done.toLocaleString(), total: total.toLocaleString() }) : t("embedding.download", { n: Math.floor(100 * done / total) });
+    const remaining = eta ? t("embedding.remaining", { n: Math.max(1, Math.ceil((Date.parse(eta) - Date.now()) / 60000)) }) : "";
+    return { text: [progress, remaining].filter(Boolean).join(" · "), isError: false, isRunning: true };
+  }
   return { text: t(change.phase === "queued" ? "embedding.change.queued" : "embedding.change.switching"), isError: false, isRunning: true };
 }

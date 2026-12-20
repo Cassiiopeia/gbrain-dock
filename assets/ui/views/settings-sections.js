@@ -12,7 +12,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 export function storeSectionHtml(capture) {
   return sectionHtml({ title: t("settingsSections.storeTitle"), concept: "store", about: CONCEPTS.store.about, id: "set-sec-store" }, [
     rowHtml({ label: t("settingsSections.storeLiveLabel"), help: t("settingsSections.storeLiveHelp"), control: toggleHtml("set-store-sessions", capture.sessions, t("settingsSections.storeLiveLabel")) }),
-    rowHtml({ label: t("settingsSections.maskLabel"), help: t("settingsSections.maskHelp"), control: toggleHtml("set-store-mask", capture.maskSecrets, t("settingsSections.maskLabel")) }),
+    rowHtml({ label: t("settingsSections.maskLabel"), help: capture.maskSecrets ? t("settingsSections.maskHelp") : t("firstRunSessions.noteMaskedOff"), control: toggleHtml("set-store-mask", capture.maskSecrets, t("settingsSections.maskLabel")) }),
     rowHtml({ label: t("settingsSections.skipNonConversationsLabel"), help: t("settingsSections.skipNonConversationsHelp"), control: toggleHtml("set-store-skip", capture.shouldSkipNonConversations, t("settingsSections.skipNonConversationsLabel")) }),
   ]);
 }

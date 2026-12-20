@@ -1,4 +1,8 @@
 {
+  "embedding.error.retry": "Restored the previous state. Check the model and connection, then retry.",
+  "embedding.error.stopped": "Stopped. Previous data and settings restored.",
+  "embedding.error.restore": "Recovery failed. Check the backup before retrying.",
+  "embedding.error.owner": "Manage the search model in your existing gbrain.",
   "setup.targetChanged": "The selected brain changed or its settings are unavailable. Check the selection and retry setup.",
   "setup.authListFailed": "Could not read the token list. No token was changed.",
   "launch.01": "Start at sign-in: on (to switch off: gbrain-dock autostart off --apply, Settings, or the tray menu)",
@@ -725,7 +729,7 @@
   "embedding.off.detail": "Started without search by meaning; search works by words only.",
   "embedding.change.nothing": "Nothing to change.",
   "embedding.change.disabled": "Search by meaning is off. Search works by words only; pages and facts are kept.",
-  "embedding.change.enabled": "Search by meaning is on. The search index of the existing pages is made in the background.",
+  "embedding.change.enabled": "Search by meaning is on. Indexing is complete.",
   "embedding.change.moved": "Search now uses {model}. Pages and facts were kept.",
   "embedding.error.source": "Choose one of: this PC, a company Ollama, or no search by meaning.",
   "embedding.error.model": "{model} is not one of the search models.",

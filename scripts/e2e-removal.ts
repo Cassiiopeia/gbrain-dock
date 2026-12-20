@@ -3,7 +3,7 @@
 //   (program only / cancel / everything, also while running), screenshots, and a list of everything that must be gone.
 // Runs only on a throwaway Windows machine (GBRAIN_DOCK_E2E_REAL=1). It refuses when an install or data is already there.
 
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Box, run as runProgram } from "./e2e.ts";
@@ -202,7 +202,11 @@ export async function removal(h: Helpers): Promise<void> {
     console.log("  use: settings, brain data, AI tool connections");
     await h.run(box, ["config", "--set", "update.check=false", "--apply"]);
     mkdirSync(join(brainDir, "brain.pglite"), { recursive: true });
+    // This fixture has no Dock creation record. Neither it nor unselected backups may be removed.
     writeFileSync(join(brainDir, "brain.pglite", "marker.txt"), "kept?");
+    mkdirSync(join(stateDir, "backups"), { recursive: true });
+    const backupMarker = join(stateDir, "backups", "user-backup.txt");
+    writeFileSync(backupMarker, "original");
     const secret = Bun.spawn([installed, "secret", "set", "mcp-token", "--stdin", "--apply"], { stdin: new Blob(["e2e-token"]), stdout: "pipe", stderr: "pipe", env: { ...process.env, GBRAIN_DOCK_HEADLESS: "1" } });
     await secret.exited;
     await h.run(box, ["harness", "apply", "--apply"], { allowFail: true });
@@ -292,12 +296,14 @@ export async function removal(h: Helpers): Promise<void> {
       driver("click", uninstallWindow, "Uninstall");
       expect(await isUninstallFinished(), "the program and its list entry are gone");
     }
-    await until(() => !existsSync(stateDir) && !existsSync(brainDir), 30);
+    await until(() => !existsSync(join(stateDir, "config.json")), 30);
 
-    console.log("  nothing is left");
+    console.log("  only protected data remains");
     expect(!existsSync(installDir), "install folder is gone");
-    expect(!existsSync(stateDir), "settings folder is gone");
-    expect(!existsSync(brainDir), "brain folder is gone");
+    expect(existsSync(stateDir) && readdirSync(stateDir).join(",") === "backups", "only the unselected backups folder remains in settings");
+    expect(existsSync(backupMarker) && readFileSync(backupMarker, "utf8") === "original", "the backup is intact");
+    const marker = join(brainDir, "brain.pglite", "marker.txt");
+    expect(existsSync(marker) && readFileSync(marker, "utf8") === "kept?", "the user-created brain is intact");
     expect(!existsSync(shortcut), "Start menu entry is gone");
     expect(!registryValues(RUN_KEY)?.["gbrain-dock"], "sign-in start is gone");
     expect(!registryValues(APPS_KEY), "list entry is gone");

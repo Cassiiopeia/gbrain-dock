@@ -11,7 +11,7 @@
 
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -340,11 +340,14 @@ async function realInstall(): Promise<void> {
     await healthy(box);
 
     console.log("  remove everything, install again from nothing");
-    await uninstall(["--remove-data", "--remove-brain"]);
+    await uninstall(["--remove-data", "--remove-brain", "--remove-backups"]);
     check(!data.some(existsSync), "settings and brain are gone");
     await launch();
     check(!existsSync(join(data[1], "brain.pglite")), "the new install has no old brain");
-    await uninstall(["--remove-data", "--remove-brain"]);
+    await uninstall(["--remove-data", "--remove-brain", "--remove-backups"]);
+    // The reinstall did not initialize a new brain. Report any runtime metadata without removing it.
+    if (existsSync(data[1])) console.log("after reinstall: .gbrain entries", readdirSync(data[1]));
+    check(!existsSync(join(data[1], "brain.pglite")), "no database remains after the second removal");
   } finally {
     await stop(box);
     rmSync(downloads, { recursive: true, force: true });

@@ -76,8 +76,8 @@ export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDir:
 }
 
 // Windows refuses even lstat on the live PGlite endpoint. Filter it before cpSync probes it.
-const ipcSuffix = sep + join("brain.pglite", ".gbrain-persistence.sock");
-const copyOptions = { recursive: true, filter: (src: string) => !src.endsWith(ipcSuffix) };
+const ipcSuffixes = [".gbrain-persistence.sock", ".gbrain-resolve.sock"].map((name) => sep + join("brain.pglite", name));
+const copyOptions = { recursive: true, filter: (src: string) => !ipcSuffixes.some((suffix) => src.endsWith(suffix)) };
 
 /** Copies every source into the backup folder (readable by the user only). */
 export function runBackup(plan: BackupPlan): void {

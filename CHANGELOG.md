@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 0.25.0  
-**Last updated:** 2026-12-20T01:47:58Z  
+**Current version:** 0.25.1  
+**Last updated:** 2026-12-20T02:17:51Z  
+
+---
+
+## [0.25.1] - 2026-12-20
+
+**PR:** #349  
+
+**Bug fixes**
+- pass the label config as files for ghaction-github-labeler v7
 
 ---
 

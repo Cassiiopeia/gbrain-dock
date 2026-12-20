@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 0.24.2  
-**Last updated:** 2026-12-19T07:42:06Z  
+**Current version:** 0.25.0  
+**Last updated:** 2026-12-20T01:47:58Z  
+
+---
+
+## [0.25.0] - 2026-12-20
+
+**PR:** #346  
+
+**Bug Fixes**
+- Windows uninstall now skips the two PGlite communication sockets during backup. Other backup errors still stop removal.
+- Document import works with embeddings turned off. Folder results show imported, unchanged, skipped and failed counts.
+- Search model changes now explain the pause, back up the local store and restore it if indexing fails or you stop it. Dock leaves independently managed stores alone.
+- Fresh installations mask secrets before saving conversations. Upgrading preserves your previous choice. If masking is off, Setup offers to turn it on.
 
 ---
 

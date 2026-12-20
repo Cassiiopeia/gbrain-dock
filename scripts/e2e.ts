@@ -340,11 +340,11 @@ async function realInstall(): Promise<void> {
     await healthy(box);
 
     console.log("  remove everything, install again from nothing");
-    await uninstall(["--remove-data", "--remove-brain"]);
+    await uninstall(["--remove-data", "--remove-brain", "--remove-backups"]);
     check(!data.some(existsSync), "settings and brain are gone");
     await launch();
     check(!existsSync(join(data[1], "brain.pglite")), "the new install has no old brain");
-    await uninstall(["--remove-data", "--remove-brain"]);
+    await uninstall(["--remove-data", "--remove-brain", "--remove-backups"]);
   } finally {
     await stop(box);
     rmSync(downloads, { recursive: true, force: true });

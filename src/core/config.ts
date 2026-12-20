@@ -245,7 +245,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   paths: { bun: null, gbrainCli: null, gbrainHome: null, ollama: null, caFile: null },
   network: { proxy: null, noProxy: null, verifyTls: true, npmRegistry: null },
-  capture: { sessions: true, maskSecrets: false, shouldSkipNonConversations: true },
+  capture: { sessions: true, maskSecrets: true, shouldSkipNonConversations: true },
   features: { choices: {}, seen: [] },
   recall: { enabled: true, mode: "always", minPromptChars: 8, timeoutMs: 8000, pauseSeconds: 60, limit: 5, snippetChars: 400 },
   language: "en",
@@ -311,7 +311,11 @@ export function loadConfig(stateDir: string): AppConfig {
   const read = readJsonObject(file);
   if (read.state !== "ok") return base;
   const raw = read.value;
-  if (raw && typeof raw === "object" && !Array.isArray(raw) && migrateDocsConfig(raw)) saveMigrated(file, raw);
+  // Older sparse files inherited false. Pin that value before applying fresh-install defaults.
+  const capture = raw.capture ?? {};
+  const legacy = typeof capture === "object" && !Array.isArray(capture) && !("maskSecrets" in capture);
+  if (legacy) raw.capture = { ...capture, maskSecrets: false };
+  if (migrateDocsConfig(raw) || legacy) saveMigrated(file, raw);
   const config = merge(base, raw);
   config.docsFolders = normalizeDocsFolders(config.docsFolders, config.ingest.source);
   return config;

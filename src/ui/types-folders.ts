@@ -4,6 +4,7 @@ export type DocsFolderState = "idle" | "indexing" | "error" | "missing";
 
 /** One folder on disk: a plain entry's own folder, or one folder a "*" entry expands to. */
 export interface DocsSubfolder {
+  counts?: import("../core/contract.ts").ImportCounts;
   path: string;
   /** Documents counted at the last import or check; null before the first run reached the folder. */
   docCount: number | null;

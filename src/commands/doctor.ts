@@ -3,6 +3,7 @@
 import { realBunVersion } from "../core/runtime-install.ts";
 import { existsSync } from "node:fs";
 import { planBunPath, type BunPathDeps } from "../core/bun-path.ts";
+import { readBrainEmbedding } from "../onboarding/embedding-choice.ts";
 import { brainValue, desiredBrainAi, gbrainVersionFromCli, inspectBrain, SCHEMA_SIZING_KEYS, type BrainInfo } from "../core/brain.ts";
 import { configPath } from "../core/config.ts";
 import { ok, type CommandResult } from "../core/contract.ts";
@@ -180,7 +181,7 @@ async function networkChecks(ctx: Ctx, fetchImpl: FetchLike | undefined): Promis
   const { url, embeddingModel } = ctx.config.ollama;
   const llm = await llmReachCheck(ctx, fetchImpl);
   // Embeddings off: no Ollama is needed, so nothing is probed and nothing fails
-  if (!ctx.config.ai.isEmbeddingEnabled) return [check("embeddings", "embeddings", true, "off (started without embeddings; search by words only)", "gbrain-dock embedding on"), llm];
+  if (!ctx.config.ai.isEmbeddingEnabled || readBrainEmbedding(ctx)?.isDisabled) return [check("embeddings", "embeddings", true, "off (started without embeddings; search by words only)", "gbrain-dock embedding set --recommended --apply"), llm];
   const ollama = await probeOllama(url, embeddingModel, { fetch: fetchImpl });
   const modelDetail = ollama.reachable ? (ollama.model ? "present" : `missing (have: ${ollama.models.join(", ") || "none"})`) : "Ollama not reachable";
   return [

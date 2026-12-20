@@ -8,7 +8,7 @@ import { dirname } from "node:path";
 import { findOllamaExe } from "../commands/setup-brain.ts";
 import { hostPlatform } from "../core/platform.ts";
 import type { OllamaStatus } from "../core/contract.ts";
-import type { Ctx } from "../core/context.ts";
+import { withSavedConfig, type Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { probeOllama, type FetchLike } from "./probes.ts";
 import { realProcessOps, type ProcessOps } from "./proc.ts";
@@ -179,6 +179,11 @@ export class OllamaService {
 
   start(): Promise<void> {
     return this.serial(async () => {
+      // Settings can install Ollama or change the model after the supervisor starts.
+      const saved = withSavedConfig(this.ctx);
+      this.ctx.config.ollama = saved.config.ollama;
+      this.ctx.config.paths.ollama = saved.config.paths.ollama;
+      this.ctx.config.ai.isEmbeddingEnabled = saved.config.ai.isEmbeddingEnabled;
       this.desired = true;
       this.userStopped = false;
       if (this.restartTimer) {

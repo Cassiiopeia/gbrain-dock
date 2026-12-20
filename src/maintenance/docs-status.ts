@@ -50,7 +50,7 @@ function isIndexingNow(run: MaintenanceRun | null, source: string, folder: strin
 
 function targetStatus(state: IngestStateEntry | undefined, source: string, folder: string, running: MaintenanceRun | null, scan: { extensions: string[]; exclude?: string[] }): DocsTargetStatus {
   const lastIndexedAt = latest(state?.importedAt, state?.checkedAt);
-  const row: DocsTargetStatus = { folder, status: "idle", docCount: state?.docCount ?? null, lastIndexedAt, error: null, changed: false };
+  const row: DocsTargetStatus = { folder, counts: state?.counts, status: "idle", docCount: state?.docCount ?? null, lastIndexedAt, error: null, changed: false };
   if (isIndexingNow(running, source, folder)) {
     row.status = "indexing";
     return row;

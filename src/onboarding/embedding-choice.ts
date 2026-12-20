@@ -1,6 +1,7 @@
 // The embedding choice of this PC: what is detected, what is recommended and why, what is selected now, and saving a new choice.
 // One source for the first-run guide, Settings and the CLI.
 
+import { canChangeEmbedding } from "./embedding-backup.ts";
 import { brainConfigPath, brainValue, inspectBrain } from "../core/brain.ts";
 import type { AppConfig } from "../core/config.ts";
 import { DockError } from "../core/contract.ts";
@@ -43,6 +44,7 @@ export interface EmbeddingChoiceView {
   current: { source: SelectableEmbeddingSource; modelId: string; ollamaUrl: string };
   /** The brain exists, so another model means re-embedding it. */
   hasBrain: boolean;
+  canChange?: boolean;
 }
 
 /** The settings a choice writes, to put back when the change on the brain fails. */
@@ -89,7 +91,7 @@ export interface EmbeddingChangeState {
   message: string | null;
   error: string | null;
   /** Chunks made and total while the vectors are made. */
-  progress: { done: number; total: number } | null;
+  progress: { done: number; total: number; eta?: string | null } | null;
 }
 
 export function currentEmbeddingSource(config: Pick<AppConfig, "ai" | "ollama">): SelectableEmbeddingSource {
@@ -141,7 +143,7 @@ export function buildEmbeddingChoiceView(input: RecommendationInput, current: Em
 export async function describeEmbeddingChoice(ctx: Ctx, probes: HardwareProbes = HOST_PROBES): Promise<EmbeddingChoiceView> {
   const input = await recommendationInputOf(ctx, probes);
   const current = { source: currentEmbeddingSource(ctx.config), modelId: ctx.config.ollama.embeddingModel, ollamaUrl: ctx.config.ollama.url };
-  return buildEmbeddingChoiceView(input, current, inspectBrain(ctx).initialized);
+  return { ...buildEmbeddingChoiceView(input, current, inspectBrain(ctx).initialized), canChange: canChangeEmbedding(ctx) };
 }
 
 function checkedChoice(choice: EmbeddingChoice): { model: EmbeddingModelInfo; ollamaUrl: string | null } {
@@ -186,6 +188,7 @@ export function readBrainEmbedding(ctx: Ctx): { model: string | null; dimensions
 
 /** The work a saved choice needs on an existing brain; a brain not created yet needs none (init reads the saved choice). */
 export function planEmbeddingTransition(ctx: Ctx, choice: EmbeddingChoice): EmbeddingPlan {
+  if (!canChangeEmbedding(ctx)) throw new DockError("bad_request", m("embedding.error.owner"));
   const { model } = checkedChoice(choice);
   const brain = readBrainEmbedding(ctx);
   const plan = (transition: EmbeddingTransition): EmbeddingPlan => ({ transition, modelId: model.id, dimensions: model.dimensions });

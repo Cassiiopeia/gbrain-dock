@@ -148,7 +148,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
   const routes: Record<string, (req: Request, url: URL) => Promise<CommandResult>> = {
     ...systemRoutes({ ctx: deps.ctx, requestCtx, reg: deps.reg, shutdown: deps.shutdown }),
     ...ollamaRoutes({ requestCtx, queue, needOllama, ollama: deps.ollama, fetch: deps.fetch }),
-    ...embeddingRoutes({ requestCtx, queue, maintenance: deps.maintenance, ollama: deps.ollama }),
+    ...embeddingRoutes({ requestCtx, queue, ollama: deps.ollama }),
     ...updateRoutes({ requestCtx, loadUpdate: deps.loadUpdate, selfUpdate: deps.selfUpdate }),
     ...docsDiscoverRoutes({ requestCtx, fetch: deps.fetch, discover: deps.discover }),
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),

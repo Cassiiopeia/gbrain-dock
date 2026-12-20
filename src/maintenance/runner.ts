@@ -2,6 +2,7 @@
 // embed stale chunks, then the session summaries (worklog), written through the running server's MCP endpoint.
 // Runs never overlap: a trigger while one runs is refused (manual) or skipped (schedule).
 
+import { readBrainEmbedding } from "../onboarding/embedding-choice.ts";
 import { readLastRun, touchesScope, writeLastRun } from "./last-runs.ts";
 import { type AppConfig } from "../core/config.ts";
 import { DockError, type MaintenanceRun, type MaintenanceStatus, type MaintenanceStep, type MaintenanceStepName } from "../core/contract.ts";
@@ -14,6 +15,7 @@ import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { MaintenanceQueue } from "../serve/queue.ts";
+import { estimateFinishAt } from "./progress-eta.ts";
 import { changedTargets, EMBED_ARGS, importArgs, ingestTargets, maintenanceLogPath, markFailed, markImported, markUnchanged, runCliStep } from "./ingest.ts";
 import type { McpClient } from "./mcp-client.ts";
 import { nextRunAt } from "./schedule.ts";
@@ -28,6 +30,12 @@ export const ALL_STEPS: MaintenanceStepName[] = ["import", "embed", "summarize"]
 /** The requested steps (all by default) without the embed pass while embeddings are off. */
 export function stepsToRun(config: Pick<AppConfig, "ai">, requested: MaintenanceStepName[] | undefined): MaintenanceStepName[] {
   return (requested ?? ALL_STEPS).filter((step) => step !== "embed" || config.ai.isEmbeddingEnabled);
+}
+
+// A copied brain can still have embeddings disabled even when the Dock defaults say otherwise.
+function activeSteps(ctx: Ctx, requested: MaintenanceStepName[] | undefined) {
+  const planned = stepsToRun(ctx.config, requested);
+  return planned.includes("embed") && readBrainEmbedding(ctx)?.isDisabled ? planned.filter((step) => step !== "embed") : planned;
 }
 
 /** Output of a crashed embedding model on a GPU driver problem (llama-server died: stack overrun, Vulkan queue error). */
@@ -150,7 +158,7 @@ export class MaintenanceRunner {
     if (this.current) throw new DockError("already_running", `a maintenance run started at ${this.current.startedAt} is still running`, "wait for it to finish (gbrain-dock maintenance)");
     const isSummaryOnly = request.steps?.length === 1 && request.steps[0] === "summarize";
     if (request.trigger === "manual" && isSummaryOnly && !this.freshCtx().config.summarize.enabled) throw new DockError("bad_request", m("runner.summaryOff"));
-    const run: MaintenanceRun = { trigger: request.trigger, startedAt: this.ctx.now().toISOString(), finishedAt: null, steps: [], issues: [], planned: stepsToRun(this.freshCtx().config, request.steps) };
+    const run: MaintenanceRun = { trigger: request.trigger, startedAt: this.ctx.now().toISOString(), finishedAt: null, steps: [], issues: [], planned: activeSteps(this.freshCtx(), request.steps) };
     this.current = run;
     this.abort = new AbortController();
     const done = this.execute(run, request)
@@ -171,7 +179,7 @@ export class MaintenanceRunner {
 
   private async execute(run: MaintenanceRun, request: RunRequest): Promise<void> {
     const ctx = this.freshCtx();
-    const steps = new Set(stepsToRun(ctx.config, request.steps));
+    const steps = new Set(activeSteps(ctx, request.steps));
     const logPath = maintenanceLogPath(ctx);
     this.log(`maintenance run started (${request.trigger}: ${[...steps].join(", ")})`);
 
@@ -221,10 +229,10 @@ export class MaintenanceRunner {
           const step = pushStep(run, "import");
           let outcome = await runCliStep(this.gbrain, "import", importArgs(ctx.config, target), importTimeoutMinutes * 60_000, logPath, ctx.now, undefined, stallMs, signal);
           // A failure that is neither a timeout nor a stop by the user is often transient (the brain was still starting or stopping), so it gets one more try.
-          if (!outcome.ok && outcome.result !== "timeout" && outcome.result !== "cancelled") outcome = await runCliStep(this.gbrain, "import", importArgs(ctx.config, target), importTimeoutMinutes * 60_000, logPath, ctx.now, undefined, stallMs, signal);
+          if (!outcome.ok && !outcome.counts && outcome.result !== "timeout" && outcome.result !== "cancelled") outcome = await runCliStep(this.gbrain, "import", importArgs(ctx.config, target), importTimeoutMinutes * 60_000, logPath, ctx.now, undefined, stallMs, signal);
           Object.assign(step, stepView(outcome), { detail: `${target.source}: ${target.folder}${outcome.detail ? ` (${outcome.detail})` : ""}` });
-          if (outcome.ok) markImported(ctx, target, target.fingerprint, target.docCount);
-          else markFailed(ctx, target, outcome.issue ?? outcome.result);
+          if (outcome.ok) markImported(ctx, target, target.fingerprint, target.docCount, outcome.counts);
+          else markFailed(ctx, target, outcome.issue ?? outcome.result, outcome.counts, target.docCount);
           if (!outcome.ok && outcome.result !== "cancelled") importFailures.push(outcome.issue ?? outcome.result);
           if (outcome.issue) run.issues.push(outcome.issue);
         }
@@ -335,10 +343,8 @@ function embedProgress(step: MaintenanceStep, now: () => Date): (text: string) =
       const total = Number(found[2]);
       const at = now().getTime();
       first ??= { at, done };
-      // Speed since the first report; the estimate waits until there is a minute of data to avoid wild guesses.
-      const seconds = (at - first.at) / 1000;
-      const speed = seconds >= 60 && done > first.done ? (done - first.done) / seconds : 0;
-      step.progress = { done, total, ...(speed ? { etaAt: new Date(at + ((total - done) / speed) * 1000).toISOString() } : {}) };
+      const etaAt = estimateFinishAt(first, { at, done }, total);
+      step.progress = { done, total, ...(etaAt ? { etaAt } : {}) };
       step.detail = progressText(step.progress);
     }
   };

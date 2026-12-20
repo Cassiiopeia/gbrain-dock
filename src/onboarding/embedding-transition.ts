@@ -22,15 +22,21 @@ function failureText(run: GbrainRun): string {
   return (run.stderr || run.stdout).trim().split("\n").slice(-1)[0] ?? "";
 }
 
-async function runGbrain(gbrain: GbrainRunner, args: string[], timeoutMs: number, onChunk?: (text: string) => void): Promise<string> {
-  const run = await gbrain.run(args, { timeoutMs, onChunk });
+async function runGbrain(gbrain: GbrainRunner, args: string[], timeoutMs: number, onChunk?: (text: string) => void, signal?: AbortSignal): Promise<string> {
+  const run = await gbrain.run(args, { timeoutMs, onChunk, signal });
   if (run.exitCode !== 0) throw new Error(`gbrain ${args.slice(0, 2).join(" ")} exited ${run.exitCode}: ${failureText(run)}`);
   return run.stdout.trim().split("\n").slice(-1)[0] ?? "";
 }
 
 /** Ollama and the model on this PC before gbrain talks to them (a remote Ollama is the company's to keep). */
 async function ensureLocalOllama(ctx: Ctx, onProgress?: ProgressFn): Promise<void> {
-  if (ctx.config.ollama.remote) return;
+  if (ctx.config.ollama.remote) {
+    for (const step of [ollamaStep, modelStep]) {
+      const probe = await step.check(ctx);
+      if (!probe.ok) throw new Error(probe.detail);
+    }
+    return;
+  }
   for (const part of [ollamaStep, modelStep]) {
     if ((await part.check(ctx)).ok) continue;
     const installed = await part.install(ctx, { onProgress });
@@ -39,6 +45,7 @@ async function ensureLocalOllama(ctx: Ctx, onProgress?: ProgressFn): Promise<voi
 }
 
 export interface TransitionHooks {
+  signal?: AbortSignal;
   onProgress?: ProgressFn;
   /** Lines the gbrain command prints while it works (re-embed progress). */
   onChunk?: (text: string) => void;
@@ -56,6 +63,7 @@ export async function runEmbeddingTransition(ctx: Ctx, gbrain: GbrainRunner, pla
     return m("embedding.change.disabled");
   }
   await ensureLocalOllama(ctx, hooks.onProgress);
+  hooks.signal?.throwIfAborted();
   if (managesOllama(ctx.config)) await hooks.startOllama?.();
   const dimensions = String(plan.dimensions);
   if (plan.transition === "enable-and-change-model") {
@@ -66,9 +74,11 @@ export async function runEmbeddingTransition(ctx: Ctx, gbrain: GbrainRunner, pla
   }
   if (plan.transition === "enable") {
     await runGbrain(gbrain, ["embeddings", "enable", "--embedding-model", gbrainModel, "--embedding-dimensions", dimensions], QUICK_COMMAND_TIMEOUT_MILLISECONDS);
+    hooks.signal?.throwIfAborted();
+    await runGbrain(gbrain, ["embed", "--stale"], REEMBED_TIMEOUT_MILLISECONDS, hooks.onChunk, hooks.signal);
     return m("embedding.change.enabled");
   }
   // Free of cost (--max-cost-usd 0): a local or company model never bills
-  await runGbrain(gbrain, ["migrate", "embeddings", "--to", gbrainModel, "--dim", dimensions, "--yes", "--max-cost-usd", "0", "--json"], REEMBED_TIMEOUT_MILLISECONDS, hooks.onChunk);
+  await runGbrain(gbrain, ["migrate", "embeddings", "--to", gbrainModel, "--dim", dimensions, "--yes", "--max-cost-usd", "0", "--json"], REEMBED_TIMEOUT_MILLISECONDS, hooks.onChunk, hooks.signal);
   return m("embedding.change.moved", { model: plan.modelId });
 }

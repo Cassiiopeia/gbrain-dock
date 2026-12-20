@@ -1,7 +1,7 @@
 // First-run sessions step: lists the connected AI tools and says how sessions are saved, as the settings really are
 // (session storage off: it says nothing is saved). "Done" goes to the sessions screen, "Skip" goes to the dashboard.
 
-import { apiFetch, esc, navigateTo } from "../core.js";
+import { showToast, apiFetch, esc, navigateTo } from "../core.js";
 import { t } from "../i18n.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 import { mountBackfill } from "./backfill.js";
@@ -50,7 +50,9 @@ export function mountSessionsStep(outer, { finish }) {
     host.querySelector("#fr-tools-section").innerHTML = sectionHtml({ title: t("firstRunSessions.toolsTitle"), about }, rows);
     const lines = noteLines(state);
     if (!lines.length) return;
-    const settingsButton = shouldOfferSettingsButton(state) ? `<div class="row"><button class="btn btn-sm" type="button" data-act="settings">${t("firstRunSessions.openSettings")}</button></div>` : "";
+    const enable = state.isSessionStorageOn && state.isSecretMaskingOn === false
+      ? `<button class="btn btn-primary btn-sm" type="button" data-act="mask">${t("firstRunSessions.enableMask")}</button>` : "";
+    const settingsButton = shouldOfferSettingsButton(state) ? `<div class="row">${enable}<button class="btn btn-sm" type="button" data-act="settings">${t("firstRunSessions.openSettings")}</button></div>` : "";
     host.querySelector("#fr-notes").innerHTML = `
       <section class="set-section">
         <h3 class="set-heading">${t("firstRunSessions.notesTitle")}</h3>
@@ -60,6 +62,18 @@ export function mountSessionsStep(outer, { finish }) {
 
   host.addEventListener("click", (event) => {
     const act = event.target.closest("[data-act]")?.dataset.act;
+    if (act === "mask") {
+      const button = event.target.closest("button");
+      button.disabled = true;
+      void apiFetch("/api/capture", { method: "POST", body: JSON.stringify({ maskSecrets: true }) }).then(() => {
+        if (!host.isConnected) return;
+        host.querySelector(".first-run-notes li:last-child").textContent = t("firstRunSessions.noteMasked");
+        button.remove();
+      }).catch((error) => {
+        button.disabled = false;
+        showToast(error.message, "err");
+      });
+    }
     if (act === "done") {
       finish();
       void navigateTo("sessions");

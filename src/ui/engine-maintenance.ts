@@ -19,6 +19,7 @@ export function mapFolderEntries(statuses: DocsFolderStatus[]): DocsFolderEntry[
   return statuses.map((entry) => {
     const folders: DocsSubfolder[] = entry.targets.map((target) => ({
       path: target.folder,
+      counts: target.counts,
       docCount: target.docCount,
       lastIndexedAt: target.lastIndexedAt,
       status: target.status,

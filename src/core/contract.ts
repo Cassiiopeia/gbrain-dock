@@ -204,7 +204,15 @@ export interface MaintenanceStatus {
 export type MaintenanceScope = "index" | "summary";
 
 /** One folder a docs entry stands for (a "*" pattern stands for several), with what the last runs recorded. */
+export interface ImportCounts {
+  imported: number;
+  unchanged: number;
+  skipped: number;
+  failed: number;
+}
+
 export interface DocsTargetStatus {
+  counts?: ImportCounts;
   folder: string;
   /** idle: waiting for the next run; indexing: a run is importing it now; error: the last attempt failed or the folder is gone. */
   status: "idle" | "indexing" | "error" | "missing";

@@ -1,3 +1,4 @@
+import { toLanguage } from "../core/i18n.ts";
 // Claude Code harness, one target per profile: user-scope mcpServers.gbrain in the profile's .claude.json, and the
 // brain-first block in CLAUDE.md (gbrain setup --instructions-only when gbrain is installed, else gbrain-dock's own block).
 // Hooks are only reported: gbrain's as official, Orca's and the user's as other; none are touched.
@@ -127,7 +128,7 @@ function officialArgv(launcher: string, isRemove: boolean): string[] {
 }
 
 export function blockBody(ctx: HarnessCtx): string {
-  if (ctx.config.language === "ko") {
+  if (toLanguage(ctx.config.language) === "ko") {
     return [
       "## 메모리: GBrain 먼저 확인",
       "",

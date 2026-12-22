@@ -1,4 +1,8 @@
 {
+  "follow.system": "System",
+  "follow.theme": "Theme",
+  "follow.light": "Light",
+  "follow.dark": "Dark",
   "mcp.connected": "Connected. MCP replied.",
   "mcp.missing": "Not connected. Enable MCP for this tool.",
   "mcp.broken": "Broken. Check the server and credentials, then retry.",

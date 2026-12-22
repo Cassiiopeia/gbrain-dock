@@ -4,7 +4,8 @@ import { apiFetch, esc, showToast } from "../core.js";
 import { LANG, LANGUAGES, t } from "../i18n.js";
 
 export function languagePickerHtml(id = "language-picker") {
-  const options = LANGUAGES.map((entry) => `<option value="${esc(entry.id)}" ${entry.id === LANG ? "selected" : ""}>${esc(entry.name)}</option>`).join("");
+  const preference = globalThis.__GBRAIN_DOCK_I18N__?.preference ?? LANG;
+  const options = [{ id: "system", name: t("follow.system") }, ...LANGUAGES].map((entry) => `<option value="${esc(entry.id)}" ${entry.id === preference ? "selected" : ""}>${esc(entry.name)}</option>`).join("");
   return `<label class="language-picker" for="${esc(id)}"><span>${t("language.label")}</span>
     <select id="${esc(id)}" class="input" style="width:auto;">${options}</select></label>`;
 }
@@ -18,7 +19,7 @@ export function bindLanguagePicker(id = "language-picker") {
       location.reload();
     } catch (error) {
       select.disabled = false;
-      select.value = LANG;
+      select.value = globalThis.__GBRAIN_DOCK_I18N__?.preference ?? LANG;
       showToast(error.message || String(error), "err");
     }
   });

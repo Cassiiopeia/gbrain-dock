@@ -1,4 +1,8 @@
 {
+  "follow.system": "跟随系统",
+  "follow.theme": "主题",
+  "follow.light": "浅色",
+  "follow.dark": "深色",
   "mcp.connected": "已连接，MCP 已响应。",
   "mcp.missing": "未连接，请启用 MCP。",
   "mcp.broken": "连接失败，请检查服务器和凭据后重试。",

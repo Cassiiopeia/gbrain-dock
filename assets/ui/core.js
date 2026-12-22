@@ -237,7 +237,18 @@ function applyTheme(theme) {
   button.title = label;
 }
 
+export function chooseTheme(mode) {
+  if (mode === "system") localStorage.removeItem("gbrain-dock-theme");
+  else localStorage.setItem("gbrain-dock-theme", mode);
+  applyTheme(mode === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : mode);
+  const picker = document.getElementById("theme-mode");
+  if (picker) picker.value = mode;
+}
+
 export function initTheme() {
+  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", event => {
+    if (!localStorage.getItem("gbrain-dock-theme")) applyTheme(event.matches ? "dark" : "light");
+  });
   const saved = localStorage.getItem("gbrain-dock-theme");
   const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
   applyTheme(saved || (prefersDark ? "dark" : "light"));
@@ -245,8 +256,7 @@ export function initTheme() {
     const currentTheme = document.documentElement.getAttribute("data-theme");
     const chosenTheme = currentTheme === "dark" ? "light" : "dark";
     // Only a click is a choice; without one the app keeps following the system theme.
-    localStorage.setItem("gbrain-dock-theme", chosenTheme);
-    applyTheme(chosenTheme);
+    chooseTheme(chosenTheme);
   });
 }
 

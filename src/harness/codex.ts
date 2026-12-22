@@ -1,3 +1,4 @@
+import { toLanguage } from "../core/i18n.ts";
 // Codex harness: [mcp_servers.gbrain] as a hash-marker block in $CODEX_HOME/config.toml (inline bearer header, the shape
 // codex-cli 0.172.0 reads as streamable_http), plus the brain-first block in AGENTS.md. Each config change is simulated
 // first and refused unless the result parses with exactly one gbrain table. Hooks are only read (Codex on Windows cannot run gbrain's).
@@ -262,7 +263,7 @@ export function officialArgv(isRemove: boolean): string[] {
 }
 
 export function instructionsBody(ctx: HarnessCtx): string {
-  if (ctx.config.language === "ko") {
+  if (toLanguage(ctx.config.language) === "ko") {
     return [
       "## 메모리: GBrain 먼저 확인",
       "",

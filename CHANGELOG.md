@@ -1,7 +1,15 @@
 # Changelog
 
-**Current version:** 0.32.3  
-**Last updated:** 2026-12-22T06:16:51Z  
+**Current version:** 0.32.4  
+**Last updated:** 2026-12-22T09:52:45Z  
+
+---
+
+## [0.32.4] - 2026-12-22
+
+**PR:** #401  
+
+**The "Later" button of the folder suggestion no longer wraps onto its own line**
 
 ---
 

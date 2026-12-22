@@ -6,13 +6,14 @@ import { t } from "../i18n.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 import { mountBackfill } from "./backfill.js";
 import { loadSessionStorageState } from "./session-storage-state.js";
+import { isAiMissing } from "./ai-connection.js";
 
 /** The lines under "How sessions are saved": what is true for the current settings; none when the settings could not be read. */
-function noteLines({ isSessionStorageOn, isSecretMaskingOn }) {
+function noteLines({ isSessionStorageOn, isSecretMaskingOn }, hasNoAi) {
   if (isSessionStorageOn === null) return [];
   if (!isSessionStorageOn) return [t("firstRunSessions.noteNotSaved")];
   const maskNote = isSecretMaskingOn === null ? [] : [t(isSecretMaskingOn ? "firstRunSessions.noteMasked" : "firstRunSessions.noteMaskedOff")];
-  return [t("firstRunSessions.noteSaved"), t("firstRunSessions.noteSummarized"), ...maskNote];
+  return [t("firstRunSessions.noteSaved"), t(hasNoAi ? "firstRunSessions.noteSearchable" : "firstRunSessions.noteSummarized"), ...maskNote];
 }
 
 /** "Open settings" is offered only when a line sends the reader there (session storage or masking is off). */
@@ -34,6 +35,7 @@ export function mountSessionsStep(outer, { finish }) {
     <div id="fr-tools-section">${sectionHtml({ title: t("firstRunSessions.toolsTitle") }, [`<div class="set-row"><div class="set-text"><div class="set-help">${t("firstRunSessions.loading")}</div></div></div>`])}</div>
     <div id="fr-notes"></div>
     <div id="fr-backfill"></div>
+    <div class="row" id="fr-ai" hidden><span class="muted">${t("firstRunSessions.aiLater")}</span><button class="btn btn-sm" type="button" data-act="ai">${t("firstRunSessions.connectAi")}</button></div>
     <div class="row first-run-actions">
       <button class="btn btn-primary" type="button" data-act="done">${t("firstRunSessions.done")}</button>
       <button class="btn btn-ghost" type="button" data-act="skip">${t("firstRunSessions.skip")}</button>
@@ -44,11 +46,12 @@ export function mountSessionsStep(outer, { finish }) {
   // The tools line and the notes both depend on the real session storage setting, so they are drawn together
   const storage = loadSessionStorageState();
   const toolRowsResult = apiFetch("/api/harnesses").then((items) => toolRows(items), (error) => [rowHtml({ label: t("firstRunSessions.loadFailedLabel"), help: t("firstRunSessions.loadFailedHelp"), extra: `<details class="set-more"><summary class="muted">${t("firstRunSessions.details")}</summary><div class="muted">${esc(error.message)}</div></details>` })]);
-  void Promise.all([storage, toolRowsResult]).then(([state, rows]) => {
+  void Promise.all([storage, toolRowsResult, isAiMissing()]).then(([state, rows, hasNoAi]) => {
     if (!host.isConnected) return;
+    host.querySelector("#fr-ai").hidden = !hasNoAi;
     const about = state.isSessionStorageOn === true ? t("firstRunSessions.toolsAbout") : state.isSessionStorageOn === false ? t("firstRunSessions.toolsAboutOff") : "";
     host.querySelector("#fr-tools-section").innerHTML = sectionHtml({ title: t("firstRunSessions.toolsTitle"), about }, rows);
-    const lines = noteLines(state);
+    const lines = noteLines(state, hasNoAi);
     if (!lines.length) return;
     const enable = state.isSessionStorageOn && state.isSecretMaskingOn === false
       ? `<button class="btn btn-primary btn-sm" type="button" data-act="mask">${t("firstRunSessions.enableMask")}</button>` : "";
@@ -80,6 +83,9 @@ export function mountSessionsStep(outer, { finish }) {
     } else if (act === "skip") {
       finish();
       void navigateTo("dashboard");
+    } else if (act === "ai") {
+      finish();
+      void navigateTo("settings", { focusId: "set-nav-llm" });
     } else if (act === "connect") void navigateTo("harnesses");
     else if (act === "settings") void navigateTo("settings", { focusId: "set-sec-store" });
   });

@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 0.32.1  
-**Last updated:** 2026-12-22T05:41:52Z  
+**Current version:** 0.32.2  
+**Last updated:** 2026-12-22T05:58:23Z  
+
+---
+
+## [0.32.2] - 2026-12-22
+
+**PR:** #392  
+
+**Bug fixes**
+- Small windows keep the menu at the side instead of taking half the screen
+- The focused feedback box no longer looks like an error
+
+**Improvements**
+- The MCP status refresh button and the one-button notice sit inside their cards
+- Press reaction, filling progress bars, fading content, a moving running step and fading dialogs and toasts (off with reduce-motion)
 
 ---
 

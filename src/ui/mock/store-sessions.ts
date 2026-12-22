@@ -68,13 +68,18 @@ const CLEANUP_SEEDS: [SessionSkipReason, string][] = [
   ["tool-folder", "Generate a title"],
   ["greeting-only", "hello"],
 ];
-const state = { isRemoved: false };
+const state = { isRemoved: false, kept: new Set<string>() };
 
 export function mockSessionCleanupPlan(): SessionCleanupPlan {
   const byReason: Record<SessionSkipReason, number> = { "tool-folder": 0, "tool-instruction": 0, "greeting-only": 0, empty: 0 };
-  const candidates = state.isRemoved ? [] : CLEANUP_SEEDS.map(([reason, title], index): SessionCleanupCandidate => ({ sessionId: `mock-skip-${index}`, tool: "claude-code", title, cwd: null, reason, slugs: [`sessions/claude-code/2026-12-17/skip${index}`], worklog: null }));
+  const candidates = state.isRemoved ? [] : CLEANUP_SEEDS.map(([reason, title], index): SessionCleanupCandidate => ({ sessionId: `mock-skip-${index}`, tool: "claude-code", title, cwd: null, reason, slugs: [`sessions/claude-code/2026-12-17/skip${index}`], worklog: null })).filter((candidate) => !state.kept.has(candidate.sessionId));
   for (const candidate of candidates) byReason[candidate.reason]++;
   return { candidates, byReason, pages: candidates.length, restoreHours: CLEANUP_RESTORE_HOURS, restorablePages: state.isRemoved ? CLEANUP_SEEDS.length : 0 };
+}
+
+export function mockKeepSession(sessionId: string): SessionCleanupPlan {
+  state.kept.add(sessionId);
+  return mockSessionCleanupPlan();
 }
 
 export function mockCleanupSessions(): SessionCleanupResult {

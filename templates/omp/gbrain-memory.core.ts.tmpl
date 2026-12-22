@@ -277,16 +277,16 @@ const TEMP_FOLDER = /^(?:\/private)?\/(?:tmp|var\/tmp|var\/folders)\/|^[a-z]:[\\
 const TOOL_INSTRUCTION_OPENERS = [/^extract\b[^\n]{0,80}?\bfacts?\b/i, /^(?:generate|write|create|suggest)\b[^\n]{0,60}?\btitle\b/i];
 /** Start of the work-summary prompts gbrain-dock sends through claude --print (summarizer.ts: en, ko, zh-CN); Claude Code stores those runs as sessions. */
 const SUMMARY_PROMPT_OPENERS = ["You read the transcript of one session between a developer and an AI coding tool", "너는 개발자가 AI 코딩 도구", "你要阅读开发者与 AI 编程工具"];
-/** Whole messages that carry no work. */
-const GREETINGS = new Set([
-	"hi", "hello", "hey", "hi there", "hello there", "hey there", "yo", "good morning", "good afternoon", "good evening",
-	"thanks", "thank you", "thx", "ok", "okay", "test", "testing", "ping", "bye",
-	"안녕", "안녕하세요", "하이", "헬로", "고마워", "고마워요", "감사합니다", "테스트",
-	"你好", "您好", "嗨", "谢谢", "测试",
-]);
+/** Whole messages that carry no work: greetings and "who are you" questions, very short ones, and bare slash commands (session-rules.json). */
+const RULES = SETTINGS.skipRules;
+const SMALL_TALK = new Set([...RULES.greetings, ...RULES.identityQuestions]);
+const SLASH_COMMAND = new RegExp(RULES.slashCommandPattern, "i");
 
-function isGreeting(text: string): boolean {
-	return GREETINGS.has(text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim());
+function isSmallTalk(text: string): boolean {
+	const trimmed = text.trim();
+	if (SLASH_COMMAND.test(trimmed)) return true;
+	const words = trimmed.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+	return [...words].length <= RULES.maxShortCharacters || SMALL_TALK.has(words);
 }
 
 /**
@@ -301,7 +301,7 @@ function sessionSkipReason(cwd: string, userTexts: readonly string[] | null): Sk
 	const first = userTexts[0].trim();
 	const isOwnSummaryPrompt = SUMMARY_PROMPT_OPENERS.some(opener => first.startsWith(opener));
 	if (isOwnSummaryPrompt || (TEMP_FOLDER.test(cwd) && TOOL_INSTRUCTION_OPENERS.some(opener => opener.test(first)))) return "tool-instruction";
-	if (userTexts.every(isGreeting)) return "greeting-only";
+	if (userTexts.every(isSmallTalk)) return "greeting-only";
 	return null;
 }
 

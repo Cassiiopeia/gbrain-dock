@@ -121,6 +121,7 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "GET", path: "/api/v1/sessions", cli: "(stored sessions overview)", body: "?tool&from&to&state&q&offset&limit", data: "SessionsOverview" },
   { method: "GET", path: "/api/v1/sessions/cleanup", cli: "gbrain-dock sessions cleanup", data: "SessionCleanupPlan" },
   { method: "POST", path: "/api/v1/sessions/cleanup", cli: "gbrain-dock sessions cleanup --apply", data: "SessionCleanupResult" },
+  { method: "POST", path: "/api/v1/sessions/cleanup/keep", cli: "gbrain-dock sessions keep <session id> --apply", data: "SessionCleanupPlan" },
   { method: "POST", path: "/api/v1/sessions/cleanup/restore", cli: "gbrain-dock sessions restore --apply", data: "SessionRestoreResult" },
   { method: "GET", path: "/api/v1/memory", cli: "(search or list what gbrain holds)", body: "?q&filter&offset", data: "MemoryList" },
   { method: "GET", path: "/api/v1/memory/page", cli: "(one stored page)", body: "?slug&source", data: "MemoryPage" },

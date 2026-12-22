@@ -5,9 +5,10 @@ import type { AppLog } from "../core/app-log.ts";
 import type { Ctx } from "../core/context.ts";
 import { DockError, ok } from "../core/contract.ts";
 import { applyCleanup, planCleanup, restoreCleanup } from "../maintenance/session-cleanup.ts";
+import { keepSession } from "../maintenance/session-keep.ts";
 import { localMcp } from "../maintenance/mcp-local.ts";
 import type { McpClient } from "../maintenance/mcp-client.ts";
-import type { RouteHandler } from "./api-system.ts";
+import { body, type RouteHandler } from "./api-system.ts";
 import type { FetchLike } from "./probes.ts";
 
 export interface SessionCleanupRouteDeps {
@@ -29,6 +30,13 @@ export function sessionCleanupRoutes(deps: SessionCleanupRouteDeps): Record<stri
 
   return {
     "GET /sessions/cleanup": async () => ok("sessions cleanup", "plan", planCleanup(deps.requestCtx(false)), { next: "gbrain-dock sessions cleanup --apply" }),
+    "POST /sessions/cleanup/keep": async (req) => {
+      const { sessionId } = await body<{ sessionId?: unknown }>(req);
+      if (typeof sessionId !== "string" || !sessionId) throw new DockError("bad_request", "body is { sessionId }");
+      const ctx = deps.requestCtx(true);
+      keepSession(ctx, sessionId);
+      return ok("sessions keep", "applied", planCleanup(ctx), { apply: true });
+    },
     "POST /sessions/cleanup": async () => {
       const ctx = deps.requestCtx(true);
       return ok("sessions cleanup", "applied", await applyCleanup(ctx, await writableMcp(ctx), log), { apply: true, next: "gbrain-dock sessions restore --apply  (puts them back, for 72 hours)" });

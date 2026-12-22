@@ -1,5 +1,6 @@
 // gbrain-dock doctor: read-only checks of everything the personal gbrain needs. Never writes, never prints secrets.
 
+import { networkSettingChecks } from "./doctor-network.ts";
 import { makeHarnessCtx } from "./harness.ts";
 import { HARNESSES } from "../harness/registry.ts";
 import { liveMcp } from "../harness/live.ts";
@@ -228,7 +229,7 @@ export async function runDoctor(ctx: Ctx, deps: DoctorDeps = {}): Promise<Doctor
   const brain = inspectBrain(ctx);
   checks.push(server.check, check("brain", "gbrain brain", brain.initialized, brain.detail, "gbrain-dock setup --apply  (runs gbrain init --pglite)"));
   checks.push(await aiCheck(ctx, gbrain, brain, isLocated, server.isAnswering));
-  checks.push(...(await networkChecks(ctx, deps.fetch)), ...secretChecks(ctx), await appWindowCheck(ctx, deps));
+  checks.push(...(await networkChecks(ctx, deps.fetch)), ...(await networkSettingChecks(ctx)), ...secretChecks(ctx), await appWindowCheck(ctx, deps));
   const failed = checks.filter((entry) => !entry.ok).length;
   return { ok: failed === 0, passed: checks.length - failed, failed, checks };
 }

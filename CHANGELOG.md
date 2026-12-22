@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 0.31.0  
-**Last updated:** 2026-12-22T04:50:43Z  
+**Current version:** 0.31.1  
+**Last updated:** 2026-12-22T05:19:01Z  
+
+---
+
+## [0.31.1] - 2026-12-22
+
+**PR:** #378  
+
+## Summary by CodeRabbit
+
+## Release notes
+
+### Bug fixes
+- A folder import where only some files failed is now logged as partial, and the cause names the file error instead of an unrelated model warning.
 
 ---
 

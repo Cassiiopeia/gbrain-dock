@@ -2,7 +2,7 @@
   "lang": "en",
   "page": "index.html",
   "title": "GBrain-Dock: your AI coding tools, sharing one memory",
-  "description": "GBrain-Dock puts gbrain on your computer in one click, keeps it running, connects your AI coding tools to it and summarizes your sessions, even on closed networks.",
+  "description": "GBrain-Dock puts gbrain on your computer in one click, keeps it running, connects your AI coding tools to it and saves your sessions (summarized once you connect an AI model), even on closed networks.",
   "brand": "GBrain-Dock",
   "mark": "G",
   "accent": "#6b3fd4", "accent_deep": "#5228b0", "tint": "#ece5fb", "ring": "#ddd0f7",
@@ -22,7 +22,7 @@
     "h1_1": "Your AI coding tools,",
     "h1_em": "sharing",
     "h1_3": "one memory",
-    "lead": "GBrain-Dock puts <a href=\"https://github.com/garrytan/gbrain\">gbrain</a> on your computer in one click, keeps it running, connects your tools to it and summarizes your sessions, even on closed networks. No knowledge server to set up by hand.",
+    "lead": "GBrain-Dock puts <a href=\"https://github.com/garrytan/gbrain\">gbrain</a> on your computer in one click, keeps it running, connects your tools to it and saves your sessions (summarized once you connect an AI model), even on closed networks. No knowledge server to set up by hand.",
     "cta": "Get started", "cta_href": "#start",
     "second": "See the screens", "second_href": "tour"
   },
@@ -47,7 +47,7 @@
       {"h": "One brain per computer", "p": "Notes and sessions stay on your machine. The gbrain server listens on <code>127.0.0.1</code> only."},
       {"h": "One-click setup", "p": "Installs bun, gbrain and a local embedding model and starts the server. No admin rights; everything lives in your user folder."},
       {"h": "Connects your AI tools", "p": "Finds Claude Code, Codex, Cursor, omp and pi profiles. A preview first, edits only inside marked blocks, a backup and a receipt, and a switch that disconnects again."},
-      {"h": "Session summaries", "p": "Conversations from your tools are saved and summarized in the background into searchable worklog pages."},
+      {"h": "Session summaries", "p": "Conversations from your tools are saved and searchable. With an AI model connected they are summarized into worklog pages."},
       {"h": "Any LLM", "p": "OpenAI, Anthropic, Gemini, <code>claude -p</code>, Ollama, or your own OpenAI- or Gemini-compatible gateway. API keys are stored with Windows DPAPI or the macOS Keychain."},
       {"h": "Closed-network ready", "p": "Proxy, company CA, TLS switch, npm mirror, Ollama mirror and a self-hosted update feed are all settings."}
     ]

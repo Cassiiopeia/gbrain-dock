@@ -8,6 +8,7 @@ import { LOCALE, t } from "../i18n.js";
 import { bindFailureGroups, failureGroupHtml } from "./failure-group.js";
 import { fmtDuration } from "./summarize-progress.js";
 import { rowHtml, sectionHtml, segmentedHtml } from "./set-rows.js";
+import { isAiMissing } from "./ai-connection.js";
 
 const POLL_MS = 1500;
 const PREVIEW_DELAY_MS = 350;
@@ -57,7 +58,7 @@ function selectionHtml(state, disabled) {
   return `
     ${sectionHtml({ title, about: state.isTitleShown ? t("backfill.about", { product: productName() }) : "" }, rows)}
     <div class="bf-actions">
-      ${captureOff}<div class="muted bf-notice">${esc(t("backfill.notice", { product: productName() }))}</div>
+      ${captureOff}<div class="muted bf-notice">${esc(t(state.hasNoAi ? "backfill.noticeNoAi" : "backfill.notice", { product: productName() }))}</div>
       <div class="row">
         <button class="btn btn-primary" type="button" data-bf="start" ${canStart ? "" : "disabled"}>${icon("download", { size: 15 })}<span>${t("backfill.startButton")}</span></button>
         ${state.variant === "setup" ? `<button class="btn btn-ghost" type="button" data-bf="later">${t("backfill.later")}</button>` : ""}
@@ -80,7 +81,7 @@ function profileProgressHtml(progress, labels) {
   return rows.length > 1 ? `<ul class="bf-profiles">${rows.join("")}</ul>` : "";
 }
 
-function progressCardHtml(progress, labels) {
+function progressCardHtml(progress, labels, hasNoAi) {
   const [cls, text] = STATE_PILL[progress.state] ?? STATE_PILL.running;
   const { total } = progress.retry ?? progress;
   const done = Math.min((progress.retry ?? progress).done, total);
@@ -102,14 +103,15 @@ function progressCardHtml(progress, labels) {
       ${active && progress.current ? `<div class="muted bf-current">${t("backfill.currentPrefix")} <span class="mono">[${esc(progress.current.tool)}]</span> ${esc(progress.current.title)}</div>` : ""}
       ${profileProgressHtml(progress, labels)}
       <div class="muted">${[elapsed ? t("backfill.elapsed", { duration: elapsed }) : "", eta, progress.finishedAt ? t("backfill.finishedAt", { time: fmtTime(progress.finishedAt) }) : ""].filter(Boolean).join(" · ")}</div>
-      ${active ? `<div class="muted">${t("backfill.keepsGoing")}</div><div class="row"><button class="btn btn-sm" type="button" data-bf="stop" ${progress.state === "stopping" ? "disabled" : ""}>${icon("stop", { size: 14 })}<span>${t("backfill.stopImport")}</span></button></div>` : resume}
+      ${active ? `<div class="muted">${t(hasNoAi ? "backfill.keepsGoingNoAi" : "backfill.keepsGoing")}</div><div class="row"><button class="btn btn-sm" type="button" data-bf="stop" ${progress.state === "stopping" ? "disabled" : ""}>${icon("stop", { size: 14 })}<span>${t("backfill.stopImport")}</span></button></div>` : resume}
       ${failures}
     </div>`;
 }
 
 /** Renders into `host`. Stops itself when `host` is detached or `signal` aborts. */
 export async function mountBackfill(host, { signal, variant = "manage", isTitleShown = true } = {}) {
-  const state = { variant, isTitleShown, preview: null, progress: null, selected: new Set(), range: { mode: "all", from: "", to: "" }, labels: new Map(), later: false };
+  const state = { variant, isTitleShown, hasNoAi: false, preview: null, progress: null, selected: new Set(), range: { mode: "all", from: "", to: "" }, labels: new Map(), later: false };
+  state.hasNoAi = await isAiMissing(signal);
   let pollTimer = null;
   let previewTimer = null;
   let sawActive = false;
@@ -125,7 +127,7 @@ export async function mountBackfill(host, { signal, variant = "manage", isTitleS
     }
     const progress = state.progress;
     const showCard = progress && progress.state !== "idle" && progress.startedAt;
-    host.innerHTML = `${showCard ? progressCardHtml(progress, state.labels) : ""}${isActive() ? "" : selectionHtml(state, false)}`;
+    host.innerHTML = `${showCard ? progressCardHtml(progress, state.labels, state.hasNoAi) : ""}${isActive() ? "" : selectionHtml(state, false)}`;
   }
 
   function query() {

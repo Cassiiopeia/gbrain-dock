@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.33.2",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Without an AI connection, setup and the dashboard no longer promise summaries: they say conversations are saved and searchable, with a button to connect an AI.",
+          "ko": "AI를 연결하지 않았으면 첫 설정과 대시보드가 요약을 약속하지 않습니다. 대화를 저장하고 검색할 수 있다고 알려 주고, AI를 연결하는 버튼을 둡니다.",
+          "zh-CN": "未连接 AI 时，初始设置和仪表板不再承诺生成摘要，而是说明对话会保存并可搜索，并提供连接 AI 的按钮。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.33.1",
     "date": "2026-12-22",
     "entries": [

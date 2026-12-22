@@ -2,7 +2,7 @@
   "lang": "ko",
   "page": "ko.html",
   "title": "GBrain-Dock: AI 코딩 도구들이 하나의 기억을 함께 씁니다",
-  "description": "GBrain-Dock은 gbrain을 한 번에 설치하고, 계속 실행되게 지키고, AI 코딩 도구를 연결하고, 세션을 요약합니다. 폐쇄망에서도 동작합니다.",
+  "description": "GBrain-Dock은 gbrain을 한 번에 설치하고, 계속 실행되게 지키고, AI 코딩 도구를 연결하고, 세션을 저장합니다(AI 모델을 연결하면 요약도 합니다). 폐쇄망에서도 동작합니다.",
   "brand": "GBrain-Dock",
   "mark": "G",
   "accent": "#6b3fd4", "accent_deep": "#5228b0", "tint": "#ece5fb", "ring": "#ddd0f7",
@@ -22,7 +22,7 @@
     "h1_1": "AI 코딩 도구들이",
     "h1_em": "하나의 기억을",
     "h1_3": "함께 씁니다",
-    "lead": "GBrain-Dock은 <a href=\"https://github.com/garrytan/gbrain\">gbrain</a>을 한 번에 설치하고, 계속 실행되게 지키고, 내 도구를 연결하고, 세션을 요약합니다. 폐쇄망에서도 동작합니다. 지식 서버를 손으로 꾸릴 필요가 없습니다.",
+    "lead": "GBrain-Dock은 <a href=\"https://github.com/garrytan/gbrain\">gbrain</a>을 한 번에 설치하고, 계속 실행되게 지키고, 내 도구를 연결하고, 세션을 저장합니다(AI 모델을 연결하면 요약도 합니다). 폐쇄망에서도 동작합니다. 지식 서버를 손으로 꾸릴 필요가 없습니다.",
     "cta": "시작하기", "cta_href": "#start",
     "second": "화면 보기", "second_href": "tour"
   },
@@ -47,7 +47,7 @@
       {"h": "컴퓨터 한 대에 brain 하나", "p": "노트와 대화 기록은 내 컴퓨터에만 있고, gbrain 서버는 <code>127.0.0.1</code>에서만 열립니다."},
       {"h": "원클릭 설치", "p": "bun, gbrain, 로컬 임베딩 모델을 설치하고 서버를 시작합니다. 관리자 권한이 필요 없고 모두 사용자 폴더에 설치됩니다."},
       {"h": "AI 도구 연결", "p": "Claude Code, Codex, Cursor, omp, pi 프로필을 찾습니다. 먼저 미리 보여 주고, 표시한 블록 안만 고치고, 백업과 기록을 남기며, 다시 끊을 수 있습니다."},
-      {"h": "세션 요약", "p": "AI 도구의 대화를 저장하고 백그라운드에서 검색 가능한 작업 기록 페이지로 요약합니다."},
+      {"h": "세션 요약", "p": "AI 도구의 대화를 저장해 검색할 수 있게 합니다. AI 모델을 연결하면 작업 기록 페이지로 요약합니다."},
       {"h": "어떤 LLM이든", "p": "OpenAI, Anthropic, Gemini, <code>claude -p</code>, Ollama, 또는 직접 운영하는 OpenAI·Gemini 호환 게이트웨이. API 키는 Windows DPAPI 또는 macOS 키체인에 저장합니다."},
       {"h": "폐쇄망 지원", "p": "프록시, 사내 CA, TLS 검증 설정, npm 미러, Ollama 미러, 자체 업데이트 피드를 모두 설정할 수 있습니다."}
     ]

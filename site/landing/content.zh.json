@@ -2,7 +2,7 @@
   "lang": "zh-CN",
   "page": "zh.html",
   "title": "GBrain-Dock：让你的 AI 编程工具共享同一份记忆",
-  "description": "GBrain-Dock 一键把 gbrain 装到你的电脑上、保持运行、连接你的 AI 编程工具并总结会话，封闭网络中同样可用。",
+  "description": "GBrain-Dock 一键把 gbrain 装到你的电脑上、保持运行、连接你的 AI 编程工具并保存会话（连接 AI 模型后还会生成摘要），封闭网络中同样可用。",
   "brand": "GBrain-Dock",
   "mark": "G",
   "accent": "#6b3fd4", "accent_deep": "#5228b0", "tint": "#ece5fb", "ring": "#ddd0f7",
@@ -22,7 +22,7 @@
     "h1_1": "让你的 AI 编程工具",
     "h1_em": "共享",
     "h1_3": "同一份记忆",
-    "lead": "GBrain-Dock 一键把 <a href=\"https://github.com/garrytan/gbrain\">gbrain</a> 装到你的电脑上、保持运行、连接你的工具并总结会话，封闭网络中同样可用。无需手动搭建知识服务器。",
+    "lead": "GBrain-Dock 一键把 <a href=\"https://github.com/garrytan/gbrain\">gbrain</a> 装到你的电脑上、保持运行、连接你的工具并保存会话（连接 AI 模型后还会生成摘要），封闭网络中同样可用。无需手动搭建知识服务器。",
     "cta": "开始使用", "cta_href": "#start",
     "second": "查看截图", "second_href": "tour"
   },
@@ -47,7 +47,7 @@
       {"h": "一台电脑一个 brain", "p": "笔记和会话只保存在你的电脑上，gbrain 服务只监听 <code>127.0.0.1</code>。"},
       {"h": "一键安装", "p": "安装 bun、gbrain 和本地嵌入模型并启动服务。无需管理员权限，全部装在用户目录。"},
       {"h": "连接你的 AI 工具", "p": "发现 Claude Code、Codex、Cursor、omp、pi 配置。先预览，只在带标记的块内编辑，有备份和回执，可再断开。"},
-      {"h": "会话总结", "p": "AI 工具的对话会被保存，并在后台总结为可搜索的工作日志页面。"},
+      {"h": "会话总结", "p": "AI 工具的对话会被保存并可搜索。连接 AI 模型后，会在后台总结为工作日志页面。"},
       {"h": "任意 LLM", "p": "OpenAI、Anthropic、Gemini、<code>claude -p</code>、Ollama，或自建的 OpenAI/Gemini 兼容网关。API 密钥保存在 Windows DPAPI 或 macOS 钥匙串中。"},
       {"h": "支持封闭网络", "p": "代理、公司 CA、TLS 开关、npm 镜像、Ollama 镜像和自建更新源都可配置。"}
     ]

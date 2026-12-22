@@ -9,7 +9,7 @@
   <img src="docs/images/dashboard.png" alt="Dashboard: health check, gbrain server, Ollama, embedding model and LLM" width="100%">
 </picture>
 
-**Your AI coding tools, sharing one memory.** GBrain-Dock puts [gbrain](https://github.com/garrytan/gbrain) on your computer in one click, keeps it running, connects your tools to it and summarizes your sessions, even on closed networks.
+**Your AI coding tools, sharing one memory.** GBrain-Dock puts [gbrain](https://github.com/garrytan/gbrain) on your computer in one click, keeps it running, connects your tools to it and saves your sessions (summarized once you connect an AI model), even on closed networks.
 
 For people who want the AI coding tools on their computer to remember the same notes and conversations, without setting up a knowledge server by hand.
 
@@ -113,7 +113,7 @@ It is built for the AI tools on one computer to share a local memory, with optio
 |---|---|
 | **Memory** | Search everything the brain holds by meaning or by exact words, choose how many results, open a page and delete it. |
 | **Documents** | Index folders on a schedule. **Find recommended folders** scans the PC for document folders and groups them for you; only folder paths, counts and file names are looked at, never file contents. |
-| **Sessions** | Conversations from your AI tools are saved and summarized in the background (several at once, with a fallback model). Failed summaries are listed with the reason; old raw sessions are cleaned up. |
+| **Sessions** | Conversations from your AI tools are saved; with an AI model connected they are summarized in the background (several at once, with a fallback model). Failed summaries are listed with the reason; old raw sessions are cleaned up. |
 | **Import past conversations** | Bring earlier omp, pi, Claude Code and Codex sessions into the brain as pages. There is no file size limit; a single line over 2 million characters is skipped. |
 | **Brains** | Connect one or more team brains (a gbrain HTTP server) and search them together with your own; if you manage one, issue, change and revoke each member's key per project. Team brains are only searched: summarizing and indexing stay on your PC. |
 | **AI tools** | Finds the Claude Code, Codex, Cursor, omp and pi profiles on the PC, connects them with a preview first, and disconnects them again. |

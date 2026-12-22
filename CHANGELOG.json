@@ -1,14 +1,31 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T04:15:36Z",
-    "currentVersion": "0.29.0",
+    "lastUpdated": "2026-12-22T04:29:34Z",
+    "currentVersion": "0.30.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 46
+    "totalReleases": 47
   },
   "releases": [
+    {
+      "version": "0.30.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 374,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n### New features\n- On a company network, `doctor` shows which proxy, certificate and mirror settings are on and tries the proxy and each mirror once.\n\n### Improvements\n- The closed-network guide lists every network call the app makes and the setting that redirects it.",
+      "parsed_changes": {
+        "the_closed_network_guide_lists_every_network_call_the_app_makes_and_the_setting_that_redirects_it": {
+          "title": "The closed-network guide lists every network call the app makes and the setting that redirects it.",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.29.0",
       "project_type": "node",

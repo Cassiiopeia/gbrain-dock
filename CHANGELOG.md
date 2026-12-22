@@ -1,7 +1,15 @@
 # Changelog
 
-**Current version:** 0.29.0  
-**Last updated:** 2026-12-22T04:15:36Z  
+**Current version:** 0.30.0  
+**Last updated:** 2026-12-22T04:29:34Z  
+
+---
+
+## [0.30.0] - 2026-12-22
+
+**PR:** #374  
+
+**The closed-network guide lists every network call the app makes and the setting that redirects it.**
 
 ---
 

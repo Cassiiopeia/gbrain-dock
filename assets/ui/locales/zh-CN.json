@@ -1889,5 +1889,13 @@
   "bunShell.addedBody": "带标记的行已写入 {file}。打开新的终端窗口即可使用。",
   "bunShell.undo": "撤销",
   "bunShell.addedToast": "已添加 PATH 行",
-  "bunShell.undoneToast": "已删除 PATH 行"
+  "bunShell.undoneToast": "已删除 PATH 行",
+  "whatsNew.title": "新变化",
+  "whatsNew.close": "关闭",
+  "whatsNew.updatedTo": "已更新到 v{version}",
+  "whatsNew.new": "新增",
+  "whatsNew.improved": "改进",
+  "whatsNew.fixed": "修复",
+  "whatsNew.empty": "暂无更新说明。",
+  "whatsNew.loadFailed": "无法加载更新列表。"
 }

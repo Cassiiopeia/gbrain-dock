@@ -1,5 +1,6 @@
 // Status dashboard view: health card, discover prompt, activity and log preview.
 
+import { mountWhatsNewCard } from "./whats-new.js";
 import { bindRunNowCard, runNowCardHtml } from "./dashboard-run.js";
 import { apiFetch, closeModal, esc, features, navigateTo, openModal, productName, renderCurrentView, runAction, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
@@ -104,6 +105,7 @@ export async function renderDashboard(root, ctx) {
   if (brains?.isJoinOnly) return void ctx.frame(joinOnlyHtml());
   ctx.frame(`
     ${slot("dash-alert", "")}
+    <div id="dash-whats-new"></div>
     <div id="dash-window-notice"></div>
     <div id="dash-existing-gbrain-notice"></div>
     <div id="dash-legacy-notice"></div>
@@ -116,6 +118,7 @@ export async function renderDashboard(root, ctx) {
     ${logPreviewHtml()}
   `);
 
+  mountWhatsNewCard(root.querySelector("#dash-whats-new"));
   void mountExistingGbrainNotice(root.querySelector("#dash-existing-gbrain-notice"), ctx.signal);
   void mountLegacyNotice(root.querySelector("#dash-legacy-notice"), ctx.signal);
   void mountDiscoverPrompt(root.querySelector("#dash-discover"), ctx.signal);

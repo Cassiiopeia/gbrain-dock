@@ -5,6 +5,7 @@ import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { skelCard, slot } from "../loader.js";
 import { buildSummary, scheduleText } from "../update-summary.js";
+import { openWhatsNew } from "./whats-new.js";
 import { watchUpdate } from "../update-banner.js";
 
 const SUMMARY_ICON = { ok: "statusOk", warn: "statusWarn", info: "statusInfo", err: "statusErr" };
@@ -84,6 +85,7 @@ function versionCardHtml(updateState) {
           ${updateState.lastUpdate && updateState.lastUpdate.outcome !== "updated" ? `<div class="pill pill-err" style="margin-top:6px;">${t("update.lastUpdate", { version: esc(updateState.lastUpdate.targetVersion), outcome: updateState.lastUpdate.outcome === "rolled_back" ? t("update.outcomeRolledBack") : t("update.outcomeFailed") })}${updateState.lastUpdate.error ? ` — ${esc(updateState.lastUpdate.error)}` : ""}</div>` : ""}
         </div>
         <div class="row">
+          <button class="btn btn-sm" type="button" data-whats-new="panel">${t("whatsNew.title")}</button>
           <button id="upd-check" class="btn btn-sm" type="button">${t("update.checkBtn")}</button>
           ${canRollBack(updateState) ? `<button id="upd-rollback" class="btn btn-danger btn-sm" type="button">${updateState.rollbackVersion ? t("update.appRollbackTo", { version: esc(updateState.rollbackVersion) }) : t("update.appRollback")}</button>` : ""}
           <button id="upd-apply" class="btn btn-primary btn-sm" type="button" ${updateState.hasUpdate && !updateState.updating ? "" : "disabled"}>${t("update.applyBtn")}</button>
@@ -326,6 +328,7 @@ export async function renderUpdate(root, ctx) {
         known.app = updateState;
         updateNavBadge(Boolean(updateState?.hasUpdate));
         element.innerHTML = versionCardHtml(updateState);
+        element.querySelector('[data-whats-new="panel"]')?.addEventListener("click", () => void openWhatsNew());
         bindAppUpdateActions();
         drawSummary();
       },

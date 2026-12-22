@@ -222,7 +222,7 @@ function importRoot(folder: string): string {
   }
 }
 
-// gbrain admits imports 32 files per worker and refuses a writer past 100 outstanding requests (#393)
+// gbrain admits imports 32 files per worker and refuses a writer past 100 outstanding requests
 const IMPORT_MAX_WORKERS = 2;
 const WRITE_CAPACITY_REFUSAL = /Write capacity exhausted/i;
 

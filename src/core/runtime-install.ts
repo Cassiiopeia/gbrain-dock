@@ -263,19 +263,19 @@ export async function installGbrainPackage(ctx: Ctx, bun: string, opts: RuntimeI
     const started = Date.now();
     log(`attempt ${attempt}: bun install -g ${ref} from ${registry}`);
     // The newest output line of bun goes to the screen while it runs
-    const onLine = (line: string) => opts.onProgress?.({ phase: `gbrain: bun install (registry ${registry})`, pct: null, bytes: 0, total: null, line: redactText(line) });
+    const onLine = (line: string) => opts.onProgress?.({ phase: redactText(`gbrain: bun install (registry ${registry})`), pct: null, bytes: 0, total: null, line: redactText(line) });
     const result = await execWithTlsFallback(spawnRun, argv, { env: startEnv, timeoutMs: INSTALL_TIMEOUT_MS, onLine }, `bun install -g gbrain (${registry})`);
     log(`attempt ${attempt}: exit ${result.run.exitCode} after ${Math.round((Date.now() - started) / 1000)}s`);
     if (result.run.exitCode !== 0) for (const line of tailOf(result.run, LOG_TAIL_LINES)) log(`  | ${line}`);
     return result;
   };
   for (const registry of plan.order) {
-    opts.onProgress?.({ phase: `gbrain: bun install -g ${ref} (registry ${registry})`, pct: null, bytes: 0, total: null, line: `bun install -g ${ref}` });
+    opts.onProgress?.({ phase: redactText(`gbrain: bun install -g ${ref} (registry ${registry})`), pct: null, bytes: 0, total: null, line: `bun install -g ${ref}` });
     let { run, env: runEnv } = await tryInstall(registry, bunInstallEnv(ctx, registry));
     // A slow registry makes bun give up on some package metadata ("failed to resolve"); what it did fetch is cached, so
     // one more run against the same registry usually completes.
     if (run.exitCode !== 0 && /failed to resolve/.test(`${run.stderr} ${run.stdout}`)) {
-      opts.onProgress?.({ phase: `gbrain: retrying from ${registry} (${tailOf(run, DETAIL_TAIL_LINES).join(" | ")})`, pct: null, bytes: 0, total: null });
+      opts.onProgress?.({ phase: redactText(`gbrain: retrying from ${registry} (${tailOf(run, DETAIL_TAIL_LINES).join(" | ")})`), pct: null, bytes: 0, total: null });
       ({ run, env: runEnv } = await tryInstall(registry, runEnv));
     }
     if (run.exitCode === 0) {
@@ -283,7 +283,7 @@ export async function installGbrainPackage(ctx: Ctx, bun: string, opts: RuntimeI
       break;
     }
     failures.push(`${registry} (exit ${run.exitCode}: ${tailOf(run, DETAIL_TAIL_LINES).join(" | ")})`);
-    if (registry !== plan.order[plan.order.length - 1]) opts.onProgress?.({ phase: `gbrain: ${registry} failed, trying the next registry`, pct: null, bytes: 0, total: null });
+    if (registry !== plan.order[plan.order.length - 1]) opts.onProgress?.({ phase: redactText(`gbrain: ${registry} failed, trying the next registry`), pct: null, bytes: 0, total: null });
   }
   if (!used) {
     const detail = `bun install failed; tried ${plan.order.length} registr${plan.order.length === 1 ? "y" : "ies"}: ${failures.join("; ")}`;

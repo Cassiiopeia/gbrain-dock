@@ -38,7 +38,7 @@ export interface SettingsResetView {
 const recordPath = (ctx: Ctx) => join(ctx.stateDir, "settings-reset.json");
 
 /** A proxy URL may carry a password: it is not shown. */
-const masked = (value: unknown) => (typeof value === "string" ? value.replace(/\/\/[^/@\s]+@/, "//***@") : value);
+const masked = (value: unknown) => (typeof value === "string" ? value.replace(/\/\/[^/\s]+@/, "//***@") : value);
 
 function changedSettings(ctx: Ctx): SettingChange[] {
   const config = loadConfig(ctx.stateDir);

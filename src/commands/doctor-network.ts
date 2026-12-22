@@ -12,7 +12,7 @@ const PROBE_TIMEOUT_MS = 5_000;
 const PROXY_LOGIN_REQUIRED = 407;
 
 /** A proxy address with its login removed, safe to print. */
-const withoutLogin = (address: string) => address.replace(/\/\/[^@/]*@/, "//");
+const withoutLogin = (address: string) => address.replace(/\/\/[^/\s]*@/g, "//");
 
 /** HEAD only: a mirrored Ollama archive is large. Any HTTP answer but a proxy login demand means the address is reachable. */
 async function reach(fetchImpl: NetFetch, id: string, label: string, url: string, fix: string): Promise<DoctorCheck> {

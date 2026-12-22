@@ -1,5 +1,9 @@
 // gbrain-dock doctor: read-only checks of everything the personal gbrain needs. Never writes, never prints secrets.
 
+import { makeHarnessCtx } from "./harness.ts";
+import { HARNESSES } from "../harness/registry.ts";
+import { liveMcp } from "../harness/live.ts";
+import { m } from "../core/i18n.ts";
 import { realBunVersion } from "../core/runtime-install.ts";
 import { existsSync } from "node:fs";
 import { planBunPath, type BunPathDeps } from "../core/bun-path.ts";
@@ -231,6 +235,15 @@ export async function runDoctor(ctx: Ctx, deps: DoctorDeps = {}): Promise<Doctor
 
 export async function doctorCommand(ctx: Ctx, _args: ParsedArgs, deps: DoctorDeps = {}): Promise<CommandResult> {
   const report = await runDoctor(ctx, deps);
+  const hctx = await makeHarnessCtx(ctx);
+  const probes = await Promise.all(HARNESSES.flatMap(tool => tool.detect(hctx).map(async target => {
+    const live = await liveMcp((await tool.status(hctx, target)).findings);
+    return check("mcp-" + tool.id + "-" + target.id, tool.label, live !== "broken", m("mcp." + live), m("mcp.broken"));
+  })));
+  report.checks.push(...probes);
+  report.failed += probes.filter(p => !p.ok).length;
+  report.passed = report.checks.length - report.failed;
+  report.ok = !report.failed;
   const firstFix = report.checks.find((check) => !check.ok)?.fix ?? null;
   return ok("doctor", report.ok ? "healthy" : "issues", report, { next: firstFix });
 }

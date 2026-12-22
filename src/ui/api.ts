@@ -27,7 +27,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     getHealth: () => impl.getHealth(),
     checkHealth: () => impl.checkHealth(),
     repairHealth: () => impl.repairHealth(),
-    listHarnesses: () => impl.listHarnesses(),
+    listHarnesses: (refresh) => impl.listHarnesses(refresh),
     planHarness: (req) => impl.planHarness(req),
     applyHarness: (req) => impl.applyHarness(req),
     getLegacyNotice: () => impl.getLegacyNotice(),

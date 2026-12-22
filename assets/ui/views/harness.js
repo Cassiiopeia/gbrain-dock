@@ -192,7 +192,7 @@ function harnessStateHtml(item) {
     item.optedOut ? `<span class="pill pill-muted">${t("harness.userOff")}</span>` : "",
     item.isNew ? `<span class="pill pill-info">${t("harness.newProfile")}</span>` : "",
   ].join(" ");
-  return `<span class="pill ${meta.cls}">${esc(meta.label)}</span> ${extra}`;
+  return `<span class="pill ${meta.cls}">${esc(meta.label)}</span> ${extra}${item.live ? `<div class="muted">${esc(t("mcp." + item.live))}</div>` : ""}`;
 }
 
 function bindHarnessToggles(root) {
@@ -274,9 +274,20 @@ export async function renderHarnesses(root, ctx) {
         </div>
       </div>
     </div>
+    <button id="refresh-mcp" class="btn">${t("mcp.refresh")}</button>
     ${slot("harness-table", skelTable(4))}
   `);
 
+  const refresh = root.querySelector("#refresh-mcp");
+  refresh.onclick = async () => {
+    refresh.disabled = true;
+    try {
+      const items = await apiFetch("/api/harnesses?refresh=1");
+      root.querySelector("#harness-table").innerHTML = harnessTableHtml(items);
+      bindHarnessToggles(root);
+    } catch { showToast(t("mcp.broken")); }
+    finally { refresh.disabled = false; }
+  };
   await ctx.card(root.querySelector("#harness-table"), {
     key: "harnesses:list",
     label: t("harness.cardLabel"),

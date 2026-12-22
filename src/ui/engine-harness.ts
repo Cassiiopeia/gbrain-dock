@@ -11,7 +11,7 @@ import { m } from "../core/i18n.ts";
 
 interface HarnessStatusData {
   mcpTokenStored: boolean;
-  harnesses: { id: string; label: string; detected: boolean; targets: (TargetStatus & { optedOut?: boolean; isNew?: boolean; otherBrain?: OtherBrain | null; canReplaceOwnEntry?: boolean; replacedOriginal?: ReplacedOriginal | null })[] }[];
+  harnesses: { id: string; label: string; detected: boolean; targets: (TargetStatus & { live?: HarnessItem["live"]; optedOut?: boolean; isNew?: boolean; otherBrain?: OtherBrain | null; canReplaceOwnEntry?: boolean; replacedOriginal?: ReplacedOriginal | null })[] }[];
 }
 
 export function mapHarnessStatus(data: HarnessStatusData): HarnessItem[] {
@@ -20,6 +20,7 @@ export function mapHarnessStatus(data: HarnessStatusData): HarnessItem[] {
     for (const target of harness.targets) {
       items.push({
         target: target.target,
+        live: target.live,
         connection: target.connection,
         verification: target.verification,
         findings: target.findings,
@@ -57,8 +58,8 @@ export function countAppliedSteps(results: ApplyResult[]): { applied: number; fa
 
 export function harnessMethods(calls: EngineCalls): Pick<EngineAdapter, "listHarnesses" | "planHarness" | "applyHarness" | "getLegacyNotice" | "answerLegacyNotice"> {
   return {
-    async listHarnesses() {
-      return mapHarnessStatus(await calls.call<HarnessStatusData>("GET", "/harness"));
+    async listHarnesses(refresh) {
+      return mapHarnessStatus(await calls.call<HarnessStatusData>("GET", refresh ? "/harness/refresh" : "/harness/live"));
     },
 
     async planHarness(req) {

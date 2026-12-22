@@ -1,4 +1,9 @@
 {
+  "mcp.connected": "Connected. MCP replied.",
+  "mcp.missing": "Not connected. Enable MCP for this tool.",
+  "mcp.broken": "Broken. Check the server and credentials, then retry.",
+  "mcp.unsupported": "Unverified. Check this entry in the tool.",
+  "mcp.refresh": "Refresh MCP status",
   "folders.importProblem": "Some documents could not be imported. Check the details and retry.",
   "folders.unreadable": "Check the folder path and read permissions.",
   "folders.noModel": "Check that the embedding service is running.",

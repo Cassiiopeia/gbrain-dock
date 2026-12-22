@@ -1,4 +1,9 @@
 {
+  "mcp.connected": "Connected. MCP replied.",
+  "mcp.missing": "Not connected. Enable MCP for this tool.",
+  "mcp.broken": "Broken. Check the server and credentials, then retry.",
+  "mcp.unsupported": "Unverified. Check this entry in the tool.",
+  "mcp.refresh": "Refresh MCP status",
   "embedding.error.retry": "Restored the previous state. Check the model and connection, then retry.",
   "embedding.error.stopped": "Stopped. Previous data and settings restored.",
   "embedding.error.restore": "Recovery failed. Check the backup before retrying.",

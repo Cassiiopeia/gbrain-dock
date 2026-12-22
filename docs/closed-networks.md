@@ -27,7 +27,7 @@ Loopback addresses (`127.0.0.1`, `localhost`) never go through the proxy.
 | Call | Default address | Redirected by |
 |---|---|---|
 | Update feed and new program | `github.com` (this repo's releases) | `update.source` |
-| bun runtime | `registry.npmjs.org`, then GitHub releases of `oven-sh/bun` | `network.npmRegistry` (registry only) |
+| bun runtime (only when none is installed) | GitHub releases of `oven-sh/bun` | nothing to set: when GitHub is blocked the runtime inside GBrain-Dock is used; or set `paths.bun` |
 | gbrain source and updates | `github.com`, `api.github.com`, `raw.githubusercontent.com` (`garrytan/gbrain`) | `gbrain.installSource`: the gbrain "Source code (tar.gz)" archive on an internal server or disk, with the packages it names from GitHub next to it |
 | gbrain's packages | `registry.npmjs.org` | `network.npmRegistry` |
 | Ollama program | GitHub releases of `ollama/ollama` | `ollama.releaseUrl` |
@@ -42,7 +42,7 @@ The proxy and the company CA apply to every call above that GBrain-Dock or its c
 
 | What | Default source | Mirror setting |
 |---|---|---|
-| bun runtime | `registry.npmjs.org` (the `bun` package) or GitHub releases | `network.npmRegistry` |
+| bun runtime | GitHub releases, else the runtime inside GBrain-Dock | `paths.bun` |
 | gbrain and its packages | GitHub (`garrytan/gbrain`) and the npm registry | `gbrain.installSource` for gbrain, `network.npmRegistry` for its packages |
 | Ollama | GitHub releases of `ollama/ollama` | `ollama.releaseUrl` |
 | Embedding model | the Ollama model library | a remote Ollama (below), or pull the model into your Ollama by hand |

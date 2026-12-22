@@ -303,6 +303,9 @@ export function configPath(stateDir: string): string {
  * Older docs folder settings are converted once: the file is rewritten in the new form (the original kept as
  * config.json.pre-docs-folders) so the conversion does not run again.
  */
+/** Sections a config file only holds all at once when the program wrote the defaults into it. */
+const WHOLE_FILE_KEYS = ["port", "uiPort", "recall", "paths"];
+
 export function loadConfig(stateDir: string): AppConfig {
   const file = configPath(stateDir);
   const base = structuredClone(DEFAULT_CONFIG);
@@ -315,9 +318,12 @@ export function loadConfig(stateDir: string): AppConfig {
   const capture = raw.capture ?? {};
   const legacy = typeof capture === "object" && !Array.isArray(capture) && !("maskSecrets" in capture);
   if (legacy) raw.capture = { ...capture, maskSecrets: false };
-  const oldDefault = raw.language === "en" && raw.languageChosen !== true;
+  // A stored "en" without a choice record: a file the program wrote whole holds the old default, a sparse file holds what the person set.
+  const unrecordedEnglish = raw.language === "en" && raw.languageChosen === undefined;
+  const oldDefault = unrecordedEnglish && WHOLE_FILE_KEYS.every((key) => key in raw);
+  if (unrecordedEnglish && !oldDefault) raw.languageChosen = true;
   if (oldDefault) raw.language = "system";
-  if (migrateDocsConfig(raw) || legacy || oldDefault) saveMigrated(file, raw);
+  if (migrateDocsConfig(raw) || legacy || unrecordedEnglish) saveMigrated(file, raw);
   const config = merge(base, raw);
   config.docsFolders = normalizeDocsFolders(config.docsFolders, config.ingest.source);
   return config;

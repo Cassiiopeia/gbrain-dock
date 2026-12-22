@@ -2,6 +2,7 @@
 // Strings live in src/locales/<lang>.json; the web UI has its own files in assets/ui/locales/. Missing keys fall back to
 // English, then to the key itself. The language is config.language, set for the process whenever a ctx is made.
 import names from "../language-names.json";
+import { systemLocale } from "./system-locale.ts";
 import { dictionaries } from "./locale-macro.ts" with { type: "macro" };
 
 export type Language = string;
@@ -17,7 +18,7 @@ export function isLanguage(value: unknown): value is Language {
 /** A config value or an OS locale ("ko-KR", "zh_CN.UTF-8") to a supported language; anything else is English. */
 export function toLanguage(value: unknown): Language {
   if (isLanguage(value)) return value;
-  const requested = value === "system" ? Intl.DateTimeFormat().resolvedOptions().locale : value;
+  const requested = value === "system" ? systemLocale() : value;
   const tag = String(requested ?? "").replace("_", "-").split(".")[0].toLowerCase();
   const match = LANGUAGES.find(l => l.id.toLowerCase() === tag) ?? LANGUAGES.find(l => l.id.toLowerCase().split("-")[0] === tag.split("-")[0]);
   if (match) return match.id;

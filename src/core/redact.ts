@@ -19,7 +19,8 @@ export function redactText(text: string, known: (string | null | undefined)[] = 
   return out
     .replace(/(bearer\s+)[A-Za-z0-9._~+\/=-]{8,}/gi, "$1<secret>")
     // Any scheme (postgres://, redis://, https://); the user part may be empty
-    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s\/@:"']*:[^\s\/@"']+@/gi, "$1<secret>@")
+    // The password may hold "@": everything up to the last "@" before the path is the login
+    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s\/@:"']*:[^\s\/"']+@/gi, "$1<secret>@")
     .replace(/([?&](?:token|key|secret|password|api_key)=)[^&\s"']+/gi, "$1<secret>")
     // key=value, key: value, "key": "value", also escaped inside a JSON string; a quoted value is masked whole
     .replace(/((?:api[_-]?key|token|secret|password|passwd)(?:\\?["'])?\s*[:=]\s*)(?:(\\?["'])[^"'\n]{4,}?\2|[^\s"',;]{6,})/gi, (_, key: string, quote = "") => `${key}${quote}<secret>${quote}`)

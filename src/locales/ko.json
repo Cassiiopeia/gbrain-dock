@@ -101,6 +101,7 @@
   "engine-mappers.16": "준비됨",
   "engine-mappers.17": "아직 없습니다. 대시보드의 복구를 누르면 받아옵니다: ",
   "engine-mappers.18": "Ollama 응답 없음",
+  "engine-mappers.noAi": "AI 연결 없음 (선택 사항)",
   "engine-mappers.19": "API Key 저장됨 (연결 확인은 doctor)",
   "engine-mappers.20": "API Key 미저장",
   "engine-mappers.notChosen": "모델을 아직 고르지 않음",

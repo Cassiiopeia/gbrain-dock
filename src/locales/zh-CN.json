@@ -101,6 +101,7 @@
   "engine-mappers.16": "已就绪",
   "engine-mappers.17": "尚未下载；在仪表盘点击修复即可获取 ",
   "engine-mappers.18": "Ollama 无响应",
+  "engine-mappers.noAi": "未连接 AI（可选）",
   "engine-mappers.19": "已保存 API 密钥（连接由 doctor 检查）",
   "engine-mappers.20": "未保存 API 密钥",
   "engine-mappers.notChosen": "尚未选择模型",

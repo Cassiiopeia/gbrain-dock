@@ -2,10 +2,12 @@
 // Saving writes config.json through the engine API, stores the key (if one was typed) and applies the choice to the
 // brain's chat and expansion models with `setup/apply`, which restarts the gbrain server when its environment changed.
 
-import { inspectBrain } from "../core/brain.ts";
+import { brainConfigPath, inspectBrain } from "../core/brain.ts";
+import { detectIndent, readJsonObject, readText, writeJsonAtomic } from "../core/fsutil.ts";
 import type { OllamaInstallProgress } from "../core/contract.ts";
 import { loadConfig } from "../core/config.ts";
 import type { Ctx } from "../core/context.ts";
+import { isClaudeSignedIn } from "../core/claude-cli.ts";
 import { listModels } from "../core/llm-models.ts";
 import { applyLlmChoice, effectiveBaseUrl, isProvider, PROVIDERS, testConnection, type ConnectionTest, type LlmChoice } from "../core/llm.ts";
 import { netFetch } from "../core/network.ts";
@@ -24,6 +26,19 @@ export interface LlmDeps {
 
 export function providerOptions(): LlmState["providers"] {
   return Object.values(PROVIDERS).map((info) => ({ id: info.id, label: info.label, group: info.group, needsKey: info.needsKey, needsBaseUrl: info.needsBaseUrl, defaultBaseUrl: info.defaultBaseUrl, exampleModel: info.exampleModel }));
+}
+
+/** "No AI": drops the chat and expansion models Dock itself wrote; a value the user set in gbrain stays. True when the file changed. */
+function removeBrainLlm(ctx: Ctx, previous: ReturnType<typeof loadConfig>): boolean {
+  const path = brainConfigPath(ctx);
+  const read = readJsonObject(path);
+  if (read.state !== "ok") return false;
+  const written = [previous.ai.chatModel, previous.ai.expansionModel];
+  const keys = ["chat_model", "expansion_model"].filter((key) => written.includes(String(read.value[key] ?? "")));
+  if (!keys.length) return false;
+  for (const key of keys) delete read.value[key];
+  writeJsonAtomic(path, read.value, { indent: detectIndent(readText(path)) });
+  return true;
 }
 
 export function networkView(config: ReturnType<typeof loadConfig>): NetworkSettings {
@@ -54,6 +69,7 @@ export function llmMethods(ctx: Ctx, calls: EngineCalls, apiKey: ApiKeyAccess, d
   async function state(): Promise<LlmState> {
     const config = loadConfig(ctx.stateDir);
     const hasApiKey = hasSecret(ctx, "api-key");
+    const isSignedIn = await isClaudeSignedIn({ ...ctx, config });
     return {
       provider: isProvider(config.ai.provider) ? config.ai.provider : null,
       baseUrl: config.ai.provider === "ollama" ? config.ollama.url : config.ai.baseUrl,
@@ -62,7 +78,8 @@ export function llmMethods(ctx: Ctx, calls: EngineCalls, apiKey: ApiKeyAccess, d
       claudeBin: config.ai.claudeBin,
       hasApiKey,
       apiKeyMasked: hasApiKey ? await apiKey.masked() : null,
-      providers: providerOptions(),
+      // The subscription is offered only when claude is signed in; a choice already saved stays listed.
+      providers: providerOptions().filter((option) => option.id !== "claude-cli" || config.ai.provider === "claude-cli" || isSignedIn),
       network: networkView(config),
     };
   }
@@ -97,6 +114,12 @@ export function llmMethods(ctx: Ctx, calls: EngineCalls, apiKey: ApiKeyAccess, d
     },
 
     async saveLlm(form) {
+      if (form.provider === null) {
+        const previous = loadConfig(ctx.stateDir);
+        await calls.putConfig({ ai: { provider: null, baseUrl: "", model: "", claudeBin: previous.ai.claudeBin, chatModel: "", expansionModel: "" } });
+        if (removeBrainLlm(ctx, previous)) await calls.call("POST", "/server/restart");
+        return state();
+      }
       const choice = choiceOf(form);
       const next = applyLlmChoice(structuredClone(loadConfig(ctx.stateDir)), choice);
       const typed = typeof form.apiKey === "string" ? form.apiKey.trim() : "";

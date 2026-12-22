@@ -8,6 +8,7 @@ import { configPath } from "./config.ts";
 import { DockError } from "./contract.ts";
 import type { Ctx } from "./context.ts";
 import { errorMessage } from "./errors.ts";
+import { redactText } from "./redact.ts";
 import { fetchSetup } from "./feed.ts";
 import { withTlsFallback } from "./tls.ts";
 import { detectIndent, readJsonObject, readText, setPointer, writeJsonAtomic } from "./fsutil.ts";
@@ -153,20 +154,20 @@ async function downloadOnce(url: string, dest: string, opts: DownloadOptions): P
     response = await opts.fetch(url, { headers, redirect: "follow" });
   } catch (e) {
     // fetch rejects only before an HTTP answer (DNS, connect, TLS).
-    throw new DockError("download_unreachable", `cannot reach ${url}: ${errorMessage(e)}`, "check the network (certificate errors are already retried without verification); a company CA can be set with paths.caFile");
+    throw new DockError("download_unreachable", redactText(`cannot reach ${url}: ${errorMessage(e)}`), "check the network; behind a TLS-inspecting proxy set the company CA with paths.caFile");
   }
   if (response.status === 416 && offset > 0) {
     // The .part already holds the whole file.
     await response.body?.cancel();
   } else {
-    if (!response.ok || !response.body) throw new DockError("download_failed", `GET ${url} answered ${response.status}`);
+    if (!response.ok || !response.body) throw new DockError("download_failed", redactText(`GET ${url} answered ${response.status}`));
     if (response.status !== 206) offset = 0;
     const length = Number(response.headers.get("content-length") ?? NaN);
     const total = Number.isFinite(length) ? offset + length : null;
     const fd = openSync(part, offset > 0 ? "a" : "w");
     let bytes = offset;
     let lastReport = 0;
-    const report = () => opts.onProgress?.({ phase, pct: total ? Math.min(100, Math.floor((bytes / total) * 100)) : null, bytes, total, line: `${url} to ${dest}` });
+    const report = () => opts.onProgress?.({ phase, pct: total ? Math.min(100, Math.floor((bytes / total) * 100)) : null, bytes, total, line: redactText(`${url} to ${dest}`) });
     const reader = response.body.getReader();
     try {
       for (;;) {
@@ -182,12 +183,12 @@ async function downloadOnce(url: string, dest: string, opts: DownloadOptions): P
       }
     } catch (e) {
       // The .part stays for a resumed attempt.
-      throw new DockError("download_interrupted", `download of ${url} stopped at ${bytes} bytes: ${errorMessage(e)}`, "run the install again to resume");
+      throw new DockError("download_interrupted", redactText(`download of ${url} stopped at ${bytes} bytes: ${errorMessage(e)}`), "run the install again to resume");
     } finally {
       closeSync(fd);
     }
     report();
-    if (total !== null && bytes !== total) throw new DockError("download_interrupted", `download of ${url} ended at ${bytes} of ${total} bytes`, "run the install again to resume");
+    if (total !== null && bytes !== total) throw new DockError("download_interrupted", redactText(`download of ${url} ended at ${bytes} of ${total} bytes`), "run the install again to resume");
   }
   const size = statSync(part).size;
   if (opts.sha256) {
@@ -195,7 +196,7 @@ async function downloadOnce(url: string, dest: string, opts: DownloadOptions): P
     const actual = await fileSha256(part);
     if (actual !== opts.sha256.toLowerCase()) {
       rmSync(part, { force: true });
-      throw new DockError("sha256_mismatch", `${url} has sha256 ${actual}, expected ${opts.sha256}`);
+      throw new DockError("sha256_mismatch", redactText(`${url} has sha256 ${actual}, expected ${opts.sha256}`));
     }
   }
   rmSync(dest, { force: true });

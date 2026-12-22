@@ -31,7 +31,7 @@ Loopback addresses (`127.0.0.1`, `localhost`) never go through the proxy.
 | gbrain source and updates | `github.com`, `api.github.com`, `raw.githubusercontent.com` (`garrytan/gbrain`) | `gbrain.installSource`: the gbrain "Source code (tar.gz)" archive on an internal server or disk, with the packages it names from GitHub next to it |
 | gbrain's packages | `registry.npmjs.org` | `network.npmRegistry` |
 | Ollama program | GitHub releases of `ollama/ollama` | `ollama.releaseUrl` |
-| Embedding model | `registry.ollama.ai` | a remote Ollama (`ollama.url`, `ollama.remote`), or models copied by hand |
+| Embedding model | `registry.ollama.ai`, which redirects the files to `*.r2.cloudflarestorage.com` (allow both) | a remote Ollama (`ollama.url`, `ollama.remote`), or models copied by hand |
 | LLM summaries and connection test | the chosen provider | `ai.baseUrl` |
 | bun on PATH (macOS button) | writes a line to the shell file; downloads nothing | - |
 | Send feedback | opens a prefilled GitHub issue page in the browser; the program sends nothing itself | the browser's own proxy |

@@ -1,7 +1,25 @@
 # Changelog
 
-**Current version:** 0.31.1  
-**Last updated:** 2026-12-22T05:19:01Z  
+**Current version:** 0.32.1  
+**Last updated:** 2026-12-22T05:41:52Z  
+
+---
+
+## [0.32.1] - 2026-12-22
+
+**PR:** #390  
+
+**The advice shown when a download cannot be reached now matches what the app does with certificates.**
+
+---
+
+## [0.32.0] - 2026-12-22
+
+**PR:** #388  
+
+**A short "Which one should I pick?" help in the AI model form (English, Korean, Chinese)**
+
+**The READMEs name the session file limits**
 
 ---
 

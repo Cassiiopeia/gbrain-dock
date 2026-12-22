@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T13:48:47Z",
-    "currentVersion": "0.33.1",
+    "lastUpdated": "2026-12-22T14:19:49Z",
+    "currentVersion": "0.33.2",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 56
+    "totalReleases": 57
   },
   "releases": [
+    {
+      "version": "0.33.2",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 414,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * With no AI model connected, first setup, the past-conversations screen and the dashboard no longer promise summaries; conversations are saved and searchable.\n\n* **Improvements**\n  * The last setup step offers a button to connect an AI model in Settings.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "With no AI model connected, first setup, the past-conversations screen and the dashboard no longer promise summaries; conversations are saved and searchable."
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "The last setup step offers a button to connect an AI model in Settings."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.33.1",
       "project_type": "node",

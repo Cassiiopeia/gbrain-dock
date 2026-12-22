@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 0.33.1  
-**Last updated:** 2026-12-22T13:48:47Z  
+**Current version:** 0.33.2  
+**Last updated:** 2026-12-22T14:19:49Z  
+
+---
+
+## [0.33.2] - 2026-12-22
+
+**PR:** #414  
+
+**Bug fixes**
+- With no AI model connected, first setup, the past-conversations screen and the dashboard no longer promise summaries; conversations are saved and searchable.
+
+**Improvements**
+- The last setup step offers a button to connect an AI model in Settings.
 
 ---
 

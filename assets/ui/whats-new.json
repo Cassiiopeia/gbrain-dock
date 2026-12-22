@@ -18,6 +18,14 @@
           "ko": "로그 내보내기 첫머리에 최근 작업 목록과 실패 원인이 적힙니다.",
           "zh-CN": "导出的日志开头会列出最近的后台任务及失败原因。"
         }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When the engine restarts, the dashboard cards reload by themselves instead of keeping an error.",
+          "ko": "엔진이 다시 시작해도 대시보드 카드가 오류를 띄운 채 남지 않고 스스로 다시 불러옵니다.",
+          "zh-CN": "引擎重启后，仪表板卡片会自动重新加载，不再停留在错误状态。"
+        }
       }
     ]
   },

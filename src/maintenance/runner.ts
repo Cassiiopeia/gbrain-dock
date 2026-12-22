@@ -213,6 +213,8 @@ export class MaintenanceRunner {
     const { importTimeoutMinutes, embedTimeoutMinutes, stallMinutes } = ctx.config.ingest;
     const stallMs = stallMinutes * 60_000;
     const importFailures: string[] = [];
+    // Files that got in although their folder failed make the job partial, not failed
+    let importedFiles = 0;
     const { result } = this.deps.queue.submit({
       kind: "maintenance",
       label: `${plan.changed.length ? `import ${plan.changed.length} folder(s)` : "no import"}${steps.has("embed") ? " + embed" : ""}`,
@@ -231,6 +233,7 @@ export class MaintenanceRunner {
           // A failure that is neither a timeout nor a stop by the user is often transient (the brain was still starting or stopping), so it gets one more try.
           if (!outcome.ok && !outcome.counts && outcome.result !== "timeout" && outcome.result !== "cancelled") outcome = await runCliStep(this.gbrain, "import", importArgs(ctx.config, target), importTimeoutMinutes * 60_000, logPath, ctx.now, undefined, stallMs, signal);
           Object.assign(step, stepView(outcome), { detail: `${target.source}: ${target.folder}${outcome.detail ? ` (${outcome.detail})` : ""}` });
+          importedFiles += (outcome.counts?.imported ?? 0) + (outcome.counts?.unchanged ?? 0);
           if (outcome.ok) markImported(ctx, target, target.fingerprint, target.docCount, outcome.counts);
           else markFailed(ctx, target, outcome.issue ?? outcome.result, outcome.counts, target.docCount);
           if (!outcome.ok && outcome.result !== "cancelled") importFailures.push(outcome.issue ?? outcome.result);
@@ -265,7 +268,7 @@ export class MaintenanceRunner {
       },
       // A failed folder must not leave the job "done"; the later steps still run.
       failure: () => (importFailures.length ? [...new Set(importFailures)].join("; ") : null),
-      partial: () => (importFailures.length && importFailures.length < plan.changed.length ? importFailures[0]! : null),
+      partial: () => (importFailures.length && (importFailures.length < plan.changed.length || importedFiles > 0) ? importFailures[0]! : null),
     });
     await result;
   }

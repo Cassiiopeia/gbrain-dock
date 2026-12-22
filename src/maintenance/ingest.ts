@@ -300,7 +300,9 @@ export async function runCliStep(
     skipped: Number(report.malformed_skipped ?? 0), failed: Number(report.errors ?? 0),
   } : undefined;
   if (name === "import" && (run.exitCode !== 0 || counts?.failed)) {
-    const detail = redactText(run.stderr.trim() || run.stdout.trim()).slice(-1200);
+    // gbrain's model warnings name an "API key" and would be read as the cause of the failed files
+    const output = (run.stderr.trim() || run.stdout.trim()).split(/\r?\n/).filter((line) => !line.startsWith("[models]")).join("\n");
+    const detail = redactText(output).slice(-1200);
     return { name, result: "failed", seconds: seconds(), detail: null, ok: false, counts, issue: detail || "import: " + run.exitCode };
   }
   if (run.exitCode !== 0) {

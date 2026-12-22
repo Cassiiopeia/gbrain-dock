@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 0.33.4  
-**Last updated:** 2026-12-22T14:50:07Z  
+**Current version:** 0.33.5  
+**Last updated:** 2026-12-22T15:29:52Z  
+
+---
+
+## [0.33.5] - 2026-12-22
+
+**PR:** #422  
+
+**Bug fixes**
+- The last setup step no longer asks you to connect an AI when one is already connected.
+
+**Improvements**
+- Before publishing, each built program is now opened and must show its first screen.
 
 ---
 

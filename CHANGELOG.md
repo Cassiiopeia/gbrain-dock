@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.31.1  
-**Last updated:** 2026-12-22T05:19:01Z  
+**Current version:** 0.32.0  
+**Last updated:** 2026-12-22T05:40:33Z  
+
+---
+
+## [0.32.0] - 2026-12-22
+
+**PR:** #388  
+
+**A short "Which one should I pick?" help in the AI model form (English, Korean, Chinese)**
+
+**The READMEs name the session file limits**
 
 ---
 

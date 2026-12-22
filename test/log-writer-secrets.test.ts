@@ -24,6 +24,12 @@ const CASES = [
   { line: 'error "{\\"password\\":\\"escaped-pass-0007\\",\\"user\\":\\"reader\\"}"', secret: "escaped-pass-0007", kept: "reader" },
   { line: 'password: "quoted pass 0008"', secret: "pass 0008", kept: "password" },
   { line: "password='quoted pass 0009' next", secret: "pass 0009", kept: "next" },
+  { line: "push with github_pat_fake0010fake0010fake0010 failed", secret: "fake0010fake0010fake0010", kept: "failed" },
+  { line: "push with ghp_fake0012fake0012 failed", secret: "fake0012fake0012", kept: "failed" },
+  { line: "push with gho_fake0013fake0013 failed", secret: "fake0013fake0013", kept: "failed" },
+  { line: "push with ghs_fake0014fake0014 failed", secret: "fake0014fake0014", kept: "failed" },
+  { line: "push with ghu_fake0015fake0015 failed", secret: "fake0015fake0015", kept: "failed" },
+  { line: "push with ghr_fake0016fake0016 failed", secret: "fake0016fake0016", kept: "failed" },
 ] as const;
 
 test("gbrain-dock.log never holds the planted secrets in newly written lines", () => {

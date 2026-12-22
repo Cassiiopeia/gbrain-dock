@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.33.4",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "More keys and tokens (GitHub, Google, AWS, Slack, npm, PyPI) are now hidden in saved conversations and logs.",
+          "ko": "저장되는 대화와 로그에서 더 많은 키와 토큰(GitHub, Google, AWS, Slack, npm, PyPI)을 가립니다.",
+          "zh-CN": "保存的对话和日志现在会隐藏更多密钥和令牌（GitHub、Google、AWS、Slack、npm、PyPI）。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.33.3",
     "date": "2026-12-22",
     "entries": [

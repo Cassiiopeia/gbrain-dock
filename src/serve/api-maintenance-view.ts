@@ -7,6 +7,7 @@ import { buildProgress } from "../maintenance/progress.ts";
 import { buildSessionsOverview } from "../maintenance/sessions-overview.ts";
 import type { SessionsQuery } from "../core/sessions-overview.ts";
 import type { RouteHandler } from "./api-system.ts";
+import type { JobSummary } from "./job-log.ts";
 
 export interface MaintenanceViewDeps {
   requestCtx: (apply: boolean) => Ctx;
@@ -14,6 +15,8 @@ export interface MaintenanceViewDeps {
   status: () => MaintenanceStatus;
   /** Stops the run in progress; false when none runs. */
   cancel: () => boolean;
+  /** The newest failed or partial background job, shown in the run history. */
+  latestFailedJob: () => JobSummary | null;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -38,7 +41,7 @@ function sessionsQuery(url: URL): SessionsQuery {
 
 export function maintenanceViewRoutes(deps: MaintenanceViewDeps): Record<string, RouteHandler> {
   return {
-    "GET /maintenance/progress": async () => ok("maintenance", "status", buildProgress(deps.status())),
+    "GET /maintenance/progress": async () => ok("maintenance", "status", { ...buildProgress(deps.status()), failedJob: deps.latestFailedJob() }),
     "POST /maintenance/cancel": async () => (deps.cancel() ? ok("maintenance", "cancelling", { cancelled: true }, { apply: true }) : ok("maintenance", "idle", { cancelled: false })),
     "GET /captures/recent": async (_req, url) => {
       const limit = Number(url.searchParams.get("limit"));

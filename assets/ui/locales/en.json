@@ -947,6 +947,7 @@
   "runHistory.emptyLabel": "No automatic runs yet",
   "runHistory.groupIndex": "Document indexing",
   "runHistory.groupSummary": "Session summaries",
+  "runHistory.failedJobLabel": "Last failed job",
   "runHistory.issuesLabel": "Things to check",
   "runHistory.lastRun": "Last run",
   "runHistory.lastStopped": "Last run: stopped",

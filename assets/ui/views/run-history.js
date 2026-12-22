@@ -28,11 +28,17 @@ export function runHistorySlotHtml() {
   return slot("run-history", skelCard(3));
 }
 
+/** The newest failed job with its cause line; nothing when no job failed since the app started. */
+function failedJobRow(job) {
+  if (!job) return "";
+  return rowHtml({ label: t("runHistory.failedJobLabel"), help: `${job.label} · ${fmtTime(job.finishedAt)} · ${job.cause}`, chip: { text: STATE_TEXT.failed, cls: PILL.failed } });
+}
+
 /** The card for a GET /maintenance/progress answer. */
 export function runHistoryHtml(progress) {
   const run = progress?.run;
   if (!run) {
-    return sectionHtml({ title: t("runHistory.title") }, [rowHtml({ label: t("runHistory.emptyLabel"), help: t("runHistory.emptyHelp") })]);
+    return sectionHtml({ title: t("runHistory.title") }, [rowHtml({ label: t("runHistory.emptyLabel"), help: t("runHistory.emptyHelp") }), failedJobRow(progress?.failedJob)].filter(Boolean));
   }
   const end = run.finishedAt ? Date.parse(run.finishedAt) : Date.now();
   const when = `${TRIGGER_TEXT[run.trigger] ?? run.trigger} · ${fmtTime(run.startedAt)} · ${progress.isRunning ? t("runHistory.elapsed") : t("runHistory.duration")} ${fmtDuration(end - Date.parse(run.startedAt))}`;
@@ -45,7 +51,7 @@ export function runHistoryHtml(progress) {
     return rowHtml({ label: group.name, help: detail, chip: { text: STATE_TEXT[state], cls: PILL[state] } });
   });
   const issues = run.issues.length ? rowHtml({ label: t("runHistory.issuesLabel"), extra: detailsHtml(t("runHistory.details"), `<div class="muted">${esc(adviceLine(run.issues))}</div>`) }) : "";
-  return sectionHtml({ title: t("runHistory.title") }, [head, ...groups, issues].filter(Boolean));
+  return sectionHtml({ title: t("runHistory.title") }, [head, ...groups, issues, failedJobRow(progress.failedJob)].filter(Boolean));
 }
 
 /** Fills the slot; a card that cannot be read leaves the log screen as it was. */

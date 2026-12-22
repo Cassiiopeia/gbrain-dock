@@ -947,6 +947,7 @@
   "runHistory.emptyLabel": "暂无自动运行记录",
   "runHistory.groupIndex": "文档索引",
   "runHistory.groupSummary": "会话摘要",
+  "runHistory.failedJobLabel": "最近失败的任务",
   "runHistory.issuesLabel": "需要确认的内容",
   "runHistory.lastRun": "上次运行",
   "runHistory.lastStopped": "上次运行:已停止",

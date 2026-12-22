@@ -1,6 +1,8 @@
 // doctor: which company-network settings are active, each tried once with the same proxy and TLS settings the app uses.
 
+import { existsSync } from "node:fs";
 import type { Ctx } from "../core/context.ts";
+import { isAbsolutePath } from "../core/gbrain-source.ts";
 import type { DoctorCheck } from "./doctor.ts";
 import { ollamaReleaseUrl, PUBLIC_NPM_REGISTRY } from "../core/endpoints.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -23,15 +25,24 @@ async function reach(fetchImpl: NetFetch, id: string, label: string, url: string
   }
 }
 
+/** gbrain.installSource is either an address or a file on this computer. */
+async function reachSource(fetchImpl: NetFetch, source: string): Promise<DoctorCheck> {
+  const fix = "check gbrain.installSource (the gbrain source .tar.gz)";
+  if (!isAbsolutePath(source)) return reach(fetchImpl, "net-gbrain-source", "gbrain install source", source, fix);
+  const isPresent = existsSync(source);
+  return { id: "net-gbrain-source", label: "gbrain install source", ok: isPresent, detail: `${source} ${isPresent ? "exists" : "not found"}`, fix: isPresent ? null : fix };
+}
+
 export async function networkSettingChecks(ctx: Ctx, fetchImpl: NetFetch = netFetch(ctx.config)): Promise<DoctorCheck[]> {
-  const { network, ollama, update, paths } = ctx.config;
+  const { network, ollama, update, paths, gbrain } = ctx.config;
   const checks: Promise<DoctorCheck>[] = [];
   const registry = network.npmRegistry ?? PUBLIC_NPM_REGISTRY;
   if (network.proxy) checks.push(reach(fetchImpl, "net-proxy", `proxy ${withoutLogin(network.proxy)}`, registry, "check network.proxy (login as http://user:password@host:port)"));
   if (network.npmRegistry) checks.push(reach(fetchImpl, "net-npm-mirror", "npm mirror", network.npmRegistry, "check network.npmRegistry"));
   if (ollama.releaseUrl !== ollamaReleaseUrl()) checks.push(reach(fetchImpl, "net-ollama-mirror", "Ollama download mirror", ollama.releaseUrl, "check ollama.releaseUrl"));
   if (update.source) checks.push(reach(fetchImpl, "net-update-feed", "update feed", update.source, "check update.source"));
+  if (gbrain.installSource) checks.push(reachSource(fetchImpl, gbrain.installSource));
   const tried = await Promise.all(checks);
-  const active = [network.proxy && "proxy", network.noProxy && "noProxy", paths.caFile && "company CA", !network.verifyTls && "TLS verification OFF", network.npmRegistry && "npm mirror", !update.check && "update checks off"].filter(Boolean);
+  const active = [network.proxy && "proxy", network.noProxy && "noProxy", paths.caFile && "company CA", !network.verifyTls && "TLS verification OFF", network.npmRegistry && "npm mirror", gbrain.installSource && "gbrain install source", !update.check && "update checks off"].filter(Boolean);
   return [{ id: "network", label: "network settings", ok: true, detail: active.length ? `active: ${active.join(", ")}` : "no proxy, CA or mirror set", fix: null }, ...tried];
 }

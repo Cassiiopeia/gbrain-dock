@@ -1,7 +1,15 @@
 # Changelog
 
-**Current version:** 0.30.0  
-**Last updated:** 2026-12-22T04:29:34Z  
+**Current version:** 0.31.0  
+**Last updated:** 2026-12-22T04:50:43Z  
+
+---
+
+## [0.31.0] - 2026-12-22
+
+**PR:** #376  
+
+**The Logs screen shows the cause of the latest failed background job in the run history.**
 
 ---
 

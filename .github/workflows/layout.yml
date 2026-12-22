@@ -1,0 +1,20 @@
+name: Mock layout QA
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: python3 -m pip install playwright Pillow
+      - run: python3 -m playwright install --with-deps chromium
+      - run: bun run qa:layout
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: layout
+          path: .tmp/layout/

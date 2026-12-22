@@ -148,3 +148,6 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 .eg-jobs { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
 .eg-never { list-style: disc; padding-left: 20px; color: var(--text-muted); font-size: 14px; }
 @media (max-width: 760px) { .eg-fact { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Keep the action after long setup forms so it cannot cover a choice. */
+.fs:has(.eg-sheet) .fs-bar { position: static; flex-wrap: wrap; padding-inline: 16px; }

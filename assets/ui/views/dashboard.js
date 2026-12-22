@@ -100,9 +100,10 @@ function joinOnlyHtml() {
 }
 
 export async function renderDashboard(root, ctx) {
-  const brains = await apiFetch("/api/brains").catch(() => null);
-  if (ctx.signal.aborted) return;
-  if (brains?.isJoinOnly) return void ctx.frame(joinOnlyHtml());
+  // Not awaited before the frame is drawn: a frozen engine must not leave the previous screen up
+  void apiFetch("/api/brains").catch(() => null).then((brains) => {
+    if (brains?.isJoinOnly && !ctx.signal.aborted) ctx.frame(joinOnlyHtml());
+  });
   ctx.frame(`
     ${slot("dash-alert", "")}
     <div id="dash-whats-new"></div>

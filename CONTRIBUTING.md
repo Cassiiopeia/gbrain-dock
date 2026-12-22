@@ -25,6 +25,13 @@ Run the binary against a throwaway home so it never touches your real setup:
 bun src/cli.ts doctor --home ./.tmp/home
 ```
 
+A change to loading, the dashboard or the logs screen: run the restart scenario on the built program (macOS or Linux, needs Playwright Chromium). It fails when a placeholder stays grey past the limit and saves captures of every state.
+
+```sh
+bun run build   # with GBRAIN_DOCK_TARGET for this computer
+python3 scripts/e2e-loading.py --exe dist/gbrain-dock --shots .tmp/loading
+```
+
 ## Where the code lives
 
 [docs/architecture.md](docs/architecture.md) explains the pieces and the principles. The short version:

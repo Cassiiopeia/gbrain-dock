@@ -8,7 +8,7 @@ import { heroCardHtml } from "./dashboard-cards.js";
 import { evaluateDashboard } from "./dashboard-state.js";
 import { SEMANTIC_OFF_TEXT, pollFlow } from "./flow.js";
 import { componentCardHtml, componentIcon, handleRowClick, rowHtml } from "./status-rows.js";
-import { skelBars, skelBody } from "../loader.js";
+import { showFailedBody, skelBars, skelBody } from "../loader.js";
 
 const HEALTH_REFRESH_MS = 30_000;
 /** A periodic refresh that does not finish within this time is dropped and retried on the next cycle. */
@@ -253,7 +253,7 @@ function cachedSnapshot() {
  * Fills the dashboard status card area and refreshes it periodically while the screen stays open.
  * hooks.check: when the request redraws the screen (top refresh, redraw after an action), run a check now instead of using the stored result.
  */
-export async function mountHealthCard(signal, hooks = {}) {
+export async function mountHealthCard(signal, hooks = {}, attempt = 0) {
   clearTimers();
   const card = document.getElementById("health-card");
   if (!card) return;
@@ -277,7 +277,9 @@ export async function mountHealthCard(signal, hooks = {}) {
   } catch (error) {
     if (error.name === "AbortError") return;
     const text = error.code === "not_available" ? UNAVAILABLE_TEXT : error.message;
-    card.innerHTML = `<div class="card"><div class="card-title">${t("health.checkTitle")}</div><div class="muted" style="margin-top:6px;">${esc(text)}</div></div>`;
+    card.removeAttribute("aria-busy");
+    // Same card as every other read: Try again, and a few reloads by itself (an engine restart ends without a click)
+    showFailedBody(card, { message: text }, { title: t("health.checkTitle"), signal, attempt, placeholderHtml: healthCardHtml(), load: (next) => mountHealthCard(signal, hooks, next) });
     return;
   }
   refreshTimer = setInterval(() => {

@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # no __pycache__ next to the landing sources
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build import build  # noqa: E402
 

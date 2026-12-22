@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 0.32.2  
-**Last updated:** 2026-12-22T05:58:23Z  
+**Current version:** 0.32.3  
+**Last updated:** 2026-12-22T06:16:51Z  
+
+---
+
+## [0.32.3] - 2026-12-22
+
+**PR:** #398  
+
+## Summary by CodeRabbit
+
+## Release notes
+
+**Bug fixes**
+* Search by meaning: the status line no longer stays at "waiting" when one status request fails during the switch
 
 ---
 

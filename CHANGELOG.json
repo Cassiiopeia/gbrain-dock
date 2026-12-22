@@ -1,14 +1,26 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T05:58:23Z",
-    "currentVersion": "0.32.2",
+    "lastUpdated": "2026-12-22T06:16:51Z",
+    "currentVersion": "0.32.3",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 52
+    "totalReleases": 53
   },
   "releases": [
+    {
+      "version": "0.32.3",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 398,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Bug fixes**\n* Search by meaning: the status line no longer stays at \"waiting\" when one status request fails during the switch",
+      "parsed_changes": {},
+      "parse_method": "markdown_failed"
+    },
     {
       "version": "0.32.2",
       "project_type": "node",

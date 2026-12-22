@@ -5,6 +5,7 @@
 // replace takes over the tool's own gbrain entry (the file is backed up first) and only runs for a named profile the user chose;
 // restore (= remove for a profile where the entry was replaced) puts the user's entry back from that backup.
 
+import { liveMcp } from "../harness/live.ts";
 import { join, resolve } from "node:path";
 import { syncTeamTools } from "../brains/tools.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
@@ -20,6 +21,7 @@ import { replacedOriginalOf } from "../harness/replaced-entry.ts";
 import type { HarnessCtx, HarnessModule, Operation, Target } from "../harness/types.ts";
 
 export interface HarnessArgs {
+  probe?: "cached" | "refresh";
   /** "apply" and "install" are the same operation; "restore" is "remove" for a profile whose own entry was replaced. */
   action: "status" | "apply" | "restore" | Operation;
   harness?: string;
@@ -86,7 +88,7 @@ function select(hctx: HarnessCtx, args: HarnessArgs): Selection {
   return (modules as HarnessModule[]).map((module) => ({ module, targets: module.detect(hctx).filter((target) => isPicked(target, args)) }));
 }
 
-async function statusReport(hctx: HarnessCtx, selected: Selection): Promise<CommandResult> {
+async function statusReport(hctx: HarnessCtx, selected: Selection, probe?: HarnessArgs["probe"]): Promise<CommandResult> {
   const data = readHarnessChoices(hctx.stateDir);
   const harnesses = [];
   for (const { module, targets } of selected) {
@@ -107,6 +109,9 @@ async function statusReport(hctx: HarnessCtx, selected: Selection): Promise<Comm
     }
     harnesses.push({ id: module.id, label: module.label, detected: targets.length > 0, targets: statuses });
   }
+  if (probe) await Promise.all(harnesses.flatMap(h => h.targets.map(async row => {
+    Object.assign(row, { live: await liveMcp(row.findings, probe === "refresh") });
+  })));
   return ok("harness status", "status", { mcpTokenStored: hctx.mcp.token !== null, harnesses });
 }
 
@@ -126,7 +131,7 @@ export async function harnessCommand(
   const selected = select(hctx, args);
   const named = args.profile ?? args.target;
   if (named && selected.every((s) => s.targets.length === 0)) throw new DockError("unknown_target", `no profile matches ${named}`, "gbrain-dock harness status");
-  if (args.action === "status") return statusReport(hctx, selected);
+  if (args.action === "status") return statusReport(hctx, selected, args.probe);
 
   const action: Operation = args.action === "remove" || args.action === "restore" ? "remove" : args.action === "replace" ? "replace" : "install";
   // Taking over the tool's own entry is never part of a run over every profile: the user names the profile

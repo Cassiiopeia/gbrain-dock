@@ -214,6 +214,8 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       if (changed.length && deps.syncHarnesses && hasHarnessRenderChanged(savedCtx)) void deps.syncHarnesses(savedCtx);
       return ok("config", changed.length ? "applied" : "up_to_date", config, { apply: changed.length > 0, next: isRestartRequired(changed) ? "restart gbrain-dock serve to apply port, bind or path changes" : null });
     },
+    "GET /harness/live": async () => harnessCommand(requestCtx(false), { action: "status", probe: "cached" }),
+    "GET /harness/refresh": async () => harnessCommand(requestCtx(false), { action: "status", probe: "refresh" }),
     "GET /harness": async () => harnessCommand(requestCtx(false), { action: "status" }),
     "POST /harness/plan": async (req) => {
       const request = await body<HarnessRequest>(req);

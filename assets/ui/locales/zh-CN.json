@@ -1,4 +1,9 @@
 {
+  "mcp.connected": "已连接，MCP 已响应。",
+  "mcp.missing": "未连接，请启用 MCP。",
+  "mcp.broken": "连接失败，请检查服务器和凭据后重试。",
+  "mcp.unsupported": "无法验证，请在工具中检查。",
+  "mcp.refresh": "刷新 MCP 状态",
   "folders.importProblem": "部分文档导入失败。请查看详情后重试。",
   "folders.unreadable": "请检查文件夹路径和读取权限。",
   "folders.noModel": "请检查嵌入服务是否正在运行。",

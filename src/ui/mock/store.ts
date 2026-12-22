@@ -209,7 +209,7 @@ function harnessMethods(state: MockState): Pick<EngineAdapter, "listHarnesses" |
   const planFor = (req: HarnessPlanRequest) => buildMockPlan(findHarness(state, req.harness, req.targetId), req, state.settings.port);
   return {
     async listHarnesses() {
-      return state.harnesses.map((h) => ({ ...h, findings: h.findings.map((f) => ({ ...f })) }));
+      return state.harnesses.map((h, i) => ({ ...h, live: (["connected", "missing", "broken"] as const)[i % 3], findings: h.findings.map((f) => ({ ...f })) }));
     },
     async planHarness(req: HarnessPlanRequest) {
       return describePlan(planFor(req));

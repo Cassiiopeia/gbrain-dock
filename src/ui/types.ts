@@ -148,6 +148,7 @@ export interface OnboardingState {
 }
 
 export interface HarnessItem {
+  live?: import("../harness/live.ts").Live;
   target: TargetStatus["target"];
   connection: TargetStatus["connection"];
   verification: TargetStatus["verification"];
@@ -334,7 +335,7 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   getHealth(): Promise<HealthView>;
   checkHealth(): Promise<HealthView>;
   repairHealth(): Promise<FlowView>;
-  listHarnesses(): Promise<HarnessItem[]>;
+  listHarnesses(refresh?: boolean): Promise<HarnessItem[]>;
   planHarness(req: HarnessPlanRequest): Promise<PlanView>;
   applyHarness(req: HarnessApplyRequest): Promise<{ item: HarnessItem; appliedSteps: number }>;
   /** Tools an older version connected without asking: shown once, answered once (keep is the default). */

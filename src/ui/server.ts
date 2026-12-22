@@ -269,7 +269,7 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
       }
 
       if (method === "GET" && pathname === "/api/harnesses") {
-        return jsonResponse({ ok: true, data: await api.listHarnesses() });
+        return jsonResponse({ ok: true, data: await api.listHarnesses(new URL(req.url).searchParams.has("refresh")) });
       }
       if (method === "POST" && pathname === "/api/harnesses/plan") {
         const body = await readJsonBody<HarnessPlanRequest>(req);

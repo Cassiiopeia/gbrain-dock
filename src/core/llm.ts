@@ -2,6 +2,7 @@
 // session summaries here and, through gbrain's provider recipes, for gbrain's chat_model and expansion_model.
 // Embeddings are configured apart from this (config.ollama / config.embedding).
 
+import { effortToSend, isEffortRejection, rememberRefusedEffort } from "./llm-effort.ts";
 import { noteAiStatus } from "./ai-key-health.ts";
 import { loadConfig, type AppConfig } from "./config.ts";
 import type { Ctx } from "./context.ts";
@@ -212,6 +213,8 @@ export interface CompletionRequest {
   /** Upper bound of generated tokens (providers that need one). */
   maxTokens?: number;
   timeoutMs: number;
+  /** Reasoning effort wanted; sent only to models listed in llm-effort.ts. */
+  effort?: string;
 }
 
 async function postJson(fetchImpl: NetFetch, url: string, headers: Record<string, string>, body: unknown, timeoutMs: number): Promise<any> {
@@ -258,7 +261,17 @@ export async function complete(config: AppConfig, key: string | null, request: C
   switch (provider) {
     case "openai":
     case "openai-compatible": {
-      const body = await postJson(deps.fetch, `${base}/chat/completions`, { Authorization: `Bearer ${key}` }, { model, max_tokens: maxTokens, messages: [{ role: "user", content: request.prompt }] }, request.timeoutMs);
+      const send = (effort: string | null) => postJson(deps.fetch, `${base}/chat/completions`, { Authorization: `Bearer ${key}` }, { model, max_tokens: maxTokens, messages: [{ role: "user", content: request.prompt }], ...(effort ? { reasoning_effort: effort } : {}) }, request.timeoutMs);
+      const effort = effortToSend(model, request.effort);
+      let body: any;
+      try {
+        body = await send(effort);
+      } catch (e) {
+        // A gateway that rejects the effort level still answers without it; the pair is remembered only when that works
+        if (!effort || !isEffortRejection(errorMessage(e))) throw e;
+        body = await send(null);
+        rememberRefusedEffort(model, effort);
+      }
       return textOrThrow(body?.choices?.[0]?.message?.content, info.label);
     }
     case "google":

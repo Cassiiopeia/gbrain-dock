@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.33.0  
-**Last updated:** 2026-12-22T13:33:01Z  
+**Current version:** 0.33.1  
+**Last updated:** 2026-12-22T13:48:47Z  
+
+---
+
+## [0.33.1] - 2026-12-22
+
+**PR:** #411  
+
+**Sessions says when past conversations are waiting to be imported**
+
+**First setup shows past chats as a number of conversations, without repeated or placeholder text**
 
 ---
 

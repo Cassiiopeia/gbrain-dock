@@ -74,10 +74,9 @@ export function embeddingChoiceHtml(view, selection) {
     </div>`;
 }
 
-/** The one line a closed row shows: the choice, and why when it is what this PC recommends. */
+/** The one line a row shows: the choice (the reason is on the option itself). */
 export function selectionSummary(view, selection) {
-  const label = t(SOURCE_COPY[selection.source]);
-  return selection.source === recommendedSource(view) ? view.recommendation.reason : label;
+  return t(SOURCE_COPY[selection.source]);
 }
 
 /** Reads a change of the card into `selection` and redraws only what the change touches (the focus stays where it is). Returns true when the event was the card's. */

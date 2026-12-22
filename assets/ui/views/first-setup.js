@@ -2,6 +2,7 @@
 // Covers the window like the guide. Fed by /api/first-setup/*; the install steps (onboarding view) follow in finish().
 
 import { apiFetch, esc, navigateTo, productName } from "../core.js";
+import { knownFeatures, loadTrialFeatures, saveFeature } from "../features.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { artSlotHtml, mountArt } from "./first-setup-art.js";
@@ -43,7 +44,7 @@ function rowsOf() {
   if (state.tools.length) rows.push({ id: "tools", art: "row-tools", fallback: "harness", title: t("firstSetup.tools"), sub: state.tools.filter((tool) => tool.isOn).map((tool) => tool.name).join(", ") || t("firstSetup.toolsNone"), go: t("firstSetup.change") });
   const counts = state.history;
   rows.push(counts.length
-    ? { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsFound"), sub: counts.map((entry) => `${entry.name} ${entry.count.toLocaleString()}`).join(" · "), go: t("firstSetup.change") }
+    ? { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsFound"), sub: counts.map((entry) => t("firstSetup.chatCount", { name: entry.name, count: entry.count.toLocaleString() })).join(" · "), go: t("firstSetup.change") }
     : { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsNone"), sub: chatsNoneHelp() });
   // A brain brought over keeps its own search model; only a new brain asks which one to make
   if (state.embedding && !willCopy()) rows.push({ id: "embedding", art: "row-search", fallback: "embedding", title: t("firstSetup.searchTitle"), sub: selectionSummary(state.embedding.view, state.embedding.selection), go: t("firstSetup.change") });
@@ -258,6 +259,9 @@ async function connectAndFinish() {
 
 /** The press on this screen is the yes: starts the install (only what is missing) and shows its steps (onboarding view). */
 async function finish() {
+  // On a new install every screen is new: store the trial introductions as seen
+  await loadTrialFeatures();
+  for (const feature of knownFeatures().filter((item) => item.stage === "trial" && !item.isSeen)) await saveFeature(feature.id).catch(() => {});
   // A run already going, or a failed start, is shown by the onboarding view itself
   await post("/api/onboarding/flow", {}).catch(() => {});
   navigateTo("onboarding");

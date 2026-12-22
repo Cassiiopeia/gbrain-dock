@@ -2,6 +2,7 @@
   "mcp.connected": "已连接，MCP 已响应。",
   "mcp.missing": "未连接，请启用 MCP。",
   "mcp.broken": "连接失败，请检查服务器和凭据后重试。",
+  "mcp.preparing": "服务器准备中，稍后会自动再次检查。",
   "mcp.unsupported": "无法验证，请在工具中检查。",
   "mcp.refresh": "刷新 MCP 状态",
   "embedding.error.retry": "已恢复之前的状态。请检查模型和连接后重试。",

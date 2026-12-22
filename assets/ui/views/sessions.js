@@ -15,10 +15,10 @@ const num = (value) => value.toLocaleString(LOCALE);
 
 const navButton = (view, label, focus = "") => `<button class="btn btn-sm" type="button" data-nav-view="${view}" ${focus ? `data-focus="${focus}"` : ""}>${label}</button>`;
 
-function storeHtml({ totals }) {
+function storeHtml({ totals }, pastCount = 0) {
   if (totals.sessions === 0) {
     return sectionHtml({ title: t("sessions.statusTitle"), concept: "store" }, [
-      rowHtml({ label: t("sessions.noStoredSessions"), chip: { text: t("sessions.needsCheck"), cls: "pill-warn" }, help: t("sessions.noStoredHelp"), control: `${navButton("harnesses", t("sessions.connectTools"))}${navButton("settings", t("sessions.changeSettings"), "set-sec-store")}` }),
+      rowHtml({ label: pastCount ? t("sessions.pastWaiting", { count: num(pastCount) }) : t("sessions.noStoredSessions"), help: t("sessions.noStoredHelp"), control: pastCount ? `<button class="btn btn-primary btn-sm" type="button" data-import-past>${t("sessions.importPast")}</button>` : `${navButton("harnesses", t("sessions.connectTools"))}${navButton("settings", t("sessions.changeSettings"), "set-sec-store")}` }),
     ]);
   }
   return sectionHtml({ title: t("sessions.statusTitle"), concept: "store" }, [
@@ -92,9 +92,14 @@ export async function renderSessions(root, ctx) {
       key: "sessions:overview",
       label: t("sessions.overviewLabel"),
       alsoFills: [root.querySelector("#sessions-summary"), root.querySelector("#sessions-tools")],
-      load: (signal) => apiFetch("/api/sessions?limit=1", { signal }),
+      load: async (signal) => {
+        const overview = await apiFetch("/api/sessions?limit=1", { signal });
+        const preview = overview.totals.sessions === 0 ? await apiFetch("/api/backfill/preview", { signal }).catch(() => null) : null;
+        return { ...overview, pastCount: preview?.totals.pending ?? 0 };
+      },
       render: (overview, element) => {
-        element.innerHTML = storeHtml(overview);
+        element.innerHTML = storeHtml(overview, overview.pastCount);
+        element.querySelector("[data-import-past]")?.addEventListener("click", () => root.querySelector("#ses-sec-backfill").scrollIntoView({ block: "start" }));
         root.querySelector("#sessions-summary").innerHTML = summaryHtml(overview);
         root.querySelector("#sessions-tools").innerHTML = toolsHtml(overview);
         for (const nav of root.querySelectorAll("[data-nav-view]")) nav.addEventListener("click", () => void navigateTo(nav.dataset.navView, nav.dataset.focus ? { focusId: nav.dataset.focus } : undefined));

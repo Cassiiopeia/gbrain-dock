@@ -49,11 +49,11 @@ export function sessionStoreCard(capture, sessions, errorMessage) {
   const totals = sessions?.totals;
   const isOn = capture?.sessions !== false;
   const isEmpty = totals && totals.sessions === 0;
-  const health = !isOn || isEmpty ? "degraded" : "running";
+  const health = !isOn ? "degraded" : "running";
   const state = !isOn ? t("dashboardSessionCards.off") : isEmpty ? t("dashboardSessionCards.noSessions") : t("dashboardSessionCards.liveSaving");
   const note = !isOn ? t("dashboardSessionCards.captureOffNote") : !totals ? t("dashboardSessionCards.readFailedNote") : isEmpty ? t("dashboardSessionCards.emptyNote") : t("dashboardSessionCards.storeSummary", { count: totals.sessions.toLocaleString(LOCALE), time: fmtTime(totals.newestAt) });
   const row = { id: "store", concept: "store", name: t("dashboardSessionCards.storeName"), health, state, note, soft: true, fix: null, stop: false };
-  return { row, html: componentCardHtml(row, { extraActions: navButton("sessions", t("dashboardSessionCards.openSessions"), health !== "running") }) };
+  return { row, html: componentCardHtml(row, { extraActions: navButton("sessions", t("dashboardSessionCards.openSessions"), health !== "running" || isEmpty) }) };
 }
 
 const DAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];

@@ -122,6 +122,12 @@ jobs:
         # bash waits for the exe (a GUI program: PowerShell would not) and its exit code fails the step
         shell: bash
         run: dist/gbrain-dock.exe version
+      - name: Release gate (the exe serves and shows its first screen)
+        timeout-minutes: 4
+        shell: bash
+        env:
+          PLAYWRIGHT_VERSION: "1.66.1"
+        run: bash scripts/release-gate.sh dist/gbrain-dock.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64
@@ -181,6 +187,20 @@ jobs:
           # The ticket on the app itself: it opens without a network lookup after it is copied out of the dmg
           xcrun stapler validate "$MNT/GBrain-Dock.app"
           codesign -dv "$MNT/GBrain-Dock.app" 2>&1 | grep -E "flags|Authority=Developer ID Application|Timestamp"
+      - name: Release gate (the app in the dmg serves and shows its first screen)
+        timeout-minutes: 4
+        env:
+          PLAYWRIGHT_VERSION: "1.66.1"
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          if [ "$ARCH" = x64 ] && ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "::warning::release gate skipped for x64: this runner cannot run Intel programs"; exit 0
+          fi
+          MNT="$RUNNER_TEMP/gate-mount"; mkdir -p "$MNT"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$(ls dist/*.dmg)"
+          trap 'hdiutil detach "$MNT" || true' EXIT
+          bash scripts/release-gate.sh "$MNT/GBrain-Dock.app/Contents/MacOS/gbrain-dock"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-${{ matrix.arch }}

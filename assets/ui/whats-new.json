@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.33.3",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Fixed the app window staying on \"Loading\" after updating to 0.33.2.",
+          "ko": "0.33.2로 업데이트하면 화면이 ‘불러오는 중’에서 멈추던 문제를 고쳤습니다.",
+          "zh-CN": "修复更新到 0.33.2 后界面一直停留在“加载中”的问题。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.33.2",
     "date": "2026-12-22",
     "entries": [

@@ -761,6 +761,8 @@ html, body {
 .discover-table td { vertical-align: top; }
 .discover-table label { cursor: pointer; word-break: break-all; }
 .discover-prompt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface); font-size: 13px; }
+/* The buttons wrap below the question together, never one by one */
+.discover-prompt-actions { display: flex; gap: 10px; }
 .discover-table td:nth-child(3), .discover-table td:nth-child(4) { white-space: nowrap; }
 .discover-toggle { min-width: 30px; }
 .discover-hero { padding: 6px 0 2px; }

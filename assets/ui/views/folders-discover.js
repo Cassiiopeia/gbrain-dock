@@ -228,8 +228,10 @@ export function discoverPromptHtml(action) {
   return `
       <div class="discover-prompt">
         <span>${t("foldersDiscover.promptText")}</span>
-        <button class="btn btn-sm btn-primary" type="button" ${action}="discover">${t("foldersDiscover.findFolders")}</button>
-        ${action === "data-act" ? `<button class="btn btn-sm" type="button" data-act="discover-later">${t("foldersDiscover.later")}</button>` : ""}
+        <span class="discover-prompt-actions">
+          <button class="btn btn-sm btn-primary" type="button" ${action}="discover">${t("foldersDiscover.findFolders")}</button>
+          ${action === "data-act" ? `<button class="btn btn-sm" type="button" data-act="discover-later">${t("foldersDiscover.later")}</button>` : ""}
+        </span>
       </div>`;
 }
 

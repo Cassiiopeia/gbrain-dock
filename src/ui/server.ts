@@ -46,11 +46,12 @@ function escapeHtml(text: string): string {
 }
 
 /** index.html in one language: {{key}} filled in, and the strings handed to the page's modules (see assets/ui/i18n.js). */
-export function localizeIndex(html: string, lang: Language): string {
+export function localizeIndex(html: string, preference: Language): string {
+  const lang = toLanguage(preference);
   const strings = UI_LOCALES[lang];
   const fallback = UI_LOCALES.en;
   const text = (key: string) => interpolate(strings[key] ?? fallback[key] ?? key, { product: DISPLAY_NAME });
-  const boot = { lang, strings, fallback: lang === "en" ? {} : fallback, languages: LANGUAGES };
+  const boot = { lang, preference, strings, fallback: lang === "en" ? {} : fallback, languages: LANGUAGES };
   // "<" is escaped so no string can close the script element.
   const script = `<script>window.__GBRAIN_DOCK_I18N__ = ${JSON.stringify(boot).replace(/</g, "\\u003c")};</script>`;
   return html
@@ -129,8 +130,7 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
     .replaceAll(VERSION_PLACEHOLDER, VERSION);
   const pages = new Map<Language, string>();
   const page = (lang: Language) => pages.get(lang) ?? pages.set(lang, localizeIndex(renderedHtml, lang)).get(lang)!;
-  // The page follows config.language on every load, so a language change applies on the next reload.
-  const pageLanguage = async (): Promise<Language> => toLanguage(await api.getSettings().then((settings) => settings.language).catch(() => "en"));
+  const pageLanguage = async (): Promise<Language> => api.getSettings().then((settings) => settings.language).catch(() => "system");
 
   return async (req) => {
     const port = opts.port();

@@ -1,5 +1,5 @@
 import { mountFeatureSettings } from "./feature-settings.js";
-import { apiFetch, esc, navigateTo, productName, runAction, showToast, withBusy } from "../core.js";
+import { chooseTheme, apiFetch, esc, navigateTo, productName, runAction, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { skelCard, skelTable, slot } from "../loader.js";
 import { bindLlmCard, llmCardHtml } from "./llm.js";
@@ -194,7 +194,13 @@ export async function renderSettings(root, ctx) {
     alsoFills: ["language", "summary", "schedule", "network"].map((name) => root.querySelector(`#settings-${name}`)),
     load: (signal) => apiFetch("/api/settings", { signal }),
     render: (settings, element) => {
-      root.querySelector("#settings-language").innerHTML = sectionHtml({ title: t("settings.languageTitle") }, [rowHtml({ label: t("language.label"), control: languagePickerHtml().replace(/<span>[^<]*<\/span>/, "") })]);
+      root.querySelector("#settings-language").innerHTML = sectionHtml({ title: t("settings.languageTitle") }, [rowHtml({ label: t("language.label"), control: languagePickerHtml().replace(/<span>[^<]*<\/span>/, "") }), rowHtml({
+        label: t("follow.theme"),
+        control: `<select class="input" id="theme-mode">${["system","light","dark"].map(mode => `<option value="${mode}">${esc(t("follow." + mode))}</option>`).join("")}</select>`,
+      })]);
+      const picker = root.querySelector("#theme-mode");
+      picker.value = localStorage.getItem("gbrain-dock-theme") || "system";
+      picker.onchange = () => chooseTheme(picker.value);
       bindLanguagePicker();
       root.querySelector("#settings-summary").innerHTML = summarySectionHtml(settings.ai?.summarize);
       bindSummarySection(root);

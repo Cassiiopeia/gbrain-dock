@@ -1,3 +1,4 @@
+import { toLanguage } from "../core/i18n.ts";
 // Rendering of the files gbrain-dock writes for omp and pi: the recall/capture extension, the omp MCP entry and the AGENTS.md rules block.
 
 import { CLI_NAME, DISPLAY_NAME } from "../core/product.ts";
@@ -15,7 +16,7 @@ export type Kind = "omp" | "pi";
 /** The managed extension for one harness, with the recall/capture settings of the config baked in. */
 export function renderExtension(kind: Kind, config: AppConfig): string {
   const settings = {
-    language: config.language,
+    language: toLanguage(config.language),
     recall: {
       enabled: config.recall.enabled,
       mode: config.recall.mode,
@@ -58,7 +59,7 @@ function docsOfSource(config: AppConfig, source: string): string {
  * Lines tagged [omp]/[pi] are kept for that harness only, [recall]/[norecall] by config.recall.enabled.
  */
 export function rulesBody(kind: Kind, config: AppConfig, env: RulesEnv): string {
-  const isEnglish = config.language !== "ko";
+  const isEnglish = toLanguage(config.language) !== "ko";
   const isOmp = kind === "omp";
   // pi names MCP tools mcp__<server>__<tool>; omp lists them by their plain names.
   const tool = (name: string) => (isOmp ? `\`${name}\`` : `\`mcp__${MCP_SERVER_NAME}__${name}\``);

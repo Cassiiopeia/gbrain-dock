@@ -109,9 +109,8 @@ import viewsSummarizeProgressJs from "../../assets/ui/views/summarize-progress.j
 import viewsUpdateJs from "../../assets/ui/views/update.js" with { type: "text" };
 import viewsWorklogModalJs from "../../assets/ui/views/worklog-modal.js" with { type: "text" };
 import indexHtml from "../../assets/ui/index.html" with { type: "text" };
-import localeEn from "../../assets/ui/locales/en.json";
-import localeKo from "../../assets/ui/locales/ko.json";
-import localeZhCn from "../../assets/ui/locales/zh-CN.json";
+import { dictionaries } from "../core/locale-macro.ts" with { type: "macro" };
+
 import type { Language } from "../core/i18n.ts";
 import { UI_ART_ASSETS } from "./assets-art.ts";
 
@@ -124,7 +123,7 @@ const JS = "application/javascript; charset=utf-8";
 const text = (value: unknown) => value as string;
 
 /** Web UI strings per language (assets/ui/locales/<lang>.json), put into index.html by the server. */
-export const UI_LOCALES: Record<Language, Record<string, string>> = { en: localeEn, ko: localeKo, "zh-CN": localeZhCn };
+export const UI_LOCALES: Record<Language, Record<string, string>> = dictionaries("assets/ui");
 
 /** index.html, kept apart because the server fills in the session token. */
 export const INDEX_HTML = text(indexHtml);

@@ -248,7 +248,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   capture: { sessions: true, maskSecrets: true, shouldSkipNonConversations: true },
   features: { choices: {}, seen: [] },
   recall: { enabled: true, mode: "always", minPromptChars: 8, timeoutMs: 8000, pauseSeconds: 60, limit: 5, snippetChars: 400 },
-  language: "en",
+  language: "system",
   docsFolders: [],
   ingest: {
     source: "common",
@@ -315,7 +315,9 @@ export function loadConfig(stateDir: string): AppConfig {
   const capture = raw.capture ?? {};
   const legacy = typeof capture === "object" && !Array.isArray(capture) && !("maskSecrets" in capture);
   if (legacy) raw.capture = { ...capture, maskSecrets: false };
-  if (migrateDocsConfig(raw) || legacy) saveMigrated(file, raw);
+  const oldDefault = raw.language === "en" && raw.languageChosen !== true;
+  if (oldDefault) raw.language = "system";
+  if (migrateDocsConfig(raw) || legacy || oldDefault) saveMigrated(file, raw);
   const config = merge(base, raw);
   config.docsFolders = normalizeDocsFolders(config.docsFolders, config.ingest.source);
   return config;

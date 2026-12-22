@@ -63,7 +63,7 @@
     "limit": 5,
     "snippetChars": 400
   },
-  "language": "en",
+  "language": "system",
   "docsFolders": [],
   "ingest": {
     "source": "common",

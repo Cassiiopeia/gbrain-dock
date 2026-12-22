@@ -123,8 +123,8 @@ The interface speaks English, Korean and Simplified Chinese. Strings live in one
 To add a language (use a BCP 47 tag such as `ja` or `pt-BR`):
 
 1. Copy `en.json` to `<lang>.json` in both locale folders and translate the values. Keep the keys and the `{placeholders}` unchanged.
-2. Register it: add it to `LANGUAGES` in `src/core/i18n.ts` with its own name (for example `日本語`), import the server file into `MESSAGES` there, and import the page file into `UI_LOCALES` in `src/ui/assets.ts`.
-3. Add a work-summary prompt for it in `src/maintenance/summarizer.ts` (`bun run typecheck` points at the place).
+2. Add the tag and native name to `src/language-names.json`. Bun embeds both dictionaries on the next build.
+3. Add the headings, prompt and retry instructions to `src/summary-prompts.json`. English is the fallback.
 4. Run `bun test`: the translation check in the architecture test fails if a key is missing, extra, or has different placeholders, and the architecture rules fail if Korean or Chinese text is written outside the locale files.
 5. Optionally add `README.<lang>.md` and link it from every README's language line.
 

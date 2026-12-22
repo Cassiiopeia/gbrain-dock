@@ -1,5 +1,5 @@
 // First-run sessions step: lists the connected AI tools and says how sessions are saved, as the settings really are
-// (session storage off: it says nothing is saved). "Done" goes to the sessions screen, "Skip" goes to the dashboard.
+// (session storage off: it says nothing is saved). One button ends the setup: "Done" goes to the sessions screen.
 
 import { showToast, apiFetch, esc, navigateTo } from "../core.js";
 import { t } from "../i18n.js";
@@ -38,7 +38,6 @@ export function mountSessionsStep(outer, { finish }) {
     <div class="row" id="fr-ai" hidden><span class="muted">${t("firstRunSessions.aiLater")}</span><button class="btn btn-sm" type="button" data-act="ai">${t("firstRunSessions.connectAi")}</button></div>
     <div class="row first-run-actions">
       <button class="btn btn-primary" type="button" data-act="done">${t("firstRunSessions.done")}</button>
-      <button class="btn btn-ghost" type="button" data-act="skip">${t("firstRunSessions.skip")}</button>
     </div>`;
 
   void mountBackfill(host.querySelector("#fr-backfill"), { variant: "setup" });
@@ -80,9 +79,6 @@ export function mountSessionsStep(outer, { finish }) {
     if (act === "done") {
       finish();
       void navigateTo("sessions");
-    } else if (act === "skip") {
-      finish();
-      void navigateTo("dashboard");
     } else if (act === "ai") {
       finish();
       void navigateTo("settings", { focusId: "set-nav-llm" });

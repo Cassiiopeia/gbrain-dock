@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.33.6",
+    "date": "2026-12-23",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "First setup headings now match the step you are on, and the last step has a single Done button.",
+          "ko": "첫 설정의 제목이 지금 단계에 맞게 바뀌고, 마지막 단계의 버튼은 ‘완료’ 하나입니다.",
+          "zh-CN": "初始设置的标题与当前步骤一致，最后一步只保留一个“完成”按钮。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.33.5",
     "date": "2026-12-23",
     "entries": [

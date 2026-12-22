@@ -98,7 +98,13 @@ test('architecture rules and translations', async () => {
 
   // Translations: same keys and placeholders as en, no empty text (server messages and page texts)
   const { LANGUAGES, MESSAGES } = await import('../../src/core/i18n.ts');
-  const { UI_LOCALES } = await import('../../src/ui/assets.ts');
+  const { UI_LOCALES, UI_ASSETS } = await import('../../src/ui/assets.ts');
+  // A page script missing from the embedded list is a 404 in the built app and the whole page stops loading
+  const uiRoot = path.join(repositoryRoot, 'assets', 'ui');
+  for (const file of walk(uiRoot)) {
+    const urlPath = `/${path.relative(uiRoot, file).split(path.sep).join('/')}`;
+    if (/\.(js|css)$/.test(urlPath) && !(urlPath in UI_ASSETS)) problems.push(`[ui-assets] not embedded: ${urlPath}`);
+  }
   for (const [name, sets] of [['server', MESSAGES], ['ui', UI_LOCALES]]) {
     const english = sets.en;
     for (const { id } of LANGUAGES) {

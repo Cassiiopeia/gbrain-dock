@@ -142,6 +142,8 @@ export interface AppConfig {
     retentionDays: number;
     /** Model tried once when the main one fails (timeout, error, empty answer); empty turns it off. Same provider as ai. */
     fallbackModel: string;
+    /** Reasoning effort for summaries (minimal, low, medium, high); empty sends nothing. */
+    effort: string;
     /** Also summarize sessions once when gbrain-dock starts (the gbrain server stays up: only changed sessions are read). */
     onStart: boolean;
     /** Summarize changed sessions again every this many minutes while gbrain-dock runs; 0 turns it off. */
@@ -264,6 +266,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     maxTranscriptChars: 60000,
     retentionDays: 0,
     fallbackModel: "",
+    effort: "",
     onStart: true,
     everyMinutes: 60,
     parallel: 3,

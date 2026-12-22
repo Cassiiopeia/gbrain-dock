@@ -79,6 +79,7 @@
     "maxTranscriptChars": 60000,
     "retentionDays": 0,
     "fallbackModel": "",
+    "effort": "",
     "onStart": true,
     "everyMinutes": 60,
     "parallel": 3

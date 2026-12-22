@@ -212,7 +212,7 @@ export function makeSummarizer(ctx: Ctx, deps: SummarizerDeps = {}): Summarizer 
       return complete(
         config,
         key,
-        { prompt: worklogPrompt(config.language) + input, timeoutMs: config.summarize.timeoutSeconds * 1000 },
+        { prompt: worklogPrompt(config.language) + input, timeoutMs: config.summarize.timeoutSeconds * 1000, effort: config.summarize.effort },
         { fetch: fetchImpl, runClaude: (prompt, opts) => runClaude(ctx, spawn, prompt, opts) },
       );
     })().catch((e) => {

@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type { AppConfig } from "../core/config.ts";
 import type { SessionSkipReason } from "../core/sessions-overview.ts";
 import skipRules from "../../templates/omp/session-rules.json";
+import secretRules from "../../templates/omp/secret-rules.json";
 import { toLanguage } from "../core/i18n.ts";
 import coreTemplate from "../../templates/omp/gbrain-memory.core.ts.tmpl" with { type: "text" };
 
@@ -46,6 +47,7 @@ export function sessionCore(config: AppConfig): SessionCore {
     recall: { timeoutMs: 8000, pauseSeconds: 0, mode: "always", enabled: false, minPromptChars: 8, limit: 5, snippetChars: 400 },
     capture: { sessions: true, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations },
     skipRules,
+    secretRules,
   };
   const build = new Function("SETTINGS", "existsSync", "readFileSync", "basename", `${transpiled}\nreturn { sessionPage, sessionSkipReason, storedPageUserTexts };`);
   const core = build(settings, existsSync, readFileSync, basename) as SessionCore;

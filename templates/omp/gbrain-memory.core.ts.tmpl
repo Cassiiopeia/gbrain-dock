@@ -127,18 +127,9 @@ function stripInjected(text: string): string {
 		.trim();
 }
 
-/** Masks bearer tokens, URL credentials, key=value secrets, private keys and common API key shapes. */
+/** Masks the secret shapes of secret-rules.json (the same rules the app masks its logs with). */
 function maskSecrets(text: string): string {
-	return text
-		.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "<secret>")
-		.replace(/(bearer\s+)[A-Za-z0-9._~+\/=-]{8,}/gi, "$1<secret>")
-		.replace(/(https?:\/\/)[^\s\/@:]+:[^\s\/@]+@/gi, "$1<secret>@")
-		.replace(/([?&](?:token|key|secret|password|api_key)=)[^&\s"']+/gi, "$1<secret>")
-		.replace(/((?:api[_-]?key|token|secret|password|passwd|pwd)\s*[:=]\s*["']?)[^\s"',;]{6,}/gi, "$1<secret>")
-		.replace(/\b(sk|pk|ghp|gho|ghs|glpat|xox[abps])[-_][A-Za-z0-9_-]{12,}/g, "<secret>")
-		.replace(/\bAKIA[0-9A-Z]{16}\b/g, "<secret>")
-		.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, "<secret>")
-		.replace(/\bgbrain_[A-Za-z0-9_-]{16,}/g, "<secret>");
+	return SETTINGS.secretRules.reduce((out: string, rule: { find: string; flags: string; replace: string }) => out.replace(new RegExp(rule.find, rule.flags), rule.replace), text);
 }
 
 /** Text blocks of a message only: thinking and tool calls are internal steps the user never saw. */

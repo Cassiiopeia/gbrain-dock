@@ -1,3 +1,5 @@
+import secretRules from "../../templates/omp/secret-rules.json";
+
 const SECRET_KEY = /(authorization|token|secret|password|passwd|api[_-]?key|apikey|bearer|cookie|credential)/i;
 
 /** Mask string values under secret-looking keys, and secret-looking substrings anywhere. */
@@ -12,20 +14,15 @@ export function redactValue(value: unknown): unknown {
   return value;
 }
 
-/** Mask bearer tokens, URL credentials, key=value secrets and common API key shapes inside free text. */
+/** Secret shapes in free text: templates/omp/secret-rules.json, shared with the omp/pi capture extension. */
+const SECRET_RULES = secretRules.map((rule) => ({ find: new RegExp(rule.find, rule.flags), replace: rule.replace }));
+
+/** Mask known secret values, then every shape in the shared rules. */
 export function redactText(text: string, known: (string | null | undefined)[] = []): string {
   let out = text;
   for (const secret of known) if (secret && secret.length >= 6) out = out.split(secret).join("<secret>");
-  return out
-    .replace(/(bearer\s+)[A-Za-z0-9._~+\/=-]{8,}/gi, "$1<secret>")
-    // Any scheme (postgres://, redis://, https://); the user part may be empty
-    // The password may hold "@": everything up to the last "@" before the path is the login
-    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s\/@:"']*:[^\s\/"']+@/gi, "$1<secret>@")
-    .replace(/([?&](?:token|key|secret|password|api_key)=)[^&\s"']+/gi, "$1<secret>")
-    // key=value, key: value, "key": "value", also escaped inside a JSON string; a quoted value is masked whole
-    .replace(/((?:api[_-]?key|token|secret|password|passwd)(?:\\?["'])?\s*[:=]\s*)(?:(\\?["'])[^"'\n]{4,}?\2|[^\s"',;]{6,})/gi, (_, key: string, quote = "") => `${key}${quote}<secret>${quote}`)
-    .replace(/\b(sk|pk|ghp|gho|glpat|xox[abps])[-_][A-Za-z0-9_-]{12,}/g, "<secret>")
-    .replace(/\bgbrain_[A-Za-z0-9_-]{16,}/g, "<secret>");
+  for (const rule of SECRET_RULES) out = out.replace(rule.find, rule.replace);
+  return out;
 }
 
 /**

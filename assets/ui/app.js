@@ -7,6 +7,7 @@ import { apiFetch, beginFirstRun, closeModal, esc, initTheme, initVersionBadge, 
 import { createViewContext } from "./loader.js";
 import { hydrateIcons } from "./icons.js";
 import { mountNavSections } from "./views/nav-sections.js";
+import { openWhatsNew } from "./views/whats-new.js";
 import { initUpdateBanner } from "./update-banner.js";
 import { renderBrains } from "./views/brains.js";
 import { renderServer, showServerMenu } from "./views/server.js";
@@ -265,6 +266,9 @@ setNavigator(navigate);
 initTheme();
 hydrateIcons();
 initVersionBadge();
+const whatsNewButton = document.getElementById("sidebar-whats-new");
+whatsNewButton.textContent = t("whatsNew.title");
+whatsNewButton.addEventListener("click", () => void openWhatsNew());
 initNavigation();
 // Joining a team changes both the top status and the local setup steps.
 function refreshSetupStatus() {

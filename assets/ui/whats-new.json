@@ -1,0 +1,76 @@
+[
+  {
+    "version": "0.29.0",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "new",
+        "text": {
+          "en": "See what changed after each update, here and on the Update page.",
+          "ko": "업데이트할 때마다 달라진 점을 여기와 업데이트 화면에서 볼 수 있습니다.",
+          "zh-CN": "每次更新后，可在此处和更新页面查看变化。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "The log export starts with a list of recent background jobs and why any of them failed.",
+          "ko": "로그 내보내기 첫머리에 최근 작업 목록과 실패 원인이 적힙니다.",
+          "zh-CN": "导出的日志开头会列出最近的后台任务及失败原因。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.28.0",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "new",
+        "text": {
+          "en": "Reset settings to defaults, with a preview of what changes and a backup you can restore.",
+          "ko": "설정을 기본값으로 되돌릴 수 있습니다. 바뀌는 항목을 먼저 보여 주고, 되살릴 수 있는 백업을 남깁니다.",
+          "zh-CN": "可将设置恢复为默认值，先预览变化，并保留可还原的备份。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "The uninstall window opens right away and fills in folder sizes as they are measured.",
+          "ko": "제거 창이 바로 열리고, 폴더 크기는 재는 대로 채워집니다.",
+          "zh-CN": "卸载窗口立即打开，文件夹大小在统计完成后填入。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.27.0",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "new",
+        "text": {
+          "en": "Keep any single session in the session cleanup list.",
+          "ko": "세션 정리 목록에서 원하는 세션만 남겨 둘 수 있습니다.",
+          "zh-CN": "在会话清理列表中可单独保留任意会话。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "Sessions that hold only greetings or very short replies are not saved or summarized.",
+          "ko": "인사나 아주 짧은 답만 있는 세션은 저장하거나 요약하지 않습니다.",
+          "zh-CN": "只包含问候或极短回复的会话不再保存和总结。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Following the system language now uses your computer's language.",
+          "ko": "'시스템 언어 따르기'가 컴퓨터 언어를 제대로 따릅니다.",
+          "zh-CN": "“跟随系统语言”现在会使用电脑的语言。"
+        }
+      }
+    ]
+  }
+]

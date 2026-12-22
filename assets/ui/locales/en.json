@@ -1889,5 +1889,13 @@
   "bunShell.addedBody": "A marked line is in {file}. Open a new terminal window to use it.",
   "bunShell.undo": "Undo",
   "bunShell.addedToast": "PATH line added",
-  "bunShell.undoneToast": "PATH line removed"
+  "bunShell.undoneToast": "PATH line removed",
+  "whatsNew.title": "What's new",
+  "whatsNew.close": "Close",
+  "whatsNew.updatedTo": "Updated to v{version}",
+  "whatsNew.new": "New",
+  "whatsNew.improved": "Improved",
+  "whatsNew.fixed": "Fixed",
+  "whatsNew.empty": "No change notes yet.",
+  "whatsNew.loadFailed": "The change list could not be loaded."
 }

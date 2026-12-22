@@ -366,7 +366,7 @@ export class GbrainUpdater {
       const holdReason = gate.ok ? ((await this.deps.sessionsHold?.()) ?? null) : gate.reason;
       if (holdReason) {
         const note = `${state.latest.version ?? state.latest.commit}: ${holdReason}`;
-        if (note !== this.deferNote) this.log(`gbrain update ${note}; installing at the next quiet moment`);
+        if (note !== this.deferNote) this.log(`gbrain_upgrade auto finished: held (${note}); installing at the next quiet moment`);
         [this.deferNote, this.deferReason] = [note, holdReason];
         return;
       }

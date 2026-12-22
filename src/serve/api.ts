@@ -143,6 +143,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       status: await buildEngineStatus(requestCtx(false), deps.server.snapshot(), queue.snapshot(), { ...statusDeps(), steady: undefined }),
       doctor: (await doctorCommand(requestCtx(false), NO_ARGS("doctor"), { fetch: deps.fetch, supervised: async () => true })).data,
       maintenance: deps.maintenance?.status() ?? null,
+      recentJobs: queue.lastJobs(),
     }),
   };
   const streams = logStreamRoutes(logDeps);

@@ -9,6 +9,7 @@ import { bindSummarySection, summarySectionHtml } from "./settings-summary.js";
 import { bindScheduleSection, bindStoreSection, scheduleSectionHtml, storeSectionHtml } from "./settings-sections.js";
 import { bindRecallSection, recallSectionHtml } from "./settings-recall.js";
 import { bindUninstallSection, uninstallSectionHtml } from "./settings-uninstall.js";
+import { bindResetSection, resetSectionHtml } from "./settings-reset.js";
 import { rowHtml, sectionHtml, toggleHtml } from "./set-rows.js";
 import { mountEmbeddingSection } from "./settings-embedding.js";
 
@@ -208,8 +209,9 @@ export async function renderSettings(root, ctx) {
       bindScheduleSection(root);
       root.querySelector("#settings-network").innerHTML = networkSectionHtml(settings);
       bindNetworkSection(root);
-      element.innerHTML = settingsFormHtml(settings);
+      element.innerHTML = settingsFormHtml(settings) + resetSectionHtml();
       bindSettingsForm();
+      bindResetSection(element);
     },
   });
   const storageLoaded = ctx.card(root.querySelector("#settings-storage"), {

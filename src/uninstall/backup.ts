@@ -6,6 +6,7 @@ import { dirname, join, sep } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { stamp } from "../core/fsutil.ts";
 import { pathBytesAsync } from "../core/storage-sizes.ts";
+import type { SizeOf, SizeReading } from "../core/size-meter.ts";
 
 /** State folder entries that are not worth a backup: logs, run files, metrics and the gbrain snapshots (which have their own folder). */
 const SKIPPED_STATE_ENTRIES: ReadonlySet<string> = new Set(["logs", "run", "backups", "metrics.jsonl"]);
@@ -34,6 +35,9 @@ export interface BackupPlan {
   isNeeded: boolean;
   /** False when the copy plus margin does not fit; the uninstall then stops before deleting. */
   isEnoughSpace: boolean;
+  /** Screen only: the size is still being measured, or could not be measured. */
+  isSizePending?: true;
+  isSizeFailed?: true;
 }
 
 export function backupDirFor(ctx: Pick<Ctx, "home" | "now">): string {
@@ -56,13 +60,17 @@ export function isBackupSpaceEnough(bytes: number, freeBytes: number | null): bo
   return freeBytes === null || bytes + Math.max(bytes * BACKUP_SPACE_MARGIN_RATIO, BACKUP_SPACE_MARGIN_BYTES) <= freeBytes;
 }
 
-async function sumBytes(paths: string[]): Promise<number> {
-  const sizes = await Promise.all(paths.map((path) => pathBytesAsync(path)));
-  return sizes.reduce<number>((total, size) => total + (size ?? 0), 0);
-}
+const sumOf = (readings: SizeReading[]) => readings.reduce<number>((total, reading) => total + (reading.bytes ?? 0), 0);
 
 /** What would be copied and whether it fits; nothing is written. */
-export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDir: string | null }, deps: { freeBytes?: (path: string) => number | null } = {}): Promise<BackupPlan> {
+export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDir: string | null }, deps: { freeBytes?: (path: string) => number | null; sizeOf?: SizeOf } = {}): Promise<BackupPlan> {
+  const sizeOf: SizeOf = deps.sizeOf ?? (async (path) => ({ bytes: await pathBytesAsync(path) }));
+  const readings: SizeReading[] = [];
+  const sumBytes = async (paths: string[]) => {
+    const measured = await Promise.all(paths.map(sizeOf));
+    readings.push(...measured);
+    return sumOf(measured);
+  };
   const dir = backupDirFor(ctx);
   const sources: BackupSource[] = [];
   if (wants.settings && existsSync(ctx.stateDir)) {
@@ -72,7 +80,9 @@ export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDir:
   if (wants.brainDir && existsSync(wants.brainDir)) sources.push({ label: "brain", from: wants.brainDir, only: null, bytes: await sumBytes([wants.brainDir]) });
   const bytes = sources.reduce((total, source) => total + source.bytes, 0);
   const freeBytes = (deps.freeBytes ?? freeBytesAt)(dir);
-  return { dir, sources, bytes, freeBytes, isNeeded: sources.length > 0, isEnoughSpace: isBackupSpaceEnough(bytes, freeBytes) };
+  const isSizePending = readings.some((reading) => reading.isPending);
+  const isSizeFailed = !isSizePending && readings.some((reading) => reading.isFailed);
+  return { dir, sources, bytes, freeBytes, isNeeded: sources.length > 0, isEnoughSpace: isBackupSpaceEnough(bytes, freeBytes), ...(isSizePending && { isSizePending: true as const }), ...(isSizeFailed && { isSizeFailed: true as const }) };
 }
 
 // Windows refuses even lstat on the live PGlite endpoint. Filter it before cpSync probes it.

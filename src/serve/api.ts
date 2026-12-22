@@ -26,6 +26,7 @@ import { sessionCleanupRoutes } from "./api-session-cleanup.ts";
 import { logRoutes, logStreamRoutes, type LogRouteDeps } from "./api-logs.ts";
 import { storageRoutes } from "./api-storage.ts";
 import { uninstallRoutes } from "./api-uninstall.ts";
+import { settingsResetRoutes } from "./api-settings-reset.ts";
 import { docsDiscoverRoutes } from "./api-docs-discover.ts";
 import { backfillRoutes, type BackfillApi } from "./api-backfill.ts";
 import { liveBrainImportRoutes } from "./api-brain-import.ts";
@@ -145,6 +146,11 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     }),
   };
   const streams = logStreamRoutes(logDeps);
+  // The omp and pi extension has the capture and recall settings baked in: a changed setting reaches it now, not at the next start
+  const syncChangedHarnesses = () => {
+    const savedCtx = requestCtx(false);
+    if (deps.syncHarnesses && hasHarnessRenderChanged(savedCtx)) void deps.syncHarnesses(savedCtx);
+  };
   const routes: Record<string, (req: Request, url: URL) => Promise<CommandResult>> = {
     ...systemRoutes({ ctx: deps.ctx, requestCtx, reg: deps.reg, shutdown: deps.shutdown }),
     ...ollamaRoutes({ requestCtx, queue, needOllama, ollama: deps.ollama, fetch: deps.fetch }),
@@ -159,6 +165,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...activityRoutes({ maintenance: deps.maintenance, backfill: deps.backfill, queue, gbrainUpdate: deps.gbrainUpdate, selfUpdate: deps.selfUpdate }),
     ...storageRoutes({ requestCtx, openFolder: (path) => (deps.openFolder ?? openFolderInExplorer)(path) }),
     ...uninstallRoutes({ requestCtx }),
+    ...settingsResetRoutes({ requestCtx, afterChange: syncChangedHarnesses }),
     ...logRoutes(logDeps),
     ...windowRoutes({ ctx: deps.ctx, open: deps.openWindow, log: deps.log }),
     ...feedbackRoutes({
@@ -209,9 +216,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     "GET /config": async () => configCommand(requestCtx(false), NO_ARGS("config")),
     "PUT /config": async (req) => {
       const { config, changed } = applyConfigPatch(requestCtx(true), await body<unknown>(req));
-      // The omp and pi extension has the capture and recall settings baked in: a changed setting reaches it now, not at the next start
-      const savedCtx = requestCtx(false);
-      if (changed.length && deps.syncHarnesses && hasHarnessRenderChanged(savedCtx)) void deps.syncHarnesses(savedCtx);
+      if (changed.length) syncChangedHarnesses();
       return ok("config", changed.length ? "applied" : "up_to_date", config, { apply: changed.length > 0, next: isRestartRequired(changed) ? "restart gbrain-dock serve to apply port, bind or path changes" : null });
     },
     "GET /harness/live": async () => harnessCommand(requestCtx(false), { action: "status", probe: "cached" }),

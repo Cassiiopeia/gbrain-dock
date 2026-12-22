@@ -12,23 +12,36 @@ export const STORAGE_SIZE_TTL_MS = 60_000;
 /** Files stat-ed at once inside one folder. */
 const STAT_BATCH = 64;
 
+export interface SizeWalkOptions {
+  /** true: a path that is there but cannot be read throws instead of counting as missing or empty. */
+  isStrict?: boolean;
+  /** Asked between folders; true ends the walk with an error. */
+  shouldStop?: () => boolean;
+}
+
+const isMissing = (error: unknown) => ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "");
+
 /** Total bytes under a path (files only, links not followed); null when it does not exist. Yields to the event loop between folders. */
-export async function pathBytesAsync(path: string): Promise<number | null> {
+export async function pathBytesAsync(path: string, opts: SizeWalkOptions = {}): Promise<number | null> {
   try {
     await lstat(path);
-  } catch {
-    // Missing: no size.
+  } catch (error) {
+    // Missing: no size. A strict walk reports anything else.
+    if (opts.isStrict && !isMissing(error)) throw error;
     return null;
   }
   let total = 0;
   let seen = 0;
   const stack = [path];
   while (stack.length && seen < SIZE_WALK_LIMIT) {
+    if (opts.shouldStop?.()) throw new Error("size walk stopped");
     const current = stack.pop()!;
     let entries;
     try {
       entries = await readdir(current, { withFileTypes: true });
-    } catch {
+    } catch (error) {
+      // A strict walk reports an unreadable root.
+      if (opts.isStrict && current === path && !isMissing(error)) throw error;
       // A file, or an unreadable folder: counted as empty here (a file at the root is measured below).
       if (current === path) {
         try {

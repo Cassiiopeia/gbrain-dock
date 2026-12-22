@@ -3,6 +3,7 @@ import { mockLlmMethods } from "./store-llm.ts";
 import { DEFAULT_CONFIG } from "../../core/config.ts";
 import { mockOpsMethods } from "./store-ops.ts";
 import { mockStorageMethods } from "./store-storage.ts";
+import { mockSettingsResetMethods } from "./store-settings-reset.ts";
 import { mockViewMethods } from "./store-views.ts";
 import { withMockDiscover } from "./store-discover.ts";
 import { maskSecret, redactText } from "../../core/redact.ts";
@@ -387,6 +388,7 @@ export function createMockAdapter(opts: { now?: () => number; firstRun?: boolean
     ...settingsMethods(state),
     ...mockLlmMethods(state),
     ...mockStorageMethods(),
+    ...mockSettingsResetMethods(),
     ...mockViewMethods(opts.now),
   };
 }

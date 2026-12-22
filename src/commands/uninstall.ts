@@ -14,6 +14,7 @@ import { m } from "../core/i18n.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
 import { autostartChoicePath, setAutostart, type RegRunner } from "../core/autostart.ts";
 import { bunPathRecordPath, removeBunPath, type BunPathDeps } from "../core/bun-path.ts";
+import { readShellPathRecord, removeShellPath } from "../core/shell-path.ts";
 import { isSameFile } from "../core/same-file.ts";
 import { installLayout } from "../core/update.ts";
 import { headlessCommand } from "../core/headless.ts";
@@ -166,6 +167,7 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
       m("uninstall.step.harness"),
       m("uninstall.step.autostart"),
       ...(existsSync(bunPathRecordPath(ctx)) ? [m("uninstall.step.bunPath", { product: DISPLAY_NAME })] : []),
+      ...(readShellPathRecord(ctx) ? [m("uninstall.step.shellPath", { file: readShellPathRecord(ctx)!.file })] : []),
       m("uninstall.step.stop", { product: DISPLAY_NAME }),
       ...(platform.isMac ? [] : [m("uninstall.step.registry")]),
       m("uninstall.step.files", { dir: platform.isMac ? [...bundles, layout.dir].join(", ") : layout.dir }),
@@ -214,6 +216,7 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   });
   // Only the folder gbrain-dock recorded adding goes; a bun the user put on PATH themselves stays.
   await attempt("bun-path", async () => void (await removeBunPath(ctx, { platform: deps.platform, ...deps.bunPath })));
+  await attempt("shell-path", async () => void removeShellPath(ctx));
   await attempt("serve", () => (deps.stopServe ?? (async (c) => void (await serveCommand({ ...c, apply: true }, { command: "serve", positionals: [], flags: { stop: true } } as unknown as ParsedArgs))))(ctx));
   const fromInstalledExe = isSameFile(process.execPath, layout.exe) && !deps.deleteFiles;
   // The management window, the tray and an update helper must be gone before any folder is deleted, or they keep files open.

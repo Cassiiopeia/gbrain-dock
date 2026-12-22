@@ -12,9 +12,10 @@ import { gbrainInstallMarkerPath, readFirstInstalledAt } from "../core/gbrain-in
 import { isOllamaOwnedByDock } from "../core/ollama-install.ts";
 import { hostPlatform, macBundlePaths } from "../core/platform.ts";
 import { installLayout } from "../core/update.ts";
+import { readShellPathRecord } from "../core/shell-path.ts";
 import { listReceipts } from "../harness/receipts.ts";
 
-export type ManifestKind = "app" | "program-folder" | "state-folder" | "autostart" | "brain-folder" | "ollama" | "bun-path" | "tool-connections";
+export type ManifestKind = "app" | "program-folder" | "state-folder" | "autostart" | "brain-folder" | "ollama" | "bun-path" | "shell-path" | "tool-connections";
 
 export interface ManifestItem {
   kind: ManifestKind;
@@ -84,6 +85,9 @@ export function readInstallManifest(ctx: Ctx, facts: ManifestFacts = {}): Manife
   if (exists(ctx.stateDir)) add("state-folder", ctx.stateDir);
   if (facts.isAutostartRegistered ?? (hostPlatform.isMac && exists(launchAgentPath(ctx)))) add("autostart", hostPlatform.isMac ? launchAgentPath(ctx) : "run-key");
   if (exists(bunPathRecordPath(ctx))) add("bun-path", bunPathRecordPath(ctx));
+  // The marked block in the shell file, listed only while it is still there
+  const shellPath = readShellPathRecord(ctx);
+  if (shellPath) items.push({ kind: "shell-path", ref: shellPath.file, origin: "recorded", recordedAt: shellPath.at });
   const brainDir = join(ctx.gbrainHome, ".gbrain");
   if (exists(brainDir) && isBrainMadeByDock(ctx, brainDir, recorded)) add("brain-folder", brainDir);
   if (isOllamaOwnedByDock(ctx)) add("ollama", hostPlatform.ollamaDir(ctx));

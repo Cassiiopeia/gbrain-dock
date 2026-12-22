@@ -71,6 +71,7 @@ import viewsFoldersDiscoverViewJs from "../../assets/ui/views/folders-discover-v
 import viewsFoldersDiscoverJs from "../../assets/ui/views/folders-discover.js" with { type: "text" };
 import viewsFoldersStatusJs from "../../assets/ui/views/folders-status.js" with { type: "text" };
 import viewsFoldersJs from "../../assets/ui/views/folders.js" with { type: "text" };
+import viewsBunPathJs from "../../assets/ui/views/bun-path.js" with { type: "text" };
 import viewsHarnessJs from "../../assets/ui/views/harness.js" with { type: "text" };
 import viewsHealthJs from "../../assets/ui/views/health.js" with { type: "text" };
 import viewsLanguageJs from "../../assets/ui/views/language.js" with { type: "text" };
@@ -201,6 +202,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/guide-slides.js": { body: text(viewsGuideSlidesJs), contentType: JS },
   "/views/guide-steps.js": { body: text(viewsGuideStepsJs), contentType: JS },
   "/views/invite-dialog.js": { body: text(viewsInviteDialogJs), contentType: JS },
+  "/views/bun-path.js": { body: text(viewsBunPathJs), contentType: JS },
   "/views/harness.js": { body: text(viewsHarnessJs), contentType: JS },
   "/views/health.js": { body: text(viewsHealthJs), contentType: JS },
   "/views/language.js": { body: text(viewsLanguageJs), contentType: JS },

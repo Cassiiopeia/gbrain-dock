@@ -15,6 +15,7 @@ import { DockError } from "./contract.ts";
 import { errorMessage } from "./errors.ts";
 import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 import { bunInstallDir, embeddedBunPath } from "./runtime-install.ts";
+import { readShellPathRecord } from "./shell-path.ts";
 import { hostPlatform } from "./platform.ts";
 import { spawnHidden } from "./hidden-process.ts";
 
@@ -167,7 +168,11 @@ export async function planBunPath(ctx: Ctx, deps: BunPathDeps = {}, opts: { will
   if (ctx.isolated) {
     return { change: "skip", reason: "isolated", dir: target, found: null, detail: `isolated (--home) run: the user PATH is shared with the real user, so it is not changed${target ? ` (a real run adds ${target} when no bun is on PATH)` : ""}` };
   }
-  if ((deps.platform ?? hostPlatform.id) !== "win32" && !deps.store) return unixPathPlan(ctx, target, exists);
+  if ((deps.platform ?? hostPlatform.id) !== "win32" && !deps.store) {
+    const record = readShellPathRecord(ctx);
+    if (record) return { change: "none", reason: "registered", dir: target, found: null, detail: `the PATH line for omp/pi is in ${record.file} (added by gbrain-dock)` };
+    return unixPathPlan(ctx, target, exists);
+  }
   const store = deps.store ?? realStore;
   const [user, machine] = await Promise.all([store.readUser(), store.readMachine()]);
   const folders = [processPath(ctx.env), user.value, machine.value].flatMap((value) => pathEntries(value, ctx.env).map((entry) => entry.dir));

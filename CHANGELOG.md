@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 0.33.2  
-**Last updated:** 2026-12-22T14:19:49Z  
+**Current version:** 0.33.3  
+**Last updated:** 2026-12-22T14:39:18Z  
+
+---
+
+## [0.33.3] - 2026-12-22
+
+**PR:** #417  
+
+**Bug fixes**
+- Fixed the app window staying on "Loading" in 0.33.2.
 
 ---
 

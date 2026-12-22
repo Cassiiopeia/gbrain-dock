@@ -57,6 +57,8 @@ export function showToast(message, kind = "ok") {
   text.textContent = message;
   toast.appendChild(text);
   root.appendChild(toast);
+  // Fade out just before it goes
+  setTimeout(() => toast.classList.add("is-leaving"), 3350);
   setTimeout(() => toast.remove(), 3500);
 }
 

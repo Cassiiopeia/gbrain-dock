@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.26.0  
-**Last updated:** 2026-12-22T03:03:51Z  
+**Current version:** 0.27.0  
+**Last updated:** 2026-12-22T03:11:49Z  
+
+---
+
+## [0.27.0] - 2026-12-22
+
+**PR:** #362  
+
+**In the sessions cleanup list, keep any single session.**
+
+**On macOS, setup texts say "sign-in" instead of "Windows sign-in".**
 
 ---
 

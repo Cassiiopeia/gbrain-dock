@@ -91,11 +91,23 @@ function heroHtml(state, { status, health, flow }) {
   return heroCardHtml({ status, health, flow, problemNames: state.problemNames, maintenance: state.maintenance, isKeyMissing: state.setup.kind === "setup", isWaiting: state.isWaiting });
 }
 
+/** Cards under three headings; a group without cards is left out. */
+function cardGroupsHtml(state) {
+  const groups = [
+    ["health.groupEngine", state.core.filter((row) => row.id !== "harness").map((row) => componentCardHtml(row))],
+    ["health.groupKnowledge", state.cards.map((card) => card.html)],
+    ["health.groupConnections", state.core.filter((row) => row.id === "harness").map((row) => componentCardHtml(row))],
+  ];
+  return groups
+    .filter(([, cards]) => cards.length)
+    .map(([key, cards]) => `<h2 class="dash-group-title">${t(key)}</h2><section class="dash-grid" aria-label="${t(key)}">${cards.join("")}</section>`)
+    .join("");
+}
+
 function dashboardMainHtml(state, snapshot) {
-  const cardsHtml = [...state.core.map((row) => componentCardHtml(row)), ...state.cards.map((card) => card.html)].join("");
   return `
     <div class="slot" id="dash-hero">${heroHtml(state, snapshot)}</div>
-    <section class="dash-grid" aria-label="${t("health.componentStatusAria")}">${cardsHtml}</section>
+    ${cardGroupsHtml(state)}
     ${installCardHtml(state.extra, state.extraProblems)}`;
 }
 

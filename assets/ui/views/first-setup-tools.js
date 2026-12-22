@@ -36,10 +36,17 @@ const rowHtml = (tool, isCopyChosen, plan) => {
 };
 
 /** The tools of the plan row: one line each, then one line for the tools that stay on the old brain (only when it applies). */
-export function toolsHtml({ tools, isCopyChosen, plan }) {
+export function toolsHtml({ tools, isCopyChosen, plan, shellPath }) {
   const stay = isCopyChosen ? tools.filter((tool) => tool.isOn && !isRepointable(tool, plan) && tool.targets.some((target) => target.hasOwnEntry)).map((tool) => tool.name) : [];
   const stayLine = stay.length ? `<p class="fs-line">${t("firstSetup.toolsStay", { tools: esc(stay.join(", ")) })}</p>` : "";
-  return `${tools.map((tool) => rowHtml(tool, isCopyChosen, plan)).join("")}${stayLine}`;
+  return `${tools.map((tool) => rowHtml(tool, isCopyChosen, plan)).join("")}${stayLine}${bunPathNoteHtml(tools, shellPath)}`;
+}
+
+/** macOS: omp or pi is switched on and bun is not on PATH: the step to do, without holding the setup back. */
+export function bunPathNoteHtml(tools, shellPath) {
+  const isNeeded = tools.some((tool) => tool.isOn && (tool.id === "omp" || tool.id === "pi"));
+  if (!isNeeded || !shellPath?.manual) return "";
+  return `<p class="fs-line is-warn">${t("bunShell.setupNote")}</p><p class="fs-line"><code>${esc(shellPath.manual)}</code></p>`;
 }
 
 /** Connects the tools left on; the ones already connected are skipped. Returns the names that failed. */

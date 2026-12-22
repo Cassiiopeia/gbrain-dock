@@ -23,6 +23,7 @@ import type { BackfillViewMethods } from "./types-backfill.ts";
 import type { ActivityViewMethods } from "./types-activity.ts";
 import type { MetricsViewMethods } from "./types-metrics.ts";
 import type { WindowViewMethods } from "./types-window.ts";
+import type { ShellPathViewMethods } from "./types-shell-path.ts";
 
 export type { DiscoverCandidate, DiscoverView } from "../core/contract-discover.ts";
 export type { StorageLocation } from "../core/contract.ts";
@@ -35,7 +36,6 @@ export type { CaptureItem, MaintenanceProgress } from "../core/maintenance-progr
 export type { AddFoldersRequestItem, AddFoldersResult, DocsFolderEntry, DocsFolderState, DocsSubfolder } from "./types-folders.ts";
 export type { LogFileList } from "../logs/files.ts";
 export type { LogPage } from "../logs/merge.ts";
-
 export type { FlowStatus, FlowStepId, FlowStepStatus, FlowStepView, FlowView, HealthItem, HealthView, StepProgress } from "../onboarding/types.ts";
 export type { GbrainUpdateState } from "../core/gbrain-update.ts";
 
@@ -312,7 +312,7 @@ export interface FeatureViewMethods {
   saveFeatureSettings(patch: FeatureSettings): Promise<void>;
 }
 
-export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods {
+export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods, ShellPathViewMethods {
   getFeatures(): Promise<UiFeatures>;
   getStatus(): Promise<SystemStatus>;
   controlServer(action: "start" | "restart"): Promise<SystemStatus>;

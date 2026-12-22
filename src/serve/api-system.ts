@@ -4,6 +4,7 @@
 import { isAutostartEnabled, readAutostartChoice, setAutostart, type RegRunner } from "../core/autostart.ts";
 import { ok, DockError, type AutostartStatus, type CommandResult, type SecretsStatus } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
+import { addShellPath, readShellPath, removeShellPath, type ShellPathDeps } from "../core/shell-path.ts";
 import { deleteSecret, hasSecret, setSecret, type SecretName } from "../core/secrets.ts";
 
 export type RouteHandler = (req: Request, url: URL) => Promise<CommandResult>;
@@ -25,6 +26,8 @@ export interface SystemRouteDeps {
   requestCtx: (apply: boolean) => Ctx;
   /** reg.exe runner for autostart (tests pass a stub). */
   reg?: RegRunner;
+  /** The macOS shell PATH line (tests pass the platform and the shell's answer). */
+  shellPath?: ShellPathDeps;
   /** Stops the supervisor; absent when the engine runs without one. */
   shutdown?: (reason: string) => void;
 }
@@ -52,6 +55,13 @@ export function systemRoutes(deps: SystemRouteDeps): Record<string, RouteHandler
       const ctx = deps.requestCtx(true);
       const plan = await setAutostart(ctx, request.enabled, deps.reg);
       return ok("autostart", plan.change === "none" ? "up_to_date" : "applied", await autostart(ctx), { apply: plan.change !== "none" });
+    },
+    "GET /shell-path": async () => ok("shell-path", "status", await readShellPath(deps.requestCtx(false), deps.shellPath)),
+    "PUT /shell-path": async () => ok("shell-path", "applied", await addShellPath(deps.requestCtx(true), deps.shellPath), { apply: true }),
+    "DELETE /shell-path": async () => {
+      const ctx = deps.requestCtx(true);
+      removeShellPath(ctx);
+      return ok("shell-path", "applied", await readShellPath(ctx, deps.shellPath), { apply: true });
     },
     "GET /secrets": async () => ok("secret", "status", secrets()),
     "PUT /secrets/update-token": async (req) => {

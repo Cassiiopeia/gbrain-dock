@@ -748,5 +748,8 @@
   "setup.detail.embeddingInSettings": "Change the search model in Settings.",
   "setup.detail.embeddingNotChosen": "Choose how search finds pages by meaning.",
   "setup.detail.embeddingChosen": "Your search choice is saved.",
-  "embedding.error.brainUnreadable": "The brain's own search model could not be read, so it cannot be changed from here."
+  "embedding.error.brainUnreadable": "The brain's own search model could not be read, so it cannot be changed from here.",
+  "bunShell.flowNote": "omp/pi need bun on PATH. Run or add this yourself: {manual}",
+  "uninstall.plan.shellPath": "The PATH line gbrain-dock added to your shell file (only the marked lines)",
+  "uninstall.step.shellPath": "Remove the marked PATH line from {file}"
 }

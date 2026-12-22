@@ -1,3 +1,4 @@
+import { mountBunPath } from "./bun-path.js";
 import { apiFetch, closeModal, esc, openModal, productName, renderCurrentView, runAction, showToast, withBusy } from "../core.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
@@ -275,6 +276,7 @@ export async function renderHarnesses(root, ctx) {
       </div>
     </div>
     <button id="refresh-mcp" class="btn">${t("mcp.refresh")}</button>
+    <div id="bun-path"></div>
     ${slot("harness-table", skelTable(4))}
   `);
 
@@ -295,6 +297,7 @@ export async function renderHarnesses(root, ctx) {
     render: (items, element) => {
       element.innerHTML = harnessTableHtml(items);
       bindHarnessToggles(root);
+      void mountBunPath(root.querySelector("#bun-path"), items);
     },
   });
 }

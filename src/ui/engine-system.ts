@@ -2,6 +2,7 @@
 
 import { m } from "../core/i18n.ts";
 import type { AutostartStatus } from "../core/contract.ts";
+import type { ShellPathView } from "../core/shell-path.ts";
 import { EngineCallError, type EngineCalls } from "./engine-calls.ts";
 import { parseLogLine } from "./engine-mappers.ts";
 import type { EngineAdapter, LogFile } from "./types.ts";
@@ -11,7 +12,7 @@ const DEFAULT_LOG_TAIL = 200;
 /** The runs' lines are a small share of the server log: look this far back before keeping the last `tail`. */
 const RUN_LOOKBACK_LINES = 5000;
 
-export function systemMethods(calls: EngineCalls): Pick<EngineAdapter, "stopServe" | "controlOllama" | "getLogs"> {
+export function systemMethods(calls: EngineCalls): Pick<EngineAdapter, "stopServe" | "controlOllama" | "getLogs" | "getShellPath" | "setShellPath"> {
   return {
     async stopServe() {
       await calls.call("POST", "/serve/stop", {});
@@ -23,6 +24,10 @@ export function systemMethods(calls: EngineCalls): Pick<EngineAdapter, "stopServ
       await calls.call("POST", `/ollama/${action}`, {});
       return calls.getStatus();
     },
+
+    getShellPath: () => calls.call<ShellPathView>("GET", "/shell-path"),
+
+    setShellPath: (isAdded) => calls.call<ShellPathView>(isAdded ? "PUT" : "DELETE", "/shell-path", {}),
 
     async getLogs(file, tail = DEFAULT_LOG_TAIL) {
       if (!LOG_FILES.includes(file)) throw new EngineCallError("bad_request", m("engine-system.01", { files: LOG_FILES.join(", ") }));

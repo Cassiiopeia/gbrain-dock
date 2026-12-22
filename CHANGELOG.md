@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.25.1  
-**Last updated:** 2026-12-20T02:17:51Z  
+**Current version:** 0.26.0  
+**Last updated:** 2026-12-22T03:03:51Z  
+
+---
+
+## [0.26.0] - 2026-12-22
+
+**PR:** #355  
+
+**Language and dark mode follow your computer unless you picked one yourself.**
+
+**Buttons and switches are no longer covered or cut off on small, narrow and laptop-sized windows.**
 
 ---
 

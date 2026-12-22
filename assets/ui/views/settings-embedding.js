@@ -40,7 +40,7 @@ async function followChange(root, ctx) {
     try {
       view = await loadEmbeddingChoice();
     } catch {
-      // The server is stopped while the model changes, so a single poll can fail: keep asking (#395)
+      // The server is stopped while the model changes, so a single poll can fail: keep asking
       continue;
     }
     if (!showLine(root, view.change)?.isRunning) return;

@@ -129,8 +129,12 @@ export function llmCardHtml(view, title, { submitLabel = t("llm.10") } = {}) {
           <div class="card-title">${esc(title)}</div>
           <div class="muted">${t("llm.14")}</div>
         </div>
-        <span id="llm-status" class="pill ${view.provider ? "pill-ok" : "pill-warn"}">${view.provider ? t("llm.43") : t("llm.44")}</span>
+        <span id="llm-status" class="pill ${view.provider ? "pill-ok" : "pill-info"}">${view.provider ? t("llm.43") : t("llm.none")}</span>
       </div>
+      <details class="set-more llm-pick-help">
+        <summary class="muted">${t("llm.helpTitle")}</summary>
+        <ul class="muted">${["helpKey", "helpGateway", "helpLocal", "helpSubscription", "helpNone"].map((key) => `<li>${t(`llm.${key}`)}</li>`).join("")}</ul>
+      </details>
       <div class="llm-openai-head"><strong>OpenAI</strong></div>
       ${openAiPanelHtml(!isOther)}
       <details id="llm-other" class="set-more" ${isOther ? "open" : ""}>
@@ -146,6 +150,7 @@ export function llmCardHtml(view, title, { submitLabel = t("llm.10") } = {}) {
       </details>
       <div id="llm-test-result" class="muted" style="margin:12px 0;"></div>
       <div class="row" style="justify-content:flex-end;">
+        <button id="llm-none" class="btn" type="button" ${view.provider ? "" : "disabled"}>${t("llm.useNone")}</button>
         <button id="llm-test" class="btn" type="button">${t("llm.17")}</button>
         <button class="btn btn-primary" type="submit">${esc(submitLabel)}</button>
       </div>
@@ -291,6 +296,19 @@ export function bindLlmCard({ onSaved } = {}) {
       const pick = state.provider === "openai" && keep && models.includes(keep) ? keep : (suggested ?? models[0]);
       modelSelect.innerHTML = models.map((id) => `<option value="${esc(id)}" ${id === pick ? "selected" : ""}>${esc(id)}${id === suggested ? ` · ${esc(t("llm.suggested"))}` : ""}</option>`).join("");
       setChip("pill-info", t("llm.modelsLoaded", { n: models.length }));
+    }),
+  );
+
+  const noneBtn = document.getElementById("llm-none");
+  noneBtn.addEventListener("click", () =>
+    withBusy(noneBtn, async () => {
+      try {
+        await apiFetch("/api/llm", { method: "PUT", body: JSON.stringify({ provider: null }) });
+        showToast(t("llm.noneSaved"));
+      } catch (error) {
+        showToast(error.message, "err");
+      }
+      await renderCurrentView();
     }),
   );
 

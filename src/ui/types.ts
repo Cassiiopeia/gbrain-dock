@@ -283,7 +283,7 @@ export interface UpdateState {
 
 /** The provider form: unsaved values for a connection test, or the values to save. apiKey is only sent when typed. */
 export interface LlmForm {
-  provider: LlmProvider;
+  provider: LlmProvider | null; // null: run without AI (save only)
   baseUrl?: string | null;
   model: string;
   claudeBin?: string | null;

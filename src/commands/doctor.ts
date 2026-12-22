@@ -199,7 +199,8 @@ async function networkChecks(ctx: Ctx, fetchImpl: FetchLike | undefined): Promis
 /** The chosen LLM's endpoint answers (any HTTP status); claude-cli: the claude binary is found. No tokens are spent. */
 async function llmReachCheck(ctx: Ctx, fetchImpl: FetchLike | undefined): Promise<DoctorCheck> {
   const provider = ctx.config.ai.provider;
-  if (!isProvider(provider)) return check("llm", "LLM provider", false, "no provider chosen", "choose one on the onboarding page, or: gbrain-dock config --set ai.provider=<id> --apply");
+  if (provider === null) return check("llm", "LLM provider", true, "none (optional): search and import work, summaries are off", "gbrain-dock config --set ai.provider=<id> --apply");
+  if (!isProvider(provider)) return check("llm", "LLM provider", false, `unknown provider ${String(provider)}`, "choose one on the onboarding page, or: gbrain-dock config --set ai.provider=<id> --apply");
   const label = `LLM (${PROVIDERS[provider].label.split(" (")[0]}, ${ctx.config.ai.model || "no model"})`;
   if (provider === "claude-cli") {
     const bin = ctx.config.ai.claudeBin || Bun.which("claude", { PATH: ctx.env.PATH ?? ctx.env.Path ?? "" });

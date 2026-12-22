@@ -140,8 +140,9 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
     {
       id: "llm",
       name: m("engine-mappers.llm"),
-      health: status.llm.ready ? "running" : "degraded",
-      detail: llmDetail(status),
+      // No provider is a choice, not a fault
+      health: status.llm.ready || config.ai.provider === null ? "running" : "degraded",
+      detail: config.ai.provider === null ? m("engine-mappers.noAi") : llmDetail(status),
       endpoint: config.ai.baseUrl,
     },
   ];

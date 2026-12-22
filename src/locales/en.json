@@ -101,6 +101,7 @@
   "engine-mappers.16": "ready",
   "engine-mappers.17": "Not downloaded yet; press Repair on the Dashboard to get ",
   "engine-mappers.18": "Ollama not answering",
+  "engine-mappers.noAi": "No AI connection (optional)",
   "engine-mappers.19": "API key stored (doctor checks the connection)",
   "engine-mappers.20": "no API key stored",
   "engine-mappers.notChosen": "No model chosen yet",

@@ -45,7 +45,7 @@ export function mockLlmMethods(state: MockState): Pick<EngineAdapter, "getLlm" |
       return { ok, provider: form.provider, model: form.model, baseUrl: form.baseUrl || null, detail: ok ? "OK" : "HTTP 401 from mock: invalid key", ms: 42 };
     },
     async saveLlm(form) {
-      choice = { provider: form.provider, baseUrl: form.baseUrl ?? "", model: form.model, claudeBin: form.claudeBin ?? null };
+      choice = { provider: form.provider, baseUrl: form.baseUrl ?? "", model: form.model ?? "", claudeBin: form.claudeBin ?? null };
       if (form.apiKey) {
         state.storedApiKey = form.apiKey;
         state.settings.hasApiKey = true;

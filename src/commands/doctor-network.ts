@@ -1,0 +1,37 @@
+// doctor: which company-network settings are active, each tried once with the same proxy and TLS settings the app uses.
+
+import type { Ctx } from "../core/context.ts";
+import type { DoctorCheck } from "./doctor.ts";
+import { ollamaReleaseUrl, PUBLIC_NPM_REGISTRY } from "../core/endpoints.ts";
+import { errorMessage } from "../core/errors.ts";
+import { netFetch, type NetFetch } from "../core/network.ts";
+
+const PROBE_TIMEOUT_MS = 5_000;
+const PROXY_LOGIN_REQUIRED = 407;
+
+/** A proxy address with its login removed, safe to print. */
+const withoutLogin = (address: string) => address.replace(/\/\/[^@/]*@/, "//");
+
+/** HEAD only: a mirrored Ollama archive is large. Any HTTP answer but a proxy login demand means the address is reachable. */
+async function reach(fetchImpl: NetFetch, id: string, label: string, url: string, fix: string): Promise<DoctorCheck> {
+  try {
+    const response = await fetchImpl(url, { method: "HEAD", signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
+    const isOk = response.status !== PROXY_LOGIN_REQUIRED;
+    return { id, label, ok: isOk, detail: `${withoutLogin(url)} answers (HTTP ${response.status})`, fix: isOk ? null : fix };
+  } catch (error) {
+    return { id, label, ok: false, detail: `${withoutLogin(url)} not reachable: ${withoutLogin(errorMessage(error))}`, fix };
+  }
+}
+
+export async function networkSettingChecks(ctx: Ctx, fetchImpl: NetFetch = netFetch(ctx.config)): Promise<DoctorCheck[]> {
+  const { network, ollama, update, paths } = ctx.config;
+  const checks: Promise<DoctorCheck>[] = [];
+  const registry = network.npmRegistry ?? PUBLIC_NPM_REGISTRY;
+  if (network.proxy) checks.push(reach(fetchImpl, "net-proxy", `proxy ${withoutLogin(network.proxy)}`, registry, "check network.proxy (login as http://user:password@host:port)"));
+  if (network.npmRegistry) checks.push(reach(fetchImpl, "net-npm-mirror", "npm mirror", network.npmRegistry, "check network.npmRegistry"));
+  if (ollama.releaseUrl !== ollamaReleaseUrl()) checks.push(reach(fetchImpl, "net-ollama-mirror", "Ollama download mirror", ollama.releaseUrl, "check ollama.releaseUrl"));
+  if (update.source) checks.push(reach(fetchImpl, "net-update-feed", "update feed", update.source, "check update.source"));
+  const tried = await Promise.all(checks);
+  const active = [network.proxy && "proxy", network.noProxy && "noProxy", paths.caFile && "company CA", !network.verifyTls && "TLS verification OFF", network.npmRegistry && "npm mirror", !update.check && "update checks off"].filter(Boolean);
+  return [{ id: "network", label: "network settings", ok: true, detail: active.length ? `active: ${active.join(", ")}` : "no proxy, CA or mirror set", fix: null }, ...tried];
+}

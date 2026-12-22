@@ -19,6 +19,24 @@ GBrain-Dock downloads a few things on first setup and talks to an LLM afterwards
 
 Loopback addresses (`127.0.0.1`, `localhost`) never go through the proxy.
 
+## Every network call
+
+`gbrain-dock doctor` lists which of these settings are active and tries the proxy and each mirror once.
+
+| Call | Default address | Redirected by |
+|---|---|---|
+| Update feed and new program | `github.com` (this repo's releases) | `update.source` |
+| bun runtime | `registry.npmjs.org`, then GitHub releases of `oven-sh/bun` | `network.npmRegistry` (registry only) |
+| gbrain source and updates | `github.com`, `api.github.com`, `raw.githubusercontent.com` (`garrytan/gbrain`) | no mirror setting; with GitHub blocked install gbrain by hand and set `paths.gbrainCli` |
+| gbrain's packages | `registry.npmjs.org` | `network.npmRegistry` |
+| Ollama program | GitHub releases of `ollama/ollama` | `ollama.releaseUrl` |
+| Embedding model | `registry.ollama.ai` | a remote Ollama (`ollama.url`, `ollama.remote`), or models copied by hand |
+| LLM summaries and connection test | the chosen provider | `ai.baseUrl` |
+| bun on PATH (macOS button) | writes a line to the shell file; downloads nothing | - |
+| Send feedback | opens a prefilled GitHub issue page in the browser; the program sends nothing itself | the browser's own proxy |
+
+The proxy and the company CA apply to every call above that GBrain-Dock or its child processes make.
+
 ## What is downloaded, and from where
 
 | What | Default source | Mirror setting |

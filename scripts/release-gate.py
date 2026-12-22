@@ -14,7 +14,9 @@ import urllib.request
 
 from playwright.sync_api import sync_playwright
 
-SERVER_WAIT_SECONDS = 30
+# Long limits: the first start of an Intel build under Rosetta is translated first and takes far longer than 30 s
+COMMAND_WAIT_SECONDS = 120
+SERVER_WAIT_SECONDS = 90
 SCREEN_WAIT_MILLISECONDS = 30_000
 # Fake AI server address: a port nothing listens on, so a test run never reaches a real one
 CLOSED_OLLAMA_URL = "http://127.0.0.1:1"
@@ -92,7 +94,7 @@ def main():
     server = None
     try:
         for setting in (f"uiPort={port}", f"port={free_port()}", f"ollama.url={CLOSED_OLLAMA_URL}", "language=en"):
-            subprocess.run([executable, "config", "--set", setting, "--apply", "--home", home], env=environment, check=True, capture_output=True, timeout=30)
+            subprocess.run([executable, "config", "--set", setting, "--apply", "--home", home], env=environment, check=True, capture_output=True, timeout=COMMAND_WAIT_SECONDS)
         server = subprocess.Popen([executable, "serve", "--home", home], env=environment, cwd=home, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         url = f"http://127.0.0.1:{port}/"
         wait_until_served(url, server)

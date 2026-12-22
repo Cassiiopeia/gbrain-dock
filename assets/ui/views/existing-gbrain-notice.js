@@ -10,7 +10,7 @@ export async function mountExistingGbrainNotice(slot, signal) {
   const isOpen = view?.isFound && (view.choice === null || view.choice === "later");
   if (!isOpen || signal?.aborted || !slot.isConnected) return;
   slot.innerHTML = `
-    <section class="legacy-notice" role="status">
+    <section class="legacy-notice notice-inline" role="status">
       <div class="legacy-fold"><div class="legacy-inner">
         <strong class="legacy-title">${esc(t("existingGbrain.notice.title"))}</strong>
         <p class="legacy-body">${esc(t("existingGbrain.notice.body"))}</p>

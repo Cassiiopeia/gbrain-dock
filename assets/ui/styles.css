@@ -50,6 +50,15 @@
   --quick: 0.14s;
   --fast: 0.18s;
   --medium: 0.28s;
+  /* Motion: press in fast, spring back; select slides; fades are shorter going out; bars fill */
+  --motion-press-down: 90ms;
+  --motion-press-release: 260ms;
+  --motion-select: 240ms;
+  --motion-fade-in: 200ms;
+  --motion-fade-out: 150ms;
+  --motion-fill: 600ms;
+  --press-scale: 0.96;
+  --press-scale-surface: 0.98;
   --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
   --sans: "Pretendard Variable", Pretendard, "Malgun Gothic", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
@@ -639,7 +648,7 @@ html, body {
 .toast.ok .icon { color: var(--ok); }
 .toast.info .icon { color: var(--info); }
 
-@media (max-width: 760px) {
+@media (max-width: 640px) {
   .app-shell { grid-template-columns: 1fr; }
   .sidebar { position: static; height: auto; }
 }
@@ -1186,7 +1195,7 @@ html, body {
 .fb-body { display: block; min-height: 92px; max-height: 50vh; resize: none; overflow-y: auto; font-family: inherit; line-height: 1.5; }
 .fb-count { position: absolute; right: 10px; bottom: 7px; font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; pointer-events: none; }
 .fb-field:has(.fb-count:not([hidden])) .input { padding-right: 64px; }
-.fb-form .input:focus-visible, .fb-anon input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fb-anon input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fb-drop { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border: 1px dashed var(--border); border-radius: var(--radius-m); transition: border-color var(--quick) ease, background-color var(--quick) ease; }
 .fb-drop.is-dragging { border-color: var(--accent); background: var(--accent-soft); }
 .fb-drop-hint { font-size: 12px; color: var(--text-muted); }
@@ -1375,7 +1384,6 @@ body { font-weight: 500; letter-spacing: -0.01em; -webkit-font-smoothing: antial
 .pill { font-size: 12px; padding: 2px 10px; }
 
 .btn { min-height: 36px; border-radius: var(--radius-pill); padding: 6px 16px; transition: background-color var(--fast) var(--ease-spring), border-color var(--fast) var(--ease-spring), transform var(--fast) var(--ease-spring); }
-.btn:active:not(:disabled) { transform: scale(0.97); }
 .btn-sm { min-height: 32px; padding: 4px 13px; }
 .btn-xs { min-height: 26px; padding: 2px 10px; border-radius: var(--radius-pill); }
 .btn-lg { min-height: 44px; }
@@ -1430,10 +1438,26 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .switch input::after { transition: transform var(--fast) var(--ease-pop); }
 
 @media (max-width: 760px) {
-  .app-shell { grid-template-columns: minmax(0, 1fr); }
   .topbar, .content { padding-left: 16px; padding-right: 16px; }
-  /* The menu wraps into a few rows, so the screen itself is visible without scrolling. */
-  .app-shell { grid-template-rows: auto 1fr; }
+}
+/* The desktop window can be as small as 760x540: keep the menu at the side so the screen keeps its height. */
+@media (min-width: 641px) and (max-width: 900px) {
+  .app-shell { grid-template-columns: 176px minmax(0, 1fr); }
+  .sidebar { padding: 8px; overflow-y: auto; }
+  .brand { padding: 0 6px 8px; margin-bottom: 6px; }
+  .nav-sub { display: none; }
+  .nav-item { padding: 6px 8px; }
+}
+@media (min-width: 641px) and (max-height: 620px) {
+  .brand { padding-bottom: 4px; margin-bottom: 4px; }
+  .nav-item { min-height: 30px; padding-top: 3px; padding-bottom: 3px; }
+  .sidebar .nav-divider { margin: 2px 6px; }
+  .brain-switch { margin-bottom: 4px; }
+  .sidebar-footer { margin-top: 4px; padding-top: 4px; }
+}
+/* Narrower than the window can be (a browser tab): the menu wraps on top. */
+@media (max-width: 640px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .sidebar { padding: 10px 12px; }
   .brand { padding-bottom: 8px; margin-bottom: 8px; }
   .nav { flex-direction: row; flex-wrap: wrap; }
@@ -1442,10 +1466,31 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
   .nav-item { width: auto; padding: 6px 10px; }
   .nav-label { flex: none; }
 }
+
+/* Press reaction: one place for everything that can be pressed; surfaces shrink less than buttons. */
+.nav-item, .nav-sub-item, .chip-filter, .chip-check, .icon-btn, .seg span, .mem-row {
+  transition: background-color var(--motion-select) var(--ease-spring), color var(--motion-select) var(--ease-spring), border-color var(--motion-select) var(--ease-spring), transform var(--motion-press-release) var(--ease-pop);
+}
+.btn:active:not(:disabled), .chip-filter:active, .chip-check:active, .icon-btn:active, .seg:active span { transform: scale(var(--press-scale)); transition-duration: var(--motion-press-down); }
+.nav-item:active, .nav-sub-item:active, .mem-row:active { transform: scale(var(--press-scale-surface)); transition-duration: var(--motion-press-down); }
+
+/* Waiting and state changes: bars fill on entry, loaded content fades in over its placeholder, the running step breathes. */
+.content.view-enter .progress-fill:not(.progress-indeterminate) { transform-origin: left; animation: bar-fill var(--motion-fill) var(--ease-spring) backwards; }
+.is-filled > * { animation: fade var(--motion-fade-in) ease-out; }
+.flow-running .flow-icon, .sum-stage-running .sum-mark { animation: breathe 1.6s ease-in-out infinite; }
+.pill { transition: background-color var(--motion-select) ease, color var(--motion-select) ease; }
+@keyframes bar-fill { from { transform: scaleX(0); } }
+@keyframes breathe { 50% { opacity: 0.35; } }
+/* Dialogs and toasts leave with a short fade */
+.modal-backdrop { transition: opacity var(--motion-fade-out) ease-out, display var(--motion-fade-out) allow-discrete; }
+.modal-backdrop.hidden { opacity: 0; pointer-events: none; }
+.toast.is-leaving { opacity: 0; transition: opacity var(--motion-fade-out) ease-out; }
+
 @media (prefers-reduced-motion: reduce) {
   .content.view-enter > *, .modal-backdrop:not(.hidden), .modal-backdrop:not(.hidden) .modal, .toast { animation: none; }
+  .is-filled > *, .flow-running .flow-icon, .sum-stage-running .sum-mark { animation: none; }
   .btn, .nav-item, .switch input::after { transition: none; }
-  .btn:active:not(:disabled) { transform: none; }
+  .btn:active:not(:disabled), .chip-filter:active, .chip-check:active, .icon-btn:active, .seg:active span, .nav-item:active, .nav-sub-item:active, .mem-row:active { transform: none; }
 }
 
 /* Links that look like buttons. */
@@ -1487,6 +1532,10 @@ a.btn { text-decoration: none; }
 .legacy-icon svg { width: 100%; height: 100%; }
 .legacy-name { flex: 1; min-width: 0; font-weight: 600; }
 .legacy-actions { display: flex; justify-content: flex-end; margin-top: 6px; }
+@media (min-width: 641px) {
+  .notice-inline .legacy-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 4px; align-items: center; }
+  .notice-inline .legacy-actions { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+}
 @keyframes legacy-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .legacy-notice, .legacy-notice.is-closing { animation: none; transition-duration: 0.01ms; } }
 

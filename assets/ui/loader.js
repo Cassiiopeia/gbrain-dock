@@ -150,7 +150,15 @@ export function createViewContext({ root, view, refresh, signal, isCurrent }) {
         if (!ctx.alive || !element.isConnected) return undefined;
         const json = JSON.stringify(data);
         if (key) lastData.set(key, { data, json });
-        if (json !== shown) render(data, element);
+        if (json !== shown) {
+          // Fade in only when the content replaces a placeholder, not on a repaint
+          const isReplacingPlaceholder = !!element.querySelector(".skel");
+          render(data, element);
+          if (isReplacingPlaceholder) {
+            element.classList.add("is-filled");
+            setTimeout(() => element.classList.remove("is-filled"), 300);
+          }
+        }
         return data;
       } catch (error) {
         if (!ctx.alive || error.name === "AbortError") return undefined;

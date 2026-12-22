@@ -273,9 +273,9 @@ export async function renderHarnesses(root, ctx) {
           <div class="card-title">${t("harness.pageTitle")}</div>
           <div class="muted">${t("harness.pageDesc", { product: productName() })}</div>
         </div>
+        <button id="refresh-mcp" class="btn btn-sm">${t("mcp.refresh")}</button>
       </div>
     </div>
-    <button id="refresh-mcp" class="btn">${t("mcp.refresh")}</button>
     <div id="bun-path"></div>
     ${slot("harness-table", skelTable(4))}
   `);

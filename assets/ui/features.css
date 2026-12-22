@@ -12,7 +12,8 @@
 .trial-art-strip b { flex: 1; height: 6px; border-radius: var(--radius-s); background: var(--accent); transform-origin: left; animation: trial-fill 3s ease-in-out infinite; }
 /* Floats at the bottom of the content, so nothing above it moves and the sidebar stays whole. */
 .trial-bar { position: fixed; left: 0; right: 0; bottom: 16px; z-index: 46; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; width: max-content; max-width: calc(100% - 24px); margin: 0 auto; padding: 6px 8px; border-radius: var(--radius-xl); border: 1px solid var(--trial-glow); background: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--trial-glow) 18%, transparent), 0 10px 28px rgba(0, 0, 0, 0.18); animation: trial-drop 0.32s cubic-bezier(0.32, 0.72, 0, 1); }
-@media (min-width: 761px) { .trial-bar { left: 224px; } }
+@media (min-width: 901px) { .trial-bar { left: 224px; } }
+@media (min-width: 641px) and (max-width: 900px) { .trial-bar { left: 176px; } }
 /* Room to scroll the last card and the toasts clear of the bar. */
 body:has(.trial-bar) .content { padding-bottom: 108px; }
 body:has(.trial-bar) .toast-root { bottom: 92px; }

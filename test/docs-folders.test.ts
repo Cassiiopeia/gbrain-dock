@@ -2,7 +2,8 @@
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { configPath } from "../src/core/config.ts";
+import { configPath, DEFAULT_CONFIG } from "../src/core/config.ts";
+import { importArgs } from "../src/maintenance/ingest.ts";
 import { tempCtx } from "./engine-helpers.ts";
 
 
@@ -17,4 +18,9 @@ describe("migrateDocsConfig", () => {
     expect(JSON.parse(readFileSync(`${configPath(ctx.stateDir)}.pre-docs-folders`, "utf8")).ingest.copyDocsTarget).toBe("D:/docs/copy");
   });
 
+});
+
+// A brain made without embeddings refuses an import that asks for vectors; the embed step adds them later
+test("the documents import never asks gbrain for embeddings", () => {
+  expect(importArgs(DEFAULT_CONFIG, { source: "common", folder: "docs" })).toContain("--no-embed");
 });

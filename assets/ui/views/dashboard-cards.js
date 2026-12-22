@@ -1,6 +1,6 @@
 // Renders the dashboard hero card (index, session save and session summary cards live in dashboard-session-cards.js).
 
-import { esc, features, fmtTime, fmtUptime, productName } from "../core.js";
+import { esc, features, fmtUptime, productName, relativeTimeHtml } from "../core.js";
 import { currentStepText, progressBarHtml } from "./flow.js";
 import { icon } from "../icons.js";
 import { maintenanceSentence } from "./maintenance-state.js";
@@ -35,8 +35,8 @@ export function heroCardHtml({ status, health, flow, problemNames, maintenance =
   const heroIcon = icon(HERO_ICON[maintenance || starting || setup || checking ? "info" : problemCount > 0 ? (serverStopped ? "stopped" : "warn") : "ok"], { size: 24, className: `hero-icon${maintenance || starting || checking ? " spin" : ""}` });
   const waitTitle = t("dashboardCards.waitTitle");
   const detail = status ? `${esc(productName())} ${esc(status.dockVersion)} · gbrain ${esc(status.gbrainRef)} · PID ${status.pid ?? "-"} · ${t("dashboardCards.uptime")} ${esc(fmtUptime(status.uptimeSec))}` : "";
-  const checkedText = health?.checkedAt ? t("dashboardCards.lastCheck", { time: esc(fmtTime(health.checkedAt)) }) : t("dashboardCards.notChecked");
-  const repairText = health?.lastRepairAt ? ` · ${t("dashboardCards.lastRepair", { time: esc(fmtTime(health.lastRepairAt)) })}` : "";
+  const checkedText = health?.checkedAt ? t("dashboardCards.lastCheck", { time: relativeTimeHtml(health.checkedAt) }) : t("dashboardCards.notChecked");
+  const repairText = health?.lastRepairAt ? ` · ${t("dashboardCards.lastRepair", { time: relativeTimeHtml(health.lastRepairAt) })}` : "";
   const subline = maintenance ? `${esc(maintenanceSentence(maintenance))}${problemCount ? ` · ${t("dashboardCards.otherIssues", { names: problemNames.map(esc).join(" · ") })}` : ""}` : setup ? t("dashboardCards.setupHint") : starting ? t("dashboardCards.startingHint") : problemCount > 0 ? `${problemNames.map(esc).join(" · ")} · ${checkedText}` : `${checkedText}${repairText}`;
 
   return `

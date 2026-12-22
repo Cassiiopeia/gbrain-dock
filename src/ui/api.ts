@@ -16,6 +16,8 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     controlServer: (action) => impl.controlServer(action),
     stopServe: () => impl.stopServe(),
     controlOllama: (action) => impl.controlOllama(action),
+    getShellPath: () => impl.getShellPath(),
+    setShellPath: (isAdded) => impl.setShellPath(isAdded),
     getLogs: (file, tail) => impl.getLogs(file, tail),
     getOnboarding: () => impl.getOnboarding(),
     saveApiKey: (apiKey) => impl.saveApiKey(apiKey),

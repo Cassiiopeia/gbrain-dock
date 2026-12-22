@@ -1875,5 +1875,19 @@
   "settingsReset.key.metrics.warn.searchMs": "搜索时间警告（毫秒）",
   "settingsReset.key.metrics.warn.brainGb": "知识库大小警告（GB）",
   "settingsReset.key.metrics.warn.pendingSummaries": "待处理摘要数警告",
-  "settingsUninstall.sizeUnknown": "无法确认"
+  "settingsUninstall.sizeUnknown": "无法确认",
+  "bunShell.setupNote": "omp/pi 需要 PATH 中有 bun。请自行运行或添加以下内容：",
+  "bunShell.needTitle": "omp/pi 需要 PATH 中有 bun",
+  "bunShell.needBody": "否则会以 \"bun: command not found\" 停止。只有您选择时才会修改 shell 文件。",
+  "bunShell.manualBody": "请自行运行或添加以下内容：",
+  "bunShell.showPreview": "预览更改",
+  "bunShell.previewTitle": "将 bun 添加到 PATH",
+  "bunShell.previewIntro": "以下内容将添加到 {file} 末尾：",
+  "bunShell.previewSafety": "会先备份该文件。可在此撤销，卸载时只删除这几行。新打开的终端窗口生效。",
+  "bunShell.add": "添加到 ~/.zprofile",
+  "bunShell.addedTitle": "omp/pi 可从 PATH 找到 bun",
+  "bunShell.addedBody": "带标记的行已写入 {file}。打开新的终端窗口即可使用。",
+  "bunShell.undo": "撤销",
+  "bunShell.addedToast": "已添加 PATH 行",
+  "bunShell.undoneToast": "已删除 PATH 行"
 }

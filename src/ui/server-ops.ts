@@ -24,6 +24,10 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
       if (!["start", "stop"].includes(body.action)) throw new Error(m("server-routes.start-stop"));
       return { data: await api.controlOllama(body.action) };
     }
+    case "GET /api/shell-path":
+      return { data: await api.getShellPath() };
+    case "POST /api/shell-path":
+      return { data: await api.setShellPath((await readBody<{ isAdded: boolean }>()).isAdded === true) };
     case "GET /api/logs":
       return { data: await api.getLogs((query.get("file") ?? "server") as LogFile, Number(query.get("tail")) || undefined) };
     case "GET /api/logs/merged":

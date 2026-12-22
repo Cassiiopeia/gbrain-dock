@@ -33,10 +33,14 @@ const SEED_FILE_LOGS: Record<Exclude<LogFile, "server">, [level: LogEntry["level
   ],
 };
 
-export function mockOpsMethods(host: OpsHost): Pick<EngineAdapter, "stopServe" | "controlOllama" | "getLogs"> {
+export function mockOpsMethods(host: OpsHost): Pick<EngineAdapter, "stopServe" | "controlOllama" | "getLogs" | "getShellPath" | "setShellPath"> {
   const extra: Record<"ollama", LogEntry[]> = { ollama: [] };
   const entry = (level: LogEntry["level"], source: string, message: string): LogEntry => ({ ts: new Date().toISOString(), level, source, message });
+  const shellPathView = (isAdded: boolean) => ({ state: isAdded ? ("added" as const) : ("can_add" as const), file: "~/.zprofile", preview: `export PATH="$PATH":'~/Library/Application Support/gbrain-dock/bun'`, manual: null, backup: null });
+  let isShellPathAdded = false;
   return {
+    getShellPath: async () => shellPathView(isShellPathAdded),
+    setShellPath: async (isAdded) => shellPathView((isShellPathAdded = isAdded)),
     async stopServe() {
       host.stopServer();
       host.log("info", "app", "serve stopped by user");

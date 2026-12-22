@@ -19,7 +19,7 @@ import { planBackup, type BackupPlan } from "./backup.ts";
 import { readInstallManifest, type ManifestFacts, type ManifestItem, type ManifestKind } from "./manifest.ts";
 
 export interface PlanItemView {
-  /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, tool-connections, settings, brain, ollama, documents, your-gbrain, dock-gbrain, your-ollama. */
+  /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, shell-path, tool-connections, settings, brain, ollama, documents, your-gbrain, dock-gbrain, your-ollama. */
   id: string;
   label: string;
   /** Folder or file; null for an entry that is not a path (tool connections, registry). */
@@ -61,6 +61,8 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
     return { bytes: reading.bytes, ...(reading.isPending && { sizePending: true as const }), ...(reading.isFailed && { sizeFailed: true as const }) };
   };
   const add = async (id: string, label: string, path: string | null) => deletes.push({ id, label, path, ...(await size(path)) });
+  // A line inside the user's own file: the path is named, the file's size is not freed
+  const addLine = async (id: string, label: string, path: string) => deletes.push({ id, label, path, bytes: null });
   const keep = async (id: string, label: string, path: string | null, reasonKey: string) => keeps.push({ id, label, path, ...(await size(path)), reason: m(reasonKey, { product: DISPLAY_NAME }) });
 
   // The program and what ties it to this PC: always removed
@@ -72,6 +74,8 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   if (autostart) await add("autostart", m("uninstall.plan.autostart"), hostPlatform.isMac ? autostart.ref : null);
   const bunPath = byKind(items, "bun-path");
   if (bunPath) await add("bun-path", m("uninstall.plan.bunPath"), null);
+  const shellPath = byKind(items, "shell-path");
+  if (shellPath) await addLine("shell-path", m("uninstall.plan.shellPath"), shellPath.ref);
   const connections = byKind(items, "tool-connections");
   if (connections) await add("tool-connections", m("uninstall.plan.toolConnections", { count: connections.ref }), null);
 

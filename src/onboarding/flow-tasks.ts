@@ -12,6 +12,7 @@ import type { CommandResult } from "../core/contract.ts";
 import { gbrainHomeOf, type Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { hasSecret } from "../core/secrets.ts";
+import { readShellPath, type ShellPathDeps } from "../core/shell-path.ts";
 import { harnessCommand } from "../commands/harness.ts";
 import { runSetup, type Exclusive } from "../commands/setup.ts";
 import { isTakenByOther } from "../serve/port-assign.ts";
@@ -37,6 +38,8 @@ export interface FlowServices {
   log?: (line: string) => void;
   /** The user PATH the bun step registers the bun folder in (tests pass an in-memory store). */
   bunPath?: BunPathDeps;
+  /** macOS: whether omp/pi find bun (tests pass the platform and the shell's answer). */
+  shellPath?: ShellPathDeps;
   /** Install steps (tests pass stubs). */
   steps?: Partial<Record<"bun" | "gbrain-install" | "ollama" | "ollama-model", OnboardingStep>>;
   harness?: (ctx: Ctx, apply: boolean) => Promise<CommandResult>;
@@ -228,6 +231,14 @@ interface HarnessReport {
   optedOut?: string[];
 }
 
+/** macOS: omp/pi just connected (or connected earlier) cannot start without bun on PATH; says the manual step, never fails. */
+async function bunPathNote(svc: FlowServices, ctx: Ctx, data: HarnessReport): Promise<string> {
+  const harnesses = [...(data.results ?? []).map((entry) => entry.harness), ...(data.plans ?? []).map((entry) => entry.target.harness)];
+  if (!harnesses.some((id) => id === "omp" || id === "pi")) return "";
+  const { manual } = await readShellPath(ctx, svc.shellPath);
+  return manual ? `; ${m("bunShell.flowNote", { manual })}` : "";
+}
+
 function harnessTask(svc: FlowServices): FlowTask {
   const harness = svc.harness ?? realHarness;
   const optedOutNote = (data: HarnessReport) => (data.optedOut?.length ? ` ${m("flow-tasks.37", { length: data.optedOut.length })}` : "");
@@ -252,8 +263,8 @@ function harnessTask(svc: FlowServices): FlowTask {
         const reasons = failed.map((entry) => `${entry.harness}:${entry.target} (${entry.results.filter((step) => step.outcome === "failed").map((step) => `${step.item}: ${step.detail}`).join("; ")})`);
         return { ok: false, detail: `${m("flow-tasks.42", { count: failed.length })}${reasons.join(", ")}` };
       }
-      if (!results.length) return { ok: true, detail: `${m("flow-tasks.43")}${optedOutNote(data)}`, skipped: true };
-      return { ok: true, detail: `${m("flow-tasks.44", { length: results.length, data: optedOutNote(data) })}` };
+      if (!results.length) return { ok: true, detail: `${m("flow-tasks.43")}${optedOutNote(data)}${await bunPathNote(svc, applyCtx(svc), data)}`, skipped: true };
+      return { ok: true, detail: `${m("flow-tasks.44", { length: results.length, data: optedOutNote(data) })}${await bunPathNote(svc, applyCtx(svc), data)}` };
     },
   };
 }

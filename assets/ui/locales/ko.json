@@ -1875,5 +1875,19 @@
   "settingsReset.key.metrics.warn.searchMs": "검색 시간 경고(ms)",
   "settingsReset.key.metrics.warn.brainGb": "브레인 크기 경고(GB)",
   "settingsReset.key.metrics.warn.pendingSummaries": "대기 요약 수 경고",
-  "settingsUninstall.sizeUnknown": "확인하지 못함"
+  "settingsUninstall.sizeUnknown": "확인하지 못함",
+  "bunShell.setupNote": "omp/pi는 PATH에 bun이 있어야 합니다. 아래를 직접 실행하거나 추가하세요:",
+  "bunShell.needTitle": "omp/pi는 PATH에 bun이 필요합니다",
+  "bunShell.needBody": "없으면 \"bun: command not found\"로 멈춥니다. 셸 파일은 직접 선택할 때만 바뀝니다.",
+  "bunShell.manualBody": "아래를 직접 실행하거나 추가하세요:",
+  "bunShell.showPreview": "변경 미리 보기",
+  "bunShell.previewTitle": "PATH에 bun 추가",
+  "bunShell.previewIntro": "{file} 끝에 아래 줄을 추가합니다:",
+  "bunShell.previewSafety": "먼저 파일을 백업합니다. 여기서 되돌릴 수 있고, 제거할 때는 이 줄만 지웁니다. 새 터미널 창부터 적용됩니다.",
+  "bunShell.add": "~/.zprofile에 추가",
+  "bunShell.addedTitle": "omp/pi용 bun이 PATH에 있습니다",
+  "bunShell.addedBody": "표시된 줄이 {file}에 있습니다. 새 터미널 창을 열면 적용됩니다.",
+  "bunShell.undo": "되돌리기",
+  "bunShell.addedToast": "PATH 줄을 추가했습니다",
+  "bunShell.undoneToast": "PATH 줄을 지웠습니다"
 }

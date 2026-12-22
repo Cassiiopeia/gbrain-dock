@@ -136,7 +136,7 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 |---|---|---|---|
 | Claude Code | `~/.claude.json`의 `mcpServers.gbrain` | gbrain 자체 훅 | `claude mcp list`에 Connected로 보임 |
 | Codex | `config.toml`의 표시된 블록 | gbrain 자체 훅 | 질문하려면 `codex login`이 먼저 필요 |
-| omp | 프로필의 `mcp.json` | 기억 확장과 지침 블록 | `PATH`에 `bun` 필요(macOS, Linux): 추가할 줄을 보여 주며 셸 프로필은 고치지 않음 |
+| omp | 프로필의 `mcp.json` | 기억 확장과 지침 블록 | `PATH`에 `bun` 필요(macOS, Linux): 추가할 줄을 보여 줌. 셸 프로필은 AI 도구 연결 화면에서 직접 추가할 때만 바뀜(macOS, 되돌리기 가능) |
 | pi | 프로필의 `mcp.json` | 기억 확장과 지침 블록 | `pi mcp add`가 없는 pi 버전은 MCP 클라이언트가 없어 기억 확장만 동작 |
 
 `bun scripts/e2e-tools.ts --brain`은 실제 프로필을 건드리지 않고 임시 홈에서 이 확인을 되풀이합니다.

@@ -136,7 +136,7 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 |---|---|---|---|
 | Claude Code | `~/.claude.json` 中的 `mcpServers.gbrain` | gbrain 自带的 hooks | `claude mcp list` 显示为 Connected |
 | Codex | `config.toml` 中带标记的块 | gbrain 自带的 hooks | 提问前需要先执行 `codex login` |
-| omp | 配置文件夹中的 `mcp.json` | 回忆扩展和说明块 | `PATH` 中需要有 `bun`（macOS、Linux）：设置会显示要添加的那一行，不会修改你的 shell 配置 |
+| omp | 配置文件夹中的 `mcp.json` | 回忆扩展和说明块 | `PATH` 中需要有 `bun`（macOS、Linux）：设置会显示要添加的那一行。只有在 AI 工具页面中选择添加时才会修改 shell 配置（macOS，可撤销） |
 | pi | 配置文件夹中的 `mcp.json` | 回忆扩展和说明块 | 没有 `pi mcp add` 的 pi 版本没有 MCP 客户端：只有回忆扩展可用 |
 
 `bun scripts/e2e-tools.ts --brain` 会在临时目录中重复这项检查，不会触及你真实的配置文件夹。

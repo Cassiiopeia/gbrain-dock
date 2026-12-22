@@ -1875,5 +1875,19 @@
   "settingsReset.key.metrics.warn.searchMs": "Search time warning (ms)",
   "settingsReset.key.metrics.warn.brainGb": "Brain size warning (GB)",
   "settingsReset.key.metrics.warn.pendingSummaries": "Waiting summaries warning",
-  "settingsUninstall.sizeUnknown": "could not check"
+  "settingsUninstall.sizeUnknown": "could not check",
+  "bunShell.setupNote": "omp/pi need bun on PATH. Run or add this yourself:",
+  "bunShell.needTitle": "omp/pi need bun on PATH",
+  "bunShell.needBody": "Without it they stop with \"bun: command not found\". Your shell file changes only if you choose to.",
+  "bunShell.manualBody": "Run or add this yourself:",
+  "bunShell.showPreview": "Preview the change",
+  "bunShell.previewTitle": "Add bun to PATH",
+  "bunShell.previewIntro": "These lines are added to the end of {file}:",
+  "bunShell.previewSafety": "The file is backed up first. You can undo this here, and uninstalling removes only these lines. New terminal windows pick it up.",
+  "bunShell.add": "Add to ~/.zprofile",
+  "bunShell.addedTitle": "bun is on PATH for omp/pi",
+  "bunShell.addedBody": "A marked line is in {file}. Open a new terminal window to use it.",
+  "bunShell.undo": "Undo",
+  "bunShell.addedToast": "PATH line added",
+  "bunShell.undoneToast": "PATH line removed"
 }

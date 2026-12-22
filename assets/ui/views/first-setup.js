@@ -9,7 +9,7 @@ import { existingHtml, formatSize, loadPlan } from "./first-setup-existing.js";
 import { historyHtml, loadHistory, mountDetails, startHistory } from "./first-setup-history.js";
 import { loadSessionStorageState } from "./session-storage-state.js";
 import { applyEmbeddingEvent, checkedSelection, embeddingChoiceHtml, loadEmbeddingChoice, saveEmbeddingChoice, selectionSummary, startingSelection } from "./embedding-choice.js";
-import { connectTools, isRepointable, loadTools, toolsHtml } from "./first-setup-tools.js";
+import { bunPathNoteHtml, connectTools, isRepointable, loadTools, toolsHtml } from "./first-setup-tools.js";
 import { whereHtml } from "./first-setup-where.js";
 
 /** A plain sentence for the cause, what stayed untouched, and the raw text only behind "Details". */
@@ -54,7 +54,7 @@ function rowsOf() {
 
 function bodyOf(id) {
   if (id === "brain") return validBrains().length ? existingHtml({ plan: state.plan, isSkipped: state.isBrainSkipped }) : "";
-  if (id === "tools") return toolsHtml({ tools: state.tools, isCopyChosen: willCopy(), plan: state.plan });
+  if (id === "tools") return toolsHtml({ tools: state.tools, isCopyChosen: willCopy(), plan: state.plan, shellPath: state.shellPath });
   if (id === "history") return historyHtml(state.history, state.sessionStorage);
   if (id === "embedding") return `${embeddingChoiceHtml(state.embedding.view, state.embedding.selection)}${state.embedding.error ? `<p class="guide-error" role="alert">${esc(state.embedding.error)}</p>` : ""}`;
   return whereHtml({ brain: state.plan?.target ?? t("firstSetup.whereDefault"), original: state.plan && willCopy() ? state.plan.source : null });
@@ -78,7 +78,7 @@ const SCREENS = {
   welcome: () => stageHtml(`<div class="fs-hero"><div><h1>${t("firstSetup.welcomeTitle")}</h1><p class="fs-lead">${t("firstSetup.welcomeBody")}</p><button class="btn btn-primary fs-big" type="button" data-fs="start">${t("firstSetup.start")}</button> <button class="btn btn-ghost" type="button" data-fs="join-team">${t("firstSetup.joinTeam")}</button></div>${artSlotHtml("welcome", "gbrain", { size: "xlarge", className: "fs-art fs-art-hero" })}</div>`),
   plan: () => `${stageHtml(`<h2>${t("firstSetup.planTitle")}</h2><p class="fs-lead">${t("firstSetup.planBody")}</p>${rowsOf().map(rowHtml).join("")}${state.isScanning ? `<p class="fs-scanning">${icon("progress", { className: "icon fs-spin" })}${t("firstSetup.scanning")}</p>` : ""}`)}${state.isScanning ? "" : `<footer class="fs-bar"><span class="muted">${esc(planSummary())}</span><button class="btn btn-primary fs-big" type="button" data-fs="go" ${canGo() ? "" : "disabled"}>${t(willCopy() ? "firstSetup.copyAndContinue" : "firstSetup.continue")}</button></footer>`}`,
   progress: () => stageHtml(`<div class="fs-center">${artSlotHtml("importing", "progress", { className: "fs-art fs-art-hero" })}<h2 data-fs-phase>${t("firstSetup.phaseCopy")}</h2><p class="fs-lead" data-fs-bytes>${formatSize(0)} / ${formatSize(state.plan?.sizeBytes ?? 0)}</p><div class="fs-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="fs-actions"><button class="btn" type="button" data-fs="stop">${t("firstSetup.stop")}</button></div></div>`),
-  done: () => stageHtml(`<div class="fs-center">${artSlotHtml("done", "statusOk", { className: "fs-art fs-art-hero fs-done-mark" })}<h2>${t("firstSetup.doneTitle")}</h2><p class="fs-lead">${esc(doneSummary())}</p><div class="fs-actions"><button class="btn" type="button" data-fs="undo">${icon("undo")}${t("firstSetup.undo")}</button><button class="btn btn-primary fs-big" type="button" data-fs="finish">${t("firstSetup.continue")}</button></div></div>`),
+  done: () => stageHtml(`<div class="fs-center">${artSlotHtml("done", "statusOk", { className: "fs-art fs-art-hero fs-done-mark" })}<h2>${t("firstSetup.doneTitle")}</h2><p class="fs-lead">${esc(doneSummary())}</p>${bunPathNoteHtml(state.tools, state.shellPath)}<div class="fs-actions"><button class="btn" type="button" data-fs="undo">${icon("undo")}${t("firstSetup.undo")}</button><button class="btn btn-primary fs-big" type="button" data-fs="finish">${t("firstSetup.continue")}</button></div></div>`),
   failed: () => stageHtml(`<div class="fs-center">${artSlotHtml("failed", "statusWarn", { className: "fs-art fs-art-hero" })}<h2>${t("firstSetup.failedTitle")}</h2>${failureHtml()}<div class="fs-actions"><button class="btn btn-primary fs-big" type="button" data-fs="retry">${t("firstSetup.retry")}</button></div></div>`),
 };
 
@@ -120,6 +120,7 @@ async function scan() {
     await reveal("brain", startedAt);
     startedAt = Date.now();
     state.tools = await loadTools().catch(() => []);
+    state.shellPath = await apiFetch("/api/shell-path", { signal: state.signal }).catch(() => null);
     if (state.tools.length) await reveal("tools", startedAt);
     startedAt = Date.now();
     state.history = await loadHistory(state.signal).catch(() => []);

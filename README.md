@@ -136,7 +136,7 @@ Setup finds each tool (default folder, every `~/.claude-*` / `~/.codex-*` profil
 |---|---|---|---|
 | Claude Code | `mcpServers.gbrain` in `~/.claude.json` | gbrain's own hooks | `claude mcp list` shows it as Connected |
 | Codex | marked block in `config.toml` | gbrain's own hooks | needs `codex login` before a question can be asked |
-| omp | `mcp.json` in the profile | recall extension and instructions block | needs `bun` on `PATH` (macOS, Linux): setup shows the line to add and does not edit your shell profile |
+| omp | `mcp.json` in the profile | recall extension and instructions block | needs `bun` on `PATH` (macOS, Linux): setup shows the line to add. Your shell profile changes only if you add it from the AI tools page (macOS, undoable) |
 | pi | `mcp.json` in the profile | recall extension and instructions block | pi versions without `pi mcp add` have no MCP client: only the recall extension works |
 
 `bun scripts/e2e-tools.ts --brain` repeats this check in a throwaway home without touching your real profiles.

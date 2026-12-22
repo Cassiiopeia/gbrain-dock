@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type { AppConfig } from "../core/config.ts";
 import type { SessionSkipReason } from "../core/sessions-overview.ts";
 import skipRules from "../../templates/omp/session-rules.json";
+import { toLanguage } from "../core/i18n.ts";
 import coreTemplate from "../../templates/omp/gbrain-memory.core.ts.tmpl" with { type: "text" };
 
 /** A session in the shape the live capture hands over: omp-style entries ({ type: "message", timestamp, message: { role, content } }). */
@@ -34,13 +35,14 @@ const cores = new Map<string, SessionCore>();
 
 /** The shared core for the capture settings of this config (language, secret masking and skipping are baked into it, as in the extension). */
 export function sessionCore(config: AppConfig): SessionCore {
-  const key = `${config.language}|${config.capture.maskSecrets}|${config.capture.shouldSkipNonConversations}`;
+  const language = toLanguage(config.language);
+  const key = `${language}|${config.capture.maskSecrets}|${config.capture.shouldSkipNonConversations}`;
   const known = cores.get(key);
   if (known) return known;
   transpiled ??= new Bun.Transpiler({ loader: "ts" }).transformSync(coreTemplate);
   // The core only needs these names from its surroundings; its network and file helpers are never called here.
   const settings = {
-    language: config.language,
+    language,
     recall: { timeoutMs: 8000, pauseSeconds: 0, mode: "always", enabled: false, minPromptChars: 8, limit: 5, snippetChars: 400 },
     capture: { sessions: true, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations },
     skipRules,

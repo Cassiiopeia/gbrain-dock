@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.27.0  
-**Last updated:** 2026-12-22T03:11:49Z  
+**Current version:** 0.28.0  
+**Last updated:** 2026-12-22T03:23:15Z  
+
+---
+
+## [0.28.0] - 2026-12-22
+
+**PR:** #365  
+
+**Reset settings to defaults, with a preview of what changes and a backup you can restore.**
+
+**The uninstall window opens right away and fills in folder sizes as they are measured.**
 
 ---
 

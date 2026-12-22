@@ -16,7 +16,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { MaintenanceQueue } from "../serve/queue.ts";
 import { estimateFinishAt } from "./progress-eta.ts";
-import { changedTargets, EMBED_ARGS, importArgs, ingestTargets, maintenanceLogPath, markFailed, markImported, markUnchanged, runCliStep } from "./ingest.ts";
+import { changedTargets, EMBED_ARGS, ingestTargets, maintenanceLogPath, markFailed, markImported, markUnchanged, runCliStep, runImportStep } from "./ingest.ts";
 import type { McpClient } from "./mcp-client.ts";
 import { nextRunAt } from "./schedule.ts";
 import { ensureSources } from "./sources.ts";
@@ -229,9 +229,10 @@ export class MaintenanceRunner {
         for (const target of plan.changed) {
           if (signal?.aborted) break;
           const step = pushStep(run, "import");
-          let outcome = await runCliStep(this.gbrain, "import", importArgs(ctx.config, target), importTimeoutMinutes * 60_000, logPath, ctx.now, undefined, stallMs, signal);
+          const importOnce = () => runImportStep(ctx.config, target, (args) => runCliStep(this.gbrain, "import", args, importTimeoutMinutes * 60_000, logPath, ctx.now, undefined, stallMs, signal));
+          let outcome = await importOnce();
           // A failure that is neither a timeout nor a stop by the user is often transient (the brain was still starting or stopping), so it gets one more try.
-          if (!outcome.ok && !outcome.counts && outcome.result !== "timeout" && outcome.result !== "cancelled") outcome = await runCliStep(this.gbrain, "import", importArgs(ctx.config, target), importTimeoutMinutes * 60_000, logPath, ctx.now, undefined, stallMs, signal);
+          if (!outcome.ok && !outcome.counts && outcome.result !== "timeout" && outcome.result !== "cancelled") outcome = await importOnce();
           Object.assign(step, stepView(outcome), { detail: `${target.source}: ${target.folder}${outcome.detail ? ` (${outcome.detail})` : ""}` });
           importedFiles += (outcome.counts?.imported ?? 0) + (outcome.counts?.unchanged ?? 0);
           if (outcome.ok) markImported(ctx, target, target.fingerprint, target.docCount, outcome.counts);

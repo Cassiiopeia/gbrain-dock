@@ -222,12 +222,42 @@ function importRoot(folder: string): string {
   }
 }
 
-export function importArgs(config: AppConfig, target: Pick<IngestTarget, "source" | "folder">): string[] {
+// gbrain admits imports 32 files per worker and refuses a writer past 100 outstanding requests (#393)
+const IMPORT_MAX_WORKERS = 2;
+const WRITE_CAPACITY_REFUSAL = /Write capacity exhausted/i;
+
+export function importArgs(config: AppConfig, target: Pick<IngestTarget, "source" | "folder">, workers = config.ingest.workers): string[] {
   // The later embed step handles vectors so import works without a model.
   const args = ["import", importRoot(target.folder), "--source", target.source, "--no-embed", "--json"];
   if (config.ingest.allowNoncanonicalRoot) args.push("--allow-noncanonical-root");
-  args.push("--workers", String(config.ingest.workers));
+  args.push("--workers", String(Math.min(workers, IMPORT_MAX_WORKERS)));
   return args;
+}
+
+/**
+ * Import of one folder: run > (refused writes) run again with one worker while files keep getting in.
+ * gbrain keeps a checkpoint, so each pass only sends what is still missing.
+ */
+export async function runImportStep(
+  config: AppConfig,
+  target: Pick<IngestTarget, "source" | "folder">,
+  run: (args: string[]) => ReturnType<typeof runCliStep>,
+): ReturnType<typeof runCliStep> {
+  let outcome = await run(importArgs(config, target));
+  let imported = outcome.counts?.imported ?? 0;
+  // Files this pass alone got in; a pass that gets none in ends the loop
+  let added = imported;
+  while (outcome.isCapacityRefused && added > 0) {
+    const next = await run(importArgs(config, target, 1));
+    added = next.counts?.imported ?? 0;
+    imported += added;
+    if (next.counts) {
+      // Files of earlier passes come back as unchanged; count them once, as imported
+      next.counts = { ...next.counts, imported, unchanged: Math.max(0, next.counts.unchanged - (imported - added)) };
+    }
+    outcome = next;
+  }
+  return outcome;
 }
 
 export function maintenanceLogPath(ctx: Pick<Ctx, "stateDir">): string {
@@ -272,7 +302,7 @@ export async function runCliStep(
   onChunk?: (text: string) => void,
   idleMs?: number,
   signal?: AbortSignal,
-): Promise<MaintenanceStep & { ok: boolean; issue: string | null; counts?: ImportCounts }> {
+): Promise<MaintenanceStep & { ok: boolean; issue: string | null; counts?: ImportCounts; isCapacityRefused?: boolean }> {
   const started = now();
   appendLog(logPath, `\n=== ${logTime(started)} gbrain ${args.join(" ")}\n`);
   const seconds = () => Math.max(0, Math.floor((now().getTime() - started.getTime()) / 1000));
@@ -303,7 +333,10 @@ export async function runCliStep(
     // gbrain's model warnings name an "API key" and would be read as the cause of the failed files
     const output = (run.stderr.trim() || run.stdout.trim()).split(/\r?\n/).filter((line) => !line.startsWith("[models]")).join("\n");
     const detail = redactText(output).slice(-1200);
-    return { name, result: "failed", seconds: seconds(), detail: null, ok: false, counts, issue: detail || "import: " + run.exitCode };
+    // A refused write needs a next step the person can take, not the engine's wording
+    const isCapacityRefused = WRITE_CAPACITY_REFUSAL.test(`${run.stdout}${run.stderr}`);
+    const issue = isCapacityRefused ? m("ingest.capacity", { failed: counts?.failed ?? 0 }) : detail || "import: " + run.exitCode;
+    return { name, result: "failed", seconds: seconds(), detail: null, ok: false, counts, issue, isCapacityRefused };
   }
   if (run.exitCode !== 0) {
     return { name, result: `exit ${run.exitCode}`, seconds: seconds(), detail: null, ok: false, issue: `${name}${m("ingest.03", { exitCode: run.exitCode })}` };

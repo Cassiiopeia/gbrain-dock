@@ -1,7 +1,7 @@
 // Install screen: one plain sentence, one real bar, the live command or path blended in, finished steps as one line.
 // Structure is rebuilt only when a step changes state; the sentence, bar and live line are patched in place so hover, copy and motion are not reset by the 1-second poll.
 
-import { copyText, esc, productName, showToast } from "../core.js";
+import { firstRunStep, copyText, esc, productName, showToast } from "../core.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { formatSize } from "./first-setup-existing.js";
@@ -75,10 +75,13 @@ function failedHtml(flow) {
 /** Ready: one sentence and the one next thing; the folder choice (first run) or the dashboard button (later) follows. */
 function doneHtml(flow, { isFirstRun }) {
   const isPartial = flow.status === "partial";
-  const next = isFirstRun ? t("install.readyNext") : "";
+  // The heading says what this step is for: after the folders are chosen it no longer announces them as next
+  const isLastStep = isFirstRun && firstRunStep() === "sessions";
+  const title = isLastStep ? t("install.lastTitle") : t("install.readyTitle");
+  const lead = isLastStep ? t("install.lastLead") : `${t("install.readyBody")}${isFirstRun ? ` ${t("install.readyNext")}` : ""}`;
   return `
-    <h2 class="ip-title">${esc(t("install.readyTitle"))}</h2>
-    <p class="ip-lead">${esc(t("install.readyBody"))}${next ? ` ${esc(next)}` : ""}</p>
+    <h2 class="ip-title">${esc(title)}</h2>
+    <p class="ip-lead">${esc(lead)}</p>
     ${isPartial ? `<p class="ip-note">${esc(t("install.readyPartial"))}</p>` : ""}
     ${isFirstRun ? "" : `<div class="ip-actions"><button class="btn btn-primary fs-big" type="button" data-flow-action="dashboard">${esc(t("onboarding.toDashboard"))}</button><button class="btn btn-ghost" type="button" data-flow-action="recheck">${esc(t("install.recheck"))}</button></div>`}`;
 }
@@ -98,7 +101,7 @@ function panelHtml(flow, options) {
   return `<div class="ip ${options.isFirstRun ? "is-first-run" : ""}" data-ip-state="${esc(flow.status)}">${options.isFirstRun ? topHtml() : ""}<div class="ip-head">${head}</div><ol class="ip-steps">${rows}</ol></div>`;
 }
 
-const structureKey = (flow) => `${flow.status}|${flow.currentStep}|${flow.steps.map((step) => step.status).join(",")}`;
+const structureKey = (flow) => `${flow.status}|${flow.currentStep}|${flow.steps.map((step) => step.status).join(",")}|${firstRunStep() ?? ""}`;
 
 /**
  * Mounts the panel into `host`; the returned update(flow) redraws structure when a step changed state and patches the live parts otherwise.

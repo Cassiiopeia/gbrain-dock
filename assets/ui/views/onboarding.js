@@ -182,6 +182,8 @@ function paintFirstRun(flow) {
     return;
   }
   dots.innerHTML = stepDotsHtml({ installed });
+  // The install heading follows the step
+  panel?.update(flow);
   if (installed && !finish.firstChild) mountFinish(finish, { onStep: repaint });
   else if (!installed) finish.innerHTML = "";
 }

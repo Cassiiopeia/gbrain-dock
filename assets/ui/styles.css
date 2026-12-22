@@ -400,6 +400,8 @@ html, body {
 .apikey-value { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; user-select: all; }
 
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* display:flex would otherwise win over the hidden attribute */
+.row[hidden] { display: none; }
 .between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .between-switch { flex-wrap: nowrap; }
 .between-switch > :first-child { flex: 1; min-width: 0; }

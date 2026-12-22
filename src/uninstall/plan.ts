@@ -12,6 +12,7 @@ import { DISPLAY_NAME } from "../core/product.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { ollamaModelsDir } from "../core/ollama-install.ts";
 import { pathBytesAsync } from "../core/storage-sizes.ts";
+import type { SizeOf } from "../core/size-meter.ts";
 import { hostPlatform } from "../core/platform.ts";
 import type { UninstallChoices } from "../core/uninstall-dialog.ts";
 import { planBackup, type BackupPlan } from "./backup.ts";
@@ -24,6 +25,8 @@ export interface PlanItemView {
   /** Folder or file; null for an entry that is not a path (tool connections, registry). */
   path: string | null;
   bytes: number | null;
+  sizePending?: true;
+  sizeFailed?: true;
 }
 
 export interface PlanKeepView extends PlanItemView {
@@ -40,6 +43,8 @@ export interface UninstallPlanView {
 
 export interface PlanDeps extends ManifestFacts {
   freeBytes?: (path: string) => number | null;
+  /** The settings screen passes its background meter; the command measures and waits. */
+  sizeOf?: SizeOf;
 }
 
 const byKind = (items: ManifestItem[], kind: ManifestKind) => items.find((item) => item.kind === kind);
@@ -50,9 +55,13 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   const items = readInstallManifest(ctx, deps);
   const deletes: PlanItemView[] = [];
   const keeps: PlanKeepView[] = [];
-  const size = async (path: string | null) => (path ? await pathBytesAsync(path) : null);
-  const add = async (id: string, label: string, path: string | null) => deletes.push({ id, label, path, bytes: await size(path) });
-  const keep = async (id: string, label: string, path: string | null, reasonKey: string) => keeps.push({ id, label, path, bytes: await size(path), reason: m(reasonKey, { product: DISPLAY_NAME }) });
+  const sizeOf: SizeOf = deps.sizeOf ?? (async (path) => ({ bytes: await pathBytesAsync(path) }));
+  const size = async (path: string | null) => {
+    const reading = path ? await sizeOf(path) : { bytes: null };
+    return { bytes: reading.bytes, ...(reading.isPending && { sizePending: true as const }), ...(reading.isFailed && { sizeFailed: true as const }) };
+  };
+  const add = async (id: string, label: string, path: string | null) => deletes.push({ id, label, path, ...(await size(path)) });
+  const keep = async (id: string, label: string, path: string | null, reasonKey: string) => keeps.push({ id, label, path, ...(await size(path)), reason: m(reasonKey, { product: DISPLAY_NAME }) });
 
   // The program and what ties it to this PC: always removed
   const apps = items.filter((item) => item.kind === "app");
@@ -101,6 +110,6 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
     else await keep("your-gbrain", m("uninstall.plan.yourGbrain"), null, "uninstall.reason.notCreatedByDock");
   }
 
-  const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDir: brainDeleteDir }, { freeBytes: deps.freeBytes });
+  const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDir: brainDeleteDir }, { freeBytes: deps.freeBytes, sizeOf: deps.sizeOf });
   return { deletes, keeps, backup, brainDeleteDir };
 }

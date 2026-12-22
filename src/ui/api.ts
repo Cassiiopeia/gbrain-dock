@@ -132,5 +132,9 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     getUninstallOptions: () => impl.getUninstallOptions(),
     getUninstallPlan: (choices) => impl.getUninstallPlan(choices),
     runUninstall: (confirm, choices) => impl.runUninstall(confirm, choices),
+    stopUninstallSizes: () => impl.stopUninstallSizes(),
+    getSettingsReset: () => impl.getSettingsReset(),
+    runSettingsReset: (keys) => impl.runSettingsReset(keys),
+    restoreSettingsReset: () => impl.restoreSettingsReset(),
   };
 }

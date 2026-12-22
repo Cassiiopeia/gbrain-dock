@@ -23,9 +23,20 @@ const UNINSTALL_LABELS = {
 let isSpaceMissing = false;
 // The button stays off until the plan of the current choices is on screen (nothing is removed unseen)
 let isPlanReady = false;
+// A started removal ends the size polling: it must not switch the locked controls back on
+let isRemoving = false;
+
+/** How often pending folder sizes are asked for again. */
+const SIZE_POLL_MS = 500;
+
+function sizeText(item) {
+  if (item.sizePending) return t("settings.calculating");
+  if (item.sizeFailed) return t("settingsUninstall.sizeUnknown");
+  return item.bytes === null ? null : fmtBytes(item.bytes);
+}
 
 function itemMeta(item, extra) {
-  const parts = [item.path, item.bytes === null ? null : fmtBytes(item.bytes), extra].filter(Boolean);
+  const parts = [item.path, sizeText(item), extra].filter(Boolean);
   return parts.length ? `<span class="uninstall-option-meta mono">${esc(parts.join(" · "))}</span>` : "";
 }
 
@@ -37,8 +48,9 @@ function planListHtml(title, items, isKeep) {
 
 function planHtml(plan) {
   const backup = plan.backup;
-  const backupLine = !backup.isNeeded ? "" : backup.isEnoughSpace
-    ? `<p class="uninstall-plan-backup muted">${esc(t("settingsUninstall.planBackup", { dir: backup.dir, size: fmtBytes(backup.bytes) }))}</p>`
+  const backupSize = sizeText({ bytes: backup.bytes, sizePending: backup.isSizePending, sizeFailed: backup.isSizeFailed });
+  const backupLine = !backup.isNeeded ? "" : backup.isEnoughSpace || backup.isSizePending
+    ? `<p class="uninstall-plan-backup muted">${esc(t("settingsUninstall.planBackup", { dir: backup.dir, size: backupSize }))}</p>`
     : `<p class="uninstall-plan-backup uninstall-plan-error">${esc(t("settingsUninstall.planNoSpace", { size: fmtBytes(backup.bytes), free: fmtBytes(backup.freeBytes ?? 0), dir: backup.dir }))}</p>`;
   return planListHtml(UNINSTALL_LABELS.planDeleteTitle, plan.deletes, false) + planListHtml(UNINSTALL_LABELS.planKeepTitle, plan.keeps, true) + backupLine;
 }
@@ -53,14 +65,15 @@ export function uninstallSectionHtml() {
   ]);
 }
 
+const optionMeta = (option) => [option.paths.join(", "), sizeText(option)].filter(Boolean).join(" · ");
+
 function optionHtml(option) {
   const isDanger = option.key === "brain";
-  const where = `${option.paths.join(", ")}${option.bytes === null ? "" : ` · ${fmtBytes(option.bytes)}`}`;
   return `<label class="uninstall-option is-disabled" data-danger="${isDanger ? "1" : "0"}">
     <input type="checkbox" class="uninstall-choice" value="${esc(option.key)}" disabled>
     <span class="uninstall-option-body">
       <span class="uninstall-option-title">${esc(t(option.label))}</span>
-      <span class="uninstall-option-meta mono">${esc(where)}</span>
+      <span class="uninstall-option-meta mono">${esc(optionMeta(option))}</span>
     </span>
   </label>`;
 }
@@ -122,19 +135,49 @@ async function openUninstallModal() {
   const planBox = document.getElementById("uninstall-plan");
 
   // Same plan the command prints: what goes, what stays and why, and the backup (read-only call)
-  const refreshPlan = async () => {
+  // isQuiet: only the sizes changed, so the button does not blink off in between
+  let planRequest = 0;
+  let isSizePending = false;
+  const refreshPlan = async (isQuiet = false) => {
     const choices = Object.fromEntries(boxes.map((box) => [box.value, isWiping() && box.checked]));
-    isPlanReady = false;
+    const request = ++planRequest;
+    if (!isQuiet) isPlanReady = false;
     syncState();
     try {
       const plan = await apiFetch("/api/uninstall/plan", { method: "POST", body: JSON.stringify({ choices }) });
+      if (request !== planRequest) return;
       planBox.innerHTML = planHtml(plan);
-      isSpaceMissing = plan.backup.isNeeded && !plan.backup.isEnoughSpace;
-      isPlanReady = true;
+      isSizePending = [...plan.deletes, ...plan.keeps].some((item) => item.sizePending) || !!plan.backup.isSizePending;
+      isSpaceMissing = plan.backup.isNeeded && !plan.backup.isSizePending && !plan.backup.isSizeFailed && !plan.backup.isEnoughSpace;
+      // The disk space check needs the backup size; a size that cannot be read does not block (the removal checks again)
+      isPlanReady = !plan.backup.isSizePending;
     } catch (error) {
+      if (request !== planRequest) return;
       planBox.textContent = error.message;
     }
     syncState();
+  };
+
+  // Sizes arrive one by one; closing the window ends the polling and stops the measuring
+  const watchSizes = async () => {
+    let options = view.options;
+    const isOpen = () => planBox.isConnected && !document.getElementById("modal-backdrop").classList.contains("hidden");
+    while (isOpen() && !isRemoving) {
+      await new Promise((resolve) => setTimeout(resolve, SIZE_POLL_MS));
+      if (!isOpen() || isRemoving) break;
+      if (!isSizePending && !options.some((option) => option.sizePending)) continue;
+      try {
+        ({ options } = await apiFetch("/api/uninstall/options"));
+        for (const option of options) {
+          const meta = modalBody.querySelector(`.uninstall-choice[value="${option.key}"] + .uninstall-option-body .uninstall-option-meta`);
+          if (meta) meta.textContent = optionMeta(option);
+        }
+        if (isSizePending && isOpen()) await refreshPlan(true);
+      } catch {
+        // The sizes stay as shown; the next round asks again
+      }
+    }
+    if (!isRemoving) await apiFetch("/api/uninstall/sizes/stop", { method: "POST", body: "{}" }).catch(() => {});
   };
 
   const syncState = () => {
@@ -187,8 +230,10 @@ async function openUninstallModal() {
   });
   isSpaceMissing = false;
   isPlanReady = false;
+  isRemoving = false;
   syncState();
   void refreshPlan();
+  void watchSizes();
   modalBody.querySelector('input[name="uninstall-mode"]:checked')?.focus();
 }
 
@@ -204,6 +249,7 @@ async function run(confirmName) {
   );
   const confirm = input.value;
   for (const element of controls) element.disabled = true;
+  isRemoving = true;
   try {
     await apiFetch("/api/uninstall/run", { method: "POST", body: JSON.stringify({ confirm, choices }) });
     result.textContent = t("settingsUninstall.removing");
@@ -214,6 +260,7 @@ async function run(confirmName) {
       return;
     }
     result.textContent = error.message;
+    isRemoving = false;
     for (const element of controls) element.disabled = false;
     const nowWiping = document.querySelector('#modal-body input[name="uninstall-mode"]:checked')?.value === "wipe";
     for (const box of document.querySelectorAll(".uninstall-choice")) box.disabled = !nowWiping;

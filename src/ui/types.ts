@@ -29,7 +29,7 @@ export type { StorageLocation } from "../core/contract.ts";
 import type { UninstallOptionView } from "../core/uninstall-launch.ts";
 import type { UninstallChoices } from "../core/uninstall-dialog.ts";
 export type { UninstallChoices, UninstallOptionView };
-import type { NetworkSettings, SettingsPatch, SettingsView, StorageView, UninstallOptions, UninstallPlanView } from "./types-settings.ts";
+import type { SettingsResetMethods, NetworkSettings, SettingsPatch, SettingsView, StorageView, UninstallOptions, UninstallPlanView } from "./types-settings.ts";
 export type { NetworkSettings, ScheduleSettings, SettingsPatch, SettingsView, StorageView, SummarySettings, UninstallOptions, UninstallPlanView } from "./types-settings.ts";
 export type { CaptureItem, MaintenanceProgress } from "../core/maintenance-progress.ts";
 export type { AddFoldersRequestItem, AddFoldersResult, DocsFolderEntry, DocsFolderState, DocsSubfolder } from "./types-folders.ts";
@@ -312,7 +312,7 @@ export interface FeatureViewMethods {
   saveFeatureSettings(patch: FeatureSettings): Promise<void>;
 }
 
-export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods {
+export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods, SettingsResetMethods {
   getFeatures(): Promise<UiFeatures>;
   getStatus(): Promise<SystemStatus>;
   controlServer(action: "start" | "restart"): Promise<SystemStatus>;

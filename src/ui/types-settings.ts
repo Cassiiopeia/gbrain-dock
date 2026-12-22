@@ -4,6 +4,7 @@ import type { AppConfig } from "../core/config.ts";
 import type { StorageLocation } from "../core/contract.ts";
 import type { UninstallOptionView } from "../core/uninstall-launch.ts";
 import type { UninstallPlanView } from "../uninstall/plan.ts";
+import type { SettingsResetView } from "../core/settings-reset.ts";
 export type { UninstallPlanView };
 
 /** Company network settings shown and edited in Settings (see core/network.ts). */
@@ -93,4 +94,13 @@ export interface StorageView {
   totalBytes: number;
   /** true while some size is still being measured in the background; ask again shortly. */
   sizesPending: boolean;
+}
+
+/** The adapter methods of the settings screen's reset and of the uninstall window's size measuring. */
+export interface SettingsResetMethods {
+  getSettingsReset(): Promise<SettingsResetView>;
+  runSettingsReset(keys: string[]): Promise<{ keys: string[]; backup: string }>;
+  restoreSettingsReset(): Promise<{ keys: string[] }>;
+  /** Stops the size measuring of a closed uninstall window. */
+  stopUninstallSizes(): Promise<{ stopped: true }>;
 }

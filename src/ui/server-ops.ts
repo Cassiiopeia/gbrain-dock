@@ -1,4 +1,4 @@
-// Process-level routes of the UI server: stop serve, Ollama start/stop, the log views, storage and uninstall.
+// Process-level routes of the UI server: stop serve, Ollama start/stop, the log views, storage, uninstall and the settings reset.
 // Returns the data to answer with, or undefined when the request is not one of them.
 
 import { m } from "../core/i18n.ts";
@@ -6,6 +6,16 @@ import type { EngineAdapter, LogFile, UninstallChoices } from "./types.ts";
 
 export async function opsRoute(api: EngineAdapter, method: string, pathname: string, query: URLSearchParams, readBody: <T>() => Promise<T>): Promise<{ data: unknown } | undefined> {
   switch (`${method} ${pathname}`) {
+    case "GET /api/settings/reset":
+      return { data: await api.getSettingsReset() };
+    case "POST /api/settings/reset":
+      return { data: await api.runSettingsReset((await readBody<{ keys: string[] }>()).keys) };
+    case "POST /api/settings/reset/restore":
+      await readBody<Record<string, never>>();
+      return { data: await api.restoreSettingsReset() };
+    case "POST /api/uninstall/sizes/stop":
+      await readBody<Record<string, never>>();
+      return { data: await api.stopUninstallSizes() };
     case "POST /api/serve/stop":
       await readBody<Record<string, never>>();
       return { data: await api.stopServe() };

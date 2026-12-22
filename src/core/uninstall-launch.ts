@@ -8,6 +8,7 @@ import type { Ctx } from "./context.ts";
 import { isOllamaOwnedByDock } from "./ollama-install.ts";
 import { storageLocations } from "./storage.ts";
 import { pathBytesAsync } from "./storage-sizes.ts";
+import type { SizeOf } from "./size-meter.ts";
 import { UNINSTALL_OPTIONS, uninstallOptionLabel, type UninstallChoices } from "./uninstall-dialog.ts";
 import { selfCommand } from "../ui/window/open.ts";
 
@@ -23,6 +24,8 @@ export interface UninstallOptionView {
   paths: string[];
   /** Total size of the existing folders; null when none exists. */
   bytes: number | null;
+  sizePending?: true;
+  sizeFailed?: true;
 }
 
 export function isUninstallConfirmed(text: unknown): boolean {
@@ -30,16 +33,19 @@ export function isUninstallConfirmed(text: unknown): boolean {
 }
 
 /** The data choices with what each deletes; Ollama is offered only when gbrain-dock installed it. */
-export async function uninstallOptions(ctx: Ctx): Promise<UninstallOptionView[]> {
+export async function uninstallOptions(ctx: Ctx, sizeOf: SizeOf = async (path) => ({ bytes: await pathBytesAsync(path) })): Promise<UninstallOptionView[]> {
   const locations = storageLocations(ctx, { sizes: false });
   const owned = isOllamaOwnedByDock(ctx);
   const views: UninstallOptionView[] = [];
   for (const option of UNINSTALL_OPTIONS) {
     if (option.key === "ollama" && !owned) continue;
     const paths = locations.filter((row) => (option.locations as readonly string[]).includes(row.id)).map((row) => row.path);
-    const sizes = await Promise.all(paths.map((path) => pathBytesAsync(path)));
-    const found = sizes.filter((size): size is number => size !== null);
-    views.push({ key: option.key, label: uninstallOptionLabel(option), paths, bytes: found.length ? found.reduce((a, b) => a + b, 0) : null });
+    const readings = await Promise.all(paths.map(sizeOf));
+    const isPending = readings.some((reading) => reading.isPending);
+    const isFailed = !isPending && readings.some((reading) => reading.isFailed);
+    const found = readings.flatMap((reading) => (reading.bytes === null ? [] : [reading.bytes]));
+    const bytes = !isPending && !isFailed && found.length ? found.reduce((a, b) => a + b, 0) : null;
+    views.push({ key: option.key, label: uninstallOptionLabel(option), paths, bytes, ...(isPending && { sizePending: true as const }), ...(isFailed && { sizeFailed: true as const }) });
   }
   return views;
 }

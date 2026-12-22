@@ -102,6 +102,7 @@ import viewsSettingsNetworkJs from "../../assets/ui/views/settings-network.js" w
 import viewsSettingsRecallJs from "../../assets/ui/views/settings-recall.js" with { type: "text" };
 import viewsSettingsSectionsJs from "../../assets/ui/views/settings-sections.js" with { type: "text" };
 import viewsSettingsSummaryJs from "../../assets/ui/views/settings-summary.js" with { type: "text" };
+import viewsSettingsResetJs from "../../assets/ui/views/settings-reset.js" with { type: "text" };
 import viewsSettingsUninstallJs from "../../assets/ui/views/settings-uninstall.js" with { type: "text" };
 import viewsSettingsJs from "../../assets/ui/views/settings.js" with { type: "text" };
 import viewsStatusRowsJs from "../../assets/ui/views/status-rows.js" with { type: "text" };
@@ -232,6 +233,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/settings-recall.js": { body: text(viewsSettingsRecallJs), contentType: JS },
   "/views/settings-sections.js": { body: text(viewsSettingsSectionsJs), contentType: JS },
   "/views/settings-summary.js": { body: text(viewsSettingsSummaryJs), contentType: JS },
+  "/views/settings-reset.js": { body: text(viewsSettingsResetJs), contentType: JS },
   "/views/settings-uninstall.js": { body: text(viewsSettingsUninstallJs), contentType: JS },
   "/views/settings.js": { body: text(viewsSettingsJs), contentType: JS },
   "/views/status-rows.js": { body: text(viewsStatusRowsJs), contentType: JS },

@@ -1,43 +1,6 @@
----
-layout: home
-title: GBrain-Dock
-hero:
-  name: GBrain-Dock
-  text: "为你的电脑一键部署 gbrain"
-  tagline: "让你的 AI 编程工具共享同一份记忆：安装 gbrain、保持运行、连接工具并总结会话。支持封闭网络。"
-  image:
-    src: /logo.svg
-    alt: GBrain-Dock
-  actions:
-    - theme: brand
-      text: 下载
-      link: https://github.com/Cassiiopeia/gbrain-dock/releases/latest
-    - theme: alt
-      text: 快速开始
-      link: /zh/#install
-    - theme: alt
-      text: GitHub
-      link: https://github.com/Cassiiopeia/gbrain-dock
-features:
-  - title: "一台电脑一个 brain"
-    details: "笔记和会话只保存在你的电脑上，gbrain 服务只监听 127.0.0.1。"
-  - title: "一键安装"
-    details: "安装 bun、gbrain 和本地嵌入模型并启动服务。无需管理员权限，全部装在用户目录。"
-  - title: "连接你的 AI 工具"
-    details: "发现 Claude Code、Codex、Cursor、omp、pi 配置，先预览再连接，也可随时断开。"
-  - title: "会话总结"
-    details: "AI 工具的对话会被保存，并在后台总结为可搜索的工作日志页面。"
-  - title: "任意 LLM"
-    details: "OpenAI、Anthropic、Gemini、claude -p、Ollama，或自建的 OpenAI/Gemini 兼容网关。"
-  - title: "支持封闭网络"
-    details: "代理、公司 CA、TLS 开关、npm 镜像、Ollama 镜像和自建更新源都可配置。"
-  - title: "托盘与自动更新"
-    details: "托盘显示状态，每 5 分钟检查并自动修复，更新可回滚。"
-  - title: "English, 简体中文, 한국어"
-    details: "管理页面、托盘和命令行支持三种语言。"
----
+# 截图与安装
 
-<div class="home-section">
+GBrain-Dock 一键安装 gbrain、保持运行、连接你的 AI 工具并总结会话，封闭网络中同样可用。
 
 ## 截图
 
@@ -86,5 +49,3 @@ exe 没有代码签名，SmartScreen 可能给出警告：选择**更多信息 �
 - 支持令牌的自建更新源
 
 [阅读封闭网络指南 →](/docs/closed-networks)
-
-</div>

@@ -3,6 +3,9 @@ import { withMermaid } from "vitepress-plugin-mermaid";
 
 const repo = "https://github.com/Cassiiopeia/gbrain-dock";
 
+// The front pages (/, /ko/, /zh/) are not VitePress pages: `npm run build` writes the landing pages from
+// site/landing/ there after the VitePress build. The old home content (screenshots, install) is at /tour.
+
 const docsSidebar = (prefix: string, t: Record<string, string>) => [
   {
     text: t.docs,

@@ -1,4 +1,4 @@
-description=Docs must not say the macOS dmgs are not notarized or only ad-hoc signed (releases are Developer ID signed and notarized); the old-release and fork sentence in README.md and site/index.md is allowed because it names those builds
+description=Docs must not say the macOS dmgs are not notarized or only ad-hoc signed (releases are Developer ID signed and notarized); the old-release and fork sentence in README.md and site/tour.md is allowed because it names those builds
 paths=
 extensions=.md
 exclude=CHANGELOG,docs/projectops/

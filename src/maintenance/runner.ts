@@ -265,6 +265,7 @@ export class MaintenanceRunner {
       },
       // A failed folder must not leave the job "done"; the later steps still run.
       failure: () => (importFailures.length ? [...new Set(importFailures)].join("; ") : null),
+      partial: () => (importFailures.length && importFailures.length < plan.changed.length ? importFailures[0]! : null),
     });
     await result;
   }
@@ -297,6 +298,7 @@ export class MaintenanceRunner {
           return runWorklog(ctx, { mcp, summarize, log: this.log, progress: (text) => (step.detail = text), track, handled: (done, total) => (step.progress = { done, total }), shouldStop: () => run.cancelled === true || (isBackground && Date.now() - began > BACKGROUND_SUMMARY_BUDGET_MS), retryGivenUp: run.trigger === "manual", onlyIds: sessionIds && new Set(sessionIds), newestFirst: isBackground });
         },
         describe: (value) => value.text,
+        partial: (value) => value.failures[0] ?? null,
       });
       const outcome = await result;
       step.result = outcome.failures.length ? `${m("runner.02", { length: outcome.failures.length })}` : "ok";

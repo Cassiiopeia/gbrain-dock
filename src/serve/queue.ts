@@ -4,6 +4,7 @@
 import { randomBytes } from "node:crypto";
 import type { QueueJob, QueueSnapshot } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
+import { JobLog, type JobResult, type JobSummary } from "./job-log.ts";
 
 export interface QueueServer {
   stop(opts?: { maintenance?: boolean }): Promise<void>;
@@ -21,6 +22,8 @@ export interface JobSpec<T> {
   describe?: (value: T) => string | null;
   /** Why a job that ran to its end still counts as failed, or null. */
   failure?: (value: T) => string | null;
+  /** Why a job that did only part of its work counts as partial, or null. */
+  partial?: (value: T) => string | null;
 }
 
 interface Entry {
@@ -48,11 +51,14 @@ export class MaintenanceQueue {
   private readonly restartTimeoutMs: number;
   private readonly onEvent: (message: string) => void;
 
+  private readonly jobLog: JobLog;
+
   constructor(private readonly server: QueueServer | null, opts: QueueOptions = {}) {
     this.now = opts.now ?? (() => new Date());
     this.historySize = opts.historySize ?? 20;
     this.restartTimeoutMs = opts.restartTimeoutMs ?? 120_000;
     this.onEvent = opts.onEvent ?? (() => {});
+    this.jobLog = new JobLog(this.onEvent);
   }
 
   /** Queue a job; `result` settles with the job's own return value (or its error). */
@@ -101,6 +107,11 @@ export class MaintenanceQueue {
     return finished ? { ...finished } : null;
   }
 
+  /** The last few finished jobs of every kind, for the log export. */
+  lastJobs(): JobSummary[] {
+    return this.jobLog.lastJobs();
+  }
+
   /** Resolves when no job is running or queued. */
   async idle(): Promise<void> {
     while (this.draining) await this.draining;
@@ -123,11 +134,15 @@ export class MaintenanceQueue {
     const { job, spec } = entry;
     this.current = entry;
     job.state = "running";
-    this.onEvent(`running job ${job.id} (${job.kind})`);
+    this.jobLog.started(job);
+    const startedAtMs = Date.now();
     const shouldStopServer = spec.stopServer !== false && this.server !== null;
     const notes: string[] = [];
     const stoppedAtMs = Date.now();
     let isFailed = false;
+    let partialCause: string | null = null;
+    let failureCause: string | null = null;
+    let counts: string | null = null;
     let jobResult: unknown = undefined;
     let error: unknown = null;
     try {
@@ -135,16 +150,20 @@ export class MaintenanceQueue {
       jobResult = await spec.run();
       const summary = spec.describe ? spec.describe(jobResult) : null;
       if (summary) notes.push(summary);
+      counts = summary;
+      partialCause = spec.partial?.(jobResult) ?? null;
       const failure = spec.failure?.(jobResult) ?? null;
       if (failure) {
         isFailed = true;
+        failureCause = failure;
         notes.push(failure);
       }
     } catch (e) {
       // Recorded in the job and passed on to the submitter through entry.reject below.
       isFailed = true;
       error = e;
-      notes.push(errorMessage(e));
+      failureCause = errorMessage(e);
+      notes.push(failureCause);
     } finally {
       if (shouldStopServer) {
         try {
@@ -153,6 +172,7 @@ export class MaintenanceQueue {
         } catch (e) {
           // A server that does not come back marks the job failed; the server keeps its own retry loop.
           isFailed = true;
+          failureCause ??= `server restart: ${errorMessage(e)}`;
           notes.push(`server restart: ${errorMessage(e)}`);
         }
         // Stop > job > start > healthy (or the wait gave up): what a person using gbrain meanwhile felt
@@ -165,7 +185,8 @@ export class MaintenanceQueue {
     this.current = null;
     this.history.unshift({ ...job });
     this.history.length = Math.min(this.history.length, this.historySize);
-    this.onEvent(`job ${job.id} ${job.state}${job.detail ? `: ${job.detail}` : ""}`);
+    const result: JobResult = partialCause !== null ? "partial" : isFailed ? "failed" : "success";
+    this.jobLog.finished(job, result, counts, partialCause ?? failureCause, startedAtMs);
     if (error !== null) entry.reject(error);
     else entry.resolve(jobResult);
   }

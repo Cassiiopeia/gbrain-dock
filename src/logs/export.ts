@@ -9,6 +9,7 @@ import { m } from "../core/i18n.ts";
 import { PRODUCT_NAME } from "../core/product.ts";
 import { redactValue } from "../core/redact.ts";
 import { VERSION } from "../version.ts";
+import type { JobSummary } from "../serve/job-log.ts";
 import { makeMasker, type Masker } from "./mask.ts";
 import { formatEntry, isoToEpoch, type LogEntry } from "./parse.ts";
 import { MAX_LIMIT, queryLogs } from "./merge.ts";
@@ -95,7 +96,12 @@ function configText(ctx: Pick<Ctx, "stateDir">, mask: Masker): string {
   }
 }
 
-const readme = () => `${m("logs.readme", { entries: MERGED_EXPORT_ENTRIES })}\n`;
+/** The export README, followed by one line per recent background job so the cause of a failure is read first. */
+function readme(recentJobs: unknown): string {
+  const jobs = Array.isArray(recentJobs) ? (recentJobs as JobSummary[]) : [];
+  const lines = jobs.map((job) => `- ${job.finishedAt} ${job.kind} ${job.id} ${job.result} (${job.seconds}s)${job.cause ? `: ${job.cause}` : ""}`);
+  return [m("logs.readme", { entries: MERGED_EXPORT_ENTRIES }), ...lines].join("\n") + "\n";
+}
 
 /** Builds the zip and returns its path; the caller deletes it once it was sent. */
 export async function exportLogs(ctx: Pick<Ctx, "stateDir" | "home" | "installDir">, deps: ExportDeps): Promise<{ path: string; filename: string }> {
@@ -108,12 +114,13 @@ export async function exportLogs(ctx: Pick<Ctx, "stateDir" | "home" | "installDi
   const path = join(dir, filename);
   const zip = new ZipWriter(path);
   try {
-    zip.add("README.txt", readme(), now);
+    const collected: Record<string, unknown> = await deps.diagnostics();
+    zip.add("README.txt", mask(readme(collected.recentJobs)), now);
     pruneOldLogs(ctx, now.getTime());
     const sources = loadConfig(ctx.stateDir).logs.exportSources;
     zip.add("merged.log", mergedLog(ctx, mask, sources), now);
     zip.add("config.json", configText(ctx, mask), now);
-    const diagnostics = { createdAt: now.toISOString(), version: VERSION, platform: process.platform, bun: Bun.version, ...(await deps.diagnostics()) };
+    const diagnostics = { createdAt: now.toISOString(), version: VERSION, platform: process.platform, bun: Bun.version, ...collected };
     zip.add("diagnostics.json", mask(`${JSON.stringify(diagnostics, null, 2)}\n`), now);
     const chosen = logSources(ctx).filter((source) => sources.includes(source.id));
     // Files of no known source go along only when nothing was left out.

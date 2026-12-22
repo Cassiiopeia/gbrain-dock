@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 0.33.3  
-**Last updated:** 2026-12-22T14:39:18Z  
+**Current version:** 0.33.4  
+**Last updated:** 2026-12-22T14:50:07Z  
+
+---
+
+## [0.33.4] - 2026-12-22
+
+**PR:** #420  
+
+**Bug fixes**
+- More keys and tokens are now hidden in saved conversations and logs, including fine-grained GitHub tokens and Google, AWS, Slack, npm and PyPI keys (#418)
 
 ---
 

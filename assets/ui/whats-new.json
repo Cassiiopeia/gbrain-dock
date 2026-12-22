@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.30.0",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "new",
+        "text": {
+          "en": "On a company network, the check command shows which proxy, certificate and mirror settings are on and tries each one.",
+          "ko": "회사 네트워크에서 점검 명령이 켜져 있는 프록시·인증서·미러 설정을 보여 주고 하나씩 확인합니다.",
+          "zh-CN": "在公司网络中，检查命令会显示已启用的代理、证书和镜像设置，并逐一测试。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.29.0",
     "date": "2026-12-22",
     "entries": [

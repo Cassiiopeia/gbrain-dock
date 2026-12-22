@@ -1,14 +1,31 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T03:23:15Z",
-    "currentVersion": "0.28.0",
+    "lastUpdated": "2026-12-22T04:15:36Z",
+    "currentVersion": "0.29.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 45
+    "totalReleases": 46
   },
   "releases": [
+    {
+      "version": "0.29.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 371,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n### New features\n- \"What's new\": see what changed after an update, on the dashboard, next to the version and on the Update page.\n- Summaries can ask a supported model for a higher reasoning effort (off by default); if the gateway refuses it, the summary is retried without it.\n- The log export starts with a list of recent background jobs and why any of them failed.\n\n### Improvements\n- Every background job writes start, finish and cause lines to the log; a repeated cause is not repeated in full.\n\n### Bug fixes\n- When the engine restarts or stops answering, the dashboard no longer keeps the previous screen or an error: cards show \"Could not load\" with Try again and reload by themselves.",
+      "parsed_changes": {
+        "the_log_export_starts_with_a_list_of_recent_background_jobs_and_why_any_of_them_failed": {
+          "title": "The log export starts with a list of recent background jobs and why any of them failed.",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.28.0",
       "project_type": "node",

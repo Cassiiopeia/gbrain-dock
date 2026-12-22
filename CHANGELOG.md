@@ -1,7 +1,15 @@
 # Changelog
 
-**Current version:** 0.28.0  
-**Last updated:** 2026-12-22T03:23:15Z  
+**Current version:** 0.29.0  
+**Last updated:** 2026-12-22T04:15:36Z  
+
+---
+
+## [0.29.0] - 2026-12-22
+
+**PR:** #371  
+
+**The log export starts with a list of recent background jobs and why any of them failed.**
 
 ---
 

@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.32.4  
-**Last updated:** 2026-12-22T09:52:45Z  
+**Current version:** 0.33.0  
+**Last updated:** 2026-12-22T13:33:01Z  
+
+---
+
+## [0.33.0] - 2026-12-22
+
+**PR:** #408  
+
+**A failed documents import is no longer shown on the Session summary card**
+
+**"What is new" lists the releases it was missing**
 
 ---
 

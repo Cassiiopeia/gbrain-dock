@@ -4,7 +4,7 @@ How a GBrain-Dock release is cut, what it contains, and how the updater uses it.
 
 ## Cutting a release
 
-1. Work lands on `develop`. Add one entry for the coming version to `assets/ui/whats-new.json` (plain sentences for readers, in every language; no internal terms or commit wording). A release PR `develop` → `main` is merged.
+1. Work lands on `develop`. Add one entry for the coming version to `assets/ui/whats-new.json` (plain sentences for readers, in every language; no internal terms or commit wording). `bun test` fails in the release build when a released version has no entry. A release PR `develop` → `main` is merged.
 2. The `RELEASE CHANGELOG` workflow (projectops) bumps `version.yml`, writes `CHANGELOG.md` and pushes the tag `vX.Y.Z`.
 3. `.github/workflows/release.yml` ("Release builds") starts. It has three triggers, so one of them always fires:
    - `workflow_run` after `RELEASE CHANGELOG` succeeds (the version is read from `version.yml` on `main`)

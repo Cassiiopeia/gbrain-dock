@@ -978,11 +978,11 @@ html, body {
   font-size: 13px;
   color: var(--text-muted);
   line-height: 1.45;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
 }
+.comp-value { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.dash-group-title { margin: 18px 0 0; font-size: 13px; font-weight: 700; color: var(--text-muted); }
+.dash-group-title + .dash-grid { margin-top: 8px; }
 
 .install-card {
   margin-top: 16px;
@@ -1028,7 +1028,7 @@ html, body {
 .btn .icon, .pill .status-icon { flex-shrink: 0; }
 .btn-icon { padding: 0; width: 30px; height: 30px; }
 .btn-icon.btn-xs { width: 26px; height: 26px; }
-.comp-card-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.comp-card-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: auto; }
 .comp-card { justify-content: flex-start; }
 
 /* Document folders screen */
@@ -1416,7 +1416,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .comp-card { border-radius: var(--radius-l); padding: 20px; }
 .comp-card-warn, .comp-card-err, .row-warn-card { background: var(--surface); }
 .comp-icon { background: var(--surface-2); color: var(--text); }
-.comp-metric { -webkit-line-clamp: 3; }
 .stat-value { font-size: 32px; font-weight: 800; }
 
 .modal { border-radius: var(--radius-2xl); }

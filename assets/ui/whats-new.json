@@ -1,5 +1,187 @@
 [
   {
+    "version": "0.33.1",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "While the app restarts its own server, AI tools shows that the server is preparing instead of a failed connection.",
+          "ko": "앱이 서버를 다시 켜는 동안 AI 도구 연결 화면이 ‘연결 실패’ 대신 ‘서버 준비 중’으로 보입니다.",
+          "zh-CN": "应用重启服务器期间，AI 工具页面显示“服务器准备中”，不再显示连接失败。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "Sessions says when past conversations are waiting to be imported, and setup shows them as a count of conversations.",
+          "ko": "불러오지 않은 지난 대화가 있으면 세션 정리에서 바로 알려 주고, 첫 설정은 대화 개수로 보여 줍니다.",
+          "zh-CN": "有未导入的历史对话时，会话整理会直接提示；初始设置以对话数量显示。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A new install no longer starts with a new-feature card, and the folder suggestion buttons stay on one line.",
+          "ko": "새로 설치하면 새 기능 카드가 뜨지 않고, 폴더 추천 버튼이 한 줄에 함께 있습니다.",
+          "zh-CN": "新安装不再弹出新功能卡片，文件夹建议按钮保持在同一行。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.33.0",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "improved",
+        "text": {
+          "en": "Dashboard cards share one layout with seven status words, relative times and headings for engine, knowledge and connections.",
+          "ko": "대시보드 카드가 같은 모양이 되었습니다. 상태 말은 일곱 가지로 정리하고, 시간은 ‘몇 분 전’으로 보여 주며, 엔진·내 지식·연결로 묶었습니다.",
+          "zh-CN": "仪表板卡片采用统一布局：七种状态用语、相对时间，并按引擎、知识、连接分组。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A failed documents import is no longer shown on the Session summary card.",
+          "ko": "문서 가져오기 실패가 세션 요약 카드에 나타나지 않습니다.",
+          "zh-CN": "文档导入失败不再显示在会话摘要卡片上。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.32.4",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Importing a large folder into your own Postgres brain no longer loses about half of the files.",
+          "ko": "내 Postgres 브레인에 큰 폴더를 가져올 때 파일의 절반가량이 빠지지 않습니다.",
+          "zh-CN": "向自己的 Postgres 大脑导入大型文件夹时，不再丢失约一半文件。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "The Later button of the folder suggestion stays next to the other button.",
+          "ko": "추천 폴더 안내의 ‘나중에’ 버튼이 옆 버튼과 함께 있습니다.",
+          "zh-CN": "文件夹建议中的“稍后”按钮与另一个按钮保持在一起。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.32.3",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "The search by meaning status line no longer stays at waiting.",
+          "ko": "의미 검색 상태 줄이 ‘대기’에 머물지 않습니다.",
+          "zh-CN": "语义搜索状态行不再停留在等待中。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.32.2",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "improved",
+        "text": {
+          "en": "Buttons respond to presses, progress bars fill smoothly and dialogs fade (off with reduce motion).",
+          "ko": "버튼 눌림, 진행 막대, 창 전환에 움직임이 생겼습니다. 동작 줄이기를 켜면 꺼집니다.",
+          "zh-CN": "按钮、进度条和对话框加入了过渡效果（开启减弱动态效果时关闭）。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Small windows keep the menu at the side.",
+          "ko": "작은 창에서도 메뉴가 옆에 남습니다.",
+          "zh-CN": "小窗口中菜单仍保留在侧边。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.32.1",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A password inside a download address is no longer printed in error messages or progress lines.",
+          "ko": "내려받기 주소에 넣은 비밀번호가 오류 문구와 진행 줄에 표시되지 않습니다.",
+          "zh-CN": "下载地址中的密码不再出现在错误信息或进度行中。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.32.0",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "new",
+        "text": {
+          "en": "Use without AI is a choice in first run and Settings.",
+          "ko": "첫 실행과 설정에서 ‘AI 없이 사용’을 고를 수 있습니다.",
+          "zh-CN": "首次运行和设置中可以选择不使用 AI。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "The Claude Code subscription is offered only when claude is signed in.",
+          "ko": "Claude Code 구독은 claude에 로그인돼 있을 때만 제안합니다.",
+          "zh-CN": "仅当 claude 已登录时才提供 Claude Code 订阅选项。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.31.1",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A folder import where only some files failed is logged as partial, with the real cause.",
+          "ko": "일부 파일만 실패한 가져오기는 ‘부분 성공’으로 남고 실제 원인이 적힙니다.",
+          "zh-CN": "仅部分文件失败的导入记录为部分完成，并给出真实原因。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.31.0",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "new",
+        "text": {
+          "en": "The Logs screen shows why the latest background job failed.",
+          "ko": "로그 화면에서 최근 실패한 작업의 원인을 볼 수 있습니다.",
+          "zh-CN": "日志界面显示最近失败的后台任务原因。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "The check command also checks the gbrain install source.",
+          "ko": "점검 명령이 gbrain 설치 원본도 확인합니다.",
+          "zh-CN": "检查命令现在也检查 gbrain 安装来源。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.30.0",
     "date": "2026-12-22",
     "entries": [

@@ -28,6 +28,29 @@ export function fmtTime(iso) {
   return date.toLocaleString(LOCALE, { hour12: false });
 }
 
+const RELATIVE_UNITS = [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60]];
+const RELATIVE_REFRESH_MS = 30000;
+
+/** "18 minutes ago"; under a minute is "now". Logs and deadlines keep fmtTime. */
+export function fmtRelative(iso) {
+  const seconds = (new Date(iso).getTime() - Date.now()) / 1000;
+  if (!iso || Number.isNaN(seconds)) return "-";
+  const format = new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto" });
+  const unit = RELATIVE_UNITS.find(([, size]) => Math.abs(seconds) >= size);
+  return unit ? format.format(Math.round(seconds / unit[1]), unit[0]) : format.format(0, "second");
+}
+
+/** Relative time with the exact time as a tooltip; the text is refreshed while the screen stays open. */
+export function relativeTimeHtml(iso) {
+  return `<time data-relative datetime="${esc(iso ?? "")}" title="${esc(fmtTime(iso))}">${esc(fmtRelative(iso))}</time>`;
+}
+
+if (typeof document !== "undefined") {
+  setInterval(() => {
+    for (const time of document.querySelectorAll("time[data-relative]")) time.textContent = fmtRelative(time.dateTime);
+  }, RELATIVE_REFRESH_MS);
+}
+
 /** Locale-grouped integer ("1,234"). */
 export function fmtNumber(value) {
   return Number(value ?? 0).toLocaleString(LOCALE);

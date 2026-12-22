@@ -112,7 +112,7 @@ function indexBodyHtml(run, running) {
 
 const cancelledHtml = `<div class="sum-block muted">${icon("stop", { size: 14 })} ${t("summarizeProgress.cancelledByUser")}</div>`;
 // Runs stored before `summaryIssues` existed carry the English prefix.
-const summaryIssueTest = (run) => {
+export const summaryIssueTest = (run) => {
   const known = new Set(run.summaryIssues ?? []);
   return (issue) => known.has(issue) || issue.startsWith("summarize: ");
 };

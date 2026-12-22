@@ -1,7 +1,7 @@
 // Data mapping, HTML rendering and button actions for the dashboard component cards and the install/connection check list.
 
 import { icon, statusIcon } from "../icons.js";
-import { apiFetch, esc, features, fmtTime, navigateTo, renderCurrentView, showToast } from "../core.js";
+import { apiFetch, esc, features, navigateTo, relativeTimeHtml, renderCurrentView, showToast } from "../core.js";
 import { t } from "../i18n.js";
 import { CONCEPTS } from "./concepts.js";
 
@@ -11,7 +11,10 @@ const OPTIONAL_ITEMS = new Set(["ollama", "ollama-model"]);
 /** Pairs engine components with always-on check items (the same target is never shown twice). */
 const PAIRED_ITEM = { gbrain: "serve", ollama: "ollama", embedding: "ollama-model", llm: "api-key" };
 
-const PILL_CLASS = { running: "pill-ok", degraded: "pill-warn", error: "pill-err", stopped: "pill-muted", maintenance: "pill-info" };
+// The only status words a card can show; everything more specific is the value line under it
+const HEALTH_STATUS = { running: "healthy", degraded: "attention", error: "problem", stopped: "off", maintenance: "progress" };
+const STATUS_PILL = { healthy: "pill-ok", attention: "pill-warn", problem: "pill-err", progress: "pill-info", waiting: "pill-info", onHold: "pill-warn", off: "pill-muted" };
+const MAX_CARD_LINES = 2;
 const CARD_TONE = { running: "", degraded: "comp-card-warn", error: "comp-card-err", stopped: "comp-card-warn" };
 
 /** Component id to icon name. Unknown ids use the gbrain icon. */
@@ -64,7 +67,6 @@ function componentMetric(component) {
   const parts = [];
   if (component.latencyMs !== undefined) parts.push(`${component.latencyMs}ms`);
   if (component.note) parts.push(cleanDetail(component.note));
-  if (component.id === "llm" && component.checkedAt) parts.push(t("statusRows.checkedAt", { time: fmtTime(component.checkedAt) }));
   return parts.filter(Boolean).join(" · ");
 }
 
@@ -87,7 +89,8 @@ function componentRow(rawComponent, item) {
     name: component.name,
     health,
     state: component.detail,
-    note: note || cleanDetail(component.endpoint) || t("statusRows.statusOk"),
+    note: note || cleanDetail(component.endpoint),
+    lines: [esc(note || cleanDetail(component.endpoint)), component.id === "llm" && component.checkedAt ? t("statusRows.checkedAt", { time: relativeTimeHtml(component.checkedAt) }) : ""],
     tooltip: [component.note, component.endpoint].filter(Boolean).join(" · "),
     fix: componentFix(component, health),
     stop: component.id === "ollama" && features.ollamaControl && Boolean(component.actions?.stop),
@@ -134,7 +137,7 @@ function fixButton(row) {
   return actionButton({ iconName: FIX_ICON[row.fix] ?? "wrench", ariaLabel: t("statusRows.fixItem", { name: row.name }), cls: "btn-primary", attrs: `data-row-fix="${esc(row.fix)}"` });
 }
 
-/** Builds the HTML of a single component card in the grid. */
+/** One card structure: name and status word, one main value, at most two lines, then the action buttons. */
 export function componentCardHtml(row, { extraActions = "" } = {}) {
   const toneCls = CARD_TONE[row.health] ?? "";
   const stopButton = row.stop ? actionButton({ iconName: "stop", ariaLabel: t("statusRows.stopItem", { name: row.name }), attrs: `data-row-stop="${esc(row.id)}"` }) : "";
@@ -142,26 +145,29 @@ export function componentCardHtml(row, { extraActions = "" } = {}) {
   const concept = row.concept ? CONCEPTS[row.concept] : null;
   const iconHtml = concept ? icon(concept.icon, { size: 18 }) : componentIcon(row.id);
   const iconCls = concept ? "concept-icon" : row.health !== "running" ? "comp-icon-warn" : "";
+  const status = row.status ?? HEALTH_STATUS[row.health] ?? "off";
+  const statusText = t(`status.${status}`);
+  const value = row.state && row.state !== statusText ? row.state : "";
+  const lines = (row.lines ?? [esc(row.note)]).filter(Boolean).slice(0, MAX_CARD_LINES);
   return `
     <article class="card comp-card ${toneCls}${concept ? ` concept-${row.concept}` : ""}" data-card="${esc(row.id)}">
       <div class="comp-card-top">
         <div class="comp-card-head">
           <span class="comp-icon ${iconCls}" aria-hidden="true">${iconHtml}</span>
           <div>
-            <h3 class="comp-title">${esc(row.name)}</h3>
+            <h3 class="comp-title"${concept ? ` title="${esc(concept.about)}"` : ""}>${esc(row.name)}</h3>
           </div>
         </div>
-        <div class="comp-card-tools">
-          <span class="pill ${PILL_CLASS[row.health] ?? PILL_CLASS.stopped}">
-            ${statusIcon(row.health)}
-            <span>${esc(row.state)}</span>
-          </span>
-          ${actions}
-          ${checkButton(row)}
-        </div>
+        <span class="pill ${STATUS_PILL[status]}">
+          ${statusIcon(row.health)}
+          <span>${esc(statusText)}</span>
+        </span>
       </div>
-      ${concept ? `<div class="comp-about" title="${esc(concept.about)}">${esc(concept.about)}</div>` : ""}
-      <div class="comp-metric" title="${esc(row.tooltip || row.note)}">${esc(row.note || "-")}</div>
+      <div class="comp-metric" title="${esc(row.tooltip || row.note)}">
+        ${value ? `<div class="comp-value">${esc(value)}</div>` : ""}
+        ${lines.map((line) => `<div>${line}</div>`).join("")}
+      </div>
+      <div class="comp-card-tools">${actions}${checkButton(row)}</div>
     </article>`;
 }
 

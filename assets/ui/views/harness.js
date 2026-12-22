@@ -265,6 +265,23 @@ export function harnessTableHtml(items) {
     </div>`;
 }
 
+// Rows waiting for the server are checked again shortly (stops when the screen is left)
+const RECHECK_MILLISECONDS = 5000;
+let recheckTimer = null;
+
+function scheduleRecheck(root, items, signal) {
+  clearTimeout(recheckTimer);
+  if (!JSON.stringify(items).includes('"live":"preparing"')) return;
+  recheckTimer = setTimeout(async () => {
+    if (signal?.aborted || !root.querySelector("#harness-table")) return;
+    const next = await apiFetch("/api/harnesses?refresh=1", { signal }).catch(() => null);
+    if (!next) return;
+    root.querySelector("#harness-table").innerHTML = harnessTableHtml(next);
+    bindHarnessToggles(root);
+    scheduleRecheck(root, next, signal);
+  }, RECHECK_MILLISECONDS);
+}
+
 export async function renderHarnesses(root, ctx) {
   ctx.frame(`
     <div class="card">
@@ -287,6 +304,7 @@ export async function renderHarnesses(root, ctx) {
       const items = await apiFetch("/api/harnesses?refresh=1");
       root.querySelector("#harness-table").innerHTML = harnessTableHtml(items);
       bindHarnessToggles(root);
+      scheduleRecheck(root, items, ctx.signal);
     } catch { showToast(t("mcp.broken")); }
     finally { refresh.disabled = false; }
   };
@@ -297,6 +315,7 @@ export async function renderHarnesses(root, ctx) {
     render: (items, element) => {
       element.innerHTML = harnessTableHtml(items);
       bindHarnessToggles(root);
+      scheduleRecheck(root, items, ctx.signal);
       void mountBunPath(root.querySelector("#bun-path"), items);
     },
   });

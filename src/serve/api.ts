@@ -109,6 +109,14 @@ function json(result: CommandResult, status?: number): Response {
   return new Response(JSON.stringify(result), { status: code, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 }
 
+/** While gbrain-dock itself holds the server (start or maintenance), an unanswered tool is not a broken connection. */
+function markPreparing<T extends { data?: unknown }>(result: T, state: string): T {
+  if (state !== "starting" && state !== "maintenance") return result;
+  const data = result.data as { harnesses?: { targets: { live?: string }[] }[] } | undefined;
+  for (const target of data?.harnesses?.flatMap((harness) => harness.targets) ?? []) if (target.live === "broken") target.live = "preparing";
+  return result;
+}
+
 export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Promise<Response> {
   const { queue } = deps;
   // After copy or separate setup, refresh the home together with settings so writes reach the selected brain.
@@ -220,8 +228,8 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       if (changed.length) syncChangedHarnesses();
       return ok("config", changed.length ? "applied" : "up_to_date", config, { apply: changed.length > 0, next: isRestartRequired(changed) ? "restart gbrain-dock serve to apply port, bind or path changes" : null });
     },
-    "GET /harness/live": async () => harnessCommand(requestCtx(false), { action: "status", probe: "cached" }),
-    "GET /harness/refresh": async () => harnessCommand(requestCtx(false), { action: "status", probe: "refresh" }),
+    "GET /harness/live": async () => markPreparing(await harnessCommand(requestCtx(false), { action: "status", probe: "cached" }), deps.server.snapshot().state),
+    "GET /harness/refresh": async () => markPreparing(await harnessCommand(requestCtx(false), { action: "status", probe: "refresh" }), deps.server.snapshot().state),
     "GET /harness": async () => harnessCommand(requestCtx(false), { action: "status" }),
     "POST /harness/plan": async (req) => {
       const request = await body<HarnessRequest>(req);

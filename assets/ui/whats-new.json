@@ -1,5 +1,35 @@
 [
   {
+    "version": "0.33.1",
+    "date": "2026-12-22",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "While the app restarts its own server, AI tools shows that the server is preparing instead of a failed connection.",
+          "ko": "앱이 서버를 다시 켜는 동안 AI 도구 연결 화면이 ‘연결 실패’ 대신 ‘서버 준비 중’으로 보입니다.",
+          "zh-CN": "应用重启服务器期间，AI 工具页面显示“服务器准备中”，不再显示连接失败。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "Sessions says when past conversations are waiting to be imported, and setup shows them as a count of conversations.",
+          "ko": "불러오지 않은 지난 대화가 있으면 세션 정리에서 바로 알려 주고, 첫 설정은 대화 개수로 보여 줍니다.",
+          "zh-CN": "有未导入的历史对话时，会话整理会直接提示；初始设置以对话数量显示。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A new install no longer starts with a new-feature card, and the folder suggestion buttons stay on one line.",
+          "ko": "새로 설치하면 새 기능 카드가 뜨지 않고, 폴더 추천 버튼이 한 줄에 함께 있습니다.",
+          "zh-CN": "新安装不再弹出新功能卡片，文件夹建议按钮保持在同一行。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.33.0",
     "date": "2026-12-22",
     "entries": [

@@ -164,7 +164,7 @@ export function progressCardHtml(progress, scopeKey = "summary") {
   }
   const pill = outcome(scopeKey, progress);
   const isSummary = scopeKey === "summary";
-  const model = isSummary && summary ? `<span class="mono" title="${t("summarizeProgress.modelTitle")}">${esc(summary.provider)}/${esc(summary.model)}</span>` : "";
+  const model = isSummary && summary && summary.provider !== "none" ? `<span class="mono" title="${t("summarizeProgress.modelTitle")}">${esc(summary.provider)}/${esc(summary.model)}</span>` : "";
   const now = isSummary && running && summary?.current ? `<div class="sum-now">${t("summarizeProgress.summarizingNow")} <strong>${esc(summary.current.title)}</strong></div>` : isSummary && running && summary?.phase === "reading" ? `<div class="sum-now muted">${t("summarizeProgress.readingSessions")}</div>` : "";
   const body = isSummary ? `${stoppedByHtml(summary)}${summary ? `${barHtml(summary)}${countsHtml(summary)}` : running ? barHtml(null) : ""}${now}` : indexBodyHtml(run, running);
   return `

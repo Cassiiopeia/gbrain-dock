@@ -3,7 +3,7 @@ import { isLoopback } from "../core/network.ts";
 import type { Finding } from "./types.ts";
 import { ITEM_MCP } from "./shared.ts";
 
-export type Live = "connected" | "missing" | "broken" | "unsupported";
+export type Live = "connected" | "missing" | "broken" | "preparing" | "unsupported";
 const cache = new Map<string, { until: number; result: Promise<Live> }>();
 
 async function initialize(path: string): Promise<Live> {

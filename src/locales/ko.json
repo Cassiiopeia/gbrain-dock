@@ -2,6 +2,7 @@
   "mcp.connected": "연결됨 · MCP가 응답했습니다.",
   "mcp.missing": "미연결 · 이 도구에서 MCP를 켜세요.",
   "mcp.broken": "연결 실패 · 서버와 인증을 확인한 뒤 다시 시도하세요.",
+  "mcp.preparing": "서버 준비 중 · 잠시 뒤 자동으로 다시 확인합니다.",
   "mcp.unsupported": "확인 불가 · 도구에서 직접 확인하세요.",
   "mcp.refresh": "MCP 상태 새로고침",
   "embedding.error.retry": "이전 상태를 복구했습니다. 모델과 연결을 확인하고 다시 시도하세요.",

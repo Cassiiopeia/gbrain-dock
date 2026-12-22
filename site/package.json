@@ -7,7 +7,7 @@
     "predev": "npm run copy-docs",
     "dev": "vitepress dev",
     "prebuild": "npm run copy-docs",
-    "build": "vitepress build",
+    "build": "vitepress build && python3 landing/place.py .vitepress/dist",
     "preview": "vitepress preview"
   },
   "devDependencies": {

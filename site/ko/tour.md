@@ -1,43 +1,6 @@
----
-layout: home
-title: GBrain-Dock
-hero:
-  name: GBrain-Dock
-  text: "내 컴퓨터를 위한 원클릭 gbrain"
-  tagline: "AI 코딩 도구들이 하나의 기억을 함께 씁니다. gbrain을 설치하고, 계속 실행되게 지키고, 도구를 연결하고, 세션을 요약합니다. 폐쇄망에서도 동작합니다."
-  image:
-    src: /logo.svg
-    alt: GBrain-Dock
-  actions:
-    - theme: brand
-      text: 다운로드
-      link: https://github.com/Cassiiopeia/gbrain-dock/releases/latest
-    - theme: alt
-      text: 빠른 시작
-      link: /ko/#install
-    - theme: alt
-      text: GitHub
-      link: https://github.com/Cassiiopeia/gbrain-dock
-features:
-  - title: "컴퓨터 한 대에 brain 하나"
-    details: "노트와 대화 기록은 내 컴퓨터에만 있고, gbrain 서버는 127.0.0.1에서만 열립니다."
-  - title: "원클릭 설치"
-    details: "bun, gbrain, 로컬 임베딩 모델을 설치하고 서버를 시작합니다. 관리자 권한이 필요 없고 모두 사용자 폴더에 설치됩니다."
-  - title: "AI 도구 연결"
-    details: "Claude Code, Codex, Cursor, omp, pi 프로필을 찾아 미리 보기 후 연결하고, 다시 끊을 수도 있습니다."
-  - title: "세션 요약"
-    details: "AI 도구의 대화를 저장하고 백그라운드에서 검색 가능한 작업 기록 페이지로 요약합니다."
-  - title: "어떤 LLM이든"
-    details: "OpenAI, Anthropic, Gemini, claude -p, Ollama, 또는 직접 운영하는 OpenAI·Gemini 호환 게이트웨이."
-  - title: "폐쇄망 지원"
-    details: "프록시, 사내 CA, TLS 검증 설정, npm 미러, Ollama 미러, 자체 업데이트 피드를 모두 설정할 수 있습니다."
-  - title: "트레이와 자동 업데이트"
-    details: "트레이 상태 표시, 5분마다 점검과 자동 복구, 롤백이 되는 업데이트."
-  - title: "English, 简体中文, 한국어"
-    details: "관리 화면, 트레이, CLI가 세 언어를 지원합니다."
----
+# 화면과 설치
 
-<div class="home-section">
+GBrain-Dock은 gbrain을 한 번에 설치하고, 계속 실행되게 지키고, AI 도구를 연결하고, 세션을 요약합니다. 폐쇄망에서도 동작합니다.
 
 ## 화면
 
@@ -86,5 +49,3 @@ exe에 코드 서명이 없어 SmartScreen 경고가 나올 수 있습니다: **
 - 토큰을 지원하는 자체 업데이트 피드
 
 [폐쇄망 가이드 보기 →](/docs/closed-networks)
-
-</div>

@@ -1,0 +1,104 @@
+{
+  "lang": "zh-CN",
+  "page": "zh.html",
+  "title": "GBrain-Dock：让你的 AI 编程工具共享同一份记忆",
+  "description": "GBrain-Dock 一键把 gbrain 装到你的电脑上、保持运行、连接你的 AI 编程工具并总结会话，封闭网络中同样可用。",
+  "brand": "GBrain-Dock",
+  "mark": "G",
+  "accent": "#6b3fd4", "accent_deep": "#5228b0", "tint": "#ece5fb", "ring": "#ddd0f7",
+  "repo_url": "https://github.com/Cassiiopeia/gbrain-dock",
+  "skip": "跳到正文",
+  "nav_label": "页面导航", "links_label": "其他页面",
+  "nav": {"features": "特点", "start": "开始使用", "fit": "适合谁", "faq": "常见问题"},
+  "docs": {"label": "文档", "href": "../docs/providers"},
+  "other": {"href": "../", "lang": "en", "name": "English"},
+  "alternates": [
+    {"lang": "en", "href": "https://cassiiopeia.github.io/gbrain-dock/"},
+    {"lang": "ko", "href": "https://cassiiopeia.github.io/gbrain-dock/ko/"},
+    {"lang": "zh-CN", "href": "https://cassiiopeia.github.io/gbrain-dock/zh/"}
+  ],
+  "hero": {
+    "tag": "为 Windows 和 macOS 一键部署 gbrain",
+    "h1_1": "让你的 AI 编程工具",
+    "h1_em": "共享",
+    "h1_3": "同一份记忆",
+    "lead": "GBrain-Dock 一键把 <a href=\"https://github.com/garrytan/gbrain\">gbrain</a> 装到你的电脑上、保持运行、连接你的工具并总结会话，封闭网络中同样可用。无需手动搭建知识服务器。",
+    "cta": "开始使用", "cta_href": "#start",
+    "second": "查看截图", "second_href": "tour"
+  },
+  "card": {"title": "首次启动", "lines": [
+    "{m}# 5-10 分钟，大部分是下载{/m}",
+    "{g}完成{/g}  bun、gbrain",
+    "{g}完成{/g}  brain，接上你选的 LLM",
+    "{g}完成{/g}  Ollama、嵌入模型",
+    "{g}完成{/g}  127.0.0.1 上的服务",
+    "{a}下一步{/a}  连接你勾选的 AI 工具"
+  ]},
+  "output": {"title": "每 5 分钟", "lines": [
+    "检查全部组件",
+    "{g}修复停止的组件{/g}",
+    "{m}更新可回滚{/m}"
+  ]},
+  "quote": "手动安装运行时、gbrain、服务、嵌入模型，再逐个修改工具的 MCP 配置，或者只下载一个文件。",
+  "features": {
+    "title": "替你处理容易出错的部分",
+    "lead": "gbrain 是普通的 npm 包。GBrain-Dock 负责那些搭建繁琐、又难以一直保持正确的部分。",
+    "items": [
+      {"h": "一台电脑一个 brain", "p": "笔记和会话只保存在你的电脑上，gbrain 服务只监听 <code>127.0.0.1</code>。"},
+      {"h": "一键安装", "p": "安装 bun、gbrain 和本地嵌入模型并启动服务。无需管理员权限，全部装在用户目录。"},
+      {"h": "连接你的 AI 工具", "p": "发现 Claude Code、Codex、Cursor、omp、pi 配置。先预览，只在带标记的块内编辑，有备份和回执，可再断开。"},
+      {"h": "会话总结", "p": "AI 工具的对话会被保存，并在后台总结为可搜索的工作日志页面。"},
+      {"h": "任意 LLM", "p": "OpenAI、Anthropic、Gemini、<code>claude -p</code>、Ollama，或自建的 OpenAI/Gemini 兼容网关。API 密钥保存在 Windows DPAPI 或 macOS 钥匙串中。"},
+      {"h": "支持封闭网络", "p": "代理、公司 CA、TLS 开关、npm 镜像、Ollama 镜像和自建更新源都可配置。"}
+    ]
+  },
+  "start": {
+    "title": "开始使用",
+    "lead": "从<a href=\"https://github.com/Cassiiopeia/gbrain-dock/releases/latest\">最新发布</a>下载。带截图的安装步骤见<a href=\"tour\">截图与安装</a>。",
+    "steps": [
+      {"h": "下载并启动", "p": "Windows：双击 exe，它会把自己复制到 <code>%LOCALAPPDATA%\\gbrain-dock\\</code>。macOS（实验性）：打开 dmg，把 GBrain-Dock 拖进“应用程序”。设置页面会在浏览器中打开。", "tabs": [
+        {"label": "Windows 10/11", "code": "gbrain-dock.exe"},
+        {"label": "macOS 12+", "code": "GBrain-Dock-<version>-macos-arm64.dmg   # Apple Silicon\nGBrain-Dock-<version>-macos-x64.dmg     # Intel"}
+      ]},
+      {"h": "选择 LLM 并保存", "p": "选择 LLM 提供方，点击<b>测试连接</b>，然后<b>保存</b>。再选择<b>在这台电脑上单独使用</b>或<b>加入团队知识库</b>。首次设置完成后请重启一次 AI 工具。"},
+      {"h": "确认构建来源（可选）", "p": "发布文件带有 GitHub 构建证明（attestation）。用 GitHub CLI：", "tabs": [
+        {"label": "GitHub CLI", "code": "gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock"}
+      ]}
+    ]
+  },
+  "table": {
+    "id": "fit",
+    "title": "适合你吗？",
+    "lead": "为同一台电脑上的 AI 工具共享本地记忆而做，也可以同时搜索团队知识库。",
+    "head": ["情况", "目前"],
+    "rows": [
+      ["Windows 10/11（x64）", "支持", "ok"],
+      ["macOS 12+（Apple Silicon 或 Intel）", "实验性", "warn"],
+      ["加入团队知识库", "支持", "ok"],
+      ["用本应用搭建团队知识库", "暂不支持", "bad"],
+      ["Linux", "暂无构建", "bad"],
+      ["需要已签名的 Windows 程序", "exe 没有代码签名", "bad"]
+    ],
+    "note": "macOS 应用已签名并经过公证。详见 <a href=\"https://github.com/Cassiiopeia/gbrain-dock/blob/main/README.zh-CN.md\">README</a>。"
+  },
+  "faq": {
+    "title": "常见问题",
+    "items": [
+      {"q": "不能手动搭建吗？", "a": "可以。GBrain-Dock 替你完成安装步骤，之后每 5 分钟检查一次并修复停止的组件。它会记下在每个 AI 工具里改了什么，所以可以再断开。"},
+      {"q": "公司代理后面能用吗？", "a": "能。所有对外请求和它启动的所有进程都遵循代理、公司 CA、npm 镜像和 Ollama 镜像设置。见<a href=\"../docs/closed-networks\">封闭网络文档</a>（英文）。"},
+      {"q": "可以用哪些 LLM？", "a": "OpenAI、Anthropic、Gemini、<code>claude -p</code>、Ollama，或自建的 OpenAI/Gemini 兼容网关。见 <a href=\"../docs/providers\">LLM 提供方文档</a>（英文）。"},
+      {"q": "Windows SmartScreen 发出警告。", "a": "因为 exe 没有代码签名。选择<b>更多信息</b>，然后<b>仍要运行</b>。可用同一发布中的 <code>gbrain-dock.exe.sha256</code> 校验下载。"},
+      {"q": "支持哪些语言？", "a": "管理页面、托盘和命令行支持 English、简体中文、한국어。"}
+    ]
+  },
+  "links": [
+    {"label": "文档", "href": "../docs/providers"},
+    {"label": "한국어", "href": "../ko/"},
+    {"label": "下载", "href": "https://github.com/Cassiiopeia/gbrain-dock/releases/latest"},
+    {"label": "更新日志", "href": "https://github.com/Cassiiopeia/gbrain-dock/blob/main/CHANGELOG.md"},
+    {"label": "源代码", "href": "https://github.com/Cassiiopeia/gbrain-dock"}
+  ],
+  "back_top": "回到顶部",
+  "footnote": "MIT License。gbrain 是 garrytan 的独立项目，GBrain-Dock 是独立项目。",
+  "choose": "选择平台", "copy": "复制", "copied": "已复制。", "copy_failed": "无法复制，请手动选择。"
+}

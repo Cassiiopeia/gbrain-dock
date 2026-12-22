@@ -947,6 +947,7 @@
   "runHistory.emptyLabel": "아직 자동 실행 기록이 없습니다",
   "runHistory.groupIndex": "문서 색인",
   "runHistory.groupSummary": "세션 요약",
+  "runHistory.failedJobLabel": "마지막으로 실패한 작업",
   "runHistory.issuesLabel": "확인할 내용",
   "runHistory.lastRun": "마지막 실행",
   "runHistory.lastStopped": "마지막 실행: 중지됨",

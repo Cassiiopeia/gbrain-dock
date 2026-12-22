@@ -108,6 +108,10 @@ export class MaintenanceQueue {
   }
 
   /** The last few finished jobs of every kind, for the log export. */
+  latestFailedJob(): JobSummary | null {
+    return this.jobLog.latestFailed();
+  }
+
   lastJobs(): JobSummary[] {
     return this.jobLog.lastJobs();
   }

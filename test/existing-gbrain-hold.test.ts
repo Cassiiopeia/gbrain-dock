@@ -19,6 +19,8 @@ async function startAndCountSyncs(ctx: ReturnType<typeof homeWithGbrain>, wait: 
   const exited = new Promise<number>((resolve) => (endChild = resolve));
   const sup = await startSupervisor(ctx, {
     freePort: async (start) => start,
+    // The real process list would find any gbrain server running on this computer and report it instead of the hold
+    processList: async () => [],
     harnessCtx: async (c) => ({ ...c, mcp: { url: "http://127.0.0.1:1/mcp", token: "t" }, gbrain: { locate: () => null, run: async () => ({ exitCode: 0, stdout: "", stderr: "", json: null }) } }),
     server: {
       proc: { isAlive: () => false, commandLine: async () => null, killTree: async () => endChild(0) },

@@ -49,6 +49,11 @@ export class JobLog {
     return [...this.recent.values()].flat();
   }
 
+  /** The newest job that left a cause line (failed or partial), for the run history on the log screen. */
+  latestFailed(): JobSummary | null {
+    return this.lastJobs().filter((job) => job.cause !== null).sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))[0] ?? null;
+  }
+
   /** The same cause again is written in full once, then only at the 2nd, 4th, 8th ... time. */
   private writeCause(job: QueueJob, cause: string): void {
     const key = `${job.kind}\n${cause}`;

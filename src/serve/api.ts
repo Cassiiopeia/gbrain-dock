@@ -182,7 +182,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       revealFile: deps.feedback?.revealFile ?? ((path) => revealFile(deps.ctx, path)),
       log: deps.log,
     }),
-    ...maintenanceViewRoutes({ requestCtx, status: () => needMaintenance().status(), cancel: () => needMaintenance().cancel() }),
+    ...maintenanceViewRoutes({ requestCtx, status: () => needMaintenance().status(), cancel: () => needMaintenance().cancel(), latestFailedJob: () => queue.latestFailedJob() }),
     ...sessionCleanupRoutes({ requestCtx, fetch: deps.fetch, log: deps.log, isMaintenanceRunning: () => deps.maintenance?.status().running != null }),
     "GET /status": async () => ok("status", "status", await buildEngineStatus(requestCtx(false), deps.server.snapshot(), queue.snapshot(), statusDeps())),
     "GET /doctor": async () => doctorCommand(requestCtx(false), NO_ARGS("doctor"), { fetch: deps.fetch, supervised: async () => true }),

@@ -29,6 +29,7 @@ export interface LogViewMethods {
   /** The stored sessions that are no conversation of a person (nothing is changed) and what a restore would put back. */
   getSessionCleanupPlan(): Promise<SessionCleanupPlan>;
   /** Soft-removes the planned sessions; gbrain keeps the pages for restoreHours. */
+  keepSession(sessionId: string): Promise<SessionCleanupPlan>;
   cleanupSessions(): Promise<SessionCleanupResult>;
   /** Puts back the pages the cleanups inside the recovery window removed. */
   restoreSessionCleanup(): Promise<SessionRestoreResult>;

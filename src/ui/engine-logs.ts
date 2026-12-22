@@ -30,6 +30,7 @@ export function logMethods(calls: EngineCalls): LogMethods {
     retrySummaryFailures: () => calls.call<MaintenanceRun>("POST", "/summarize/retry-failed", {}),
     getSessions: (params) => calls.call<SessionsOverview>("GET", `/sessions?${new URLSearchParams(params).toString()}`),
     getSessionCleanupPlan: () => calls.call<SessionCleanupPlan>("GET", "/sessions/cleanup"),
+    keepSession: (sessionId) => calls.call<SessionCleanupPlan>("POST", "/sessions/cleanup/keep", { sessionId }),
     cleanupSessions: () => calls.call<SessionCleanupResult>("POST", "/sessions/cleanup", {}),
     restoreSessionCleanup: () => calls.call<SessionRestoreResult>("POST", "/sessions/cleanup/restore", {}),
   };

@@ -75,6 +75,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     retrySummaryFailures: () => impl.retrySummaryFailures(),
     getSessions: (params) => impl.getSessions(params),
     getSessionCleanupPlan: () => impl.getSessionCleanupPlan(),
+    keepSession: (sessionId) => impl.keepSession(sessionId),
     cleanupSessions: () => impl.cleanupSessions(),
     restoreSessionCleanup: () => impl.restoreSessionCleanup(),
     listMemory: (params) => impl.listMemory(params),

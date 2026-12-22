@@ -40,15 +40,35 @@ async function removeSessions(button) {
   });
 }
 
+/** One line per session with its own "keep" button: the list is re-drawn from the new plan after a keep. */
+function candidateListHtml(plan) {
+  const items = plan.candidates.map((item) => `<li><span>${esc(item.title || item.sessionId)}</span> <button class="btn btn-sm" type="button" data-cleanup-keep="${esc(item.sessionId)}">${esc(t("sessionsCleanup.keep"))}</button></li>`);
+  return `<ul class="brain-files cleanup-list">${items.join("")}</ul>`;
+}
+
+async function keep(button) {
+  await withBusy(button, async () => {
+    try {
+      const plan = await apiFetch("/api/sessions/cleanup/keep", { method: "POST", body: JSON.stringify({ sessionId: button.dataset.cleanupKeep }) });
+      closeModal();
+      if (plan.candidates.length) confirmRemoval(plan);
+      else await renderCurrentView();
+    } catch (error) {
+      showToast(error.message, "err");
+    }
+  });
+}
+
 function confirmRemoval(plan) {
   openModal({
     title: t("sessionsCleanup.confirmTitle", { count: num(plan.candidates.length) }),
-    bodyHtml: `${reasonListHtml(plan)}<p>${esc(t("sessionsCleanup.confirmText", { pages: num(plan.pages), hours: plan.restoreHours }))}</p>`,
+    bodyHtml: `${reasonListHtml(plan)}${candidateListHtml(plan)}<p>${esc(t("sessionsCleanup.confirmText", { pages: num(plan.pages), hours: plan.restoreHours }))}</p>`,
     footerButtons: [
       { label: t("sessionsCleanup.cancel"), onClick: closeModal },
       { label: t("sessionsCleanup.confirmButton"), cls: "btn-danger", onClick: (event) => void removeSessions(event.target) },
     ],
   });
+  for (const button of document.querySelectorAll("[data-cleanup-keep]")) button.addEventListener("click", () => void keep(button));
 }
 
 async function putBack(button) {

@@ -20,6 +20,8 @@ export async function summaryRoute(api: EngineAdapter, method: string, pathname:
       return { data: await api.getSessions(Object.fromEntries(query)) };
     case "GET /api/sessions/cleanup":
       return { data: await api.getSessionCleanupPlan() };
+    case "POST /api/sessions/cleanup/keep":
+      return { data: await api.keepSession((await readBody<{ sessionId: string }>()).sessionId) };
     case "POST /api/sessions/cleanup":
       await readBody<Record<string, never>>();
       return { data: await api.cleanupSessions() };

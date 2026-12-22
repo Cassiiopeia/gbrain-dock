@@ -5,6 +5,7 @@ import type { Ctx } from "../core/context.ts";
 import type { SessionSkipReason } from "../core/sessions-overview.ts";
 import { sessionCore } from "./backfill-page.ts";
 import type { SessionRow } from "./captures.ts";
+import { readKeptSessions } from "./session-keep.ts";
 import { localDate, readSessionPages, type SessionDoc } from "./worklog.ts";
 
 /** Why a stored session is skipped, or null when it is a conversation (or the setting is off). */
@@ -30,7 +31,9 @@ function readVerdict(ctx: Ctx, root: string, row: SessionRow): SessionSkipReason
 export function skipReasonsOfRows(ctx: Ctx, root: string, rows: readonly SessionRow[]): Map<string, SessionSkipReason> {
   const skipped = new Map<string, SessionSkipReason>();
   if (!ctx.config.capture.shouldSkipNonConversations) return skipped;
+  const kept = readKeptSessions(ctx);
   for (const row of rows) {
+    if (kept.has(row.sessionId)) continue;
     const key = `${root}\n${row.sessionId}`;
     const signature = pagesSignature(row);
     let verdict = verdictCache.get(key);

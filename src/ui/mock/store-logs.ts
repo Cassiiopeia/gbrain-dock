@@ -8,7 +8,7 @@ import { LEVEL_ORDER, type LogLevel } from "../../logs/parse.ts";
 import { ZipWriter } from "../../logs/zip.ts";
 import type { MaintenanceProgress } from "../types.ts";
 import type { LogViewMethods } from "../types-logs.ts";
-import { mockCleanupSessions, mockRestoreSessionCleanup, mockSessionCleanupPlan, mockSessions } from "./store-sessions.ts";
+import { mockCleanupSessions, mockKeepSession, mockRestoreSessionCleanup, mockSessionCleanupPlan, mockSessions } from "./store-sessions.ts";
 
 const MINUTE = 60_000;
 
@@ -133,6 +133,7 @@ export function mockLogMethods(): LogViewMethods {
     retrySummaryFailures: async () => progress(Date.now()).run!,
     getSessions: async (params) => mockSessions(params),
     getSessionCleanupPlan: async () => mockSessionCleanupPlan(),
+    keepSession: async (sessionId) => mockKeepSession(sessionId),
     cleanupSessions: async () => mockCleanupSessions(),
     restoreSessionCleanup: async () => mockRestoreSessionCleanup(),
   };

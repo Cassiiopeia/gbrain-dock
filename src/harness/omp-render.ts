@@ -5,6 +5,7 @@ import { CLI_NAME, DISPLAY_NAME } from "../core/product.ts";
 import type { AppConfig } from "../core/config.ts";
 import { uiUrl } from "../core/endpoints.ts";
 import { MCP_SERVER_NAME, bearerHeaders } from "./shared.ts";
+import skipRules from "../../templates/omp/session-rules.json";
 import coreTemplate from "../../templates/omp/gbrain-memory.core.ts.tmpl" with { type: "text" };
 import ompTemplate from "../../templates/omp/gbrain-memory.omp.ts.tmpl" with { type: "text" };
 import piTemplate from "../../templates/omp/gbrain-memory.pi.ts.tmpl" with { type: "text" };
@@ -27,6 +28,7 @@ export function renderExtension(kind: Kind, config: AppConfig): string {
       snippetChars: config.recall.snippetChars,
     },
     capture: { sessions: config.capture.sessions, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations },
+    skipRules,
   };
   const entry = kind === "omp" ? ompTemplate : piTemplate;
   return entry

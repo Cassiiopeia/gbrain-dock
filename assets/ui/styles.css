@@ -400,6 +400,8 @@ html, body {
 .apikey-value { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; user-select: all; }
 
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* The hidden attribute always wins: any class with its own display value would otherwise show the element */
+[hidden] { display: none !important; }
 .between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .between-switch { flex-wrap: nowrap; }
 .between-switch > :first-child { flex: 1; min-width: 0; }
@@ -828,7 +830,6 @@ html, body {
 .fail-toggle svg { transition: transform var(--quick) ease; }
 .fail-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .fail-list { list-style: none; margin: 0; padding: 10px 12px; border-top: 1px solid var(--border); max-height: 320px; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
-.fail-list[hidden] { display: none; }
 .fail-title { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
 .fail-text { font-size: 13px; }
 .fail-hint { font-size: 12px; }
@@ -1086,7 +1087,6 @@ html, body {
 .set-heading { display: flex; align-items: center; gap: 10px; margin: 0 0 8px 2px; font-size: 13px; font-weight: 700; }
 .set-heading-actions { display: flex; gap: 8px; margin-left: auto; }
 .folder-add { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
-.folder-add[hidden] { display: none; }
 #idx-sec-run { margin-bottom: 22px; }
 #idx-sec-run > .set-section { margin-bottom: 0; }
 #idx-sec-folders .discover-card { margin-bottom: 12px; }
@@ -1316,7 +1316,6 @@ html, body {
 .uninstall-delete-btn:not(:disabled) { background: var(--err); border-color: var(--err); color: #ffffff; }
 .uninstall-delete-btn:not(:disabled):hover { opacity: 0.92; }
 @media (prefers-reduced-motion: reduce) { .uninstall-card, .uninstall-option { transition: none; } }
-.fb-form [hidden] { display: none !important; }
 
 .llm-mode-other .llm-openai, .llm-mode-other .llm-openai-head { display: none; }
 .llm-openai-head { margin-top: 12px; }

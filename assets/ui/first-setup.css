@@ -130,10 +130,8 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 
 .fs-more { align-self: flex-start; padding: 4px 4px; background: transparent; border: 0; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .fs-count { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.fs-actions [hidden] { display: none; }
 .fs-raw { max-width: 52ch; margin: 8px auto 0; padding: 10px 12px; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-l); }
 .fs-center .fs-more { align-self: center; }
-.fs-raw[hidden] { display: none; }
 
 /* Existing gbrain screen: three flat sheets (found, choice, never), facts as label + text lines. */
 .eg-sheet { background: var(--surface-2); border-radius: var(--radius-xl); padding: 16px; display: flex; flex-direction: column; gap: 10px; }

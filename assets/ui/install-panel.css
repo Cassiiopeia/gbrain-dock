@@ -51,7 +51,6 @@ body.install-open .content { max-width: 928px; margin: 0 auto; padding: 0 24px; 
 .ip-error { margin: 0 0 20px; padding: 10px 12px; max-width: 100%; max-height: 5.4em; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-l); }
 .ip-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 28px; }
 .ip-manual { margin: -12px 0 24px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-l); }
-.ip-manual[hidden] { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .ip *, .ip *::before { animation: none !important; transition-duration: 0.01ms !important; }

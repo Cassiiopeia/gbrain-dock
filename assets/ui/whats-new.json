@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.33.5",
+    "date": "2026-12-23",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "The last setup step no longer asks you to connect an AI when one is already connected.",
+          "ko": "AI가 이미 연결돼 있으면 첫 설정 마지막 단계에서 AI를 연결하라고 하지 않습니다.",
+          "zh-CN": "已连接 AI 时，初始设置的最后一步不再提示连接 AI。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.33.4",
     "date": "2026-12-22",
     "entries": [

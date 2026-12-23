@@ -116,6 +116,12 @@ function knownUses(ctx: Ctx, folders: { path: string; date: Date }[]): Map<strin
 }
 
 /** The brain's current database and every earlier one, for the uninstall plan. */
+/** The database the brain is in now; null while it is in a local file. */
+export function currentDatabaseName(brainDir: string): string | null {
+  const current = brainConfig(brainDir);
+  return current?.engine === "postgres" ? nameOf(current.database_url ?? "") : null;
+}
+
 export function knownDatabases(ctx: Ctx, brainDir: string): ({ name: string; database: string; url: string } | null)[] {
   const uses = knownUses(ctx, keptFolders(brainDir, false));
   const current = brainConfig(brainDir);

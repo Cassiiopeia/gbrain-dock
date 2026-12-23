@@ -1,7 +1,7 @@
 // First setup (direction D): welcome > what was found on this PC as one page with one yes > progress > done.
 // Covers the window like the guide. Fed by /api/first-setup/*; the install steps (onboarding view) follow in finish().
 
-import { showToast, storageBodyHtml, storageScreenHtml, storageSummary } from "./first-setup-storage.js";
+import { storageBodyHtml, storageScreenHtml, storageSummary } from "./first-setup-storage.js";
 import { apiFetch, esc, navigateTo, productName, showToast } from "../core.js";
 import { knownFeatures, loadTrialFeatures, saveFeature } from "../features.js";
 import { icon } from "../icons.js";
@@ -41,7 +41,10 @@ function rowsOf() {
   const rows = [];
   rows.push(brain
     ? { id: "brain", art: "row-brain", fallback: "gbrain", title: t("firstSetup.brainFound", { size: formatSize(brain.sizeBytes) }), sub: state.isBrainSkipped ? t("firstSetup.startEmpty") : t("firstSetup.originalStays"), go: t("firstSetup.change") }
-    : { id: "brain", art: "row-brain", fallback: "gbrain", title: t("firstSetup.noBrain"), sub: t("firstSetup.noBrainHelp") });
+    // A brain found on the person's server is the one that will be used: nothing new is made
+    : state.storage === "existing" && state.serverAnswer && state.serverAnswer.existingPages !== null
+      ? { id: "brain", art: "row-brain", fallback: "gbrain", title: t("firstSetup.serverBrain"), sub: t("firstSetup.serverBrainHelp", { count: state.serverAnswer.existingPages }) }
+      : { id: "brain", art: "row-brain", fallback: "gbrain", title: t("firstSetup.noBrain"), sub: t("firstSetup.noBrainHelp") });
   if (state.tools.length) rows.push({ id: "tools", art: "row-tools", fallback: "harness", title: t("firstSetup.tools"), sub: state.tools.filter((tool) => tool.isOn).map((tool) => tool.name).join(", ") || t("firstSetup.toolsNone"), go: t("firstSetup.change") });
   const counts = state.history;
   rows.push(counts.length
@@ -51,7 +54,7 @@ function rowsOf() {
   if (state.embedding && !willCopy()) rows.push({ id: "embedding", art: "row-search", fallback: "embedding", title: t("firstSetup.searchTitle"), sub: selectionSummary(state.embedding.view, state.embedding.selection), go: t("firstSetup.change") });
   // Only a new brain can be made elsewhere; folded away, the built-in database is already chosen
   if (state.privateServer && !willCopy()) rows.push({ id: "storage", art: "row-storage", fallback: "folders", title: t("firstSetup.storageTitle"), sub: storageSummary(state.storage), go: t("firstSetup.change") });
-  rows.push({ id: "where", art: "row-location", fallback: "folders", title: t("firstSetup.where"), sub: t("firstSetup.whereHelp"), go: t("firstSetup.show") });
+  rows.push({ id: "where", art: "row-location", fallback: "folders", title: t("firstSetup.where"), sub: t(state.storage === "existing" ? "firstSetup.whereServer" : "firstSetup.whereHelp"), go: t("firstSetup.show") });
   // A row shows once the check has found it
   return rows.filter((row) => state.revealed.has(row.id));
 }

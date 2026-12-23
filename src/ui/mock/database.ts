@@ -23,6 +23,7 @@ export function mockDatabaseMethods(): DatabaseViewMethods & BackupViewMethods {
     useBuiltinDatabase: async () => ({ isDone: true }),
     startPrivateServer: async () => ({ isDone: true }),
     createDatabase: async () => ({ database: "gbrain_20260101", isCreated: true, sql: null }),
+    getDatabaseWriter: async () => ({ isOwnedElsewhere: false, waitingSaves: 0 }),
     getPagesSinceMove: async () => ({ pages: 0 }),
     chooseNewBrainServer: async () => ({ isReady: true, existingPages: null, checks: [] }),
     getDatabaseKept: async () => ({ databases: [], folders: [] }),

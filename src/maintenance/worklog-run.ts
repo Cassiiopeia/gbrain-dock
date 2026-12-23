@@ -1,9 +1,12 @@
 // The worklog job itself: summarizes the changed sessions a few at a time, records and classifies failures, then prunes old raw pages.
 // Page text, slugs and the state file are in worklog.ts.
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { m } from "../core/i18n.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
+import { inspectBrain } from "../core/brain.ts";
 import { actionFor, classifyFailure } from "../core/failure-reason.ts";
 import { redactText } from "../core/redact.ts";
 import { summaryModel, summaryStamp } from "./summarizer.ts";
@@ -19,7 +22,9 @@ export async function runWorklog(ctx: Ctx, deps: WorklogDeps): Promise<WorklogRe
   const progress = deps.progress ?? (() => {});
   const log = deps.log ?? (() => {});
   const today = localDate(ctx.now());
-  const stored = readSessions(contentRoot(ctx), today).filter((session) => !deps.onlyIds || deps.onlyIds.has(session.id));
+  // A brain made on another computer has no content folder here: there is nothing to summarize, not a fault
+  const isWrittenElsewhere = inspectBrain(ctx).engine === "postgres" && !existsSync(join(ctx.gbrainHome, ".gbrain", "content"));
+  const stored = (isWrittenElsewhere ? [] : readSessions(contentRoot(ctx), today)).filter((session) => !deps.onlyIds || deps.onlyIds.has(session.id));
   // Runs a tool started itself and greeting-only sessions are not sent to the model (they are listed by `sessions cleanup`)
   const kept = readKeptSessions(ctx);
   const sessions = stored.filter((session) => kept.has(session.id) || !skipReasonOfStoredSession(ctx.config, session));

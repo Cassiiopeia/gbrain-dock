@@ -23,6 +23,7 @@ import { body, type RouteHandler } from "./api-system.ts";
 import { newBrainRoutes } from "./api-new-brain.ts";
 import { privateServerRoutes, reasonCode } from "./api-private-server.ts";
 import { isOwnServerUrl, lastServerError, privateServerState } from "../database/private-server.ts";
+import { WRITER_IS_HERE, writerOwner } from "../database/writer-owner.ts";
 
 interface DatabaseDeps {
   requestCtx: (apply: boolean) => Ctx;
@@ -159,6 +160,12 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
         if (!answer.plan.blockers.length) checked = { url, password, planHash: answer.plan.planHash };
       }
       return ok("database", "status", answer);
+    },
+    "GET /database/writer": async () => {
+      const ctx = deps.requestCtx(false);
+      if (inspectBrain(ctx).engine !== "postgres") return ok("database", "read", WRITER_IS_HERE);
+      const { database_url: url } = JSON.parse(readFileSync(join(brainDir(ctx), "config.json"), "utf8")) as { database_url: string };
+      return ok("database", "read", await writerOwner(ctx, url, databasePassword(ctx) ?? ""));
     },
     "GET /database/pages-since-move": async () => {
       const ctx = deps.requestCtx(false);

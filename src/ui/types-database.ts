@@ -2,6 +2,7 @@
 
 import type { PostgresAddress } from "../database/address.ts";
 import type { KeptCopies } from "../database/kept-copies.ts";
+import type { WriterOwner } from "../database/writer-owner.ts";
 import type { NewDatabase } from "../database/new-database.ts";
 import type { LocalServer } from "../database/local-servers.ts";
 import type { DatabaseCheck } from "../database/checks.ts";
@@ -102,6 +103,8 @@ export interface DatabaseViewMethods {
   cancelPrivateServer(): Promise<{ isDone: boolean }>;
   useBuiltinDatabase(): Promise<{ isDone: boolean }>;
   startPrivateServer(): Promise<{ isDone: boolean }>;
+  /** Whether another computer writes this brain, and what waits for it. */
+  getDatabaseWriter(): Promise<WriterOwner>;
   /** How many pages were written since the move: the old copy does not have them. */
   getPagesSinceMove(): Promise<{ pages: number }>;
   chooseNewBrainServer(request: { address: PostgresAddress; password: string; useExisting?: boolean }): Promise<NewBrainAnswer>;

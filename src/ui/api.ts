@@ -38,6 +38,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     startPrivateServer: () => impl.startPrivateServer(),
     getDatabaseKept: () => impl.getDatabaseKept(),
     chooseNewBrainServer: (request) => impl.chooseNewBrainServer(request),
+    getDatabaseWriter: () => impl.getDatabaseWriter(),
     getPagesSinceMove: () => impl.getPagesSinceMove(),
     getShellPath: () => impl.getShellPath(),
     setShellPath: (isAdded) => impl.setShellPath(isAdded),

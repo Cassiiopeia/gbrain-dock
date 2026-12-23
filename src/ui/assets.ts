@@ -67,6 +67,7 @@ import viewsSessionStorageStateJs from "../../assets/ui/views/session-storage-st
 import viewsFirstRunJs from "../../assets/ui/views/first-run.js" with { type: "text" };
 import viewsFlowJs from "../../assets/ui/views/flow.js" with { type: "text" };
 import viewsLegacyNoticeJs from "../../assets/ui/views/legacy-notice.js" with { type: "text" };
+import viewsWriterOwnerNoticeJs from "../../assets/ui/views/writer-owner-notice.js" with { type: "text" };
 import viewsGbrainApplyJs from "../../assets/ui/views/gbrain-apply.js" with { type: "text" };
 import viewsGbrainResultJs from "../../assets/ui/views/gbrain-result.js" with { type: "text" };
 import viewsInstallPanelJs from "../../assets/ui/views/install-panel.js" with { type: "text" };
@@ -203,6 +204,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/first-run.js": { body: text(viewsFirstRunJs), contentType: JS },
   "/views/flow.js": { body: text(viewsFlowJs), contentType: JS },
   "/views/legacy-notice.js": { body: text(viewsLegacyNoticeJs), contentType: JS },
+  "/views/writer-owner-notice.js": { body: text(viewsWriterOwnerNoticeJs), contentType: JS },
   "/views/gbrain-apply.js": { body: text(viewsGbrainApplyJs), contentType: JS },
   "/views/gbrain-result.js": { body: text(viewsGbrainResultJs), contentType: JS },
   "/views/install-panel.js": { body: text(viewsInstallPanelJs), contentType: JS },

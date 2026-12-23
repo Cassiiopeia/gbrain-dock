@@ -631,6 +631,7 @@
   "uninstall.plan.yourBrain": "Your own brain",
   "uninstall.plan.database": "PostgreSQL database ({url})",
   "uninstall.plan.databaseUnreadable": "A PostgreSQL database (its address cannot be read)",
+  "uninstall.reason.writerInBackup": "Saving into this database needs the brain folder being deleted ({dir}). The backup made before the removal holds it.",
   "uninstall.reason.onServer": "it is kept on the server; {product} never deletes it",
   "uninstall.keep.database": "{database}: {reason}",
   "uninstall.plan.setAside": "Earlier brain folder GBrain-Dock set aside ({date})",

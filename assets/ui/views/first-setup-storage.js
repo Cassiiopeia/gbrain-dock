@@ -15,13 +15,16 @@ export const storageSummary = (picked) => t(SUMMARY[picked]);
 
 const field = (name, label, value, type = "text") => `<label class="fs-db-field"><span>${esc(label)}</span><input class="input mono" data-fs-db="${name}" type="${type}" value="${esc(value)}" autocomplete="off"></label>`;
 
+/** The server answered well: a change of the address brings the check button back. */
+const isChecked = (answer) => !!answer && (answer.isReady || answer.existingPages !== null);
+
 /** The address of the person's server, and what the check of it said. */
 function existingHtml(form, answer) {
   const said = !answer ? "" : answer.isReady ? `<p class="set-help">${esc(t("firstSetup.serverReady"))}</p>`
     : answer.existingPages !== null ? `<p class="set-help">${esc(t("firstSetup.serverHasBrain", { count: answer.existingPages }))}</p><p class="set-help">${esc(t("firstSetup.serverHasBrainWrites"))}</p><button class="btn btn-sm btn-primary" type="button" data-fs="db-use">${esc(t("firstSetup.useThisBrain"))}</button>`
     : answer.checks.map((check) => `<p class="guide-error">${esc(t(`database.check_.${check.id}`))}: ${esc(t(`database.fail.${check.id}`))}</p>${check.sql ? `<pre class="mono db-sql">${esc(check.sql)}</pre>` : ""}`).join("");
   return `<div class="fs-db-form">${field("host", t("database.host"), form.host)}${field("port", t("database.port"), form.port, "number")}${field("database", t("database.name"), form.database)}${field("user", t("database.user"), form.user)}${field("password", t("database.password"), form.password, "password")}</div>
-    ${said}<button class="btn btn-sm" type="button" data-fs="db-check">${esc(t("database.check"))}</button>`;
+    ${said}${isChecked(answer) ? "" : `<button class="btn btn-sm" type="button" data-fs="db-check">${esc(t("database.check"))}</button>`}`;
 }
 
 export function storageBodyHtml(picked, server, form, answer) {

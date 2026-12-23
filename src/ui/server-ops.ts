@@ -34,6 +34,8 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
       return { data: await api.createDatabase(await readBody()) };
     case "GET /api/database/pages-since-move":
       return { data: await api.getPagesSinceMove() };
+    case "GET /api/database/writer":
+      return { data: await api.getDatabaseWriter() };
     case "GET /api/database/kept":
       return { data: await api.getDatabaseKept() };
     case "GET /api/database/private":

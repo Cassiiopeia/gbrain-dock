@@ -3,6 +3,7 @@
 import { apiFetch, esc, fmtBytes, fmtTime, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { actions, button, note, rowHtml, sectionHtml } from "./set-rows.js";
+import { fetchWriterOwner, writerOwnerRow } from "./writer-owner-notice.js";
 import { returnRows } from "./settings-database-return.js";
 import { postgresChoiceRows } from "./postgres-choice.js";
 import { BACKUP_STARTED } from "./settings-backup.js";
@@ -117,6 +118,7 @@ function bodyRows(view, ui) {
   }
   if (run.phase === "recovering") return [where, note(`<div class="set-help">${esc(t("database.working"))}</div>`)];
   const rows = [where];
+  if (ui.writer) rows.push(writerOwnerRow(ui.writer));
   if (view.ownServerProblem !== null) rows.push(note(`<div class="set-label">${esc(t("database.private.stopped"))}</div><div class="set-help">${esc(t(`database.private.reason.${view.ownServerProblem}`))}</div>`), actions(button("db-private-start", t("database.private.retry"), true)));
   if (view.owedConnection) rows.push(...owedRows(view.owedConnection));
   // gbrain's own words stay one press away: the sentence is in the person's language
@@ -135,7 +137,8 @@ function bodyRows(view, ui) {
   if (view.engine === "postgres") {
     // The counts of the move are news once; afterwards the card says only where the brain is
     rows.push(ui.showResult ? resultRow(view.result) : "", note(`<div class="set-help">${esc(t("database.terminal"))} <span class="mono">${TERMINAL_COMMAND}</span></div>`));
-    rows.push(...returnRows(view, ui));
+    // A copy taken back from a brain another computer writes could never be written here
+    if (!ui.writer) rows.push(...returnRows(view, ui));
     return rows;
   }
   if (run.keptFolder) rows.push(note(`<div class="set-help">${esc(t("database.back.done"))} <span class="mono">${esc(run.keptFolder)}</span></div>`));
@@ -146,7 +149,7 @@ function bodyRows(view, ui) {
 
 /** The whole section; redrawn on every state change. The typed address stays while it is only being checked. */
 export function bindDatabaseSection(container) {
-  const ui = { isFormOpen: false, inventory: null, kept: null, server: null, source: "private", isReturnOpen: false, way: "keep", pagesSince: null, showResult: false };
+  const ui = { isFormOpen: false, inventory: null, kept: null, server: null, source: "private", isReturnOpen: false, way: "keep", pagesSince: null, showResult: false, writer: null };
   let view = null;
   let timer = null;
 
@@ -172,6 +175,11 @@ export function bindDatabaseSection(container) {
       }).catch(() => {}); // a server without these routes keeps the section as it is
     }
     draw();
+    if (view.engine === "postgres") void fetchWriterOwner().then((writer) => {
+      if (!writer || !container.isConnected) return;
+      ui.writer = writer;
+      draw();
+    });
     // Apart from the section: asking a server for sizes can take a while and must not redraw the form
     if (!BUSY.has(view.run.phase)) void apiFetch("/api/database/kept", { timeoutMs: CHECK_TIMEOUT_MS }).then((kept) => {
       ui.kept = kept; // a later redraw (opening the form) keeps the list

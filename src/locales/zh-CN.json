@@ -631,6 +631,7 @@
   "uninstall.plan.yourBrain": "你自己的 brain",
   "uninstall.plan.database": "PostgreSQL 数据库（{url}）",
   "uninstall.plan.databaseUnreadable": "PostgreSQL 数据库（无法读取其地址）",
+  "uninstall.reason.writerInBackup": "向此数据库保存内容需要即将删除的大脑文件夹（{dir}）。删除前制作的备份中包含它。",
   "uninstall.reason.onServer": "保留在服务器上，{product} 不会删除它",
   "uninstall.keep.database": "{database}：{reason}",
   "uninstall.plan.setAside": "GBrain-Dock 保留的之前的大脑文件夹（{date}）",

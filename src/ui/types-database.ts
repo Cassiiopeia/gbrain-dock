@@ -2,16 +2,19 @@
 
 import type { PostgresAddress } from "../database/address.ts";
 import type { DatabaseCheck } from "../database/checks.ts";
+import type { MoveBackStep } from "../database/move-back.ts";
 import type { MovePlan, MoveResult, MoveStep, RollbackLoss } from "../database/move.ts";
 
 export interface DatabaseRun {
-  phase: "idle" | "moving" | "recovering" | "done" | "failed";
-  step: MoveStep | null;
+  phase: "idle" | "moving" | "movingBack" | "recovering" | "done" | "failed";
+  step: MoveStep | MoveBackStep | null;
   error: string | null;
   /** Going back would drop these writes: shown, and dropped only after a yes. */
   loss: RollbackLoss | null;
   /** After looking at an interrupted move; null when not looked at yet. */
   canContinue: boolean | null;
+  /** After moving back: the old brain folder, kept until the person deletes it. */
+  keptFolder: string | null;
 }
 
 export interface DatabaseView {
@@ -42,4 +45,5 @@ export interface DatabaseViewMethods {
   continueDatabaseMove(): Promise<{ started: true }>;
   goBackDatabase(expect?: string): Promise<{ started: true }>;
   keepDatabase(): Promise<{ isDone: boolean }>;
+  moveDatabaseBack(): Promise<{ started: true }>;
 }

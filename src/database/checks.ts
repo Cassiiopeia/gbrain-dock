@@ -38,6 +38,29 @@ function connectionFailure(error: unknown): DatabaseCheck {
   return { id, isOk: false, detail: message, sql: null };
 }
 
+/** Size of the database behind a password-less URL: the free space needed to bring it back is derived from it. */
+export async function databaseBytes(databaseUrl: string, password: string): Promise<number> {
+  const url = new URL(databaseUrl);
+  const mode = url.searchParams.get("sslmode");
+  const sql = new SQL({
+    adapter: "postgres",
+    hostname: url.hostname.replace(/^\[|\]$/g, ""),
+    port: Number(url.port || 5432),
+    database: decodeURIComponent(url.pathname.slice(1)),
+    username: decodeURIComponent(url.username),
+    password,
+    tls: mode === "disable" ? false : { rejectUnauthorized: mode === "verify-full" },
+    max: 1,
+    connectionTimeout: CONNECT_TIMEOUT_SECONDS,
+  });
+  try {
+    const [size] = await sql`SELECT pg_database_size(current_database())::bigint AS bytes`;
+    return Number(size.bytes);
+  } finally {
+    await sql.close();
+  }
+}
+
 /** Every check that can be made; a failed connection ends the list with the reason. */
 export async function checkDatabase(address: PostgresAddress, password: string): Promise<DatabaseCheck[]> {
   const tls = address.tls === "off" ? false : { rejectUnauthorized: address.tls === "verify-full" };

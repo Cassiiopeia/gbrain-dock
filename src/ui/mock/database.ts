@@ -5,13 +5,14 @@ import type { DatabaseViewMethods } from "../types-database.ts";
 export function mockDatabaseMethods(): DatabaseViewMethods {
   const started = async () => ({ started: true as const });
   return {
-    getDatabase: async () => ({ isSupported: true, engine: "pglite", run: { phase: "idle", step: null, error: null, loss: null, canContinue: null }, statusError: null, isInterrupted: false, canGoBack: false, result: null }),
+    getDatabase: async () => ({ isSupported: true, engine: "pglite", run: { phase: "idle", step: null, error: null, loss: null, canContinue: null, keptFolder: null }, statusError: null, isInterrupted: false, canGoBack: false, result: null }),
     checkDatabase: async (request) => ({ checks: [], plan: null, user: request.address.user, isThisComputer: false }),
     linkDatabasePages: async () => ({ isDone: true }),
     moveDatabase: started,
     inspectDatabaseMove: started,
     continueDatabaseMove: started,
     goBackDatabase: started,
+    moveDatabaseBack: started,
     keepDatabase: async () => ({ isDone: true }),
   };
 }

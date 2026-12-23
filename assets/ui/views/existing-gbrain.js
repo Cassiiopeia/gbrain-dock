@@ -4,6 +4,7 @@
 import { apiFetch, esc, navigateTo, productName, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { foundHtml } from "./existing-gbrain-found.js";
+import { startFirstSetupAtCheck } from "./first-setup.js";
 
 const CHOICES = ["use-as-is", "copy", "separate", "later"];
 /** Background work, each off until switched on here; the names match the engine's job names. */
@@ -33,7 +34,8 @@ function jobsHtml() {
 }
 
 function screenHtml() {
-  const never = NEVER_LINES.map((line) => `<li>${esc(t(`existingGbrain.never.${line}`))}</li>`).join("");
+  // A copy moves the tools to it, so entries do change there
+  const never = NEVER_LINES.filter((line) => !(line === "toolEntries" && state.choice === "copy")).map((line) => `<li>${esc(t(`existingGbrain.never.${line}`))}</li>`).join("");
   const will = WILL_LINES.map((line) => `<li>${esc(t(`existingGbrain.will.${line}`, { product: productName() }))}</li>`).join("");
   return `<div class="fs"><div class="fs-stage">
     <header class="fs-top"><img src="/logo.svg" alt="" width="28" height="28"><b>${esc(productName())}</b></header>
@@ -56,7 +58,10 @@ function paint() {
 /** Copy goes through the guided copy screen; the others are answered here. */
 async function submit() {
   const { choice } = state;
-  if (choice === "copy") return navigateTo("first-setup");
+  if (choice === "copy") {
+    startFirstSetupAtCheck();
+    return navigateTo("first-setup");
+  }
   try {
     await apiFetch("/api/existing-gbrain/answer", { method: "POST", body: JSON.stringify({ choice, jobs: choice === "use-as-is" ? [...state.jobs] : undefined }) });
     // A separate brain starts its own install steps; the others go back to the dashboard

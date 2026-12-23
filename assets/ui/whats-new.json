@@ -20,6 +20,14 @@
         }
       },
       {
+        "kind": "new",
+        "text": {
+          "en": "Back up your brain and restore it from Settings > Brain backup, with either database. Restoring keeps the brain you were using.",
+          "ko": "설정 > 브레인 백업에서 브레인을 백업하고 복원할 수 있습니다. 두 데이터베이스 모두 됩니다. 복원해도 쓰던 브레인은 남습니다.",
+          "zh-CN": "可以在“设置 > 大脑备份”中备份和恢复大脑，两种数据库都支持。恢复时会保留之前使用的大脑。"
+        }
+      },
+      {
         "kind": "improved",
         "text": {
           "en": "Uninstalling with data removal now lists and removes the brain folders left by earlier moves. PostgreSQL databases are never deleted; the list shows them with the command to delete them yourself.",

@@ -10,6 +10,7 @@ import { m } from "./i18n.ts";
 import { defaultDocsFolderPath } from "./docs-default.ts";
 import { downloadDir } from "./download.ts";
 import { hostPlatform } from "./platform.ts";
+import { BACKUP_PREFIX } from "../backup/store.ts";
 import { gbrainBackupRoot, KEEP_BACKUPS, listBackups, pruneBackups } from "./gbrain-backup.ts";
 import { ollamaInstallDir, ollamaModelsDir } from "./ollama-install.ts";
 import { listReceipts } from "../harness/receipts.ts";
@@ -100,7 +101,8 @@ export function cleanupBackups(ctx: Ctx): StorageCleanup {
   ]).filter((path): path is string => !!path);
   const cutoff = ctx.now().getTime() - UNREFERENCED_BACKUP_DAYS * 86_400_000;
   for (const name of existsSync(root) ? readdirSync(root) : []) {
-    if (name.startsWith("gbrain-")) continue;
+    // Brain backups are the person's: they stay until deleted by hand
+    if (name.startsWith("gbrain-") || name.startsWith(BACKUP_PREFIX)) continue;
     const dir = join(root, name);
     let modified: number;
     try {

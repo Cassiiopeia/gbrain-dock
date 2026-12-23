@@ -20,7 +20,7 @@ import { findFreePort } from "../serve/ports.ts";
 import { passwordlessUrl } from "./address.ts";
 import { readDatabaseUrl } from "./kept-copies.ts";
 import { checkDatabase, openByUrl, type DatabaseCheck } from "./checks.ts";
-import { checkThisComputer, installProgram, isProgramInstalled } from "./private-server-install.ts";
+import { checkThisComputer, type InstallDeps, installProgram, isProgramInstalled } from "./private-server-install.ts";
 import { serverLayout, type ServerLayout } from "./private-server-layout.ts";
 import { createCluster, endLeftovers, folderIdentifier, postmasterPid, removeStalePidFile, resetPassword, SERVER_USER, serverProcesses, startProcess, stopProcess } from "./private-server-process.ts";
 
@@ -189,14 +189,17 @@ async function replaceLostPassword(ctx: Ctx, layout: ServerLayout, probe?: Keych
 
 export interface SetUpDeps {
   keychain?: KeychainProbe;
+  /** The screen passes a fetch it can cancel. */
+  fetch?: InstallDeps["fetch"];
 }
 
 /** From nothing to a running server; every step is skipped when its result is already there. */
 export async function setUpPrivateServer(ctx: Ctx, onProgress?: ProgressFn, deps: SetUpDeps = {}): Promise<SetUpResult> {
   await checkThisComputer(ctx);
+
   const layout = serverLayout(ctx);
   return exclusive(layout, async () => {
-    await installProgram(ctx, onProgress);
+    await installProgram(ctx, onProgress, { fetch: deps.fetch });
     if (!existsSync(join(layout.data, "PG_VERSION"))) {
       // Stored first: a database folder whose password was never saved could not be opened again
       let secret = await getSecret(ctx, SECRET);

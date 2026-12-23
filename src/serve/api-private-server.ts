@@ -1,0 +1,88 @@
+// /database/private: Dock's own PostgreSQL from the screen. Setting it up runs in the background with progress and
+// can be cancelled (the download continues where it stopped); it ends with the plan of the move, never a password.
+
+import type { Ctx } from "../core/context.ts";
+import { DockError, ok } from "../core/contract.ts";
+import { tlsFetch } from "../core/download.ts";
+import { getSecret } from "../core/secrets.ts";
+import { findLocalServers } from "../database/local-servers.ts";
+import { checkDatabase, databaseBytes } from "../database/checks.ts";
+import { createFreshDatabase } from "../database/new-database.ts";
+import { privateServerState, setUpPrivateServer } from "../database/private-server.ts";
+import { isPrivateServerOffered, NEEDED_BYTES, POSTGRES } from "../database/private-server-release.ts";
+import { parseAddress, passwordlessUrl } from "../database/address.ts";
+import { readDatabaseUrl } from "../database/kept-copies.ts";
+import type { PrivateServerRun, PrivateServerView } from "../ui/types-database.ts";
+import type { RouteHandler } from "./api-system.ts";
+
+export interface PrivateRouteDeps {
+  requestCtx: (apply: boolean) => Ctx;
+  /** Plans the move to this address and remembers it for POST /database/move. */
+  offerMove: (ctx: Ctx, url: string, password: string) => Promise<NonNullable<PrivateServerRun["plan"]>>;
+}
+
+const IDLE: PrivateServerRun = { phase: "idle", step: null, percent: null, error: null, plan: null };
+
+export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, RouteHandler> {
+  let run: PrivateServerRun = IDLE;
+  let cancel: AbortController | null = null;
+
+  /** The address to move to: the server's database, or a fresh one beside it when that one is filled. */
+  const emptyDatabase = async (ctx: Ctx, url: string, password: string): Promise<string> => {
+    const read = readDatabaseUrl(url)!;
+    const address = parseAddress({ host: read.host, port: Number(read.port), database: read.database, user: read.user, tls: "off" });
+    if ((await checkDatabase(address, password)).every((check) => check.isOk)) return url;
+    const made = await createFreshDatabase(address, password, ctx.now());
+    if (!made.isCreated) throw new DockError("internal", "a new database could not be made in Dock's server");
+    return passwordlessUrl({ ...address, database: made.database });
+  };
+
+  const setUp = async (ctx: Ctx, signal: AbortSignal) => {
+    const real = await tlsFetch(ctx);
+    const fetch = ((input: string, init?: RequestInit) => real(input, { ...init, signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal })) as typeof real;
+    const server = await setUpPrivateServer(
+      ctx,
+      ({ phase, pct }) => void (run = { ...run, step: phase.includes("unpack") ? "unpack" : phase.includes("new database") ? "prepare" : "download", percent: pct }),
+      { fetch },
+    );
+    run = { ...run, step: "prepare", percent: null };
+    const password = (await getSecret(ctx, "private-server-password"))!;
+    const url = await emptyDatabase(ctx, server.url, password);
+    await databaseBytes(url, password); // the server answers before the plan is shown
+    run = { ...IDLE, phase: "ready", plan: await deps.offerMove(ctx, url, password) };
+  };
+
+  return {
+    "GET /database/private": async () => {
+      const ctx = deps.requestCtx(false);
+      const isOffered = isPrivateServerOffered();
+      const state = isOffered ? await privateServerState(ctx) : null;
+      const view: PrivateServerView = {
+        isOffered,
+        isSetUp: !!state?.isSetUp,
+        isRunning: !!state?.isRunning,
+        downloadBytes: POSTGRES.zipBytes,
+        diskBytes: NEEDED_BYTES,
+        servers: await findLocalServers(state?.url ? Number(new URL(state.url).port) : null),
+        run,
+      };
+      return ok("database", "status", view);
+    },
+    "POST /database/private/setup": async () => {
+      if (!isPrivateServerOffered()) throw new DockError("bad_request", "Dock cannot set up PostgreSQL on this system yet");
+      if (run.phase === "installing") throw new DockError("bad_request", "it is already being set up");
+      cancel = new AbortController();
+      const { signal } = cancel;
+      run = { ...IDLE, phase: "installing", step: "download" };
+      void setUp(deps.requestCtx(true), signal).catch((error: unknown) => {
+        run = signal.aborted ? IDLE : { ...IDLE, phase: "failed", error: error instanceof Error ? error.message : String(error) };
+      });
+      return ok("database", "started", { started: true }, { apply: true });
+    },
+    "POST /database/private/cancel": async () => {
+      cancel?.abort();
+      run = IDLE;
+      return ok("database", "applied", { isDone: true }, { apply: true });
+    },
+  };
+}

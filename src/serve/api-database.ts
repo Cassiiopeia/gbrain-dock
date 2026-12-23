@@ -20,6 +20,7 @@ import * as move from "../database/move.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
 import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
 import { body, type RouteHandler } from "./api-system.ts";
+import { privateServerRoutes } from "./api-private-server.ts";
 
 interface DatabaseDeps {
   requestCtx: (apply: boolean) => Ctx;
@@ -117,7 +118,15 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     };
   };
 
+  /** The plan of a move into Dock's own server, kept for POST /database/move like a checked address. */
+  const offerMove = async (ctx: Ctx, url: string, password: string) => {
+    const plan = await deps.runJob("check the move to PostgreSQL", () => move.planAfterSync(makeRunner(ctx), url, password));
+    checked = plan.blockers.length ? null : { url, password, planHash: plan.planHash };
+    return plan;
+  };
+
   return {
+    ...privateServerRoutes({ requestCtx: deps.requestCtx, offerMove }),
     "GET /database": async () => ok("database", "status", await view()),
     "POST /database/check": async (req) => {
       requireFree();

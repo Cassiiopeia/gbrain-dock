@@ -34,6 +34,14 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
       return { data: await api.createDatabase(await readBody()) };
     case "GET /api/database/kept":
       return { data: await api.getDatabaseKept() };
+    case "GET /api/database/private":
+      return { data: await api.getPrivateServer() };
+    case "POST /api/database/private/setup":
+      await readBody<Record<string, never>>();
+      return { data: await api.setUpPrivateServer() };
+    case "POST /api/database/private/cancel":
+      await readBody<Record<string, never>>();
+      return { data: await api.cancelPrivateServer() };
     case "POST /api/database/link-pages":
       await readBody<Record<string, never>>();
       return { data: await api.linkDatabasePages() };

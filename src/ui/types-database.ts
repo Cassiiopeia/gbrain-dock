@@ -3,6 +3,7 @@
 import type { PostgresAddress } from "../database/address.ts";
 import type { KeptCopies } from "../database/kept-copies.ts";
 import type { NewDatabase } from "../database/new-database.ts";
+import type { LocalServer } from "../database/local-servers.ts";
 import type { DatabaseCheck } from "../database/checks.ts";
 import type { MoveBackStep } from "../database/move-back.ts";
 import type { Inventory } from "../database/move-back-inventory.ts";
@@ -25,6 +26,27 @@ export interface DatabaseRun {
   keptFolder: string | null;
   /** After moving back: the search index could not be made again, so search is by words only. */
   isSearchLimited: boolean;
+}
+
+export interface PrivateServerRun {
+  phase: "idle" | "installing" | "ready" | "failed";
+  step: "download" | "unpack" | "prepare" | null;
+  percent: number | null;
+  error: string | null;
+  /** After setting up: the move that can start now. */
+  plan: MovePlan | null;
+}
+
+export interface PrivateServerView {
+  /** false where Dock does not set PostgreSQL up yet. */
+  isOffered: boolean;
+  isSetUp: boolean;
+  isRunning: boolean;
+  downloadBytes: number;
+  diskBytes: number;
+  /** Other servers running on this computer. */
+  servers: LocalServer[];
+  run: PrivateServerRun;
 }
 
 export interface DatabaseView {
@@ -59,6 +81,9 @@ export interface DatabaseViewMethods {
   createDatabase(request: { address: PostgresAddress; password: string }): Promise<NewDatabase>;
   /** Databases and brain folders the moves left behind; read-only. */
   getDatabaseKept(): Promise<KeptCopies>;
+  getPrivateServer(): Promise<PrivateServerView>;
+  setUpPrivateServer(): Promise<{ started: true }>;
+  cancelPrivateServer(): Promise<{ isDone: boolean }>;
   linkDatabasePages(): Promise<{ isDone: boolean }>;
   moveDatabase(planHash: string): Promise<{ started: true }>;
   inspectDatabaseMove(): Promise<{ started: true }>;

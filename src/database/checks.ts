@@ -41,7 +41,7 @@ function connectionFailure(error: unknown): DatabaseCheck {
 }
 
 /** A connection from the password-less URL gbrain stores. */
-function openByUrl(databaseUrl: string, password: string): SQL {
+export function openByUrl(databaseUrl: string, password: string): SQL {
   const url = new URL(databaseUrl);
   const host = url.hostname.replace(/^\[|\]$/g, "");
   // A brain set up outside Dock may name no mode: same default as a new address

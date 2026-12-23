@@ -26,6 +26,8 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
     }
     case "GET /api/database":
       return { data: await api.getDatabase() };
+    case "GET /api/database/left-behind":
+      return { data: await api.getDatabaseLeftBehind() };
     case "POST /api/database/check":
       return { data: await api.checkDatabase(await readBody()) };
     case "POST /api/database/link-pages":

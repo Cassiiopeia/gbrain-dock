@@ -14,6 +14,7 @@ export function databaseMethods(calls: EngineCalls): DatabaseViewMethods {
     continueDatabaseMove: () => start("/database/continue"),
     goBackDatabase: (expect) => start("/database/go-back", { expect }),
     moveDatabaseBack: () => start("/database/move-back"),
+    getDatabaseLeftBehind: () => calls.call("GET", "/database/left-behind"),
     keepDatabase: () => calls.call<{ isDone: boolean }>("POST", "/database/keep", {}),
   };
 }

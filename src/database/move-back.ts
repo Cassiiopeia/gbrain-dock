@@ -2,17 +2,19 @@
 // old one was (source paths and gbrain's move record stay in a copied folder), so the old folder is renamed aside.
 // A journal in Dock's state folder lets the next start put it back after a crash at any step.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { writeTextAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { databasePassword } from "../core/database-secret.ts";
-import { realProcessOps } from "../serve/proc.ts";
 import { listAttachmentRows } from "./checks.ts";
 import { planAttachments, uploadAttachments } from "./move-back-files.ts";
-import { type FolderMark, isInsideFolder, readFolderMarks, removeFolderMarks, restoreFolderMarks } from "./move-back-sources.ts";
+import { readInventory } from "./move-back-inventory.ts";
+import { exportFolder, MARKS_COPY_NAME, markSwitched, recoverMoveBack, writeJournal } from "./move-back-journal.ts";
+import { isInsideFolder, readFolderMarks, removeFolderMarks } from "./move-back-sources.ts";
+import { MoveRefusal } from "./move-refusal.ts";
 
 const LONG_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 /** Free space asked for, in multiples of the PostgreSQL database size (export folder plus the new database). */
@@ -30,41 +32,12 @@ export interface BrainCounts {
   pagesBySource: Record<string, number>;
 }
 
-interface Journal {
-  /** The Dock process doing the move: while it lives, nobody else may touch the folders. */
-  pid: number;
-  brainDir: string;
-  asideDir: string;
-  /** Ownership marks of source folders outside the brain folder, as they were */
-  marks: FolderMark[];
-}
-
-const journalPath = (ctx: Ctx) => join(ctx.stateDir, "database-move-back.json");
-
-/**
- * Puts the old brain folder back when a move back did not finish. Plain file moves only, so it works without
- * gbrain or PostgreSQL; call it before the gbrain server starts.
- */
-export function recoverMoveBack(ctx: Ctx, isAlive: (pid: number) => boolean = realProcessOps.isAlive): boolean {
-  if (!existsSync(journalPath(ctx))) return false;
-  const journal = JSON.parse(readFileSync(journalPath(ctx), "utf8")) as Journal;
-  if (journal.pid !== process.pid && isAlive(journal.pid)) return false;
-  // No aside folder: the crash came before the rename and the old brain never moved
-  if (existsSync(journal.asideDir)) {
-    restoreFolderMarks(journal.marks);
-    // Safe to remove: what is here is the half-built copy, the original is the aside folder
-    rmSync(journal.brainDir, { recursive: true, force: true });
-    renameSync(journal.asideDir, journal.brainDir);
-  }
-  rmSync(journalPath(ctx), { force: true });
-  return true;
-}
-
 export function requireFreeSpace(folder: string, databaseBytes: number): void {
   const disk = statfsSync(folder);
   const needed = Math.max(databaseBytes * SPACE_FACTOR, MINIMUM_FREE_BYTES);
   const free = disk.bavail * disk.bsize;
-  if (free < needed) throw new DockError("bad_request", `not enough free space: ${Math.ceil(needed / 1e6)} MB needed, ${Math.floor(free / 1e6)} MB free`);
+  const values = { needed: Math.ceil(needed / 1e6), free: Math.floor(free / 1e6) };
+  if (free < needed) throw new MoveRefusal("space", `not enough free space: ${values.needed} MB needed, ${values.free} MB free`, values);
 }
 
 async function output(runner: GbrainRunner, args: string[]): Promise<unknown> {
@@ -102,6 +75,8 @@ export interface MoveBackRequest {
   /** <gbrain home>/.gbrain */
   brainDir: string;
   databaseBytes: number;
+  /** Runs right after the switch, before the long re-embedding: the new brain has no token yet. */
+  onSwitched: () => Promise<void>;
 }
 
 /**
@@ -111,35 +86,45 @@ export interface MoveBackRequest {
 export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBackRequest, onStep: (step: MoveBackStep) => void): Promise<{ before: BrainCounts; after: BrainCounts; asideDir: string; isSearchLimited: boolean }> {
   const { brainDir } = request;
   requireFreeSpace(dirname(brainDir), request.databaseBytes);
-  const exportRoot = join(ctx.stateDir, "database-move-back-export");
+  const exportRoot = exportFolder(ctx);
   const before = await brainCounts(runner);
   const oldConfig = JSON.parse(readFileSync(join(brainDir, "config.json"), "utf8")) as Record<string, unknown>;
+  const databaseUrl = String(oldConfig.database_url);
+  const readPostgres = () => readInventory(databaseUrl, databasePassword(ctx) ?? "", brainDir);
+  const first = await readPostgres();
   // Refused here, before anything is written, when a file could not be carried
-  const attachments = planAttachments(await listAttachmentRows(String(oldConfig.database_url), databasePassword(ctx) ?? ""), oldConfig.storage as { backend?: string; localPath?: string } | undefined);
+  const attachments = planAttachments(await listAttachmentRows(databaseUrl, databasePassword(ctx) ?? ""), oldConfig.storage as { backend?: string; localPath?: string } | undefined);
 
   const sources = await listSources(runner);
   // gbrain makes the default source's folder itself and only accepts an identical copy elsewhere
   const defaultFolder = sources.find((source) => source.id === "default")?.local_path;
-  if (defaultFolder && !isInsideFolder(brainDir, defaultFolder)) throw new DockError("bad_request", `the default source uses its own folder (${defaultFolder}), which moving back cannot keep yet; nothing was changed`);
+  if (defaultFolder && !isInsideFolder(brainDir, defaultFolder)) throw new MoveRefusal("defaultFolder", `the default source uses its own folder (${defaultFolder}), which moving back cannot keep yet; nothing was changed`, { path: defaultFolder });
 
-  onStep("export");
-  // Only this folder's own earlier export is cleared: gbrain refuses an occupied output path
-  rmSync(exportRoot, { recursive: true, force: true });
-  for (const source of sources) await output(runner, ["export", "--source", source.id, "--dir", join(exportRoot, source.id)]);
   const marks = readFolderMarks(sources.flatMap((source) => (source.local_path && !isInsideFolder(brainDir, source.local_path) ? [source.local_path] : [])));
 
-  onStep("rename");
   // Same parent folder, so the rename stays on one disk and is all or nothing
   const asideDir = `${brainDir}.on-postgres-${ctx.now().toISOString().replace(/[:.]/g, "-")}`;
-  writeTextAtomic(journalPath(ctx), JSON.stringify({ pid: process.pid, brainDir, asideDir, marks } satisfies Journal), { private: true });
+  let embedding: string[] = ["--no-embedding"];
+  let after: BrainCounts;
   try {
+    onStep("export");
+    // Only this folder's own earlier export is cleared: gbrain refuses an occupied output path
+    rmSync(exportRoot, { recursive: true, force: true });
+    // A full plain copy of the brain: nobody else may read it
+    mkdirSync(exportRoot, { recursive: true, mode: 0o700 });
+    chmodSync(exportRoot, 0o700);
+    for (const source of sources) await output(runner, ["export", "--source", source.id, "--dir", join(exportRoot, source.id)]);
+
+    onStep("rename");
+    writeJournal(ctx, { pid: process.pid, brainDir, asideDir, marks });
     renameSync(brainDir, asideDir);
+    writeTextAtomic(join(asideDir, MARKS_COPY_NAME), JSON.stringify(marks, null, 2), { private: true });
     removeFolderMarks(marks);
 
     onStep("create");
     // The vector column gets the width of the model the brain uses; vectors themselves are made after the switch
     const model = oldConfig.embedding_disabled !== true && typeof oldConfig.embedding_model === "string" ? oldConfig.embedding_model : null;
-    const embedding = model && oldConfig.embedding_dimensions ? ["--embedding-model", model, "--embedding-dimensions", String(oldConfig.embedding_dimensions), "--skip-embed-check"] : ["--no-embedding"];
+    embedding = model && oldConfig.embedding_dimensions ? ["--embedding-model", model, "--embedding-dimensions", String(oldConfig.embedding_dimensions), "--skip-embed-check"] : ["--no-embedding"];
     await output(runner, ["init", "--pglite", ...embedding]);
     const configPath = join(brainDir, "config.json");
     const fresh = JSON.parse(readFileSync(configPath, "utf8")) as Record<string, unknown>;
@@ -160,22 +145,25 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
     await uploadAttachments(attachments, { brainDir, asideDir, stageDir: join(exportRoot, "attachments") }, (sourceId, params) => output(runner, ["call", "--source", sourceId, "file_upload", JSON.stringify(params)]));
 
     onStep("compare");
-    const after = await brainCounts(runner);
-    const different = mismatches(before, after);
-    if (different.length) throw new DockError("internal", `the copy does not match (${different.join(", ")}); nothing was changed`);
+    after = await brainCounts(runner);
+    const different = mismatches({ ...before, ...first.live }, after);
+    if (different.length) throw new MoveRefusal("mismatch", `the copy does not match (${different.join(", ")}); nothing was changed`, { details: different.join(", ") });
 
-    rmSync(journalPath(ctx), { force: true }); // from here the new brain is the brain
-    rmSync(exportRoot, { recursive: true, force: true });
-    let isSearchLimited = false;
-    if (embedding[0] !== "--no-embedding") {
-      onStep("embed");
-      // Outside the undo: the brain has moved, and a model that does not answer only limits search until a later run
-      isSearchLimited = (await runner.run(["embed", "--stale"], { timeoutMs: LONG_TIMEOUT_MS })).exitCode !== 0;
-    }
-    return { before, after, asideDir, isSearchLimited };
+    // Someone else may have written to PostgreSQL since the export
+    if ((await readPostgres()).fingerprint !== first.fingerprint) throw new MoveRefusal("changed", "the PostgreSQL brain changed during the move; nothing was changed");
+    markSwitched(ctx);
   } catch (error) {
     // Any failure puts the old folder back before the error is passed on
-    recoverMoveBack(ctx);
+    await recoverMoveBack(ctx);
     throw error;
   }
+
+  await request.onSwitched();
+  let isSearchLimited = false;
+  if (embedding[0] !== "--no-embedding") {
+    onStep("embed");
+    // Outside the undo: the brain has moved, and a model that does not answer only limits search until a later run
+    isSearchLimited = (await runner.run(["embed", "--stale"], { timeoutMs: LONG_TIMEOUT_MS })).exitCode !== 0;
+  }
+  return { before, after, asideDir, isSearchLimited };
 }

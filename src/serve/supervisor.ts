@@ -49,6 +49,8 @@ import { snapshotLegacyConnections } from "../harness/legacy-notice.ts";
 import { Steady } from "./steady.ts";
 
 export interface SupervisorDeps {
+  /** Repairs left by a stopped start: runs with the serve lock held, before the server and the API. */
+  beforeServer?: (ctx: Ctx) => Promise<void>;
   server?: ServerDeps;
   /** Process list the user's own gbrain server is looked up in (tests pass a stub); default: the real list. */
   processList?: () => Promise<ProcessCommandLine[] | null>;
@@ -351,6 +353,8 @@ export async function startSupervisor(ctx: Ctx, deps: SupervisorDeps = {}): Prom
 }
 
 async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Promise<Supervisor> {
+  // Under the lock and before anything opens the brain
+  await deps.beforeServer?.(ctx);
   await claimUiPort(ctx, deps, readSupervisor(ctx));
   claimPortChange(ctx, process.pid);
   rmSync(stopRequestPath(ctx), { force: true });

@@ -8,7 +8,6 @@ const POLL_MS = 1000;
 const CHECK_TIMEOUT_MS = 180000;
 const STEPS = ["quiesce", "drain", "schema", "copy", "indexes", "verify", "cutover", "flip", "doctor"];
 const BACK_STEPS = ["export", "rename", "create", "import", "compare", "embed"];
-const NOT_CARRIED = ["versions", "tokens", "oauth", "history"];
 const BUSY = new Set(["moving", "movingBack", "recovering"]);
 /** Same rule as isThisComputer in src/database/address.ts. */
 const isLocalHost = (host) => host === "localhost" || host === "::1" || host === "[::1]" || host.startsWith("127.");
@@ -78,13 +77,18 @@ function lossRows(loss) {
   ];
 }
 
-/** What export and import cannot bring along is listed before anything starts. */
+/** What export and import cannot bring along is counted and listed before anything can start. */
 function moveBackRows(ui) {
   if (!ui.isMoveBackOpen) return [actions(button("db-move-back-open", t("database.back.open")))];
-  const items = NOT_CARRIED.map((name) => `<li>${esc(t(`database.back.lost.${name}`))}</li>`).join("");
+  const cancel = button("db-move-back-cancel", t("database.keep"));
+  if (!ui.inventory) return [note(`<div class="set-help">${esc(t("database.back.counting"))}</div>`), actions(cancel)];
+  const { leftBehind, hasOutsideFolders } = ui.inventory;
+  const items = leftBehind.map((item) => `<li>${esc(t(`database.back.lost.${item.kind}`, { count: item.count, tables: item.tables ?? "" }))}</li>`).join("");
+  const lost = items ? `<div class="set-label">${esc(t("database.back.title"))}</div><ul class="set-help">${items}</ul>` : "";
+  const lines = ["database.back.stays", ...(hasOutsideFolders ? ["database.back.folders"] : []), "database.back.reindex"];
   return [
-    note(`<div class="set-label">${esc(t("database.back.title"))}</div><ul class="set-help">${items}</ul><div class="set-help">${esc(t("database.back.stays"))}</div><div class="set-help">${esc(t("database.back.reindex"))}</div>`),
-    actions(button("db-move-back-cancel", t("database.keep")), button("db-move-back", t("database.back.start"), true)),
+    note(`${lost}${lines.map((key) => `<div class="set-help">${esc(t(key))}</div>`).join("")}`),
+    actions(cancel, button("db-move-back", t("database.back.start"), true)),
   ];
 }
 
@@ -99,7 +103,7 @@ function bodyRows(view, ui) {
   }
   if (run.phase === "recovering") return [where, note(`<div class="set-help">${esc(t("database.working"))}</div>`)];
   const rows = [where];
-  if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div><div class="set-help">${esc(run.error)}</div>`));
+  if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div><div class="set-help">${esc(run.refusal ? t(`database.back.reason.${run.refusal.reason}`, run.refusal.values) : run.error)}</div>`));
   // Without a status the move buttons cannot be offered; everything already known stays, with a way to ask again
   if (view.statusError) rows.push(note(`<div class="set-label">${esc(t("database.statusFailed"))}</div><div class="set-help">${esc(view.statusError)}</div>`), actions(button("db-retry", t("database.retryStatus"))));
   if (run.loss) return [...rows, ...lossRows(run.loss)];
@@ -124,7 +128,7 @@ function bodyRows(view, ui) {
 
 /** The whole section; redrawn on every state change. The typed address stays while it is only being checked. */
 export function bindDatabaseSection(container) {
-  const ui = { isFormOpen: false, isMoveBackOpen: false };
+  const ui = { isFormOpen: false, isMoveBackOpen: false, inventory: null };
   let view = null;
   let timer = null;
 
@@ -202,7 +206,19 @@ export function bindDatabaseSection(container) {
       ui.isMoveBackOpen = isOpen;
       draw();
     };
-    act("#db-move-back-open", showMoveBack(true));
+    act("#db-move-back-open", async () => {
+      ui.inventory = null;
+      await showMoveBack(true)();
+      try {
+        ui.inventory = await apiFetch("/api/database/left-behind", { timeoutMs: CHECK_TIMEOUT_MS });
+      } catch (error) {
+        // Without the list there is nothing to agree to: close it again
+        ui.isMoveBackOpen = false;
+        draw();
+        throw error;
+      }
+      draw();
+    });
     act("#db-move-back-cancel", showMoveBack(false));
     act("#db-move-back", async () => {
       ui.isMoveBackOpen = false;

@@ -3,12 +3,16 @@
 import type { PostgresAddress } from "../database/address.ts";
 import type { DatabaseCheck } from "../database/checks.ts";
 import type { MoveBackStep } from "../database/move-back.ts";
+import type { Inventory } from "../database/move-back-inventory.ts";
+import type { RefusalReason } from "../database/move-refusal.ts";
 import type { MovePlan, MoveResult, MoveStep, RollbackLoss } from "../database/move.ts";
 
 export interface DatabaseRun {
   phase: "idle" | "moving" | "movingBack" | "recovering" | "done" | "failed";
   step: MoveStep | MoveBackStep | null;
   error: string | null;
+  /** A refusal the screen can say in its own language; null for other errors. */
+  refusal: { reason: RefusalReason; values: Record<string, string | number> } | null;
   /** Going back would drop these writes: shown, and dropped only after a yes. */
   loss: RollbackLoss | null;
   /** After looking at an interrupted move; null when not looked at yet. */
@@ -50,4 +54,6 @@ export interface DatabaseViewMethods {
   goBackDatabase(expect?: string): Promise<{ started: true }>;
   keepDatabase(): Promise<{ isDone: boolean }>;
   moveDatabaseBack(): Promise<{ started: true }>;
+  /** What moving back would not bring along, with numbers; read-only. */
+  getDatabaseLeftBehind(): Promise<Pick<Inventory, "leftBehind" | "hasOutsideFolders">>;
 }

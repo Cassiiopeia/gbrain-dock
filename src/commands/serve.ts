@@ -39,8 +39,7 @@ import { computeStatus } from "./status.ts";
 import { errorMessage } from "../core/errors.ts";
 import { DISPLAY_NAME, PRODUCT_NAME } from "../core/product.ts";
 import { labels, m } from "../core/i18n.ts";
-import { recoverMoveBack } from "../database/move-back.ts";
-import { endOrphanGbrainRuns } from "../serve/orphan-runs.ts";
+import { finishInterruptedMoveBack } from "./move-back-startup.ts";
 
 export interface ServeDeps extends SupervisorDeps {
   /** Record uncaught errors in the log before the process ends (set by the CLI, not by tests). */
@@ -201,11 +200,7 @@ export async function serveCommand(ctx: Ctx, args: ParsedArgs, deps: ServeDeps =
   pruneOldLogs(ctx, ctx.now().getTime());
   // A self update starts the new exe the way this one was started (tray or not, same --home and --port).
   const relaunch = deps.relaunch ?? ((c: Ctx, exe: string) => supervisorCommand(c, [exe], args, process.platform, args.flags.tray === true));
-  // A move back to the built-in database that died halfway: restore the folder before anything opens the brain
-  // Its children first: a leftover gbrain command would keep writing while folders are put back
-  await endOrphanGbrainRuns(ctx);
-  recoverMoveBack(ctx);
-  const sup = await startSupervisor(ctx, { ...deps, relaunch });
+  const sup = await startSupervisor(ctx, { ...deps, relaunch, beforeServer: finishInterruptedMoveBack });
   // The installed app is listed in Apps & features with its current version (refreshed at every start, so an update
   // shows the new one) and in the Start Menu, so it can be reopened from Windows search.
   if (isSameFile(process.execPath, installLayout(ctx).exe)) {

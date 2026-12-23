@@ -11,6 +11,9 @@ import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { parseAddress, passwordlessUrl, isThisComputer } from "../database/address.ts";
 import { checkDatabase, databaseBytes, isTargetHalfSetUp } from "../database/checks.ts";
 import { moveBack } from "../database/move-back.ts";
+import { readInventory } from "../database/move-back-inventory.ts";
+import { MoveRefusal } from "../database/move-refusal.ts";
+import { forgetPendingToken } from "../database/move-back-journal.ts";
 import * as move from "../database/move.ts";
 import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
 import { body, type RouteHandler } from "./api-system.ts";
@@ -26,7 +29,7 @@ interface DatabaseDeps {
   platform?: string;
 }
 
-const IDLE: DatabaseRun = { phase: "idle", step: null, error: null, loss: null, canContinue: null, keptFolder: null, stopReason: null, isSearchLimited: false };
+const IDLE: DatabaseRun = { phase: "idle", step: null, error: null, refusal: null, loss: null, canContinue: null, keptFolder: null, stopReason: null, isSearchLimited: false };
 const BUSY_PHASES = new Set<DatabaseRun["phase"]>(["moving", "movingBack", "recovering"]);
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -49,7 +52,8 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     run = { ...IDLE, phase };
     const ctx = deps.requestCtx(true);
     void deps.runJob(label, async () => task(ctx, makeRunner(ctx))).then(after).catch((error) => {
-      run = { ...run, phase: "failed", error: messageOf(error) };
+      const refusal = error instanceof MoveRefusal ? { reason: error.reason, values: error.values } : null;
+      run = { ...run, phase: "failed", error: messageOf(error), refusal };
     });
     return ok("database", "started", { started: true }, { apply: true });
   };
@@ -163,6 +167,14 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       run = IDLE;
       return ok("database", "applied", { isDone: true }, { apply: true });
     },
+    "GET /database/left-behind": async () => {
+      const ctx = deps.requestCtx(false);
+      const folder = brainDir(ctx);
+      const { database_url: databaseUrl } = JSON.parse(readFileSync(join(folder, "config.json"), "utf8")) as { database_url?: string };
+      if (!databaseUrl) throw new DockError("bad_request", "the brain is not on PostgreSQL");
+      const { leftBehind, hasOutsideFolders } = await readInventory(databaseUrl, databasePassword(ctx) ?? "", folder);
+      return ok("database", "read", { leftBehind, hasOutsideFolders });
+    },
     // Keeps what is in PostgreSQL now (unlike go-back): export, rebuild the built-in database, compare, then switch
     "POST /database/move-back": async () => {
       requireFree();
@@ -172,10 +184,15 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
         const folder = brainDir(ctx);
         const { database_url: databaseUrl } = JSON.parse(readFileSync(join(folder, "config.json"), "utf8")) as { database_url: string };
         const size = await databaseBytes(databaseUrl, databasePassword(ctx) ?? "");
-        const moved = await moveBack(ctx, runner, { brainDir: folder, databaseBytes: size }, (step) => void (run = { ...run, step }));
-        move.forgetMoveRecord(ctx);
         // After the comparison on purpose: a failed copy must not have replaced the stored token
-        await deps.issueToken(ctx, runner);
+        const onSwitched = async () => {
+          move.forgetMoveRecord(ctx);
+          await deps.issueToken(ctx, runner);
+          // Now, not after the job: re-embedding may take hours and can be cut off
+          await deps.reconnectTools(ctx);
+          forgetPendingToken(ctx);
+        };
+        const moved = await moveBack(ctx, runner, { brainDir: folder, databaseBytes: size, onSwitched }, (step) => void (run = { ...run, step }));
         run = { ...IDLE, phase: "done", keptFolder: moved.asideDir, isSearchLimited: moved.isSearchLimited };
       }, () => deps.reconnectTools(deps.requestCtx(true)));
     },

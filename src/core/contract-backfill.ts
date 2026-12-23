@@ -99,3 +99,13 @@ export interface BackfillProgress extends BackfillCounts {
   /** Why the import is paused, in words for the screen. */
   message: string | null;
 }
+
+/** Automatic saving of Claude Code and Codex conversations, as the screens show it. */
+export interface AutoSaveStatus {
+  isOn: boolean;
+  lastSavedAt: string | null;
+  /** Connected profiles whose conversations it saves. */
+  tools: string[];
+  /** Connected profiles left to gbrain's own capture hooks. */
+  toolsWithOwnHooks: string[];
+}

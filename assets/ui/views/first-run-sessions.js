@@ -3,7 +3,7 @@
 
 import { showToast, apiFetch, esc, navigateTo } from "../core.js";
 import { t } from "../i18n.js";
-import { rowHtml, sectionHtml } from "./set-rows.js";
+import { rowHtml, sectionHtml, toggleHtml } from "./set-rows.js";
 import { mountBackfill } from "./backfill.js";
 import { loadSessionStorageState } from "./session-storage-state.js";
 import { isAiMissing } from "./ai-connection.js";
@@ -34,6 +34,7 @@ export function mountSessionsStep(outer, { finish }) {
   host.innerHTML = `
     <div id="fr-tools-section">${sectionHtml({ title: t("firstRunSessions.toolsTitle") }, [`<div class="set-row"><div class="set-text"><div class="set-help">${t("firstRunSessions.loading")}</div></div></div>`])}</div>
     <div id="fr-notes"></div>
+    <div id="fr-autosave"></div>
     <div id="fr-backfill"></div>
     <div class="row" id="fr-ai" hidden><span class="muted">${t("firstRunSessions.aiLater")}</span><button class="btn btn-sm" type="button" data-act="ai">${t("firstRunSessions.connectAi")}</button></div>
     <div class="row first-run-actions">
@@ -50,6 +51,8 @@ export function mountSessionsStep(outer, { finish }) {
     host.querySelector("#fr-ai").hidden = !hasNoAi;
     const about = state.isSessionStorageOn === true ? t("firstRunSessions.toolsAbout") : state.isSessionStorageOn === false ? t("firstRunSessions.toolsAboutOff") : "";
     host.querySelector("#fr-tools-section").innerHTML = sectionHtml({ title: t("firstRunSessions.toolsTitle"), about }, rows);
+    // Offered on: the button that ends the setup turns saving on unless the person switches it off here
+    if (state.isSessionStorageOn) host.querySelector("#fr-autosave").innerHTML = `<section class="set-section"><div class="card set-card">${rowHtml({ label: t("firstRunSessions.autoSaveLabel"), control: toggleHtml("fr-autosave-on", true, t("firstRunSessions.autoSaveLabel")) })}</div></section>`;
     const lines = noteLines(state, hasNoAi);
     if (!lines.length) return;
     const enable = state.isSessionStorageOn && state.isSecretMaskingOn === false
@@ -77,8 +80,12 @@ export function mountSessionsStep(outer, { finish }) {
       });
     }
     if (act === "done") {
-      finish();
-      void navigateTo("sessions");
+      const autoSave = host.querySelector("#fr-autosave-on");
+      const saved = autoSave ? apiFetch("/api/capture", { method: "POST", body: JSON.stringify({ autoSave: autoSave.checked }) }).catch((error) => showToast(error.message, "err")) : Promise.resolve();
+      void saved.then(() => {
+        finish();
+        void navigateTo("sessions");
+      });
     } else if (act === "ai") {
       finish();
       void navigateTo("settings", { focusId: "set-nav-llm" });

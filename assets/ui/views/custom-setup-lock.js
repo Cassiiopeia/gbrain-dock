@@ -36,6 +36,8 @@ const CONTROLS = [
   [".sch-day", "schedule.days"],
   ["#sch-times", "schedule.times"],
   ["#set-store-sessions", "capture.sessions"],
+  ["#set-store-sessions", "capture.autoSave"],
+  ["#fr-autosave-on", "capture.autoSave"],
   ["#set-store-mask", "capture.maskSecrets"],
   ["#set-store-skip", "capture.shouldSkipNonConversations"],
   ['input[name="set-recall-mode"]', "recall.mode", "recall.enabled"],

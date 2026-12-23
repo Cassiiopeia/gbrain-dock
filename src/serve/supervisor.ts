@@ -23,6 +23,7 @@ import { createUiToken, readSupervisor, stopRequestPath, supervisorPath, uiToken
 import { GbrainServer, type ServerDeps } from "./server.ts";
 import { OllamaService, type OllamaDeps } from "./ollama.ts";
 import { saveOllamaCpuOnly } from "./ollama-url.ts";
+import { AutoSaveService } from "../maintenance/auto-save.ts";
 import { BackfillService } from "../maintenance/backfill.ts";
 import { BackgroundSummaries } from "../maintenance/background-summary.ts";
 import { startMetrics } from "../metrics/collect.ts";
@@ -134,7 +135,7 @@ async function claimUiPort(ctx: Ctx, deps: SupervisorDeps, existing: SupervisorR
 }
 
 /** Everything the supervisor owns besides the engine API. */
-type Services = Pick<Supervisor, "server" | "queue" | "ollama" | "maintenance" | "gbrainUpdate" | "flow" | "watch"> & { scheduler: MaintenanceScheduler; background: BackgroundSummaries; backfill: BackfillService; metrics: { stop(): void }; jobs: JobRunner };
+type Services = Pick<Supervisor, "server" | "queue" | "ollama" | "maintenance" | "gbrainUpdate" | "flow" | "watch"> & { scheduler: MaintenanceScheduler; background: BackgroundSummaries; backfill: BackfillService; autoSave: AutoSaveService; metrics: { stop(): void }; jobs: JobRunner };
 
 /**
  * Chunks written while Ollama or the embedding model was missing have no embedding yet: one maintenance run of
@@ -216,7 +217,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
     isBusy: () => maintenance.isRunning,
     summarize: () => void maintenance.start({ trigger: "background", steps: ["summarize"] }),
   });
-  const backfill = new BackfillService({
+  const session = {
     requestCtx: () => {
       const config = loadConfig(ctx.stateDir);
       config.port = ctx.config.port;
@@ -226,8 +227,9 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
     },
     isServerUp: () => server.snapshot().state === "running",
     fetch: deps.fetch,
-    log: (line) => server.log.write("backfill", line),
-  });
+  };
+  const backfill = new BackfillService({ ...session, log: (line) => server.log.write("backfill", line) });
+  const autoSave = new AutoSaveService({ ...session, log: (line) => server.log.write("auto-save", line) });
   const metrics = startMetrics(ctx, { fetch: deps.fetch, tickMs: deps.scheduleTickMs === 0 ? 0 : undefined, log: (line) => server.log.write("metrics", line) });
   const onboarding = makeOnboarding(ctx, deps, server, queue, ollama, maintenance);
   const isScheduleOn = deps.scheduleTickMs !== 0;
@@ -237,7 +239,8 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
     {
       scheduler: { start: () => isScheduleOn && scheduler.start(), stop: () => scheduler.stop() },
       summaries: { start: () => isScheduleOn && background.start(), stop: () => background.stop() },
-      backfill: { start: () => isScheduleOn && backfill.resumeIfInterrupted() },
+      // Saving conversations writes session pages like the import does, so it follows the same switch
+      backfill: { start: () => void (isScheduleOn && (backfill.resumeIfInterrupted(), autoSave.start())), stop: () => autoSave.stop() },
       watch: { start: () => onboarding.watch.start(), stop: () => onboarding.watch.stop() },
       gbrainUpdate: { start: () => gbrainUpdate.start(), stop: () => gbrainUpdate.stop() },
       // Managed omp/pi files follow the running app: a new version brings new extension and MCP entry renders.
@@ -247,7 +250,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
     },
     (line) => server.log.write("existing-gbrain", line),
   );
-  return { server, queue, ollama, maintenance, gbrainUpdate, scheduler, background, backfill, metrics, jobs, ...onboarding };
+  return { server, queue, ollama, maintenance, gbrainUpdate, scheduler, background, backfill, autoSave, metrics, jobs, ...onboarding };
 }
 
 /** Ollama first: the gbrain server embeds queries through it from its first request on. The jobs follow as far as the user's own gbrain allows. */
@@ -314,6 +317,7 @@ function makeShutdown(ctx: Ctx, deps: SupervisorDeps, services: Services, api: R
     stopping = (async () => {
       clearInterval(poll);
       services.scheduler.stop();
+      services.autoSave.stop();
       services.gbrainUpdate.stop();
       services.background.stop();
       services.metrics.stop();
@@ -380,7 +384,7 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   if (previous) server.log.write("gbrain-dock", `last self update: ${previous.outcome} ${previous.fromVersion} -> ${previous.targetVersion} (running ${previous.runningVersion ?? "none"})${previous.error ? `: ${previous.error}` : ""}`);
   startServices(ctx, deps, services);
   if (deps.scheduleTickMs !== 0) autoUpdate.start();
-  const { scheduler: _scheduler, background: _background, backfill: _backfill, metrics: _metrics, ...owned } = services;
+  const { scheduler: _scheduler, background: _background, backfill: _backfill, autoSave: _autoSave, metrics: _metrics, ...owned } = services;
   const shutdown = makeShutdown(ctx, deps, services, api, lock, autoUpdate);
   control.stop = shutdown.stop;
   return { ...owned, selfUpdate, autoUpdate, token, uiPort: ctx.config.uiPort, ...shutdown };

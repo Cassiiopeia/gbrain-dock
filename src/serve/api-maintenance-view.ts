@@ -2,6 +2,7 @@
 
 import type { Ctx } from "../core/context.ts";
 import { ok, type MaintenanceStatus } from "../core/contract.ts";
+import { autoSaveStatus } from "../maintenance/auto-save-targets.ts";
 import { listRecentCaptures } from "../maintenance/captures.ts";
 import { buildProgress } from "../maintenance/progress.ts";
 import { buildSessionsOverview } from "../maintenance/sessions-overview.ts";
@@ -47,6 +48,7 @@ export function maintenanceViewRoutes(deps: MaintenanceViewDeps): Record<string,
       const limit = Number(url.searchParams.get("limit"));
       return ok("captures", "status", listRecentCaptures(deps.requestCtx(false), limit > 0 ? Math.min(limit, 200) : 20));
     },
+    "GET /captures/auto-save": async () => ok("captures", "status", await autoSaveStatus(deps.requestCtx(false))),
     "GET /sessions": async (_req, url) => ok("sessions", "status", buildSessionsOverview(deps.requestCtx(false), sessionsQuery(url))),
   };
 }

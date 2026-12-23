@@ -51,7 +51,7 @@ export async function discoverBackfillProfiles(ctx: Ctx): Promise<ProfileSource[
 }
 
 /** Id and start time of a session: from the head of its file (read further until they show), else from the file name and its modified time. Null when there is no id at all. */
-async function readMeta(source: BackfillSource, path: string, size: number, mtimeMs: number): Promise<{ sessionId: string; startedAt: string } | null> {
+export async function readSessionMeta(source: BackfillSource, path: string, size: number, mtimeMs: number): Promise<{ sessionId: string; startedAt: string } | null> {
   const fileName = basename(path).replace(/\.jsonl$/i, "");
   let found = { sessionId: "", startedAt: "" };
   for (const bytes of HEAD_STEPS) {
@@ -93,7 +93,7 @@ export async function listProfileSessions(profile: ProfileSource): Promise<{ ref
         if (cached?.signature !== signature) {
           let ref: SessionRef | null = null;
           try {
-            const meta = await readMeta(source, path, stat.size, stat.mtimeMs);
+            const meta = await readSessionMeta(source, path, stat.size, stat.mtimeMs);
             if (meta) ref = { profileId: profile.id, tool: profile.tool, slugTool: profile.slugTool, path, size: stat.size, changeStamp: signature, sessionId: meta.sessionId, startedAt: meta.startedAt, day: localDate(new Date(meta.startedAt)) };
           } catch {
             // Unreadable (locked or removed): counted as unreadable below.

@@ -306,7 +306,8 @@ function captureMethods(state: MockState): Pick<EngineAdapter, "getCapture" | "g
       return getCapture();
     },
     async updateCapture(patch) {
-      const { recall, ...rest } = patch;
+      const { recall, autoSave, ...rest } = patch;
+      if (typeof autoSave === "boolean") state.capture.autoSave = { ...state.capture.autoSave, isOn: autoSave };
       state.capture = { ...state.capture, ...rest, recall: recall ? applyRecallPatch(state.capture.recall, recall) : state.capture.recall };
       const { sessions, maskSecrets, schedule } = state.capture;
       pushLog(state, "info", "capture", `Updated capture settings (sessions=${sessions}, maskSecrets=${maskSecrets}, schedule=${schedule})`);

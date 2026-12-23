@@ -358,6 +358,7 @@
   "dashboardWindowNotice.openAppWindow": "在应用窗口中打开",
   "dashboardWindowNotice.openFailed": "无法打开应用窗口。请在详情中查看原因。",
   "dashboardWindowNotice.opened": "已打开应用窗口",
+  "dashboardWindowNotice.behind": "应用窗口被其他窗口遮挡。请在任务栏中点击它。",
   "failureGroup.details": "详情",
   "failureGroup.failedCount": "失败 {count} 项",
   "failureGroup.retry": "重试",

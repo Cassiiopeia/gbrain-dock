@@ -604,6 +604,8 @@
   "update.step.swapping": "正在替换程序文件。",
   "update.step.restartingNew": "正在退出 {product} 并以新版本重新启动。",
   "update.step.restartingInstalled": "正在从已安装的 {product} 重新启动。",
+  "window.01": "浏览器未能打开。请手动打开此地址：{url}",
+  "window.02": "窗口已打开，但被其他窗口遮挡。请在任务栏中点击它。",
   "uninstall.step.harness": "移除 AI 工具连接（harness remove）",
   "uninstall.step.autostart": "关闭开机自启",
   "uninstall.step.bunPath": "从用户 PATH 中移除 {product} 添加的 bun 文件夹",

@@ -4,6 +4,7 @@
 import { ok } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { uiUrl } from "../core/endpoints.ts";
+import { m } from "../core/i18n.ts";
 import type { AppLog } from "../core/app-log.ts";
 import { openUiWindow, type OpenResult } from "../ui/window/open.ts";
 import type { RouteHandler } from "./api-system.ts";
@@ -23,8 +24,11 @@ export function windowRoutes(deps: WindowRouteDeps): Record<string, RouteHandler
     "POST /ui/window/open": async () => {
       running ??= open(uiUrl(deps.ctx.config.uiPort)).finally(() => (running = null));
       const result = await running;
-      const opened = result.mode === "webview2";
-      return ok("ui-window", opened ? "opened" : "not_opened", { opened, mode: result.mode, reason: opened ? null : result.fallbacks.join("; ") || null }, { apply: true });
+      // A window Windows left behind the others is not "opened" for the person who clicked
+      const isBehind = result.mode === "webview2" && result.isBehindOtherWindows === true;
+      const opened = result.mode === "webview2" && !isBehind;
+      const reason = isBehind ? m("window.02") : opened ? null : result.fallbacks.join("; ") || null;
+      return ok("ui-window", opened ? "opened" : isBehind ? "behind" : "not_opened", { opened, mode: result.mode, reason }, { apply: true });
     },
   };
 }

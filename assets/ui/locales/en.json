@@ -358,6 +358,7 @@
   "dashboardWindowNotice.openAppWindow": "Open in app window",
   "dashboardWindowNotice.openFailed": "Could not open the app window. See Details for the reason.",
   "dashboardWindowNotice.opened": "App window opened",
+  "dashboardWindowNotice.behind": "The app window is behind other windows. Click it on the taskbar.",
   "failureGroup.details": "Details",
   "failureGroup.failedCount": "{count} failed",
   "failureGroup.retry": "Retry",

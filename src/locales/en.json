@@ -604,6 +604,8 @@
   "update.step.swapping": "Replacing the program files.",
   "update.step.restartingNew": "Stopping {product} and restarting with the new version.",
   "update.step.restartingInstalled": "Restarting from the installed {product}.",
+  "window.01": "The browser did not open. Open this address yourself: {url}",
+  "window.02": "The window is open but stayed behind other windows. Click it on the taskbar.",
   "uninstall.step.harness": "Remove AI tool connections (harness remove)",
   "uninstall.step.autostart": "Turn off start at sign-in",
   "uninstall.step.bunPath": "Remove the bun folder {product} added to the user PATH",

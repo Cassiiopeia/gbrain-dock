@@ -22,6 +22,7 @@ import { isHeadless } from "../../core/headless.ts";
 import { WINDOW_EXIT } from "./host.ts";
 import { webviewRuntime, type WebviewRuntime } from "./runtime.ts";
 import { hostPlatform, type Platform } from "../../core/platform.ts";
+import { m } from "../../core/i18n.ts";
 import {
   clearWindowFallback,
   isDuplicateOpen,
@@ -46,6 +47,8 @@ export interface OpenResult {
   /** The same page was opened outside the WebView2 window moments ago; nothing was opened again. */
   isReused?: boolean;
   pid?: number | null;
+  /** Line for the person when no page was shown; carries the address to open by hand. */
+  message?: string;
   /** Why earlier paths were skipped, in order. */
   fallbacks: string[];
 }
@@ -78,6 +81,8 @@ export interface OpenDeps {
   runtime?: () => Promise<WebviewRuntime>;
   /** Try the WebView2 window only and open nothing else when it fails (the dashboard's "Open in app window" button). */
   webviewOnly?: boolean;
+  /** Shows a line to the person in the terminal (default: stderr, so the JSON result on stdout stays clean). */
+  notify?: (message: string) => void;
   /** Extra log line sink (serve also writes to its own log). */
   log?: (message: string) => void;
   /** Platform description (tests pass platformFor("darwin")). */
@@ -276,7 +281,10 @@ export async function openUiWindow(ctx: Ctx, url: string, deps: OpenDeps = {}): 
     if (!isStarted || (exitCode !== null && exitCode !== 0)) {
       const reason = isStarted ? `open exited with code ${exitCode}` : "open could not be started";
       write(`default browser not opened: ${reason}; the page is at ${url}`);
-      return { mode: "none", pid: child.pid, fallbacks: [`default browser: ${reason}`] };
+      // No page on screen: the address goes to the terminal and the result, not only to the log
+      const message = m("window.01", { url });
+      (deps.notify ?? ((line) => void process.stderr.write(`${line}\n`)))(message);
+      return { mode: "none", pid: child.pid, message, fallbacks: [`default browser: ${reason}`] };
     }
     write(exitCode === 0 ? "opened by: default browser (open)" : `default browser asked to open (open still running after ${BROWSER_OPEN_WAIT_MS / 1000}s)`);
     rememberOpen(ctx, url, "browser");

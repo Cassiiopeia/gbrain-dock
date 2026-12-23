@@ -27,7 +27,9 @@ function noticeHtml(notice) {
 async function openAppWindow() {
   try {
     const result = await apiFetch("/api/window/open", { method: "POST", body: "{}" });
-    showToast(result.opened ? t("dashboardWindowNotice.opened") : t("dashboardWindowNotice.openFailed"), result.opened ? undefined : "err");
+    // webview2 without "opened": the window exists but stayed behind other windows
+    const failureKey = result.mode === "webview2" ? "dashboardWindowNotice.behind" : "dashboardWindowNotice.openFailed";
+    showToast(result.opened ? t("dashboardWindowNotice.opened") : t(failureKey), result.opened ? undefined : "err");
   } catch (error) {
     // Event handlers have no caller to report to: the toast is the user-visible failure.
     showToast(error.message, "err");

@@ -51,8 +51,8 @@ const NAMED: Record<string, string[]> = {
 /** Skills a new brain ships with; only those added on top are the person's. */
 const BUILT_IN_SKILL_COUNT = 3;
 /** Settings every brain writes itself; the embedding ones travel in the config file. */
-const OWN_SETTING = /^(version|engine|embed\..*|embedding_.*|persistence\..*|trust\..*|write_gate\..*|shared_skills\..*|graduation\..*|search\.mode_source)$/;
-const DEFAULT_SETTINGS: Record<string, string> = { chunk_strategy: "semantic", "search.mode": "conservative", "search.reranker.enabled": "false" };
+const OWN_SETTING = /^(version|engine|embed\..*|embedding_.*|persistence\..*|trust\..*|write_gate\..*|shared_skills\..*|graduation\..*|_internal\..*|schema\..*|search\.mode_source|search\.chunk_fts_.*)$/;
+const DEFAULT_SETTINGS: Record<string, string> = { chunk_strategy: "semantic", "search.mode": "conservative", "search.reranker.enabled": "false", "brain.audience": "personal" };
 
 export interface LeftBehind {
   kind: string;

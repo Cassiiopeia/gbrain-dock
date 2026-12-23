@@ -38,11 +38,11 @@ function connectionFailure(error: unknown): DatabaseCheck {
   return { id, isOk: false, detail: message, sql: null };
 }
 
-/** Size of the database behind a password-less URL: the free space needed to bring it back is derived from it. */
-export async function databaseBytes(databaseUrl: string, password: string): Promise<number> {
+/** A connection from the password-less URL gbrain stores. */
+function openByUrl(databaseUrl: string, password: string): SQL {
   const url = new URL(databaseUrl);
   const mode = url.searchParams.get("sslmode");
-  const sql = new SQL({
+  return new SQL({
     adapter: "postgres",
     hostname: url.hostname.replace(/^\[|\]$/g, ""),
     port: Number(url.port || 5432),
@@ -53,9 +53,30 @@ export async function databaseBytes(databaseUrl: string, password: string): Prom
     max: 1,
     connectionTimeout: CONNECT_TIMEOUT_SECONDS,
   });
+}
+
+/** Size of the database behind a password-less URL: the free space needed to bring it back is derived from it. */
+export async function databaseBytes(databaseUrl: string, password: string): Promise<number> {
+  const sql = openByUrl(databaseUrl, password);
   try {
     const [size] = await sql`SELECT pg_database_size(current_database())::bigint AS bytes`;
     return Number(size.bytes);
+  } finally {
+    await sql.close();
+  }
+}
+
+/**
+ * Whether a move was cut off while the target's tables were still being set up: gbrain creates takes.embedding
+ * at its default size and resizes it to the chunks' size afterwards, and refuses to continue while they differ.
+ */
+export async function isTargetHalfSetUp(databaseUrl: string, password: string): Promise<boolean> {
+  const sql = openByUrl(databaseUrl, password);
+  try {
+    const columns = await sql`SELECT format_type(a.atttypid, a.atttypmod) AS type FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relname IN ('takes', 'content_chunks') AND a.attname = 'embedding' AND NOT a.attisdropped`;
+    return columns.length === 2 && columns[0].type !== columns[1].type;
   } finally {
     await sql.close();
   }

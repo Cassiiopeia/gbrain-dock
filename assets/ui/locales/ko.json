@@ -2021,6 +2021,7 @@
   "database.goBackAndDrop": "버리고 되돌리기",
   "database.interrupted": "옮기기가 중단되었습니다. 브레인은 그대로입니다.",
   "database.interruptedRestart": "중단된 뒤에 저장한 내용이 있어 처음부터 다시 해야 합니다. 저장한 내용은 남습니다.",
+  "database.interruptedTarget": "새 데이터베이스를 준비하던 중에 끊겨서 이어서 할 수 없습니다. 이 컴퓨터의 브레인은 그대로입니다. 대상 데이터베이스는 더 이상 비어 있지 않으니, 비우거나 다른 데이터베이스를 고르세요.",
   "database.lookAgain": "할 수 있는 일 보기",
   "database.continue": "이어서 하기",
   "database.cancel": "취소하고 처음부터"

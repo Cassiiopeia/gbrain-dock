@@ -2006,6 +2006,7 @@
   "database.goBackAndDrop": "丢弃并返回",
   "database.interrupted": "迁移已中断。你的大脑没有变化。",
   "database.interruptedRestart": "中断后有新内容写入，因此需要重新开始。已写入的内容会保留。",
+  "database.interruptedTarget": "迁移在准备新数据库时中断，无法继续。此电脑上的大脑完好无损。目标数据库已不再是空的：请清空它，或选择另一个。",
   "database.lookAgain": "查看可执行的操作",
   "database.continue": "继续",
   "database.cancel": "取消并重新开始"

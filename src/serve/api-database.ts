@@ -3,11 +3,11 @@
 
 import type { Ctx } from "../core/context.ts";
 import { DockError, ok } from "../core/contract.ts";
-import { forgetDatabasePassword, storeDatabasePassword } from "../core/database-secret.ts";
+import { databasePassword, forgetDatabasePassword, storeDatabasePassword } from "../core/database-secret.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { parseAddress, passwordlessUrl, isThisComputer } from "../database/address.ts";
-import { checkDatabase } from "../database/checks.ts";
+import { checkDatabase, isTargetHalfSetUp } from "../database/checks.ts";
 import * as move from "../database/move.ts";
 import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
 import { body, type RouteHandler } from "./api-system.ts";
@@ -20,7 +20,7 @@ interface DatabaseDeps {
   platform?: string;
 }
 
-const IDLE: DatabaseRun = { phase: "idle", step: null, error: null, loss: null, canContinue: null };
+const IDLE: DatabaseRun = { phase: "idle", step: null, error: null, loss: null, canContinue: null, stopReason: null };
 const BUSY_PHASES = new Set<DatabaseRun["phase"]>(["moving", "recovering"]);
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -46,6 +46,15 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       run = { ...run, phase: "failed", error: messageOf(error) };
     });
     return ok("database", "started", { started: true }, { apply: true });
+  };
+
+  /** Why an interrupted move cannot be continued, or null when it can. */
+  const whyNotContinue = async (ctx: Ctx, runner: GbrainRunner): Promise<DatabaseRun["stopReason"]> => {
+    const record = move.readMoveRecord(ctx);
+    if (!record) return "writes";
+    // Asked of the target itself: gbrain's own error names it only after a failed attempt
+    if (await isTargetHalfSetUp(record.url, databasePassword(ctx) ?? "")) return "targetSchema";
+    return (await move.hasWritesSince(runner, record.startedAt)) ? "writes" : null;
   };
 
   const onStep = (step: move.MoveStep) => void (run = { ...run, step });
@@ -128,16 +137,15 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     },
     "POST /database/inspect": async () =>
       startInBackground("recovering", "look at the interrupted move", async (ctx, runner) => {
-        const record = move.readMoveRecord(ctx);
-        const hasNewWrites = !record || (await move.hasWritesSince(runner, record.startedAt));
-        run = { ...IDLE, canContinue: !hasNewWrites };
+        const stopReason = await whyNotContinue(ctx, runner);
+        run = { ...IDLE, canContinue: !stopReason, stopReason };
       }),
     "POST /database/continue": async () =>
       startInBackground("moving", "continue the move to PostgreSQL", async (ctx, runner) => {
-        const record = move.readMoveRecord(ctx);
-        // Asked again here: something may have been written since the screen was drawn
-        if (!record || (await move.hasWritesSince(runner, record.startedAt))) {
-          run = { ...IDLE, canContinue: false };
+        // Asked again here: something may have changed since the screen was drawn
+        const stopReason = await whyNotContinue(ctx, runner);
+        if (stopReason) {
+          run = { ...IDLE, canContinue: false, stopReason };
           return;
         }
         await move.continueMove(ctx, runner, onStep);

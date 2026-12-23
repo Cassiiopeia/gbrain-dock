@@ -38,6 +38,39 @@ function connectionFailure(error: unknown): DatabaseCheck {
   return { id, isOk: false, detail: message, sql: null };
 }
 
+/** A connection from the password-less URL gbrain stores. */
+function openByUrl(databaseUrl: string, password: string): SQL {
+  const url = new URL(databaseUrl);
+  const mode = url.searchParams.get("sslmode");
+  return new SQL({
+    adapter: "postgres",
+    hostname: url.hostname.replace(/^\[|\]$/g, ""),
+    port: Number(url.port || 5432),
+    database: decodeURIComponent(url.pathname.slice(1)),
+    username: decodeURIComponent(url.username),
+    password,
+    tls: mode === "disable" ? false : { rejectUnauthorized: mode === "verify-full" },
+    max: 1,
+    connectionTimeout: CONNECT_TIMEOUT_SECONDS,
+  });
+}
+
+/**
+ * Whether a move was cut off while the target's tables were still being set up: gbrain creates takes.embedding
+ * at its default size and resizes it to the chunks' size afterwards, and refuses to continue while they differ.
+ */
+export async function isTargetHalfSetUp(databaseUrl: string, password: string): Promise<boolean> {
+  const sql = openByUrl(databaseUrl, password);
+  try {
+    const columns = await sql`SELECT format_type(a.atttypid, a.atttypmod) AS type FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relname IN ('takes', 'content_chunks') AND a.attname = 'embedding' AND NOT a.attisdropped`;
+    return columns.length === 2 && columns[0].type !== columns[1].type;
+  } finally {
+    await sql.close();
+  }
+}
+
 /** Every check that can be made; a failed connection ends the list with the reason. */
 export async function checkDatabase(address: PostgresAddress, password: string): Promise<DatabaseCheck[]> {
   const tls = address.tls === "off" ? false : { rejectUnauthorized: address.tls === "verify-full" };

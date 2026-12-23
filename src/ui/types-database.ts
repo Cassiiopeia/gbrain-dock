@@ -12,6 +12,8 @@ export interface DatabaseRun {
   loss: RollbackLoss | null;
   /** After looking at an interrupted move; null when not looked at yet. */
   canContinue: boolean | null;
+  /** Why it cannot: something was saved here since, or the target stopped half set up. */
+  stopReason: "writes" | "targetSchema" | null;
 }
 
 export interface DatabaseView {

@@ -87,7 +87,8 @@ function bodyRows(view, ui) {
   if (view.statusError) rows.push(note(`<div class="set-label">${esc(t("database.statusFailed"))}</div><div class="set-help">${esc(view.statusError)}</div>`), actions(button("db-retry", t("database.retryStatus"))));
   if (run.loss) return [...rows, ...lossRows(run.loss)];
   if (view.isInterrupted) {
-    const hint = run.canContinue === false ? "database.interruptedRestart" : "database.interrupted";
+    const stopped = run.stopReason === "targetSchema" ? "database.interruptedTarget" : "database.interruptedRestart";
+    const hint = run.canContinue === false ? stopped : "database.interrupted";
     const choices = run.canContinue === null ? [button("db-inspect", t("database.lookAgain"), true)]
       : [...(run.canContinue ? [button("db-continue", t("database.continue"), true)] : []), button("db-cancel", t("database.cancel"))];
     return [...rows, note(`<div class="set-help">${esc(t(hint))}</div>`), actions(...choices)];

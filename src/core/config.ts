@@ -297,6 +297,18 @@ export function managesOllama(config: Pick<AppConfig, "ollama" | "ai">): boolean
   return config.ai.isEmbeddingEnabled && config.ollama.manage && !config.ollama.remote;
 }
 
+/** Values from outside config.json (core/custom-setup.ts): `defaults` under the file, `forced` over it in order */
+export interface ConfigOverlay {
+  defaults: Record<string, unknown>;
+  forced: Record<string, unknown>[];
+}
+
+const overlayReaders = new Map<string, () => ConfigOverlay>();
+
+export function registerConfigOverlay(stateDir: string, read: () => ConfigOverlay): void {
+  overlayReaders.set(stateDir, read);
+}
+
 export function configPath(stateDir: string): string {
   return join(stateDir, "config.json");
 }
@@ -316,16 +328,19 @@ const WHOLE_FILE_KEYS = ["port", "uiPort", "recall", "paths"];
 
 export function loadConfig(stateDir: string): AppConfig {
   const file = configPath(stateDir);
-  const base = structuredClone(DEFAULT_CONFIG);
-  if (!existsSync(file)) return base;
+  const overlay = overlayReaders.get(stateDir)?.() ?? { defaults: {}, forced: [] };
+  const base = merge(structuredClone(DEFAULT_CONFIG), overlay.defaults);
+  const withForced = (config: AppConfig): AppConfig => overlay.forced.reduce<AppConfig>((result, layer) => merge(result, layer), config);
+  if (!existsSync(file)) return withForced(base);
   // A UTF-8 BOM (Notepad, PowerShell 5) is accepted; an unreadable config falls back to defaults and doctor reports the broken file.
   const read = readJsonObject(file);
-  if (read.state !== "ok") return base;
+  if (read.state !== "ok") return withForced(base);
   const raw = read.value;
   // A file without the choice is pinned before later loads see the program's own files: off on an install that already
   // ran (the old default), on for a file placed before the first run (a preset)
   const capture = raw.capture ?? {};
-  const legacy = typeof capture === "object" && !Array.isArray(capture) && !("maskSecrets" in capture);
+  const isMaskSetByCustomSetup = "maskSecrets" in ((overlay.defaults.capture as object | undefined) ?? {});
+  const legacy = !isMaskSetByCustomSetup && typeof capture === "object" && !Array.isArray(capture) && !("maskSecrets" in capture);
   if (legacy) raw.capture = { ...capture, maskSecrets: hasRunBefore(stateDir) ? false : DEFAULT_CONFIG.capture.maskSecrets };
   // A stored "en" without a choice record: a file the program wrote whole holds the old default, a sparse file holds what the person set.
   const unrecordedEnglish = raw.language === "en" && raw.languageChosen === undefined;
@@ -333,7 +348,7 @@ export function loadConfig(stateDir: string): AppConfig {
   if (unrecordedEnglish && !oldDefault) raw.languageChosen = true;
   if (oldDefault) raw.language = "system";
   if (migrateDocsConfig(raw) || legacy || unrecordedEnglish) saveMigrated(file, raw);
-  const config = merge(base, raw);
+  const config = withForced(merge(base, raw));
   config.docsFolders = normalizeDocsFolders(config.docsFolders, config.ingest.source);
   return config;
 }

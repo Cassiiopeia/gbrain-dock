@@ -47,7 +47,14 @@ export interface SummarySettings {
   timeoutSeconds: number;
 }
 
+/** Settings fixed by custom setup, and what was left out of its file or environment (never a value). */
+export interface CustomSetupView {
+  fixed: { key: string; source: "file" | "env" }[];
+  problems: { reason: string; key: string | null; where: string }[];
+}
+
 export interface SettingsView {
+  customSetup?: CustomSetupView;
   port: number;
   uiPort: number;
   /** Release feed override (config.update.source); null: the public GitHub Releases feed. */

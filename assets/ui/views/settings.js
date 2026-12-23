@@ -3,6 +3,7 @@ import { chooseTheme, apiFetch, esc, navigateTo, productName, runAction, showToa
 import { t } from "../i18n.js";
 import { skelCard, skelTable, slot } from "../loader.js";
 import { bindLlmCard, llmCardHtml } from "./llm.js";
+import { customSetupSectionHtml, applyCustomSetupLocks } from "./custom-setup-lock.js";
 import { bindLanguagePicker, languagePickerHtml } from "./language.js";
 import { bindDatabaseSection } from "./settings-database.js";
 import { bindNetworkSection, networkSectionHtml } from "./settings-network.js";
@@ -148,6 +149,7 @@ async function pollStorage(root, ctx, first) {
 
 export async function renderSettings(root, ctx) {
   ctx.frame(`
+    <div class="sec-group" id="set-nav-custom-setup"><div id="settings-custom-setup"></div></div>
     <div class="sec-group" id="set-nav-language" data-section>${slot("settings-language", skelCard(1))}</div>
     <div class="sec-group" id="set-nav-guide" data-section><div id="settings-guide">${sectionHtml({ title: t("guide.settingsTitle") }, [rowHtml({ label: t("guide.settingsLabel"), help: t("guide.settingsHelp"), control: `<button class="btn btn-sm" type="button" data-open-guide>${t("guide.settingsOpen")}</button>` })])}</div></div>
     <div class="sec-group" id="set-nav-features"><div id="settings-features"></div></div>
@@ -214,6 +216,8 @@ export async function renderSettings(root, ctx) {
       element.innerHTML = settingsFormHtml(settings) + resetSectionHtml();
       bindSettingsForm();
       bindResetSection(element);
+      root.querySelector("#settings-custom-setup").innerHTML = customSetupSectionHtml(settings.customSetup);
+      applyCustomSetupLocks(root, settings.customSetup);
     },
   });
   const storageLoaded = ctx.card(root.querySelector("#settings-storage"), {

@@ -10,11 +10,12 @@ import { existsSync } from "node:fs";
 import { planBunPath, type BunPathDeps } from "../core/bun-path.ts";
 import { readBrainEmbedding } from "../onboarding/embedding-choice.ts";
 import { brainValue, desiredBrainAi, gbrainVersionFromCli, inspectBrain, SCHEMA_SIZING_KEYS, type BrainInfo } from "../core/brain.ts";
+import { fixedSettings, readCustomSetup } from "../core/custom-setup.ts";
 import { configPath } from "../core/config.ts";
 import { ok, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { findBun, findGbrainCli, makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
-import { readJsonObject } from "../core/fsutil.ts";
+import { getPointer, readJsonObject } from "../core/fsutil.ts";
 import { hasSecret, SECRET_STORE } from "../core/secrets.ts";
 import { effectiveBaseUrl, isProvider, providerNeedsKey, PROVIDERS } from "../core/llm.ts";
 import { webviewRuntime, type WebviewRuntime } from "../ui/window/runtime.ts";
@@ -108,6 +109,24 @@ function configCheck(ctx: Ctx): DoctorCheck {
   if (configRead.state === "missing") return check("config", "gbrain-dock config.json", true, `${path} not written yet; defaults in use`, null);
   if (configRead.state === "invalid") return check("config", "gbrain-dock config.json", false, `${path} is invalid: ${configRead.error}`, `ask your AI agent to repair the JSON in ${path} (no hand editing needed), then run: gbrain-dock setup --apply`);
   return check("config", "gbrain-dock config.json", true, path, null);
+}
+
+const SOURCE_TEXT = { file: "custom setup file", env: "environment variable" } as const;
+
+/** Each custom setup value and where it comes from; a part that was left out fails the check. */
+function customSetupCheck(ctx: Ctx): DoctorCheck {
+  const { file, isFilePresent, entries, problems } = readCustomSetup(ctx.stateDir);
+  const saved = readJsonObject(configPath(ctx.stateDir));
+  const fixed = fixedSettings(ctx.stateDir);
+  const applied = entries.map((entry) => {
+    const winner = fixed.find((other) => other.key === entry.key);
+    const isOwnValueUsed = !winner && saved.state === "ok" && getPointer(saved.value, entry.key.split(".")) !== undefined;
+    const state = winner ? (winner === entry || winner.source === entry.source ? (entry.isLocked ? "locked" : "in use") : `replaced by ${SOURCE_TEXT[winner.source]}`) : isOwnValueUsed ? "this PC's config.json wins; lock it to force" : "in use";
+    return `${entry.key} = ${JSON.stringify(entry.value)} [${SOURCE_TEXT[entry.source]}, ${state}]`;
+  });
+  const left = problems.map((problem) => `ignored ${problem.key ?? "file"}: ${problem.reason} (${problem.where})`);
+  const detail = [...applied, ...left].join("; ") || (isFilePresent ? `${file}: no settings` : "none");
+  return check("custom-setup", "custom setup", !problems.length, detail, `correct ${file} or the GBRAIN_DOCK_SET_ variable (whoever manages that file does this)`);
 }
 
 function caFileCheck(ctx: Ctx): DoctorCheck {
@@ -225,7 +244,7 @@ function secretChecks(ctx: Ctx): DoctorCheck[] {
 export async function runDoctor(ctx: Ctx, deps: DoctorDeps = {}): Promise<DoctorReport> {
   const gbrain = deps.gbrain ?? makeGbrainRunner(ctx);
   const isLocated = !!gbrain.locate();
-  const checks: DoctorCheck[] = [configCheck(ctx), caFileCheck(ctx), await bunCheck(ctx, deps), await bunPathCheck(ctx, deps), gbrainCheck(ctx, isLocated)];
+  const checks: DoctorCheck[] = [configCheck(ctx), customSetupCheck(ctx), caFileCheck(ctx), await bunCheck(ctx, deps), await bunPathCheck(ctx, deps), gbrainCheck(ctx, isLocated)];
   const server = await serverCheck(ctx, deps);
   const brain = inspectBrain(ctx);
   checks.push(server.check, check("brain", "gbrain brain", brain.initialized, brain.detail, "gbrain-dock setup --apply  (runs gbrain init --pglite)"));

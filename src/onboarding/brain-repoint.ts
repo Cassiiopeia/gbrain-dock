@@ -9,7 +9,11 @@ import { DockError } from "../core/contract.ts";
 import { readJsonObject, readText, stamp, writeJsonAtomic, writeTextAtomic, detectIndent } from "../core/fsutil.ts";
 import { claudeEntries, codexEntries, type ToolEntry } from "./brain-discovery.ts";
 
+/** Folder under the state folder that keeps the records of a copy. */
+export const IMPORT_FOLDER_NAME = "brain-import";
 const LEDGER_FILE_NAME = "brain-repoint.json";
+/** Tools agreed to move to the copy while the app's server has no token yet. */
+const PENDING_FILE_NAME = "brain-repoint-pending.json";
 
 /** A tool whose gbrain entry runs on the old brain folder. */
 export interface ToolOnOldBrain {
@@ -82,6 +86,20 @@ export function applyRepoint(ctx: Ctx, tools: ToolOnOldBrain[], ledgerFolder: st
   }
   writeJsonAtomic(join(ledgerFolder, LEDGER_FILE_NAME), ledger);
   return { ledger, skipped };
+}
+
+export function savePendingRepoint(ledgerFolder: string, tools: ToolOnOldBrain[]): void {
+  mkdirSync(ledgerFolder, { recursive: true });
+  writeJsonAtomic(join(ledgerFolder, PENDING_FILE_NAME), { tools });
+}
+
+export function readPendingRepoint(ledgerFolder: string): ToolOnOldBrain[] {
+  const read = readJsonObject(join(ledgerFolder, PENDING_FILE_NAME));
+  return read.state === "ok" ? (read.value.tools as ToolOnOldBrain[]) : [];
+}
+
+export function clearPendingRepoint(ledgerFolder: string): void {
+  rmSync(join(ledgerFolder, PENDING_FILE_NAME), { force: true });
 }
 
 /** Undo: puts the saved settings files back; a file changed by anything since (the new connection, the user) is kept and reported. */

@@ -7,15 +7,14 @@ import { harnessCommand } from "../commands/harness.ts";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError, ok } from "../core/contract.ts";
+import { hasSecret } from "../core/secrets.ts";
 import type { BrainImportLedger } from "../onboarding/brain-import.ts";
 import { discoverBrains, gbrainLockProbe, type LockProbe } from "../onboarding/brain-discovery.ts";
 import { describeSearchByMeaning, planBrainImport, undoBrainImport } from "../onboarding/brain-import.ts";
 import { applyBrainImportWithProgress, copyFailureCodeOf, type CopyPhase } from "../onboarding/brain-import-progress.ts";
-import { applyRepoint, findToolsOnOldBrain, undoRepoint } from "../onboarding/brain-repoint.ts";
+import { applyRepoint, clearPendingRepoint, findToolsOnOldBrain, IMPORT_FOLDER_NAME, savePendingRepoint, undoRepoint } from "../onboarding/brain-repoint.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { body, type RouteHandler } from "./api-system.ts";
-
-const IMPORT_FOLDER_NAME = "brain-import";
 
 export interface BrainImportDeps {
   requestCtx: (apply: boolean) => Ctx;
@@ -24,6 +23,8 @@ export interface BrainImportDeps {
   /** Writes dock's own connection into the tools (the normal harness apply) and removes it again on undo. */
   connectTools: (ctx: Ctx) => Promise<void>;
   disconnectTools: (ctx: Ctx) => Promise<void>;
+  /** Whether a tool can be given the app's own entry right now (its server has a token). */
+  canConnectTools: (ctx: Ctx) => Promise<boolean>;
   /** Saves paths.gbrainHome in config.json (null = back to the user's home). */
   setBrainHome: (ctx: Ctx, folder: string | null) => void;
   /** The running gbrain server keeps the old folder until it is restarted on the new one (queued, not awaited). */
@@ -101,7 +102,11 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
           // Tools still on the old brain keep writing there: repointed only on the one yes, otherwise reported
           const tools = findToolsOnOldBrain(ctx, plan.source);
           const chosen = tools.repointable.filter((entry) => request.repointTools?.includes(entry.tool));
-          const repoint = chosen.length ? applyRepoint(ctx, chosen, ledgerFolder(ctx)) : null;
+          // Removing the old entry before the new one can be written would leave the tool without any: the setup step does both then
+          const canRepointNow = chosen.length > 0 && (await deps.canConnectTools(ctx));
+          clearPendingRepoint(ledgerFolder(ctx));
+          if (chosen.length && !canRepointNow) savePendingRepoint(ledgerFolder(ctx), chosen);
+          const repoint = canRepointNow ? applyRepoint(ctx, chosen, ledgerFolder(ctx)) : null;
           if (repoint) await deps.connectTools(deps.requestCtx(true));
           run = { ...run, phase: "done", result: { ledger, toolsStillOnOldBrain: tools.repointable.filter((entry) => !chosen.includes(entry)), repointSkipped: repoint?.skipped ?? [] } };
         } catch (error) {
@@ -122,6 +127,7 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
     "POST /brain-import/undo": async () => {
       const ctx = deps.requestCtx(true);
       await deps.disconnectTools(ctx);
+      clearPendingRepoint(ledgerFolder(ctx));
       // No tool was repointed: there is no repoint record, the copy is still removed
       const repoint = hasRepointRecord(ctx) ? undoRepoint(ledgerFolder(ctx)) : { restored: [], kept: [] };
       deps.setBrainHome(ctx, null);
@@ -139,6 +145,7 @@ export function liveBrainImportRoutes(requestCtx: (apply: boolean) => Ctx, resta
     probe: gbrainLockProbe,
     // Only refreshes connections that already exist: a new one needs the person's yes, given per tool on the screen
     connectTools: async (ctx) => void (await harnessCommand(ctx, { action: "apply", onlyConnected: true })),
+    canConnectTools: async (ctx) => hasSecret(ctx, "mcp-token"),
     disconnectTools: async (ctx) => void (await harnessCommand(ctx, { action: "remove" })),
     setBrainHome: (ctx, folder) => void applyConfigPatch(ctx, { paths: { gbrainHome: folder } }),
     restartServer,

@@ -4,6 +4,7 @@
 // Ollama and the embedding model are optional: gbrain serves keyword search without them, so their failure does not
 // stop the flow. Details are shown to the user as they are, in the configured language.
 
+import { join } from "node:path";
 import { ensureDefaultAutostart, isAutostartEnabled, readAutostartChoice, type RegRunner } from "../core/autostart.ts";
 import { applyBunPath, planBunPath, type BunPathDeps } from "../core/bun-path.ts";
 import { inspectBrain } from "../core/brain.ts";
@@ -22,6 +23,7 @@ import { bunStep } from "./steps/bun.ts";
 import { gbrainInstallStep } from "./steps/gbrain-install.ts";
 import { modelStep } from "./steps/model.ts";
 import { ollamaStep } from "./steps/ollama.ts";
+import { applyRepoint, clearPendingRepoint, IMPORT_FOLDER_NAME, readPendingRepoint } from "./brain-repoint.ts";
 import type { FlowTask, OnboardingStep, StepProgress, StepResult } from "./types.ts";
 import { labels, m } from "../core/i18n.ts";
 
@@ -241,12 +243,16 @@ async function bunPathNote(svc: FlowServices, ctx: Ctx, data: HarnessReport): Pr
 
 function harnessTask(svc: FlowServices): FlowTask {
   const harness = svc.harness ?? realHarness;
+  const importFolder = () => join(svc.ctx.stateDir, IMPORT_FOLDER_NAME);
   const optedOutNote = (data: HarnessReport) => (data.optedOut?.length ? ` ${m("flow-tasks.37", { length: data.optedOut.length })}` : "");
   return {
     id: "harness",
     label: m("flow-tasks.38"),
     manual: m("flow-tasks.39"),
     async check() {
+      // Tools waiting to move to a copied brain keep this step open: their own entry is still in place
+      const waiting = readPendingRepoint(importFolder()).length;
+      if (waiting) return { ok: false, detail: m("flow-tasks.40", { pending: waiting }) };
       const plan = await harness(applyCtx(svc), false);
       if (!plan.ok) return { ok: false, detail: plan.error?.message ?? plan.code };
       const data = plan.data as HarnessReport;
@@ -254,6 +260,12 @@ function harnessTask(svc: FlowServices): FlowTask {
       return plan.code === "plan" ? { ok: false, detail: `${m("flow-tasks.40", { pending })}${optedOutNote(data)}` } : { ok: true, detail: `${m("flow-tasks.41")}${optedOutNote(data)}` };
     },
     async run() {
+      // Old entry out and the app's entry in, in one step, now that the server is up
+      const waiting = readPendingRepoint(importFolder());
+      if (waiting.length) {
+        applyRepoint(applyCtx(svc), waiting, importFolder());
+        clearPendingRepoint(importFolder());
+      }
       const result = await harness(applyCtx(svc), true);
       if (!result.ok) return { ok: false, detail: result.error?.message ?? result.code };
       const data = result.data as HarnessReport;

@@ -53,13 +53,44 @@ if ask "Also delete the data GBrain-Dock created (settings, and its own brain if
   FLAGS="--remove-data --remove-brain"
 fi
 
+# The list output exists from 0.34.1. An older program prints JSON, turned into the same list here.
+read_plan() { plutil -extract "$1" raw -o - "$WORK/plan.json" 2>/dev/null; }
+print_list() { # $1: title, $2: path of an array, $3: field of each entry ("" for plain strings)
+  index=0
+  while entry="$(read_plan "$2.$index${3:+.$3}")"; do
+    [ "$index" -eq 0 ] && echo "$1"
+    where=""
+    [ -n "$3" ] && where="$(read_plan "$2.$index.path" || true)"
+    case "$where" in "" | "(null)" | "<null>") echo "  - $entry" ;; *) echo "  - $entry: $where" ;; esac
+    index=$((index + 1))
+  done
+  [ "$index" -eq 0 ] || echo
+}
+uninstall() {
+  if "$BIN" help 2>/dev/null | grep -q -- '--text'; then
+    "$BIN" uninstall "$@" --text
+    return
+  fi
+  if ! "$BIN" uninstall "$@" >"$WORK/plan.json"; then
+    cat "$WORK/plan.json"
+    return 1
+  fi
+  if [ "$(read_plan code)" = plan ]; then title="Will be deleted:"; else title="Deleted:"; fi
+  print_list "$title" data.plan.deletes label
+  print_list "Kept:" data.keeps ""
+  if [ "$(read_plan data.plan.backup.isNeeded)" = true ]; then
+    echo "Your data is copied to $(read_plan data.plan.backup.dir) first."
+  fi
+  print_list "Could not remove:" data.problems ""
+}
+
 echo
 echo "What would happen:"
-"$BIN" uninstall $FLAGS
+uninstall $FLAGS
 echo
 
 if ask "Remove GBrain-Dock as listed above?"; then
-  "$BIN" uninstall --apply $FLAGS
+  uninstall --apply $FLAGS
 else
   echo "Nothing was changed."
 fi

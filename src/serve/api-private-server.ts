@@ -8,7 +8,7 @@ import { getSecret } from "../core/secrets.ts";
 import { findLocalServers } from "../database/local-servers.ts";
 import { checkDatabase, databaseBytes } from "../database/checks.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
-import { privateServerState, setUpPrivateServer } from "../database/private-server.ts";
+import { privateServerState, setUpPrivateServer, startPrivateServer } from "../database/private-server.ts";
 import { isPrivateServerOffered, NEEDED_BYTES, POSTGRES } from "../database/private-server-release.ts";
 import { parseAddress, passwordlessUrl } from "../database/address.ts";
 import { readDatabaseUrl } from "../database/kept-copies.ts";
@@ -78,6 +78,11 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
         run = signal.aborted ? IDLE : { ...IDLE, phase: "failed", error: error instanceof Error ? error.message : String(error) };
       });
       return ok("database", "started", { started: true }, { apply: true });
+    },
+    // "Try again" when the database did not come up with Dock
+    "POST /database/private/start": async () => {
+      await startPrivateServer(deps.requestCtx(true));
+      return ok("database", "applied", { isDone: true }, { apply: true });
     },
     "POST /database/private/cancel": async () => {
       cancel?.abort();

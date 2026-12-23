@@ -21,6 +21,7 @@ import { createFreshDatabase } from "../database/new-database.ts";
 import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 import { privateServerRoutes } from "./api-private-server.ts";
+import { isOwnServerUrl, lastServerError, privateServerState } from "../database/private-server.ts";
 
 interface DatabaseDeps {
   requestCtx: (apply: boolean) => Ctx;
@@ -88,6 +89,13 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     return url ? (readDatabaseUrl(url)?.name ?? null) : null;
   };
 
+  const ownServer = async (ctx: Ctx): Promise<Pick<DatabaseView, "isOwnServer" | "ownServerProblem">> => {
+    const name = currentDatabase(ctx);
+    const state = name ? await privateServerState(ctx) : null;
+    if (!state?.url || !isOwnServerUrl(ctx, `postgresql://x@${name}`)) return { isOwnServer: false, ownServerProblem: null };
+    return { isOwnServer: true, ownServerProblem: state.isRunning ? null : lastServerError() ?? "" };
+  };
+
   /** gbrain's own record of the move; asked only when there is one, it needs no database lock. */
   const view = async (): Promise<DatabaseView> => {
     const ctx = deps.requestCtx(false);
@@ -113,6 +121,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       canGoBack: status?.state === "graduated" && brain.engine === "postgres",
       owedConnection: owedConnection(ctx),
       currentDatabase: currentDatabase(ctx),
+      ...(await ownServer(ctx)),
       lastAddress: lastAddress(ctx),
       result: record?.result ?? null,
     };

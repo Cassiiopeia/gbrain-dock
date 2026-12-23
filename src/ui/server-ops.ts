@@ -39,6 +39,9 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
     case "POST /api/database/private/setup":
       await readBody<Record<string, never>>();
       return { data: await api.setUpPrivateServer() };
+    case "POST /api/database/private/start":
+      await readBody<Record<string, never>>();
+      return { data: await api.startPrivateServer() };
     case "POST /api/database/private/cancel":
       await readBody<Record<string, never>>();
       return { data: await api.cancelPrivateServer() };

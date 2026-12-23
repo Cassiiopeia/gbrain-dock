@@ -3,6 +3,7 @@
 import { apiFetch, esc, fmtBytes, fmtTime, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
+import { postgresChoiceRows } from "./postgres-choice.js";
 import { BACKUP_STARTED } from "./settings-backup.js";
 
 const POLL_MS = 1000;
@@ -125,7 +126,7 @@ function moveBackRows(ui) {
 function bodyRows(view, ui) {
   if (!view.isSupported) return [note(`<div class="set-help">${esc(t("database.notOnWindows"))}</div>`)];
   const { run } = view;
-  const where = rowHtml({ label: t("database.where"), help: view.currentDatabase ?? "", control: view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
+  const where = rowHtml({ label: t("database.where"), help: view.currentDatabase ? (view.isOwnServer ? t("database.private.current") : view.currentDatabase) : "", control: view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
   if (run.phase === "moving") return [where, ...stepRows(run.step)];
   if (run.phase === "movingBack") {
     const limited = run.step === "embed" ? [note(`<div class="set-help">${esc(t("database.back.embedding"))}</div>`)] : [];
@@ -133,6 +134,7 @@ function bodyRows(view, ui) {
   }
   if (run.phase === "recovering") return [where, note(`<div class="set-help">${esc(t("database.working"))}</div>`)];
   const rows = [where];
+  if (view.ownServerProblem) rows.push(note(`<div class="set-label">${esc(t("database.private.stopped"))}</div><div class="set-help">${esc(view.ownServerProblem)}</div>`), actions(button("db-private-start", t("database.private.retry"), true)));
   if (view.owedConnection) rows.push(...owedRows(view.owedConnection));
   if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div><div class="set-help">${esc(run.refusal ? t(`database.back.reason.${run.refusal.reason}`, run.refusal.values) : run.error)}</div>`));
   // Without a status the move buttons cannot be offered; everything already known stays, with a way to ask again
@@ -153,13 +155,13 @@ function bodyRows(view, ui) {
   }
   if (run.keptFolder) rows.push(note(`<div class="set-help">${esc(t("database.back.done"))} <span class="mono">${esc(run.keptFolder)}</span></div>`));
   if (run.isSearchLimited) rows.push(note(`<div class="set-help">${esc(t("database.back.limited"))} <span class="mono">${REINDEX_COMMAND}</span></div>`));
-  if (ui.isFormOpen) rows.push(...formRows(view.lastAddress));
+  if (ui.isFormOpen && ui.server) rows.push(...postgresChoiceRows({ server: ui.server, picked: ui.source, existingRows: formRows(view.lastAddress), readyRows: planRows }));
   return rows;
 }
 
 /** The whole section; redrawn on every state change. The typed address stays while it is only being checked. */
 export function bindDatabaseSection(container) {
-  const ui = { isFormOpen: false, isMoveBackOpen: false, inventory: null, kept: null };
+  const ui = { isFormOpen: false, isMoveBackOpen: false, inventory: null, kept: null, server: null, source: "private" };
   let view = null;
   let timer = null;
 
@@ -221,6 +223,18 @@ export function bindDatabaseSection(container) {
   const value = (id) => container.querySelector(id).value;
   const typedRequest = () => ({ address: { host: value("#db-host"), port: Number(value("#db-port")), database: value("#db-name"), user: value("#db-user"), tls: value("#db-tls") }, password: value("#db-password") });
 
+  const refreshServer = async () => {
+    ui.server = await apiFetch("/api/database/private", { timeoutMs: CHECK_TIMEOUT_MS });
+  };
+
+  const followSetup = async () => {
+    clearTimeout(timer);
+    if (!container.isConnected) return;
+    await refreshServer();
+    draw();
+    if (ui.server.run.phase === "installing") timer = setTimeout(() => void followSetup(), POLL_MS);
+  };
+
   const backUpFirst = async () => {
     await post("/api/backup/create");
     document.dispatchEvent(new CustomEvent(BACKUP_STARTED));
@@ -230,8 +244,44 @@ export function bindDatabaseSection(container) {
   function bind() {
     act("#db-open", async () => {
       ui.isFormOpen = true;
+      await refreshServer();
+      // A setup already running, or a server already chosen before, keeps its card
+      if (!ui.server.isOffered || view.lastAddress) ui.source = view.lastAddress && !ui.server.isSetUp ? "existing" : ui.source;
+      if (!ui.server.isOffered) ui.source = "existing";
       draw();
     });
+    for (const radio of container.querySelectorAll('input[name="postgres-source"]')) {
+      radio.addEventListener("change", () => {
+        ui.source = radio.value;
+        draw();
+      });
+    }
+    for (const found of container.querySelectorAll("[data-found-port]")) {
+      found.addEventListener("click", () => {
+        container.querySelector("#db-host").value = "127.0.0.1";
+        container.querySelector("#db-port").value = found.dataset.foundPort;
+      });
+    }
+    act("#db-private-setup", async () => {
+      await post("/api/database/private/setup");
+      await followSetup();
+    });
+    act("#db-private-cancel", async () => {
+      await post("/api/database/private/cancel");
+      await followSetup();
+    });
+    act("#db-private-start", async () => {
+      await post("/api/database/private/start", {}, { timeoutMs: CHECK_TIMEOUT_MS });
+      await refresh();
+    });
+    // The move Dock's own server was set up for: the plan is already kept by the engine
+    if (ui.server?.run.phase === "ready") {
+      act("#db-move", async () => {
+        await post("/api/database/move", { planHash: ui.server.run.plan.planHash });
+        ui.isFormOpen = false;
+        await refresh();
+      });
+    }
     // Encryption follows the host until the person picks a mode themselves
     const host = container.querySelector("#db-host");
     const tls = container.querySelector("#db-tls");

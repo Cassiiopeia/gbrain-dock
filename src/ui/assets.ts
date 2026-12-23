@@ -104,6 +104,7 @@ import viewsSessionsJs from "../../assets/ui/views/sessions.js" with { type: "te
 import viewsSetRowsJs from "../../assets/ui/views/set-rows.js" with { type: "text" };
 import viewsCustomSetupLockJs from "../../assets/ui/views/custom-setup-lock.js" with { type: "text" };
 import viewsSettingsBackupJs from "../../assets/ui/views/settings-backup.js" with { type: "text" };
+import viewsPostgresChoiceJs from "../../assets/ui/views/postgres-choice.js" with { type: "text" };
 import viewsSettingsDatabaseJs from "../../assets/ui/views/settings-database.js" with { type: "text" };
 import viewsSettingsNetworkJs from "../../assets/ui/views/settings-network.js" with { type: "text" };
 import viewsSettingsRecallJs from "../../assets/ui/views/settings-recall.js" with { type: "text" };
@@ -242,6 +243,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/set-rows.js": { body: text(viewsSetRowsJs), contentType: JS },
   "/views/custom-setup-lock.js": { body: text(viewsCustomSetupLockJs), contentType: JS },
   "/views/settings-backup.js": { body: text(viewsSettingsBackupJs), contentType: JS },
+  "/views/postgres-choice.js": { body: text(viewsPostgresChoiceJs), contentType: JS },
   "/views/settings-database.js": { body: text(viewsSettingsDatabaseJs), contentType: JS },
   "/views/settings-network.js": { body: text(viewsSettingsNetworkJs), contentType: JS },
   "/views/settings-recall.js": { body: text(viewsSettingsRecallJs), contentType: JS },

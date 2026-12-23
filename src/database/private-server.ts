@@ -279,6 +279,9 @@ export function isOwnServerUrl(ctx: Ctx, databaseUrl: string): boolean {
 }
 
 let retry: ReturnType<typeof setTimeout> | null = null;
+let startError: string | null = null;
+/** Why the last start with Dock failed, for the screen. */
+export const lastServerError = (): string | null => startError;
 
 /**
  * Starts the database with Dock. A failure must not stop or hold up Dock: the reason goes to Dock's log and the
@@ -289,8 +292,10 @@ export async function startWithDock(ctx: Ctx): Promise<void> {
   retry = null;
   try {
     await startPrivateServer(ctx, START_LOCK_WAIT_MS);
+    startError = null;
   } catch (error) {
     // Dock goes on: what needs the database says so itself, and the start is tried again
+    startError = errorMessage(error);
     makeAppLog(ctx).error("database", `${errorMessage(error)} (trying again in ${RETRY_MS / 1000} s)`);
     retry = setTimeout(() => void startWithDock(ctx), RETRY_MS);
     retry.unref?.();

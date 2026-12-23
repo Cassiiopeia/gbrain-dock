@@ -40,3 +40,5 @@ body:has(.trial-bar) .toast-root { bottom: 92px; }
 .db-steps li.is-active { color: var(--text); font-weight: 600; }
 .db-steps li.is-done { color: var(--ok); }
 #db-answer:not(:empty) { margin-top: 10px; }
+.db-sources { margin: 0; padding: var(--space-4, 16px) var(--space-4, 16px) 0; }
+.db-progress { width: 100%; height: 8px; margin: 8px 0; accent-color: var(--accent, currentColor); }

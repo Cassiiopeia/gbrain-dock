@@ -61,6 +61,10 @@ export interface DatabaseView {
   owedConnection: { reason: string } | null;
   /** host:port/database while the brain is on PostgreSQL. */
   currentDatabase: string | null;
+  /** The brain is in the server Dock runs on this computer. */
+  isOwnServer: boolean;
+  /** That server is not running: why, for the screen. */
+  ownServerProblem: string | null;
   /** The server last moved to, to fill the form again. */
   lastAddress: PostgresAddress | null;
   result: MoveResult | null;
@@ -84,6 +88,7 @@ export interface DatabaseViewMethods {
   getPrivateServer(): Promise<PrivateServerView>;
   setUpPrivateServer(): Promise<{ started: true }>;
   cancelPrivateServer(): Promise<{ isDone: boolean }>;
+  startPrivateServer(): Promise<{ isDone: boolean }>;
   linkDatabasePages(): Promise<{ isDone: boolean }>;
   moveDatabase(planHash: string): Promise<{ started: true }>;
   inspectDatabaseMove(): Promise<{ started: true }>;

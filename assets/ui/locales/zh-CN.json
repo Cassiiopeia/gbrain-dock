@@ -1358,7 +1358,7 @@
   "us.updating": "更新中",
   "worklogModal.close": "关闭",
   "worklogModal.title": "工作摘要 {date}",
-  "uninstall.option.settings": "设置、密钥和日志",
+  "uninstall.option.settings": "设置、密钥、密码和日志",
   "uninstall.option.brain": "brain 数据：已保存的文档索引和记忆（无法恢复）",
   "uninstall.option.ollama": "Ollama 和嵌入模型（其他程序也可能在使用）",
   "llm.loadModels": "加载模型",

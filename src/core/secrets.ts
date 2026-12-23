@@ -5,7 +5,7 @@
 // Values travel over stdin/stdout, never as command-line arguments, and are never logged.
 
 import { resetAiKeyHealth } from "./ai-key-health.ts";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "./context.ts";
 import { writeTextAtomic } from "./fsutil.ts";
@@ -65,9 +65,11 @@ async function keychainGet(ctx: Ctx, name: SecretName): Promise<string | null> {
   return out.replace(/\r?\n$/, "");
 }
 
-async function keychainDelete(ctx: Ctx, name: SecretName): Promise<void> {
+const KEYCHAIN_ITEM_NOT_FOUND = 44; // exit code of `security` when there is nothing to delete
+
+async function keychainDelete(ctx: Ctx, name: SecretName): Promise<number> {
   const child = spawnHidden(["/usr/bin/security", "delete-generic-password", "-a", ctx.stateDir, "-s", keychainService(name)], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
-  await child.exited;
+  return child.exited;
 }
 
 /** Stored values that must never leave in an exported log or a feedback report. */
@@ -123,4 +125,19 @@ export function deleteSecret(ctx: Ctx, name: SecretName): void {
   const file = secretPath(ctx, name);
   if (isMac && existsSync(file) && readFileSync(file, "utf8").startsWith("keychain:")) void keychainDelete(ctx, name);
   rmSync(file, { force: true });
+}
+
+/** Every stored secret of this state folder, Keychain items included: removing the folder alone leaves those behind. */
+export async function deleteAllSecrets(ctx: Ctx): Promise<void> {
+  const folder = join(ctx.stateDir, "secrets");
+  if (!existsSync(folder)) return;
+  for (const file of readdirSync(folder).filter((name) => name.endsWith(".dpapi"))) {
+    const name = file.slice(0, -".dpapi".length) as SecretName;
+    if (isMac && readFileSync(join(folder, file), "utf8").startsWith("keychain:")) {
+      const exitCode = await keychainDelete(ctx, name);
+      // A locked or refusing Keychain: the pointer stays with the item, so a second run can try again
+      if (exitCode !== 0 && exitCode !== KEYCHAIN_ITEM_NOT_FOUND) throw new Error(`Keychain item ${keychainService(name)} could not be removed (exit ${exitCode})`);
+    }
+    rmSync(join(folder, file), { force: true });
+  }
 }

@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.33.5  
-**Last updated:** 2026-12-22T15:29:52Z  
+**Current version:** 0.33.6  
+**Last updated:** 2026-12-23T00:06:25Z  
+
+---
+
+## [0.33.6] - 2026-12-23
+
+**PR:** #425  
+
+**Bug fixes**
+- First setup headings now describe the step you are on: the last step no longer says the documents step is next.
+- The last setup step has a single "Done" button instead of "Done" and "Skip".
 
 ---
 

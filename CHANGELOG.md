@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.33.6  
-**Last updated:** 2026-12-23T00:06:25Z  
+**Current version:** 0.33.7  
+**Last updated:** 2026-12-23T06:56:42Z  
+
+---
+
+## [0.33.7] - 2026-12-23
+
+**PR:** #427  
+
+**Documentation**
+- New website with download buttons up front
+- Install and first-use steps come first
 
 ---
 

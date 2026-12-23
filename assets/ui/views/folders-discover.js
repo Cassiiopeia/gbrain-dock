@@ -134,12 +134,12 @@ async function cancel() {
   render();
 }
 
-/** A folder just added is indexed right away; a run already going is left to finish. Then the screen shows its progress. */
+/** A folder just added is indexed right away, or once the run already going ends. Then the screen shows the progress. */
 export async function indexAddedFolders() {
   try {
-    await apiFetch("/api/folders/ingest", { method: "POST", body: "{}" });
+    await apiFetch("/api/folders/ingest", { method: "POST", body: JSON.stringify({ isWhenFree: true }) });
   } catch (error) {
-    if (error.code !== "already_running") showToast(error.message, "err");
+    showToast(error.message, "err");
   }
   await renderCurrentView();
 }

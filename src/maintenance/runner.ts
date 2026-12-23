@@ -74,6 +74,7 @@ export interface RunRequest {
 export class MaintenanceRunner {
   private current: MaintenanceRun | null = null;
   private abort: AbortController | null = null;
+  private isIngestWaiting = false;
   private last: MaintenanceRun | null = null;
   /** What the last run's failures were checked against: its start and the stamp of worklog-state.json. */
   private reconciledKey = "";
@@ -137,9 +138,14 @@ export class MaintenanceRunner {
   }
 
   /** Stops the run in progress: the gbrain command running now is ended, later steps are skipped. False when nothing runs. */
+  /** Indexes changed folders now, or when the current run ends (folders added during it). */
+  ingestWhenFree(): void {
+    if (!(this.isIngestWaiting = this.current !== null)) this.start({ trigger: "manual", steps: ["import", "embed"] });
+  }
+
   cancel(): boolean {
     if (!this.current || !this.abort) return false;
-    this.current.cancelled = true;
+    [this.current.cancelled, this.isIngestWaiting] = [true, false]; // stopping drops the follow-up run too
     this.abort.abort();
     this.log("maintenance run stopped by the user");
     return true;
@@ -173,6 +179,7 @@ export class MaintenanceRunner {
       this.current = null;
       this.abort = null;
       this.log(`maintenance run finished: ${stepsText(run.steps)}${run.issues.length ? `; issues: ${run.issues.join(" | ")}` : ""}`);
+      if (this.isIngestWaiting) this.ingestWhenFree();
     });
     return { run: structuredClone(run), done: done.then(() => structuredClone(run)) };
   }

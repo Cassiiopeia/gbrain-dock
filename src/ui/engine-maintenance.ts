@@ -195,11 +195,11 @@ export function folderMethods(calls: EngineCalls): Pick<EngineAdapter, "listFold
     },
 
     /** Starts import + embed in the background, for one registered folder (or every changed one without a path). */
-    async ingestFolder(path) {
+    async ingestFolder(path, options) {
       const target = typeof path === "string" ? path.trim() : "";
       const folder = target ? await known(target) : null;
       if (target && !folder) throw new EngineCallError("bad_request", m("engine-maintenance.06"));
-      await calls.call<MaintenanceRun>("POST", "/ingest", folder ? { folder } : {});
+      await calls.call<MaintenanceRun>("POST", "/ingest", folder ? { folder } : { isWhenFree: options?.isWhenFree });
       return folders();
     },
 

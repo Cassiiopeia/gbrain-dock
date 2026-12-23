@@ -1,5 +1,6 @@
 // Runs the gbrain CLI as `bun <cli.ts>` (never the gbrain.exe shim: it leaves the real server running after exit).
 
+import { forgetGbrainRun, recordGbrainRun } from "./gbrain-runs.ts";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { gbrainEnv, type Ctx } from "./context.ts";
@@ -130,6 +131,7 @@ export function makeGbrainRunner(ctx: Ctx): GbrainRunner {
       });
       // Import, embed and the like run below the user's programs; the gbrain HTTP server is not started here and keeps its priority.
       lowerPriority(child.pid);
+      recordGbrainRun(ctx, child.pid, where.cli);
       let timedOut = false;
       let stalled = false;
       let cancelled = false;
@@ -161,6 +163,7 @@ export function makeGbrainRunner(ctx: Ctx): GbrainRunner {
       };
       const [stdout, stderr] = await Promise.all([readText(child.stdout, onChunk), readText(child.stderr, onChunk)]);
       const exitCode = await child.exited;
+      forgetGbrainRun(ctx, child.pid);
       clearTimeout(timer);
       clearTimeout(idleTimer);
       opts.signal?.removeEventListener("abort", stop);

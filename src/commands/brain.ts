@@ -2,6 +2,7 @@
 // Puts an existing brain folder in place of the one gbrain-dock uses (migration from another setup, or a backup), then
 // reconnects the AI tools with the new token. With gbrain-dock serve running, the engine does it as a maintenance job.
 
+import { endOrphanGbrainRuns } from "../serve/orphan-runs.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { planBrainRestore, restoreBrain } from "../core/brain-restore.ts";
@@ -21,6 +22,7 @@ export interface BrainCommandDeps {
 /** The restore itself plus the harness re-render; shared by the CLI (no serve) and the engine job. */
 export async function runBrainRestore(ctx: Ctx, from: string, gbrain: GbrainRunner): Promise<string[]> {
   if (!gbrain.locate()) throw new DockError("gbrain_missing", "gbrain is not installed", "gbrain-dock onboard");
+  await endOrphanGbrainRuns(ctx);
   return restoreBrain(ctx, planBrainRestore(ctx, from), gbrain, issueMcpToken);
 }
 

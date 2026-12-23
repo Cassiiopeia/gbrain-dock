@@ -15,7 +15,7 @@ import { applyConfigPatch, configCommand, isRestartRequired } from "../commands/
 import { doctorCommand } from "../commands/doctor.ts";
 import { harnessCommand } from "../commands/harness.ts";
 import { hasHarnessRenderChanged } from "./harness-sync.ts";
-import { reconnectHarness, runBrainRestore } from "../commands/brain.ts";
+import { reconnectHarness, requireHarnessReconnected, runBrainRestore } from "../commands/brain.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
 import { runSetup, setupResult, type Exclusive } from "../commands/setup.ts";
 import { buildEngineStatus } from "../commands/status.ts";
@@ -29,6 +29,8 @@ import { uninstallRoutes } from "./api-uninstall.ts";
 import { settingsResetRoutes } from "./api-settings-reset.ts";
 import { docsDiscoverRoutes } from "./api-docs-discover.ts";
 import { backfillRoutes, type BackfillApi } from "./api-backfill.ts";
+import { databaseRoutes } from "./api-database.ts";
+import { issueMcpToken } from "../commands/setup-brain.ts";
 import { liveBrainImportRoutes } from "./api-brain-import.ts";
 import { existingGbrainRoutes, refuseUpdateOfUsersGbrain, withUpdateBlock } from "./api-existing-gbrain.ts";
 import { activityRoutes } from "./api-activity.ts";
@@ -164,6 +166,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...systemRoutes({ ctx: deps.ctx, requestCtx, reg: deps.reg, shutdown: deps.shutdown }),
     ...ollamaRoutes({ requestCtx, queue, needOllama, ollama: deps.ollama, fetch: deps.fetch }),
     ...embeddingRoutes({ requestCtx, queue, ollama: deps.ollama }),
+    ...databaseRoutes({ requestCtx, runJob: (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result, issueToken: issueMcpToken, reconnectTools: requireHarnessReconnected }),
     ...updateRoutes({ requestCtx, loadUpdate: deps.loadUpdate, selfUpdate: deps.selfUpdate }),
     ...docsDiscoverRoutes({ requestCtx, fetch: deps.fetch, discover: deps.discover }),
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),

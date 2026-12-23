@@ -1,4 +1,6 @@
-import type { FeatureSettings } from "../core/trial-features.ts";
+import type { FeatureViewMethods } from "./types-features.ts";
+export type { FeatureViewMethods };
+import type { DatabaseViewMethods } from "./types-database.ts";
 import type { ConnectionTest, LlmProvider } from "../core/llm.ts";
 import type { OllamaInstallProgress } from "../core/contract.ts";
 import type { ModelList, ModelListRequest } from "../core/llm-models.ts";
@@ -306,13 +308,7 @@ export interface LlmState {
 }
 
 /** Contract implemented by either the live engine or the in-memory mock store. */
-export interface FeatureViewMethods {
-  getFeatureSettings(): Promise<FeatureSettings>;
-  /** Merges: choices given replace those ids only. */
-  saveFeatureSettings(patch: FeatureSettings): Promise<void>;
-}
-
-export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods, ShellPathViewMethods, SettingsResetMethods {
+export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods, ShellPathViewMethods, SettingsResetMethods, DatabaseViewMethods {
   getFeatures(): Promise<UiFeatures>;
   getStatus(): Promise<SystemStatus>;
   controlServer(action: "start" | "restart"): Promise<SystemStatus>;

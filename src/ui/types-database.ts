@@ -1,0 +1,62 @@
+// The database section of Settings: where the brain is kept and the move to PostgreSQL.
+
+import type { PostgresAddress } from "../database/address.ts";
+import type { DatabaseCheck } from "../database/checks.ts";
+import type { MoveBackStep } from "../database/move-back.ts";
+import type { Inventory } from "../database/move-back-inventory.ts";
+import type { RefusalReason } from "../database/move-refusal.ts";
+import type { MovePlan, MoveResult, MoveStep, RollbackLoss } from "../database/move.ts";
+
+export interface DatabaseRun {
+  phase: "idle" | "moving" | "movingBack" | "recovering" | "done" | "failed";
+  step: MoveStep | MoveBackStep | null;
+  error: string | null;
+  /** A refusal the screen can say in its own language; null for other errors. */
+  refusal: { reason: RefusalReason; values: Record<string, string | number> } | null;
+  /** Going back would drop these writes: shown, and dropped only after a yes. */
+  loss: RollbackLoss | null;
+  /** After looking at an interrupted move; null when not looked at yet. */
+  canContinue: boolean | null;
+  /** Why it cannot: something was saved here since, or the target stopped half set up. */
+  stopReason: "writes" | "targetSchema" | null;
+  /** After moving back: the old brain folder, kept until the person deletes it. */
+  keptFolder: string | null;
+  /** After moving back: the search index could not be made again, so search is by words only. */
+  isSearchLimited: boolean;
+}
+
+export interface DatabaseView {
+  isSupported: boolean;
+  engine: string | null;
+  run: DatabaseRun;
+  /** gbrain could not say how the move stands. */
+  statusError: string | null;
+  isInterrupted: boolean;
+  canGoBack: boolean;
+  /** Moved back, but Dock's token or the AI tools are still owed; the reason of the last try. */
+  owedConnection: { reason: string } | null;
+  result: MoveResult | null;
+}
+
+export interface DatabaseCheckAnswer {
+  checks: DatabaseCheck[];
+  plan: MovePlan | null;
+  user: string;
+  isThisComputer: boolean;
+}
+
+export interface DatabaseViewMethods {
+  getDatabase(): Promise<DatabaseView>;
+  /** Changes nothing on the server and stores nothing: the password is kept when a move starts. */
+  checkDatabase(request: { address: PostgresAddress; password: string }): Promise<DatabaseCheckAnswer>;
+  linkDatabasePages(): Promise<{ isDone: boolean }>;
+  moveDatabase(planHash: string): Promise<{ started: true }>;
+  inspectDatabaseMove(): Promise<{ started: true }>;
+  continueDatabaseMove(): Promise<{ started: true }>;
+  goBackDatabase(expect?: string): Promise<{ started: true }>;
+  keepDatabase(): Promise<{ isDone: boolean }>;
+  moveDatabaseBack(): Promise<{ started: true }>;
+  connectMovedDatabase(): Promise<{ isDone: boolean }>;
+  /** What moving back would not bring along, with numbers; read-only. */
+  getDatabaseLeftBehind(): Promise<Pick<Inventory, "leftBehind" | "hasOutsideFolders">>;
+}

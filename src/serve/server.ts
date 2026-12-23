@@ -4,6 +4,7 @@
 import { mkdirSync } from "node:fs";
 import type { EngineStatus, ExternalServer, PortConflict } from "../core/contract.ts";
 import { gbrainEnv, withSavedConfig, type Ctx } from "../core/context.ts";
+import { databasePassword } from "../core/database-secret.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
 import { gbrainLlmEnv } from "../core/llm.ts";
 import { readBrainHolder, type BrainHolder } from "./brain-holder.ts";
@@ -264,7 +265,7 @@ export class GbrainServer {
     const saved = withSavedConfig(this.ctx);
     const admin = readAdminToken(saved.config.gbrain.adminTokenFile);
     if (admin.error) this.log.write("gbrain-dock", admin.error);
-    this.log.setKnownSecrets([key, admin.token]);
+    this.log.setKnownSecrets([key, admin.token, databasePassword(saved)]);
     this.log.rotateIfLarge();
     const extra: Record<string, string> = {};
     Object.assign(extra, gbrainLlmEnv(saved.config, key));

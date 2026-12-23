@@ -163,6 +163,14 @@ export function isGbrainDockProcess(cmdline: string | null): boolean {
   return !!cmdline && /gbrain[- ]?dock/i.test(cmdline);
 }
 
+/**
+ * True when a command line is a gbrain-dock command (installed, or run from source). An unreadable one counts:
+ * refusing is the safe answer when something has that pid.
+ */
+export function isDockCommand(cmdline: string | null): boolean {
+  return cmdline === null || isGbrainDockProcess(cmdline) || /(^|\s)src[\\/]cli\.ts(\s|$)/.test(cmdline);
+}
+
 export interface VerifiedEnd {
   ended: boolean;
   /** Why the process was left alone; null when it was ended or already gone. */

@@ -1,0 +1,112 @@
+// What the PostgreSQL brain holds, table by table, and which of it export and import cannot bring along.
+// Read-only. A table named nowhere below counts as not carried, so a later gbrain version cannot hide a loss.
+
+import { openByUrl } from "./checks.ts";
+import { isInsideFolder } from "./move-back-sources.ts";
+
+/** Arrives in the built-in brain through export, import or the file upload. */
+const CARRIED = ["files", "facts", "links", "page_aliases", "pages", "sources", "tags", "takes", "timeline_entries"];
+
+/** Made again by the new brain, or bookkeeping, caches, logs and queues that belong to one database. */
+const REBUILT = new Set(
+  `access_policy_migrations access_policy_revisions budget_ledger budget_reservations chronicle_judge_reservations chronicle_page_state
+  code_edges_chunk code_edges_symbol code_traversal_cache content_chunks context_volunteer_events conversation_parser_llm_cache
+  decide_review_queue decide_spend decide_state decide_sweep_deferred derived_generation_activations derived_generation_attempts
+  derived_generation_items derived_generation_valve derived_generations dream_verdicts extract_atoms_page_state extract_atoms_transcript_state
+  extract_rollup_7d fact_relink_attempts file_migration_ledger gbrain_cycle_locks git_canonical_brain ingest_applied_captures ingest_log
+  mention_gazetteer_entries mention_index_status migration_impact_log oauth_codes oauth_grant_audit oauth_tokens op_checkpoint_paths
+  op_checkpoints page_body_manifest page_body_staging_parts page_body_staging_texts page_body_stagings page_derivation_spend
+  page_embedding_budget page_extraction_state page_facts_reconcile page_generation_clock page_links page_mention_state page_projection_jobs
+  page_retrievals page_segment_derivation_purge_pages page_segment_derivation_purges page_segment_derivations page_segment_texts
+  page_view_digests page_write_guards persistence_brain persistence_consumers persistence_counters persistence_effects persistence_graduation
+  persistence_host_bindings persistence_local_writers persistence_source_bindings persistence_topology_changes persistence_worktree_refreshes
+  persistence_worktrees persistence_writer_protocols planner_stats_deltas planner_stats_state query_cache retrieval_event_links
+  retrieval_event_pages retrieval_events search_telemetry secret_store_occurrence session_context_state shared_skill_delivery_batches
+  shared_skill_packs shared_skill_policies shared_skill_policy_audit shared_skill_revision_leases shared_skill_revisions shared_skill_state
+  subagent_rate_leases sync_notifier_leases sync_notifier_sources trust_policy_state wanted_links chat_usage_log eval_candidates
+  eval_capture_failures eval_contradictions_cache eval_contradictions_runs eval_takes_quality_runs mcp_request_log mcp_request_log_rollup
+  mcp_spend_log mcp_spend_reservations minion_attachments minion_budget_log minion_inbox minion_jobs minion_lease_pressure_log
+  minion_self_fix_log`.split(/\s+/),
+);
+
+/** Not carried, under the name the screen has a sentence for. */
+const NAMED: Record<string, string[]> = {
+  versions: ["page_versions"],
+  tokens: ["access_tokens"],
+  oauth: ["oauth_clients"],
+  history: ["persistence_requests"],
+  rawData: ["raw_data"],
+  withdrawals: ["fact_withdrawals"],
+  slugAliases: ["slug_aliases"],
+  secrets: ["secret_store"],
+  accessRules: ["access_rules", "access_policy_state"],
+  sharedSkills: ["shared_skill_members"],
+  pinnedQuestions: ["pinned_questions"],
+  openLoops: ["open_loops", "loop_suppressions"],
+};
+
+/** Skills a new brain ships with; only those added on top are the person's. */
+const BUILT_IN_SKILL_COUNT = 3;
+/** Settings every brain writes itself; the embedding ones travel in the config file. */
+const OWN_SETTING = /^(version|engine|embed\..*|embedding_.*|persistence\..*|trust\..*|write_gate\..*|shared_skills\..*|graduation\..*|search\.mode_source)$/;
+const DEFAULT_SETTINGS: Record<string, string> = { chunk_strategy: "semantic", "search.mode": "conservative", "search.reranker.enabled": "false" };
+
+export interface LeftBehind {
+  kind: string;
+  count: number;
+  /** For "other": which tables. */
+  tables?: string;
+}
+
+export interface Inventory {
+  leftBehind: LeftBehind[];
+  /** A source keeps its files outside the brain folder. */
+  hasOutsideFolders: boolean;
+  /** Changes when someone writes to the brain. */
+  fingerprint: string;
+  /** Rows of pages that are not deleted: deleted pages stay behind, so their rows cannot be expected in the copy. */
+  live: { links: number; tags: number; timeline: number };
+}
+
+export async function readInventory(databaseUrl: string, password: string, brainDir: string): Promise<Inventory> {
+  const sql = openByUrl(databaseUrl, password);
+  try {
+    const tables = ((await sql`SELECT tablename FROM pg_tables WHERE schemaname = current_schema() ORDER BY 1`) as { tablename: string }[]).map((row) => row.tablename);
+    const counts = new Map<string, number>();
+    for (const table of tables) {
+      // Names come from the catalog, quoted as identifiers; only the number of rows is read
+      const [row] = (await sql.unsafe(`SELECT count(*)::int AS n FROM "${table.replaceAll('"', '""')}"`)) as { n: number }[];
+      counts.set(table, row!.n);
+    }
+    const [pages] = (await sql`SELECT count(*) FILTER (WHERE deleted_at IS NOT NULL)::int AS deleted, coalesce(max(updated_at)::text, '') AS latest FROM pages`) as { deleted: number; latest: string }[];
+    const settings = (await sql`SELECT key, value FROM config`) as { key: string; value: string }[];
+    const folders = (await sql`SELECT local_path FROM sources WHERE local_path IS NOT NULL`) as { local_path: string }[];
+
+    const [live] = (await sql`SELECT
+      (SELECT count(*)::int FROM links l JOIN pages a ON a.id = l.from_page_id JOIN pages b ON b.id = l.to_page_id WHERE a.deleted_at IS NULL AND b.deleted_at IS NULL) AS links,
+      (SELECT count(*)::int FROM tags t JOIN pages p ON p.id = t.page_id WHERE p.deleted_at IS NULL) AS tags,
+      (SELECT count(*)::int FROM timeline_entries e JOIN pages p ON p.id = e.page_id WHERE p.deleted_at IS NULL) AS timeline`) as { links: number; tags: number; timeline: number }[];
+
+    const sum = (names: string[]) => names.reduce((total, name) => total + (counts.get(name) ?? 0), 0);
+    const listed = new Set([...CARRIED, ...REBUILT, ...Object.values(NAMED).flat(), "config", "shared_skill_heads"]);
+    const unknown = tables.filter((name) => !listed.has(name) && counts.get(name));
+    const ownSettings = settings.filter(({ key, value }) => !OWN_SETTING.test(key) && DEFAULT_SETTINGS[key] !== value);
+    const leftBehind: LeftBehind[] = [
+      { kind: "deletedPages", count: pages!.deleted },
+      ...Object.entries(NAMED).map(([kind, names]) => ({ kind, count: sum(names) })),
+      { kind: "skills", count: Math.max(0, (counts.get("shared_skill_heads") ?? 0) - BUILT_IN_SKILL_COUNT) },
+      { kind: "settings", count: ownSettings.length },
+      { kind: "other", count: sum(unknown), tables: unknown.join(", ") },
+    ].filter((item) => item.count > 0);
+    // Every write through gbrain adds a history row, so an edit that changes no row count is seen too
+    const watched = [...CARRIED, ...Object.values(NAMED).flat(), ...unknown];
+    return {
+      leftBehind,
+      live: live!,
+      hasOutsideFolders: folders.some((folder) => !isInsideFolder(brainDir, folder.local_path)),
+      fingerprint: JSON.stringify([watched.map((name) => counts.get(name) ?? 0), pages!.latest, ownSettings.map(({ key, value }) => `${key}=${value}`).sort()]),
+    };
+  } finally {
+    await sql.close();
+  }
+}

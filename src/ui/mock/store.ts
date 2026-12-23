@@ -28,6 +28,7 @@ import type {
 import { mockUpdateMethods } from "./store-update.ts";
 import { applyRecallPatch, applyScheduleSettings, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-fixtures.ts";
 import { mockGbrainUpdateMethods } from "./store-gbrain-update.ts";
+import { mockDatabaseMethods } from "./database.ts";
 import { mockFirstSetupMethods, mockLegacyNoticeMethods } from "./first-setup.ts";
 import { mockFlowMethods } from "./store-flow.ts";
 import { buildMockPlan } from "./store-plan.ts";
@@ -367,7 +368,7 @@ export function createMockAdapter(opts: { now?: () => number; firstRun?: boolean
   const setup = mockSetupAndBrains(!!opts.firstRun, harnessMethods(state).listHarnesses);
   const server = serverMethods(state, setup.listBrains);
   return {
-    ...setup, ...mockFirstSetupMethods(), ...mockLegacyNoticeMethods(state.harnesses, !!opts.firstRun), ...server,
+    ...setup, ...mockFirstSetupMethods(), ...mockDatabaseMethods(), ...mockLegacyNoticeMethods(state.harnesses, !!opts.firstRun), ...server,
     ...mockOpsMethods({
       serverLogs: () => [...state.logs],
       log: (level, source, message) => pushLog(state, level, source, message),

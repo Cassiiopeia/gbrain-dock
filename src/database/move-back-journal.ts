@@ -38,6 +38,9 @@ export function markSwitched(ctx: Ctx): void {
 
 export const isTokenPending = (ctx: Ctx) => existsSync(tokenPendingPath(ctx)) && !existsSync(journalPath(ctx));
 export const forgetPendingToken = (ctx: Ctx) => rmSync(tokenPendingPath(ctx), { force: true });
+/** The marker holds why the last try failed, for the screen */
+export const noteOwedConnection = (ctx: Ctx, reason: string) => writeTextAtomic(tokenPendingPath(ctx), reason);
+export const owedConnection = (ctx: Ctx) => (isTokenPending(ctx) ? { reason: readFileSync(tokenPendingPath(ctx), "utf8") } : null);
 
 /** Puts the old brain folder back when a move back did not finish; call it before the gbrain server starts. */
 export async function recoverMoveBack(ctx: Ctx, proc: ProcessOps = realProcessOps): Promise<boolean> {

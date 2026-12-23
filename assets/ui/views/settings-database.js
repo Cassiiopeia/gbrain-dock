@@ -77,6 +77,14 @@ function lossRows(loss) {
   ];
 }
 
+/** Moved, but Dock's token or the AI tools are still owed. */
+function owedRows(owed) {
+  return [
+    note(`<div class="set-label">${esc(t("database.back.owedTitle"))}</div><div class="set-help">${esc(t("database.back.owedBody"))}</div><div class="muted">${esc(owed.reason)}</div>`),
+    actions(button("db-connect", t("database.back.connect"), true)),
+  ];
+}
+
 /** What export and import cannot bring along is counted and listed before anything can start. */
 function moveBackRows(ui) {
   if (!ui.isMoveBackOpen) return [actions(button("db-move-back-open", t("database.back.open")))];
@@ -103,6 +111,7 @@ function bodyRows(view, ui) {
   }
   if (run.phase === "recovering") return [where, note(`<div class="set-help">${esc(t("database.working"))}</div>`)];
   const rows = [where];
+  if (view.owedConnection) rows.push(...owedRows(view.owedConnection));
   if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div><div class="set-help">${esc(run.refusal ? t(`database.back.reason.${run.refusal.reason}`, run.refusal.values) : run.error)}</div>`));
   // Without a status the move buttons cannot be offered; everything already known stays, with a way to ask again
   if (view.statusError) rows.push(note(`<div class="set-label">${esc(t("database.statusFailed"))}</div><div class="set-help">${esc(view.statusError)}</div>`), actions(button("db-retry", t("database.retryStatus"))));
@@ -202,6 +211,10 @@ export function bindDatabaseSection(container) {
       showAnswer(await post("/api/database/check", { address, password: value("#db-password") }, { timeoutMs: CHECK_TIMEOUT_MS }));
     });
     act("#db-retry", refresh);
+    act("#db-connect", async () => {
+      await post("/api/database/connect", {}, { timeoutMs: CHECK_TIMEOUT_MS });
+      await refresh();
+    });
     const showMoveBack = (isOpen) => async () => {
       ui.isMoveBackOpen = isOpen;
       draw();

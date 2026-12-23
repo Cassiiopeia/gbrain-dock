@@ -13,7 +13,8 @@ import { checkDatabase, databaseBytes, isTargetHalfSetUp } from "../database/che
 import { moveBack } from "../database/move-back.ts";
 import { readInventory } from "../database/move-back-inventory.ts";
 import { MoveRefusal } from "../database/move-refusal.ts";
-import { forgetPendingToken } from "../database/move-back-journal.ts";
+import { connectMovedBrain, keepOwedConnection } from "../database/move-back-connection.ts";
+import { owedConnection } from "../database/move-back-journal.ts";
 import * as move from "../database/move.ts";
 import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
 import { body, type RouteHandler } from "./api-system.ts";
@@ -67,6 +68,15 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     return (await move.hasWritesSince(runner, record.startedAt)) ? "writes" : null;
   };
 
+  const connect = (ctx: Ctx, runner: GbrainRunner) => connectMovedBrain(ctx, { issueToken: () => deps.issueToken(ctx, runner), reconnectTools: () => deps.reconnectTools(ctx) });
+
+  /** Once more after the job, with the server up again. */
+  const reconnectAfterMove = async () => {
+    const ctx = deps.requestCtx(true);
+    if (owedConnection(ctx)) return;
+    await deps.reconnectTools(ctx).catch((error: unknown) => keepOwedConnection(ctx, error)); // the move stays done
+  };
+
   const onStep = (step: move.MoveStep) => void (run = { ...run, step });
 
   /** gbrain's own record of the move; asked only when there is one, it needs no database lock. */
@@ -92,6 +102,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       isInterrupted: !!status && move.isInterrupted(status),
       // gbrain keeps the original until the person deletes it, so a finished move can still be undone
       canGoBack: status?.state === "graduated" && brain.engine === "postgres",
+      owedConnection: owedConnection(ctx),
       result: record?.result ?? null,
     };
   };
@@ -187,14 +198,18 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
         // After the comparison on purpose: a failed copy must not have replaced the stored token
         const onSwitched = async () => {
           move.forgetMoveRecord(ctx);
-          await deps.issueToken(ctx, runner);
           // Now, not after the job: re-embedding may take hours and can be cut off
-          await deps.reconnectTools(ctx);
-          forgetPendingToken(ctx);
+          await connect(ctx, runner);
         };
         const moved = await moveBack(ctx, runner, { brainDir: folder, databaseBytes: size, onSwitched }, (step) => void (run = { ...run, step }));
         run = { ...IDLE, phase: "done", keptFolder: moved.asideDir, isSearchLimited: moved.isSearchLimited };
-      }, () => deps.reconnectTools(deps.requestCtx(true)));
+      }, reconnectAfterMove);
+    },
+    "POST /database/connect": async () => {
+      requireFree();
+      const ctx = deps.requestCtx(true);
+      const isDone = await deps.runJob("connect the moved brain", () => connect(ctx, makeRunner(ctx)));
+      return ok("database", "applied", { isDone }, { apply: true });
     },
     // Cancel an interrupted move, or go back after a finished one
     "POST /database/go-back": async (req) => {

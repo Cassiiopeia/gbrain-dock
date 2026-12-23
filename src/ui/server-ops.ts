@@ -49,6 +49,9 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
     case "POST /api/database/move-back":
       await readBody<Record<string, never>>();
       return { data: await api.moveDatabaseBack() };
+    case "POST /api/database/connect":
+      await readBody<Record<string, never>>();
+      return { data: await api.connectMovedDatabase() };
     case "GET /api/shell-path":
       return { data: await api.getShellPath() };
     case "POST /api/shell-path":

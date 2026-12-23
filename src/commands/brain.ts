@@ -26,8 +26,16 @@ export async function runBrainRestore(ctx: Ctx, from: string, gbrain: GbrainRunn
   return restoreBrain(ctx, planBrainRestore(ctx, from), gbrain, issueMcpToken);
 }
 
+const applyConnectedHarnesses = (ctx: Ctx) => harnessCommand({ ...ctx, apply: true }, { action: "apply", onlyConnected: true });
+
+/** For callers that owe the tools a new token: a tool left behind is a failure. */
+export async function requireHarnessReconnected(ctx: Ctx): Promise<void> {
+  const result = await applyConnectedHarnesses(ctx);
+  if (!result.ok || result.code === "partial") throw new Error(result.error?.message ?? "an AI tool's settings could not be updated");
+}
+
 export async function reconnectHarness(ctx: Ctx): Promise<string> {
-  const result = await harnessCommand({ ...ctx, apply: true }, { action: "apply", onlyConnected: true });
+  const result = await applyConnectedHarnesses(ctx);
   return result.ok ? `AI tools: ${result.code}` : `AI tools: ${result.error?.message ?? result.code}`;
 }
 

@@ -33,6 +33,8 @@ export interface DatabaseView {
   statusError: string | null;
   isInterrupted: boolean;
   canGoBack: boolean;
+  /** Moved back, but Dock's token or the AI tools are still owed; the reason of the last try. */
+  owedConnection: { reason: string } | null;
   result: MoveResult | null;
 }
 
@@ -54,6 +56,7 @@ export interface DatabaseViewMethods {
   goBackDatabase(expect?: string): Promise<{ started: true }>;
   keepDatabase(): Promise<{ isDone: boolean }>;
   moveDatabaseBack(): Promise<{ started: true }>;
+  connectMovedDatabase(): Promise<{ isDone: boolean }>;
   /** What moving back would not bring along, with numbers; read-only. */
   getDatabaseLeftBehind(): Promise<Pick<Inventory, "leftBehind" | "hasOutsideFolders">>;
 }

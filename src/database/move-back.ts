@@ -75,7 +75,7 @@ export interface MoveBackRequest {
   /** <gbrain home>/.gbrain */
   brainDir: string;
   databaseBytes: number;
-  /** Runs right after the switch, before the long re-embedding: the new brain has no token yet. */
+  /** Runs right after the switch, before the long re-embedding: the new brain has no token yet. Must not throw: the move is done. */
   onSwitched: () => Promise<void>;
 }
 

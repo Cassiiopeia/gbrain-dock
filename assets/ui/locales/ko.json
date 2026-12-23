@@ -1358,7 +1358,7 @@
   "us.updating": "업데이트 중",
   "worklogModal.close": "닫기",
   "worklogModal.title": "작업 요약 {date}",
-  "uninstall.option.settings": "설정, API 키, 로그",
+  "uninstall.option.settings": "설정, 키와 비밀번호, 로그",
   "uninstall.option.brain": "brain 데이터: 저장된 문서 색인과 기억 (복구할 수 없습니다)",
   "uninstall.option.ollama": "Ollama와 임베딩 모델 (다른 프로그램도 쓸 수 있습니다)",
   "llm.loadModels": "모델 불러오기",

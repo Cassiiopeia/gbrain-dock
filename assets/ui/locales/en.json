@@ -1358,7 +1358,7 @@
   "us.updating": "Updating",
   "worklogModal.close": "Close",
   "worklogModal.title": "Work summary {date}",
-  "uninstall.option.settings": "Settings, keys and logs",
+  "uninstall.option.settings": "Settings, keys, passwords and logs",
   "uninstall.option.brain": "Brain data: indexed documents and memory (cannot be recovered)",
   "uninstall.option.ollama": "Ollama and the embedding model (other programs may use them too)",
   "llm.loadModels": "Load models",

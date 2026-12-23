@@ -1,7 +1,7 @@
 // The uninstall plan one list serves: the command, the settings screen and the Apps & features window show the same
 // delete list, keep list (each with its reason) and backup. Only manifest items are ever deleted.
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { defaultDocsFolderPath } from "../core/docs-default.ts";
@@ -20,7 +20,7 @@ import { planBackup, type BackupPlan } from "./backup.ts";
 import { readInstallManifest, type ManifestFacts, type ManifestItem, type ManifestKind } from "./manifest.ts";
 
 export interface PlanItemView {
-  /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, shell-path, tool-connections, settings, brain, ollama, documents, your-gbrain, dock-gbrain, your-ollama. */
+  /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, shell-path, tool-connections, settings, brain, ollama, documents, your-gbrain, dock-gbrain, your-ollama, database. */
   id: string;
   label: string;
   /** Folder or file; null for an entry that is not a path (tool connections, registry). */
@@ -49,6 +49,18 @@ export interface PlanDeps extends ManifestFacts {
 }
 
 const byKind = (items: ManifestItem[], kind: ManifestKind) => items.find((item) => item.kind === kind);
+
+/** Where the brain lives when it is on PostgreSQL, without any password; null for a built-in brain. */
+function postgresAddress(brainDir: string): string | null {
+  try {
+    const config = JSON.parse(readFileSync(join(brainDir, "config.json"), "utf8")) as { engine?: string; database_url?: string };
+    if (config.engine !== "postgres" || !config.database_url) return null;
+    const url = new URL(config.database_url);
+    return `${url.hostname}:${url.port || "5432"}${url.pathname}`;
+  } catch {
+    return null; // no brain, or a settings file that cannot be read: nothing to name
+  }
+}
 
 /** The delete and keep lists for these choices, with the backup it needs. Nothing is written. */
 export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, deps: PlanDeps = {}): Promise<UninstallPlanView> {
@@ -106,6 +118,9 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   }
   const brainDeleteDirs = choices.brain ? dockBrains.map((item) => item.path) : [];
   if (!brain && !isUsedBrainInHome && exists(brainDir)) await keep("brain", m("uninstall.plan.yourBrain"), brainDir, "uninstall.reason.notCreatedByDock");
+  // Pages on a PostgreSQL server are never touched, whatever is chosen
+  const server = postgresAddress(brainDir);
+  if (server) keeps.push({ id: "database", label: m("uninstall.plan.database", { url: server }), path: null, bytes: null, reason: m("uninstall.reason.onServer", { product: DISPLAY_NAME }) });
   const ollama = byKind(items, "ollama");
   // What goes is what the screen lists: the Ollama folder and the models folder; ~/.ollama as a whole (its keys) is never touched
   const ollamaPaths = ollama ? [ollama.ref, ollamaModelsDir(ctx)].filter((path) => exists(path)).join(", ") : null;

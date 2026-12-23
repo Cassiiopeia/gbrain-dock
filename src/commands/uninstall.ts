@@ -28,6 +28,7 @@ import type { ParsedArgs } from "../cli.ts";
 import { harnessCommand } from "./harness.ts";
 import { serveCommand } from "./serve.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
+import { deleteAllSecrets } from "../core/secrets.ts";
 import { ollamaModelsDir } from "../core/ollama-install.ts";
 import { runBackup } from "../uninstall/backup.ts";
 import { scanLeftovers, type LeftoverDeps } from "../uninstall/leftovers.ts";
@@ -52,6 +53,8 @@ export interface UninstallDeps {
   ollamaOwned?: boolean;
   /** Deletes a data folder (tests pass a recorder); Ollama is stopped first. */
   removeDir?: (dir: string) => void;
+  /** Removes the stored keys and passwords (tests pass a recorder: the Keychain is the real user's). */
+  deleteSecrets?: (ctx: Ctx) => Promise<void>;
   /** Deletes the installed files; the default waits for this process to exit when it runs from the installed exe. */
   deleteFiles?: (files: string[], dir: string) => void;
   /** Facts for the plan (tests pass free disk space and file existence). */
@@ -181,6 +184,7 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
       c.settings ? null : m("uninstall.keep.settings", { product: DISPLAY_NAME, dir: ctx.stateDir }),
       c.backups ? null : m("uninstall.keep.backups", { dir: gbrainBackupRoot(ctx) }),
       ...view.keeps.filter((item) => item.id === "brain" || item.id === "brain-copy").map((item) => m("uninstall.keep.brain", { dir: item.path ?? "" })),
+      ...view.keeps.filter((item) => item.id === "database").map((item) => m("uninstall.keep.database", { database: item.label })),
       c.ollama ? null : ollamaOwned ? m("uninstall.keep.ollama") : m("uninstall.keep.ollamaOwn"),
     ].filter((line): line is string => !!line),
     files,
@@ -236,6 +240,8 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   // unless the plan lists it for deletion (both can hold the only copy)
   const backupsDir = gbrainBackupRoot(ctx);
   if (choices.settings) {
+    // Before the folder goes: its files are the list of what to remove from the Keychain
+    await attempt("stored keys", () => (deps.deleteSecrets ?? deleteAllSecrets)(ctx));
     await attempt("settings", async () => {
       const brainHome = dockBrainHome(ctx);
       const kept = [...(choices.backups ? [] : [backupsDir]), ...(view.brainDeleteDirs.includes(brainHome) ? [] : [brainHome])].filter((dir) => existsSync(dir));

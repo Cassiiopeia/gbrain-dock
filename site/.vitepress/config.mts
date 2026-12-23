@@ -12,7 +12,7 @@ const docsSidebar = (prefix: string, t: Record<string, string>) => [
     items: [
       { text: t.providers, link: `${prefix}/docs/providers` },
       { text: t.closed, link: `${prefix}/docs/closed-networks` },
-      { text: t.admin, link: `${prefix}/docs/admin-rollout` },
+      { text: t.customSetup, link: `${prefix}/docs/custom-setup` },
       { text: t.claude, link: `${prefix}/docs/claude-cli` },
       { text: t.arch, link: `${prefix}/docs/architecture` },
       { text: t.release, link: `${prefix}/docs/release` },
@@ -24,7 +24,7 @@ const en = {
   docs: "Documentation",
   providers: "LLM providers",
   closed: "Closed networks",
-  admin: "Many computers",
+  customSetup: "Custom setup",
   claude: "Using the claude CLI",
   arch: "Architecture",
   release: "Releases and update feed",

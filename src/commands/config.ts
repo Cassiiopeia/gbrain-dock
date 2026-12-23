@@ -1,7 +1,7 @@
 // gbrain-dock config                         show config.json merged over the defaults (no secrets live there)
 // gbrain-dock config --set key.path=value    plan one change; with --apply write it
 
-import { assertSettable, fixedSetting, fixedSettings, readAdminSettings, removeAdminKeys } from "../core/admin-settings.ts";
+import { assertSettable, fixedSetting, fixedSettings, readCustomSetup, removeCustomSetupKeys } from "../core/custom-setup.ts";
 import { parseAssignment, validateConfigValue } from "../core/config-values.ts";
 import { setLanguage } from "../core/i18n.ts";
 import { DEFAULT_CONFIG, configPath, loadConfig, type AppConfig } from "../core/config.ts";
@@ -29,7 +29,7 @@ function readRaw(ctx: Ctx): Record<string, unknown> {
     const { update, ...rest } = structuredClone(DEFAULT_CONFIG) as unknown as Record<string, unknown> & { update: Record<string, unknown> };
     const { auto: _auto, ...updateRest } = update;
     const fresh = { ...rest, update: updateRest };
-    removeAdminKeys(ctx.stateDir, fresh);
+    removeCustomSetupKeys(ctx.stateDir, fresh);
     return fresh;
   }
   // A write always leaves the new docs folder form behind, never the older keys next to it.
@@ -80,8 +80,8 @@ export function isRestartRequired(changed: string[]): boolean {
 }
 
 /** What the screen needs: which keys are fixed and what was left out (never a value) */
-function adminView(ctx: Ctx) {
-  const { file, problems } = readAdminSettings(ctx.stateDir);
+function customSetupView(ctx: Ctx) {
+  const { file, problems } = readCustomSetup(ctx.stateDir);
   const fixed = fixedSettings(ctx.stateDir).map(({ key, source }) => ({ key, source }));
   return { file, fixed, problems };
 }
@@ -93,13 +93,13 @@ export async function configCommand(ctx: Ctx, args: ParsedArgs): Promise<Command
   if (typeof set !== "string") {
     if (set !== undefined) throw new DockError("bad_arguments", "--set needs key.path=value");
     const read = readJsonObject(file);
-    return ok("config", "status", { path: file, exists: read.state !== "missing", valid: read.state !== "invalid", error: read.state === "invalid" ? read.error : undefined, config: loadConfig(ctx.stateDir), admin: adminView(ctx) });
+    return ok("config", "status", { path: file, exists: read.state !== "missing", valid: read.state !== "invalid", error: read.state === "invalid" ? read.error : undefined, config: loadConfig(ctx.stateDir), customSetup: customSetupView(ctx) });
   }
   const { path, value } = parseAssignment(set);
   const validated = validateConfigValue(path, value);
   assertSettable(ctx.stateDir, path, validated);
   const key = path.join(".");
-  // Without an own value the one in effect counts (administrator or default); a fixed value that passed is already it
+  // Without an own value the one in effect counts (custom setup or default); a fixed value that passed is already it
   const effective = getPointer(loadConfig(ctx.stateDir), path);
   const current = key === "language" || fixedSetting(ctx.stateDir, key) ? effective : getPointer(readRaw(ctx), path) ?? effective;
   if (JSON.stringify(current) === JSON.stringify(validated)) return ok("config", "up_to_date", { path: file, key, value: validated });

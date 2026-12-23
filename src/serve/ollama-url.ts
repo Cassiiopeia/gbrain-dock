@@ -1,6 +1,6 @@
 // Ollama addresses: OLLAMA_HOST from the configured URL, gbrain's base URL, the installed-model check and saving a moved URL.
 
-import { fixedSetting } from "../core/admin-settings.ts";
+import { fixedSetting } from "../core/custom-setup.ts";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";

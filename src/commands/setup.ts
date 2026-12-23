@@ -8,7 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyAutostart, planAutostart, type AutostartPlan, type RegRunner } from "../core/autostart.ts";
-import { assertSettable, removeAdminKeys } from "../core/admin-settings.ts";
+import { assertSettable, removeCustomSetupKeys } from "../core/custom-setup.ts";
 import { brainConfigPath, inspectBrain } from "../core/brain.ts";
 import { configPath, type DocsFolder } from "../core/config.ts";
 import { isDefaultDocsDecided, plannedDefaultDocsFolder, settleDefaultDocsFolder } from "../core/docs-default.ts";
@@ -171,8 +171,8 @@ function applyConfig(ctx: Ctx, request: SetupRequest, plan: ConfigPlan): void {
   if (step.kind !== "write") return;
   try {
     const base: Record<string, unknown> = read.state === "ok" ? read.value : (structuredClone(ctx.config) as unknown as Record<string, unknown>);
-    // The administrator's values stay in their own file
-    if (read.state !== "ok") removeAdminKeys(ctx.stateDir, base);
+    // Custom setup values stay in their own file
+    if (read.state !== "ok") removeCustomSetupKeys(ctx.stateDir, base);
     if (docsFolders) setPointer(base, ["docsFolders"], docsFolders);
     if (request.caFile !== undefined) setPointer(base, ["paths", "caFile"], request.caFile);
     if (defaultDocs) settleDefaultDocsFolder(ctx, defaultDocs);

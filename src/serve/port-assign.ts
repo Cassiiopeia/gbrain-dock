@@ -2,7 +2,7 @@
 // config.json, rewrite the harness connections gbrain-dock installed (they embed the ports) and leave a notice for the
 // web UI and the tray. Ports held by this gbrain-dock itself never count as taken, and the other program is never stopped.
 
-import { fixedSetting } from "../core/admin-settings.ts";
+import { fixedSetting } from "../core/custom-setup.ts";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { applyConfigPatch } from "../commands/config.ts";

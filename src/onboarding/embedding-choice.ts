@@ -1,7 +1,7 @@
 // The embedding choice of this PC: what is detected, what is recommended and why, what is selected now, and saving a new choice.
 // One source for the first-run guide, Settings and the CLI.
 
-import { assertSettable } from "../core/admin-settings.ts";
+import { assertSettable } from "../core/custom-setup.ts";
 import { canChangeEmbedding } from "./embedding-backup.ts";
 import { brainConfigPath, brainValue, inspectBrain } from "../core/brain.ts";
 import type { AppConfig } from "../core/config.ts";

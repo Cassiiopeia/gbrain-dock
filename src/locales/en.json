@@ -758,6 +758,6 @@
   "bunShell.flowNote": "omp/pi need bun on PATH. Run or add this yourself: {manual}",
   "uninstall.plan.shellPath": "The PATH line gbrain-dock added to your shell file (only the marked lines)",
   "uninstall.step.shellPath": "Remove the marked PATH line from {file}",
-  "admin-settings.locked": "{key} is set by your administrator and cannot be changed here",
-  "admin-settings.env": "{key} is set by an environment variable and cannot be changed here"
+  "custom-setup.locked": "{key} is fixed by custom setup and cannot be changed here",
+  "custom-setup.env": "{key} is set by an environment variable and cannot be changed here"
 }

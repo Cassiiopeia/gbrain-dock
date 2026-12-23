@@ -1,4 +1,4 @@
-// Settings an administrator fixed (admin file or environment variable): listed at the top of Settings, their controls
+// Settings fixed by custom setup (its file or an environment variable): listed at the top of Settings, their controls
 // read-only, and what was left out of the file shown with the reason.
 
 import { esc } from "../core.js";
@@ -49,30 +49,30 @@ const CONTROLS = [
 ];
 
 const isSameOrUnder = (key, parent) => key === parent || key.startsWith(`${parent}.`);
-const noteOf = (source) => t(source === "env" ? "adminLock.env" : "adminLock.locked");
+const noteOf = (source) => t(source === "env" ? "customSetup.env" : "customSetup.locked");
 
-export function adminSectionHtml(admin) {
-  const fixed = admin?.fixed ?? [];
-  const problems = admin?.problems ?? [];
+export function customSetupSectionHtml(customSetup) {
+  const fixed = customSetup?.fixed ?? [];
+  const problems = customSetup?.problems ?? [];
   if (!fixed.length && !problems.length) return "";
-  return sectionHtml({ title: t("adminLock.title"), about: t("adminLock.about"), id: "set-sec-admin" }, [
+  return sectionHtml({ title: t("customSetup.title"), about: t("customSetup.about"), id: "set-sec-custom-setup" }, [
     ...fixed.map(({ key, source }) => rowHtml({ label: key, help: noteOf(source) })),
-    ...problems.map(({ reason, key, where }) => rowHtml({ label: key ?? where, help: `${t(`adminLock.problem.${reason}`)}${key ? ` (${where})` : ""}`, chip: { text: t("adminLock.ignored"), cls: "pill-warn" } })),
+    ...problems.map(({ reason, key, where }) => rowHtml({ label: key ?? where, help: `${t(`customSetup.problem.${reason}`)}${key ? ` (${where})` : ""}`, chip: { text: t("customSetup.ignored"), cls: "pill-warn" } })),
   ]);
 }
 
 function lock(element, source) {
   element.disabled = true;
-  element.classList.add("admin-locked");
+  element.classList.add("custom-locked");
   element.title = noteOf(source);
   const text = element.closest(".set-row")?.querySelector(".set-text") ?? element.closest(".field");
-  if (!text || text.querySelector(".admin-note")) return;
-  text.insertAdjacentHTML("beforeend", `<div class="set-help admin-note">${esc(noteOf(source))}</div>`);
+  if (!text || text.querySelector(".custom-note")) return;
+  text.insertAdjacentHTML("beforeend", `<div class="set-help custom-note">${esc(noteOf(source))}</div>`);
 }
 
 /** Cards draw themselves later and again after a save: every new control is locked as it appears. */
-export function applyAdminLocks(root, admin) {
-  const fixed = admin?.fixed ?? [];
+export function applyCustomSetupLocks(root, customSetup) {
+  const fixed = customSetup?.fixed ?? [];
   if (!fixed.length) return;
   const run = () => {
     for (const [selector, ...keys] of CONTROLS) {

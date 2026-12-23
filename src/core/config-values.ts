@@ -1,4 +1,4 @@
-// What each settings key takes: shared by `config --set`, the settings API and the administrator settings.
+// What each settings key takes: shared by `config --set`, the settings API and custom setup.
 
 import { isKnownFeature } from "./trial-features.ts";
 import { LOG_SOURCE_IDS } from "../logs/sources.ts";

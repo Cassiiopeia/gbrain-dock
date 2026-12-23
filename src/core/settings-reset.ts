@@ -1,7 +1,7 @@
 // "Reset settings to defaults": only the preference keys below. Document folders, keys and tokens, certificate and program
 // paths, the AI model and Ollama, gbrain engine settings and every stored file are not in the list, so they are never touched.
 
-import { fixedSetting } from "./admin-settings.ts";
+import { fixedSetting } from "./custom-setup.ts";
 import { copyFileSync, existsSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { applyConfigPatch } from "../commands/config.ts";

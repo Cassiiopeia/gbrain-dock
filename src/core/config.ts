@@ -297,7 +297,7 @@ export function managesOllama(config: Pick<AppConfig, "ollama" | "ai">): boolean
   return config.ai.isEmbeddingEnabled && config.ollama.manage && !config.ollama.remote;
 }
 
-/** Values from outside config.json (core/admin-settings.ts): `defaults` under the file, `forced` over it in order */
+/** Values from outside config.json (core/custom-setup.ts): `defaults` under the file, `forced` over it in order */
 export interface ConfigOverlay {
   defaults: Record<string, unknown>;
   forced: Record<string, unknown>[];
@@ -339,8 +339,8 @@ export function loadConfig(stateDir: string): AppConfig {
   // A file without the choice is pinned before later loads see the program's own files: off on an install that already
   // ran (the old default), on for a file placed before the first run (a preset)
   const capture = raw.capture ?? {};
-  const isMaskSetByAdmin = "maskSecrets" in ((overlay.defaults.capture as object | undefined) ?? {});
-  const legacy = !isMaskSetByAdmin && typeof capture === "object" && !Array.isArray(capture) && !("maskSecrets" in capture);
+  const isMaskSetByCustomSetup = "maskSecrets" in ((overlay.defaults.capture as object | undefined) ?? {});
+  const legacy = !isMaskSetByCustomSetup && typeof capture === "object" && !Array.isArray(capture) && !("maskSecrets" in capture);
   if (legacy) raw.capture = { ...capture, maskSecrets: hasRunBefore(stateDir) ? false : DEFAULT_CONFIG.capture.maskSecrets };
   // A stored "en" without a choice record: a file the program wrote whole holds the old default, a sparse file holds what the person set.
   const unrecordedEnglish = raw.language === "en" && raw.languageChosen === undefined;

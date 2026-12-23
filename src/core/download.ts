@@ -1,7 +1,7 @@
 // Resumable HTTP downloads for the installers (bun, Ollama, Ollama model blobs) and the small helpers they share:
 // TLS options from the update settings, sha256 sums files, zip extraction and config.json patches.
 
-import { fixedSetting } from "./admin-settings.ts";
+import { fixedSetting } from "./custom-setup.ts";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -243,7 +243,7 @@ export function saveConfigValues(ctx: Ctx, values: [string[], unknown][]): void 
   if (read.state === "invalid") throw new DockError("config_invalid", `${file} is invalid: ${read.error}`, `fix or delete ${file}`);
   const base: Record<string, unknown> = read.state === "ok" ? read.value : { capture: { maskSecrets: ctx.config.capture.maskSecrets } };
   for (const [path, value] of values) {
-    // The program's own finds (paths, fallbacks) never replace a value the administrator fixed
+    // The program's own finds (paths, fallbacks) never replace a value custom setup fixed
     if (fixedSetting(ctx.stateDir, path.join("."))) continue;
     setPointer(base, path, value);
     setPointer(ctx.config as unknown as Record<string, unknown>, path, value);

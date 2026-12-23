@@ -20,7 +20,7 @@ GBrain-Dock downloads a few things on first setup and talks to an LLM afterwards
 
 Loopback addresses (`127.0.0.1`, `localhost`) never go through the proxy.
 
-To give many computers the same values, and lock them, see [admin-rollout.md](admin-rollout.md).
+To pre-fill or lock these values, on one computer or many, see [custom-setup.md](custom-setup.md).
 
 ## Every network call
 

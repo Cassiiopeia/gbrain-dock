@@ -10,7 +10,7 @@ import { existsSync } from "node:fs";
 import { planBunPath, type BunPathDeps } from "../core/bun-path.ts";
 import { readBrainEmbedding } from "../onboarding/embedding-choice.ts";
 import { brainValue, desiredBrainAi, gbrainVersionFromCli, inspectBrain, SCHEMA_SIZING_KEYS, type BrainInfo } from "../core/brain.ts";
-import { fixedSettings, readAdminSettings } from "../core/admin-settings.ts";
+import { fixedSettings, readCustomSetup } from "../core/custom-setup.ts";
 import { configPath } from "../core/config.ts";
 import { ok, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -111,11 +111,11 @@ function configCheck(ctx: Ctx): DoctorCheck {
   return check("config", "gbrain-dock config.json", true, path, null);
 }
 
-const SOURCE_TEXT = { file: "admin file", env: "environment variable" } as const;
+const SOURCE_TEXT = { file: "custom setup file", env: "environment variable" } as const;
 
-/** Each setting an administrator gives this PC and where it comes from; a part that was left out fails the check. */
-function adminCheck(ctx: Ctx): DoctorCheck {
-  const { file, isFilePresent, entries, problems } = readAdminSettings(ctx.stateDir);
+/** Each custom setup value and where it comes from; a part that was left out fails the check. */
+function customSetupCheck(ctx: Ctx): DoctorCheck {
+  const { file, isFilePresent, entries, problems } = readCustomSetup(ctx.stateDir);
   const saved = readJsonObject(configPath(ctx.stateDir));
   const fixed = fixedSettings(ctx.stateDir);
   const applied = entries.map((entry) => {
@@ -126,7 +126,7 @@ function adminCheck(ctx: Ctx): DoctorCheck {
   });
   const left = problems.map((problem) => `ignored ${problem.key ?? "file"}: ${problem.reason} (${problem.where})`);
   const detail = [...applied, ...left].join("; ") || (isFilePresent ? `${file}: no settings` : "none");
-  return check("admin-settings", "administrator settings", !problems.length, detail, `correct ${file} or the GBRAIN_DOCK_SET_ variable (an administrator does this)`);
+  return check("custom-setup", "custom setup", !problems.length, detail, `correct ${file} or the GBRAIN_DOCK_SET_ variable (whoever manages that file does this)`);
 }
 
 function caFileCheck(ctx: Ctx): DoctorCheck {
@@ -244,7 +244,7 @@ function secretChecks(ctx: Ctx): DoctorCheck[] {
 export async function runDoctor(ctx: Ctx, deps: DoctorDeps = {}): Promise<DoctorReport> {
   const gbrain = deps.gbrain ?? makeGbrainRunner(ctx);
   const isLocated = !!gbrain.locate();
-  const checks: DoctorCheck[] = [configCheck(ctx), adminCheck(ctx), caFileCheck(ctx), await bunCheck(ctx, deps), await bunPathCheck(ctx, deps), gbrainCheck(ctx, isLocated)];
+  const checks: DoctorCheck[] = [configCheck(ctx), customSetupCheck(ctx), caFileCheck(ctx), await bunCheck(ctx, deps), await bunPathCheck(ctx, deps), gbrainCheck(ctx, isLocated)];
   const server = await serverCheck(ctx, deps);
   const brain = inspectBrain(ctx);
   checks.push(server.check, check("brain", "gbrain brain", brain.initialized, brain.detail, "gbrain-dock setup --apply  (runs gbrain init --pglite)"));

@@ -255,7 +255,7 @@ Full site: **https://cassiiopeia.github.io/gbrain-dock/**
 
 - [LLM providers](docs/providers.md)
 - [Closed and internal networks](docs/closed-networks.md)
-- [Settings for many computers and silent install](docs/admin-rollout.md)
+- [Custom setup and silent install](docs/custom-setup.md)
 - [Releases and the update feed](docs/release.md)
 - [Using the claude CLI](docs/claude-cli.md)
 - [Architecture](docs/architecture.md)

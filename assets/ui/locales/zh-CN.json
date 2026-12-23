@@ -2002,6 +2002,7 @@
   "database.keep": "继续使用 PostgreSQL",
   "database.notEncrypted": "与此服务器的连接未加密。",
   "database.statusFailed": "无法读取迁移状态",
+  "database.retryStatus": "重新读取",
   "database.goBackAndDrop": "丢弃并返回",
   "database.interrupted": "迁移已中断。你的大脑没有变化。",
   "database.interruptedRestart": "中断后有新内容写入，因此需要重新开始。已写入的内容会保留。",

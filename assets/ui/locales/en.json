@@ -2002,6 +2002,7 @@
   "database.keep": "Keep using PostgreSQL",
   "database.notEncrypted": "The connection to this server is not encrypted.",
   "database.statusFailed": "Could not read how the move stands",
+  "database.retryStatus": "Read again",
   "database.goBackAndDrop": "Go back and drop them",
   "database.interrupted": "The move was interrupted. Your brain is unchanged.",
   "database.interruptedRestart": "Something was saved after the move stopped, so it has to start over. What was saved stays.",

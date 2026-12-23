@@ -82,8 +82,9 @@ function bodyRows(view, ui) {
   if (run.phase === "moving") return [where, ...stepRows(run.step)];
   if (run.phase === "recovering") return [where, note(`<div class="set-help">${esc(t("database.working"))}</div>`)];
   const rows = [where];
-  if (view.statusError) return [...rows, note(`<div class="set-label">${esc(t("database.statusFailed"))}</div><div class="set-help">${esc(view.statusError)}</div>`)];
   if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div><div class="set-help">${esc(run.error)}</div>`));
+  // Without a status the move buttons cannot be offered; everything already known stays, with a way to ask again
+  if (view.statusError) rows.push(note(`<div class="set-label">${esc(t("database.statusFailed"))}</div><div class="set-help">${esc(view.statusError)}</div>`), actions(button("db-retry", t("database.retryStatus"))));
   if (run.loss) return [...rows, ...lossRows(run.loss)];
   if (view.isInterrupted) {
     const hint = run.canContinue === false ? "database.interruptedRestart" : "database.interrupted";
@@ -175,6 +176,7 @@ export function bindDatabaseSection(container) {
       const address = { host: value("#db-host"), port: Number(value("#db-port")), database: value("#db-name"), user: value("#db-user"), tls: value("#db-tls") };
       showAnswer(await post("/api/database/check", { address, password: value("#db-password") }, { timeoutMs: CHECK_TIMEOUT_MS }));
     });
+    act("#db-retry", refresh);
     const startThen = (selector, path, body) => act(selector, async () => {
       await post(path, body?.() ?? {});
       await refresh();

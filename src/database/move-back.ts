@@ -8,6 +8,7 @@ import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { writeTextAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
+import { realProcessOps } from "../serve/proc.ts";
 
 const LONG_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 /** Free space asked for, in multiples of the PostgreSQL database size (export folder plus the new database). */
@@ -25,6 +26,8 @@ export interface BrainCounts {
 }
 
 interface Journal {
+  /** The Dock process doing the move: while it lives, nobody else may touch the folders. */
+  pid: number;
   brainDir: string;
   asideDir: string;
 }
@@ -35,9 +38,10 @@ const journalPath = (ctx: Ctx) => join(ctx.stateDir, "database-move-back.json");
  * Puts the old brain folder back when a move back did not finish. Plain file moves only, so it works without
  * gbrain or PostgreSQL; call it before the gbrain server starts.
  */
-export function recoverMoveBack(ctx: Ctx): boolean {
+export function recoverMoveBack(ctx: Ctx, isAlive: (pid: number) => boolean = realProcessOps.isAlive): boolean {
   if (!existsSync(journalPath(ctx))) return false;
   const journal = JSON.parse(readFileSync(journalPath(ctx), "utf8")) as Journal;
+  if (journal.pid !== process.pid && isAlive(journal.pid)) return false;
   // No aside folder: the crash came before the rename and the old brain never moved
   if (existsSync(journal.asideDir)) {
     // Safe to remove: what is here is the half-built copy, the original is the aside folder
@@ -98,7 +102,7 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
   onStep("rename");
   // Same parent folder, so the rename stays on one disk and is all or nothing
   const asideDir = `${brainDir}.on-postgres-${ctx.now().toISOString().replace(/[:.]/g, "-")}`;
-  writeTextAtomic(journalPath(ctx), JSON.stringify({ brainDir, asideDir } satisfies Journal));
+  writeTextAtomic(journalPath(ctx), JSON.stringify({ pid: process.pid, brainDir, asideDir } satisfies Journal));
   try {
     renameSync(brainDir, asideDir);
 
@@ -131,6 +135,7 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
     rmSync(exportRoot, { recursive: true, force: true });
     return { before, after, asideDir };
   } catch (error) {
+    // Any failure puts the old folder back before the error is passed on
     recoverMoveBack(ctx);
     throw error;
   }

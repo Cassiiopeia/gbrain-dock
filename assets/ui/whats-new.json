@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.33.9",
+    "date": "2026-12-23",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Uninstalling with \"delete settings and data\" no longer deletes a brain you copied into the app. Only brains listed for deletion are removed.",
+          "ko": "삭제할 때 '설정·데이터 삭제'를 골라도 앱으로 복사해 온 brain은 지워지지 않습니다. 삭제 목록에 표시된 brain만 지웁니다.",
+          "zh-CN": "卸载时选择“删除设置和数据”不再删除已复制到应用中的 brain，仅删除列入删除清单的 brain。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "While a brain is being copied, AI tools keep their own connection until the app's connection is ready.",
+          "ko": "brain을 복사하는 동안 AI 도구는 앱 연결이 준비될 때까지 기존 연결을 그대로 씁니다.",
+          "zh-CN": "复制 brain 期间，AI 工具会保留原有连接，直到应用的连接就绪。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "\"Copy it\" goes straight to the check of this PC and says that AI tools will use the copy.",
+          "ko": "'복사하기'를 누르면 바로 이 PC 확인 화면으로 가고, AI 도구가 복사본을 쓰게 된다고 안내합니다.",
+          "zh-CN": "点击“复制”会直接进入本机检查页面，并说明 AI 工具将改用副本。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A settings file placed before the first run no longer turns off secret masking.",
+          "ko": "첫 실행 전에 넣어 둔 설정 파일이 비밀값 가리기를 끄지 않습니다.",
+          "zh-CN": "首次运行前放置的设置文件不再关闭机密信息遮盖。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.33.8",
     "date": "2026-12-23",
     "entries": [

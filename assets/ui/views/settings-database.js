@@ -7,12 +7,13 @@ import { rowHtml, sectionHtml } from "./set-rows.js";
 const POLL_MS = 1000;
 const CHECK_TIMEOUT_MS = 180000;
 const STEPS = ["quiesce", "drain", "schema", "copy", "indexes", "verify", "cutover", "flip", "doctor"];
-const BACK_STEPS = ["export", "rename", "create", "import", "compare"];
+const BACK_STEPS = ["export", "rename", "create", "import", "compare", "embed"];
 const NOT_CARRIED = ["versions", "tokens", "oauth", "history"];
 const BUSY = new Set(["moving", "movingBack", "recovering"]);
 /** Same rule as isThisComputer in src/database/address.ts. */
 const isLocalHost = (host) => host === "localhost" || host === "::1" || host === "[::1]" || host.startsWith("127.");
 const TERMINAL_COMMAND = "gbrain-dock exec -- gbrain ...";
+const REINDEX_COMMAND = "gbrain-dock exec -- gbrain embed --stale";
 
 const post = (path, body = {}, options = {}) => apiFetch(path, { method: "POST", body: JSON.stringify(body), ...options });
 const button = (id, text, isPrimary = false) => `<button id="${id}" class="btn btn-sm ${isPrimary ? "btn-primary" : ""}" type="button">${esc(text)}</button>`;
@@ -82,7 +83,7 @@ function moveBackRows(ui) {
   if (!ui.isMoveBackOpen) return [actions(button("db-move-back-open", t("database.back.open")))];
   const items = NOT_CARRIED.map((name) => `<li>${esc(t(`database.back.lost.${name}`))}</li>`).join("");
   return [
-    note(`<div class="set-label">${esc(t("database.back.title"))}</div><ul class="set-help">${items}</ul><div class="set-help">${esc(t("database.back.stays"))}</div>`),
+    note(`<div class="set-label">${esc(t("database.back.title"))}</div><ul class="set-help">${items}</ul><div class="set-help">${esc(t("database.back.stays"))}</div><div class="set-help">${esc(t("database.back.reindex"))}</div>`),
     actions(button("db-move-back-cancel", t("database.keep")), button("db-move-back", t("database.back.start"), true)),
   ];
 }
@@ -92,7 +93,10 @@ function bodyRows(view, ui) {
   const { run } = view;
   const where = rowHtml({ label: t("database.where"), control: view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
   if (run.phase === "moving") return [where, ...stepRows(run.step)];
-  if (run.phase === "movingBack") return [where, ...stepRows(run.step, BACK_STEPS, "database.back")];
+  if (run.phase === "movingBack") {
+    const limited = run.step === "embed" ? [note(`<div class="set-help">${esc(t("database.back.embedding"))}</div>`)] : [];
+    return [where, ...stepRows(run.step, BACK_STEPS, "database.back"), ...limited];
+  }
   if (run.phase === "recovering") return [where, note(`<div class="set-help">${esc(t("database.working"))}</div>`)];
   const rows = [where];
   if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div><div class="set-help">${esc(run.error)}</div>`));
@@ -113,6 +117,7 @@ function bodyRows(view, ui) {
     return rows;
   }
   if (run.keptFolder) rows.push(note(`<div class="set-help">${esc(t("database.back.done"))} <span class="mono">${esc(run.keptFolder)}</span></div>`));
+  if (run.isSearchLimited) rows.push(note(`<div class="set-help">${esc(t("database.back.limited"))} <span class="mono">${REINDEX_COMMAND}</span></div>`));
   if (ui.isFormOpen) rows.push(...formRows());
   return rows;
 }

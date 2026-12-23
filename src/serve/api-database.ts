@@ -26,7 +26,7 @@ interface DatabaseDeps {
   platform?: string;
 }
 
-const IDLE: DatabaseRun = { phase: "idle", step: null, error: null, loss: null, canContinue: null, keptFolder: null, stopReason: null };
+const IDLE: DatabaseRun = { phase: "idle", step: null, error: null, loss: null, canContinue: null, keptFolder: null, stopReason: null, isSearchLimited: false };
 const BUSY_PHASES = new Set<DatabaseRun["phase"]>(["moving", "movingBack", "recovering"]);
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -176,7 +176,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
         move.forgetMoveRecord(ctx);
         // After the comparison on purpose: a failed copy must not have replaced the stored token
         await deps.issueToken(ctx, runner);
-        run = { ...IDLE, phase: "done", keptFolder: moved.asideDir };
+        run = { ...IDLE, phase: "done", keptFolder: moved.asideDir, isSearchLimited: moved.isSearchLimited };
       }, () => deps.reconnectTools(deps.requestCtx(true)));
     },
     // Cancel an interrupted move, or go back after a finished one

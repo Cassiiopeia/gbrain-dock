@@ -19,7 +19,7 @@ const LONG_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 const SPACE_FACTOR = 3;
 const MINIMUM_FREE_BYTES = 500 * 1024 * 1024;
 
-export type MoveBackStep = "export" | "rename" | "create" | "import" | "compare";
+export type MoveBackStep = "export" | "rename" | "create" | "import" | "compare" | "embed";
 
 export interface BrainCounts {
   pages: number;
@@ -108,7 +108,7 @@ export interface MoveBackRequest {
  * Exports from PostgreSQL, builds the built-in brain in place and keeps it only when the row counts match.
  * PostgreSQL is only read. The old folder stays next to the new one until the person deletes it.
  */
-export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBackRequest, onStep: (step: MoveBackStep) => void): Promise<{ before: BrainCounts; after: BrainCounts; asideDir: string }> {
+export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBackRequest, onStep: (step: MoveBackStep) => void): Promise<{ before: BrainCounts; after: BrainCounts; asideDir: string; isSearchLimited: boolean }> {
   const { brainDir } = request;
   requireFreeSpace(dirname(brainDir), request.databaseBytes);
   const exportRoot = join(ctx.stateDir, "database-move-back-export");
@@ -137,7 +137,10 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
     removeFolderMarks(marks);
 
     onStep("create");
-    await output(runner, ["init", "--pglite", "--no-embedding"]);
+    // The vector column gets the width of the model the brain uses; vectors themselves are made after the switch
+    const model = oldConfig.embedding_disabled !== true && typeof oldConfig.embedding_model === "string" ? oldConfig.embedding_model : null;
+    const embedding = model && oldConfig.embedding_dimensions ? ["--embedding-model", model, "--embedding-dimensions", String(oldConfig.embedding_dimensions), "--skip-embed-check"] : ["--no-embedding"];
+    await output(runner, ["init", "--pglite", ...embedding]);
     const configPath = join(brainDir, "config.json");
     const fresh = JSON.parse(readFileSync(configPath, "utf8")) as Record<string, unknown>;
     const { database_url: _droppedUrl, ...settings } = oldConfig;
@@ -163,7 +166,13 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
 
     rmSync(journalPath(ctx), { force: true }); // from here the new brain is the brain
     rmSync(exportRoot, { recursive: true, force: true });
-    return { before, after, asideDir };
+    let isSearchLimited = false;
+    if (embedding[0] !== "--no-embedding") {
+      onStep("embed");
+      // Outside the undo: the brain has moved, and a model that does not answer only limits search until a later run
+      isSearchLimited = (await runner.run(["embed", "--stale"], { timeoutMs: LONG_TIMEOUT_MS })).exitCode !== 0;
+    }
+    return { before, after, asideDir, isSearchLimited };
   } catch (error) {
     // Any failure puts the old folder back before the error is passed on
     recoverMoveBack(ctx);

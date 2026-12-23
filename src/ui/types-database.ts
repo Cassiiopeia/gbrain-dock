@@ -17,6 +17,8 @@ export interface DatabaseRun {
   stopReason: "writes" | "targetSchema" | null;
   /** After moving back: the old brain folder, kept until the person deletes it. */
   keptFolder: string | null;
+  /** After moving back: the search index could not be made again, so search is by words only. */
+  isSearchLimited: boolean;
 }
 
 export interface DatabaseView {

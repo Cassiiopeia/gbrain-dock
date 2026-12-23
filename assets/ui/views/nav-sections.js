@@ -28,6 +28,7 @@ const SECTIONS = {
     ["set-nav-network", t("settings.01")],
     ["set-nav-general", t("settings.generalTitle")],
     ["set-nav-database", t("database.title")],
+    ["set-nav-backup", t("backup.title")],
     ["set-nav-storage", t("settings.storageTitle")],
     ["set-nav-uninstall", t("settingsUninstall.sectionTitle")],
   ],

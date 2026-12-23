@@ -19,9 +19,9 @@ export interface DatabaseCheck {
 const EVENT_TRIGGER = "auto_rls_on_create_table";
 const CONNECT_TIMEOUT_SECONDS = 10;
 
-const quoteName = (name: string) => `"${name.replaceAll('"', '""')}"`;
+export const quoteName = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
-function triggerSql(user: string): string {
+export function triggerSql(user: string): string {
   return [
     "CREATE OR REPLACE FUNCTION public.auto_enable_rls() RETURNS event_trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $f$ DECLARE obj record; BEGIN FOR obj IN SELECT * FROM pg_event_trigger_ddl_commands() WHERE object_type = 'table' AND schema_name = 'public' LOOP EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', obj.object_identity); END LOOP; END; $f$;",
     `ALTER FUNCTION public.auto_enable_rls() OWNER TO ${quoteName(user)};`,
@@ -59,6 +59,11 @@ export function openByUrl(databaseUrl: string, password: string): SQL {
   });
 }
 
+export function openByAddress(address: PostgresAddress, password: string): SQL {
+  const tls = address.tls === "off" ? false : { rejectUnauthorized: address.tls === "verify-full" };
+  return new SQL({ adapter: "postgres", hostname: address.host, port: address.port, database: address.database, username: address.user, password, tls, max: 1, connectionTimeout: CONNECT_TIMEOUT_SECONDS });
+}
+
 /** Size of the database behind a password-less URL: the free space needed to bring it back is derived from it. */
 export async function databaseBytes(databaseUrl: string, password: string): Promise<number> {
   const sql = openByUrl(databaseUrl, password);
@@ -88,8 +93,7 @@ export async function isTargetHalfSetUp(databaseUrl: string, password: string): 
 
 /** Every check that can be made; a failed connection ends the list with the reason. */
 export async function checkDatabase(address: PostgresAddress, password: string): Promise<DatabaseCheck[]> {
-  const tls = address.tls === "off" ? false : { rejectUnauthorized: address.tls === "verify-full" };
-  const sql = new SQL({ adapter: "postgres", hostname: address.host, port: address.port, database: address.database, username: address.user, password, tls, max: 1, connectionTimeout: CONNECT_TIMEOUT_SECONDS });
+  const sql = openByAddress(address, password);
   const checks: DatabaseCheck[] = [];
   const add = (id: CheckId, isOk: boolean, detail: string | null = null, fix: string | null = null) => checks.push({ id, isOk, detail, sql: isOk ? null : fix });
   try {

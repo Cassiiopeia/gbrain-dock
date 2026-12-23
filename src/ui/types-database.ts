@@ -1,6 +1,8 @@
 // The database section of Settings: where the brain is kept and the move to PostgreSQL.
 
 import type { PostgresAddress } from "../database/address.ts";
+import type { KeptCopies } from "../database/kept-copies.ts";
+import type { NewDatabase } from "../database/new-database.ts";
 import type { DatabaseCheck } from "../database/checks.ts";
 import type { MoveBackStep } from "../database/move-back.ts";
 import type { Inventory } from "../database/move-back-inventory.ts";
@@ -35,6 +37,10 @@ export interface DatabaseView {
   canGoBack: boolean;
   /** Moved back, but Dock's token or the AI tools are still owed; the reason of the last try. */
   owedConnection: { reason: string } | null;
+  /** host:port/database while the brain is on PostgreSQL. */
+  currentDatabase: string | null;
+  /** The server last moved to, to fill the form again. */
+  lastAddress: PostgresAddress | null;
   result: MoveResult | null;
 }
 
@@ -49,6 +55,10 @@ export interface DatabaseViewMethods {
   getDatabase(): Promise<DatabaseView>;
   /** Changes nothing on the server and stores nothing: the password is kept when a move starts. */
   checkDatabase(request: { address: PostgresAddress; password: string }): Promise<DatabaseCheckAnswer>;
+  /** A fresh database beside a filled one; answers with SQL when the user may not make one. */
+  createDatabase(request: { address: PostgresAddress; password: string }): Promise<NewDatabase>;
+  /** Databases and brain folders the moves left behind; read-only. */
+  getDatabaseKept(): Promise<KeptCopies>;
   linkDatabasePages(): Promise<{ isDone: boolean }>;
   moveDatabase(planHash: string): Promise<{ started: true }>;
   inspectDatabaseMove(): Promise<{ started: true }>;

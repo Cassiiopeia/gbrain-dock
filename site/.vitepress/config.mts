@@ -6,6 +6,9 @@ const repo = "https://github.com/Cassiiopeia/gbrain-dock";
 // The front pages (/, /ko/, /zh/) are not VitePress pages: `npm run build` writes the landing pages from
 // site/landing/ there after the VitePress build. The old home content (screenshots, install) is at /tour.
 
+// Landing pages that landing/place.py writes after the VitePress build, so VitePress does not list them itself
+const landingPages = ["", "ko/", "zh/"];
+
 const docsSidebar = (prefix: string, t: Record<string, string>) => [
   {
     text: t.docs,
@@ -36,6 +39,11 @@ export default withMermaid(
     base: "/gbrain-dock/",
     cleanUrls: true,
     lastUpdated: true,
+    sitemap: {
+      // The trailing slash keeps the base path: relative page addresses are resolved against this URL
+      hostname: "https://cassiiopeia.github.io/gbrain-dock/",
+      transformItems: (items) => [...landingPages.map((url) => ({ url })), ...items],
+    },
     head: [
       ["link", { rel: "icon", sizes: "16x16", href: "/gbrain-dock/favicon-16.png" }],
       ["link", { rel: "icon", sizes: "32x32", href: "/gbrain-dock/favicon-32.png" }],

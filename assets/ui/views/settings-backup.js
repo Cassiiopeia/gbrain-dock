@@ -1,0 +1,106 @@
+// Settings section: back the brain up and restore a backup. Restoring keeps the brain in use.
+
+import { apiFetch, esc, fmtBytes, fmtTime, showToast, withBusy } from "../core.js";
+import { t } from "../i18n.js";
+import { rowHtml, sectionHtml } from "./set-rows.js";
+
+const POLL_MS = 1000;
+const BUSY = new Set(["backingUp", "restoring"]);
+/** Another section (before a move) starts a backup: this one follows it. */
+export const BACKUP_STARTED = "gbrain-dock-backup-started";
+
+const button = (attributes, text, isPrimary = false) => `<button ${attributes} class="btn btn-sm ${isPrimary ? "btn-primary" : ""}" type="button">${esc(text)}</button>`;
+const note = (html) => `<div class="set-row"><div class="set-text">${html}</div></div>`;
+const help = (text) => `<div class="set-help">${esc(text)}</div>`;
+
+function statusRows(run) {
+  if (BUSY.has(run.phase)) return [note(help(t(run.phase === "restoring" ? "backup.restoring" : run.step === "check" ? "backup.checking" : "backup.copying")))];
+  if (run.phase === "failed") {
+    const reason = run.refusal ? t(`backup.reason.${run.refusal.reason}`, run.refusal.values) : run.error;
+    return [note(`<div class="set-label">${esc(t(`backup.failed.${run.action}`))}</div>${help(reason)}`)];
+  }
+  if (run.phase !== "done") return [];
+  if (run.action === "backup") return [note(help(t("backup.made")))];
+  return [note(`${help(t("backup.restored"))}${run.keptFolder ? `<div class="set-help mono">${esc(run.keptFolder)}</div>` : ""}`)];
+}
+
+/** A user who may not create databases makes one by hand and names it here. */
+function databaseRows(run, name) {
+  return [
+    note(`<div class="set-help">${esc(t("database.adminRuns", { database: run.refusal.values.database }))}</div><pre class="mono db-sql">${esc(run.refusal.values.sql)}</pre>`),
+    rowHtml({ label: t("database.name"), forId: "backup-database", control: `<input id="backup-database" class="input mono wide" value="${esc(run.refusal.values.database)}">` }),
+    `<div class="set-row set-row-end">${button(`data-restore-into="${esc(name)}"`, t("backup.restore"), true)}</div>`,
+  ];
+}
+
+function backupRow(backup, isBusy, isAsked) {
+  const facts = [t(`database.${backup.engine === "postgres" ? "postgres" : "builtIn"}`), t("backup.pages", { count: backup.counts.pages }), fmtBytes(backup.bytes)];
+  const notes = [backup.excludedStorage ? t("backup.excluded", { backend: backup.excludedStorage }) : "", backup.isUpgradedOnRestore ? t("backup.upgrades") : ""].filter(Boolean);
+  const row = rowHtml({ label: fmtTime(backup.createdAt), help: [facts.join(" · "), ...notes].join(" · "), control: isBusy || isAsked ? "" : button(`data-ask="${esc(backup.name)}"`, t("backup.restore")) });
+  if (!isAsked) return [row];
+  return [row, note(help(t("backup.confirm"))), `<div class="set-row set-row-end">${button("data-cancel", t("backup.cancel"))}${button(`data-restore="${esc(backup.name)}"`, t("backup.restoreNow"), true)}</div>`];
+}
+
+export function bindBackupSection(container) {
+  const ui = { asked: null, last: null };
+  let view = null;
+  let timer = null;
+
+  const draw = () => {
+    const isBusy = BUSY.has(view.run.phase);
+    const rows = [
+      rowHtml({ label: t("backup.label"), help: t("backup.private"), control: isBusy ? "" : button('data-create=""', t("backup.now"), true) }),
+      ...statusRows(view.run),
+      ...(view.run.refusal?.reason === "needsDatabase" && ui.last ? databaseRows(view.run, ui.last) : []),
+      ...view.backups.flatMap((backup) => backupRow(backup, isBusy, ui.asked === backup.name)),
+    ];
+    container.innerHTML = sectionHtml({ title: t("backup.title"), id: "set-sec-backup" }, rows);
+    bind();
+  };
+
+  const refresh = async () => {
+    clearTimeout(timer);
+    if (!container.isConnected) return;
+    view = await apiFetch("/api/backup");
+    draw();
+    if (BUSY.has(view.run.phase)) timer = setTimeout(() => void refresh(), POLL_MS);
+  };
+
+  const act = (selector, task) => {
+    for (const target of container.querySelectorAll(selector)) {
+      target.addEventListener("click", () => withBusy(target, async () => {
+        try {
+          await task(target);
+        } catch (error) {
+          showToast(error.message, "err");
+        }
+      }));
+    }
+  };
+
+  const start = async (path, body = {}) => {
+    ui.asked = null;
+    await apiFetch(path, { method: "POST", body: JSON.stringify(body) });
+    await refresh();
+  };
+
+  function bind() {
+    act("[data-create]", () => start("/api/backup/create"));
+    act("[data-ask]", async (target) => {
+      ui.asked = target.dataset.ask;
+      draw();
+    });
+    act("[data-cancel]", async () => {
+      ui.asked = null;
+      draw();
+    });
+    act("[data-restore]", (target) => {
+      ui.last = target.dataset.restore;
+      return start("/api/backup/restore", { name: ui.last });
+    });
+    act("[data-restore-into]", (target) => start("/api/backup/restore", { name: target.dataset.restoreInto, database: container.querySelector("#backup-database").value }));
+  }
+
+  document.addEventListener(BACKUP_STARTED, () => void refresh());
+  return refresh();
+}

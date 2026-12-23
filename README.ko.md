@@ -134,10 +134,12 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 
 | 도구 | MCP 연결 | 기억 불러오기와 저장 | 참고 |
 |---|---|---|---|
-| Claude Code | `~/.claude.json`의 `mcpServers.gbrain` | gbrain 자체 훅 | `claude mcp list`에 Connected로 보임 |
-| Codex | `config.toml`의 표시된 블록 | gbrain 자체 훅 | 질문하려면 `codex login`이 먼저 필요 |
+| Claude Code | `~/.claude.json`의 `mcpServers.gbrain` | 기억 먼저 찾기 지침, 대화는 GBrain-Dock이 세션 파일에서 저장 | `claude mcp list`에 Connected로 보임 |
+| Codex | `config.toml`의 표시된 블록 | 기억 먼저 찾기 지침, 대화는 GBrain-Dock이 세션 파일에서 저장 | 질문하려면 `codex login`이 먼저 필요 |
 | omp | 프로필의 `mcp.json` | 기억 확장과 지침 블록 | `PATH`에 `bun` 필요(macOS, Linux): 추가할 줄을 보여 줌. 셸 프로필은 AI 도구 연결 화면에서 직접 추가할 때만 바뀜(macOS, 되돌리기 가능) |
 | pi | 프로필의 `mcp.json` | 기억 확장과 지침 블록 | `pi mcp add`가 없는 pi 버전은 MCP 클라이언트가 없어 기억 확장만 동작 |
+
+**대화 저장**은 첫 설정 마지막에 켭니다(업데이트한 경우는 대시보드에서). 켜면 나와 도구가 주고받은 말을 대화가 끝나고 몇 분 안에 저장합니다. Cursor 대화는 저장되지 않습니다.
 
 `bun scripts/e2e-tools.ts --brain`은 실제 프로필을 건드리지 않고 임시 홈에서 이 확인을 되풀이합니다.
 

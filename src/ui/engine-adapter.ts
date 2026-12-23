@@ -20,6 +20,7 @@ import { harnessMethods } from "./engine-harness.ts";
 import { checkHours, gbrainUpdateMethods } from "./engine-gbrain-update.ts";
 import { captureMethods, folderMethods, scheduleSettingsPatch, summarySettingsPatch } from "./engine-maintenance.ts";
 import { discoverMethods } from "./engine-discover.ts";
+import { backupMethods } from "./engine-backup.ts";
 import { databaseMethods } from "./engine-database.ts";
 import { settingsResetMethods } from "./engine-settings-reset.ts";
 import { storageMethods } from "./engine-storage.ts";
@@ -329,6 +330,7 @@ export function createEngineAdapter(deps: EngineAdapterDeps): EngineAdapter {
     ...storageMethods(calls),
     ...settingsResetMethods(calls),
     ...databaseMethods(calls),
+    ...backupMethods(calls),
     ...logMethods(calls),
     ...memoryMethods(calls),
     async adminRequest(method, path, body) {

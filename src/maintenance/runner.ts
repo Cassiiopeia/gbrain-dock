@@ -24,6 +24,7 @@ import { makeSummarizer, withFormatCheck, type Summarizer } from "./summarizer.t
 import { failedSessionIds, reconcileSummaryFailures } from "./summary-failure-reconcile.ts";
 import { runWorklog, WORKLOG_FAILURE_PREFIX, worklogStatePath } from "./worklog.ts";
 import { language, m } from "../core/i18n.ts";
+import { llmReady } from "../core/llm.ts";
 
 export const ALL_STEPS: MaintenanceStepName[] = ["import", "embed", "summarize"];
 
@@ -158,6 +159,7 @@ export class MaintenanceRunner {
     if (this.current) throw new DockError("already_running", `a maintenance run started at ${this.current.startedAt} is still running`, "wait for it to finish (gbrain-dock maintenance)");
     const isSummaryOnly = request.steps?.length === 1 && request.steps[0] === "summarize";
     if (request.trigger === "manual" && isSummaryOnly && !this.freshCtx().config.summarize.enabled) throw new DockError("bad_request", m("runner.summaryOff"));
+    if (request.trigger === "manual" && isSummaryOnly && !llmReady(this.ctx)) throw new DockError("bad_request", m("runner.summaryNoAi"));
     const run: MaintenanceRun = { trigger: request.trigger, startedAt: this.ctx.now().toISOString(), finishedAt: null, steps: [], issues: [], planned: activeSteps(this.freshCtx(), request.steps) };
     this.current = run;
     this.abort = new AbortController();
@@ -275,7 +277,8 @@ export class MaintenanceRunner {
   }
 
   private async summarizeStep(ctx: Ctx, run: MaintenanceRun, sessionIds?: string[]): Promise<void> {
-    if (!ctx.config.summarize.enabled) return;
+    // Without an AI connected there is nothing to summarize with: the sessions wait, nothing is counted as failed
+    if (!ctx.config.summarize.enabled || !llmReady(ctx)) return;
     const step = pushStep(run, "summarize");
     const started = Date.now();
     const track: SummarizeProgress = { provider: ctx.config.ai.provider ?? "none", model: ctx.config.ai.model, phase: "reading", startedAt: ctx.now().toISOString(), total: 0, done: 0, summarized: 0, unchanged: 0, failed: 0, current: null, failures: [], created: [], pruned: 0, stoppedBy: null, givenUp: 0, fallbackUsed: 0 };

@@ -337,6 +337,7 @@
   "ingest.stalled": ": no progress for {minutes} min, stopped",
   "runner.noFailedSessions": "No failed sessions left to retry.",
   "runner.summaryOff": "Session summaries are turned off. Turn them on in Settings first.",
+  "runner.summaryNoAi": "No AI is connected, so there is nothing to summarize with. Connect one in Settings.",
   "runner.notConnected": "gbrain-dock is not connected to gbrain yet: press Repair on the Dashboard",
   "runner.progress": "{done}/{total} ({pct}%)",
   "runner.eta": "done around {clock}",

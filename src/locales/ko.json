@@ -337,6 +337,7 @@
   "ingest.stalled": ": {minutes}분 동안 진행이 없어 중단",
   "runner.noFailedSessions": "다시 시도할 실패한 세션이 없습니다.",
   "runner.summaryOff": "세션 요약이 꺼져 있습니다. 설정에서 먼저 켜 주세요.",
+  "runner.summaryNoAi": "연결된 AI가 없어 요약할 수 없습니다. 설정에서 AI를 연결하세요.",
   "runner.notConnected": "아직 gbrain에 연결되지 않았습니다. 대시보드에서 복구를 눌러 주세요",
   "runner.progress": "{done}/{total}개 ({pct}%)",
   "runner.eta": "{clock}경 완료 예정",

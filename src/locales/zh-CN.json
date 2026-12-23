@@ -337,6 +337,7 @@
   "ingest.stalled": "：{minutes} 分钟没有进展，已中止",
   "runner.noFailedSessions": "没有可重试的失败会话。",
   "runner.summaryOff": "会话摘要已关闭。请先在设置中开启。",
+  "runner.summaryNoAi": "尚未连接 AI，无法生成摘要。请在设置中连接。",
   "runner.notConnected": "尚未连接到 gbrain：请在仪表盘点击修复",
   "runner.progress": "{done}/{total}（{pct}%）",
   "runner.eta": "预计 {clock} 完成",

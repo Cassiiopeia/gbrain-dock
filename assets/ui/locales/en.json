@@ -914,6 +914,7 @@
   "navsec.summary": "Summary",
   "navsec.tools": "Sessions by tool",
   "nextRun.changeSchedule": "Change schedule",
+  "nextRun.documentsNotScheduled": "Documents are not indexed on a schedule",
   "nextRun.label": "Next run:",
   "nextRun.none": "Not scheduled",
   "nextRun.alsoEvery": "and summaries every {n} min",

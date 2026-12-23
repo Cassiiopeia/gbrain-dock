@@ -70,7 +70,7 @@ export interface EngineApiDeps {
   queue: MaintenanceQueue;
   server: Pick<GbrainServer, "snapshot">;
   ollama?: Pick<OllamaService, "start" | "stop" | "status" | "snapshot">;
-  maintenance?: Pick<MaintenanceRunner, "start" | "status" | "cancel" | "retrySummaryFailures">;
+  maintenance?: Pick<MaintenanceRunner, "start" | "status" | "cancel" | "ingestWhenFree" | "retrySummaryFailures">;
   /** Import of past conversations (absent: those routes answer not_implemented). */
   backfill?: BackfillApi;
   /** Shows a docs folder in Explorer (tests pass a stub). */
@@ -274,7 +274,12 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
       return ok("maintenance", "started", run, { apply: true, next: "gbrain-dock maintenance  (progress)" });
     },
     "POST /ingest": async (req) => {
-      const request = await body<{ source?: unknown; folder?: unknown }>(req);
+      const request = await body<{ source?: unknown; folder?: unknown; isWhenFree?: unknown }>(req);
+      // A folder just added: indexed now, or right after the run that is going
+      if (request.isWhenFree === true) {
+        needMaintenance().ingestWhenFree();
+        return ok("ingest", "queued", {}, { apply: true });
+      }
       if (request.source !== undefined && typeof request.source !== "string") throw new DockError("bad_request", "source must be a string");
       if (request.folder !== undefined && typeof request.folder !== "string") throw new DockError("bad_request", "folder must be a string");
       const { run } = needMaintenance().start({ trigger: "manual", steps: ["import", "embed"], source: request.source as string | undefined, folder: request.folder as string | undefined });

@@ -8,7 +8,7 @@ import { quoteName } from "../database/checks.ts";
 import { listAsideFolders } from "../database/aside-folder.ts";
 import { knownDatabases } from "../database/kept-copies.ts";
 import { isOwnServerUrl } from "../database/private-server.ts";
-import { privateDatabaseFolder } from "../database/private-server-uninstall.ts";
+import { holdsOwnBrain, privateDatabaseFolder } from "../database/private-server-uninstall.ts";
 import { defaultDocsFolderPath } from "../core/docs-default.ts";
 import { findGbrainCli } from "../core/gbrain.ts";
 import { isGbrainInstallRunByDock } from "../core/gbrain-install-record.ts";
@@ -128,8 +128,9 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   const isOwnBrain = !brain && !isUsedBrainInHome && exists(brainDir);
   // Dock's own database is a folder here, always Dock's, holding the person's pages: it goes only with the data
   const ownDatabase = privateDatabaseFolder(ctx);
-  if (ownDatabase && choices.brain) await add("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase);
-  else if (ownDatabase) await keep("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase, "uninstall.reason.privateKeptWithPassword");
+  const hasOwnPages = !!ownDatabase && holdsOwnBrain(ctx);
+  if (ownDatabase && choices.brain && !hasOwnPages) await add("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase);
+  else if (ownDatabase) await keep("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase, hasOwnPages ? "uninstall.reason.ownBrainInDatabase" : "uninstall.reason.privateKeptWithPassword");
   for (const known of knownDatabases(ctx, brainDir)) {
     if (ownDatabase && known && isOwnServerUrl(ctx, known.url)) continue;
     // An address that cannot be read is neither printed nor turned into a DROP line: the password may be inside
@@ -155,6 +156,6 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
     else await keep("your-gbrain", m("uninstall.plan.yourGbrain"), null, "uninstall.reason.notCreatedByDock");
   }
 
-  const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDirs: brainDeleteDirs, databaseDir: choices.brain ? ownDatabase : null }, { freeBytes: deps.freeBytes, sizeOf: deps.sizeOf });
+  const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDirs: brainDeleteDirs, databaseDir: choices.brain && !hasOwnPages ? ownDatabase : null }, { freeBytes: deps.freeBytes, sizeOf: deps.sizeOf });
   return { deletes, keeps, backup, brainDeleteDirs };
 }

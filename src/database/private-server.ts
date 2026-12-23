@@ -18,6 +18,7 @@ import { getSecret, isSecretLost, type KeychainProbe, setSecret } from "../core/
 import { isDockCommand, realProcessOps } from "../serve/proc.ts";
 import { findFreePort } from "../serve/ports.ts";
 import { passwordlessUrl } from "./address.ts";
+import { readDatabaseUrl } from "./kept-copies.ts";
 import { checkDatabase, openByUrl, type DatabaseCheck } from "./checks.ts";
 import { checkThisComputer, installProgram, isProgramInstalled } from "./private-server-install.ts";
 import { serverLayout, type ServerLayout } from "./private-server-layout.ts";
@@ -158,8 +159,8 @@ function brainUrlHere(ctx: Ctx, layout: ServerLayout): string | null {
   const config = readJsonObject(brainConfigPath(ctx));
   const url = config.state === "ok" && typeof config.value.database_url === "string" ? config.value.database_url : null;
   if (!url || port === undefined) return null;
-  const { hostname, port: named } = new URL(url);
-  return hostname === LOOPBACK_HOST && Number(named) === port ? url : null;
+  const read = readDatabaseUrl(url);
+  return read && read.host === LOOPBACK_HOST && Number(read.port) === port ? url : null;
 }
 
 /** A brain that lives here gets the password back after a new install. */
@@ -270,8 +271,8 @@ export async function ownDatabaseUrls(ctx: Ctx): Promise<{ name: string; url: st
 export function isOwnServerUrl(ctx: Ctx, databaseUrl: string): boolean {
   const record = readRecord(serverLayout(ctx));
   if (!record) return false;
-  const { hostname, port } = new URL(databaseUrl);
-  return hostname === LOOPBACK_HOST && Number(port) === record.port;
+  const read = readDatabaseUrl(databaseUrl);
+  return !!read && read.host === LOOPBACK_HOST && Number(read.port) === record.port;
 }
 
 let retry: ReturnType<typeof setTimeout> | null = null;

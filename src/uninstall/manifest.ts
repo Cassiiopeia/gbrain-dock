@@ -86,6 +86,9 @@ export function isBrainMadeByDock(ctx: Ctx, brainDir: string, recorded: Recorded
   return isBornAfterDockInstall(ctx, brainDir) === true;
 }
 
+/** Folders recorded as holding a brain the person made themselves. */
+export const recordedOwnBrains = (ctx: Pick<Ctx, "stateDir">): string[] => readRecordedItems(ctx).filter((item) => item.kind === "own-brain").map((item) => item.ref);
+
 /** Written when moving back renames the brain folder: whose brain the folder holds. */
 export function recordSetAside(ctx: Pick<Ctx, "stateDir" | "now">, brainDir: string, asideDir: string, isDocksBrain: boolean): void {
   if (isDocksBrain) return recordCreated(ctx, "set-aside-brain", asideDir);

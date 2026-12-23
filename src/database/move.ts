@@ -98,6 +98,21 @@ export async function planMove(runner: GbrainRunner, url: string, password?: str
   return { planHash: plan.planHash, counts: countsOf(plan.tables), seconds: plan.estimateSeconds.total, blockers: plan.blockers.map((blocker) => blocker.detail ?? blocker.kind) };
 }
 
+const SYNC_BLOCKER = "sync_freshness";
+
+/**
+ * gbrain refuses to move while a folder source was never synced, which is how every brain comes back from
+ * PostgreSQL. Syncing is what maintenance does anyway, so it is done here and the plan asked again.
+ */
+export async function planAfterSync(runner: GbrainRunner, url: string, password: string): Promise<MovePlan> {
+  const plan = await planMove(runner, url, password);
+  if (!plan.blockers.some((blocker) => blocker.includes(SYNC_BLOCKER))) return plan;
+  const { sources } = await json<{ sources: { id: string; local_path: string | null }[] }>(runner, ["sources", "list", "--json"]);
+  // gbrain answers "not applicable" for the folders it owns itself; the new plan tells what is still wrong
+  for (const source of sources) if (source.local_path) await runner.run(["sync", "--source", source.id, "--no-pull"], { timeoutMs: MOVE_TIMEOUT_MS, idleTimeoutMs: IDLE_TIMEOUT_MS });
+  return planMove(runner, url, password);
+}
+
 /** Keyword search of a few page titles: the same question is asked again after the move. */
 export async function takeSamples(runner: GbrainRunner, queries?: string[]): Promise<SearchSample[]> {
   const titles = queries ?? (await json<{ title: string }[]>(runner, ["call", "list_pages", JSON.stringify({ limit: SAMPLE_COUNT, sort: "updated_desc" })])).map((page) => page.title);

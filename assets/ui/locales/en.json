@@ -1775,7 +1775,7 @@
   "existingGbrain.choice.use-as-is.title": "Use it as it is",
   "existingGbrain.choice.use-as-is.sub": "Read and search your brain. Nothing is changed.",
   "existingGbrain.choice.copy.title": "Copy it into the app",
-  "existingGbrain.choice.copy.sub": "Your brain stays where it is; the app works on a copy.",
+  "existingGbrain.choice.copy.sub": "Your brain stays where it is; the app works on a copy. AI tools on this brain move to the copy (originals are backed up; you can switch each one off next).",
   "existingGbrain.choice.copy.unavailable": "Not available: this brain is a database, not a folder.",
   "existingGbrain.choice.separate.title": "Start a separate new gbrain",
   "existingGbrain.choice.separate.sub": "An empty brain in its own folder, on port {port}. Yours is not touched.",

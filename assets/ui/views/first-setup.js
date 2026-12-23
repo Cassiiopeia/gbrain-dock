@@ -286,11 +286,17 @@ function onChange(event) {
   state.root.querySelector(`[data-fs-tool="${tool.id}"]`)?.focus();
 }
 
+/** Set by a screen that already got the yes to look at this PC: the next opening skips the welcome. */
+let shouldStartAtCheck = false;
+export const startFirstSetupAtCheck = () => void (shouldStartAtCheck = true);
+
 export async function renderFirstSetup(root, ctx) {
   if (ctx.refresh && state) return;
   state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], sessionStorage: { isSessionStorageOn: null, isSecretMaskingOn: null }, openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, embedding: null, applied: null, failedTools: [], error: null, failureCode: null, retry: null };
   root.onclick = onClick;
   root.onchange = onChange;
   root.oninput = (event) => void (event.target.matches("[data-embedding-url]") && onChange(event));
-  paint(true);
+  if (!shouldStartAtCheck) return paint(true);
+  shouldStartAtCheck = false;
+  await scan();
 }

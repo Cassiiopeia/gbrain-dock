@@ -1775,7 +1775,7 @@
   "existingGbrain.choice.use-as-is.title": "保持原样使用",
   "existingGbrain.choice.use-as-is.sub": "只读取和搜索你的大脑，不做任何改动。",
   "existingGbrain.choice.copy.title": "复制到应用中",
-  "existingGbrain.choice.copy.sub": "你的大脑保持原样，应用使用副本工作。",
+  "existingGbrain.choice.copy.sub": "你的大脑保持原位，应用使用副本。使用此大脑的 AI 工具会改用副本（原设置会备份，可在下一步逐个关闭）。",
   "existingGbrain.choice.copy.unavailable": "不可用：这个大脑是数据库，不是文件夹。",
   "existingGbrain.choice.separate.title": "另外新建一个 gbrain",
   "existingGbrain.choice.separate.sub": "在专用文件夹中新建空大脑（端口 {port}）。你的不会被动。",

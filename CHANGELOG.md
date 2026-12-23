@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 0.33.8  
-**Last updated:** 2026-12-23T11:42:05Z  
+**Current version:** 0.33.9  
+**Last updated:** 2026-12-23T12:54:24Z  
+
+---
+
+## [0.33.9] - 2026-12-23
+
+**PR:** #446  
+
+**Bug fixes**
+- Uninstalling with "delete settings and data" no longer deletes a brain copied into the app; only brains listed for deletion are removed.
+- While a brain is being copied, AI tools keep their own connection until the app's connection is ready.
+- "Copy it" goes straight to the check of this PC and says that AI tools will use the copy.
+- A settings file placed before the first run no longer turns off secret masking.
+- A release without a what's-new entry is published, with a warning.
 
 ---
 

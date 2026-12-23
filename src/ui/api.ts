@@ -53,7 +53,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     listFolders: () => impl.listFolders(),
     addFolder: (path, options) => impl.addFolder(path, options),
     removeFolder: (path) => impl.removeFolder(path),
-    ingestFolder: (path) => impl.ingestFolder(path),
+    ingestFolder: (path, options) => impl.ingestFolder(path, options),
     openFolder: (path) => impl.openFolder(path),
     startDiscover: (opts) => impl.startDiscover(opts),
     getDiscover: () => impl.getDiscover(),

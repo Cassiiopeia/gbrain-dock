@@ -15,7 +15,7 @@ import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { MaintenanceQueue } from "../serve/queue.ts";
-import { estimateFinishAt } from "./progress-eta.ts";
+import { embedProgress, progressText } from "./progress-eta.ts";
 import { changedTargets, EMBED_ARGS, ingestTargets, maintenanceLogPath, markFailed, markImported, markUnchanged, runCliStep, runImportStep } from "./ingest.ts";
 import type { McpClient } from "./mcp-client.ts";
 import { nextRunAt } from "./schedule.ts";
@@ -23,7 +23,8 @@ import { ensureSources } from "./sources.ts";
 import { makeSummarizer, withFormatCheck, type Summarizer } from "./summarizer.ts";
 import { failedSessionIds, reconcileSummaryFailures } from "./summary-failure-reconcile.ts";
 import { runWorklog, WORKLOG_FAILURE_PREFIX, worklogStatePath } from "./worklog.ts";
-import { language, m } from "../core/i18n.ts";
+import { m } from "../core/i18n.ts";
+import { llmReady } from "../core/llm.ts";
 
 export const ALL_STEPS: MaintenanceStepName[] = ["import", "embed", "summarize"];
 
@@ -74,6 +75,7 @@ export interface RunRequest {
 export class MaintenanceRunner {
   private current: MaintenanceRun | null = null;
   private abort: AbortController | null = null;
+  private isIngestWaiting = false;
   private last: MaintenanceRun | null = null;
   /** What the last run's failures were checked against: its start and the stamp of worklog-state.json. */
   private reconciledKey = "";
@@ -136,10 +138,15 @@ export class MaintenanceRunner {
     return this.current !== null;
   }
 
+  /** Indexes changed folders now, or when the current run ends (folders added during it). */
+  ingestWhenFree(): void {
+    if (!(this.isIngestWaiting = this.current !== null)) this.start({ trigger: "manual", steps: ["import", "embed"] });
+  }
+
   /** Stops the run in progress: the gbrain command running now is ended, later steps are skipped. False when nothing runs. */
   cancel(): boolean {
     if (!this.current || !this.abort) return false;
-    this.current.cancelled = true;
+    [this.current.cancelled, this.isIngestWaiting] = [true, false]; // stopping drops the follow-up run too
     this.abort.abort();
     this.log("maintenance run stopped by the user");
     return true;
@@ -158,6 +165,7 @@ export class MaintenanceRunner {
     if (this.current) throw new DockError("already_running", `a maintenance run started at ${this.current.startedAt} is still running`, "wait for it to finish (gbrain-dock maintenance)");
     const isSummaryOnly = request.steps?.length === 1 && request.steps[0] === "summarize";
     if (request.trigger === "manual" && isSummaryOnly && !this.freshCtx().config.summarize.enabled) throw new DockError("bad_request", m("runner.summaryOff"));
+    if (request.trigger === "manual" && isSummaryOnly && !llmReady(this.ctx)) throw new DockError("bad_request", m("runner.summaryNoAi"));
     const run: MaintenanceRun = { trigger: request.trigger, startedAt: this.ctx.now().toISOString(), finishedAt: null, steps: [], issues: [], planned: activeSteps(this.freshCtx(), request.steps) };
     this.current = run;
     this.abort = new AbortController();
@@ -173,6 +181,7 @@ export class MaintenanceRunner {
       this.current = null;
       this.abort = null;
       this.log(`maintenance run finished: ${stepsText(run.steps)}${run.issues.length ? `; issues: ${run.issues.join(" | ")}` : ""}`);
+      if (this.isIngestWaiting) this.ingestWhenFree();
     });
     return { run: structuredClone(run), done: done.then(() => structuredClone(run)) };
   }
@@ -275,7 +284,8 @@ export class MaintenanceRunner {
   }
 
   private async summarizeStep(ctx: Ctx, run: MaintenanceRun, sessionIds?: string[]): Promise<void> {
-    if (!ctx.config.summarize.enabled) return;
+    // Without an AI connected there is nothing to summarize with: the sessions wait, nothing is counted as failed
+    if (!ctx.config.summarize.enabled || !llmReady(ctx)) return;
     const step = pushStep(run, "summarize");
     const started = Date.now();
     const track: SummarizeProgress = { provider: ctx.config.ai.provider ?? "none", model: ctx.config.ai.model, phase: "reading", startedAt: ctx.now().toISOString(), total: 0, done: 0, summarized: 0, unchanged: 0, failed: 0, current: null, failures: [], created: [], pruned: 0, stoppedBy: null, givenUp: 0, fallbackUsed: 0 };
@@ -327,33 +337,6 @@ function addSummaryIssue(run: MaintenanceRun, text: string): void {
 
 function defaultMcp(ctx: Ctx): (config: AppConfig) => Promise<McpClient | null> {
   return (config) => localMcp(ctx, config);
-}
-
-export function progressText(progress: { done: number; total: number; etaAt?: string }): string {
-  const pct = progress.total ? Math.floor((progress.done / progress.total) * 100) : 0;
-  const base = m("runner.progress", { done: progress.done.toLocaleString("en-US"), total: progress.total.toLocaleString("en-US"), pct });
-  if (!progress.etaAt) return base;
-  const clock = new Date(progress.etaAt).toLocaleTimeString(language(), { hour: "2-digit", minute: "2-digit", hour12: false });
-  return `${base} · ${m("runner.eta", { clock })}`;
-}
-
-/** gbrain embed prints "[embed.pages] done/total (pct%)" while it works; the step shows the latest as its detail. */
-function embedProgress(step: MaintenanceStep, now: () => Date): (text: string) => void {
-  let tail = "";
-  let first: { at: number; done: number } | null = null;
-  return (text) => {
-    tail = (tail + text).slice(-400);
-    const found = [...tail.matchAll(/\[embed\.pages\] (\d+)\/(\d+) \((\d+)%\)/g)].pop();
-    if (found) {
-      const done = Number(found[1]);
-      const total = Number(found[2]);
-      const at = now().getTime();
-      first ??= { at, done };
-      const etaAt = estimateFinishAt(first, { at, done }, total);
-      step.progress = { done, total, ...(etaAt ? { etaAt } : {}) };
-      step.detail = progressText(step.progress);
-    }
-  };
 }
 
 /** "import=ok x47, embed=ok": equal consecutive steps (one import per folder) are counted instead of repeated. */

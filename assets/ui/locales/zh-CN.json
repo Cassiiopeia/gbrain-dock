@@ -914,6 +914,7 @@
   "navsec.summary": "摘要",
   "navsec.tools": "按工具查看会话",
   "nextRun.changeSchedule": "修改计划",
+  "nextRun.documentsNotScheduled": "文档不会按计划建立索引",
   "nextRun.label": "下次运行:",
   "nextRun.none": "暂无计划",
   "nextRun.alsoEvery": "另外每 {n} 分钟摘要",

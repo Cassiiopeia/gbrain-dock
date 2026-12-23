@@ -344,7 +344,7 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   /** hasConfirmedInternalFolder: the user agreed to a folder that holds GBrain's or a tool's own data. */
   addFolder(path: string, options?: { hasConfirmedInternalFolder?: boolean }): Promise<DocsFolderEntry[]>;
   removeFolder(path: string): Promise<DocsFolderEntry[]>;
-  ingestFolder(path?: string): Promise<DocsFolderEntry[]>;
+  ingestFolder(path?: string, options?: { isWhenFree?: boolean }): Promise<DocsFolderEntry[]>;
   /** Shows a registered docs folder (or a folder a "*" entry expands to) in Explorer. */
   openFolder(path: string): Promise<{ opened: string }>;
   /** Folder discovery: starts a job (ai: false skips the model), reads its progress and result, cancels it. */

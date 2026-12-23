@@ -2,7 +2,7 @@ import { apiFetch, closeModal, esc, estimateIndexText, features, fmtTime, openMo
 import { LOCALE, t } from "../i18n.js";
 import { icon } from "../icons.js";
 import { skelCard, slot } from "../loader.js";
-import { isJustAdded, mountDiscover, noteRegistered, startDiscover } from "./folders-discover.js";
+import { isJustAdded, mountDiscover, noteRegistered, startDiscover, indexAddedFolders } from "./folders-discover.js";
 import { countStatuses, leavesOf, statusSectionHtml } from "./folders-status.js";
 import { mountNextRun, nextRunSlotHtml } from "./next-run.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
@@ -287,6 +287,7 @@ function bindFolderForm(root, signal) {
         input.value = "";
         form.hidden = true;
         toggle.setAttribute("aria-expanded", "false");
+        void indexAddedFolders();
       },
       onError: (error) => {
         if (error.code !== "confirm_internal") return false;
@@ -362,7 +363,7 @@ export async function renderFolders(root, ctx) {
   `);
   if (isNew) bindFolderForm(root, ctx.signal);
   void mountDiscover(root.querySelector("#discover-root"));
-  void mountNextRun(root.querySelector("#next-run"), ctx.signal);
+  void mountNextRun(root.querySelector("#next-run"), ctx.signal, { isForDocuments: true });
   void mountProgressCard(root.querySelector("#idx-progress"), ctx.signal, { scope: "index" });
 
   const folders = await ctx.card(root.querySelector("#folders-status"), {

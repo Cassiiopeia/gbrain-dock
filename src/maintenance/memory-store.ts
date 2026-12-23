@@ -125,6 +125,34 @@ async function listPages(mcp: McpClient, docSources: string[], query: MemoryQuer
   return { items, nextOffset: next };
 }
 
+/** Pages looked through for the save time of search hits; an older hit keeps the day gbrain gave. */
+const SAVE_TIME_ROUNDS = 5;
+
+/**
+ * Search results carry gbrain's effective_date, a day in UTC, or no date at all: east of UTC that showed a page one day
+ * earlier than the recent list. A hit gets the save time the recent list shows.
+ */
+async function withSaveTimes(mcp: McpClient, items: MemoryItem[]): Promise<MemoryItem[]> {
+  const wanted = new Set(items.map((item) => item.id));
+  const times = new Map<string, string>();
+  const sourceIds = [...new Set(items.map((item) => item.sourceId))];
+  for (let round = 0; round < SAVE_TIME_ROUNDS && times.size < wanted.size; round++) {
+    let rows: Row[];
+    try {
+      rows = rowsOf(await mcp.callTool("list_pages", { source_ids: sourceIds, sort: "updated_desc", limit: LIST_FETCH, offset: round * LIST_FETCH }));
+    } catch {
+      // The dates are a finishing touch: a list that cannot be read leaves them as the search gave them.
+      break;
+    }
+    for (const row of rows) {
+      const item = pageItem(row, "", false);
+      if (item?.date && wanted.has(item.id)) times.set(item.id, item.date);
+    }
+    if (rows.length < LIST_FETCH) break;
+  }
+  return items.map((item) => ({ ...item, date: times.get(item.id) ?? item.date }));
+}
+
 /** A team brain keeps sessions and worklogs in a project of its own, so the kind comes from the slug here; never deletable from this PC. */
 function withTeamKind(item: MemoryItem): MemoryItem {
   const slug = item.slug ?? "";
@@ -167,7 +195,7 @@ async function searchPages(mcp: McpClient, docSources: string[], query: MemoryQu
       items.push(item);
     }
   }
-  return { items, nextOffset: next };
+  return { items: await withSaveTimes(mcp, items), nextOffset: next };
 }
 
 /** Where an exact search looks: one source (search_exact takes one) or every readable one, narrowed by slug prefix. */
@@ -201,7 +229,7 @@ async function searchExact(mcp: McpClient, docSources: string[], query: MemoryQu
     if (item && (query.filter === "all" || item.kind === query.filter)) items.push(item);
   }
   const resume = Number(answer.resume_after);
-  return { items, nextOffset: answer.complete === false && Number.isInteger(resume) && resume > 0 ? resume : null };
+  return { items: await withSaveTimes(mcp, items), nextOffset: answer.complete === false && Number.isInteger(resume) && resume > 0 ? resume : null };
 }
 
 function factItem(row: Row, q: string): MemoryItem | null {

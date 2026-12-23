@@ -9,16 +9,18 @@ export function nextRunSlotHtml() {
   return `<div id="next-run" class="next-run" aria-live="polite"><span class="muted">${t("nextRun.label")}</span><span class="skel skel-line next-run-skel"></span></div>`;
 }
 
-function lineHtml(capture) {
+function lineHtml(capture, { isForDocuments }) {
   const every = capture.summarizeEveryMinutes;
   // Without a timed run the background summaries are still coming
   const text = capture.nextRunAt ? fmtTime(capture.nextRunAt) : every ? t("nextRun.everyOnly", { n: every }) : t("nextRun.none");
   const also = capture.nextRunAt && every ? `<span class="muted">${esc(t("nextRun.alsoEvery", { n: every }))}</span>` : "";
-  return `<span class="muted">${t("nextRun.label")}</span><strong class="mono">${esc(text)}</strong>${also}<button class="btn btn-ghost btn-xs" type="button" data-schedule-link><span>${t("nextRun.changeSchedule")}</span>${icon("chevronRight", { size: 13 })}</button>`;
+  // The summaries above are not documents: without a timed run they are indexed only when asked (or when just added)
+  const docs = isForDocuments && !capture.nextRunAt ? `<span class="muted">${esc(t("nextRun.documentsNotScheduled"))}</span>` : "";
+  return `<span class="muted">${t("nextRun.label")}</span><strong class="mono">${esc(text)}</strong>${also}${docs}<button class="btn btn-ghost btn-xs" type="button" data-schedule-link><span>${t("nextRun.changeSchedule")}</span>${icon("chevronRight", { size: 13 })}</button>`;
 }
 
 /** Fills the line from the capture state (next run comes from the engine's schedule) and wires the link to the settings section. */
-export async function mountNextRun(slot, signal) {
+export async function mountNextRun(slot, signal, { isForDocuments = false } = {}) {
   if (!slot) return;
   let capture;
   try {
@@ -30,6 +32,6 @@ export async function mountNextRun(slot, signal) {
     return;
   }
   if (!slot.isConnected) return;
-  slot.innerHTML = lineHtml(capture);
+  slot.innerHTML = lineHtml(capture, { isForDocuments });
   slot.querySelector("[data-schedule-link]").addEventListener("click", () => void navigateTo("settings", { focusId: "set-sec-schedule" }));
 }

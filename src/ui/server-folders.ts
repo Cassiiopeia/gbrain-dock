@@ -17,7 +17,10 @@ export async function folderRoute(api: EngineAdapter, method: string, pathname: 
     case "DELETE /api/folders":
       return { data: await api.removeFolder((await readBody<{ path: string }>()).path) };
     case "POST /api/folders/ingest":
-      return { data: await api.ingestFolder((await readBody<{ path?: string }>()).path) };
+      {
+      const body = await readBody<{ path?: string; isWhenFree?: boolean }>();
+      return { data: await api.ingestFolder(body.path, { isWhenFree: body.isWhenFree === true }) };
+    }
     case "POST /api/folders/open":
       return { data: await api.openFolder((await readBody<{ path: string }>()).path) };
     case "POST /api/folders/discover": {

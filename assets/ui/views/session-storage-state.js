@@ -6,8 +6,8 @@ import { apiFetch } from "../core.js";
 export async function loadSessionStorageState(signal) {
   try {
     const capture = await apiFetch("/api/capture?worklogs=0", { signal });
-    return { isSessionStorageOn: capture.sessions === true, isSecretMaskingOn: capture.maskSecrets === true };
+    return { isSessionStorageOn: capture.sessions === true, isAutoSaveOn: capture.autoSave?.isOn === true, isSecretMaskingOn: capture.maskSecrets === true };
   } catch {
-    return { isSessionStorageOn: null, isSecretMaskingOn: null };
+    return { isSessionStorageOn: null, isAutoSaveOn: null, isSecretMaskingOn: null };
   }
 }

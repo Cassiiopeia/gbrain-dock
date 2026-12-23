@@ -4,6 +4,14 @@
     "date": "2026-12-24",
     "entries": [
       {
+        "kind": "fixed",
+        "text": {
+          "en": "Claude Code and Codex conversations are now saved, a few minutes after they pause. They were not saved before. If you updated, turn it on from the dashboard.",
+          "ko": "Claude Code와 Codex 대화가 이제 저장됩니다. 끝나고 몇 분 안에 저장되며, 이전에는 저장되지 않았습니다. 업데이트한 경우에는 대시보드에서 켜 주세요.",
+          "zh-CN": "Claude Code 和 Codex 的对话现在会在停下几分钟内保存，以前并没有保存。如果您是更新的用户，请在仪表板上开启。"
+        }
+      },
+      {
         "kind": "new",
         "text": {
           "en": "Your brain can move from the built-in database to your own PostgreSQL server and back, as often as you want. Find it in Settings > Brain database. macOS for now; Windows later.",

@@ -121,6 +121,7 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "POST", path: "/api/v1/summarize/retry-failed", cli: "(retry the sessions the last summary failed on)", data: "MaintenanceRun" },
   { method: "GET", path: "/api/v1/maintenance/progress", cli: "gbrain-dock maintenance", data: "MaintenanceProgress" },
   { method: "GET", path: "/api/v1/captures/recent", cli: "(recent captured sessions)", body: "?limit", data: "{ items: CaptureItem[]; total: number }" },
+  { method: "GET", path: "/api/v1/captures/auto-save", cli: "(automatic conversation saving)", data: "AutoSaveStatus" },
   { method: "GET", path: "/api/v1/sessions", cli: "(stored sessions overview)", body: "?tool&from&to&state&q&offset&limit", data: "SessionsOverview" },
   { method: "GET", path: "/api/v1/sessions/cleanup", cli: "gbrain-dock sessions cleanup", data: "SessionCleanupPlan" },
   { method: "POST", path: "/api/v1/sessions/cleanup", cli: "gbrain-dock sessions cleanup --apply", data: "SessionCleanupResult" },

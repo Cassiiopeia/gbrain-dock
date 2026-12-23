@@ -3,7 +3,7 @@
 import { explainIssue, isOnlyResumable } from "./run-advice.js";
 import { summaryIssueTest } from "./summarize-progress.js";
 import { LOCALE, t } from "../i18n.js";
-import { esc, relativeTimeHtml } from "../core.js";
+import { apiFetch, esc, relativeTimeHtml, renderCurrentView, showToast } from "../core.js";
 import { actionButton, componentCardHtml } from "./status-rows.js";
 
 const navButton = (view, label, problem) => actionButton({ iconName: problem ? "wrench" : "arrowRight", ariaLabel: label, cls: problem ? "btn-primary" : "", attrs: `data-nav-view="${view}"` });
@@ -45,19 +45,33 @@ export function indexCard(folders, progress, errorMessage) {
   return { row, html: componentCardHtml(row, { extraActions: navButton("folders", health !== "running" ? t("dashboardSessionCards.fixIndex") : t("dashboardSessionCards.openIndex"), health !== "running") }) };
 }
 
-/** Session storage card: whether live capture is on, how many sessions gbrain holds, latest save. */
+/** Session storage card: whether conversations are saved, how many sessions gbrain holds, when the last one was saved. */
 export function sessionStoreCard(capture, sessions, errorMessage) {
   if (errorMessage) return failedRow("store", "store", t("dashboardSessionCards.storeName"), errorMessage, "sessions", t("dashboardSessionCards.openSessions"));
   const totals = sessions?.totals;
-  const isOn = capture?.sessions !== false;
+  const auto = capture?.autoSave;
+  const isOff = capture?.sessions === false;
+  // Claude Code or Codex is connected but their conversations are not being saved: said here with the button that turns it on
+  const isUnsaved = !isOff && auto?.isOn === false && auto.tools.length > 0;
   const isEmpty = totals && totals.sessions === 0;
-  const health = !isOn ? "degraded" : "running";
-  const state = !isOn ? t("dashboardSessionCards.off") : isEmpty ? t("dashboardSessionCards.noSessions") : t("dashboardSessionCards.liveSaving");
-  const note = !isOn ? t("dashboardSessionCards.captureOffNote") : !totals ? t("dashboardSessionCards.readFailedNote") : isEmpty ? t("dashboardSessionCards.emptyNote") : "";
-  const lines = [note ? esc(note) : t("dashboardSessionCards.storeSummary", { count: esc(totals.sessions.toLocaleString(LOCALE)), time: relativeTimeHtml(totals.newestAt) })];
-  const row = { id: "store", concept: "store", name: t("dashboardSessionCards.storeName"), health, state, status: isOn ? undefined : "off", lines, note, soft: true, fix: null, stop: false };
-  return { row, html: componentCardHtml(row, { extraActions: navButton("sessions", t("dashboardSessionCards.openSessions"), health !== "running" || isEmpty) }) };
+  const health = isOff || isUnsaved ? "degraded" : "running";
+  const state = isOff ? t("dashboardSessionCards.off") : isUnsaved ? t("dashboardSessionCards.notSaved") : isEmpty ? t("dashboardSessionCards.noSessions") : t("dashboardSessionCards.liveSaving");
+  const note = isOff ? t("dashboardSessionCards.captureOffNote") : isUnsaved ? t("dashboardSessionCards.notSavedNote") : !totals ? t("dashboardSessionCards.readFailedNote") : isEmpty ? t("dashboardSessionCards.waitingNote") : "";
+  const lines = [note ? esc(note) : t("dashboardSessionCards.storeSummary", { count: esc(totals.sessions.toLocaleString(LOCALE)), time: relativeTimeHtml(auto?.lastSavedAt ?? totals.newestAt) })];
+  if (auto?.toolsWithOwnHooks.length) lines.push(esc(t("dashboardSessionCards.ownHooksNote", { tools: auto.toolsWithOwnHooks.join(", ") })));
+  const row = { id: "store", concept: "store", name: t("dashboardSessionCards.storeName"), health, state, status: isOff ? "off" : undefined, lines, note, soft: true, fix: null, stop: false };
+  const turnOn = isUnsaved ? `<button class="btn btn-primary btn-xs" type="button" data-autosave-on>${esc(t("dashboardSessionCards.turnOn"))}</button>` : "";
+  return { row, html: componentCardHtml(row, { extraActions: turnOn + navButton("sessions", t("dashboardSessionCards.openSessions"), health !== "running" || isEmpty) }) };
 }
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-autosave-on]");
+  if (!button) return;
+  button.disabled = true;
+  void apiFetch("/api/capture", { method: "POST", body: JSON.stringify({ sessions: true, autoSave: true }) })
+    .catch((error) => showToast(error.message, "err"))
+    .finally(() => void renderCurrentView());
+});
 
 const DAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const DAY_TEXT = { mon: t("dashboardSessionCards.dayMon"), tue: t("dashboardSessionCards.dayTue"), wed: t("dashboardSessionCards.dayWed"), thu: t("dashboardSessionCards.dayThu"), fri: t("dashboardSessionCards.dayFri"), sat: t("dashboardSessionCards.daySat"), sun: t("dashboardSessionCards.daySun") };

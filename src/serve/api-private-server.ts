@@ -52,13 +52,15 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
     signal.throwIfAborted();
     report({ ...run, step: "prepare", percent: null });
     const password = (await getSecret(ctx, "private-server-password"))!;
-    const url = await emptyDatabase(ctx, server.url, password);
+    const url = inspectBrain(ctx).engine === "postgres" ? server.url : await emptyDatabase(ctx, server.url, password);
     await databaseBytes(url, password); // the server answers before the plan is shown
     // With no brain yet there is nothing to move: the first setup makes the new one here
     if (!inspectBrain(ctx).initialized) {
       if (!signal.aborted) applyConfigPatch(ctx, { database: { newBrain: "private" } });
       return report({ ...IDLE, phase: "ready" });
     }
+    // "Try again" for a brain already here: the server is installed and running again, nothing to move
+    if (inspectBrain(ctx).engine === "postgres") return report(IDLE);
     report({ ...IDLE, phase: "ready", plan: await deps.offerMove(ctx, url, password) });
   };
 

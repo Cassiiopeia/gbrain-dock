@@ -280,8 +280,16 @@ export function bindDatabaseSection(container) {
       await post("/api/database/private/cancel");
       await followSetup();
     });
+    // The whole setup again: it downloads the program when that is what went missing
     act("#db-private-start", async () => {
-      await post("/api/database/private/start", {}, { timeoutMs: CHECK_TIMEOUT_MS });
+      await post("/api/database/private/setup");
+      for (;;) {
+        await refreshServer();
+        if (ui.server.run.phase !== "installing") break;
+        await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+      }
+      if (ui.server.run.phase === "failed") showToast(ui.server.run.error, "err");
+      ui.server = null;
       await refresh();
     });
     // The move Dock's own server was set up for: the plan is already kept by the engine

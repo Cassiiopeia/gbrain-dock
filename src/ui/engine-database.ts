@@ -1,0 +1,17 @@
+// The database section of Settings over the engine API (/database/*).
+
+import type { EngineCalls } from "./engine-calls.ts";
+import type { DatabaseCheckAnswer, DatabaseView, DatabaseViewMethods } from "./types-database.ts";
+
+export function databaseMethods(calls: EngineCalls): DatabaseViewMethods {
+  const start = (path: string, body: unknown = {}) => calls.call<{ started: true }>("POST", path, body);
+  return {
+    getDatabase: () => calls.call<DatabaseView>("GET", "/database"),
+    checkDatabase: (request) => calls.call<DatabaseCheckAnswer>("POST", "/database/check", request),
+    linkDatabasePages: () => calls.call<{ isDone: boolean }>("POST", "/database/link-pages", {}),
+    moveDatabase: (planHash) => start("/database/move", { planHash }),
+    inspectDatabaseMove: () => start("/database/inspect"),
+    continueDatabaseMove: () => start("/database/continue"),
+    goBackDatabase: (expect) => start("/database/go-back", { expect }),
+  };
+}

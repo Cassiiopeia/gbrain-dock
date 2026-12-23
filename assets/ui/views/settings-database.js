@@ -1,0 +1,173 @@
+// Settings section: where the brain is kept, the move to PostgreSQL, recovery and the way back.
+
+import { apiFetch, esc, showToast, withBusy } from "../core.js";
+import { t } from "../i18n.js";
+import { rowHtml, sectionHtml } from "./set-rows.js";
+
+const POLL_MS = 1000;
+const CHECK_TIMEOUT_MS = 180000;
+const STEPS = ["quiesce", "drain", "schema", "copy", "indexes", "verify", "cutover", "flip", "doctor"];
+const BUSY = new Set(["moving", "recovering"]);
+const TERMINAL_COMMAND = "gbrain-dock exec -- gbrain ...";
+
+const post = (path, body = {}, options = {}) => apiFetch(path, { method: "POST", body: JSON.stringify(body), ...options });
+const button = (id, text, isPrimary = false) => `<button id="${id}" class="btn btn-sm ${isPrimary ? "btn-primary" : ""}" type="button">${esc(text)}</button>`;
+const input = (id, label, { type = "text", value = "", placeholder = "" } = {}) =>
+  rowHtml({ label, forId: id, control: `<input id="${id}" class="input mono wide" type="${type}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off">` });
+const note = (html) => `<div class="set-row"><div class="set-text">${html}</div></div>`;
+const actions = (...items) => `<div class="set-row set-row-end">${items.join("")}</div>`;
+
+function formRows() {
+  const tls = ["off", "require", "verify-full"].map((mode) => `<option value="${mode}">${esc(t(`database.tls.${mode}`))}</option>`).join("");
+  return [
+    input("db-host", t("database.host"), { value: "localhost" }),
+    input("db-port", t("database.port"), { type: "number", value: "5432" }),
+    input("db-name", t("database.name"), { placeholder: "brain" }),
+    input("db-user", t("database.user"), { placeholder: "brain" }),
+    input("db-password", t("database.password"), { type: "password" }),
+    rowHtml({ label: t("database.tlsLabel"), forId: "db-tls", control: `<select id="db-tls" class="input">${tls}</select>` }),
+    actions(button("db-check", t("database.check"), true)),
+  ];
+}
+
+function checkRows(checks) {
+  return checks.map((check) => {
+    const fix = check.sql ? `<div class="set-help">${esc(t("database.adminRuns"))}</div><pre class="mono db-sql">${esc(check.sql)}</pre><button class="btn btn-sm db-copy" type="button">${esc(t("database.copy"))}</button>` : "";
+    const chip = { text: t(check.isOk ? "database.passed" : "database.failed"), cls: check.isOk ? "pill-ok" : "pill-err" };
+    return rowHtml({ label: t(`database.check_.${check.id}`), help: check.isOk ? (check.detail ?? "") : `${t(`database.fail.${check.id}`)} ${check.detail ?? ""}`, chip, extra: fix });
+  });
+}
+
+function planRows(plan) {
+  const summary = t("database.planSummary", { pages: plan.counts.pages, facts: plan.counts.facts, seconds: Math.max(1, plan.seconds) });
+  const rows = [note(`<div class="set-label">${esc(summary)}</div><div class="set-help">${esc(t("database.planPause"))}</div><div class="set-help">${esc(t("database.planStays"))}</div>`)];
+  if (!plan.blockers.length) return [...rows, actions(button("db-move", t("database.move"), true))];
+  const linkable = plan.blockers.some((blocker) => blocker.includes("orphan_ratio"));
+  // The one blocker Dock can clear gets a plain sentence; the others stay in gbrain's words
+  const sentence = (blocker) => (blocker.includes("orphan_ratio") ? t("database.needsLinks") : blocker);
+  rows.push(...plan.blockers.map((blocker) => note(`<div class="set-help">${esc(sentence(blocker))}</div>`)));
+  if (linkable) rows.push(actions(button("db-link", t("database.linkPages"), true)));
+  return rows;
+}
+
+function stepRows(step) {
+  const reached = STEPS.indexOf(step);
+  const items = STEPS.map((name, index) => `<li class="${index < reached ? "is-done" : index === reached ? "is-active" : ""}">${esc(t(`database.step.${name}`))}</li>`).join("");
+  return [note(`<div class="set-label">${esc(t("database.moving"))}</div><ol class="db-steps">${items}</ol>`)];
+}
+
+function resultRow(result) {
+  if (!result) return "";
+  const line = (key) => `<div class="set-help">${esc(t(`database.result.${key}`, { before: result.before[key], after: result.after[key] }))}</div>`;
+  const samples = t("database.result.samples", { matching: result.samplesMatching, total: result.samplesTotal });
+  return note(`${line("pages")}${line("facts")}${line("links")}<div class="set-help">${esc(samples)}</div>`);
+}
+
+/** gbrain names what is lost table by table; that stays behind "details", the sentence is ours. */
+function lossRows(loss) {
+  const details = `<details class="set-more"><summary class="muted">${esc(t("database.lossDetails"))}</summary><div class="muted">${esc(loss.message)}</div></details>`;
+  return [
+    note(`<div class="set-label">${esc(t("database.lossTitle"))}</div><div class="set-help">${esc(t("database.lossBody"))}</div>${details}`),
+    actions(button("db-keep", t("database.keep"), true), button("db-back-anyway", t("database.goBackAndDrop"))),
+  ];
+}
+
+function bodyRows(view, ui) {
+  if (!view.isSupported) return [note(`<div class="set-help">${esc(t("database.notOnWindows"))}</div>`)];
+  const { run } = view;
+  const where = rowHtml({ label: t("database.where"), control: view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
+  if (run.phase === "moving") return [where, ...stepRows(run.step)];
+  if (run.phase === "recovering") return [where, note(`<div class="set-help">${esc(t("database.working"))}</div>`)];
+  const rows = [where];
+  if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div><div class="set-help">${esc(run.error)}</div>`));
+  if (run.loss) return [...rows, ...lossRows(run.loss)];
+  if (view.isInterrupted) {
+    const hint = run.canContinue === false ? "database.interruptedRestart" : "database.interrupted";
+    const choices = run.canContinue === null ? [button("db-inspect", t("database.lookAgain"), true)]
+      : [...(run.canContinue ? [button("db-continue", t("database.continue"), true)] : []), button("db-cancel", t("database.cancel"))];
+    return [...rows, note(`<div class="set-help">${esc(t(hint))}</div>`), actions(...choices)];
+  }
+  if (view.engine === "postgres") {
+    rows.push(resultRow(view.result), note(`<div class="set-help">${esc(t("database.terminal"))} <span class="mono">${TERMINAL_COMMAND}</span></div>`));
+    if (view.canGoBack) rows.push(actions(button("db-back", t("database.goBack"))));
+    return rows;
+  }
+  if (ui.isFormOpen) rows.push(...formRows());
+  return rows;
+}
+
+/** The whole section; redrawn on every state change. The typed address stays while it is only being checked. */
+export function bindDatabaseSection(container) {
+  const ui = { isFormOpen: false };
+  let view = null;
+  let timer = null;
+
+  const draw = () => {
+    container.innerHTML = sectionHtml({ title: t("database.title"), id: "set-sec-database" }, bodyRows(view, ui)) + `<div id="db-answer"></div>`;
+    bind();
+  };
+
+  const refresh = async () => {
+    clearTimeout(timer);
+    if (!container.isConnected) return;
+    view = await apiFetch("/api/database");
+    draw();
+    if (BUSY.has(view.run.phase)) timer = setTimeout(() => void refresh(), POLL_MS);
+  };
+
+  const act = (selector, task) => {
+    const target = container.querySelector(selector);
+    target?.addEventListener("click", () => withBusy(target, async () => {
+      try {
+        await task();
+      } catch (error) {
+        showToast(error.message, "err");
+      }
+    }));
+  };
+
+  const showAnswer = (answer) => {
+    const rows = [...checkRows(answer.checks), ...(answer.plan ? planRows(answer.plan) : [])];
+    const box = container.querySelector("#db-answer");
+    box.innerHTML = `<div class="card set-card">${rows.join("")}</div>`;
+    for (const copy of box.querySelectorAll(".db-copy")) {
+      copy.addEventListener("click", () => void navigator.clipboard.writeText(copy.previousElementSibling.textContent).then(() => showToast(t("database.copied"))));
+    }
+    act("#db-move", async () => {
+      await post("/api/database/move", { planHash: answer.plan.planHash });
+      ui.isFormOpen = false;
+      await refresh();
+    });
+    act("#db-link", async () => {
+      await post("/api/database/link-pages", {}, { timeoutMs: CHECK_TIMEOUT_MS });
+      container.querySelector("#db-check").click();
+    });
+  };
+
+  function bind() {
+    const value = (id) => container.querySelector(id).value;
+    act("#db-open", async () => {
+      ui.isFormOpen = true;
+      draw();
+    });
+    act("#db-check", async () => {
+      const address = { host: value("#db-host"), port: Number(value("#db-port")), database: value("#db-name"), user: value("#db-user"), tls: value("#db-tls") };
+      showAnswer(await post("/api/database/check", { address, password: value("#db-password") }, { timeoutMs: CHECK_TIMEOUT_MS }));
+    });
+    const startThen = (selector, path, body) => act(selector, async () => {
+      await post(path, body?.() ?? {});
+      await refresh();
+    });
+    startThen("#db-inspect", "/api/database/inspect");
+    startThen("#db-continue", "/api/database/continue");
+    startThen("#db-cancel", "/api/database/go-back");
+    startThen("#db-back", "/api/database/go-back");
+    act("#db-keep", async () => {
+      await post("/api/database/go-back", { isKept: true });
+      await refresh();
+    });
+    startThen("#db-back-anyway", "/api/database/go-back", () => ({ expect: view.run.loss.planHash }));
+  }
+
+  return refresh();
+}

@@ -29,6 +29,7 @@ import { uninstallRoutes } from "./api-uninstall.ts";
 import { settingsResetRoutes } from "./api-settings-reset.ts";
 import { docsDiscoverRoutes } from "./api-docs-discover.ts";
 import { backfillRoutes, type BackfillApi } from "./api-backfill.ts";
+import { databaseRoutes } from "./api-database.ts";
 import { liveBrainImportRoutes } from "./api-brain-import.ts";
 import { existingGbrainRoutes, refuseUpdateOfUsersGbrain, withUpdateBlock } from "./api-existing-gbrain.ts";
 import { activityRoutes } from "./api-activity.ts";
@@ -164,6 +165,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...systemRoutes({ ctx: deps.ctx, requestCtx, reg: deps.reg, shutdown: deps.shutdown }),
     ...ollamaRoutes({ requestCtx, queue, needOllama, ollama: deps.ollama, fetch: deps.fetch }),
     ...embeddingRoutes({ requestCtx, queue, ollama: deps.ollama }),
+    ...databaseRoutes({ requestCtx, runJob: (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result }),
     ...updateRoutes({ requestCtx, loadUpdate: deps.loadUpdate, selfUpdate: deps.selfUpdate }),
     ...docsDiscoverRoutes({ requestCtx, fetch: deps.fetch, discover: deps.discover }),
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),

@@ -4,6 +4,7 @@ import { t } from "../i18n.js";
 import { skelCard, skelTable, slot } from "../loader.js";
 import { bindLlmCard, llmCardHtml } from "./llm.js";
 import { bindLanguagePicker, languagePickerHtml } from "./language.js";
+import { bindDatabaseSection } from "./settings-database.js";
 import { bindNetworkSection, networkSectionHtml } from "./settings-network.js";
 import { bindSummarySection, summarySectionHtml } from "./settings-summary.js";
 import { bindScheduleSection, bindStoreSection, scheduleSectionHtml, storeSectionHtml } from "./settings-sections.js";
@@ -157,6 +158,7 @@ export async function renderSettings(root, ctx) {
     <div class="sec-group" id="set-nav-schedule" data-section>${slot("settings-schedule", skelCard(3))}</div>
     <div class="sec-group" id="set-nav-network" data-section>${slot("settings-network", skelCard(6))}</div>
     <div class="sec-group" id="set-nav-general" data-section>${slot("settings-form", skelCard(3))}</div>
+    <div class="sec-group" id="set-nav-database" data-section><div id="settings-database"></div></div>
     <div class="sec-group" id="set-nav-storage" data-section>${slot("settings-storage", skelTable(5))}</div>
     <div class="sec-group" id="set-nav-uninstall" data-section><div id="settings-uninstall">${uninstallSectionHtml()}</div></div>
   `);
@@ -228,6 +230,8 @@ export async function renderSettings(root, ctx) {
       else element.innerHTML = "";
     },
   });
+  // A server without the database routes keeps the other settings usable
+  void bindDatabaseSection(root.querySelector("#settings-database")).catch(() => {});
   const [, , , , storage] = await Promise.all([llmLoaded, embeddingLoaded, captureLoaded, settingsLoaded, storageLoaded]);
   void pollStorage(root, ctx, storage);
 }

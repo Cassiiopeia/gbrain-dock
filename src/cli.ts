@@ -49,6 +49,7 @@ const HELP = {
     onboard: "run the automatic install flow in gbrain-dock serve and wait (--api-key-file/--api-key-stdin stores the key first, --from <step> retries, --status shows it, --open opens the web UI)",
     setup: "plan (or --apply) first-run setup: config.json, API key, gbrain AI settings, MCP token (setup detect: what this PC already has; setup modes: the ways to use it)",
     "ui-window": "open the management window (WebView2 on Windows, the default browser on macOS) on the running gbrain-dock serve's web UI; one window per user, a second start brings it to the front",
+    exec: "exec -- gbrain ...: run gbrain in this terminal with the brain's folder and database password that Dock uses",
     serve: "run the supervisor: owns the gbrain HTTP server, the maintenance queue and the engine API (--tray adds the tray icon on Windows and in the macOS app)",
     autostart: "autostart [status|on|off] [--apply]: start gbrain-dock serve --tray at sign-in (Windows: HKCU Run, macOS: LaunchAgent)",
     harness: "harness [status|apply|remove|replace|restore] [--profile <path>] [--harness id] [--target id]: connect or disconnect agent profiles one by one (install = apply); replace swaps a tool's own gbrain entry for gbrain-dock's after a backup, restore puts it back",
@@ -203,6 +204,8 @@ async function printOutput(output: string): Promise<void> {
 
 if (import.meta.main) {
   const argv = process.argv.slice(2);
+  // Before any parsing: everything after "--" goes to gbrain, and its output is gbrain's own, not a JSON result.
+  if (argv[0] === "exec") process.exit(await (await import("./commands/exec.ts")).execGbrain(argv.slice(1)));
   const parsed = parseArgs(argv);
   // Apps & features starts "uninstall --ask" in a console of its own: hidden, so only the choice window shows.
   const isLaunch = parsed.command === "launch" || (parsed.command === "uninstall" && parsed.flags.ask === true);

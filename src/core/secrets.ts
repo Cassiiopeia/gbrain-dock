@@ -10,9 +10,9 @@ import { join } from "node:path";
 import type { Ctx } from "./context.ts";
 import { writeTextAtomic } from "./fsutil.ts";
 import { BUNDLE_ID } from "./product.ts";
-import { spawnHidden } from "./hidden-process.ts";
+import { spawnHidden, spawnHiddenSync } from "./hidden-process.ts";
 
-export type SecretName = "api-key" | "mcp-token" | "update-token" | "admin-key" | `brain-${string}`;
+export type SecretName = "api-key" | "mcp-token" | "update-token" | "admin-key" | "database-password" | `brain-${string}`;
 
 export function secretPath(ctx: Ctx, name: SecretName): string {
   return join(ctx.stateDir, "secrets", `${name}.dpapi`);
@@ -88,6 +88,24 @@ export async function getSecret(ctx: Ctx, name: SecretName): Promise<string | nu
   if (raw.startsWith("plain:")) return raw.slice(6);
   if (raw.startsWith("dpapi:")) return isWindows ? powershell(UNPROTECT, raw.slice(6)) : null;
   if (raw.startsWith("keychain:")) return isMac ? keychainGet(ctx, name) : null;
+  return null;
+}
+
+/** Same as getSecret for callers that cannot await: the environment of a child process is built synchronously. */
+export function getSecretSync(ctx: Ctx, name: SecretName): string | null {
+  const file = secretPath(ctx, name);
+  if (!existsSync(file)) return null;
+  const raw = readFileSync(file, "utf8").trim();
+  if (raw.startsWith("plain:")) return raw.slice(6);
+  const read = (argv: string[], stdin: string) => {
+    const child = spawnHiddenSync(argv, { stdin: new TextEncoder().encode(stdin), stdout: "pipe", stderr: "pipe" });
+    return child.success ? (child.stdout?.toString() ?? "") : null;
+  };
+  if (raw.startsWith("dpapi:")) return isWindows ? (read(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", UNPROTECT], raw.slice(6))?.trim() ?? null) : null;
+  if (raw.startsWith("keychain:") && isMac) {
+    const found = read(["/usr/bin/security", "find-generic-password", "-a", ctx.stateDir, "-s", keychainService(name), "-w"], "");
+    return found === null ? null : found.replace(/\n$/, "");
+  }
   return null;
 }
 

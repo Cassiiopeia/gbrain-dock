@@ -1,0 +1,72 @@
+// Read-only checks of the target database, run before anything is changed.
+
+import { SQL } from "bun";
+import type { PostgresAddress } from "./address.ts";
+
+export type CheckId = "address" | "login" | "database" | "tls" | "version" | "pgvector" | "rights" | "bypassrls" | "trigger" | "empty";
+
+export interface DatabaseCheck {
+  id: CheckId;
+  isOk: boolean;
+  /** The server's own words, or the found version: shown under the plain sentence. */
+  detail: string | null;
+  /** SQL a database administrator can run to fix this check. */
+  sql: string | null;
+}
+
+const EVENT_TRIGGER = "auto_rls_on_create_table";
+const CONNECT_TIMEOUT_SECONDS = 10;
+
+const quoteName = (name: string) => `"${name.replaceAll('"', '""')}"`;
+
+function triggerSql(user: string): string {
+  return [
+    "CREATE OR REPLACE FUNCTION public.auto_enable_rls() RETURNS event_trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $f$ DECLARE obj record; BEGIN FOR obj IN SELECT * FROM pg_event_trigger_ddl_commands() WHERE object_type = 'table' AND schema_name = 'public' LOOP EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', obj.object_identity); END LOOP; END; $f$;",
+    `ALTER FUNCTION public.auto_enable_rls() OWNER TO ${quoteName(user)};`,
+    `CREATE EVENT TRIGGER ${EVENT_TRIGGER} ON ddl_command_end WHEN TAG IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO') EXECUTE FUNCTION public.auto_enable_rls();`,
+  ].join("\n");
+}
+
+/** Why a connection failed, as the check it belongs to. */
+function connectionFailure(error: unknown): DatabaseCheck {
+  const code = String((error as { errno?: unknown; code?: unknown }).errno ?? (error as { code?: unknown }).code ?? "");
+  const message = error instanceof Error ? error.message : String(error);
+  const id: CheckId = code.startsWith("28") || /password/i.test(message) ? "login"
+    : code === "3D000" ? "database"
+    : /tls|ssl|certificate/i.test(message) ? "tls"
+    : "address";
+  return { id, isOk: false, detail: message, sql: null };
+}
+
+/** Every check that can be made; a failed connection ends the list with the reason. */
+export async function checkDatabase(address: PostgresAddress, password: string): Promise<DatabaseCheck[]> {
+  const tls = address.tls === "off" ? false : { rejectUnauthorized: address.tls === "verify-full" };
+  const sql = new SQL({ adapter: "postgres", hostname: address.host, port: address.port, database: address.database, username: address.user, password, tls, max: 1, connectionTimeout: CONNECT_TIMEOUT_SECONDS });
+  const checks: DatabaseCheck[] = [];
+  const add = (id: CheckId, isOk: boolean, detail: string | null = null, fix: string | null = null) => checks.push({ id, isOk, detail, sql: isOk ? null : fix });
+  try {
+    const [server] = await sql`SELECT current_setting('server_version') AS version, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`;
+    add("address", true);
+    add("login", true);
+    add("version", true, server.version);
+    const [vector] = await sql`SELECT default_version, installed_version FROM pg_available_extensions WHERE name = 'vector'`;
+    const vectorVersion: string | null = vector?.installed_version ?? null;
+    // halfvec arrived in pgvector 0.7
+    const [major, minor] = (vectorVersion ?? "0.0").split(".").map(Number);
+    add("pgvector", major! > 0 || minor! >= 7, vectorVersion ?? (vector ? "not enabled in this database" : "not installed on the server"), vector ? "CREATE EXTENSION IF NOT EXISTS vector;" : null);
+    const [rights] = await sql`SELECT has_database_privilege(current_database(), 'CREATE') AS in_database, has_schema_privilege('public', 'CREATE') AS in_schema`;
+    add("rights", rights.in_database && rights.in_schema, null, `GRANT CREATE ON DATABASE ${quoteName(address.database)} TO ${quoteName(address.user)};\nGRANT CREATE ON SCHEMA public TO ${quoteName(address.user)};`);
+    add("bypassrls", server.rolsuper || server.rolbypassrls, null, `ALTER ROLE ${quoteName(address.user)} BYPASSRLS;`);
+    const triggers = await sql`SELECT 1 FROM pg_event_trigger WHERE evtname = ${EVENT_TRIGGER}`;
+    add("trigger", server.rolsuper || triggers.length > 0, null, triggerSql(address.user));
+    // Never overwrite: any table already there counts, gbrain's or not
+    const [tables] = await sql`SELECT count(*)::int AS count FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
+    add("empty", tables.count === 0, tables.count === 0 ? null : `${tables.count} tables`);
+  } catch (error) {
+    // The failure is the answer: the screen shows which check it belongs to and why
+    checks.push(connectionFailure(error));
+  } finally {
+    await sql.close();
+  }
+  return checks;
+}

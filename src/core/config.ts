@@ -306,6 +306,11 @@ export function configPath(stateDir: string): string {
  * Older docs folder settings are converted once: the file is rewritten in the new form (the original kept as
  * config.json.pre-docs-folders) so the conversion does not run again.
  */
+/** Entries only the program writes into its folder; a CA file or a preset put there by hand is not one of them. */
+const PROGRAM_ENTRIES = ["run", "logs", "harness-sync.json", "install-manifest.json", "autostart.json", "metrics.jsonl"];
+
+const hasRunBefore = (stateDir: string): boolean => PROGRAM_ENTRIES.some((name) => existsSync(join(stateDir, name)));
+
 /** Sections a config file only holds all at once when the program wrote the defaults into it. */
 const WHOLE_FILE_KEYS = ["port", "uiPort", "recall", "paths"];
 
@@ -317,10 +322,11 @@ export function loadConfig(stateDir: string): AppConfig {
   const read = readJsonObject(file);
   if (read.state !== "ok") return base;
   const raw = read.value;
-  // Older sparse files inherited false. Pin that value before applying fresh-install defaults.
+  // A file without the choice is pinned before later loads see the program's own files: off on an install that already
+  // ran (the old default), on for a file placed before the first run (a preset)
   const capture = raw.capture ?? {};
   const legacy = typeof capture === "object" && !Array.isArray(capture) && !("maskSecrets" in capture);
-  if (legacy) raw.capture = { ...capture, maskSecrets: false };
+  if (legacy) raw.capture = { ...capture, maskSecrets: hasRunBefore(stateDir) ? false : DEFAULT_CONFIG.capture.maskSecrets };
   // A stored "en" without a choice record: a file the program wrote whole holds the old default, a sparse file holds what the person set.
   const unrecordedEnglish = raw.language === "en" && raw.languageChosen === undefined;
   const oldDefault = unrecordedEnglish && WHOLE_FILE_KEYS.every((key) => key in raw);

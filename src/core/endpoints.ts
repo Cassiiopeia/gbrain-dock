@@ -11,6 +11,10 @@ export const RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`
 /** Public npm registry (gbrain's dependencies); config.network.npmRegistry replaces it, e.g. with a company mirror. */
 export const PUBLIC_NPM_REGISTRY = "https://registry.npmjs.org";
 export const OLLAMA_DEFAULT_PORT = 11434;
+/** PostgreSQL for the private server, from EDB; its SHA-256 is pinned in src/database/private-server-release.ts. */
+export const PRIVATE_POSTGRES_URL = "https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip";
+/** Microsoft's page for the Visual C++ runtime the PostgreSQL programs need. */
+export const VC_RUNTIME_PAGE = "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist";
 
 /** Official Ollama download for this platform (config.ollama.releaseUrl may point at a mirror instead). */
 export function ollamaReleaseUrl(platform: string = process.platform): string {

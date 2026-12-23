@@ -51,6 +51,8 @@ import { Steady } from "./steady.ts";
 export interface SupervisorDeps {
   /** Repairs left by a stopped start: runs with the serve lock held, before the server and the API. */
   beforeServer?: (ctx: Ctx) => Promise<void>;
+  /** Runs at shutdown once the server has stopped: what the server needed goes down after it. */
+  afterServer?: (ctx: Ctx) => Promise<void>;
   server?: ServerDeps;
   /** Process list the user's own gbrain server is looked up in (tests pass a stub); default: the real list. */
   processList?: () => Promise<ProcessCommandLine[] | null>;
@@ -325,6 +327,7 @@ function makeShutdown(ctx: Ctx, deps: SupervisorDeps, services: Services, api: R
       // Let a running job finish its stop/run/start cycle so the brain is never left mid-command.
       await Promise.race([queue.idle(), Bun.sleep(10 * 60_000)]);
       await server.stop();
+      await deps.afterServer?.(ctx);
       await services.ollama.stop();
       api.stop(true);
       const record = readSupervisor(ctx);

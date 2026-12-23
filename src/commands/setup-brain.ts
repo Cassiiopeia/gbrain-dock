@@ -38,10 +38,11 @@ export function parseAuthToken(stdout: string): string | null {
   return null;
 }
 
-export function brainInitArgs(config: AppConfig): string[] {
+/** `url` puts the new brain on a PostgreSQL server instead of the built-in database. */
+export function brainInitArgs(config: AppConfig, url?: string): string[] {
   return [
     "init",
-    "--pglite",
+    ...(url ? ["--url", url] : ["--pglite"]),
     "--non-interactive",
     "--json",
     "--skip-embed-check",
@@ -86,11 +87,11 @@ export function writeBrainAi(ctx: Ctx, change: Record<string, string>): string |
   return backup;
 }
 
-export async function initBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
+export async function initBrain(ctx: Ctx, gbrain: GbrainRunner, url?: string): Promise<void> {
   // An empty brain over a restorable one would hide it
   if (readUpdateState(ctx).isRestoreNeeded) throw new DockError("restore_needed", "the brain could not be put back after an update; a backup holds it", "gbrain-dock gbrain-update --rollback --apply");
   const isBrainNew = !inspectBrain(ctx).initialized;
-  const run = await gbrain.run(brainInitArgs(ctx.config), { timeoutMs: 600_000 });
+  const run = await gbrain.run(brainInitArgs(ctx.config, url), { timeoutMs: 600_000 });
   if (run.exitCode !== 0) throw new Error(`gbrain init exited ${run.exitCode}: ${(run.stderr || run.stdout).trim().split("\n").slice(-1)[0] ?? ""}`);
   if (!inspectBrain(ctx).initialized) throw new Error("gbrain init finished but no brain was found");
   // The uninstall may delete this brain only when gbrain-dock made it

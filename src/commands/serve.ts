@@ -21,6 +21,7 @@ import { readSupervisor, stopRequestPath } from "../serve/runtime.ts";
 import { GbrainServer } from "../serve/server.ts";
 import { startSupervisor, type Supervisor, type SupervisorDeps } from "../serve/supervisor.ts";
 import { supervisorCommand } from "./launch.ts";
+import { startWithDock, stopWithDock } from "../database/private-server.ts";
 import { makeAppLog } from "../core/app-log.ts";
 import { registerUninstallEntry } from "../core/uninstall-entry.ts";
 import { registerStartMenuShortcut } from "../core/start-menu-shortcut.ts";
@@ -160,6 +161,12 @@ async function serveStatus(ctx: Ctx, deps: ServeDeps): Promise<CommandResult> {
   return ok("serve status", "not_running", { running: null, queued: [], recent: [], server: status.server }, { next: "gbrain-dock serve" });
 }
 
+/** Dock's own database first: repairing an interrupted move reads from it. */
+async function startDatabaseThenRepair(ctx: Ctx): Promise<void> {
+  await startWithDock(ctx);
+  await finishInterruptedMoveBack(ctx);
+}
+
 async function serveStop(ctx: Ctx, deps: ServeDeps): Promise<CommandResult> {
   const record = readSupervisor(ctx);
   const processOps = deps.server?.proc ?? realProcessOps;
@@ -200,7 +207,7 @@ export async function serveCommand(ctx: Ctx, args: ParsedArgs, deps: ServeDeps =
   pruneOldLogs(ctx, ctx.now().getTime());
   // A self update starts the new exe the way this one was started (tray or not, same --home and --port).
   const relaunch = deps.relaunch ?? ((c: Ctx, exe: string) => supervisorCommand(c, [exe], args, process.platform, args.flags.tray === true));
-  const sup = await startSupervisor(ctx, { ...deps, relaunch, beforeServer: finishInterruptedMoveBack });
+  const sup = await startSupervisor(ctx, { ...deps, relaunch, beforeServer: startDatabaseThenRepair, afterServer: stopWithDock });
   // The installed app is listed in Apps & features with its current version (refreshed at every start, so an update
   // shows the new one) and in the Start Menu, so it can be reopened from Windows search.
   if (isSameFile(process.execPath, installLayout(ctx).exe)) {

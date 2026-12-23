@@ -27,6 +27,7 @@ import { askUninstallChoices, type UninstallChoices } from "../core/uninstall-di
 import type { ParsedArgs } from "../cli.ts";
 import { harnessCommand } from "./harness.ts";
 import { serveCommand } from "./serve.ts";
+import { stopPrivateServer } from "../database/private-server.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { deleteAllSecrets } from "../core/secrets.ts";
 import { ollamaModelsDir } from "../core/ollama-install.ts";
@@ -223,6 +224,8 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   await attempt("bun-path", async () => void (await removeBunPath(ctx, { platform: deps.platform, ...deps.bunPath })));
   await attempt("shell-path", async () => void removeShellPath(ctx));
   await attempt("serve", () => (deps.stopServe ?? (async (c) => void (await serveCommand({ ...c, apply: true }, { command: "serve", positionals: [], flags: { stop: true } } as unknown as ParsedArgs))))(ctx));
+  // Left running by a Dock that was killed, it would keep the program folder open
+  await attempt("database", () => stopPrivateServer(ctx));
   const fromInstalledExe = isSameFile(process.execPath, layout.exe) && !deps.deleteFiles;
   // The management window, the tray and an update helper must be gone before any folder is deleted, or they keep files open.
   const stopProcesses = deps.stopProcesses ?? stopMacProcesses;

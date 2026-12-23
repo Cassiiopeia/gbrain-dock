@@ -1,0 +1,162 @@
+// The PostgreSQL programs of the private server: making the database folder, starting, stopping and finding its processes.
+// Only processes whose image is inside Dock's own program folder are ever ended.
+
+import { appendFileSync, existsSync, readFileSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { DockError } from "../core/contract.ts";
+import type { Ctx } from "../core/context.ts";
+import { realSpawnRun } from "../core/download.ts";
+import { LOOPBACK_HOST } from "../core/endpoints.ts";
+import { spawnHidden } from "../core/hidden-process.ts";
+import type { ServerLayout } from "./private-server-layout.ts";
+
+export const SERVER_USER = "gbrain";
+/** STATUS_DLL_NOT_FOUND: a program of the server could not load, in practice the Visual C++ runtime. */
+const DLL_NOT_FOUND = 0xc0000135;
+const LOG_LIMIT_BYTES = 5 * 1024 * 1024;
+const START_SECONDS = 90;
+
+/** The environment of the server programs: no PG* setting of another PostgreSQL on this PC, messages in English. */
+export function serverEnv(ctx: Pick<Ctx, "env">): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(ctx.env)) if (value !== undefined && !/^PG/i.test(name)) env[name] = value;
+  env.LC_MESSAGES = "C";
+  return env;
+}
+
+const program = (layout: ServerLayout, name: string) => join(layout.bin, `${name}.exe`);
+
+async function runTool(ctx: Ctx, argv: string[], timeoutMs: number): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  return realSpawnRun(argv, { env: serverEnv(ctx), timeoutMs });
+}
+
+function toolFailure(what: string, result: { exitCode: number; stderr: string; stdout: string }): DockError {
+  if (result.exitCode >>> 0 === DLL_NOT_FOUND) return new DockError("internal", `${what}: a program could not load. Install the Microsoft Visual C++ runtime (x64) and try again.`);
+  const said = (result.stderr || result.stdout).trim().split("\n").slice(-4).join(" ").trim();
+  return new DockError("internal", `${what} (exit ${result.exitCode})${said ? `: ${said}` : ""}`);
+}
+
+const isAscii = (path: string) => [...path].every((char) => char.charCodeAt(0) < 128);
+
+/**
+ * initdb cannot read its own files through a path with non-ASCII letters. It then gets them through a temporary drive
+ * letter (subst), which exists only while initdb runs.
+ */
+async function withAsciiShare<T>(ctx: Ctx, layout: ServerLayout, run: (share: string) => Promise<T>): Promise<T> {
+  if (isAscii(layout.share)) return run(layout.share);
+  const subst = join(ctx.env.SystemRoot ?? ctx.env.SYSTEMROOT ?? "C:\\Windows", "System32", "subst.exe");
+  for (const letter of "QRSTUVWXYZPONMLK") {
+    const drive = `${letter}:`;
+    if (existsSync(`${drive}\\`)) continue;
+    // Refused when the letter is taken by something that has no root to see (an empty card reader)
+    if ((await realSpawnRun([subst, drive, layout.program])).exitCode !== 0) continue;
+    try {
+      return await run(`${drive}/share`);
+    } finally {
+      await realSpawnRun([subst, drive, "/d"]);
+    }
+  }
+  throw new DockError("internal", "no free drive letter to prepare the database with; free one (Q: to Z:) and try again");
+}
+
+/** A new database folder. Built aside and renamed at the end, so a half-made one is never taken for a database. */
+export async function createCluster(ctx: Ctx, layout: ServerLayout, password: string): Promise<void> {
+  const fresh = `${layout.data}.new`;
+  const passwordFile = join(layout.dataRoot, "initdb.pw");
+  rmSync(fresh, { recursive: true, force: true });
+  writeFileSync(passwordFile, `${password}\n`, { mode: 0o600 });
+  try {
+    const result = await withAsciiShare(ctx, layout, (share) =>
+      runTool(
+        ctx,
+        [program(layout, "initdb"), "-D", fresh, "-L", share, "-U", SERVER_USER, "--auth=scram-sha-256", `--pwfile=${passwordFile}`, "-E", "UTF8", "--locale-provider=builtin", "--builtin-locale=C.UTF-8", "--locale=C", "--data-checksums"],
+        5 * 60_000,
+      ),
+    );
+    if (result.exitCode !== 0) throw toolFailure("the database folder could not be prepared", result);
+  } finally {
+    rmSync(passwordFile, { force: true });
+  }
+  appendFileSync(join(fresh, "postgresql.conf"), `\nlisten_addresses = '${LOOPBACK_HOST}'\nlc_messages = 'C'\n`);
+  renameSync(fresh, layout.data);
+}
+
+/** The pid postmaster.pid names, or null when there is none. */
+export function postmasterPid(layout: ServerLayout): number | null {
+  try {
+    // Only the first line is read: a later line holds the folder in the system code page
+    const pid = Number(readFileSync(join(layout.data, "postmaster.pid"), "latin1").split("\n")[0]);
+    return Number.isInteger(pid) && pid > 0 ? pid : null;
+  } catch {
+    // No file: no server was started, or it stopped cleanly
+    return null;
+  }
+}
+
+/** Every running postgres.exe whose image is the one in this program folder. */
+export async function serverProcesses(ctx: Ctx, layout: ServerLayout): Promise<number[]> {
+  const script =
+    "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
+    "Get-CimInstance Win32_Process -Filter \"Name='postgres.exe'\" -ErrorAction Stop | ForEach-Object { \"$($_.ProcessId)`t$($_.ExecutablePath)\" }";
+  const result = await realSpawnRun(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], { env: serverEnv(ctx), timeoutMs: 60_000 });
+  if (result.exitCode !== 0) throw toolFailure("the running programs could not be listed", result);
+  const own = program(layout, "postgres").toLowerCase();
+  return result.stdout
+    .split(/\r?\n/)
+    .map((line) => line.split("\t"))
+    .filter(([, path]) => path?.trim().toLowerCase() === own)
+    .map(([pid]) => Number(pid));
+}
+
+/** Ends what a killed server left behind: a leftover process keeps the port and the log file open. */
+export async function endLeftovers(ctx: Ctx, layout: ServerLayout): Promise<number> {
+  const pids = await serverProcesses(ctx, layout);
+  for (const pid of pids) {
+    try {
+      process.kill(pid);
+    } catch {
+      // Gone since it was listed
+    }
+  }
+  if (pids.length) await Bun.sleep(1000);
+  return pids.length;
+}
+
+function logTail(layout: ServerLayout, from: number): string {
+  try {
+    return readFileSync(layout.log).subarray(from).toString("utf8").trim().split("\n").slice(-4).join(" ").trim();
+  } catch {
+    // No log yet: the exit code is all there is
+    return "";
+  }
+}
+
+export async function startProcess(ctx: Ctx, layout: ServerLayout, port: number): Promise<void> {
+  let logged = existsSync(layout.log) ? statSync(layout.log).size : 0;
+  if (logged > LOG_LIMIT_BYTES) {
+    truncateSync(layout.log);
+    logged = 0;
+  }
+  // No pipes: the server inherits pg_ctl's handles and would hold them open for as long as it runs
+  const child = spawnHidden([program(layout, "pg_ctl"), "-D", layout.data, "-l", layout.log, "-o", `-p ${port}`, "-w", "-t", String(START_SECONDS), "start"], {
+    env: serverEnv(ctx),
+    stdin: "ignore",
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+  const exitCode = await child.exited;
+  if (exitCode !== 0) throw toolFailure("the database server did not start", { exitCode, stdout: "", stderr: logTail(layout, logged) });
+}
+
+export async function stopProcess(ctx: Ctx, layout: ServerLayout): Promise<void> {
+  const result = await runTool(ctx, [program(layout, "pg_ctl"), "-D", layout.data, "-m", "fast", "-w", "-t", "60", "stop"], 90_000);
+  if (result.exitCode !== 0) throw toolFailure("the database server did not stop", result);
+}
+
+/** The identifier initdb gave this database folder: how a connection proves it reached this server. */
+export async function folderIdentifier(ctx: Ctx, layout: ServerLayout): Promise<string> {
+  const result = await runTool(ctx, [program(layout, "pg_controldata"), "-D", layout.data], 60_000);
+  const found = /Database system identifier:\s+(\d+)/.exec(result.stdout);
+  if (!found) throw toolFailure("the database folder could not be read", result);
+  return found[1]!;
+}

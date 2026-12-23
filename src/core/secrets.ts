@@ -12,7 +12,7 @@ import { writeTextAtomic } from "./fsutil.ts";
 import { BUNDLE_ID } from "./product.ts";
 import { spawnHidden, spawnHiddenSync } from "./hidden-process.ts";
 
-export type SecretName = "api-key" | "mcp-token" | "update-token" | "admin-key" | "database-password" | `brain-${string}`;
+export type SecretName = "api-key" | "mcp-token" | "update-token" | "admin-key" | "database-password" | "private-server-password" | `brain-${string}`;
 
 export function secretPath(ctx: Ctx, name: SecretName): string {
   return join(ctx.stateDir, "secrets", `${name}.dpapi`);
@@ -74,7 +74,7 @@ async function keychainDelete(ctx: Ctx, name: SecretName): Promise<number> {
 
 /** Stored values that must never leave in an exported log or a feedback report. */
 export async function maskedSecrets(ctx: Ctx): Promise<(string | null)[]> {
-  const names: SecretName[] = ["api-key", "mcp-token", "update-token", "database-password"];
+  const names: SecretName[] = ["api-key", "mcp-token", "update-token", "database-password", "private-server-password"];
   return Promise.all(names.map((name) => getSecret(ctx, name)));
 }
 

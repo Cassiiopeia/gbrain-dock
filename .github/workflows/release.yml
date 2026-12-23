@@ -235,6 +235,11 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Warn when whats-new has no entry
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          jq -e --arg v "$VERSION" 'any(.[]; .version == $v)' assets/ui/whats-new.json >/dev/null || echo "::warning title=whats-new::no entry for $VERSION; the release is published without one"
       - name: Write latest.json and the release notes
         env:
           MACOS_NOTARIZED: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 != '' && secrets.MACOS_DEVELOPER_ID_P12_BASE64 != '' }}

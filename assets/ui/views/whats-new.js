@@ -39,13 +39,16 @@ export async function openWhatsNew() {
   });
 }
 
-/** The card shown once after an update; a first install only records the version. */
-export function mountWhatsNewCard(container) {
+/** The card shown once after an update that has something to tell; a first install only records the version. */
+export async function mountWhatsNewCard(container) {
   const installed = installedVersion();
   const seen = localStorage.getItem(SEEN_KEY);
   const isUpdated = seen !== null && compareVersions(installed, seen) > 0;
   localStorage.setItem(SEEN_KEY, installed);
   if (!container || !isUpdated) return;
+  // A release may ship without an entry: no card when nothing new since the last seen version
+  const releases = await loadReleases();
+  if (!releases?.some((release) => compareVersions(release.version, seen) > 0)) return;
   container.innerHTML = `
     <div class="card between">
       <span>${icon("statusOk")} ${esc(t("whatsNew.updatedTo", { version: installed }))}</span>

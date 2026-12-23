@@ -117,10 +117,12 @@ test('architecture rules and translations', async () => {
       for (const key of Object.keys(table)) if (!(key in english)) problems.push(`[locales] ${name}/${id}: extra key ${key}`);
     }
   }
-  // Every release since the first listed one has its "what is new" entry; the release build runs this and fails without it
-  const releaseVersions = JSON.parse(fs.readFileSync(path.join(repositoryRoot, 'CHANGELOG.json'), 'utf8')).releases.map((release) => release.version);
-  const announced = new Set(JSON.parse(fs.readFileSync(path.join(repositoryRoot, 'assets', 'ui', 'whats-new.json'), 'utf8')).map((release) => release.version));
-  for (const version of releaseVersions.slice(0, releaseVersions.indexOf('0.27.0') + 1)) if (!announced.has(version)) problems.push(`[whats-new] no entry for ${version}`);
+  // A release may have no "what is new" entry; an entry that exists is written in every language
+  for (const release of JSON.parse(fs.readFileSync(path.join(repositoryRoot, 'assets', 'ui', 'whats-new.json'), 'utf8'))) {
+    for (const [index, entry] of release.entries.entries()) {
+      for (const { id } of LANGUAGES) if (!entry.text[id]?.trim()) problems.push(`[whats-new] ${release.version} entry ${index + 1}: no ${id} text`);
+    }
+  }
 
   assert.deepEqual(problems, []);
 });

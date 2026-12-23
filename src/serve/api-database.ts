@@ -10,12 +10,14 @@ import { brainDir, inspectBrain } from "../core/brain.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { parseAddress, passwordlessUrl, isThisComputer } from "../database/address.ts";
 import { checkDatabase, databaseBytes, isTargetHalfSetUp } from "../database/checks.ts";
+import { databaseName, lastAddress, listKeptCopies, noteDatabase } from "../database/kept-copies.ts";
 import { moveBack } from "../database/move-back.ts";
 import { readInventory } from "../database/move-back-inventory.ts";
 import { MoveRefusal } from "../database/move-refusal.ts";
 import { connectMovedBrain, keepOwedConnection } from "../database/move-back-connection.ts";
 import { owedConnection } from "../database/move-back-journal.ts";
 import * as move from "../database/move.ts";
+import { createFreshDatabase } from "../database/new-database.ts";
 import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 
@@ -79,6 +81,12 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
 
   const onStep = (step: move.MoveStep) => void (run = { ...run, step });
 
+  const currentDatabase = (ctx: Ctx): string | null => {
+    if (inspectBrain(ctx).engine !== "postgres") return null;
+    const { database_url: url } = JSON.parse(readFileSync(join(brainDir(ctx), "config.json"), "utf8")) as { database_url?: string };
+    return url ? databaseName(url) : null;
+  };
+
   /** gbrain's own record of the move; asked only when there is one, it needs no database lock. */
   const view = async (): Promise<DatabaseView> => {
     const ctx = deps.requestCtx(false);
@@ -103,6 +111,8 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       // gbrain keeps the original until the person deletes it, so a finished move can still be undone
       canGoBack: status?.state === "graduated" && brain.engine === "postgres",
       owedConnection: owedConnection(ctx),
+      currentDatabase: currentDatabase(ctx),
+      lastAddress: lastAddress(ctx),
       result: record?.result ?? null,
     };
   };
@@ -125,10 +135,25 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       checked = null;
       if (answer.checks.every((check) => check.isOk)) {
         const url = passwordlessUrl(address);
-        answer.plan = await deps.runJob("check the move to PostgreSQL", () => move.planMove(makeRunner(ctx), url, password));
+        answer.plan = await deps.runJob("check the move to PostgreSQL", () => move.planAfterSync(makeRunner(ctx), url, password));
         if (!answer.plan.blockers.length) checked = { url, password, planHash: answer.plan.planHash };
       }
       return ok("database", "status", answer);
+    },
+    // Beside the one already filled: that one is kept as it is
+    "POST /database/new-database": async (req) => {
+      requireFree();
+      const request = await body<{ address: unknown; password?: string }>(req);
+      const ctx = deps.requestCtx(true);
+      const address = parseAddress(request.address);
+      const made = await createFreshDatabase(address, String(request.password ?? ""), ctx.now());
+      // Listed even when the move never follows: it stays on the server
+      if (made.isCreated) noteDatabase(ctx, passwordlessUrl({ ...address, database: made.database }));
+      return ok("database", "applied", made, { apply: true });
+    },
+    "GET /database/kept": async () => {
+      const ctx = deps.requestCtx(false);
+      return ok("database", "read", await listKeptCopies(ctx, brainDir(ctx), databasePassword(ctx) ?? ""));
     },
     // The one blocker Dock can clear itself: gbrain's health check fails on pages that have no links yet
     "POST /database/link-pages": async () => {
@@ -146,6 +171,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       const { url, password } = checked;
       return startInBackground("moving", "move the brain to PostgreSQL", async (ctx, runner) => {
         await storeDatabasePassword(ctx, password);
+        noteDatabase(ctx, url);
         try {
           await move.startMove(ctx, runner, url, planHash, onStep);
         } catch (error) {
@@ -153,6 +179,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
           if (!move.isInterrupted(await move.moveStatus(runner))) forgetDatabasePassword(ctx);
           throw error;
         }
+        noteDatabase(ctx, url, await databaseBytes(url, password).catch(() => null)); // only the listed size is lost
         run = { ...run, phase: "done" };
       });
     },
@@ -195,6 +222,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
         const folder = brainDir(ctx);
         const { database_url: databaseUrl } = JSON.parse(readFileSync(join(folder, "config.json"), "utf8")) as { database_url: string };
         const size = await databaseBytes(databaseUrl, databasePassword(ctx) ?? "");
+        noteDatabase(ctx, databaseUrl, size);
         // After the comparison on purpose: a failed copy must not have replaced the stored token
         const onSwitched = async () => {
           move.forgetMoveRecord(ctx);

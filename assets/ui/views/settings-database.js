@@ -1,6 +1,6 @@
 // Settings section: where the brain is kept, the move to PostgreSQL, recovery and the way back.
 
-import { apiFetch, esc, showToast, withBusy } from "../core.js";
+import { apiFetch, esc, fmtBytes, fmtTime, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 
@@ -21,13 +21,14 @@ const input = (id, label, { type = "text", value = "", placeholder = "" } = {}) 
 const note = (html) => `<div class="set-row"><div class="set-text">${html}</div></div>`;
 const actions = (...items) => `<div class="set-row set-row-end">${items.join("")}</div>`;
 
-function formRows() {
-  const tls = ["off", "require", "verify-full"].map((mode) => `<option value="${mode}">${esc(t(`database.tls.${mode}`))}</option>`).join("");
+/** The last server is filled in again: only the password has to be typed. */
+function formRows(last) {
+  const tls = ["off", "require", "verify-full"].map((mode) => `<option value="${mode}"${mode === last?.tls ? " selected" : ""}>${esc(t(`database.tls.${mode}`))}</option>`).join("");
   return [
-    input("db-host", t("database.host"), { value: "localhost" }),
-    input("db-port", t("database.port"), { type: "number", value: "5432" }),
-    input("db-name", t("database.name"), { placeholder: "brain" }),
-    input("db-user", t("database.user"), { placeholder: "brain" }),
+    input("db-host", t("database.host"), { value: last?.host ?? "localhost" }),
+    input("db-port", t("database.port"), { type: "number", value: String(last?.port ?? 5432) }),
+    input("db-name", t("database.name"), { value: last?.database ?? "", placeholder: "brain" }),
+    input("db-user", t("database.user"), { value: last?.user ?? "", placeholder: "brain" }),
     input("db-password", t("database.password"), { type: "password" }),
     rowHtml({ label: t("database.tlsLabel"), forId: "db-tls", control: `<select id="db-tls" class="input">${tls}</select>` }),
     `<div class="set-row" id="db-unencrypted" hidden><div class="set-text"><div class="set-help">${esc(t("database.notEncrypted"))}</div></div></div>`,
@@ -35,12 +36,31 @@ function formRows() {
   ];
 }
 
-function checkRows(checks) {
+function checkRows(checks, database) {
   return checks.map((check) => {
-    const fix = check.sql ? `<div class="set-help">${esc(t("database.adminRuns"))}</div><pre class="mono db-sql">${esc(check.sql)}</pre><button class="btn btn-sm db-copy" type="button">${esc(t("database.copy"))}</button>` : "";
+    const fix = check.sql ? `<div class="set-help">${esc(t("database.adminRuns", { database }))}</div><pre class="mono db-sql">${esc(check.sql)}</pre><button class="btn btn-sm db-copy" type="button">${esc(t("database.copy"))}</button>` : "";
     const chip = { text: t(check.isOk ? "database.passed" : "database.failed"), cls: check.isOk ? "pill-ok" : "pill-err" };
     return rowHtml({ label: t(`database.check_.${check.id}`), help: check.isOk ? (check.detail ?? "") : `${t(`database.fail.${check.id}`)} ${check.detail ?? ""}`, chip, extra: fix });
   });
+}
+
+/** Only offered when holding data is all that is wrong with the database. */
+const isOnlyFilled = (checks) => checks.some((check) => !check.isOk) && checks.every((check) => check.isOk || check.id === "empty");
+
+function newDatabaseRows() {
+  return [note(`<div class="set-help">${esc(t("database.fresh.help"))}</div>`), actions(button("db-new", t("database.fresh.make"), true))];
+}
+
+/** Databases and folders the moves left behind, with where they are; Dock deletes none of them. */
+function keptHtml({ databases, folders }) {
+  if (!databases.length && !folders.length) return "";
+  const row = (name, parts) => note(`<div class="set-label mono">${esc(name)}</div><div class="set-help">${esc(parts.filter(Boolean).join(" · "))}</div>`);
+  const rows = [
+    note(`<div class="set-help">${esc(t("database.kept.help"))}</div>`),
+    ...databases.map((item) => row(item.name, [t("database.kept.database"), item.usedAt ? fmtTime(item.usedAt) : "", item.bytes === null ? t("database.kept.sizeUnknown") : fmtBytes(item.bytes)])),
+    ...folders.map((item) => row(item.path, [t("database.kept.folder"), fmtTime(item.date), fmtBytes(item.bytes), item.isGoBackCopy ? t("database.kept.goBackCopy") : ""])),
+  ];
+  return sectionHtml({ title: t("database.kept.title"), id: "set-sec-database-kept" }, rows);
 }
 
 function planRows(plan) {
@@ -103,7 +123,7 @@ function moveBackRows(ui) {
 function bodyRows(view, ui) {
   if (!view.isSupported) return [note(`<div class="set-help">${esc(t("database.notOnWindows"))}</div>`)];
   const { run } = view;
-  const where = rowHtml({ label: t("database.where"), control: view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
+  const where = rowHtml({ label: t("database.where"), help: view.currentDatabase ?? "", control: view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
   if (run.phase === "moving") return [where, ...stepRows(run.step)];
   if (run.phase === "movingBack") {
     const limited = run.step === "embed" ? [note(`<div class="set-help">${esc(t("database.back.embedding"))}</div>`)] : [];
@@ -131,18 +151,18 @@ function bodyRows(view, ui) {
   }
   if (run.keptFolder) rows.push(note(`<div class="set-help">${esc(t("database.back.done"))} <span class="mono">${esc(run.keptFolder)}</span></div>`));
   if (run.isSearchLimited) rows.push(note(`<div class="set-help">${esc(t("database.back.limited"))} <span class="mono">${REINDEX_COMMAND}</span></div>`));
-  if (ui.isFormOpen) rows.push(...formRows());
+  if (ui.isFormOpen) rows.push(...formRows(view.lastAddress));
   return rows;
 }
 
 /** The whole section; redrawn on every state change. The typed address stays while it is only being checked. */
 export function bindDatabaseSection(container) {
-  const ui = { isFormOpen: false, isMoveBackOpen: false, inventory: null };
+  const ui = { isFormOpen: false, isMoveBackOpen: false, inventory: null, kept: null };
   let view = null;
   let timer = null;
 
   const draw = () => {
-    container.innerHTML = sectionHtml({ title: t("database.title"), id: "set-sec-database" }, bodyRows(view, ui)) + `<div id="db-answer"></div>`;
+    container.innerHTML = sectionHtml({ title: t("database.title"), id: "set-sec-database" }, bodyRows(view, ui)) + `<div id="db-answer"></div><div id="db-kept">${ui.kept ? keptHtml(ui.kept) : ""}</div>`;
     bind();
   };
 
@@ -151,6 +171,12 @@ export function bindDatabaseSection(container) {
     if (!container.isConnected) return;
     view = await apiFetch("/api/database");
     draw();
+    // Apart from the section: asking a server for sizes can take a while and must not redraw the form
+    if (!BUSY.has(view.run.phase)) void apiFetch("/api/database/kept", { timeoutMs: CHECK_TIMEOUT_MS }).then((kept) => {
+      ui.kept = kept; // a later redraw (opening the form) keeps the list
+      const box = container.querySelector("#db-kept");
+      if (box) box.innerHTML = keptHtml(kept);
+    }).catch((error) => showToast(error.message, "err"));
     if (BUSY.has(view.run.phase)) timer = setTimeout(() => void refresh(), POLL_MS);
   };
 
@@ -166,7 +192,7 @@ export function bindDatabaseSection(container) {
   };
 
   const showAnswer = (answer) => {
-    const rows = [...checkRows(answer.checks), ...(answer.plan ? planRows(answer.plan) : [])];
+    const rows = [...checkRows(answer.checks, value("#db-name")), ...(isOnlyFilled(answer.checks) ? newDatabaseRows() : []), ...(answer.plan ? planRows(answer.plan) : [])];
     const box = container.querySelector("#db-answer");
     box.innerHTML = `<div class="card set-card">${rows.join("")}</div>`;
     for (const copy of box.querySelectorAll(".db-copy")) {
@@ -177,14 +203,22 @@ export function bindDatabaseSection(container) {
       ui.isFormOpen = false;
       await refresh();
     });
+    act("#db-new", async () => {
+      const made = await post("/api/database/new-database", typedRequest(), { timeoutMs: CHECK_TIMEOUT_MS });
+      container.querySelector("#db-name").value = made.database;
+      if (made.isCreated) return void container.querySelector("#db-check").click();
+      box.innerHTML = `<div class="card set-card">${note(`<div class="set-help">${esc(t("database.fresh.denied"))}</div><pre class="mono db-sql">${esc(made.sql)}</pre>`)}</div>`;
+    });
     act("#db-link", async () => {
       await post("/api/database/link-pages", {}, { timeoutMs: CHECK_TIMEOUT_MS });
       container.querySelector("#db-check").click();
     });
   };
 
+  const value = (id) => container.querySelector(id).value;
+  const typedRequest = () => ({ address: { host: value("#db-host"), port: Number(value("#db-port")), database: value("#db-name"), user: value("#db-user"), tls: value("#db-tls") }, password: value("#db-password") });
+
   function bind() {
-    const value = (id) => container.querySelector(id).value;
     act("#db-open", async () => {
       ui.isFormOpen = true;
       draw();
@@ -193,7 +227,7 @@ export function bindDatabaseSection(container) {
     const host = container.querySelector("#db-host");
     const tls = container.querySelector("#db-tls");
     if (host && tls) {
-      let isTlsPicked = false;
+      let isTlsPicked = !!view.lastAddress;
       const follow = () => {
         const isLocal = isLocalHost(host.value.trim().toLowerCase());
         if (!isTlsPicked) tls.value = isLocal ? "off" : "require";
@@ -207,8 +241,7 @@ export function bindDatabaseSection(container) {
       follow();
     }
     act("#db-check", async () => {
-      const address = { host: value("#db-host"), port: Number(value("#db-port")), database: value("#db-name"), user: value("#db-user"), tls: value("#db-tls") };
-      showAnswer(await post("/api/database/check", { address, password: value("#db-password") }, { timeoutMs: CHECK_TIMEOUT_MS }));
+      showAnswer(await post("/api/database/check", typedRequest(), { timeoutMs: CHECK_TIMEOUT_MS }));
     });
     act("#db-retry", refresh);
     act("#db-connect", async () => {

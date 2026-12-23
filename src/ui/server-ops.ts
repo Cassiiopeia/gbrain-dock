@@ -30,6 +30,10 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
       return { data: await api.getDatabaseLeftBehind() };
     case "POST /api/database/check":
       return { data: await api.checkDatabase(await readBody()) };
+    case "POST /api/database/new-database":
+      return { data: await api.createDatabase(await readBody()) };
+    case "GET /api/database/kept":
+      return { data: await api.getDatabaseKept() };
     case "POST /api/database/link-pages":
       await readBody<Record<string, never>>();
       return { data: await api.linkDatabasePages() };

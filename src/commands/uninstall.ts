@@ -6,7 +6,8 @@
 
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
-import { join, resolve, win32 } from "node:path";
+import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
+import { join, win32 } from "node:path";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -173,13 +174,13 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
       m("uninstall.step.files", { dir: platform.isMac ? [...bundles, layout.dir].join(", ") : layout.dir }),
       ...(c.settings ? [m("uninstall.step.settings", { product: DISPLAY_NAME, dir: ctx.stateDir })] : []),
       ...(c.backups ? [m("uninstall.step.backups", { dir: gbrainBackupRoot(ctx) })] : []),
-      ...(view.brainDeleteDir ? [m("uninstall.step.brain", { dir: view.brainDeleteDir })] : []),
+      ...view.brainDeleteDirs.map((dir) => m("uninstall.step.brain", { dir })),
       ...(c.ollama ? [m("uninstall.step.ollama", { dirs: ollamaDirs.join(", ") })] : []),
     ],
     keeps: [
       c.settings ? null : m("uninstall.keep.settings", { product: DISPLAY_NAME, dir: ctx.stateDir }),
       c.backups ? null : m("uninstall.keep.backups", { dir: gbrainBackupRoot(ctx) }),
-      view.brainDeleteDir ? null : m("uninstall.keep.brain", { dir: resolve(ctx.gbrainHome, ".gbrain") }),
+      ...view.keeps.filter((item) => item.id === "brain" || item.id === "brain-copy").map((item) => m("uninstall.keep.brain", { dir: item.path ?? "" })),
       c.ollama ? null : ollamaOwned ? m("uninstall.keep.ollama") : m("uninstall.keep.ollamaOwn"),
     ].filter((line): line is string => !!line),
     files,
@@ -230,13 +231,16 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   if (choices.ollama) await attempt("ollama", async () => (deps.removeDir ? undefined : await stopOllama(ctx, ollamaDirs, platform, stopProcesses)));
   if (choices.ollama) for (const dir of ollamaDirs) await attempt(`ollama ${dir}`, async () => removeDir(dir));
   // Only a brain gbrain-dock created goes; the plan keeps any other, whatever was asked
-  if (view.brainDeleteDir) await attempt("brain", async () => removeDir(view.brainDeleteDir!));
-  // Settings go without the backups folder unless it was chosen too (it holds the only copy of the brain before updates and of the original AI tool files)
+  for (const dir of view.brainDeleteDirs) await attempt(`brain ${dir}`, async () => removeDir(dir));
+  // Settings go without the backups folder unless it was chosen too, and without the brain folder kept inside the state folder
+  // unless the plan lists it for deletion (both can hold the only copy)
   const backupsDir = gbrainBackupRoot(ctx);
   if (choices.settings) {
     await attempt("settings", async () => {
-      if (choices.backups) return removeDir(ctx.stateDir);
-      for (const name of existsSync(ctx.stateDir) ? readdirSync(ctx.stateDir) : []) if (join(ctx.stateDir, name) !== backupsDir) removeDir(join(ctx.stateDir, name));
+      const brainHome = dockBrainHome(ctx);
+      const kept = [...(choices.backups ? [] : [backupsDir]), ...(view.brainDeleteDirs.includes(brainHome) ? [] : [brainHome])].filter((dir) => existsSync(dir));
+      if (!kept.length) return removeDir(ctx.stateDir);
+      for (const name of readdirSync(ctx.stateDir)) if (!kept.includes(join(ctx.stateDir, name))) removeDir(join(ctx.stateDir, name));
     });
   } else if (choices.backups) await attempt("backups", async () => removeDir(backupsDir));
   await attempt("files", async () => {

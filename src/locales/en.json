@@ -627,6 +627,7 @@
   "uninstall.plan.bunPath": "The bun folder gbrain-dock added to your PATH",
   "uninstall.plan.toolConnections": "AI tool connections gbrain-dock added ({count})",
   "uninstall.plan.brain": "The brain gbrain-dock created (saved pages and memories, cannot be recovered)",
+  "uninstall.plan.brainCopy": "A brain gbrain-dock made earlier (a copy or a separate brain, not the one in use; cannot be recovered)",
   "uninstall.plan.yourBrain": "Your own brain",
   "uninstall.plan.ollama": "Ollama and the embedding model gbrain-dock installed",
   "uninstall.plan.yourOllama": "Your own Ollama",

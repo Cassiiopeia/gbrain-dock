@@ -1,8 +1,8 @@
 // The uninstall plan one list serves: the command, the settings screen and the Apps & features window show the same
 // delete list, keep list (each with its reason) and backup. Only manifest items are ever deleted.
 
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync } from "node:fs";
+import { join, sep } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { defaultDocsFolderPath } from "../core/docs-default.ts";
 import { findGbrainCli } from "../core/gbrain.ts";
@@ -10,6 +10,7 @@ import { isGbrainInstallRunByDock } from "../core/gbrain-install-record.ts";
 import { m } from "../core/i18n.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
+import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { ollamaModelsDir } from "../core/ollama-install.ts";
 import { pathBytesAsync } from "../core/storage-sizes.ts";
 import type { SizeOf } from "../core/size-meter.ts";
@@ -37,8 +38,8 @@ export interface UninstallPlanView {
   deletes: PlanItemView[];
   keeps: PlanKeepView[];
   backup: BackupPlan;
-  /** Folder of the brain that goes with this run; null when it stays. */
-  brainDeleteDir: string | null;
+  /** Brain folders that go with this run, each listed under deletes; empty when brains stay. */
+  brainDeleteDirs: string[];
 }
 
 export interface PlanDeps extends ManifestFacts {
@@ -91,12 +92,20 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   }
   const brainDir = join(ctx.gbrainHome, ".gbrain");
   const brain = byKind(items, "brain-folder");
-  let brainDeleteDir: string | null = null;
-  if (brain && choices.brain) {
-    brainDeleteDir = brain.ref;
-    await add("brain", m("uninstall.plan.brain"), brain.ref);
-  } else if (brain) await keep("brain", m("uninstall.plan.brain"), brain.ref, "uninstall.reason.dataChoice");
-  else if (exists(brainDir)) await keep("brain", m("uninstall.plan.yourBrain"), brainDir, "uninstall.reason.notCreatedByDock");
+  // The folder gbrain-dock keeps its own brains in (a copy, a separate one, set-aside ones): one item, also while another brain is in use
+  const brainHome = dockBrainHome(ctx);
+  const hasBrainHome = existsSync(brainHome) && readdirSync(brainHome).length > 0;
+  // A brain inside that folder is gbrain-dock's whatever the records say
+  const isUsedBrainInHome = brainDir.startsWith(brainHome + sep) && existsSync(brainDir);
+  const dockBrains: { id: string; label: string; path: string }[] = [];
+  if (brain && !isUsedBrainInHome) dockBrains.push({ id: "brain", label: "uninstall.plan.brain", path: brain.ref });
+  if (hasBrainHome) dockBrains.push(isUsedBrainInHome ? { id: "brain", label: "uninstall.plan.brain", path: brainHome } : { id: "brain-copy", label: "uninstall.plan.brainCopy", path: brainHome });
+  for (const item of dockBrains) {
+    if (choices.brain) await add(item.id, m(item.label), item.path);
+    else await keep(item.id, m(item.label), item.path, "uninstall.reason.dataChoice");
+  }
+  const brainDeleteDirs = choices.brain ? dockBrains.map((item) => item.path) : [];
+  if (!brain && !isUsedBrainInHome && exists(brainDir)) await keep("brain", m("uninstall.plan.yourBrain"), brainDir, "uninstall.reason.notCreatedByDock");
   const ollama = byKind(items, "ollama");
   // What goes is what the screen lists: the Ollama folder and the models folder; ~/.ollama as a whole (its keys) is never touched
   const ollamaPaths = ollama ? [ollama.ref, ollamaModelsDir(ctx)].filter((path) => exists(path)).join(", ") : null;
@@ -114,6 +123,6 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
     else await keep("your-gbrain", m("uninstall.plan.yourGbrain"), null, "uninstall.reason.notCreatedByDock");
   }
 
-  const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDir: brainDeleteDir }, { freeBytes: deps.freeBytes, sizeOf: deps.sizeOf });
-  return { deletes, keeps, backup, brainDeleteDir };
+  const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDirs: brainDeleteDirs }, { freeBytes: deps.freeBytes, sizeOf: deps.sizeOf });
+  return { deletes, keeps, backup, brainDeleteDirs };
 }

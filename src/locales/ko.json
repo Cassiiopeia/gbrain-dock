@@ -627,6 +627,7 @@
   "uninstall.plan.bunPath": "gbrain-dock이 PATH에 추가한 bun 폴더",
   "uninstall.plan.toolConnections": "gbrain-dock이 추가한 AI 도구 연결 ({count}개)",
   "uninstall.plan.brain": "gbrain-dock이 만든 brain (저장한 페이지와 기억, 복구할 수 없음)",
+  "uninstall.plan.brainCopy": "gbrain-dock이 전에 만든 brain (복사본이나 별도 brain, 지금 쓰는 것이 아님, 삭제하면 복구할 수 없음)",
   "uninstall.plan.yourBrain": "내가 쓰던 brain",
   "uninstall.plan.ollama": "gbrain-dock이 설치한 Ollama와 임베딩 모델",
   "uninstall.plan.yourOllama": "내가 설치한 Ollama",

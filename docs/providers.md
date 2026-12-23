@@ -27,7 +27,7 @@ Every form has **Test connection**. It sends one short prompt with the values in
 - Leave **Base URL** empty to use the default. Fill it only for a regional endpoint or a gateway.
 - claude CLI: see [claude-cli.md](claude-cli.md).
 
-## Company-internal and private gateways
+## Private gateways
 
 | Provider | Use it for | Base URL |
 |---|---|---|
@@ -39,7 +39,7 @@ Example, an in-house vLLM gateway:
 ```text
 Provider   Custom OpenAI-compatible endpoint
 Base URL   https://llm.example.internal/v1
-Model      company/model-a
+Model      my-gateway/model-a
 API key    (issued by your gateway; leave empty if it needs none)
 ```
 
@@ -48,7 +48,7 @@ The test calls `POST <base URL>/chat/completions` with `Authorization: Bearer <k
 | Message | Meaning |
 |---|---|
 | `ECONNREFUSED`, `ENOTFOUND` | wrong host, or the network needs a proxy (Settings → Network) |
-| `unable to get local issuer certificate` | your network re-signs TLS: add the company CA file |
+| `unable to get local issuer certificate` | your network re-signs TLS: add the network's CA file |
 | HTTP 401 / 403 | the key is wrong or lacks access to the model |
 | HTTP 404 | the base URL is missing `/v1`, or the model name is wrong |
 
@@ -57,7 +57,7 @@ The same values can be set from the command line:
 ```sh
 gbrain-dock config --set ai.provider=openai-compatible --apply
 gbrain-dock config --set ai.baseUrl=https://llm.example.internal/v1 --apply
-gbrain-dock config --set ai.model=company/model-a --apply
+gbrain-dock config --set ai.model=my-gateway/model-a --apply
 gbrain-dock secret set api-key --stdin --apply < key.txt   # then delete key.txt
 ```
 

@@ -95,7 +95,7 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 | 手动 | 使用 GBrain-Dock |
 |---|---|
 | 安装运行时和 gbrain、创建 brain、启动服务，并在重启或崩溃后保持运行 | 下载一个文件；执行上述步骤，之后每 5 分钟检查并修复停止的组件 |
-| 安装 Ollama、拉取嵌入模型、让 gbrain 指向它 | 包含在设置流程中，并提供适用于公司网络的代理、CA 和下载镜像设置 |
+| 安装 Ollama、拉取嵌入模型、让 gbrain 指向它 | 包含在设置流程中，并提供适用于受限网络的代理、CA 和下载镜像设置 |
 | 为每个 AI 工具编辑 MCP 配置，并记住改了什么 | 先预览，只在带标记的块内编辑，有备份和回执，可一键断开 |
 | 把 API 密钥放在明文配置文件或 shell 配置中 | 用 Windows DPAPI 或 macOS 钥匙串保存，界面中遮蔽，从不写入日志 |
 
@@ -159,14 +159,14 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 
 填入密钥后会从提供方获取模型列表。**测试连接**会发送一条简短提示，并显示回答、模型和耗时。各提供方说明见 [docs/providers.md](docs/providers.md)。
 
-### 公司内部 LLM 示例
+### 自建模型网关示例
 
 大多数内部网关（vLLM、LiteLLM、Azure OpenAI 代理等）都兼容 OpenAI API。选择**自定义 OpenAI 兼容端点**并填写：
 
 | 字段 | 示例 |
 |---|---|
 | Base URL | `https://llm.example.internal/v1` |
-| 模型 | `company/model-a` |
+| 模型 | `my-gateway/model-a` |
 | API 密钥 | 网关签发的密钥 |
 
 如有需要，在**设置 → 网络**中配置代理、不走代理列表、CA 文件、npm 镜像、Ollama 下载镜像，以及（万不得已时）关闭 TLS 校验。完全离线环境见 [docs/closed-networks.md](docs/closed-networks.md)。
@@ -212,7 +212,7 @@ gbrain-dock help
 
 | 现象 | 解决 |
 |---|---|
-| `unable to get local issuer certificate`、`SELF_SIGNED_CERT_IN_CHAIN` | 网络在检查 TLS。在**设置 → 网络**中设置公司 CA，或 `gbrain-dock config --set paths.caFile=/path/ca.pem --apply` |
+| `unable to get local issuer certificate`、`SELF_SIGNED_CERT_IN_CHAIN` | 网络在检查 TLS。在**设置 → 网络**中设置该网络的 CA，或 `gbrain-dock config --set paths.caFile=/path/ca.pem --apply` |
 | 某个设置步骤失败 | 点**重试**（从该步骤继续）或**手动步骤** |
 | "端口被占用" | `gbrain-dock config --set port=<空闲端口> --apply` |
 | AI 工具看不到 brain | 完全退出该工具后重新启动 |

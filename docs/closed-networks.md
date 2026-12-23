@@ -8,7 +8,7 @@ GBrain-Dock downloads a few things on first setup and talks to an LLM afterwards
 |---|---|---|
 | Proxy | `network.proxy` | `http://proxy.example.internal:8080` |
 | No proxy | `network.noProxy` | `.example.internal,10.0.0.0/8` |
-| Company CA file (PEM) | `paths.caFile` | `C:\certs\company-ca.pem`, `/etc/ssl/company-ca.pem` |
+| Extra CA file (PEM) | `paths.caFile` | `C:\certs\network-ca.pem`, `/etc/ssl/network-ca.pem` |
 | Verify TLS | `network.verifyTls` | `true` (default) |
 | npm registry mirror | `network.npmRegistry` | `https://npm.example.internal/` |
 | Ollama download | `ollama.releaseUrl` | `https://files.example.internal/ollama/ollama-windows-amd64.zip` |
@@ -38,7 +38,7 @@ To pre-fill or lock these values, on one computer or many, see [custom-setup.md]
 | bun on PATH (macOS button) | writes a line to the shell file; downloads nothing | - |
 | Send feedback | opens a prefilled GitHub issue page in the browser; the program sends nothing itself | the browser's own proxy |
 
-The proxy and the company CA apply to every call above that GBrain-Dock or its child processes make.
+The proxy and the extra CA apply to every call above that GBrain-Dock or its child processes make.
 
 ## What is downloaded, and from where
 
@@ -56,13 +56,13 @@ GBrain-Dock reads `latest.json` from `update.source` (default: the newest GitHub
 
 ## TLS
 
-Keep **Verify TLS** on and give the company CA file instead whenever you can. The CA is passed as `NODE_EXTRA_CA_CERTS` and `SSL_CERT_FILE` to everything GBrain-Dock starts.
+Keep **Verify TLS** on and give the CA file instead whenever you can. The CA is passed as `NODE_EXTRA_CA_CERTS` and `SSL_CERT_FILE` to everything GBrain-Dock starts.
 
 Turning verification off (`network.verifyTls=false`) makes every HTTPS connection from GBrain-Dock, gbrain and bun accept any certificate. Use it only to get past a broken inspection proxy while you find the CA, and turn it back on afterwards.
 
 ## Internal LLM
 
-See [providers.md](providers.md#company-internal-and-private-gateways). In short: **Custom OpenAI-compatible endpoint** or **Custom Google-compatible endpoint**, your gateway's base URL, model and key, then **Test connection**.
+See [providers.md](providers.md#private-gateways). In short: **Custom OpenAI-compatible endpoint** or **Custom Google-compatible endpoint**, your gateway's base URL, model and key, then **Test connection**.
 
 ## Embeddings
 

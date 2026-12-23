@@ -73,7 +73,7 @@ export async function httpGet(url: string, setup: FetchSetup, timeoutMs: number)
       throw new DockError(
         "feed_unreachable",
         `cannot reach ${new URL(current).origin}: ${errorMessage(e)}`,
-        "check the network; behind TLS interception set config.paths.caFile to the company CA (PEM)",
+        "check the network; behind TLS interception set config.paths.caFile to the network's CA (PEM)",
       );
     }
     if (response.status >= 300 && response.status < 400 && response.headers.get("location")) {

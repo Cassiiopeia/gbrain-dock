@@ -2,7 +2,7 @@
 
 import { forgetGbrainRun, recordGbrainRun } from "./gbrain-runs.ts";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { gbrainEnv, type Ctx } from "./context.ts";
 import { lowerPriority } from "./process-priority.ts";
 import { hostPlatform, type Platform } from "./platform.ts";
@@ -28,12 +28,21 @@ export interface GbrainRunner {
   run(args: string[], opts?: { timeoutMs?: number; env?: Record<string, string>; stdin?: string; onChunk?: (text: string) => void; idleTimeoutMs?: number; signal?: AbortSignal }): Promise<GbrainRun>;
 }
 
+/**
+ * The bun on PATH. npm installs it on Windows as bun.cmd, which refuses arguments holding quotes (gbrain gets JSON
+ * that way): the exe behind that shim is used, and a shim without one is passed over.
+ */
+function bunOnPath(env: Ctx["env"]): string | null {
+  const found = Bun.which("bun", { PATH: env.PATH ?? env.Path ?? "" });
+  return found && /\.(cmd|bat)$/i.test(found) ? join(dirname(found), "node_modules", "bun", "bin", "bun.exe") : found;
+}
+
 export function findBun(ctx: Ctx, platform: Platform = hostPlatform, exists: (path: string) => boolean = existsSync): string | null {
   const { join: joinPath } = platform.path;
   const candidates = [
     ctx.config.paths.bun,
     ...platform.bunCandidates(ctx),
-    Bun.which("bun", { PATH: ctx.env.PATH ?? ctx.env.Path ?? "" }),
+    bunOnPath(ctx.env),
     // Installed by gbrain-dock setup: the release bun, else the app binary linked as bun (acts as bun with BUN_BE_BUN=1).
     joinPath(ctx.installDir, "bun", platform.bunExe),
     joinPath(ctx.installDir, "bun-embedded", platform.bunExe),

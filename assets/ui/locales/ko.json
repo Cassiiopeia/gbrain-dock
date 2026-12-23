@@ -2139,7 +2139,7 @@
   "database.private.currentStopped": "이 컴퓨터의 GBrain-Dock 데이터베이스",
   "database.failedOther": "문제가 생겼습니다. 기존 내용은 지워지지 않았습니다.",
   "database.private.reason.gone": "PostgreSQL 프로그램이 없어졌습니다. 다시 시도하면 새로 받습니다.",
-  "database.private.reason.password": "저장해 둔 비밀번호를 읽지 못했습니다. 컴퓨터의 키체인 잠금을 풀고 다시 시도하세요.",
+  "database.private.reason.password": "저장해 둔 비밀번호를 읽지 못했습니다. 다시 시도하세요(Mac에서는 먼저 키체인 잠금을 푸세요).",
   "database.private.reason.library": "이 GBrain-Dock의 파일 하나를 불러올 수 없습니다. 다운로드 페이지에서 GBrain-Dock을 다시 설치하세요.",
   "database.private.reason.space": "빈 공간이 부족합니다. 공간을 비우고 다시 시도하세요.",
   "database.private.reason.changed": "내려받은 파일이 원본과 다릅니다. 다시 시도하세요.",

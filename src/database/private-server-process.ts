@@ -123,15 +123,24 @@ export async function serverProcesses(ctx: Ctx, layout: ServerLayout): Promise<n
   }
   const script =
     "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
-    "Get-CimInstance Win32_Process -Filter \"Name='postgres.exe'\" -ErrorAction Stop | ForEach-Object { \"$($_.ProcessId)`t$($_.ExecutablePath)\" }";
+    "Get-CimInstance Win32_Process -Filter \"Name='postgres.exe'\" -ErrorAction Stop | ForEach-Object { \"$($_.ProcessId)`t$($_.ExecutablePath)`t$($_.CommandLine)\" }";
   const result = await realSpawnRun(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], { env: serverEnv(ctx), timeoutMs: 60_000 });
   if (result.exitCode !== 0) throw toolFailure("the running programs could not be listed", result);
   const own = program(layout, "postgres").toLowerCase();
   return result.stdout
     .split(/\r?\n/)
     .map((line) => line.split("\t"))
-    .filter(([, path]) => path?.trim().toLowerCase() === own)
+    .filter(([, path, commandLine]) => (path?.trim() || startedProgram(commandLine)).toLowerCase() === own)
     .map(([pid]) => Number(pid));
+}
+
+/**
+ * The program a server's helper was started from. Windows reports no image path for a helper left suspended by a
+ * server that died while starting it, and that one keeps the port and the log file.
+ */
+function startedProgram(commandLine: string = ""): string {
+  const found = /^"([^"]+)"\s+"?--forkchild=/.exec(commandLine);
+  return found ? found[1]!.replaceAll("/", "\\") : "";
 }
 
 const END_WAIT_MS = 30_000;

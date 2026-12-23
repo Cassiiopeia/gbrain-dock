@@ -2139,7 +2139,7 @@
   "database.private.currentStopped": "本机上的 GBrain-Dock 数据库",
   "database.failedOther": "出现问题。原有内容未被删除。",
   "database.private.reason.gone": "PostgreSQL 程序不见了。重试会重新下载。",
-  "database.private.reason.password": "无法读取保存的密码。请解锁钥匙串后重试。",
+  "database.private.reason.password": "无法读取保存的密码。请重试（在 Mac 上请先解锁钥匙串）。",
   "database.private.reason.library": "此 GBrain-Dock 的某个文件无法加载。请从下载页面重新安装。",
   "database.private.reason.space": "可用空间不足。请腾出空间后重试。",
   "database.private.reason.changed": "下载的文件与原始文件不一致。请重试。",

@@ -2139,7 +2139,7 @@
   "database.private.currentStopped": "On this computer, managed by GBrain-Dock",
   "database.failedOther": "Something went wrong. Nothing you had was deleted.",
   "database.private.reason.gone": "The PostgreSQL program is gone. Trying again downloads it anew.",
-  "database.private.reason.password": "The stored password could not be read. Unlock this computer's keychain and try again.",
+  "database.private.reason.password": "The stored password could not be read. Try again (on a Mac, unlock the keychain first).",
   "database.private.reason.library": "A file of this GBrain-Dock copy may not be loaded. Install GBrain-Dock again from the download page.",
   "database.private.reason.space": "There is not enough free space. Free some and try again.",
   "database.private.reason.changed": "The download did not arrive as expected. Try again.",

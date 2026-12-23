@@ -31,6 +31,8 @@ const FIRST_PORT = 55432;
 
 interface ServerRecord {
   port: number;
+  /** Ports the server had before: folders set aside then still name them. */
+  earlierPorts?: number[];
 }
 
 export interface PrivateServerState {
@@ -46,7 +48,9 @@ const urlFor = (port: number) => passwordlessUrl(address(port));
 
 function readRecord(layout: ServerLayout): ServerRecord | null {
   const read = readJsonObject(layout.record);
-  return read.state === "ok" && Number.isInteger(read.value.port) ? { port: read.value.port as number } : null;
+  if (read.state !== "ok" || !Number.isInteger(read.value.port)) return null;
+  const earlier = read.value.earlierPorts;
+  return { port: read.value.port as number, earlierPorts: Array.isArray(earlier) ? earlier.filter(Number.isInteger) : [] };
 }
 
 async function password(ctx: Ctx): Promise<string> {
@@ -65,7 +69,10 @@ const RETRY_MS = 15_000;
 /** One start, stop or set-up at a time: clearing leftovers must not meet a server another command is just starting. */
 async function exclusive<T>(layout: ServerLayout, run: () => Promise<T>, maxWaitMs: number = LOCK_WAIT_MS): Promise<T> {
   mkdirSync(layout.dataRoot, { recursive: true });
-  for (let waited = 0; ; waited += 500) {
+  // By the clock, and each owner's command line read once: on Windows that read alone takes seconds
+  const began = Date.now();
+  let seen = null as { pid: number; isDock: boolean } | null;
+  for (;;) {
     try {
       writeFileSync(layout.lock, String(process.pid), { flag: "wx" });
       break;
@@ -76,7 +83,10 @@ async function exclusive<T>(layout: ServerLayout, run: () => Promise<T>, maxWait
     const owner = Number(readText(layout.lock));
     // A lock still empty after a while was left by a command killed while taking it
     // After a restart the number may belong to another program: only a live Dock holds the lock
-    const isHeld = owner > 0 && realProcessOps.isAlive(owner) && isDockCommand(await realProcessOps.commandLine(owner));
+    const isAlive = owner > 0 && realProcessOps.isAlive(owner);
+    if (isAlive && seen?.pid !== owner) seen = { pid: owner, isDock: isDockCommand(await realProcessOps.commandLine(owner)) };
+    const isHeld = isAlive && seen!.isDock;
+    const waited = Date.now() - began;
     if (owner === process.pid || (owner ? !isHeld : waited >= 5000)) rmSync(layout.lock, { force: true });
     else if (waited >= maxWaitMs) throw new DockError("already_running", `another GBrain-Dock command (pid ${owner}) is working on the database server`);
     else await Bun.sleep(500);
@@ -124,7 +134,8 @@ async function bringUp(ctx: Ctx, layout: ServerLayout): Promise<number> {
   const wanted = record?.port ?? FIRST_PORT;
   const port = await findFreePort(wanted, [ctx.config.port, ctx.config.uiPort]);
   if (port === null) throw new DockError("internal", `no free port from ${wanted} upward on this PC`);
-  writeJsonAtomic(layout.record, { port } satisfies ServerRecord);
+  const earlierPorts = [...new Set([...(record?.earlierPorts ?? []), ...(record ? [record.port] : [])])].filter((used) => used !== port);
+  writeJsonAtomic(layout.record, { port, earlierPorts } satisfies ServerRecord);
   await startProcess(ctx, layout, port);
   await identify(ctx, layout, port);
   if (record && record.port !== port) followPort(ctx, record.port, port);
@@ -276,7 +287,8 @@ export function isOwnServerUrl(ctx: Ctx, databaseUrl: string): boolean {
   const record = readRecord(serverLayout(ctx));
   if (!record) return false;
   const read = readDatabaseUrl(databaseUrl);
-  return !!read && read.host === LOOPBACK_HOST && Number(read.port) === record.port;
+  // Any port it ever had: taking another server for Dock's keeps a folder, the opposite deletes pages
+  return !!read && read.host === LOOPBACK_HOST && [record.port, ...(record.earlierPorts ?? [])].includes(Number(read.port));
 }
 
 let retry: ReturnType<typeof setTimeout> | null = null;

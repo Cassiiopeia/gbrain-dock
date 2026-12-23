@@ -604,6 +604,8 @@
   "update.step.swapping": "프로그램 파일을 교체하는 중입니다.",
   "update.step.restartingNew": "{product}를 종료하고 새 버전으로 다시 시작합니다.",
   "update.step.restartingInstalled": "설치된 {product}로 다시 시작합니다.",
+  "window.01": "브라우저가 열리지 않았어요. 이 주소를 직접 열어 주세요: {url}",
+  "window.02": "창은 열렸지만 다른 창 뒤에 있어요. 작업 표시줄에서 눌러 주세요.",
   "uninstall.step.harness": "AI 도구 연결 제거(harness remove)",
   "uninstall.step.autostart": "로그인 시 자동 시작 해제",
   "uninstall.step.bunPath": "사용자 PATH에서 {product}가 추가한 bun 폴더 제거",

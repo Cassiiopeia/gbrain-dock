@@ -358,6 +358,7 @@
   "dashboardWindowNotice.openAppWindow": "앱 창으로 열기",
   "dashboardWindowNotice.openFailed": "앱 창을 열지 못했습니다. 자세히에서 이유를 확인하세요.",
   "dashboardWindowNotice.opened": "앱 창을 열었습니다",
+  "dashboardWindowNotice.behind": "앱 창이 다른 창 뒤에 있어요. 작업 표시줄에서 눌러 주세요.",
   "failureGroup.details": "자세히",
   "failureGroup.failedCount": "실패 {count}건",
   "failureGroup.retry": "다시 시도",

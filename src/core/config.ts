@@ -94,7 +94,9 @@ export interface AppConfig {
   };
   database: {
     /** Where the first setup makes a new brain: the built-in database, or Dock's own PostgreSQL server. */
-    newBrain: "builtin" | "private";
+    newBrain: "builtin" | "private" | "existing";
+    /** The address for "existing"; never holds a password. */
+    url: string | null;
   };
   capture: {
     /** Save raw conversation transcripts as sessions/<tool>/<date>/<id> pages. */
@@ -253,7 +255,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   paths: { bun: null, gbrainCli: null, gbrainHome: null, ollama: null, caFile: null },
   network: { proxy: null, noProxy: null, verifyTls: true, npmRegistry: null },
-  database: { newBrain: "builtin" },
+  database: { newBrain: "builtin", url: null },
   capture: { sessions: true, autoSave: false, maskSecrets: true, shouldSkipNonConversations: true },
   features: { choices: {}, seen: [] },
   recall: { enabled: true, mode: "always", minPromptChars: 8, timeoutMs: 8000, pauseSeconds: 60, limit: 5, snippetChars: 400 },

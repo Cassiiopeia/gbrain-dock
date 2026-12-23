@@ -80,6 +80,15 @@ export interface DatabaseCheckAnswer {
   isThisComputer: boolean;
 }
 
+export interface NewBrainAnswer {
+  /** The first setup will make or attach the brain there. */
+  isReady: boolean;
+  /** The database holds a brain with this many pages. */
+  existingPages: number | null;
+  /** What is wrong with the server, when not ready. */
+  checks: DatabaseCheck[];
+}
+
 export interface DatabaseViewMethods {
   getDatabase(): Promise<DatabaseView>;
   /** Changes nothing on the server and stores nothing: the password is kept when a move starts. */
@@ -95,6 +104,7 @@ export interface DatabaseViewMethods {
   startPrivateServer(): Promise<{ isDone: boolean }>;
   /** How many pages were written since the move: the old copy does not have them. */
   getPagesSinceMove(): Promise<{ pages: number }>;
+  chooseNewBrainServer(request: { address: PostgresAddress; password: string; useExisting?: boolean }): Promise<NewBrainAnswer>;
   linkDatabasePages(): Promise<{ isDone: boolean }>;
   moveDatabase(planHash: string): Promise<{ started: true }>;
   inspectDatabaseMove(): Promise<{ started: true }>;

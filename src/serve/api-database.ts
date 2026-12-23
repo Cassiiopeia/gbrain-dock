@@ -20,6 +20,7 @@ import * as move from "../database/move.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
 import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
 import { body, type RouteHandler } from "./api-system.ts";
+import { newBrainRoutes } from "./api-new-brain.ts";
 import { privateServerRoutes, reasonCode } from "./api-private-server.ts";
 import { isOwnServerUrl, lastServerError, privateServerState } from "../database/private-server.ts";
 
@@ -136,6 +137,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
 
   return {
     ...privateServerRoutes({ requestCtx: deps.requestCtx, offerMove }),
+    ...newBrainRoutes(deps),
     "GET /database": async () => ok("database", "status", await view()),
     "POST /database/check": async (req) => {
       requireFree();

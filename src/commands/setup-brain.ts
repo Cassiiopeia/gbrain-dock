@@ -39,19 +39,22 @@ export function parseAuthToken(stdout: string): string | null {
 }
 
 /** `url` puts the new brain on a PostgreSQL server instead of the built-in database. */
-export function brainInitArgs(config: AppConfig, url?: string): string[] {
+export function brainInitArgs(config: AppConfig, url?: string, isAttaching = false): string[] {
   return [
     "init",
     ...(url ? ["--url", url] : ["--pglite"]),
     "--non-interactive",
     "--json",
     "--skip-embed-check",
-    "--embedding-model",
-    config.ai.embeddingModel,
-    "--embedding-dimensions",
-    String(config.ai.embeddingDimensions),
-    // Before a provider is chosen the brain starts without chat and expansion models; setup adds them later.
-    ...(config.ai.chatModel ? ["--chat-model", config.ai.chatModel, "--expansion-model", config.ai.expansionModel] : []),
+    // A brain that exists keeps its own models and vector width: naming others would be refused
+    ...(isAttaching ? [] : [
+      "--embedding-model",
+      config.ai.embeddingModel,
+      "--embedding-dimensions",
+      String(config.ai.embeddingDimensions),
+      // Before a provider is chosen the brain starts without chat and expansion models; setup adds them later.
+      ...(config.ai.chatModel ? ["--chat-model", config.ai.chatModel, "--expansion-model", config.ai.expansionModel] : []),
+    ]),
   ];
 }
 
@@ -87,15 +90,16 @@ export function writeBrainAi(ctx: Ctx, change: Record<string, string>): string |
   return backup;
 }
 
-export async function initBrain(ctx: Ctx, gbrain: GbrainRunner, url?: string): Promise<void> {
+export async function initBrain(ctx: Ctx, gbrain: GbrainRunner, url?: string, isAttaching = false): Promise<void> {
   // An empty brain over a restorable one would hide it
   if (readUpdateState(ctx).isRestoreNeeded) throw new DockError("restore_needed", "the brain could not be put back after an update; a backup holds it", "gbrain-dock gbrain-update --rollback --apply");
   const isBrainNew = !inspectBrain(ctx).initialized;
-  const run = await gbrain.run(brainInitArgs(ctx.config, url), { timeoutMs: 600_000 });
+  const run = await gbrain.run(brainInitArgs(ctx.config, url, isAttaching), { timeoutMs: 600_000 });
   if (run.exitCode !== 0) throw new Error(`gbrain init exited ${run.exitCode}: ${(run.stderr || run.stdout).trim().split("\n").slice(-1)[0] ?? ""}`);
   if (!inspectBrain(ctx).initialized) throw new Error("gbrain init finished but no brain was found");
   // The uninstall may delete this brain only when gbrain-dock made it
-  if (isBrainNew) recordCreated(ctx, "brain-folder", join(ctx.gbrainHome, ".gbrain"));
+  // The pages of an attached brain are not Dock's: uninstall must never offer to drop them
+  if (isBrainNew) recordCreated(ctx, isAttaching ? "own-brain" : "brain-folder", join(ctx.gbrainHome, ".gbrain"));
   // Started without embeddings: the brain keeps the chosen model's width, so turning them on later keeps every page
   if (!ctx.config.ai.isEmbeddingEnabled) {
     const disabled = await gbrain.run(["config", "set", "embedding_disabled", "true"], { timeoutMs: 120_000 });

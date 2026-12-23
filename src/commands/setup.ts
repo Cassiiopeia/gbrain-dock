@@ -5,6 +5,8 @@
 // --silent is --install for software distribution (commands below).
 // --install also installs what is missing, in order: bun, gbrain, Ollama, the embedding model.
 
+import { databasePassword } from "../core/database-secret.ts";
+import { brainPages } from "../database/checks.ts";
 import { isPrivateServerSetUp, shareWithBrain, startPrivateServer } from "../database/private-server.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -205,6 +207,9 @@ async function runExclusiveStep(ctx: Ctx, gbrain: GbrainRunner, step: SetupStep)
       const url = (await startPrivateServer(ctx))!;
       await shareWithBrain(ctx);
       await initBrain(ctx, gbrain, url);
+    } else if (ctx.config.database.newBrain === "existing" && ctx.config.database.url) {
+      const { url } = ctx.config.database;
+      await initBrain(ctx, gbrain, url, (await brainPages(url, databasePassword(ctx) ?? "")) !== null);
     } else await initBrain(ctx, gbrain);
   } else if (step.id === "ai-config") {
     const change = aiDiff(ctx).change;

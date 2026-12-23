@@ -1,8 +1,8 @@
 // First setup (direction D): welcome > what was found on this PC as one page with one yes > progress > done.
 // Covers the window like the guide. Fed by /api/first-setup/*; the install steps (onboarding view) follow in finish().
 
-import { storageBodyHtml, storageScreenHtml, storageSummary } from "./first-setup-storage.js";
-import { apiFetch, esc, navigateTo, productName } from "../core.js";
+import { showToast, storageBodyHtml, storageScreenHtml, storageSummary } from "./first-setup-storage.js";
+import { apiFetch, esc, navigateTo, productName, showToast } from "../core.js";
 import { knownFeatures, loadTrialFeatures, saveFeature } from "../features.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
@@ -50,14 +50,14 @@ function rowsOf() {
   // A brain brought over keeps its own search model; only a new brain asks which one to make
   if (state.embedding && !willCopy()) rows.push({ id: "embedding", art: "row-search", fallback: "embedding", title: t("firstSetup.searchTitle"), sub: selectionSummary(state.embedding.view, state.embedding.selection), go: t("firstSetup.change") });
   // Only a new brain can be made elsewhere; folded away, the built-in database is already chosen
-  if (state.privateServer?.isOffered && !willCopy()) rows.push({ id: "storage", art: "row-storage", fallback: "folders", title: t("firstSetup.storageTitle"), sub: storageSummary(state.storage), go: t("firstSetup.change") });
+  if (state.privateServer && !willCopy()) rows.push({ id: "storage", art: "row-storage", fallback: "folders", title: t("firstSetup.storageTitle"), sub: storageSummary(state.storage), go: t("firstSetup.change") });
   rows.push({ id: "where", art: "row-location", fallback: "folders", title: t("firstSetup.where"), sub: t("firstSetup.whereHelp"), go: t("firstSetup.show") });
   // A row shows once the check has found it
   return rows.filter((row) => state.revealed.has(row.id));
 }
 
 function bodyOf(id) {
-  if (id === "storage") return storageBodyHtml(state.storage, state.privateServer);
+  if (id === "storage") return storageBodyHtml(state.storage, state.privateServer, state.serverForm, state.serverAnswer);
   if (id === "brain") return validBrains().length ? existingHtml({ plan: state.plan, isSkipped: state.isBrainSkipped }) : "";
   if (id === "tools") return toolsHtml({ tools: state.tools, isCopyChosen: willCopy(), plan: state.plan, shellPath: state.shellPath });
   if (id === "history") return historyHtml(state.history, state.sessionStorage);
@@ -89,7 +89,7 @@ const SCREENS = {
 };
 
 const willCopy = () => validBrains().length > 0 && !state.isBrainSkipped;
-const canGo = () => !willCopy() || (state.plan !== null && !state.plan.blockedBy);
+const canGo = () => (!willCopy() ? state.storage !== "existing" || state.serverAnswer?.isReady === true : state.plan !== null && !state.plan.blockedBy);
 const planSummary = () => [willCopy() && state.plan ? t("firstSetup.needs", { size: formatSize(state.plan.sizeBytes) }) : "", t("firstSetup.continueNote")].filter(Boolean).join(" ");
 const doneSummary = () => [state.applied ? t("firstSetup.doneCopied", { count: state.applied.ledger.fileCount }) : t("firstSetup.doneNothing"), state.failedTools.length ? t("firstSetup.toolsFailed", { tools: state.failedTools.join(", ") }) : ""].filter(Boolean).join(" ");
 
@@ -138,7 +138,7 @@ async function scan() {
     if (state.embedding) await reveal("embedding", startedAt);
     // Asked here, not on opening: the row appears with the others the check found
     state.privateServer = await apiFetch("/api/database/private", { signal: state.signal }).catch(() => null);
-    if (state.privateServer?.isOffered) await reveal("storage", Date.now());
+    if (state.privateServer) await reveal("storage", Date.now());
     await reveal("where", Date.now());
     state.openRows = new Set(brain ? ["brain"] : ["embedding"]);
     state.isScanning = false;
@@ -225,6 +225,8 @@ function onClick(event) {
   if (target.dataset.fsOpen) return toggleRow(target.dataset.fsOpen);
   if (target.dataset.fs === "storage-builtin") return void useBuiltinStorage();
   if (target.dataset.fs === "storage-retry") return void setUpStorage();
+  if (target.dataset.fs === "db-check") return void checkServer(false);
+  if (target.dataset.fs === "db-use") return void checkServer(true);
   const actions = {
     start: scan,
     "join-team": () => navigateTo("guide"),
@@ -279,6 +281,17 @@ async function finish() {
   navigateTo("onboarding");
 }
 
+async function checkServer(useExisting) {
+  const { host, port, database, user, password } = state.serverForm;
+  const tls = host === "localhost" || host.startsWith("127.") || host === "::1" ? "off" : "require";
+  try {
+    state.serverAnswer = (await post("/api/database/new-brain", { address: { host, port: Number(port), database, user, tls }, password, useExisting }, { timeoutMs: 120000 }));
+  } catch (error) {
+    showToast(error.message, "err");
+  }
+  paint();
+}
+
 async function setUpStorage() {
   state.screen = "database";
   state.databaseRun = { phase: "installing", step: "download", percent: null };
@@ -305,6 +318,11 @@ async function useBuiltinStorage() {
 }
 
 function onChange(event) {
+  if (event.target.dataset.fsDb) {
+    state.serverForm[event.target.dataset.fsDb] = event.target.value.trim();
+    state.serverAnswer = null; // another address has not been checked
+    return;
+  }
   if (event.target.matches('input[name="fs-storage"]')) {
     state.storage = event.target.value;
     if (state.storage === "builtin") void post("/api/database/private/use-builtin", {}).catch(() => {});
@@ -334,7 +352,7 @@ export const startFirstSetupAtCheck = () => void (shouldStartAtCheck = true);
 
 export async function renderFirstSetup(root, ctx) {
   if (ctx.refresh && state) return;
-  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], sessionStorage: { isSessionStorageOn: null, isSecretMaskingOn: null }, openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, embedding: null, applied: null, failedTools: [], error: null, failureCode: null, retry: null, privateServer: null, storage: "builtin", isStorageReady: false, databaseRun: null };
+  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], sessionStorage: { isSessionStorageOn: null, isSecretMaskingOn: null }, openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, embedding: null, applied: null, failedTools: [], error: null, failureCode: null, retry: null, privateServer: null, storage: "builtin", isStorageReady: false, databaseRun: null, serverForm: { host: "localhost", port: "5432", database: "", user: "", password: "" }, serverAnswer: null };
   root.onclick = onClick;
   root.onchange = onChange;
   root.oninput = (event) => void (event.target.matches("[data-embedding-url]") && onChange(event));

@@ -50,6 +50,8 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
     case "POST /api/database/private/cancel":
       await readBody<Record<string, never>>();
       return { data: await api.cancelPrivateServer() };
+    case "POST /api/database/new-brain":
+      return { data: await api.chooseNewBrainServer(await readBody()) };
     case "POST /api/database/link-pages":
       await readBody<Record<string, never>>();
       return { data: await api.linkDatabasePages() };

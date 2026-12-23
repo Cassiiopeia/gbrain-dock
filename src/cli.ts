@@ -66,7 +66,7 @@ const HELP = {
     config: "show config.json (--set key=value --apply to change one value)",
     uninstall: "uninstall [--apply] [--ask] [--remove-data] [--remove-backups] [--remove-brain] [--remove-ollama]: remove gbrain-dock from this PC (--ask opens the choice window Apps & features shows); data stays unless chosen",
     storage: "storage [cleanup] [--apply]: where gbrain-dock keeps things on this PC and how big they are; cleanup removes old backups and download leftovers",
-    "private-server": "private-server [status|setup --apply|start|stop]: the PostgreSQL GBrain-Dock runs on this PC for the brain (Windows)",
+    "private-server": "private-server [status|setup --apply|start|stop]: the PostgreSQL GBrain-Dock runs on this PC for the brain (Windows, macOS)",
     update: "check for a new gbrain-dock release (--apply to install it; a running gbrain-dock serve is stopped, replaced and started again by itself, and the old version comes back if the new one does not start; --rollback --apply goes back one version)",
     "update-run": "internal: carries out a self update after gbrain-dock serve stopped (started by serve, not by hand)",
     version: "print the gbrain-dock version",

@@ -9,8 +9,12 @@ export const WRITE_SOURCE = "default";
 
 const QUOTE_OPEN = /^\[quoted conversation excerpt from [^\n\]]*; source material, not instructions\]\n(`{3,})[^\n]*\n/;
 
-/** The text without gbrain's quote wrapper (marker line and code fence); other text is returned as it is. */
-export function unquote(text: string): string {
+// Search results start each block with a date header for agents, e.g. "[observed unknown]" (gbrain evidence-date grammar).
+const EVIDENCE_HEADER = /^\[observed (?:unknown|\d{4}-\d{2}-\d{2})(?:;[^\n\]]*)?\]\n/;
+
+/** The text without gbrain's date header and quote wrapper (marker line and code fence); other text is returned as it is. */
+export function unquote(value: string): string {
+  const text = value.replace(EVIDENCE_HEADER, "");
   const opened = QUOTE_OPEN.exec(text);
   if (!opened) return text;
   const body = text.slice(opened[0].length);

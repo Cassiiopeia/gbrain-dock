@@ -1,13 +1,14 @@
 // The PostgreSQL programs of the private server: making the database folder, starting, stopping and finding its processes.
 // Only processes whose image is inside Dock's own program folder are ever ended.
 
-import { appendFileSync, existsSync, readFileSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, sep } from "node:path";
 import { DockError } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { realSpawnRun } from "../core/download.ts";
 import { LOOPBACK_HOST } from "../core/endpoints.ts";
 import { spawnHidden } from "../core/hidden-process.ts";
+import { allPids, programOfPid } from "./private-server-macos.ts";
 import type { ServerLayout } from "./private-server-layout.ts";
 
 export const SERVER_USER = "gbrain";
@@ -24,7 +25,7 @@ export function serverEnv(ctx: Pick<Ctx, "env">): Record<string, string> {
   return env;
 }
 
-const program = (layout: ServerLayout, name: string) => join(layout.bin, `${name}.exe`);
+const program = (layout: ServerLayout, name: string) => join(layout.bin, process.platform === "win32" ? `${name}.exe` : name);
 
 async function runTool(ctx: Ctx, argv: string[], timeoutMs: number): Promise<{ exitCode: number; stdout: string; stderr: string }> {
   return realSpawnRun(argv, { env: serverEnv(ctx), timeoutMs });
@@ -42,8 +43,10 @@ const isAscii = (path: string) => [...path].every((char) => char.charCodeAt(0) <
  * initdb cannot read its own files through a path with non-ASCII letters. It then gets them through a temporary drive
  * letter (subst), which exists only while initdb runs.
  */
-async function withAsciiShare<T>(ctx: Ctx, layout: ServerLayout, run: (share: string) => Promise<T>): Promise<T> {
-  if (isAscii(layout.share)) return run(layout.share);
+async function withAsciiShare<T>(ctx: Ctx, layout: ServerLayout, run: (share: string[]) => Promise<T>): Promise<T> {
+  // Only Windows needs to be told: elsewhere initdb finds its files by itself, whatever letters the path holds
+  if (process.platform !== "win32") return run([]);
+  if (isAscii(layout.share)) return run(["-L", layout.share]);
   const subst = join(ctx.env.SystemRoot ?? ctx.env.SYSTEMROOT ?? "C:\\Windows", "System32", "subst.exe");
   for (const letter of "QRSTUVWXYZPONMLK") {
     const drive = `${letter}:`;
@@ -51,12 +54,23 @@ async function withAsciiShare<T>(ctx: Ctx, layout: ServerLayout, run: (share: st
     // Refused when the letter is taken by something that has no root to see (an empty card reader)
     if ((await realSpawnRun([subst, drive, layout.program])).exitCode !== 0) continue;
     try {
-      return await run(`${drive}/share`);
+      return await run(["-L", `${drive}/share`]);
     } finally {
       await realSpawnRun([subst, drive, "/d"]);
     }
   }
   throw new DockError("internal", "no free drive letter to prepare the database with; free one (Q: to Z:) and try again");
+}
+
+/**
+ * A postmaster.pid naming a live program that is not Dock's server (the number was reused after a crash or a
+ * restart) makes PostgreSQL refuse to start on macOS. Only that file goes; the rest of the folder is untouched.
+ */
+export async function removeStalePidFile(ctx: Ctx, layout: ServerLayout): Promise<boolean> {
+  const pid = postmasterPid(layout);
+  if (pid === null || (await serverProcesses(ctx, layout)).includes(pid)) return false;
+  rmSync(join(layout.data, "postmaster.pid"), { force: true });
+  return true;
 }
 
 /** A new database folder. Built aside and renamed at the end, so a half-made one is never taken for a database. */
@@ -69,7 +83,7 @@ export async function createCluster(ctx: Ctx, layout: ServerLayout, password: st
     const result = await withAsciiShare(ctx, layout, (share) =>
       runTool(
         ctx,
-        [program(layout, "initdb"), "-D", fresh, "-L", share, "-U", SERVER_USER, "--auth=scram-sha-256", `--pwfile=${passwordFile}`, "-E", "UTF8", "--locale-provider=builtin", "--builtin-locale=C.UTF-8", "--locale=C", "--data-checksums"],
+        [program(layout, "initdb"), "-D", fresh, ...share, "-U", SERVER_USER, "--auth=scram-sha-256", `--pwfile=${passwordFile}`, "-E", "UTF8", "--locale-provider=builtin", "--builtin-locale=C.UTF-8", "--locale=C", "--data-checksums"],
         5 * 60_000,
       ),
     );
@@ -77,7 +91,9 @@ export async function createCluster(ctx: Ctx, layout: ServerLayout, password: st
   } finally {
     rmSync(passwordFile, { force: true });
   }
-  appendFileSync(join(fresh, "postgresql.conf"), `\nlisten_addresses = '${LOOPBACK_HOST}'\nlc_messages = 'C'\n`);
+  // No Unix socket on macOS: nothing uses it, and a path under Application Support can be too long for one
+  const socket = process.platform === "darwin" ? "unix_socket_directories = ''\n" : "";
+  appendFileSync(join(fresh, "postgresql.conf"), `\nlisten_addresses = '${LOOPBACK_HOST}'\nlc_messages = 'C'\n${socket}`);
   renameSync(fresh, layout.data);
 }
 
@@ -93,8 +109,18 @@ export function postmasterPid(layout: ServerLayout): number | null {
   }
 }
 
-/** Every running postgres.exe whose image is the one in this program folder. */
+/** Any version under Dock's postgres folder: a server of the version before an update is still Dock's own. */
+export function isOwnServerProgram(layout: ServerLayout, path: string): boolean {
+  const root = realpathSync(dirname(layout.program)) + sep;
+  return path.startsWith(root) && basename(path) === "postgres";
+}
+
+/** Every running postgres whose program is Dock's own. */
 export async function serverProcesses(ctx: Ctx, layout: ServerLayout): Promise<number[]> {
+  if (process.platform === "darwin") {
+    if (!existsSync(dirname(layout.program))) return [];
+    return (await allPids()).filter((pid) => isOwnServerProgram(layout, programOfPid(pid) ?? ""));
+  }
   const script =
     "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
     "Get-CimInstance Win32_Process -Filter \"Name='postgres.exe'\" -ErrorAction Stop | ForEach-Object { \"$($_.ProcessId)`t$($_.ExecutablePath)\" }";
@@ -108,18 +134,56 @@ export async function serverProcesses(ctx: Ctx, layout: ServerLayout): Promise<n
     .map(([pid]) => Number(pid));
 }
 
-/** Ends what a killed server left behind: a leftover process keeps the port and the log file open. */
+const END_WAIT_MS = 30_000;
+
+/** Which of these processes no other of them started: the server itself, not its helpers. */
+async function mainProcesses(pids: number[]): Promise<number[]> {
+  if (process.platform === "win32" || pids.length < 2) return pids;
+  const result = await realSpawnRun(["/bin/ps", "-o", "pid=,ppid=", "-p", pids.join(",")]);
+  const parents = new Map(result.stdout.split("\n").map((line) => line.trim().split(/\s+/).map(Number) as [number, number]));
+  return pids.filter((pid) => !pids.includes(parents.get(pid) ?? 0));
+}
+
+/**
+ * Ends what a killed Dock left behind: a leftover process keeps the port and the log file open. The fast way, which
+ * drops connected clients (SIGTERM would wait for them), and returns only once every process is gone.
+ */
 export async function endLeftovers(ctx: Ctx, layout: ServerLayout): Promise<number> {
   const pids = await serverProcesses(ctx, layout);
-  for (const pid of pids) {
+  if (!pids.length) return 0;
+  const main = postmasterPid(layout);
+  // pg_ctl where the folder names the server; a signal for anything it does not know
+  if (main !== null && pids.includes(main)) await runTool(ctx, [program(layout, "pg_ctl"), "-D", layout.data, "-m", "fast", "-w", "-t", "30", "stop"], 45_000);
+  for (const pid of await mainProcesses(await serverProcesses(ctx, layout))) {
     try {
-      process.kill(pid);
+      process.kill(pid, "SIGINT");
     } catch {
       // Gone since it was listed
     }
   }
-  if (pids.length) await Bun.sleep(1000);
+  for (let waited = 0; (await serverProcesses(ctx, layout)).length; waited += 500) {
+    if (waited >= END_WAIT_MS) throw new DockError("internal", "the database server left by an earlier run did not end; restart the computer, or end its postgres processes");
+    await Bun.sleep(500);
+  }
   return pids.length;
+}
+
+/**
+ * A new password for the database user, for a folder whose password is lost. The server must be stopped:
+ * postgres runs alone on the folder, takes the statement on its input and ends. pg_hba.conf is not touched.
+ */
+export async function resetPassword(ctx: Ctx, layout: ServerLayout, password: string): Promise<void> {
+  const child = spawnHidden([program(layout, "postgres"), "--single", "-D", layout.data, "postgres"], {
+    env: serverEnv(ctx),
+    // The value is made by Dock (base64url): nothing in it can end the string
+    stdin: new TextEncoder().encode(`ALTER ROLE ${SERVER_USER} PASSWORD '${password}'\n`),
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  const errors = await new Response(child.stderr).text();
+  const exitCode = await child.exited;
+  // Single mode exits 0 even when the statement failed
+  if (exitCode !== 0 || /\b(ERROR|FATAL|PANIC):/.test(errors)) throw toolFailure("a new database password could not be set", { exitCode, stdout: "", stderr: errors.replaceAll(password, "***") });
 }
 
 function logTail(layout: ServerLayout, from: number): string {

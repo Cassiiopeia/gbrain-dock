@@ -1,5 +1,7 @@
 import type { FeatureViewMethods } from "./types-features.ts";
+import type { AutoSaveStatus } from "../core/contract-backfill.ts";
 export type { FeatureViewMethods };
+import type { BackupViewMethods } from "./types-backup.ts";
 import type { DatabaseViewMethods } from "./types-database.ts";
 import type { ConnectionTest, LlmProvider } from "../core/llm.ts";
 import type { OllamaInstallProgress } from "../core/contract.ts";
@@ -236,6 +238,7 @@ export interface CaptureState {
   sessions: boolean;
   maskSecrets: boolean;
   shouldSkipNonConversations: boolean;
+  autoSave: AutoSaveStatus;
   recall: RecallState;
   schedule: SummarySchedule;
   scheduleTime: string;
@@ -308,7 +311,7 @@ export interface LlmState {
 }
 
 /** Contract implemented by either the live engine or the in-memory mock store. */
-export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods, ShellPathViewMethods, SettingsResetMethods, DatabaseViewMethods {
+export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods, ShellPathViewMethods, SettingsResetMethods, DatabaseViewMethods, BackupViewMethods {
   getFeatures(): Promise<UiFeatures>;
   getStatus(): Promise<SystemStatus>;
   controlServer(action: "start" | "restart"): Promise<SystemStatus>;
@@ -355,7 +358,7 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   /** worklogs: false leaves the (slow to list) worklog table out; the page asks for it with getWorklogs. */
   getCapture(opts?: { worklogs?: boolean }): Promise<CaptureState>;
   getWorklogs(opts?: { limit?: number; offset?: number }): Promise<{ items: WorklogEntry[]; total: number }>;
-  updateCapture(patch: Partial<Pick<CaptureState, "sessions" | "maskSecrets" | "shouldSkipNonConversations" | "schedule" | "scheduleTime" | "scheduleDays" | "scheduleTimes">> & { recall?: RecallPatch }): Promise<CaptureState>;
+  updateCapture(patch: Partial<Pick<CaptureState, "sessions" | "maskSecrets" | "shouldSkipNonConversations" | "schedule" | "scheduleTime" | "scheduleDays" | "scheduleTimes">> & { autoSave?: boolean; recall?: RecallPatch }): Promise<CaptureState>;
   runSummarize(): Promise<CaptureState>;
   getWorklog(date: string, id: string): Promise<WorklogPage>;
   getUpdateState(): Promise<UpdateState>;

@@ -16,6 +16,8 @@ export interface Journal {
   asideDir: string;
   /** Ownership marks of source folders outside the brain folder, as they were */
   marks: FolderMark[];
+  /** A restore with no brain before it: what is in the brain folder is half made */
+  isNewFolder?: boolean;
 }
 
 /** Copy of the marks kept with the old brain folder, since the journal is deleted on success */
@@ -51,6 +53,10 @@ export async function recoverMoveBack(ctx: Ctx, proc: ProcessOps = realProcessOp
   }
   rmSync(exportFolder(ctx), { recursive: true, force: true });
   if (!journal) return false;
+  if (journal.isNewFolder) {
+    restoreFolderMarks(journal.marks);
+    rmSync(journal.brainDir, { recursive: true, force: true });
+  }
   // No aside folder: the crash came before the rename and the old brain never moved
   if (existsSync(journal.asideDir)) {
     restoreFolderMarks(journal.marks);

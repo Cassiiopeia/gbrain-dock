@@ -1,9 +1,14 @@
 // The uninstall plan one list serves: the command, the settings screen and the Apps & features window show the same
 // delete list, keep list (each with its reason) and backup. Only manifest items are ever deleted.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join, sep } from "node:path";
 import type { Ctx } from "../core/context.ts";
+import { quoteName } from "../database/checks.ts";
+import { listAsideFolders } from "../database/aside-folder.ts";
+import { knownDatabases } from "../database/kept-copies.ts";
+import { isOwnServerUrl } from "../database/private-server.ts";
+import { holdsOwnBrain, privateDatabaseFolder } from "../database/private-server-uninstall.ts";
 import { defaultDocsFolderPath } from "../core/docs-default.ts";
 import { findGbrainCli } from "../core/gbrain.ts";
 import { isGbrainInstallRunByDock } from "../core/gbrain-install-record.ts";
@@ -17,10 +22,10 @@ import type { SizeOf } from "../core/size-meter.ts";
 import { hostPlatform } from "../core/platform.ts";
 import type { UninstallChoices } from "../core/uninstall-dialog.ts";
 import { planBackup, type BackupPlan } from "./backup.ts";
-import { readInstallManifest, type ManifestFacts, type ManifestItem, type ManifestKind } from "./manifest.ts";
+import { isSetAsideMadeByDock, readInstallManifest, type ManifestFacts, type ManifestItem, type ManifestKind } from "./manifest.ts";
 
 export interface PlanItemView {
-  /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, shell-path, tool-connections, settings, brain, ollama, documents, your-gbrain, dock-gbrain, your-ollama, database. */
+  /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, shell-path, tool-connections, settings, brain, ollama, documents, your-gbrain, dock-gbrain, your-ollama, set-aside, your-set-aside, database, private-database. */
   id: string;
   label: string;
   /** Folder or file; null for an entry that is not a path (tool connections, registry). */
@@ -50,17 +55,7 @@ export interface PlanDeps extends ManifestFacts {
 
 const byKind = (items: ManifestItem[], kind: ManifestKind) => items.find((item) => item.kind === kind);
 
-/** Where the brain lives when it is on PostgreSQL, without any password; null for a built-in brain. */
-function postgresAddress(brainDir: string): string | null {
-  try {
-    const config = JSON.parse(readFileSync(join(brainDir, "config.json"), "utf8")) as { engine?: string; database_url?: string };
-    if (config.engine !== "postgres" || !config.database_url) return null;
-    const url = new URL(config.database_url);
-    return `${url.hostname}:${url.port || "5432"}${url.pathname}`;
-  } catch {
-    return null; // no brain, or a settings file that cannot be read: nothing to name
-  }
-}
+const shortTime = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 
 /** The delete and keep lists for these choices, with the backup it needs. Nothing is written. */
 export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, deps: PlanDeps = {}): Promise<UninstallPlanView> {
@@ -117,10 +112,33 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
     else await keep(item.id, m(item.label), item.path, "uninstall.reason.dataChoice");
   }
   const brainDeleteDirs = choices.brain ? dockBrains.map((item) => item.path) : [];
+  // Folders moving back left beside the brain. A brain inside Dock's own folder takes them with that folder.
+  for (const aside of isUsedBrainInHome ? [] : listAsideFolders(brainDir)) {
+    const label = m("uninstall.plan.setAside", { date: shortTime(aside.movedAt) });
+    if (!isSetAsideMadeByDock(ctx, brainDir, aside.path)) await keep("your-set-aside", label, aside.path, "uninstall.reason.fromYourBrain");
+    else if (!choices.brain) await keep("set-aside", label, aside.path, "uninstall.reason.dataChoice");
+    else {
+      await add("set-aside", label, aside.path);
+      brainDeleteDirs.push(aside.path);
+    }
+  }
   if (!brain && !isUsedBrainInHome && exists(brainDir)) await keep("brain", m("uninstall.plan.yourBrain"), brainDir, "uninstall.reason.notCreatedByDock");
-  // Pages on a PostgreSQL server are never touched, whatever is chosen
-  const server = postgresAddress(brainDir);
-  if (server) keeps.push({ id: "database", label: m("uninstall.plan.database", { url: server }), path: null, bytes: null, reason: m("uninstall.reason.onServer", { product: DISPLAY_NAME }) });
+  // Databases are never dropped. With the data going, each known one comes with the line to do it by hand,
+  // except for the person's own brain: that line would destroy what they made themselves
+  const isOwnBrain = !brain && !isUsedBrainInHome && exists(brainDir);
+  // Dock's own database is a folder here, always Dock's, holding the person's pages: it goes only with the data
+  const ownDatabase = privateDatabaseFolder(ctx);
+  const hasOwnPages = !!ownDatabase && holdsOwnBrain(ctx);
+  if (ownDatabase && choices.brain && !hasOwnPages) await add("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase);
+  else if (ownDatabase) await keep("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase, hasOwnPages ? "uninstall.reason.ownBrainInDatabase" : "uninstall.reason.privateKeptWithPassword");
+  for (const known of knownDatabases(ctx, brainDir)) {
+    if (ownDatabase && known && isOwnServerUrl(ctx, known.url)) continue;
+    // An address that cannot be read is neither printed nor turned into a DROP line: the password may be inside
+    const reason = known && choices.brain && !isOwnBrain
+      ? m("uninstall.reason.dropYourself", { product: DISPLAY_NAME, statement: `DROP DATABASE ${quoteName(known.database)};` })
+      : m("uninstall.reason.onServer", { product: DISPLAY_NAME });
+    keeps.push({ id: "database", label: known ? m("uninstall.plan.database", { url: known.name }) : m("uninstall.plan.databaseUnreadable"), path: null, bytes: null, reason });
+  }
   const ollama = byKind(items, "ollama");
   // What goes is what the screen lists: the Ollama folder and the models folder; ~/.ollama as a whole (its keys) is never touched
   const ollamaPaths = ollama ? [ollama.ref, ollamaModelsDir(ctx)].filter((path) => exists(path)).join(", ") : null;
@@ -138,6 +156,6 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
     else await keep("your-gbrain", m("uninstall.plan.yourGbrain"), null, "uninstall.reason.notCreatedByDock");
   }
 
-  const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDirs: brainDeleteDirs }, { freeBytes: deps.freeBytes, sizeOf: deps.sizeOf });
+  const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDirs: brainDeleteDirs, databaseDir: choices.brain && !hasOwnPages ? ownDatabase : null }, { freeBytes: deps.freeBytes, sizeOf: deps.sizeOf });
   return { deletes, keeps, backup, brainDeleteDirs };
 }

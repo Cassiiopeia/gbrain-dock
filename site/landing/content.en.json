@@ -68,7 +68,7 @@
       },
       {
         "h": "Restart your tools and ask",
-        "p": "Work as usual. Your sessions are saved, and any connected tool can find them again.",
+        "p": "Work as usual. With saving on, Claude Code, Codex, omp and pi conversations are saved within a few minutes after they pause, and any connected tool can find them again.",
         "say": "Look up in memory how we decided to deploy"
       }
     ],
@@ -87,7 +87,7 @@
       },
       {
         "h": "Sessions you can search",
-        "p": "Conversations with your AI tools are saved. Connect an AI model and they become worklog summaries too."
+        "p": "Claude Code, Codex, omp and pi conversations are saved within a few minutes. Connect an AI model and they become worklog summaries too. Cursor conversations are not saved."
       },
       {
         "h": "Your settings stay yours",

@@ -1,0 +1,147 @@
+// "Back up now" for both engines. The brain folder is copied (and the database dumped) while the server is
+// stopped; the copy is opened and counted afterwards, and only a matching one gets its final name.
+
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { brainDir, inspectBrain } from "../core/brain.ts";
+import type { Ctx } from "../core/context.ts";
+import { DockError } from "../core/contract.ts";
+import { databasePassword } from "../core/database-secret.ts";
+import { isBrainBackupPath, gbrainBackupRoot } from "../core/gbrain-backup.ts";
+import type { GbrainRunner } from "../core/gbrain.ts";
+import { stamp } from "../core/fsutil.ts";
+import { databaseBytes } from "../database/checks.ts";
+import { isInsideFolder, readFolderMarks } from "../database/move-back-sources.ts";
+import { brainCounts } from "../database/move-back.ts";
+import { measureFolder } from "../onboarding/brain-discovery.ts";
+import { freeBytesAt } from "../uninstall/backup.ts";
+import { dumpDatabase, dumpedCounts, serverMajor, tableCounts } from "./postgres.ts";
+import { ownServerToolFolders } from "../database/private-server.ts";
+import { findPostgresTools, type PostgresTools } from "./postgres-tools.ts";
+import { BackupRefusal } from "./refusal.ts";
+import { type BackupInfo, type Backup, BACKUP_PREFIX, backupFolder, BRAIN_PART, DUMP_PART, INFO_FILE, PARTIAL_SUFFIX, removePartialBackups, STORAGE_PART } from "./store.ts";
+
+const SPACE_MARGIN_BYTES = 200 * 1024 * 1024;
+/** Copies gbrain keeps of earlier databases: large, and not the brain in use */
+const GRADUATED_PREFIX = "brain.pglite.graduated-";
+
+export interface BackupDeps {
+  runner: (ctx: Ctx) => GbrainRunner;
+  /** Runs while the gbrain server is stopped; the server comes back whether or not it fails. */
+  runJob: <T>(label: string, run: () => Promise<T>) => Promise<T>;
+  freeBytes?: (path: string) => number | null;
+  tools?: (serverMajor: number) => Promise<PostgresTools>;
+  onStep?: (step: "copy" | "check") => void;
+}
+
+interface BrainConfig {
+  database_url?: string;
+  storage?: { backend?: string; localPath?: string };
+}
+
+export const readBrainConfig = (folder: string) => JSON.parse(readFileSync(join(folder, "config.json"), "utf8")) as BrainConfig;
+
+export async function gbrainVersion(runner: GbrainRunner): Promise<string> {
+  const run = await runner.run(["--version"]);
+  return /(\d+(\.\d+)+)/.exec(run.stdout)?.[1] ?? "";
+}
+
+/** gbrain versions have four parts; above 0 when `a` is the newer one. */
+export function compareGbrainVersions(a: string, b: string): number {
+  const [left, right] = [a, b].map((version) => version.split(".").map(Number));
+  for (let i = 0; i < Math.max(left!.length, right!.length); i++) {
+    const difference = (left![i] ?? 0) - (right![i] ?? 0);
+    if (difference) return difference;
+  }
+  return 0;
+}
+
+/** Totals and each source on its own, in one flat list. */
+export async function flatCounts(runner: GbrainRunner): Promise<Record<string, number>> {
+  const { pagesBySource, ...totals } = await brainCounts(runner);
+  return { ...totals, ...Object.fromEntries(Object.entries(pagesBySource).map(([id, pages]) => [`pages in ${id}`, pages])) };
+}
+
+export function assertSameCounts(expected: Record<string, number>, found: Record<string, number>): void {
+  const different = Object.keys(expected).filter((name) => expected[name] !== found[name]).map((name) => `${name} ${expected[name]} -> ${found[name] ?? 0}`);
+  if (different.length) throw new BackupRefusal("counts", `the copy does not match (${different.join(", ")})`, { details: different.join(", ") });
+}
+
+/** Source folders of this brain that lie outside its own folder. */
+async function outsideSourceFolders(runner: GbrainRunner, brain: string): Promise<string[]> {
+  const run = await runner.run(["sources", "list", "--json"]);
+  if (run.exitCode !== 0) throw new DockError("internal", "gbrain could not list the sources");
+  const { sources } = run.json as { sources: { local_path: string | null }[] };
+  return sources.flatMap((source) => (source.local_path && !isInsideFolder(brain, source.local_path) && existsSync(source.local_path) ? [source.local_path] : []));
+}
+
+/** Opens a throwaway copy of the copied brain and counts it: opening changes files, the backup must not. */
+async function openedCounts(ctx: Ctx, deps: BackupDeps, partial: string): Promise<Record<string, number>> {
+  const home = join(partial, "verify");
+  const folder = join(home, ".gbrain");
+  cpSync(join(partial, BRAIN_PART), folder, { recursive: true });
+  const configPath = join(folder, "config.json");
+  writeFileSync(configPath, JSON.stringify({ ...JSON.parse(readFileSync(configPath, "utf8")), database_path: join(folder, "brain.pglite") }));
+  try {
+    return await flatCounts(deps.runner({ ...ctx, gbrainHome: home }));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> {
+  removePartialBackups(ctx);
+  const brain = brainDir(ctx);
+  const engine = inspectBrain(ctx).engine === "postgres" ? "postgres" : "pglite";
+  const config = readBrainConfig(brain);
+  const url = config.database_url ?? "";
+  const password = databasePassword(ctx) ?? "";
+  const storage = config.storage;
+  const storagePath = storage?.backend === "local" && storage.localPath && !isInsideFolder(brain, storage.localPath) && existsSync(storage.localPath) ? storage.localPath : null;
+  const tools = engine === "postgres" ? await (deps.tools ?? (async (major) => findPostgresTools(major, ctx.env, ownServerToolFolders(ctx, url))))(await serverMajor(url, password)) : null;
+
+  // Asked before anything is stopped or written; a built-in brain needs the room twice, to be opened and counted
+  const size = measureFolder(brain).sizeBytes + (storagePath ? measureFolder(storagePath).sizeBytes : 0) + (engine === "postgres" ? await databaseBytes(url, password) : 0);
+  const needed = size * (engine === "pglite" ? 2 : 1) + SPACE_MARGIN_BYTES;
+  const free = (deps.freeBytes ?? freeBytesAt)(gbrainBackupRoot(ctx));
+  if (free !== null && free < needed) throw new BackupRefusal("space", "not enough free space for a backup", { needed: Math.ceil(needed / 1e6), free: Math.floor(free / 1e6) });
+
+  let name = `${BACKUP_PREFIX}${stamp(ctx.now())}`;
+  for (let number = 2; existsSync(backupFolder(ctx, name)); number++) name = `${BACKUP_PREFIX}${stamp(ctx.now())}-${number}`;
+  const partial = backupFolder(ctx, `${name}${PARTIAL_SUFFIX}`);
+  try {
+    deps.onStep?.("copy");
+    const taken = await deps.runJob("back up the brain", async () => {
+      const runner = deps.runner(ctx);
+      const counts = engine === "postgres" ? await tableCounts(url, password) : await flatCounts(runner);
+      const gbrain = await gbrainVersion(runner);
+      const schema = (await runner.run(["config", "get", "version"])).stdout.trim().split("\n")[0] ?? "";
+      const outsideFolders = await outsideSourceFolders(runner, brain);
+      const marks = readFolderMarks(outsideFolders);
+      // Tokens and keys are inside: this user only
+      mkdirSync(partial, { recursive: true, mode: 0o700 });
+      chmodSync(partial, 0o700);
+      cpSync(brain, join(partial, BRAIN_PART), { recursive: true, filter: (src) => isBrainBackupPath(brain, src) && !basename(src).startsWith(GRADUATED_PREFIX) });
+      if (storagePath) cpSync(storagePath, join(partial, STORAGE_PART), { recursive: true });
+      if (tools) await dumpDatabase(ctx, tools, url, password, join(partial, DUMP_PART));
+      return { counts, gbrain, schema, outsideFolders, marks };
+    });
+    deps.onStep?.("check");
+    assertSameCounts(taken.counts, tools ? await dumpedCounts(ctx, tools, url, join(partial, DUMP_PART)) : await openedCounts(ctx, deps, partial));
+    const info: BackupInfo = {
+      createdAt: ctx.now().toISOString(), engine, gbrainVersion: taken.gbrain, schemaVersion: taken.schema, counts: taken.counts,
+      bytes: measureFolder(partial).sizeBytes,
+      excludedStorage: storage?.backend && storage.backend !== "local" ? storage.backend : null,
+      storagePath,
+      outsideFolders: taken.outsideFolders,
+      marks: taken.marks,
+    };
+    writeFileSync(join(partial, INFO_FILE), JSON.stringify(info, null, 2), { mode: 0o600 });
+    renameSync(partial, backupFolder(ctx, name));
+    return { name, ...info };
+  } catch (error) {
+    // Half a copy is no backup
+    rmSync(partial, { recursive: true, force: true });
+    throw error;
+  }
+}

@@ -10,6 +10,7 @@ import { errorMessage } from "../core/errors.ts";
 import { explainFailure } from "../core/failure-reason.ts";
 import { hasSecret } from "../core/secrets.ts";
 import type { FetchLike } from "../serve/probes.ts";
+import { readAutoSaveState, replacePartialPage } from "./auto-save-state.ts";
 import { parseSession } from "./backfill-parse.ts";
 import { pageRenderer } from "./backfill-page.ts";
 import type { SessionRef } from "./backfill-sources/index.ts";
@@ -253,7 +254,9 @@ export class BackfillService {
 
   /** One session: written, or skipped as already there or empty. Throws SessionReadError when the file cannot be read, other errors when gbrain refuses or cannot be reached. */
   private async handle(ref: SessionRef, ctx: Ctx, mcp: McpClient, existingIds: Set<string>, isRecheck: boolean): Promise<Outcome> {
-    if (existingIds.has(ref.sessionId)) return "existing";
+    // A page automatic saving wrote may hold only the later part of the conversation: the import replaces it with the whole
+    const isPartial = readAutoSaveState(ctx).partialIds.includes(ref.sessionId);
+    if (existingIds.has(ref.sessionId) && !isPartial) return "existing";
     let page: { slug: string; content: string } | null;
     try {
       page = pageRenderer(ctx.config)(ref.slugTool, await parseSession(ref));
@@ -264,6 +267,7 @@ export class BackfillService {
     // A session that failed before may have been saved after all (gbrain answered late): its page is not written again.
     if (isRecheck && (await pageHoldsSession(mcp, page.slug, ref.sessionId))) return "existing";
     this.progress.current = { tool: ref.slugTool, title: titleOf(page.content) };
+    if (isPartial) return replacePartialPage(ctx, mcp, page, ref.sessionId);
     try {
       await callWrite(mcp, "put_page", { slug: page.slug, content: page.content, ingested_via: `${PRODUCT_NAME}-backfill` });
     } catch (error) {

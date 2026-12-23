@@ -8,6 +8,8 @@ export function databaseMethods(calls: EngineCalls): DatabaseViewMethods {
   return {
     getDatabase: () => calls.call<DatabaseView>("GET", "/database"),
     checkDatabase: (request) => calls.call<DatabaseCheckAnswer>("POST", "/database/check", request),
+    createDatabase: (request) => calls.call("POST", "/database/new-database", request),
+    getDatabaseKept: () => calls.call("GET", "/database/kept"),
     linkDatabasePages: () => calls.call<{ isDone: boolean }>("POST", "/database/link-pages", {}),
     moveDatabase: (planHash) => start("/database/move", { planHash }),
     inspectDatabaseMove: () => start("/database/inspect"),

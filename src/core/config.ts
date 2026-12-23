@@ -95,6 +95,8 @@ export interface AppConfig {
   capture: {
     /** Save raw conversation transcripts as sessions/<tool>/<date>/<id> pages. */
     sessions: boolean;
+    /** Save Claude Code and Codex conversations by watching their session files. Off until the person turns it on (first setup offers it on). */
+    autoSave: boolean;
     /** Mask secret-looking strings before a transcript leaves the machine-local harness. */
     maskSecrets: boolean;
     /** Leave out sessions that are no conversation of a person: runs a tool started itself (temp working folder, fact or title prompts, gbrain-dock's own summary prompts) and greeting-only ones; they are not saved and not summarized. */
@@ -247,7 +249,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   paths: { bun: null, gbrainCli: null, gbrainHome: null, ollama: null, caFile: null },
   network: { proxy: null, noProxy: null, verifyTls: true, npmRegistry: null },
-  capture: { sessions: true, maskSecrets: true, shouldSkipNonConversations: true },
+  capture: { sessions: true, autoSave: false, maskSecrets: true, shouldSkipNonConversations: true },
   features: { choices: {}, seen: [] },
   recall: { enabled: true, mode: "always", minPromptChars: 8, timeoutMs: 8000, pauseSeconds: 60, limit: 5, snippetChars: 400 },
   language: "system",

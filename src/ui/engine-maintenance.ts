@@ -2,6 +2,7 @@
 
 import { m } from "../core/i18n.ts";
 import { DEFAULT_CONFIG, type AppConfig, type DocsFolder } from "../core/config.ts";
+import type { AutoSaveStatus } from "../core/contract-backfill.ts";
 import type { DocsFolderStatus, MaintenanceRun, WorklogEntry as EngineWorklogEntry } from "../core/contract.ts";
 import { DEFAULT_DOC_EXTENSIONS, docsPathProblem, pathKey } from "../core/docs-folders.ts";
 import { redactText } from "../core/redact.ts";
@@ -254,6 +255,16 @@ export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapt
     }
   }
 
+  async function autoSave(config: AppConfig): Promise<AutoSaveStatus> {
+    try {
+      return await calls.call<AutoSaveStatus>("GET", "/captures/auto-save");
+    } catch (error) {
+      // An engine without the route (an older serve): the screens say it is off and claim no save
+      if (error instanceof UiUnavailableError || error instanceof EngineCallError) return { isOn: config.capture.sessions && config.capture.autoSave, lastSavedAt: null, tools: [], toolsWithOwnHooks: [] };
+      throw error;
+    }
+  }
+
   async function capture(config: AppConfig, withWorklogs = true): Promise<CaptureState> {
     const maintenance = await calls.getMaintenance();
     const schedule = maintenance ? { enabled: maintenance.schedule.enabled, days: maintenance.schedule.days, times: maintenance.schedule.times } : config.schedule;
@@ -263,6 +274,7 @@ export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapt
       sessions: config.capture.sessions,
       maskSecrets: config.capture.maskSecrets,
       shouldSkipNonConversations: config.capture.shouldSkipNonConversations,
+      autoSave: await autoSave(config),
       recall: mapRecall(config.recall),
       ...mapSchedule(schedule, maintenance ? maintenance.summarize.enabled : config.summarize.enabled),
       scheduleDays: [...schedule.days],
@@ -292,6 +304,7 @@ export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapt
       const next: Record<string, unknown> = schedulePatch(config, patch) ?? {};
       const captureNext: Record<string, boolean> = {};
       if (typeof patch.sessions === "boolean") captureNext.sessions = patch.sessions;
+      if (typeof patch.autoSave === "boolean") captureNext.autoSave = patch.autoSave;
       if (typeof patch.maskSecrets === "boolean") captureNext.maskSecrets = patch.maskSecrets;
       if (typeof patch.shouldSkipNonConversations === "boolean") captureNext.shouldSkipNonConversations = patch.shouldSkipNonConversations;
       if (Object.keys(captureNext).length) next.capture = captureNext;

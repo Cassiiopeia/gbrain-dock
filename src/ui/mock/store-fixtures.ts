@@ -146,6 +146,7 @@ const CAPTURE: CaptureState = {
   sessions: DEFAULT_CONFIG.capture.sessions,
   maskSecrets: DEFAULT_CONFIG.capture.maskSecrets,
   shouldSkipNonConversations: DEFAULT_CONFIG.capture.shouldSkipNonConversations,
+  autoSave: { isOn: true, lastSavedAt: null, tools: ["Claude Code (.claude)", "Codex (.codex)"], toolsWithOwnHooks: [] },
   recall: mapRecall(DEFAULT_CONFIG.recall),
   schedule: "daily",
   scheduleTime: "12:00",

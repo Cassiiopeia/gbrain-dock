@@ -54,14 +54,19 @@ export function sessionStoreCard(capture, sessions, errorMessage) {
   // Claude Code or Codex is connected but their conversations are not being saved: said here with the button that turns it on
   const isUnsaved = !isOff && auto?.isOn === false && auto.tools.length > 0;
   const isEmpty = totals && totals.sessions === 0;
-  const health = isOff || isUnsaved ? "degraded" : "running";
-  const state = isOff ? t("dashboardSessionCards.off") : isUnsaved ? t("dashboardSessionCards.notSaved") : isEmpty ? t("dashboardSessionCards.noSessions") : t("dashboardSessionCards.liveSaving");
-  const note = isOff ? t("dashboardSessionCards.captureOffNote") : isUnsaved ? t("dashboardSessionCards.notSavedNote") : !totals ? t("dashboardSessionCards.readFailedNote") : isEmpty ? t("dashboardSessionCards.waitingNote") : "";
-  const lines = [note ? esc(note) : t("dashboardSessionCards.storeSummary", { count: esc(totals.sessions.toLocaleString(LOCALE)), time: relativeTimeHtml(auto?.lastSavedAt ?? totals.newestAt) })];
+  // No tool to save from: nothing is promised, the card says so and whether saving is on
+  const hasNoTool = !isOff && auto?.hasConnectedTool === false;
+  // Every connected tool is left to gbrain's own hooks: the line below says that, and no save of ours is promised
+  const isLeftToHooks = auto?.toolsWithOwnHooks.length > 0 && auto.tools.length === 0;
+  const health = isOff || isUnsaved || hasNoTool ? "degraded" : "running";
+  const state = isOff ? t("dashboardSessionCards.off") : hasNoTool ? t("dashboardSessionCards.noTool") : isUnsaved ? t("dashboardSessionCards.notSaved") : isEmpty ? t("dashboardSessionCards.noSessions") : t("dashboardSessionCards.liveSaving");
+  const note = isOff ? t("dashboardSessionCards.captureOffNote") : hasNoTool ? t(auto.isOn ? "dashboardSessionCards.noToolOnNote" : "dashboardSessionCards.noToolOffNote") : isUnsaved ? t("dashboardSessionCards.notSavedNote") : !totals ? t("dashboardSessionCards.readFailedNote") : isEmpty && !isLeftToHooks ? t("dashboardSessionCards.waitingNote") : "";
+  const summary = totals && !isEmpty ? t("dashboardSessionCards.storeSummary", { count: esc(totals.sessions.toLocaleString(LOCALE)), time: relativeTimeHtml(auto?.lastSavedAt ?? totals.newestAt) }) : "";
+  const lines = [note ? esc(note) : summary].filter(Boolean);
   if (auto?.toolsWithOwnHooks.length) lines.push(esc(t("dashboardSessionCards.ownHooksNote", { tools: auto.toolsWithOwnHooks.join(", ") })));
   const row = { id: "store", concept: "store", name: t("dashboardSessionCards.storeName"), health, state, status: isOff ? "off" : undefined, lines, note, soft: true, fix: null, stop: false };
   const turnOn = isUnsaved ? `<button class="btn btn-primary btn-xs" type="button" data-autosave-on>${esc(t("dashboardSessionCards.turnOn"))}</button>` : "";
-  return { row, html: componentCardHtml(row, { extraActions: turnOn + navButton("sessions", t("dashboardSessionCards.openSessions"), health !== "running" || isEmpty) }) };
+  return { row, html: componentCardHtml(row, { extraActions: turnOn + hasNoTool ? navButton("harnesses", t("dashboardSessionCards.connectTool"), true) : navButton("sessions", t("dashboardSessionCards.openSessions"), health !== "running" || isEmpty) }) };
 }
 
 document.addEventListener("click", (event) => {

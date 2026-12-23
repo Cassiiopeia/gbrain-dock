@@ -3,12 +3,16 @@
 // A journal in Dock's state folder lets the next start put it back after a crash at any step.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { writeTextAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
+import { databasePassword } from "../core/database-secret.ts";
 import { realProcessOps } from "../serve/proc.ts";
+import { listAttachmentRows } from "./checks.ts";
+import { planAttachments, uploadAttachments } from "./move-back-files.ts";
+import { type FolderMark, isInsideFolder, readFolderMarks, removeFolderMarks, restoreFolderMarks } from "./move-back-sources.ts";
 
 const LONG_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 /** Free space asked for, in multiples of the PostgreSQL database size (export folder plus the new database). */
@@ -23,6 +27,7 @@ export interface BrainCounts {
   tags: number;
   timeline: number;
   facts: number;
+  pagesBySource: Record<string, number>;
 }
 
 interface Journal {
@@ -30,6 +35,8 @@ interface Journal {
   pid: number;
   brainDir: string;
   asideDir: string;
+  /** Ownership marks of source folders outside the brain folder, as they were */
+  marks: FolderMark[];
 }
 
 const journalPath = (ctx: Ctx) => join(ctx.stateDir, "database-move-back.json");
@@ -44,6 +51,7 @@ export function recoverMoveBack(ctx: Ctx, isAlive: (pid: number) => boolean = re
   if (journal.pid !== process.pid && isAlive(journal.pid)) return false;
   // No aside folder: the crash came before the rename and the old brain never moved
   if (existsSync(journal.asideDir)) {
+    restoreFolderMarks(journal.marks);
     // Safe to remove: what is here is the half-built copy, the original is the aside folder
     rmSync(journal.brainDir, { recursive: true, force: true });
     renameSync(journal.asideDir, journal.brainDir);
@@ -68,12 +76,26 @@ async function output(runner: GbrainRunner, args: string[]): Promise<unknown> {
 export async function brainCounts(runner: GbrainRunner): Promise<BrainCounts> {
   const stats = (await output(runner, ["stats", "--json"])) as { page_count: number; link_count: number; tag_count: number; timeline_entry_count: number };
   const facts = (await output(runner, ["call", "recall", JSON.stringify({ since: "1970-01-01T00:00:00Z" })])) as { total: number };
-  return { pages: stats.page_count, links: stats.link_count, tags: stats.tag_count, timeline: stats.timeline_entry_count, facts: facts.total };
+  const pagesBySource = Object.fromEntries((await listSources(runner)).map((source) => [source.id, source.page_count]));
+  return { pages: stats.page_count, links: stats.link_count, tags: stats.tag_count, timeline: stats.timeline_entry_count, facts: facts.total, pagesBySource };
 }
 
 interface Source {
   id: string;
   local_path: string | null;
+  page_count: number;
+}
+
+const listSources = async (runner: GbrainRunner) => ((await output(runner, ["sources", "list", "--json"])) as { sources: Source[] }).sources;
+
+/** Totals and each source on its own, as "name before -> after" lines */
+function mismatches(before: BrainCounts, after: BrainCounts): string[] {
+  const flat = ({ pagesBySource, ...totals }: BrainCounts) => ({ ...totals, ...Object.fromEntries(Object.entries(pagesBySource).map(([id, pages]) => [`pages in ${id}`, pages])) }) as Record<string, number>;
+  const [was, is] = [flat(before), flat(after)];
+  return Object.keys(was)
+    // Links are derived again from the pages, so more than before is fine; anything less is a loss
+    .filter((name) => (name === "links" ? (is[name] ?? 0) < (was[name] ?? 0) : was[name] !== is[name]))
+    .map((name) => `${name} ${was[name]} -> ${is[name] ?? 0}`);
 }
 
 export interface MoveBackRequest {
@@ -91,20 +113,28 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
   requireFreeSpace(dirname(brainDir), request.databaseBytes);
   const exportRoot = join(ctx.stateDir, "database-move-back-export");
   const before = await brainCounts(runner);
+  const oldConfig = JSON.parse(readFileSync(join(brainDir, "config.json"), "utf8")) as Record<string, unknown>;
+  // Refused here, before anything is written, when a file could not be carried
+  const attachments = planAttachments(await listAttachmentRows(String(oldConfig.database_url), databasePassword(ctx) ?? ""), oldConfig.storage as { backend?: string; localPath?: string } | undefined);
+
+  const sources = await listSources(runner);
+  // gbrain makes the default source's folder itself and only accepts an identical copy elsewhere
+  const defaultFolder = sources.find((source) => source.id === "default")?.local_path;
+  if (defaultFolder && !isInsideFolder(brainDir, defaultFolder)) throw new DockError("bad_request", `the default source uses its own folder (${defaultFolder}), which moving back cannot keep yet; nothing was changed`);
 
   onStep("export");
   // Only this folder's own earlier export is cleared: gbrain refuses an occupied output path
   rmSync(exportRoot, { recursive: true, force: true });
-  const { sources } = (await output(runner, ["sources", "list", "--json"])) as { sources: Source[] };
   for (const source of sources) await output(runner, ["export", "--source", source.id, "--dir", join(exportRoot, source.id)]);
-  const oldConfig = JSON.parse(readFileSync(join(brainDir, "config.json"), "utf8")) as Record<string, unknown>;
+  const marks = readFolderMarks(sources.flatMap((source) => (source.local_path && !isInsideFolder(brainDir, source.local_path) ? [source.local_path] : [])));
 
   onStep("rename");
   // Same parent folder, so the rename stays on one disk and is all or nothing
   const asideDir = `${brainDir}.on-postgres-${ctx.now().toISOString().replace(/[:.]/g, "-")}`;
-  writeTextAtomic(journalPath(ctx), JSON.stringify({ pid: process.pid, brainDir, asideDir } satisfies Journal));
+  writeTextAtomic(journalPath(ctx), JSON.stringify({ pid: process.pid, brainDir, asideDir, marks } satisfies Journal), { private: true });
   try {
     renameSync(brainDir, asideDir);
+    removeFolderMarks(marks);
 
     onStep("create");
     await output(runner, ["init", "--pglite", "--no-embedding"]);
@@ -117,19 +147,19 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
     for (const source of sources) {
       if (source.id !== "default") {
         // A content folder that lived inside the old brain folder gets the same place in the new one
-        const inside = source.local_path ? relative(brainDir, source.local_path) : "";
-        const path = source.local_path && !inside.startsWith("..") ? join(brainDir, inside) : (source.local_path ?? join(brainDir, "content", source.id));
+        const path = source.local_path ?? join(brainDir, "content", source.id);
         mkdirSync(path, { recursive: true });
         await output(runner, ["sources", "add", source.id, "--path", path, "--force"]);
       }
       await output(runner, ["import", join(exportRoot, source.id), "--source", source.id, "--no-embed", "--allow-noncanonical-root"]);
     }
     await output(runner, ["extract", "links", "--source", "db"]);
+    await uploadAttachments(attachments, { brainDir, asideDir, stageDir: join(exportRoot, "attachments") }, (sourceId, params) => output(runner, ["call", "--source", sourceId, "file_upload", JSON.stringify(params)]));
 
     onStep("compare");
     const after = await brainCounts(runner);
-    const different = (Object.keys(before) as (keyof BrainCounts)[]).filter((name) => before[name] !== after[name]);
-    if (different.length) throw new DockError("internal", `the copy does not match (${different.map((name) => `${name} ${before[name]} -> ${after[name]}`).join(", ")}); nothing was changed`);
+    const different = mismatches(before, after);
+    if (different.length) throw new DockError("internal", `the copy does not match (${different.join(", ")}); nothing was changed`);
 
     rmSync(journalPath(ctx), { force: true }); // from here the new brain is the brain
     rmSync(exportRoot, { recursive: true, force: true });

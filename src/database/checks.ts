@@ -1,5 +1,7 @@
 // Read-only checks of the target database, run before anything is changed.
 
+import { isThisComputer } from "./address.ts";
+import type { AttachmentRow } from "./move-back-files.ts";
 import { SQL } from "bun";
 import type { PostgresAddress } from "./address.ts";
 
@@ -41,14 +43,16 @@ function connectionFailure(error: unknown): DatabaseCheck {
 /** A connection from the password-less URL gbrain stores. */
 function openByUrl(databaseUrl: string, password: string): SQL {
   const url = new URL(databaseUrl);
-  const mode = url.searchParams.get("sslmode");
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  // A brain set up outside Dock may name no mode: same default as a new address
+  const mode = url.searchParams.get("sslmode") ?? (isThisComputer(host) ? "disable" : "require");
   return new SQL({
     adapter: "postgres",
-    hostname: url.hostname.replace(/^\[|\]$/g, ""),
+    hostname: host,
     port: Number(url.port || 5432),
     database: decodeURIComponent(url.pathname.slice(1)),
     username: decodeURIComponent(url.username),
-    password,
+    password: password || decodeURIComponent(url.password),
     tls: mode === "disable" ? false : { rejectUnauthorized: mode === "verify-full" },
     max: 1,
     connectionTimeout: CONNECT_TIMEOUT_SECONDS,
@@ -113,4 +117,14 @@ export async function checkDatabase(address: PostgresAddress, password: string):
     await sql.close();
   }
   return checks;
+}
+
+/** Every attached file of the brain (gbrain's own listing stops at 100). Read-only. */
+export async function listAttachmentRows(databaseUrl: string, password: string): Promise<AttachmentRow[]> {
+  const sql = openByUrl(databaseUrl, password);
+  try {
+    return (await sql`SELECT storage_path, filename, page_slug, source_id FROM files ORDER BY id`) as AttachmentRow[];
+  } finally {
+    await sql.close();
+  }
 }

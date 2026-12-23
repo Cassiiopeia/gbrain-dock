@@ -2,10 +2,11 @@
 // Listed so a person can delete them; nothing here deletes anything.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { writeTextAtomic } from "../core/fsutil.ts";
 import { measureFolder } from "../onboarding/brain-discovery.ts";
+import { listAsideFolders } from "./aside-folder.ts";
 import { isThisComputer, type PostgresAddress, TLS_MODES } from "./address.ts";
 import { databaseBytes } from "./checks.ts";
 
@@ -38,7 +39,6 @@ interface Use {
   bytes?: number | null;
 }
 
-const ASIDE_MARK = ".on-postgres-";
 const GRADUATED_PREFIX = "brain.pglite.graduated-";
 
 const historyPath = (ctx: Ctx) => join(ctx.stateDir, "database-history.json");
@@ -84,12 +84,7 @@ export function lastAddress(ctx: Ctx): PostgresAddress | null {
 /** Folders moving back set aside, and the built-in copies gbrain leaves when it moves to PostgreSQL. */
 function keptFolders(brainDir: string, isOnPostgres: boolean): { path: string; date: Date; isGoBackCopy: boolean }[] {
   const names = (folder: string) => (existsSync(folder) ? readdirSync(folder) : []);
-  const aside = names(dirname(brainDir)).filter((name) => name.startsWith(basename(brainDir) + ASIDE_MARK)).map((name) => {
-    const path = join(dirname(brainDir), name);
-    // The name holds the time with ":" and "." written as "-"
-    const stamp = new Date(name.split(ASIDE_MARK)[1]!.replace(/T(\d\d)-(\d\d)-(\d\d)-(\d+)Z/, "T$1:$2:$3.$4Z"));
-    return { path, date: Number.isNaN(stamp.getTime()) ? statSync(path).mtime : stamp, isGoBackCopy: false };
-  });
+  const aside = listAsideFolders(brainDir).map((folder) => ({ path: folder.path, date: folder.movedAt, isGoBackCopy: false }));
   const graduated = names(brainDir).filter((name) => name.startsWith(GRADUATED_PREFIX)).map((name) => {
     const path = join(brainDir, name);
     return { path, date: statSync(path).mtime, isGoBackCopy: isOnPostgres };
@@ -97,16 +92,30 @@ function keptFolders(brainDir: string, isOnPostgres: boolean): { path: string; d
   return [...aside, ...graduated].sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
-export async function listKeptCopies(ctx: Ctx, brainDir: string, password: string): Promise<KeptCopies> {
-  const current = readJson<{ engine?: string; database_url?: string }>(join(brainDir, "config.json"));
-  const isOnPostgres = current?.engine === "postgres" && !!current.database_url;
-  const folders = keptFolders(brainDir, isOnPostgres);
-  // Set-aside folders name their database too: moves made before the history was written
+const brainConfig = (folder: string) => readJson<{ engine?: string; database_url?: string }>(join(folder, "config.json"));
+
+/** Every database Dock knows of, by name: from its history and from folders set aside (moves made before it). */
+function knownUses(ctx: Ctx, folders: { path: string; date: Date }[]): Map<string, Use> {
   const fromFolders = folders.flatMap((folder) => {
-    const url = readJson<{ database_url?: string }>(join(folder.path, "config.json"))?.database_url;
+    const url = brainConfig(folder.path)?.database_url;
     return url ? [{ url, usedAt: folder.date.toISOString() }] : [];
   });
-  const uses = new Map<string, Use>([...fromFolders.reverse(), ...readHistory(ctx)].map((use) => [databaseName(use.url), use]));
+  return new Map<string, Use>([...fromFolders.reverse(), ...readHistory(ctx)].map((use) => [databaseName(use.url), use]));
+}
+
+/** The brain's current database and every earlier one, for the uninstall plan. */
+export function knownDatabases(ctx: Ctx, brainDir: string): { name: string; database: string }[] {
+  const uses = knownUses(ctx, keptFolders(brainDir, false));
+  const current = brainConfig(brainDir);
+  if (current?.engine === "postgres" && current.database_url) uses.set(databaseName(current.database_url), { url: current.database_url, usedAt: null });
+  return [...uses].map(([name, use]) => ({ name, database: decodeURIComponent(new URL(use.url).pathname.slice(1)) }));
+}
+
+export async function listKeptCopies(ctx: Ctx, brainDir: string, password: string): Promise<KeptCopies> {
+  const current = brainConfig(brainDir);
+  const isOnPostgres = current?.engine === "postgres" && !!current.database_url;
+  const folders = keptFolders(brainDir, isOnPostgres);
+  const uses = knownUses(ctx, folders);
   if (isOnPostgres) uses.delete(databaseName(current.database_url!));
   const lastUrl = isOnPostgres ? current.database_url! : readHistory(ctx).at(-1)?.url;
   const sizeOf = async (use: Use) => (lastUrl && loginOf(use.url) === loginOf(lastUrl) ? databaseBytes(use.url, password).catch(() => use.bytes ?? null) : (use.bytes ?? null));

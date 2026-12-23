@@ -9,6 +9,8 @@ import { DockError } from "../core/contract.ts";
 import { writeTextAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { databasePassword } from "../core/database-secret.ts";
+import { isBrainMadeByDock, recordSetAside } from "../uninstall/manifest.ts";
+import { asideFolderPath } from "./aside-folder.ts";
 import { listAttachmentRows } from "./checks.ts";
 import { planAttachments, uploadAttachments } from "./move-back-files.ts";
 import { readInventory } from "./move-back-inventory.ts";
@@ -103,7 +105,9 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
   const marks = readFolderMarks(sources.flatMap((source) => (source.local_path && !isInsideFolder(brainDir, source.local_path) ? [source.local_path] : [])));
 
   // Same parent folder, so the rename stays on one disk and is all or nothing
-  const asideDir = `${brainDir}.on-postgres-${ctx.now().toISOString().replace(/[:.]/g, "-")}`;
+  const asideDir = asideFolderPath(brainDir, ctx.now());
+  // Asked before the rename: the folder made in its place is new and would pass for Dock's own
+  const isDocksBrain = isBrainMadeByDock(ctx, brainDir);
   let embedding: string[] = ["--no-embedding"];
   let after: BrainCounts;
   try {
@@ -118,6 +122,7 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
     onStep("rename");
     writeJournal(ctx, { pid: process.pid, brainDir, asideDir, marks });
     renameSync(brainDir, asideDir);
+    recordSetAside(ctx, brainDir, asideDir, isDocksBrain);
     writeTextAtomic(join(asideDir, MARKS_COPY_NAME), JSON.stringify(marks, null, 2), { private: true });
     removeFolderMarks(marks);
 

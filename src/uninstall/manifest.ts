@@ -4,6 +4,7 @@
 
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { listAsideFolders } from "../database/aside-folder.ts";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import { launchAgentPath } from "../core/autostart.ts";
@@ -13,9 +14,14 @@ import { isOllamaOwnedByDock } from "../core/ollama-install.ts";
 import { hostPlatform, macBundlePaths } from "../core/platform.ts";
 import { installLayout } from "../core/update.ts";
 import { readShellPathRecord } from "../core/shell-path.ts";
+import { MARKS_COPY_NAME } from "../database/move-back-journal.ts";
 import { listReceipts } from "../harness/receipts.ts";
 
-export type ManifestKind = "app" | "program-folder" | "state-folder" | "autostart" | "brain-folder" | "ollama" | "bun-path" | "shell-path" | "tool-connections";
+export type ManifestKind = "app" | "program-folder" | "state-folder" | "autostart" | "brain-folder" | "ollama" | "bun-path" | "shell-path" | "tool-connections"
+  /** A folder moving back set aside, holding a brain Dock made */
+  | "set-aside-brain"
+  /** The person's own brain, or a folder holding it: never Dock's, whatever the dates say */
+  | "own-brain";
 
 export interface ManifestItem {
   kind: ManifestKind;
@@ -48,19 +54,50 @@ export function recordCreated(ctx: Pick<Ctx, "stateDir" | "now">, kind: Manifest
   writeJsonAtomic(installManifestPath(ctx), { schema: 1, items: [...items, { kind, ref, recordedAt: ctx.now().toISOString() }] } satisfies ManifestFile);
 }
 
-/** The brain folder is gbrain-dock's when it was recorded, a copy or separate brain was made for it, or it appeared after gbrain-dock first installed gbrain. */
-function isBrainMadeByDock(ctx: Ctx, brainDir: string, recorded: ManifestFile["items"]): boolean {
-  if (recorded.some((item) => item.kind === "brain-folder" && item.ref === brainDir)) return true;
-  if (ctx.config.paths.gbrainHome) return true;
+/** null: Dock did not install gbrain here, so dates prove nothing. */
+function isBornAfterDockInstall(ctx: Ctx, folder: string): boolean | null {
   const record = readJsonObject(gbrainInstallMarkerPath(ctx));
-  if (record.state !== "ok" || record.value.source !== "dock-install") return false;
-  // A folder older than the first install gbrain-dock ran is the user's
+  if (record.state !== "ok" || record.value.source !== "dock-install") return null;
   const firstInstalledAt = Date.parse(readFirstInstalledAt(ctx) ?? "");
   try {
-    return Number.isFinite(firstInstalledAt) && statSync(brainDir).birthtimeMs >= firstInstalledAt - 60_000;
+    return Number.isFinite(firstInstalledAt) && statSync(folder).birthtimeMs >= firstInstalledAt - 60_000;
   } catch {
     return false;
   }
+}
+
+type Recorded = ManifestFile["items"];
+const isRecorded = (recorded: Recorded, kind: ManifestKind, ref: string) => recorded.some((item) => item.kind === kind && item.ref === ref);
+
+/** Whether this brain started as the person's own: moving back makes a new folder, its history does not change. */
+function isPersonsBrain(ctx: Ctx, brainDir: string, recorded: Recorded): boolean {
+  if (isRecorded(recorded, "own-brain", brainDir)) return true;
+  // Folders set aside before this was recorded: one older than Dock's first install settles it
+  return listAsideFolders(brainDir).some(({ path }) => isRecorded(recorded, "own-brain", path) || (!isRecorded(recorded, "set-aside-brain", path) && isBornAfterDockInstall(ctx, path) === false));
+}
+
+/** The brain folder is gbrain-dock's when it was recorded, a copy or separate brain was made for it, or it appeared after gbrain-dock first installed gbrain. */
+export function isBrainMadeByDock(ctx: Ctx, brainDir: string, recorded: Recorded = readRecordedItems(ctx)): boolean {
+  if (isPersonsBrain(ctx, brainDir, recorded)) return false;
+  if (isRecorded(recorded, "brain-folder", brainDir)) return true;
+  if (ctx.config.paths.gbrainHome) return true;
+  // A folder older than the first install gbrain-dock ran is the user's
+  return isBornAfterDockInstall(ctx, brainDir) === true;
+}
+
+/** Written when moving back renames the brain folder: whose brain the folder holds. */
+export function recordSetAside(ctx: Pick<Ctx, "stateDir" | "now">, brainDir: string, asideDir: string, isDocksBrain: boolean): void {
+  if (isDocksBrain) return recordCreated(ctx, "set-aside-brain", asideDir);
+  recordCreated(ctx, "own-brain", asideDir);
+  recordCreated(ctx, "own-brain", brainDir);
+}
+
+/** A set-aside folder Dock may delete: recorded at the move, or an older one with Dock's marks copy and a brain proven Dock's. */
+export function isSetAsideMadeByDock(ctx: Ctx, brainDir: string, asideDir: string): boolean {
+  const recorded = readRecordedItems(ctx);
+  if (isRecorded(recorded, "set-aside-brain", asideDir)) return true;
+  if (isPersonsBrain(ctx, brainDir, recorded) || !existsSync(join(asideDir, MARKS_COPY_NAME))) return false;
+  return !!ctx.config.paths.gbrainHome || isRecorded(recorded, "brain-folder", brainDir) || isBornAfterDockInstall(ctx, asideDir) === true;
 }
 
 export interface ManifestFacts {

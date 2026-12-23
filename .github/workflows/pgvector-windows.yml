@@ -27,7 +27,7 @@ jobs:
           set -euo pipefail
           curl --fail --location --retry 3 --output pg.zip "$PG_URL"
           echo "$PG_SHA256  pg.zip" | sha256sum --check
-          tar -xf pg.zip pgsql/bin pgsql/lib pgsql/share pgsql/include
+          "$SYSTEMROOT/System32/tar.exe" -xf pg.zip pgsql/bin pgsql/lib pgsql/share pgsql/include
       - name: Fetch pgvector
         shell: bash
         run: |

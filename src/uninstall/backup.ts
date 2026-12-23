@@ -4,6 +4,7 @@
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, statfsSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import type { Ctx } from "../core/context.ts";
+import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { stamp } from "../core/fsutil.ts";
 import { pathBytesAsync } from "../core/storage-sizes.ts";
 import type { SizeOf, SizeReading } from "../core/size-meter.ts";
@@ -16,7 +17,7 @@ const BACKUP_SPACE_MARGIN_RATIO = 0.1;
 const BACKUP_SPACE_MARGIN_BYTES = 64 * 1024 * 1024;
 
 export interface BackupSource {
-  label: "settings" | "brain";
+  label: "settings" | "brain" | "brain-copy";
   from: string;
   /** Entries of `from` to copy; null copies the whole folder. */
   only: string[] | null;
@@ -63,7 +64,7 @@ export function isBackupSpaceEnough(bytes: number, freeBytes: number | null): bo
 const sumOf = (readings: SizeReading[]) => readings.reduce<number>((total, reading) => total + (reading.bytes ?? 0), 0);
 
 /** What would be copied and whether it fits; nothing is written. */
-export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDir: string | null }, deps: { freeBytes?: (path: string) => number | null; sizeOf?: SizeOf } = {}): Promise<BackupPlan> {
+export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDirs: string[] }, deps: { freeBytes?: (path: string) => number | null; sizeOf?: SizeOf } = {}): Promise<BackupPlan> {
   const sizeOf: SizeOf = deps.sizeOf ?? (async (path) => ({ bytes: await pathBytesAsync(path) }));
   const readings: SizeReading[] = [];
   const sumBytes = async (paths: string[]) => {
@@ -74,10 +75,14 @@ export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDir:
   const dir = backupDirFor(ctx);
   const sources: BackupSource[] = [];
   if (wants.settings && existsSync(ctx.stateDir)) {
-    const only = readdirSync(ctx.stateDir).filter((name) => !SKIPPED_STATE_ENTRIES.has(name));
+    // A brain kept in the state folder is not settings: it is copied as a brain, and only when it goes
+    const brainHome = dockBrainHome(ctx);
+    const only = readdirSync(ctx.stateDir).filter((name) => !SKIPPED_STATE_ENTRIES.has(name) && join(ctx.stateDir, name) !== brainHome);
     sources.push({ label: "settings", from: ctx.stateDir, only, bytes: await sumBytes(only.map((name) => join(ctx.stateDir, name))) });
   }
-  if (wants.brainDir && existsSync(wants.brainDir)) sources.push({ label: "brain", from: wants.brainDir, only: null, bytes: await sumBytes([wants.brainDir]) });
+  for (const [index, brainDir] of wants.brainDirs.filter((dir) => existsSync(dir)).entries()) {
+    sources.push({ label: index === 0 ? "brain" : "brain-copy", from: brainDir, only: null, bytes: await sumBytes([brainDir]) });
+  }
   const bytes = sources.reduce((total, source) => total + source.bytes, 0);
   const freeBytes = (deps.freeBytes ?? freeBytesAt)(dir);
   const isSizePending = readings.some((reading) => reading.isPending);

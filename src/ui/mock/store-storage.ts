@@ -53,7 +53,7 @@ export function mockStorageMethods(): Pick<EngineAdapter, "getStorage" | "openSt
       ],
       // A disk with 300 MB free: the brain copy (480 MB) does not fit, settings alone do
       backup: mockBackup(choices),
-      brainDeleteDir: choices.brain ? locations[3]!.path : null,
+      brainDeleteDirs: choices.brain ? [locations[3]!.path!] : [],
     }),
     runUninstall: async () => ({ started: true }),
     openStorage: async (id) => ({ opened: locations.find((row) => row.id === id)?.path ?? "" }),

@@ -1,3 +1,4 @@
+import { databaseEnv } from "./database-secret.ts";
 import { existsSync } from "node:fs";
 import { setLanguage } from "./i18n.ts";
 import { homedir } from "node:os";
@@ -116,6 +117,8 @@ export function gbrainEnv(ctx: Ctx, extra: Record<string, string> = {}): Record<
   env.OLLAMA_BASE_URL = `${ctx.config.ollama.url.replace(/\/+$/, "")}/v1`;
   // "Do not check for new versions" covers gbrain's own start-up check too (it reads GitHub).
   if (!ctx.config.update.check) env.GBRAIN_SELF_UPGRADE_MODE = "off";
+  // A PostgreSQL brain keeps a URL without password; the password exists only here and in the OS secret store.
+  Object.assign(env, databaseEnv(ctx));
   return { ...env, ...extra };
 }
 

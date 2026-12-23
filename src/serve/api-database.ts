@@ -1,0 +1,170 @@
+// /database/*: check a PostgreSQL server, move the PGlite brain there, recover an interrupted move, go back.
+// Every gbrain call runs as a queued job: the gbrain server is stopped meanwhile (PGlite has one writer).
+
+import type { Ctx } from "../core/context.ts";
+import { DockError, ok } from "../core/contract.ts";
+import { databasePassword, forgetDatabasePassword, storeDatabasePassword } from "../core/database-secret.ts";
+import { inspectBrain } from "../core/brain.ts";
+import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
+import { parseAddress, passwordlessUrl, isThisComputer } from "../database/address.ts";
+import { checkDatabase, isTargetHalfSetUp } from "../database/checks.ts";
+import * as move from "../database/move.ts";
+import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
+import { body, type RouteHandler } from "./api-system.ts";
+
+interface DatabaseDeps {
+  requestCtx: (apply: boolean) => Ctx;
+  /** Runs while the gbrain server is stopped. */
+  runJob: <T>(label: string, run: () => Promise<T>) => Promise<T>;
+  runner?: (ctx: Ctx) => GbrainRunner;
+  platform?: string;
+}
+
+const IDLE: DatabaseRun = { phase: "idle", step: null, error: null, loss: null, canContinue: null, stopReason: null };
+const BUSY_PHASES = new Set<DatabaseRun["phase"]>(["moving", "recovering"]);
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler> {
+  let run: DatabaseRun = IDLE;
+  /** Held in memory until the move starts, so a check that is never followed by a move stores nothing. */
+  let checked: { url: string; password: string; planHash: string } | null = null;
+  const isSupported = (deps.platform ?? process.platform) !== "win32";
+  const makeRunner = deps.runner ?? makeGbrainRunner;
+
+  const requireFree = () => {
+    if (!isSupported) throw new DockError("bad_request", "moving to PostgreSQL is not available on Windows yet");
+    if (BUSY_PHASES.has(run.phase)) throw new DockError("bad_request", "a move is already running");
+  };
+
+  /** Starts a job and answers at once; the screen follows GET /database. */
+  const startInBackground = (phase: DatabaseRun["phase"], label: string, task: (ctx: Ctx, runner: GbrainRunner) => Promise<void>) => {
+    requireFree();
+    run = { ...IDLE, phase };
+    const ctx = deps.requestCtx(true);
+    void deps.runJob(label, async () => task(ctx, makeRunner(ctx))).catch((error) => {
+      run = { ...run, phase: "failed", error: messageOf(error) };
+    });
+    return ok("database", "started", { started: true }, { apply: true });
+  };
+
+  /** Why an interrupted move cannot be continued, or null when it can. */
+  const whyNotContinue = async (ctx: Ctx, runner: GbrainRunner): Promise<DatabaseRun["stopReason"]> => {
+    const record = move.readMoveRecord(ctx);
+    if (!record) return "writes";
+    // Asked of the target itself: gbrain's own error names it only after a failed attempt
+    if (await isTargetHalfSetUp(record.url, databasePassword(ctx) ?? "")) return "targetSchema";
+    return (await move.hasWritesSince(runner, record.startedAt)) ? "writes" : null;
+  };
+
+  const onStep = (step: move.MoveStep) => void (run = { ...run, step });
+
+  /** gbrain's own record of the move; asked only when there is one, it needs no database lock. */
+  const view = async (): Promise<DatabaseView> => {
+    const ctx = deps.requestCtx(false);
+    const record = move.readMoveRecord(ctx);
+    const brain = inspectBrain(ctx);
+    let status: move.GbrainMoveStatus | null = null;
+    let statusError: string | null = null;
+    if (record && !BUSY_PHASES.has(run.phase)) {
+      try {
+        status = await move.moveStatus(makeRunner(ctx));
+      } catch (error) {
+        // Shown under the engine: the rest of the section stays usable
+        statusError = messageOf(error);
+      }
+    }
+    return {
+      isSupported,
+      engine: brain.engine,
+      run,
+      statusError,
+      isInterrupted: !!status && move.isInterrupted(status),
+      // gbrain keeps the original until the person deletes it, so a finished move can still be undone
+      canGoBack: status?.state === "graduated" && brain.engine === "postgres",
+      result: record?.result ?? null,
+    };
+  };
+
+  return {
+    "GET /database": async () => ok("database", "status", await view()),
+    "POST /database/check": async (req) => {
+      requireFree();
+      const request = await body<{ address: unknown; password?: string }>(req);
+      const ctx = deps.requestCtx(true);
+      if (inspectBrain(ctx).engine !== "pglite") throw new DockError("bad_request", "only a brain in the built-in database can be moved");
+      // A second server's password would replace the one an interrupted move needs to continue
+      if (move.readMoveRecord(ctx) && move.isInterrupted(await move.moveStatus(makeRunner(ctx)))) {
+        throw new DockError("bad_request", "a move was interrupted: continue or cancel it first");
+      }
+      forgetDatabasePassword(ctx);
+      const address = parseAddress(request.address);
+      const password = String(request.password ?? "");
+      const answer: DatabaseCheckAnswer = { checks: await checkDatabase(address, password), plan: null, user: address.user, isThisComputer: isThisComputer(address.host) };
+      checked = null;
+      if (answer.checks.every((check) => check.isOk)) {
+        const url = passwordlessUrl(address);
+        answer.plan = await deps.runJob("check the move to PostgreSQL", () => move.planMove(makeRunner(ctx), url, password));
+        if (!answer.plan.blockers.length) checked = { url, password, planHash: answer.plan.planHash };
+      }
+      return ok("database", "status", answer);
+    },
+    // The one blocker Dock can clear itself: gbrain's health check fails on pages that have no links yet
+    "POST /database/link-pages": async () => {
+      requireFree();
+      const ctx = deps.requestCtx(true);
+      await deps.runJob("link pages", async () => {
+        const result = await makeRunner(ctx).run(["extract", "links", "--source", "db"], { timeoutMs: 30 * 60 * 1000 });
+        if (result.exitCode !== 0) throw new DockError("internal", "gbrain could not link the pages");
+      });
+      return ok("database", "applied", { isDone: true }, { apply: true });
+    },
+    "POST /database/move": async (req) => {
+      const { planHash } = await body<{ planHash: string }>(req);
+      if (!checked || checked.planHash !== planHash) throw new DockError("bad_request", "check the server again first");
+      const { url, password } = checked;
+      return startInBackground("moving", "move the brain to PostgreSQL", async (ctx, runner) => {
+        await storeDatabasePassword(ctx, password);
+        try {
+          await move.startMove(ctx, runner, url, planHash, onStep);
+        } catch (error) {
+          // Kept only when the move can still be continued
+          if (!move.isInterrupted(await move.moveStatus(runner))) forgetDatabasePassword(ctx);
+          throw error;
+        }
+        run = { ...run, phase: "done" };
+      });
+    },
+    "POST /database/inspect": async () =>
+      startInBackground("recovering", "look at the interrupted move", async (ctx, runner) => {
+        const stopReason = await whyNotContinue(ctx, runner);
+        run = { ...IDLE, canContinue: !stopReason, stopReason };
+      }),
+    "POST /database/continue": async () =>
+      startInBackground("moving", "continue the move to PostgreSQL", async (ctx, runner) => {
+        // Asked again here: something may have changed since the screen was drawn
+        const stopReason = await whyNotContinue(ctx, runner);
+        if (stopReason) {
+          run = { ...IDLE, canContinue: false, stopReason };
+          return;
+        }
+        await move.continueMove(ctx, runner, onStep);
+        run = { ...run, phase: "done" };
+      }),
+    // The person read what going back would drop and stays: only the question goes away, gbrain is not called
+    "POST /database/keep": async () => {
+      requireFree();
+      run = IDLE;
+      return ok("database", "applied", { isDone: true }, { apply: true });
+    },
+    // Cancel an interrupted move, or go back after a finished one
+    "POST /database/go-back": async (req) => {
+      const { expect } = await body<{ expect?: string }>(req);
+      return startInBackground("recovering", "go back to the built-in database", async (ctx, runner) => {
+        const loss = await move.rollbackMove(ctx, runner, expect);
+        if (!loss) forgetDatabasePassword(ctx);
+        run = { ...IDLE, loss };
+      });
+    },
+  };
+}

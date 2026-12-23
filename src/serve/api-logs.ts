@@ -5,7 +5,7 @@ import { rmSync } from "node:fs";
 import type { Ctx } from "../core/context.ts";
 import { ok, DockError } from "../core/contract.ts";
 import type { FolderOpener } from "../core/open-folder.ts";
-import { getSecret } from "../core/secrets.ts";
+import { maskedSecrets } from "../core/secrets.ts";
 import { exportLogs } from "../logs/export.ts";
 import { listLogFiles } from "../logs/files.ts";
 import { lastProblemAt, queryLogs, type LogQuery } from "../logs/merge.ts";
@@ -74,7 +74,7 @@ export function logStreamRoutes(deps: LogRouteDeps): Record<string, (req: Reques
   return {
     "POST /logs/export": async () => {
       const ctx = deps.requestCtx(false);
-      const secrets = async () => [await getSecret(ctx, "api-key"), await getSecret(ctx, "mcp-token"), await getSecret(ctx, "update-token"), deps.token];
+      const secrets = async () => [...(await maskedSecrets(ctx)), deps.token];
       const { path, filename } = await exportLogs(ctx, { diagnostics: deps.diagnostics, secrets });
       const remove = () => rmSync(path, { force: true, maxRetries: 5, retryDelay: 100 });
       const reader = Bun.file(path).stream().getReader();

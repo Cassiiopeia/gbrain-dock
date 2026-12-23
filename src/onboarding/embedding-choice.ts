@@ -39,7 +39,8 @@ export interface EmbeddingChoice {
 export interface EmbeddingChoiceView {
   hardware: HardwareSnapshot;
   recommendation: { source: EmbeddingSource; modelId: string; isLightMode: boolean; reason: string; ruleId: string };
-  storage: { recommended: StorageKind; reason: string; options: { id: StorageKind; isSelectable: boolean }[] };
+  /** canMoveLater: a PostgreSQL server is reached by moving an existing brain (Settings > Brain database). */
+  storage: { recommended: StorageKind; reason: string; canMoveLater?: boolean; options: { id: StorageKind; isSelectable: boolean }[] };
   models: (EmbeddingModelInfo & { isRecommended: boolean })[];
   current: { source: SelectableEmbeddingSource; modelId: string; ollamaUrl: string };
   /** The brain exists, so another model means re-embedding it. */
@@ -132,6 +133,7 @@ export function buildEmbeddingChoiceView(input: RecommendationInput, current: Em
     storage: {
       recommended: storage.storage,
       reason: m(storage.reasonKey),
+      canMoveLater: process.platform !== "win32",
       options: (["pglite", "local-postgres", "external-postgres"] as StorageKind[]).map((id) => ({ id, isSelectable: INSTALLABLE_STORAGES.includes(id) })),
     },
     models: listEmbeddingModels().map((model) => ({ ...model, isRecommended: model.id === recommendation.modelId })),

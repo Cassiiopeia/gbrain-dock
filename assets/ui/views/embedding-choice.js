@@ -47,8 +47,9 @@ function modelHtml(view, selection, model) {
 }
 
 function storageHtml(view) {
+  const unavailableText = t(view.storage.canMoveLater ? "embedding.storage.moveLater" : "embedding.storage.notAvailable");
   const rows = view.storage.options.map((option) => {
-    const note = option.isSelectable ? "" : `<span class="pill pill-muted">${t("embedding.storage.notAvailable")}</span>`;
+    const note = option.isSelectable ? "" : `<span class="pill pill-muted">${esc(unavailableText)}</span>`;
     const recommended = option.id === view.storage.recommended ? recommendedPill() : "";
     return `<label class="emb-model ${option.isSelectable ? "is-selected" : "is-unavailable"}">
         <input type="radio" name="embedding-storage" ${option.isSelectable ? "checked" : "disabled"}>

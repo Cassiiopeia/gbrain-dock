@@ -5,14 +5,14 @@
 // Values travel over stdin/stdout, never as command-line arguments, and are never logged.
 
 import { resetAiKeyHealth } from "./ai-key-health.ts";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "./context.ts";
 import { writeTextAtomic } from "./fsutil.ts";
 import { BUNDLE_ID } from "./product.ts";
-import { spawnHidden } from "./hidden-process.ts";
+import { spawnHidden, spawnHiddenSync } from "./hidden-process.ts";
 
-export type SecretName = "api-key" | "mcp-token" | "update-token" | "admin-key" | `brain-${string}`;
+export type SecretName = "api-key" | "mcp-token" | "update-token" | "admin-key" | "database-password" | `brain-${string}`;
 
 export function secretPath(ctx: Ctx, name: SecretName): string {
   return join(ctx.stateDir, "secrets", `${name}.dpapi`);
@@ -65,9 +65,17 @@ async function keychainGet(ctx: Ctx, name: SecretName): Promise<string | null> {
   return out.replace(/\r?\n$/, "");
 }
 
-async function keychainDelete(ctx: Ctx, name: SecretName): Promise<void> {
+const KEYCHAIN_ITEM_NOT_FOUND = 44; // exit code of `security` when there is nothing to delete
+
+async function keychainDelete(ctx: Ctx, name: SecretName): Promise<number> {
   const child = spawnHidden(["/usr/bin/security", "delete-generic-password", "-a", ctx.stateDir, "-s", keychainService(name)], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
-  await child.exited;
+  return child.exited;
+}
+
+/** Stored values that must never leave in an exported log or a feedback report. */
+export async function maskedSecrets(ctx: Ctx): Promise<(string | null)[]> {
+  const names: SecretName[] = ["api-key", "mcp-token", "update-token", "database-password"];
+  return Promise.all(names.map((name) => getSecret(ctx, name)));
 }
 
 export async function setSecret(ctx: Ctx, name: SecretName, value: string): Promise<void> {
@@ -91,6 +99,24 @@ export async function getSecret(ctx: Ctx, name: SecretName): Promise<string | nu
   return null;
 }
 
+/** Same as getSecret for callers that cannot await: the environment of a child process is built synchronously. */
+export function getSecretSync(ctx: Ctx, name: SecretName): string | null {
+  const file = secretPath(ctx, name);
+  if (!existsSync(file)) return null;
+  const raw = readFileSync(file, "utf8").trim();
+  if (raw.startsWith("plain:")) return raw.slice(6);
+  const read = (argv: string[], stdin: string) => {
+    const child = spawnHiddenSync(argv, { stdin: new TextEncoder().encode(stdin), stdout: "pipe", stderr: "pipe" });
+    return child.success ? (child.stdout?.toString() ?? "") : null;
+  };
+  if (raw.startsWith("dpapi:")) return isWindows ? (read(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", UNPROTECT], raw.slice(6))?.trim() ?? null) : null;
+  if (raw.startsWith("keychain:") && isMac) {
+    const found = read(["/usr/bin/security", "find-generic-password", "-a", ctx.stateDir, "-s", keychainService(name), "-w"], "");
+    return found === null ? null : found.replace(/\n$/, "");
+  }
+  return null;
+}
+
 export function hasSecret(ctx: Pick<Ctx, "stateDir">, name: SecretName): boolean {
   return existsSync(secretPath(ctx as Ctx, name));
 }
@@ -99,4 +125,19 @@ export function deleteSecret(ctx: Ctx, name: SecretName): void {
   const file = secretPath(ctx, name);
   if (isMac && existsSync(file) && readFileSync(file, "utf8").startsWith("keychain:")) void keychainDelete(ctx, name);
   rmSync(file, { force: true });
+}
+
+/** Every stored secret of this state folder, Keychain items included: removing the folder alone leaves those behind. */
+export async function deleteAllSecrets(ctx: Ctx): Promise<void> {
+  const folder = join(ctx.stateDir, "secrets");
+  if (!existsSync(folder)) return;
+  for (const file of readdirSync(folder).filter((name) => name.endsWith(".dpapi"))) {
+    const name = file.slice(0, -".dpapi".length) as SecretName;
+    if (isMac && readFileSync(join(folder, file), "utf8").startsWith("keychain:")) {
+      const exitCode = await keychainDelete(ctx, name);
+      // A locked or refusing Keychain: the pointer stays with the item, so a second run can try again
+      if (exitCode !== 0 && exitCode !== KEYCHAIN_ITEM_NOT_FOUND) throw new Error(`Keychain item ${keychainService(name)} could not be removed (exit ${exitCode})`);
+    }
+    rmSync(join(folder, file), { force: true });
+  }
 }

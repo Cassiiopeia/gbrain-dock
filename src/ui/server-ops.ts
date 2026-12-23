@@ -24,6 +24,26 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
       if (!["start", "stop"].includes(body.action)) throw new Error(m("server-routes.start-stop"));
       return { data: await api.controlOllama(body.action) };
     }
+    case "GET /api/database":
+      return { data: await api.getDatabase() };
+    case "POST /api/database/check":
+      return { data: await api.checkDatabase(await readBody()) };
+    case "POST /api/database/link-pages":
+      await readBody<Record<string, never>>();
+      return { data: await api.linkDatabasePages() };
+    case "POST /api/database/move":
+      return { data: await api.moveDatabase((await readBody<{ planHash: string }>()).planHash) };
+    case "POST /api/database/inspect":
+      await readBody<Record<string, never>>();
+      return { data: await api.inspectDatabaseMove() };
+    case "POST /api/database/continue":
+      await readBody<Record<string, never>>();
+      return { data: await api.continueDatabaseMove() };
+    case "POST /api/database/go-back":
+      return { data: await api.goBackDatabase((await readBody<{ expect?: string }>()).expect) };
+    case "POST /api/database/keep":
+      await readBody<Record<string, never>>();
+      return { data: await api.keepDatabase() };
     case "GET /api/shell-path":
       return { data: await api.getShellPath() };
     case "POST /api/shell-path":

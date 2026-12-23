@@ -5,10 +5,13 @@ import { join } from "node:path";
 import type { AutoSaveStatus } from "../core/contract-backfill.ts";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject } from "../core/fsutil.ts";
+import { makeHarnessCtx } from "../commands/harness.ts";
 import { isHarnessConnected, readHarnessChoices } from "../harness/choices.ts";
+import { HARNESSES } from "../harness/registry.ts";
 import { scanSettings } from "../harness/claude.ts";
 import { readAutoSaveState } from "./auto-save-state.ts";
 import { discoverBackfillProfiles, type ProfileSource } from "./backfill-profiles.ts";
+import { BACKFILL_SOURCES } from "./backfill-sources/index.ts";
 
 const WATCHED_TOOLS = new Set(["claude-code", "codex"]);
 /** Hook events through which gbrain's own wiring captures a conversation. */
@@ -33,12 +36,24 @@ export async function autoSaveProfiles(ctx: Ctx): Promise<{ watched: ProfileSour
   return { watched: connected.filter((profile) => !hasGbrainCaptureHook(profile)), withOwnHooks: connected.filter(hasGbrainCaptureHook) };
 }
 
+/** Connected profiles of the tools whose conversations can be saved, whether or not they have a session yet. */
+async function connectedProfiles(ctx: Ctx): Promise<{ tool: string; path: string; label: string }[]> {
+  const hctx = await makeHarnessCtx(ctx);
+  const choices = readHarnessChoices(ctx.stateDir);
+  const savable = new Set(BACKFILL_SOURCES.map((source) => source.harnessId));
+  return HARNESSES.filter((harness) => savable.has(harness.id)).flatMap((harness) =>
+    harness.detect(hctx).filter((target) => isHarnessConnected(ctx.stateDir, target, choices)).map((target) => ({ tool: harness.id, path: target.root, label: target.label })));
+}
+
 export async function autoSaveStatus(ctx: Ctx): Promise<AutoSaveStatus> {
-  const { watched, withOwnHooks } = await autoSaveProfiles(ctx);
+  const connected = await connectedProfiles(ctx);
+  const watched = connected.filter((profile) => WATCHED_TOOLS.has(profile.tool));
+  const hasOwnHook = (profile: { tool: string; path: string }) => hasGbrainCaptureHook(profile as Pick<ProfileSource, "tool" | "path">);
   return {
     isOn: ctx.config.capture.sessions && ctx.config.capture.autoSave,
     lastSavedAt: readAutoSaveState(ctx).lastSavedAt,
-    tools: watched.map((profile) => profile.label),
-    toolsWithOwnHooks: withOwnHooks.map((profile) => profile.label),
+    hasConnectedTool: connected.length > 0,
+    tools: watched.filter((profile) => !hasOwnHook(profile)).map((profile) => profile.label),
+    toolsWithOwnHooks: watched.filter(hasOwnHook).map((profile) => profile.label),
   };
 }

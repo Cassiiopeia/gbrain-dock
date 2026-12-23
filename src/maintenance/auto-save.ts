@@ -3,7 +3,7 @@
 // the same session page a past-conversation import writes. No model is called here.
 
 import { createHash } from "node:crypto";
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { hasSecret } from "../core/secrets.ts";
@@ -107,6 +107,9 @@ export class AutoSaveService {
     const onSince = Date.parse(periods[periods.length - 1].from);
     const handled = readAutoSaveState(ctx).files;
     let mcp: McpClient | null = null;
+    // Entries of files that are gone (a deleted or cleaned-up session) are dropped, so the state does not grow for ever
+    const gone = Object.keys(handled).filter((path) => !existsSync(path));
+    if (gone.length) updateAutoSaveState(ctx, (state) => gone.forEach((path) => delete state.files[path]));
     for (const profile of this.profiles) {
       for (const path of backfillSource(profile.tool).sessionFiles(profile.sessionsDir)) {
         let stat;

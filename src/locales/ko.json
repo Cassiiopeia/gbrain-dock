@@ -631,6 +631,7 @@
   "uninstall.plan.yourBrain": "내가 쓰던 brain",
   "uninstall.plan.database": "PostgreSQL 데이터베이스 ({url})",
   "uninstall.plan.databaseUnreadable": "PostgreSQL 데이터베이스 (주소를 읽을 수 없음)",
+  "uninstall.reason.writerInBackup": "이 데이터베이스에 저장하려면 지워지는 브레인 폴더({dir})가 필요합니다. 지우기 전에 만드는 백업에 들어 있습니다.",
   "uninstall.reason.onServer": "서버에 그대로 남습니다. {product}은 지우지 않습니다",
   "uninstall.keep.database": "{database}: {reason}",
   "uninstall.plan.setAside": "GBrain-Dock이 따로 남긴 이전 브레인 폴더 ({date})",

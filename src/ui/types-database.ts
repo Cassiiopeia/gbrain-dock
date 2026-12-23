@@ -2,7 +2,9 @@
 
 import type { PostgresAddress } from "../database/address.ts";
 import type { KeptCopies } from "../database/kept-copies.ts";
+import type { WriterOwner } from "../database/writer-owner.ts";
 import type { NewDatabase } from "../database/new-database.ts";
+import type { LocalServer } from "../database/local-servers.ts";
 import type { DatabaseCheck } from "../database/checks.ts";
 import type { MoveBackStep } from "../database/move-back.ts";
 import type { Inventory } from "../database/move-back-inventory.ts";
@@ -27,6 +29,30 @@ export interface DatabaseRun {
   isSearchLimited: boolean;
 }
 
+/** Why Dock's own server could not be set up or started. */
+export type ServerReason = "gone" | "password" | "library" | "space" | "changed" | "busy" | "network" | "other";
+
+export interface PrivateServerRun {
+  phase: "idle" | "installing" | "ready" | "failed";
+  step: "download" | "unpack" | "prepare" | null;
+  percent: number | null;
+  error: ServerReason | null;
+  /** After setting up: the move that can start now. */
+  plan: MovePlan | null;
+}
+
+export interface PrivateServerView {
+  /** false where Dock does not set PostgreSQL up yet. */
+  isOffered: boolean;
+  isSetUp: boolean;
+  isRunning: boolean;
+  downloadBytes: number;
+  diskBytes: number;
+  /** Other servers running on this computer. */
+  servers: LocalServer[];
+  run: PrivateServerRun;
+}
+
 export interface DatabaseView {
   isSupported: boolean;
   engine: string | null;
@@ -39,6 +65,10 @@ export interface DatabaseView {
   owedConnection: { reason: string } | null;
   /** host:port/database while the brain is on PostgreSQL. */
   currentDatabase: string | null;
+  /** The brain is in the server Dock runs on this computer. */
+  isOwnServer: boolean;
+  /** That server is not running: why, for the screen. */
+  ownServerProblem: ServerReason | null;
   /** The server last moved to, to fill the form again. */
   lastAddress: PostgresAddress | null;
   result: MoveResult | null;
@@ -51,6 +81,15 @@ export interface DatabaseCheckAnswer {
   isThisComputer: boolean;
 }
 
+export interface NewBrainAnswer {
+  /** The first setup will make or attach the brain there. */
+  isReady: boolean;
+  /** The database holds a brain with this many pages. */
+  existingPages: number | null;
+  /** What is wrong with the server, when not ready. */
+  checks: DatabaseCheck[];
+}
+
 export interface DatabaseViewMethods {
   getDatabase(): Promise<DatabaseView>;
   /** Changes nothing on the server and stores nothing: the password is kept when a move starts. */
@@ -59,6 +98,16 @@ export interface DatabaseViewMethods {
   createDatabase(request: { address: PostgresAddress; password: string }): Promise<NewDatabase>;
   /** Databases and brain folders the moves left behind; read-only. */
   getDatabaseKept(): Promise<KeptCopies>;
+  getPrivateServer(): Promise<PrivateServerView>;
+  setUpPrivateServer(): Promise<{ started: true }>;
+  cancelPrivateServer(): Promise<{ isDone: boolean }>;
+  useBuiltinDatabase(): Promise<{ isDone: boolean }>;
+  startPrivateServer(): Promise<{ isDone: boolean }>;
+  /** Whether another computer writes this brain, and what waits for it. */
+  getDatabaseWriter(): Promise<WriterOwner>;
+  /** How many pages were written since the move: the old copy does not have them. */
+  getPagesSinceMove(): Promise<{ pages: number }>;
+  chooseNewBrainServer(request: { address: PostgresAddress; password: string; useExisting?: boolean }): Promise<NewBrainAnswer>;
   linkDatabasePages(): Promise<{ isDone: boolean }>;
   moveDatabase(planHash: string): Promise<{ started: true }>;
   inspectDatabaseMove(): Promise<{ started: true }>;

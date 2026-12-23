@@ -2,7 +2,10 @@
 
 import { apiFetch, esc, fmtBytes, fmtTime, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
-import { rowHtml, sectionHtml } from "./set-rows.js";
+import { actions, button, note, rowHtml, sectionHtml } from "./set-rows.js";
+import { fetchWriterOwner, writerOwnerRow } from "./writer-owner-notice.js";
+import { returnRows } from "./settings-database-return.js";
+import { postgresChoiceRows } from "./postgres-choice.js";
 import { BACKUP_STARTED } from "./settings-backup.js";
 
 const POLL_MS = 1000;
@@ -16,11 +19,8 @@ const TERMINAL_COMMAND = "gbrain-dock exec -- gbrain ...";
 const REINDEX_COMMAND = "gbrain-dock exec -- gbrain embed --stale";
 
 const post = (path, body = {}, options = {}) => apiFetch(path, { method: "POST", body: JSON.stringify(body), ...options });
-const button = (id, text, isPrimary = false) => `<button id="${id}" class="btn btn-sm ${isPrimary ? "btn-primary" : ""}" type="button">${esc(text)}</button>`;
 const input = (id, label, { type = "text", value = "", placeholder = "" } = {}) =>
   rowHtml({ label, forId: id, control: `<input id="${id}" class="input mono wide" type="${type}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off">` });
-const note = (html) => `<div class="set-row"><div class="set-text">${html}</div></div>`;
-const actions = (...items) => `<div class="set-row set-row-end">${items.join("")}</div>`;
 
 /** The last server is filled in again: only the password has to be typed. */
 function formRows(last) {
@@ -107,25 +107,10 @@ function owedRows(owed) {
   ];
 }
 
-/** What export and import cannot bring along is counted and listed before anything can start. */
-function moveBackRows(ui) {
-  if (!ui.isMoveBackOpen) return [actions(button("db-move-back-open", t("database.back.open")))];
-  const cancel = button("db-move-back-cancel", t("database.keep"));
-  if (!ui.inventory) return [note(`<div class="set-help">${esc(t("database.back.counting"))}</div>`), actions(cancel)];
-  const { leftBehind, hasOutsideFolders } = ui.inventory;
-  const items = leftBehind.map((item) => `<li>${esc(t(`database.back.lost.${item.kind}`, { count: item.count, tables: item.tables ?? "" }))}</li>`).join("");
-  const lost = items ? `<div class="set-label">${esc(t("database.back.title"))}</div><ul class="set-help">${items}</ul>` : "";
-  const lines = ["database.back.stays", ...(hasOutsideFolders ? ["database.back.folders"] : []), "database.back.reindex"];
-  return [
-    note(`${lost}${lines.map((key) => `<div class="set-help">${esc(t(key))}</div>`).join("")}`),
-    actions(cancel, button("db-backup", t("backup.first")), button("db-move-back", t("database.back.start"), true)),
-  ];
-}
-
 function bodyRows(view, ui) {
   if (!view.isSupported) return [note(`<div class="set-help">${esc(t("database.notOnWindows"))}</div>`)];
   const { run } = view;
-  const where = rowHtml({ label: t("database.where"), help: view.currentDatabase ?? "", control: view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
+  const where = rowHtml({ label: t("database.where"), help: view.currentDatabase ? (view.isOwnServer ? t(view.ownServerProblem === null ? "database.private.current" : "database.private.currentStopped") : view.currentDatabase) : "", control: view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
   if (run.phase === "moving") return [where, ...stepRows(run.step)];
   if (run.phase === "movingBack") {
     const limited = run.step === "embed" ? [note(`<div class="set-help">${esc(t("database.back.embedding"))}</div>`)] : [];
@@ -133,8 +118,12 @@ function bodyRows(view, ui) {
   }
   if (run.phase === "recovering") return [where, note(`<div class="set-help">${esc(t("database.working"))}</div>`)];
   const rows = [where];
+  if (ui.writer) rows.push(writerOwnerRow(ui.writer));
+  if (view.ownServerProblem !== null) rows.push(note(`<div class="set-label">${esc(t("database.private.stopped"))}</div><div class="set-help">${esc(t(`database.private.reason.${view.ownServerProblem}`))}</div>`), actions(button("db-private-start", t("database.private.retry"), true)));
   if (view.owedConnection) rows.push(...owedRows(view.owedConnection));
-  if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div><div class="set-help">${esc(run.refusal ? t(`database.back.reason.${run.refusal.reason}`, run.refusal.values) : run.error)}</div>`));
+  // gbrain's own words stay one press away: the sentence is in the person's language
+  const said = run.refusal ? `<div class="set-help">${esc(t(`database.back.reason.${run.refusal.reason}`, run.refusal.values))}</div>` : `<div class="set-help">${esc(t("database.failedOther"))}</div><details class="set-more"><summary class="muted">${esc(t("database.lossDetails"))}</summary><div class="muted">${esc(run.error ?? "")}</div></details>`;
+  if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div>${said}`));
   // Without a status the move buttons cannot be offered; everything already known stays, with a way to ask again
   if (view.statusError) rows.push(note(`<div class="set-label">${esc(t("database.statusFailed"))}</div><div class="set-help">${esc(view.statusError)}</div>`), actions(button("db-retry", t("database.retryStatus"))));
   if (run.loss) return [...rows, ...lossRows(run.loss)];
@@ -146,20 +135,22 @@ function bodyRows(view, ui) {
     return [...rows, note(`<div class="set-help">${esc(t(hint))}</div>`), actions(...choices)];
   }
   if (view.engine === "postgres") {
-    rows.push(resultRow(view.result), note(`<div class="set-help">${esc(t("database.terminal"))} <span class="mono">${TERMINAL_COMMAND}</span></div>`));
-    if (view.canGoBack) rows.push(actions(button("db-back", t("database.goBack"))));
-    rows.push(...moveBackRows(ui));
+    // The counts of the move are news once; afterwards the card says only where the brain is
+    rows.push(ui.showResult ? resultRow(view.result) : "", note(`<details class="set-more"><summary class="muted">${esc(t("database.terminal"))}</summary><div class="set-help mono">${TERMINAL_COMMAND}</div></details>`));
+    // A copy taken back from a brain another computer writes could never be written here
+    // With the database stopped only the earlier copy can be taken back; without one there is nothing to offer
+    if (!ui.writer && (view.ownServerProblem === null || view.canGoBack)) rows.push(...returnRows(view, ui));
     return rows;
   }
   if (run.keptFolder) rows.push(note(`<div class="set-help">${esc(t("database.back.done"))} <span class="mono">${esc(run.keptFolder)}</span></div>`));
   if (run.isSearchLimited) rows.push(note(`<div class="set-help">${esc(t("database.back.limited"))} <span class="mono">${REINDEX_COMMAND}</span></div>`));
-  if (ui.isFormOpen) rows.push(...formRows(view.lastAddress));
+  if (ui.isFormOpen && ui.server) rows.push(...postgresChoiceRows({ server: ui.server, picked: ui.source, existingRows: formRows(view.lastAddress), readyRows: planRows }));
   return rows;
 }
 
 /** The whole section; redrawn on every state change. The typed address stays while it is only being checked. */
 export function bindDatabaseSection(container) {
-  const ui = { isFormOpen: false, isMoveBackOpen: false, inventory: null, kept: null };
+  const ui = { isFormOpen: false, inventory: null, kept: null, server: null, source: "private", isReturnOpen: false, way: "keep", pagesSince: null, showResult: false, writer: null };
   let view = null;
   let timer = null;
 
@@ -171,8 +162,25 @@ export function bindDatabaseSection(container) {
   const refresh = async () => {
     clearTimeout(timer);
     if (!container.isConnected) return;
+    const wasMoving = view?.run.phase === "moving";
     view = await apiFetch("/api/database");
+    if (wasMoving && view.run.phase === "done") ui.showResult = true;
+    // A setup started earlier is still running or waits for its move: show it again
+    if (!ui.server && view.engine === "pglite" && !BUSY.has(view.run.phase)) {
+      void apiFetch("/api/database/private", { timeoutMs: CHECK_TIMEOUT_MS }).then((server) => {
+        if (server.run.phase === "idle") return;
+        ui.server = server;
+        ui.isFormOpen = true;
+        ui.source = "private";
+        void followSetup();
+      }).catch(() => {}); // a server without these routes keeps the section as it is
+    }
     draw();
+    if (view.engine === "postgres") void fetchWriterOwner().then((writer) => {
+      if (!writer || !container.isConnected) return;
+      ui.writer = writer;
+      draw();
+    });
     // Apart from the section: asking a server for sizes can take a while and must not redraw the form
     if (!BUSY.has(view.run.phase)) void apiFetch("/api/database/kept", { timeoutMs: CHECK_TIMEOUT_MS }).then((kept) => {
       ui.kept = kept; // a later redraw (opening the form) keeps the list
@@ -221,6 +229,18 @@ export function bindDatabaseSection(container) {
   const value = (id) => container.querySelector(id).value;
   const typedRequest = () => ({ address: { host: value("#db-host"), port: Number(value("#db-port")), database: value("#db-name"), user: value("#db-user"), tls: value("#db-tls") }, password: value("#db-password") });
 
+  const refreshServer = async () => {
+    ui.server = await apiFetch("/api/database/private", { timeoutMs: CHECK_TIMEOUT_MS });
+  };
+
+  const followSetup = async () => {
+    clearTimeout(timer);
+    if (!container.isConnected) return;
+    await refreshServer();
+    draw();
+    if (ui.server.run.phase === "installing") timer = setTimeout(() => void followSetup(), POLL_MS);
+  };
+
   const backUpFirst = async () => {
     await post("/api/backup/create");
     document.dispatchEvent(new CustomEvent(BACKUP_STARTED));
@@ -230,8 +250,53 @@ export function bindDatabaseSection(container) {
   function bind() {
     act("#db-open", async () => {
       ui.isFormOpen = true;
+      await refreshServer();
+      // A setup already running, or a server already chosen before, keeps its card
+      if (!ui.server.isOffered || view.lastAddress) ui.source = view.lastAddress && !ui.server.isSetUp ? "existing" : ui.source;
+      if (!ui.server.isOffered) ui.source = "existing";
       draw();
     });
+    for (const radio of container.querySelectorAll('input[name="postgres-source"]')) {
+      radio.addEventListener("change", () => {
+        ui.source = radio.value;
+        draw();
+      });
+    }
+    for (const found of container.querySelectorAll("[data-found-port]")) {
+      found.addEventListener("click", () => {
+        container.querySelector("#db-host").value = "127.0.0.1";
+        container.querySelector("#db-port").value = found.dataset.foundPort;
+      });
+    }
+    act("#db-private-setup", async () => {
+      await post("/api/database/private/setup");
+      await followSetup();
+    });
+    act("#db-private-cancel", async () => {
+      await post("/api/database/private/cancel");
+      await followSetup();
+    });
+    // The whole setup again: it downloads the program when that is what went missing
+    act("#db-private-start", async () => {
+      await post("/api/database/private/setup");
+      for (;;) {
+        await refreshServer();
+        if (ui.server.run.phase !== "installing") break;
+        await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+      }
+      if (ui.server.run.phase === "failed") showToast(t(`database.private.reason.${ui.server.run.error}`), "err");
+      ui.server = null;
+      await refresh();
+    });
+    // The move Dock's own server was set up for: the plan is already kept by the engine
+    if (ui.server?.run.phase === "ready") {
+      act("#db-move", async () => {
+        await post("/api/database/move", { planHash: ui.server.run.plan.planHash });
+        ui.isFormOpen = false;
+        ui.server = null;
+        await refresh();
+      });
+    }
     // Encryption follows the host until the person picks a mode themselves
     const host = container.querySelector("#db-host");
     const tls = container.querySelector("#db-tls");
@@ -259,30 +324,37 @@ export function bindDatabaseSection(container) {
       await post("/api/database/connect", {}, { timeoutMs: CHECK_TIMEOUT_MS });
       await refresh();
     });
-    const showMoveBack = (isOpen) => async () => {
-      ui.isMoveBackOpen = isOpen;
+    // Opening reads what would stay behind and how many pages the old copy lacks; both only read
+    act("#db-return-open", async () => {
+      Object.assign(ui, { isReturnOpen: true, way: "keep", inventory: null, pagesSince: null, showResult: false });
       draw();
-    };
-    act("#db-move-back-open", async () => {
-      ui.inventory = null;
-      await showMoveBack(true)();
       try {
         ui.inventory = await apiFetch("/api/database/left-behind", { timeoutMs: CHECK_TIMEOUT_MS });
+        if (view.canGoBack) ui.pagesSince = (await apiFetch("/api/database/pages-since-move", { timeoutMs: CHECK_TIMEOUT_MS }).catch(() => null))?.pages ?? null;
       } catch (error) {
         // Without the list there is nothing to agree to: close it again
-        ui.isMoveBackOpen = false;
+        ui.isReturnOpen = false;
         draw();
         throw error;
       }
       draw();
     });
-    act("#db-move-back-cancel", showMoveBack(false));
-    act("#db-backup", backUpFirst);
+    act("#db-return-cancel", async () => {
+      ui.isReturnOpen = false;
+      draw();
+    });
+    for (const radio of container.querySelectorAll('input[name="db-way"]')) {
+      radio.addEventListener("change", () => {
+        ui.way = radio.value;
+        draw();
+      });
+    }
     act("#db-move-back", async () => {
-      ui.isMoveBackOpen = false;
+      ui.isReturnOpen = false;
       await post("/api/database/move-back");
       await refresh();
     });
+    act("#db-backup", backUpFirst);
     const startThen = (selector, path, body) => act(selector, async () => {
       await post(path, body?.() ?? {});
       await refresh();

@@ -1,7 +1,8 @@
 // First setup (direction D): welcome > what was found on this PC as one page with one yes > progress > done.
 // Covers the window like the guide. Fed by /api/first-setup/*; the install steps (onboarding view) follow in finish().
 
-import { apiFetch, esc, navigateTo, productName } from "../core.js";
+import { storageBodyHtml, storageScreenHtml, storageSummary } from "./first-setup-storage.js";
+import { apiFetch, esc, navigateTo, productName, showToast } from "../core.js";
 import { knownFeatures, loadTrialFeatures, saveFeature } from "../features.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
@@ -40,7 +41,10 @@ function rowsOf() {
   const rows = [];
   rows.push(brain
     ? { id: "brain", art: "row-brain", fallback: "gbrain", title: t("firstSetup.brainFound", { size: formatSize(brain.sizeBytes) }), sub: state.isBrainSkipped ? t("firstSetup.startEmpty") : t("firstSetup.originalStays"), go: t("firstSetup.change") }
-    : { id: "brain", art: "row-brain", fallback: "gbrain", title: t("firstSetup.noBrain"), sub: t("firstSetup.noBrainHelp") });
+    // A brain found on the person's server is the one that will be used: nothing new is made
+    : state.storage === "existing" && state.serverAnswer && state.serverAnswer.existingPages !== null
+      ? { id: "brain", art: "row-brain", fallback: "gbrain", title: t("firstSetup.serverBrain"), sub: t("firstSetup.serverBrainHelp", { count: state.serverAnswer.existingPages }) }
+      : { id: "brain", art: "row-brain", fallback: "gbrain", title: t("firstSetup.noBrain"), sub: t("firstSetup.noBrainHelp") });
   if (state.tools.length) rows.push({ id: "tools", art: "row-tools", fallback: "harness", title: t("firstSetup.tools"), sub: state.tools.filter((tool) => tool.isOn).map((tool) => tool.name).join(", ") || t("firstSetup.toolsNone"), go: t("firstSetup.change") });
   const counts = state.history;
   rows.push(counts.length
@@ -48,12 +52,15 @@ function rowsOf() {
     : { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsNone"), sub: chatsNoneHelp() });
   // A brain brought over keeps its own search model; only a new brain asks which one to make
   if (state.embedding && !willCopy()) rows.push({ id: "embedding", art: "row-search", fallback: "embedding", title: t("firstSetup.searchTitle"), sub: selectionSummary(state.embedding.view, state.embedding.selection), go: t("firstSetup.change") });
-  rows.push({ id: "where", art: "row-location", fallback: "folders", title: t("firstSetup.where"), sub: t("firstSetup.whereHelp"), go: t("firstSetup.show") });
+  // Only a new brain can be made elsewhere; folded away, the built-in database is already chosen
+  if (state.privateServer && !willCopy()) rows.push({ id: "storage", art: "row-storage", fallback: "folders", title: t("firstSetup.storageTitle"), sub: storageSummary(state.storage), go: t("firstSetup.change") });
+  rows.push({ id: "where", art: "row-location", fallback: "folders", title: t("firstSetup.where"), sub: t(state.storage === "existing" ? "firstSetup.whereServer" : "firstSetup.whereHelp"), go: t("firstSetup.show") });
   // A row shows once the check has found it
   return rows.filter((row) => state.revealed.has(row.id));
 }
 
 function bodyOf(id) {
+  if (id === "storage") return storageBodyHtml(state.storage, state.privateServer, state.serverForm, state.serverAnswer);
   if (id === "brain") return validBrains().length ? existingHtml({ plan: state.plan, isSkipped: state.isBrainSkipped }) : "";
   if (id === "tools") return toolsHtml({ tools: state.tools, isCopyChosen: willCopy(), plan: state.plan, shellPath: state.shellPath });
   if (id === "history") return historyHtml(state.history, state.sessionStorage);
@@ -76,6 +83,7 @@ const topHtml = () => `<header class="fs-top"><img src="/logo.svg" alt="" width=
 const stageHtml = (inner) => `<div class="fs-stage">${topHtml()}<div class="fs-main">${inner}</div></div>`;
 
 const SCREENS = {
+  database: () => storageScreenHtml(state.databaseRun, stageHtml),
   welcome: () => stageHtml(`<div class="fs-hero"><div><h1>${t("firstSetup.welcomeTitle")}</h1><p class="fs-lead">${t("firstSetup.welcomeBody")}</p><button class="btn btn-primary fs-big" type="button" data-fs="start">${t("firstSetup.start")}</button> <button class="btn btn-ghost" type="button" data-fs="join-team">${t("firstSetup.joinTeam")}</button></div>${artSlotHtml("welcome", "gbrain", { size: "xlarge", className: "fs-art fs-art-hero" })}</div>`),
   plan: () => `${stageHtml(`<h2>${t("firstSetup.planTitle")}</h2><p class="fs-lead">${t("firstSetup.planBody")}</p>${rowsOf().map(rowHtml).join("")}${state.isScanning ? `<p class="fs-scanning">${icon("progress", { className: "icon fs-spin" })}${t("firstSetup.scanning")}</p>` : ""}`)}${state.isScanning ? "" : `<footer class="fs-bar"><span class="muted">${esc(planSummary())}</span><button class="btn btn-primary fs-big" type="button" data-fs="go" ${canGo() ? "" : "disabled"}>${t(willCopy() ? "firstSetup.copyAndContinue" : "firstSetup.continue")}</button></footer>`}`,
   progress: () => stageHtml(`<div class="fs-center">${artSlotHtml("importing", "progress", { className: "fs-art fs-art-hero" })}<h2 data-fs-phase>${t("firstSetup.phaseCopy")}</h2><p class="fs-lead" data-fs-bytes>${formatSize(0)} / ${formatSize(state.plan?.sizeBytes ?? 0)}</p><div class="fs-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="fs-actions"><button class="btn" type="button" data-fs="stop">${t("firstSetup.stop")}</button></div></div>`),
@@ -84,7 +92,7 @@ const SCREENS = {
 };
 
 const willCopy = () => validBrains().length > 0 && !state.isBrainSkipped;
-const canGo = () => !willCopy() || (state.plan !== null && !state.plan.blockedBy);
+const canGo = () => (!willCopy() ? state.storage !== "existing" || state.serverAnswer?.isReady === true : state.plan !== null && !state.plan.blockedBy);
 const planSummary = () => [willCopy() && state.plan ? t("firstSetup.needs", { size: formatSize(state.plan.sizeBytes) }) : "", t("firstSetup.continueNote")].filter(Boolean).join(" ");
 const doneSummary = () => [state.applied ? t("firstSetup.doneCopied", { count: state.applied.ledger.fileCount }) : t("firstSetup.doneNothing"), state.failedTools.length ? t("firstSetup.toolsFailed", { tools: state.failedTools.join(", ") }) : ""].filter(Boolean).join(" ");
 
@@ -131,6 +139,9 @@ async function scan() {
     // Without an answer the install goes on with the usual choice
     state.embedding = await loadEmbeddingChoice(state.signal).then((view) => ({ view, selection: startingSelection(view), error: null })).catch(() => null);
     if (state.embedding) await reveal("embedding", startedAt);
+    // Asked here, not on opening: the row appears with the others the check found
+    state.privateServer = await apiFetch("/api/database/private", { signal: state.signal }).catch(() => null);
+    if (state.privateServer) await reveal("storage", Date.now());
     await reveal("where", Date.now());
     state.openRows = new Set(brain ? ["brain"] : ["embedding"]);
     state.isScanning = false;
@@ -215,6 +226,10 @@ function onClick(event) {
   const target = event.target.closest("[data-fs], [data-fs-open]");
   if (!target || !state) return;
   if (target.dataset.fsOpen) return toggleRow(target.dataset.fsOpen);
+  if (target.dataset.fs === "storage-builtin") return void useBuiltinStorage();
+  if (target.dataset.fs === "storage-retry") return void setUpStorage();
+  if (target.dataset.fs === "db-check") return void checkServer(false);
+  if (target.dataset.fs === "db-use") return void checkServer(true);
   const actions = {
     start: scan,
     "join-team": () => navigateTo("guide"),
@@ -259,6 +274,8 @@ async function connectAndFinish() {
 
 /** The press on this screen is the yes: starts the install (only what is missing) and shows its steps (onboarding view). */
 async function finish() {
+  // The server first: a failure here leaves nothing half made and the built-in database one press away
+  if (state.storage === "private" && !willCopy() && !state.isStorageReady) return setUpStorage();
   // On a new install every screen is new: store the trial introductions as seen
   await loadTrialFeatures();
   for (const feature of knownFeatures().filter((item) => item.stage === "trial" && !item.isSeen)) await saveFeature(feature.id).catch(() => {});
@@ -267,7 +284,53 @@ async function finish() {
   navigateTo("onboarding");
 }
 
+async function checkServer(useExisting) {
+  const { host, port, database, user, password } = state.serverForm;
+  const tls = host === "localhost" || host.startsWith("127.") || host === "::1" ? "off" : "require";
+  try {
+    state.serverAnswer = (await post("/api/database/new-brain", { address: { host, port: Number(port), database, user, tls }, password, useExisting }, { timeoutMs: 120000 }));
+  } catch (error) {
+    showToast(error.message, "err");
+  }
+  paint();
+}
+
+async function setUpStorage() {
+  state.screen = "database";
+  state.databaseRun = { phase: "installing", step: "download", percent: null };
+  paint(true);
+  await post("/api/database/private/setup", {}).catch((error) => void (state.databaseRun = { phase: "failed", error: "other" }));
+  while (state?.screen === "database" && state.databaseRun.phase === "installing") {
+    await wait(1000);
+    const view = await apiFetch("/api/database/private", { signal: state.signal }).catch(() => null);
+    if (!view || state?.screen !== "database") continue;
+    state.databaseRun = view.run.phase === "idle" ? state.databaseRun : view.run;
+    paint();
+  }
+  if (state?.databaseRun.phase !== "ready") return paint();
+  state.isStorageReady = true;
+  await finish();
+}
+
+async function useBuiltinStorage() {
+  state.storage = "builtin";
+  state.screen = "plan";
+  await post("/api/database/private/cancel", {}).catch(() => {});
+  await post("/api/database/private/use-builtin", {});
+  await finish();
+}
+
 function onChange(event) {
+  if (event.target.dataset.fsDb) {
+    state.serverForm[event.target.dataset.fsDb] = event.target.value.trim();
+    state.serverAnswer = null; // another address has not been checked
+    return;
+  }
+  if (event.target.matches('input[name="fs-storage"]')) {
+    state.storage = event.target.value;
+    if (state.storage === "builtin") void post("/api/database/private/use-builtin", {}).catch(() => {});
+    return paint();
+  }
   if (state.embedding && applyEmbeddingEvent(event, state.root, state.embedding.selection)) {
     state.embedding.error = null;
     const summary = state.root.querySelector('[data-fs-row="embedding"] .fs-row-text small');
@@ -292,7 +355,7 @@ export const startFirstSetupAtCheck = () => void (shouldStartAtCheck = true);
 
 export async function renderFirstSetup(root, ctx) {
   if (ctx.refresh && state) return;
-  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], sessionStorage: { isSessionStorageOn: null, isSecretMaskingOn: null }, openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, embedding: null, applied: null, failedTools: [], error: null, failureCode: null, retry: null };
+  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], sessionStorage: { isSessionStorageOn: null, isSecretMaskingOn: null }, openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, embedding: null, applied: null, failedTools: [], error: null, failureCode: null, retry: null, privateServer: null, storage: "builtin", isStorageReady: false, databaseRun: null, serverForm: { host: "localhost", port: "5432", database: "", user: "", password: "" }, serverAnswer: null };
   root.onclick = onClick;
   root.onchange = onChange;
   root.oninput = (event) => void (event.target.matches("[data-embedding-url]") && onChange(event));

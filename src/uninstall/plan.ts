@@ -6,7 +6,7 @@ import { join, sep } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { quoteName } from "../database/checks.ts";
 import { listAsideFolders } from "../database/aside-folder.ts";
-import { knownDatabases } from "../database/kept-copies.ts";
+import { currentDatabaseName, knownDatabases } from "../database/kept-copies.ts";
 import { isOwnServerUrl } from "../database/private-server.ts";
 import { holdsOwnBrain, privateDatabaseFolder } from "../database/private-server-uninstall.ts";
 import { defaultDocsFolderPath } from "../core/docs-default.ts";
@@ -131,13 +131,16 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   const hasOwnPages = !!ownDatabase && holdsOwnBrain(ctx);
   if (ownDatabase && choices.brain && !hasOwnPages) await add("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase);
   else if (ownDatabase) await keep("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase, hasOwnPages ? "uninstall.reason.ownBrainInDatabase" : "uninstall.reason.privateKeptWithPassword");
+  // Deleting this folder takes away the right to write into the database the brain is in now; the backup keeps it
+  const writerDatabase = brainDeleteDirs.some((dir) => brainDir === dir || brainDir.startsWith(dir + sep)) ? currentDatabaseName(brainDir) : null;
   for (const known of knownDatabases(ctx, brainDir)) {
     if (ownDatabase && known && isOwnServerUrl(ctx, known.url)) continue;
     // An address that cannot be read is neither printed nor turned into a DROP line: the password may be inside
     const reason = known && choices.brain && !isOwnBrain
       ? m("uninstall.reason.dropYourself", { product: DISPLAY_NAME, statement: `DROP DATABASE ${quoteName(known.database)};` })
       : m("uninstall.reason.onServer", { product: DISPLAY_NAME });
-    keeps.push({ id: "database", label: known ? m("uninstall.plan.database", { url: known.name }) : m("uninstall.plan.databaseUnreadable"), path: null, bytes: null, reason });
+    const note = known && known.name === writerDatabase ? ` ${m("uninstall.reason.writerInBackup", { dir: brainDir })}` : "";
+    keeps.push({ id: "database", label: known ? m("uninstall.plan.database", { url: known.name }) : m("uninstall.plan.databaseUnreadable"), path: null, bytes: null, reason: reason + note });
   }
   const ollama = byKind(items, "ollama");
   // What goes is what the screen lists: the Ollama folder and the models folder; ~/.ollama as a whole (its keys) is never touched

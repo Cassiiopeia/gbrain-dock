@@ -5,6 +5,9 @@
 // --silent is --install for software distribution (commands below).
 // --install also installs what is missing, in order: bun, gbrain, Ollama, the embedding model.
 
+import { databasePassword } from "../core/database-secret.ts";
+import { brainPages } from "../database/checks.ts";
+import { isPrivateServerSetUp, shareWithBrain, startPrivateServer } from "../database/private-server.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyAutostart, planAutostart, type AutostartPlan, type RegRunner } from "../core/autostart.ts";
@@ -199,7 +202,15 @@ async function applyApiKey(ctx: Ctx, request: SetupRequest, step: SetupStep): Pr
 
 async function runExclusiveStep(ctx: Ctx, gbrain: GbrainRunner, step: SetupStep): Promise<void> {
   if (step.id === "brain-init") {
-    await initBrain(ctx, gbrain);
+    // Chosen on the first setup, and only saved once the server was up
+    if (ctx.config.database.newBrain === "private" && isPrivateServerSetUp(ctx)) {
+      const url = (await startPrivateServer(ctx))!;
+      await shareWithBrain(ctx);
+      await initBrain(ctx, gbrain, url);
+    } else if (ctx.config.database.newBrain === "existing" && ctx.config.database.url) {
+      const { url } = ctx.config.database;
+      await initBrain(ctx, gbrain, url, (await brainPages(url, databasePassword(ctx) ?? "")) !== null);
+    } else await initBrain(ctx, gbrain);
   } else if (step.id === "ai-config") {
     const change = aiDiff(ctx).change;
     if (Object.keys(change).length) {

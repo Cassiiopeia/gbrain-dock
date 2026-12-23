@@ -20,7 +20,7 @@ import { findFreePort } from "../serve/ports.ts";
 import { passwordlessUrl } from "./address.ts";
 import { readDatabaseUrl } from "./kept-copies.ts";
 import { checkDatabase, openByUrl, type DatabaseCheck } from "./checks.ts";
-import { checkThisComputer, installProgram, isProgramInstalled } from "./private-server-install.ts";
+import { checkThisComputer, type InstallDeps, installProgram, isProgramInstalled } from "./private-server-install.ts";
 import { serverLayout, type ServerLayout } from "./private-server-layout.ts";
 import { createCluster, endLeftovers, folderIdentifier, postmasterPid, removeStalePidFile, resetPassword, SERVER_USER, serverProcesses, startProcess, stopProcess } from "./private-server-process.ts";
 
@@ -35,6 +35,7 @@ interface ServerRecord {
 
 export interface PrivateServerState {
   isSetUp: boolean;
+  isProgramThere: boolean;
   isRunning: boolean;
   url: string | null;
   dataDir: string;
@@ -189,14 +190,17 @@ async function replaceLostPassword(ctx: Ctx, layout: ServerLayout, probe?: Keych
 
 export interface SetUpDeps {
   keychain?: KeychainProbe;
+  /** The screen passes a fetch it can cancel. */
+  fetch?: InstallDeps["fetch"];
 }
 
 /** From nothing to a running server; every step is skipped when its result is already there. */
 export async function setUpPrivateServer(ctx: Ctx, onProgress?: ProgressFn, deps: SetUpDeps = {}): Promise<SetUpResult> {
   await checkThisComputer(ctx);
+
   const layout = serverLayout(ctx);
   return exclusive(layout, async () => {
-    await installProgram(ctx, onProgress);
+    await installProgram(ctx, onProgress, { fetch: deps.fetch });
     if (!existsSync(join(layout.data, "PG_VERSION"))) {
       // Stored first: a database folder whose password was never saved could not be opened again
       let secret = await getSecret(ctx, SECRET);
@@ -251,7 +255,7 @@ export async function privateServerState(ctx: Ctx): Promise<PrivateServerState> 
   const layout = serverLayout(ctx);
   const record = readRecord(layout);
   const isSetUp = isPrivateServerSetUp(ctx);
-  return { isSetUp, isRunning: isSetUp && isProgramInstalled(layout) && (await isRunning(ctx, layout)), url: record && isSetUp ? urlFor(record.port) : null, dataDir: layout.data };
+  return { isSetUp, isProgramThere: isProgramInstalled(layout), isRunning: isSetUp && isProgramInstalled(layout) && (await isRunning(ctx, layout)), url: record && isSetUp ? urlFor(record.port) : null, dataDir: layout.data };
 }
 
 /** Every database of this server that holds a person's data, for the copy uninstall makes. */
@@ -276,6 +280,9 @@ export function isOwnServerUrl(ctx: Ctx, databaseUrl: string): boolean {
 }
 
 let retry: ReturnType<typeof setTimeout> | null = null;
+let startError: string | null = null;
+/** Why the last start with Dock failed, for the screen. */
+export const lastServerError = (): string | null => startError;
 
 /**
  * Starts the database with Dock. A failure must not stop or hold up Dock: the reason goes to Dock's log and the
@@ -286,8 +293,10 @@ export async function startWithDock(ctx: Ctx): Promise<void> {
   retry = null;
   try {
     await startPrivateServer(ctx, START_LOCK_WAIT_MS);
+    startError = null;
   } catch (error) {
     // Dock goes on: what needs the database says so itself, and the start is tried again
+    startError = errorMessage(error);
     makeAppLog(ctx).error("database", `${errorMessage(error)} (trying again in ${RETRY_MS / 1000} s)`);
     retry = setTimeout(() => void startWithDock(ctx), RETRY_MS);
     retry.unref?.();

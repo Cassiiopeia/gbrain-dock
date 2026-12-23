@@ -20,6 +20,8 @@ GBrain-Dock downloads a few things on first setup and talks to an LLM afterwards
 
 Loopback addresses (`127.0.0.1`, `localhost`) never go through the proxy.
 
+To give many computers the same values, and lock them, see [admin-rollout.md](admin-rollout.md).
+
 ## Every network call
 
 `gbrain-dock doctor` lists which of these settings are active and tries the proxy and each mirror once.

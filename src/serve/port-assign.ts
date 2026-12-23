@@ -2,6 +2,7 @@
 // config.json, rewrite the harness connections gbrain-dock installed (they embed the ports) and leave a notice for the
 // web UI and the tray. Ports held by this gbrain-dock itself never count as taken, and the other program is never stopped.
 
+import { fixedSetting } from "../core/admin-settings.ts";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { applyConfigPatch } from "../commands/config.ts";
@@ -170,7 +171,7 @@ export function recordPortChange(ctx: Ctx, move: PortMove, shownBy: number | nul
  */
 export async function movePort(ctx: Ctx, name: PortName, deps: PortAssignDeps & { shownBy?: number | null } = {}): Promise<PortMove | null> {
   const from = ctx.config[name];
-  if (loadConfig(ctx.stateDir)[name] !== from) return null;
+  if (loadConfig(ctx.stateDir)[name] !== from || fixedSetting(ctx.stateDir, name)) return null;
   const to = await pickPort(ctx, name, deps);
   if (to === null) return null;
   applyConfigPatch(ctx, { [name]: to });

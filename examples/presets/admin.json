@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "settings": {
+    "network": { "proxy": "http://proxy.example.internal:8080", "noProxy": ".example.internal" },
+    "paths": { "caFile": "C:/certs/company-ca.pem" },
+    "update": { "check": false }
+  },
+  "locked": ["network.proxy", "update.check"]
+}

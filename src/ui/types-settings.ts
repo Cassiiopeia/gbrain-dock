@@ -47,7 +47,14 @@ export interface SummarySettings {
   timeoutSeconds: number;
 }
 
+/** Settings an administrator fixed, and what was left out of the admin file or environment (never a value). */
+export interface AdminSettingsView {
+  fixed: { key: string; source: "file" | "env" }[];
+  problems: { reason: string; key: string | null; where: string }[];
+}
+
 export interface SettingsView {
+  admin?: AdminSettingsView;
   port: number;
   uiPort: number;
   /** Release feed override (config.update.source); null: the public GitHub Releases feed. */

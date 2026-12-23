@@ -1929,5 +1929,16 @@
   "status.off": "Off",
   "health.groupEngine": "Engine",
   "health.groupKnowledge": "My knowledge",
-  "health.groupConnections": "Connections"
+  "health.groupConnections": "Connections",
+  "adminLock.title": "Set by your administrator",
+  "adminLock.about": "These values apply to this computer and cannot be changed here.",
+  "adminLock.locked": "Set by your administrator",
+  "adminLock.env": "Set by an environment variable",
+  "adminLock.ignored": "Ignored",
+  "adminLock.problem.broken_file": "The administrator file cannot be read. It is not JSON with version 1.",
+  "adminLock.problem.untrusted_file": "Anyone on this computer can change this file, so none of it is used.",
+  "adminLock.problem.unknown_key": "Unknown setting name.",
+  "adminLock.problem.secret_refused": "Keys and passwords are not taken from the administrator file or environment.",
+  "adminLock.problem.bad_value": "The value does not fit this setting.",
+  "adminLock.problem.lock_without_setting": "Locked without a value."
 }

@@ -1,12 +1,14 @@
-// gbrain-dock setup [--api-key-file <path> | --api-key-stdin] [--docs <dir;dir>] [--ca-file <pem>] [--install] [--autostart] [--apply]
+// gbrain-dock setup [--api-key-file <path> | --api-key-stdin] [--docs <dir;dir>] [--ca-file <pem>] [--install] [--autostart] [--apply [--silent]]
 // Without --apply it prints the plan. With --apply it writes config.json, stores the API key, initializes the brain,
 // writes the gbrain AI settings and issues the MCP token. Steps that need the brain to themselves run as one
 // maintenance-queue job when `gbrain-dock serve` is running (the CLI then delegates to the engine API), else directly.
+// --silent is --install for software distribution (commands below).
 // --install also installs what is missing, in order: bun, gbrain, Ollama, the embedding model.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyAutostart, planAutostart, type AutostartPlan, type RegRunner } from "../core/autostart.ts";
+import { assertSettable, removeAdminKeys } from "../core/admin-settings.ts";
 import { brainConfigPath, inspectBrain } from "../core/brain.ts";
 import { configPath, type DocsFolder } from "../core/config.ts";
 import { isDefaultDocsDecided, plannedDefaultDocsFolder, settleDefaultDocsFolder } from "../core/docs-default.ts";
@@ -21,6 +23,7 @@ import type { ParsedArgs } from "../cli.ts";
 import { connectEngine, type EngineClient } from "../serve/client.ts";
 import { probeHealth } from "../serve/probes.ts";
 import { applyBunPathStep, applyInstalls, markStep, planBunPathStep, planGbrainInstall, planOllama, type InstallDeps, type SetupStep } from "./setup-install.ts";
+import { assertSilentTarget, silentChecked } from "./setup-silent.ts";
 import { applyPorts, planPorts, type SetupPortDeps } from "./setup-ports.ts";
 import { assertSetupTarget, aiDiff, brainInitArgs, initBrain, issueMcpToken, writeBrainAi } from "./setup-brain.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -83,6 +86,7 @@ function planConfig(ctx: Ctx, request: SetupRequest): ConfigPlan {
   const file = configPath(ctx.stateDir);
   const read = readJsonObject(file);
   if (read.state === "invalid") throw new DockError("config_invalid", `${file} is invalid: ${read.error}`, `fix or delete ${file}`);
+  if (request.caFile !== undefined) assertSettable(ctx.stateDir, ["paths", "caFile"], request.caFile);
   if (request.caFile && !existsSync(request.caFile)) throw new DockError("ca_file_missing", `CA file not found: ${request.caFile}`);
   const changes: string[] = [];
   if (read.state === "missing") changes.push("create with defaults");
@@ -167,6 +171,8 @@ function applyConfig(ctx: Ctx, request: SetupRequest, plan: ConfigPlan): void {
   if (step.kind !== "write") return;
   try {
     const base: Record<string, unknown> = read.state === "ok" ? read.value : (structuredClone(ctx.config) as unknown as Record<string, unknown>);
+    // The administrator's values stay in their own file
+    if (read.state !== "ok") removeAdminKeys(ctx.stateDir, base);
     if (docsFolders) setPointer(base, ["docsFolders"], docsFolders);
     if (request.caFile !== undefined) setPointer(base, ["paths", "caFile"], request.caFile);
     if (defaultDocs) settleDefaultDocsFolder(ctx, defaultDocs);
@@ -353,7 +359,10 @@ export function setupResult(run: SetupRun, apply: boolean): CommandResult {
 }
 
 export async function setupCommand(ctx: Ctx, args: ParsedArgs, deps: SetupDeps = {}): Promise<CommandResult> {
+  const isSilent = args.flags.silent === true;
+  if (isSilent) assertSilentTarget(ctx);
   const request = await setupRequestFromArgs(args, deps);
+  if (isSilent) request.installMissing = true;
   const opts: SetupOptions = { autostart: args.flags.autostart === true };
   if (ctx.apply && !deps.exclusive) {
     const engine = deps.engine !== undefined ? deps.engine : await connectEngine(ctx, { fetch: deps.fetch });
@@ -372,8 +381,8 @@ export async function setupCommand(ctx: Ctx, args: ParsedArgs, deps: SetupDeps =
         step.error = errorMessage(e);
       }
       (delegated.data as { steps: SetupStep[] }).steps.push(step);
-      return delegated;
+      return silentChecked(delegated, isSilent);
     }
   }
-  return setupResult(await runSetup(ctx, request, deps, opts), ctx.apply);
+  return silentChecked(setupResult(await runSetup(ctx, request, deps, opts), ctx.apply), isSilent);
 }

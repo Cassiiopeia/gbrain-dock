@@ -1,6 +1,8 @@
 // EngineAdapter over the gbrain-dock engine API (ENGINE_ROUTES) via an EngineClient.
 // Features the engine lacks throw UiUnavailableError instead of returning invented data.
 
+import type { AppConfig } from "../core/config.ts";
+import type { AdminSettingsView } from "./types-settings.ts";
 import { existsSync } from "node:fs";
 import type { EngineStatus } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -258,8 +260,9 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
   const { ctx } = deps;
 
   async function settings(): Promise<SettingsView> {
-    const config = await calls.getConfig();
+    const { config, admin } = await calls.call<{ config: AppConfig; admin?: AdminSettingsView }>("GET", "/config");
     return {
+      admin,
       port: config.port,
       uiPort: config.uiPort,
       hasApiKey: hasSecret(ctx, "api-key"),

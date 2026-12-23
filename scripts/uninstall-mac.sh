@@ -55,11 +55,11 @@ fi
 
 echo
 echo "What would happen:"
-"$BIN" uninstall $FLAGS
+"$BIN" uninstall $FLAGS --text
 echo
 
 if ask "Remove GBrain-Dock as listed above?"; then
-  "$BIN" uninstall --apply $FLAGS
+  "$BIN" uninstall --apply $FLAGS --text
 else
   echo "Nothing was changed."
 fi

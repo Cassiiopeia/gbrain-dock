@@ -16,6 +16,7 @@ import { brainCounts } from "../database/move-back.ts";
 import { measureFolder } from "../onboarding/brain-discovery.ts";
 import { freeBytesAt } from "../uninstall/backup.ts";
 import { dumpDatabase, dumpedCounts, serverMajor, tableCounts } from "./postgres.ts";
+import { ownServerToolFolders } from "../database/private-server.ts";
 import { findPostgresTools, type PostgresTools } from "./postgres-tools.ts";
 import { BackupRefusal } from "./refusal.ts";
 import { type BackupInfo, type Backup, BACKUP_PREFIX, backupFolder, BRAIN_PART, DUMP_PART, INFO_FILE, PARTIAL_SUFFIX, removePartialBackups, STORAGE_PART } from "./store.ts";
@@ -97,7 +98,7 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
   const password = databasePassword(ctx) ?? "";
   const storage = config.storage;
   const storagePath = storage?.backend === "local" && storage.localPath && !isInsideFolder(brain, storage.localPath) && existsSync(storage.localPath) ? storage.localPath : null;
-  const tools = engine === "postgres" ? await (deps.tools ?? (async (major) => findPostgresTools(major, ctx.env)))(await serverMajor(url, password)) : null;
+  const tools = engine === "postgres" ? await (deps.tools ?? (async (major) => findPostgresTools(major, ctx.env, ownServerToolFolders(ctx, url))))(await serverMajor(url, password)) : null;
 
   // Asked before anything is stopped or written; a built-in brain needs the room twice, to be opened and counted
   const size = measureFolder(brain).sizeBytes + (storagePath ? measureFolder(storagePath).sizeBytes : 0) + (engine === "postgres" ? await databaseBytes(url, password) : 0);

@@ -21,7 +21,7 @@ import { passwordlessUrl } from "./address.ts";
 import { checkDatabase, openByUrl, type DatabaseCheck } from "./checks.ts";
 import { checkThisComputer, installProgram, isProgramInstalled } from "./private-server-install.ts";
 import { serverLayout, type ServerLayout } from "./private-server-layout.ts";
-import { createCluster, endLeftovers, folderIdentifier, postmasterPid, SERVER_USER, serverProcesses, startProcess, stopProcess } from "./private-server-process.ts";
+import { createCluster, endLeftovers, folderIdentifier, postmasterPid, removeStalePidFile, SERVER_USER, serverProcesses, startProcess, stopProcess } from "./private-server-process.ts";
 
 const DATABASE = "gbrain";
 const SECRET = "private-server-password" as const;
@@ -109,6 +109,7 @@ async function bringUp(ctx: Ctx, layout: ServerLayout): Promise<number> {
     return record.port;
   }
   await endLeftovers(ctx, layout);
+  if (await removeStalePidFile(ctx, layout)) makeAppLog(ctx).info("database", "removed a postmaster.pid left by a server that is gone");
   const wanted = record?.port ?? FIRST_PORT;
   const port = await findFreePort(wanted, [ctx.config.port, ctx.config.uiPort]);
   if (port === null) throw new DockError("internal", `no free port from ${wanted} upward on this PC`);
@@ -164,6 +165,18 @@ export async function setUpPrivateServer(ctx: Ctx, onProgress?: ProgressFn): Pro
 /** Hands the server's password to gbrain, for a brain that lives in this server. */
 export async function shareWithBrain(ctx: Ctx): Promise<void> {
   await storeDatabasePassword(ctx, await password(ctx));
+}
+
+/**
+ * For backup and restore of a brain in Dock's own server: its own pg_dump and pg_restore, which match it and do not
+ * go away with another PostgreSQL. Undefined for any other server.
+ */
+export function ownServerToolFolders(ctx: Ctx, databaseUrl: string): string[] | undefined {
+  const layout = serverLayout(ctx);
+  const record = readRecord(layout);
+  if (!record || !isProgramInstalled(layout)) return undefined;
+  const { hostname, port } = new URL(databaseUrl);
+  return hostname === LOOPBACK_HOST && Number(port) === record.port ? [layout.bin] : undefined;
 }
 
 export const isPrivateServerSetUp = (ctx: Ctx) => existsSync(join(serverLayout(ctx).data, "PG_VERSION"));

@@ -1,17 +1,19 @@
-// The one PostgreSQL build the private server runs, and the pgvector files built for exactly that build.
+// The one PostgreSQL build the private server runs on each system, and the pgvector files built for exactly that build.
 
 import vectorSql from "../../assets/postgres/windows-x64/vector--1.0.0.sql" with { type: "file" };
 import vectorControl from "../../assets/postgres/windows-x64/vector.control" with { type: "file" };
 import vectorDll from "../../assets/postgres/windows-x64/vector.dll" with { type: "file" };
 import vectorLicense from "../../assets/postgres/windows-x64/pgvector-LICENSE.txt" with { type: "file" };
 
-export const POSTGRES = {
-  version: "17.12",
-  major: "17",
-  zipName: "postgresql-17.12-4-windows-x64-binaries.zip",
-  zipBytes: 386_261_230,
-  zipSha256: "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08",
+const ZIPS = {
+  win32: { zipName: "postgresql-17.12-4-windows-x64-binaries.zip", zipBytes: 386_261_230, zipSha256: "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08" },
+  /** Universal (arm64 and x86_64), notarized by EDB; EDB publishes no checksum, this is the one of the file read */
+  darwin: { zipName: "postgresql-17.12-2-osx-binaries.zip", zipBytes: 448_842_681, zipSha256: "4b7e66ece32a349efc2bb3f72d0596694486f4fea779520665091b4a45b1f034" },
 } as const;
+
+export const PGVECTOR_VERSION = "1.0.0";
+export const POSTGRES = { version: "17.12", major: "17", ...ZIPS[process.platform === "darwin" ? "darwin" : "win32"] } as const;
+export const ZIP_PARTS_MACOS = ["pgsql/bin/*", "pgsql/lib/*", "pgsql/share/*", "pgsql/server_license.txt", "pgsql/commandlinetools_3rd_party_licenses.txt"];
 
 /** Built by .github/workflows/pgvector-windows.yml; `target` is relative to the program folder. */
 export const PGVECTOR_FILES = [
@@ -37,4 +39,4 @@ export function isUnused(folder: "bin" | "lib", name: string): boolean {
 }
 
 /** Room asked for before the download: the zip, the unpacked program, a new database and its write-ahead log. */
-export const NEEDED_BYTES = POSTGRES.zipBytes + 500 * 1024 * 1024;
+export const NEEDED_BYTES = POSTGRES.zipBytes + 600 * 1024 * 1024;

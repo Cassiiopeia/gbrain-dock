@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.33.7  
-**Last updated:** 2026-12-23T06:56:42Z  
+**Current version:** 0.33.8  
+**Last updated:** 2026-12-23T11:42:05Z  
+
+---
+
+## [0.33.8] - 2026-12-23
+
+**PR:** #431  
+
+**Bug fixes**
+- On macOS, the address is shown when the browser does not open.
+- On Windows, a window left over from an older version is reported.
 
 ---
 

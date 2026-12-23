@@ -191,9 +191,12 @@ async function runLauncher(argv: string[]): Promise<{ result: CommandResult; exi
   return outcome;
 }
 
+// Set for every process gbrain-dock starts (the window, serve): their results must not show up in a person's terminal
+const STARTED_BY_DOCK = "GBRAIN_DOCK_CHILD";
+
 /** The GUI exe has no console: to a terminal user the text goes to the shell's console, to a pipe or file through stdout. */
-async function printOutput(output: string): Promise<void> {
-  if (process.platform === "win32") {
+async function printOutput(output: string, isStartedByDock: boolean): Promise<void> {
+  if (process.platform === "win32" && !isStartedByDock) {
     const { writeToTerminal } = await import("./core/console-window.ts");
     if (await writeToTerminal(output)) return;
   }
@@ -204,6 +207,8 @@ async function printOutput(output: string): Promise<void> {
 
 if (import.meta.main) {
   const argv = process.argv.slice(2);
+  const isStartedByDock = process.env[STARTED_BY_DOCK] === "1";
+  process.env[STARTED_BY_DOCK] = "1";
   // Before any parsing: everything after "--" goes to gbrain, and its output is gbrain's own, not a JSON result.
   if (argv[0] === "exec") process.exit(await (await import("./commands/exec.ts")).execGbrain(argv.slice(1)));
   const parsed = parseArgs(argv);
@@ -214,6 +219,6 @@ if (import.meta.main) {
   const code = parseArgs(argv).command === "ui-window" ? (await import("./commands/ui-window.ts")).windowExitCode(result.code, result.ok) : exitCode;
   // The launcher prints one line; every other command prints indented JSON.
   const output = (isLaunch ? JSON.stringify(result) : JSON.stringify(result, null, 2)) + "\n";
-  await printOutput(output);
+  await printOutput(output, isStartedByDock);
   process.exit(code);
 }

@@ -227,10 +227,12 @@ export function bindDatabaseSection(container) {
     const host = container.querySelector("#db-host");
     const tls = container.querySelector("#db-tls");
     if (host && tls) {
-      let isTlsPicked = !!view.lastAddress;
+      let isTlsPicked = false;
       const follow = () => {
-        const isLocal = isLocalHost(host.value.trim().toLowerCase());
-        if (!isTlsPicked) tls.value = isLocal ? "off" : "require";
+        const typed = host.value.trim().toLowerCase();
+        const isLocal = isLocalHost(typed);
+        // The last choice belongs to the last server only: another host starts from its own default
+        if (!isTlsPicked) tls.value = typed === view.lastAddress?.host.toLowerCase() ? view.lastAddress.tls : isLocal ? "off" : "require";
         container.querySelector("#db-unencrypted").hidden = isLocal || tls.value !== "off";
       };
       host.addEventListener("input", follow);

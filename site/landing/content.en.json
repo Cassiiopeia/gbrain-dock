@@ -2,103 +2,175 @@
   "lang": "en",
   "page": "index.html",
   "title": "GBrain-Dock: your AI coding tools, sharing one memory",
-  "description": "GBrain-Dock puts gbrain on your computer in one click, keeps it running, connects your AI coding tools to it and saves your sessions (summarized once you connect an AI model), even on closed networks.",
-  "brand": "GBrain-Dock",
-  "mark": "G",
-  "accent": "#6b3fd4", "accent_deep": "#5228b0", "tint": "#ece5fb", "ring": "#ddd0f7",
-  "repo_url": "https://github.com/Cassiiopeia/gbrain-dock",
+  "description": "Download it, start it, and Claude Code, Codex, Cursor, omp and pi share one gbrain memory. Free and open source for Windows and macOS.",
   "skip": "Skip to content",
-  "nav_label": "On this page", "links_label": "Other pages",
-  "nav": {"features": "Features", "start": "Get started", "fit": "Is it for you?", "faq": "FAQ"},
-  "docs": {"label": "Docs", "href": "docs/providers"},
-  "other": {"href": "ko/", "lang": "ko", "name": "한국어"},
-  "alternates": [
-    {"lang": "en", "href": "https://cassiiopeia.github.io/gbrain-dock/"},
-    {"lang": "ko", "href": "https://cassiiopeia.github.io/gbrain-dock/ko/"},
-    {"lang": "zh-CN", "href": "https://cassiiopeia.github.io/gbrain-dock/zh/"}
+  "nav_label": "On this page",
+  "links_label": "Language and source",
+  "nav": [
+    [
+      "Install",
+      "#install"
+    ],
+    [
+      "Features",
+      "#features"
+    ],
+    [
+      "FAQ",
+      "#faq"
+    ],
+    [
+      "Docs",
+      "docs/providers"
+    ]
+  ],
+  "others": [
+    {
+      "href": "ko/",
+      "lang": "ko",
+      "name": "한국어"
+    }
   ],
   "hero": {
-    "tag": "One-click gbrain for Windows and macOS",
-    "h1_1": "Your AI coding tools,",
-    "h1_em": "sharing",
-    "h1_3": "one memory",
-    "lead": "GBrain-Dock puts <a href=\"https://github.com/garrytan/gbrain\">gbrain</a> on your computer in one click, keeps it running, connects your tools to it and saves your sessions (summarized once you connect an AI model), even on closed networks. No knowledge server to set up by hand.",
-    "cta": "Get started", "cta_href": "#start",
-    "second": "See the screens", "second_href": "tour"
+    "h1": "Your AI coding tools, sharing one memory",
+    "lead": "What you decide in Claude Code, Codex knows too. Download it, start it, and gbrain is installed and connected to your tools."
   },
-  "card": {"title": "First start", "lines": [
-    "{m}# 5-10 minutes, mostly downloads{/m}",
-    "{g}done{/g}  bun, gbrain",
-    "{g}done{/g}  brain, with the LLM you chose",
-    "{g}done{/g}  Ollama, embedding model",
-    "{g}done{/g}  server on 127.0.0.1",
-    "{a}next{/a}  the AI tools you tick"
-  ]},
-  "output": {"title": "every 5 minutes", "lines": [
-    "check everything",
-    "{g}repair what stopped{/g}",
-    "{m}updates come with a rollback{/m}"
-  ]},
-  "quote": "Install a runtime, gbrain, a server, an embedding model and every tool's MCP config by hand, or download one file.",
-  "features": {
-    "title": "The parts that are easy to get wrong",
-    "lead": "gbrain is a normal npm package. GBrain-Dock does the parts that are tedious to set up and to keep right.",
-    "items": [
-      {"h": "One brain per computer", "p": "Notes and sessions stay on your machine. The gbrain server listens on <code>127.0.0.1</code> only."},
-      {"h": "One-click setup", "p": "Installs bun, gbrain and a local embedding model and starts the server. No admin rights; everything lives in your user folder."},
-      {"h": "Connects your AI tools", "p": "Finds Claude Code, Codex, Cursor, omp and pi profiles. A preview first, edits only inside marked blocks, a backup and a receipt, and a switch that disconnects again."},
-      {"h": "Session summaries", "p": "Conversations from your tools are saved and searchable. With an AI model connected they are summarized into worklog pages."},
-      {"h": "Any LLM", "p": "OpenAI, Anthropic, Gemini, <code>claude -p</code>, Ollama, or your own OpenAI- or Gemini-compatible gateway. API keys are stored with Windows DPAPI or the macOS Keychain."},
-      {"h": "Closed-network ready", "p": "Proxy, company CA, TLS switch, npm mirror, Ollama mirror and a self-hosted update feed are all settings."}
-    ]
+  "download": {
+    "windows": "Download for Windows",
+    "mac": "Download for Mac",
+    "note": "Free and open source · Windows 10/11, macOS 12+ ·",
+    "intel": "Intel Mac"
   },
-  "start": {
-    "title": "Get started",
-    "lead": "Download from the <a href=\"https://github.com/Cassiiopeia/gbrain-dock/releases/latest\">latest release</a>. Step-by-step install with screenshots is on <a href=\"tour\">Screenshots and install</a>.",
-    "steps": [
-      {"h": "Download and start it", "p": "Windows: double-click the exe; it copies itself to <code>%LOCALAPPDATA%\\gbrain-dock\\</code>. macOS (experimental): open the dmg and drag GBrain-Dock into Applications. The setup page opens in your browser.", "tabs": [
-        {"label": "Windows 10/11", "code": "gbrain-dock.exe"},
-        {"label": "macOS 12+", "code": "GBrain-Dock-<version>-macos-arm64.dmg   # Apple Silicon\nGBrain-Dock-<version>-macos-x64.dmg     # Intel"}
-      ]},
-      {"h": "Choose your LLM and save", "p": "Choose a provider, press <b>Test connection</b>, then <b>Save</b>. Then choose <b>Use it alone on this PC</b> or <b>Join a team store</b>. Restart your AI tools once after the first setup."},
-      {"h": "Check where the file was built (optional)", "p": "Release files carry a GitHub build attestation. With the GitHub CLI:", "tabs": [
-        {"label": "GitHub CLI", "code": "gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock"}
-      ]}
-    ]
-  },
-  "table": {
-    "id": "fit",
-    "title": "Is it for you?",
-    "lead": "Built for the AI tools on one computer to share a local memory, with optional team stores to search beside it.",
-    "head": ["Situation", "Today"],
-    "rows": [
-      ["Windows 10/11 (x64)", "Supported", "ok"],
-      ["macOS 12+ (Apple Silicon or Intel)", "Experimental", "warn"],
-      ["Join a team store", "Supported", "ok"],
-      ["Host a team store from this app", "Not yet", "bad"],
-      ["Linux", "No build yet", "bad"],
-      ["A signed Windows binary", "The exe is not code-signed", "bad"]
+  "app": {
+    "label": "The AI tools screen of GBrain-Dock",
+    "menu": [
+      "Dashboard",
+      "Document index",
+      "Sessions",
+      "Memory",
+      "AI tools"
     ],
-    "note": "The macOS app is signed and notarized. More in the <a href=\"https://github.com/Cassiiopeia/gbrain-dock#is-it-for-you\">README</a>."
+    "menu_on": 4,
+    "title": "AI tools",
+    "running": "Running",
+    "connected": "Connected"
+  },
+  "install": {
+    "title": "Install it and use it",
+    "steps": [
+      {
+        "h": "Download and start it",
+        "p": "On Windows, double-click the exe. On a Mac, open the dmg, drag the app into Applications and open it. If Windows shows a warning, choose <b>More info</b>, then <b>Run anyway</b>."
+      },
+      {
+        "h": "Tick your AI tools",
+        "p": "The setup page opens in your browser and finds Claude Code, Codex, Cursor, omp and pi on your computer. Tick the ones you use."
+      },
+      {
+        "h": "Restart your tools and ask",
+        "p": "Work as usual. Your sessions are saved, and any connected tool can find them again.",
+        "say": "Look up in memory how we decided to deploy"
+      }
+    ],
+    "more": "The first setup takes 5 to 10 minutes, mostly downloads. <a href=\"tour\">See the setup screens</a>"
+  },
+  "features": {
+    "title": "After that, it looks after itself",
+    "items": [
+      {
+        "h": "Stays on your computer",
+        "p": "Your notes and sessions are stored on your machine, and the server only listens there."
+      },
+      {
+        "h": "Repairs what stopped",
+        "p": "Every 5 minutes it checks the server and connections, and restarts what stopped."
+      },
+      {
+        "h": "Sessions you can search",
+        "p": "Conversations with your AI tools are saved. Connect an AI model and they become worklog summaries too."
+      },
+      {
+        "h": "Your settings stay yours",
+        "p": "You see each change first and it is backed up. One switch disconnects a tool again."
+      },
+      {
+        "h": "Any AI model",
+        "p": "OpenAI, Anthropic, Gemini, <code>claude -p</code>, Ollama or a compatible gateway."
+      },
+      {
+        "h": "Works in closed networks",
+        "p": "Set the proxy, company certificate, npm mirror and Ollama mirror on the settings screen."
+      }
+    ]
   },
   "faq": {
     "title": "Questions",
     "items": [
-      {"q": "Why not set it up by hand?", "a": "You can. GBrain-Dock does the setup steps for you and then checks everything every 5 minutes, repairing what stopped. It also keeps track of what it changed in each AI tool, so it can disconnect again."},
-      {"q": "Does it work behind a company proxy?", "a": "Yes. Every outbound request and every process it starts follows the proxy, company CA, npm mirror and Ollama mirror settings. See <a href=\"docs/closed-networks\">Closed networks</a>."},
-      {"q": "Which LLM providers can I use?", "a": "OpenAI, Anthropic, Gemini, <code>claude -p</code>, Ollama, or your own OpenAI- or Gemini-compatible gateway. See <a href=\"docs/providers\">LLM providers</a>."},
-      {"q": "Windows SmartScreen warns about the exe.", "a": "The exe is not code-signed, so choose <b>More info</b>, then <b>Run anyway</b>. Check the download against <code>gbrain-dock.exe.sha256</code> from the same release if you want to be sure."},
-      {"q": "Which languages does it speak?", "a": "English, 简体中文 and 한국어, in the management page, the tray and the CLI."}
+      {
+        "q": "Do I need an API key?",
+        "a": "Not to install it or search. Only background features such as session summaries wait until you connect an AI model. See <a href=\"docs/providers\">LLM providers</a>."
+      },
+      {
+        "q": "Do I install a plugin in each AI tool?",
+        "a": "No. GBrain-Dock connects the tools you tick during setup. Switch them on or off later on the <b>AI tools</b> screen."
+      },
+      {
+        "q": "Which computers does it run on?",
+        "a": "Windows 10/11 (x64) and macOS 12 or later. The macOS app is signed and notarized, and still experimental. There is no Linux build yet."
+      },
+      {
+        "q": "Why does Windows show a warning?",
+        "a": "The exe is not code-signed. Choose <b>More info</b>, then <b>Run anyway</b>. You can check the file against <code>gbrain-dock.exe.sha256</code> from the same release."
+      },
+      {
+        "q": "Does it work behind a company proxy?",
+        "a": "Yes. Every outbound request follows your proxy and mirror settings. See <a href=\"docs/closed-networks\">Closed networks</a>."
+      }
     ]
   },
+  "last": "Try it on your computer",
   "links": [
-    {"label": "Docs", "href": "docs/providers"},
-    {"label": "简体中文", "href": "zh/"},
-    {"label": "Download", "href": "https://github.com/Cassiiopeia/gbrain-dock/releases/latest"},
-    {"label": "Changelog", "href": "https://github.com/Cassiiopeia/gbrain-dock/blob/main/CHANGELOG.md"},
-    {"label": "Source", "href": "https://github.com/Cassiiopeia/gbrain-dock"}
+    [
+      "Setup screens",
+      "tour"
+    ],
+    [
+      "Docs",
+      "docs/providers"
+    ],
+    [
+      "Changelog",
+      "https://github.com/Cassiiopeia/gbrain-dock/blob/main/CHANGELOG.md"
+    ],
+    [
+      "Source",
+      "https://github.com/Cassiiopeia/gbrain-dock"
+    ],
+    [
+      "한국어",
+      "ko/"
+    ],
+    [
+      "简体中文",
+      "zh/"
+    ]
   ],
-  "back_top": "Back to top",
-  "footnote": "MIT License. gbrain is its own project by garrytan; GBrain-Dock is independent.",
-  "choose": "Choose a platform", "copy": "Copy", "copied": "Copied.", "copy_failed": "Could not copy. Select it by hand."
+  "footnote": "MIT License · gbrain is open source by garrytan.",
+  "copy": "Copy",
+  "copied": "Copied",
+  "copy_failed": "Copy failed",
+  "alternates": [
+    {
+      "lang": "en",
+      "href": "https://cassiiopeia.github.io/gbrain-dock/"
+    },
+    {
+      "lang": "ko",
+      "href": "https://cassiiopeia.github.io/gbrain-dock/ko/"
+    },
+    {
+      "lang": "zh-CN",
+      "href": "https://cassiiopeia.github.io/gbrain-dock/zh/"
+    }
+  ]
 }

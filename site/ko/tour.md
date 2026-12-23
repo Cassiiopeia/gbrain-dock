@@ -12,7 +12,7 @@ GBrain-Dock은 gbrain을 한 번에 설치하고, 계속 실행되게 지키고,
 <figure><img src="/images/harnesses.png" alt="AI 도구: 변경 전 미리 보기"><figcaption>AI 도구: 변경 전 미리 보기</figcaption></figure>
 <figure><img src="/images/onboarding.png" alt="초기 설정: LLM 선택과 자동 설치"><figcaption>초기 설정: LLM 선택과 자동 설치</figcaption></figure>
 <figure><img src="/images/folders.png" alt="일정에 맞춰 색인하는 문서 폴더"><figcaption>일정에 맞춰 색인하는 문서 폴더</figcaption></figure>
-<figure><img src="/images/settings.png" alt="설정: 포트, 언어, 사내 네트워크"><figcaption>설정: 포트, 언어, 사내 네트워크</figcaption></figure>
+<figure><img src="/images/settings.png" alt="설정: 포트, 언어, 네트워크"><figcaption>설정: 포트, 언어, 네트워크</figcaption></figure>
 </div>
 
 ## 설치 {#install}
@@ -43,7 +43,7 @@ exe에 코드 서명이 없어 SmartScreen 경고가 나올 수 있습니다: **
 프록시, TLS 검사, 직접 인터넷이 없는 환경이어도 GBrain-Dock이 보내는 모든 요청과 시작하는 모든 프로세스가 아래 설정을 따릅니다.
 
 - 프록시와 no-proxy 목록
-- 사내 CA 파일 (최후 수단으로 TLS 검증 끄기)
+- 추가 CA 파일 (최후 수단으로 TLS 검증 끄기)
 - npm 레지스트리 미러, Ollama 다운로드 미러
 - 임베딩용 다른 컴퓨터의 원격 Ollama
 - 토큰을 지원하는 자체 업데이트 피드

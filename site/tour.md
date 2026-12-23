@@ -12,7 +12,7 @@ GBrain-Dock puts gbrain on your computer in one click, keeps it running, connect
 <figure><img src="/images/harnesses.png" alt="AI tools: preview before any change"><figcaption>AI tools: preview before any change</figcaption></figure>
 <figure><img src="/images/onboarding.png" alt="Setup: LLM choice and automatic install"><figcaption>Setup: LLM choice and automatic install</figcaption></figure>
 <figure><img src="/images/folders.png" alt="Documents indexed on a schedule"><figcaption>Documents indexed on a schedule</figcaption></figure>
-<figure><img src="/images/settings.png" alt="Settings: ports, language, company network"><figcaption>Settings: ports, language, company network</figcaption></figure>
+<figure><img src="/images/settings.png" alt="Settings: ports, language, network"><figcaption>Settings: ports, language, network</figcaption></figure>
 </div>
 
 ## Install {#install}
@@ -43,7 +43,7 @@ Release dmgs are signed with a Developer ID certificate and notarized, so the fi
 Behind a proxy, TLS inspection or without direct internet? Every outbound request GBrain-Dock makes, and every process it starts, follows these settings.
 
 - Proxy and no-proxy list
-- Company CA file (or, as a last resort, TLS verification off)
+- Extra CA file (or, as a last resort, TLS verification off)
 - npm registry mirror and Ollama download mirror
 - Remote Ollama on another computer for embeddings
 - Self-hosted update feed with an optional token

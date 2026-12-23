@@ -95,7 +95,7 @@ You can: gbrain is a normal npm package. GBrain-Dock does the parts that are eas
 | By hand | With GBrain-Dock |
 |---|---|
 | Install a runtime and gbrain, create the brain, start the server, keep it running after a reboot or a crash | One download; the steps above, then a check every 5 minutes that repairs what stopped |
-| Install Ollama, pull an embedding model, point gbrain at it | Part of the setup, with proxy, CA and download-mirror settings for company networks |
+| Install Ollama, pull an embedding model, point gbrain at it | Part of the setup, with proxy, CA and download-mirror settings for restricted networks |
 | Edit the MCP configuration of each AI tool and remember what you changed | A preview first, edits only inside marked blocks, a backup and a receipt, and a switch that disconnects again |
 | Keep API keys in plain-text config files or shell profiles | Stored with Windows DPAPI or the macOS Keychain, masked in the UI, never logged |
 
@@ -159,17 +159,17 @@ The setup page and **Settings → LLM** list these providers. The API key is sho
 
 With a key entered, the model list is fetched from the provider. **Test connection** sends one short prompt and shows the answer, the model and the time it took. See [docs/providers.md](docs/providers.md) for each provider.
 
-### Company-internal LLM (example)
+### Private model gateway (example)
 
 Most internal gateways (vLLM, LiteLLM, Azure OpenAI proxies, OpenRouter-style gateways) speak the OpenAI API. Pick **Custom OpenAI-compatible endpoint** and fill in:
 
 | Field | Example |
 |---|---|
 | Base URL | `https://llm.example.internal/v1` |
-| Model | `company/model-a` |
+| Model | `my-gateway/model-a` |
 | API key | the key your gateway issued |
 
-Then open **Settings → Network** if your network needs it: proxy (`http://proxy.example.internal:8080`), no-proxy list, a CA file (`/path/to/company-ca.pem`), an npm registry mirror, an Ollama download mirror, and, as a last resort, turning TLS verification off. [docs/closed-networks.md](docs/closed-networks.md) walks through a fully closed network.
+Then open **Settings → Network** if your network needs it: proxy (`http://proxy.example.internal:8080`), no-proxy list, a CA file (`/path/to/network-ca.pem`), an npm registry mirror, an Ollama download mirror, and, as a last resort, turning TLS verification off. [docs/closed-networks.md](docs/closed-networks.md) walks through a fully closed network.
 
 ### Using `claude -p`
 
@@ -212,7 +212,7 @@ Logs are in `~/.gbrain-dock/logs/`, or open the **Logs** page.
 
 | Symptom | Fix |
 |---|---|
-| `unable to get local issuer certificate`, `SELF_SIGNED_CERT_IN_CHAIN` | Your network inspects TLS. Set the company CA in **Settings → Network**, or `gbrain-dock config --set paths.caFile=/path/ca.pem --apply` |
+| `unable to get local issuer certificate`, `SELF_SIGNED_CERT_IN_CHAIN` | Your network inspects TLS. Set the network's CA in **Settings → Network**, or `gbrain-dock config --set paths.caFile=/path/ca.pem --apply` |
 | A setup step fails | Press **Retry** (resumes from that step) or **Manual steps** (shows the commands) |
 | "Port in use" | `gbrain-dock config --set port=<free port> --apply` |
 | An AI tool does not see the brain | Quit that tool completely and start it again |

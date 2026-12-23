@@ -4,6 +4,14 @@
     "date": "2026-12-24",
     "entries": [
       {
+        "kind": "fixed",
+        "text": {
+          "en": "Claude Code and Codex conversations are now saved, a few minutes after they pause. They were not saved before. If you updated, turn it on from the dashboard.",
+          "ko": "Claude Code와 Codex 대화가 이제 저장됩니다. 끝나고 몇 분 안에 저장되며, 이전에는 저장되지 않았습니다. 업데이트한 경우에는 대시보드에서 켜 주세요.",
+          "zh-CN": "Claude Code 和 Codex 的对话现在会在停下几分钟内保存，以前并没有保存。如果您是更新的用户，请在仪表板上开启。"
+        }
+      },
+      {
         "kind": "new",
         "text": {
           "en": "Your brain can move from the built-in database to your own PostgreSQL server and back, as often as you want. Find it in Settings > Brain database. macOS for now; Windows later.",
@@ -17,6 +25,14 @@
           "en": "Custom setup (optional): a file on the computer can fill in or fix settings in advance, and the app can be installed without any questions.",
           "ko": "맞춤 설정(선택): 컴퓨터에 넣어 둔 파일로 설정을 미리 채우거나 고정할 수 있고, 아무것도 묻지 않는 설치도 됩니다.",
           "zh-CN": "自定义配置（可选）：可以用电脑上的一个文件预先填写或固定设置，也可以在不提任何问题的情况下完成安装。"
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "en": "Back up your brain and restore it from Settings > Brain backup, with either database. Restoring keeps the brain you were using.",
+          "ko": "설정 > 브레인 백업에서 브레인을 백업하고 복원할 수 있습니다. 두 데이터베이스 모두 됩니다. 복원해도 쓰던 브레인은 남습니다.",
+          "zh-CN": "可以在“设置 > 大脑备份”中备份和恢复大脑，两种数据库都支持。恢复时会保留之前使用的大脑。"
         }
       },
       {

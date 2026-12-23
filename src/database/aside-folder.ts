@@ -1,9 +1,15 @@
-// The folder moving back sets the old brain aside as: <brain folder>.on-postgres-<time>.
+// The folders Dock sets an old brain aside as: moving back (<brain>.on-postgres-<time>) and restoring
+// (<brain>.gbrain-dock-replaced-<time>).
 
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 const ASIDE_MARK = ".on-postgres-";
+export const REPLACED_MARK = ".gbrain-dock-replaced-";
+
+/** The time written into a folder name by either mark; NaN when it is neither. */
+const timeIn = (text: string) =>
+  new Date(text.replace(/T(\d\d)-(\d\d)-(\d\d)-(\d+)Z/, "T$1:$2:$3.$4Z").replace(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)$/, "$1-$2-$3T$4:$5:$6"));
 
 /** The time goes into the name with ":" and "." written as "-". */
 export const asideFolderPath = (brainDir: string, now: Date) => `${brainDir}${ASIDE_MARK}${now.toISOString().replace(/[:.]/g, "-")}`;
@@ -13,10 +19,10 @@ export function listAsideFolders(brainDir: string): { path: string; movedAt: Dat
   const parent = dirname(brainDir);
   if (!existsSync(parent)) return [];
   return readdirSync(parent)
-    .filter((name) => name.startsWith(basename(brainDir) + ASIDE_MARK))
-    .map((name) => {
+    .flatMap((name) => [ASIDE_MARK, REPLACED_MARK].filter((mark) => name.startsWith(basename(brainDir) + mark)).map((mark) => ({ name, mark })))
+    .map(({ name, mark }) => {
       const path = join(parent, name);
-      const stamp = new Date(name.split(ASIDE_MARK)[1]!.replace(/T(\d\d)-(\d\d)-(\d\d)-(\d+)Z/, "T$1:$2:$3.$4Z"));
+      const stamp = timeIn(name.split(mark)[1]!);
       return { path, movedAt: Number.isNaN(stamp.getTime()) ? statSync(path).mtime : stamp };
     })
     .sort((a, b) => b.movedAt.getTime() - a.movedAt.getTime());

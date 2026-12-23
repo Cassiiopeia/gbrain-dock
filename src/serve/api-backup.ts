@@ -1,0 +1,58 @@
+// /backup: back the brain up and restore a backup, both in the background; the screen follows GET /backup.
+
+import { createBackup, type BackupDeps, compareGbrainVersions, gbrainVersion } from "../backup/create.ts";
+import { BackupRefusal } from "../backup/refusal.ts";
+import { restoreBackup } from "../backup/restore.ts";
+import { listBrainBackups } from "../backup/store.ts";
+import type { Ctx } from "../core/context.ts";
+import { DockError, ok } from "../core/contract.ts";
+import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
+import type { BackupRun, BackupView } from "../ui/types-backup.ts";
+import { body, type RouteHandler } from "./api-system.ts";
+
+interface BackupRouteDeps {
+  requestCtx: (apply: boolean) => Ctx;
+  runJob: BackupDeps["runJob"];
+  issueToken: (ctx: Ctx, runner: GbrainRunner) => Promise<void>;
+  reconnectTools: (ctx: Ctx) => Promise<unknown>;
+}
+
+const IDLE: BackupRun = { phase: "idle", step: null, action: null, error: null, refusal: null, keptFolder: null };
+
+export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler> {
+  let run: BackupRun = IDLE;
+  const isBusy = () => run.phase === "backingUp" || run.phase === "restoring";
+
+  const start = (action: "backup" | "restore", task: (ctx: Ctx, backupDeps: BackupDeps) => Promise<string | null>) => {
+    if (isBusy()) throw new DockError("bad_request", "a backup or restore is already running");
+    run = { ...IDLE, phase: action === "backup" ? "backingUp" : "restoring", action };
+    const ctx = deps.requestCtx(true);
+    const backupDeps: BackupDeps = { runner: makeGbrainRunner, runJob: deps.runJob, onStep: (step) => void (run = { ...run, step }) };
+    void task(ctx, backupDeps)
+      .then((keptFolder) => void (run = { ...IDLE, phase: "done", action, keptFolder }))
+      .catch((error: unknown) => {
+        const refusal = error instanceof BackupRefusal ? { reason: error.reason, values: error.values } : null;
+        run = { ...IDLE, phase: "failed", action, error: error instanceof Error ? error.message : String(error), refusal };
+      });
+    return ok("backup", "started", { started: true }, { apply: true });
+  };
+
+  return {
+    "GET /backup": async () => {
+      const ctx = deps.requestCtx(false);
+      const listed = listBrainBackups(ctx);
+      const installed = listed.length && !isBusy() ? await gbrainVersion(makeGbrainRunner(ctx)) : "";
+      const view: BackupView = { run, backups: listed.map((backup) => ({ ...backup, isUpgradedOnRestore: !!installed && compareGbrainVersions(installed, backup.gbrainVersion) > 0 })) };
+      return ok("backup", "status", view);
+    },
+    "POST /backup/create": async () => start("backup", async (ctx, backupDeps) => (await createBackup(ctx, backupDeps), null)),
+    "POST /backup/restore": async (req) => {
+      const request = await body<{ name: string; database?: string }>(req);
+      return start("restore", async (ctx, backupDeps) => {
+        const connection = { issueToken: () => deps.issueToken(ctx, makeGbrainRunner(ctx)), reconnectTools: () => deps.reconnectTools(ctx) };
+        const { setAside } = await restoreBackup(ctx, backupDeps, { name: String(request.name), database: request.database?.trim() || undefined }, connection);
+        return setAside;
+      });
+    },
+  };
+}

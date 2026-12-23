@@ -30,6 +30,7 @@ import { settingsResetRoutes } from "./api-settings-reset.ts";
 import { docsDiscoverRoutes } from "./api-docs-discover.ts";
 import { backfillRoutes, type BackfillApi } from "./api-backfill.ts";
 import { databaseRoutes } from "./api-database.ts";
+import { backupRoutes } from "./api-backup.ts";
 import { issueMcpToken } from "../commands/setup-brain.ts";
 import { liveBrainImportRoutes } from "./api-brain-import.ts";
 import { existingGbrainRoutes, refuseUpdateOfUsersGbrain, withUpdateBlock } from "./api-existing-gbrain.ts";
@@ -167,6 +168,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...ollamaRoutes({ requestCtx, queue, needOllama, ollama: deps.ollama, fetch: deps.fetch }),
     ...embeddingRoutes({ requestCtx, queue, ollama: deps.ollama }),
     ...databaseRoutes({ requestCtx, runJob: (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result, issueToken: issueMcpToken, reconnectTools: requireHarnessReconnected }),
+    ...backupRoutes({ requestCtx, runJob: (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result, issueToken: issueMcpToken, reconnectTools: requireHarnessReconnected }),
     ...updateRoutes({ requestCtx, loadUpdate: deps.loadUpdate, selfUpdate: deps.selfUpdate }),
     ...docsDiscoverRoutes({ requestCtx, fetch: deps.fetch, discover: deps.discover }),
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),

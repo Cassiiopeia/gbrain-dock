@@ -1,6 +1,7 @@
 import type { FeatureViewMethods } from "./types-features.ts";
 import type { AutoSaveStatus } from "../core/contract-backfill.ts";
 export type { FeatureViewMethods };
+import type { BackupViewMethods } from "./types-backup.ts";
 import type { DatabaseViewMethods } from "./types-database.ts";
 import type { ConnectionTest, LlmProvider } from "../core/llm.ts";
 import type { OllamaInstallProgress } from "../core/contract.ts";
@@ -310,7 +311,7 @@ export interface LlmState {
 }
 
 /** Contract implemented by either the live engine or the in-memory mock store. */
-export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods, ShellPathViewMethods, SettingsResetMethods, DatabaseViewMethods {
+export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods, ShellPathViewMethods, SettingsResetMethods, DatabaseViewMethods, BackupViewMethods {
   getFeatures(): Promise<UiFeatures>;
   getStatus(): Promise<SystemStatus>;
   controlServer(action: "start" | "restart"): Promise<SystemStatus>;

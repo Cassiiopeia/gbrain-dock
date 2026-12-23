@@ -136,6 +136,9 @@ async function scan() {
     // Without an answer the install goes on with the usual choice
     state.embedding = await loadEmbeddingChoice(state.signal).then((view) => ({ view, selection: startingSelection(view), error: null })).catch(() => null);
     if (state.embedding) await reveal("embedding", startedAt);
+    // Asked here, not on opening: the row appears with the others the check found
+    state.privateServer = await apiFetch("/api/database/private", { signal: state.signal }).catch(() => null);
+    if (state.privateServer?.isOffered) await reveal("storage", Date.now());
     await reveal("where", Date.now());
     state.openRows = new Set(brain ? ["brain"] : ["embedding"]);
     state.isScanning = false;
@@ -332,7 +335,6 @@ export const startFirstSetupAtCheck = () => void (shouldStartAtCheck = true);
 export async function renderFirstSetup(root, ctx) {
   if (ctx.refresh && state) return;
   state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], sessionStorage: { isSessionStorageOn: null, isSecretMaskingOn: null }, openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, embedding: null, applied: null, failedTools: [], error: null, failureCode: null, retry: null, privateServer: null, storage: "builtin", isStorageReady: false, databaseRun: null };
-  void apiFetch("/api/database/private", { signal: ctx.signal }).then((view) => void (state && ((state.privateServer = view), paint()))).catch(() => {});
   root.onclick = onClick;
   root.onchange = onChange;
   root.oninput = (event) => void (event.target.matches("[data-embedding-url]") && onChange(event));

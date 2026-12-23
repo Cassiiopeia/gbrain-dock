@@ -36,7 +36,7 @@ The file is used only when ordinary users cannot change it. Otherwise all of it 
   sudo chmod 644 "/Library/Application Support/gbrain-dock/custom-setup.json"
   ```
 
-- **Windows**: the file and its folder are owned by Administrators or SYSTEM, only they can write the file, and only they can delete or replace it. Create both from an elevated (Administrator) prompt or deployment step.
+- **Windows**: the file and its folder must name only SYSTEM and the local Administrators group as owner and writers; a single administrator account or a domain group there makes the file untrusted. Create both from an elevated (Administrator) prompt or deployment step.
 
 A lock stops changes in the app and in the `gbrain-dock` command. It is a convenience, not a security boundary: a person with their own account can still edit their own files or run another program.
 

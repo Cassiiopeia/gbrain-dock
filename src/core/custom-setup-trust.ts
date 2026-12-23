@@ -49,7 +49,13 @@ function childEnv(env: Record<string, string | undefined>, file: string): Record
 
 /** Owner and writer SIDs of file and folder > trust; null when the check did not finish */
 function readWindowsAcl(file: string, env: Record<string, string | undefined>, run: typeof spawnHiddenSync): CustomSetupFileTrust | null {
-  const result = run([powershellPath(env), "-NoProfile", "-NonInteractive", "-Command", WINDOWS_ACL_SCRIPT], { env: childEnv(env, file), stdout: "pipe", stderr: "pipe", timeout: CHECK_TIMEOUT_MS });
+  let result: ReturnType<typeof spawnHiddenSync>;
+  try {
+    result = run([powershellPath(env), "-NoProfile", "-NonInteractive", "-Command", WINDOWS_ACL_SCRIPT], { env: childEnv(env, file), stdout: "pipe", stderr: "pipe", timeout: CHECK_TIMEOUT_MS });
+  } catch {
+    // PowerShell could not be started: an unfinished check like a time-out
+    return null;
+  }
   const lines = (result.stdout?.toString() ?? "").split(/\r?\n/).filter(Boolean);
   // One owner line each for the file and the folder
   if (result.exitCode !== 0 || lines.filter((line) => line.startsWith("O ")).length !== 2) return null;

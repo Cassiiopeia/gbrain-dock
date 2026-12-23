@@ -14,14 +14,14 @@ import type { ProgressFn } from "../core/download.ts";
 import { LOOPBACK_HOST } from "../core/endpoints.ts";
 import { errorMessage } from "../core/errors.ts";
 import { detectIndent, readJsonObject, readText, writeJsonAtomic } from "../core/fsutil.ts";
-import { getSecret, setSecret } from "../core/secrets.ts";
-import { realProcessOps } from "../serve/proc.ts";
+import { getSecret, isSecretLost, type KeychainProbe, setSecret } from "../core/secrets.ts";
+import { isDockCommand, realProcessOps } from "../serve/proc.ts";
 import { findFreePort } from "../serve/ports.ts";
 import { passwordlessUrl } from "./address.ts";
 import { checkDatabase, openByUrl, type DatabaseCheck } from "./checks.ts";
 import { checkThisComputer, installProgram, isProgramInstalled } from "./private-server-install.ts";
 import { serverLayout, type ServerLayout } from "./private-server-layout.ts";
-import { createCluster, endLeftovers, folderIdentifier, postmasterPid, removeStalePidFile, SERVER_USER, serverProcesses, startProcess, stopProcess } from "./private-server-process.ts";
+import { createCluster, endLeftovers, folderIdentifier, postmasterPid, removeStalePidFile, resetPassword, SERVER_USER, serverProcesses, startProcess, stopProcess } from "./private-server-process.ts";
 
 const DATABASE = "gbrain";
 const SECRET = "private-server-password" as const;
@@ -49,12 +49,19 @@ function readRecord(layout: ServerLayout): ServerRecord | null {
 
 async function password(ctx: Ctx): Promise<string> {
   const value = await getSecret(ctx, SECRET);
-  if (!value) throw new DockError("internal", `the password of Dock's database is missing from the secret store; the database folder is kept: ${serverLayout(ctx).data}`);
+  if (!value) throw new DockError("internal", `the password of Dock's database could not be read from the secret store; the database folder is kept: ${serverLayout(ctx).data}. Try again; if it is gone, run: gbrain-dock private-server setup --apply`);
   return value;
 }
 
+export const privateServerPassword = password;
+
+const LOCK_WAIT_MS = 15 * 60_000;
+/** A start of Dock waits this long for another command, then goes on without the database and tries again */
+const START_LOCK_WAIT_MS = 5_000;
+const RETRY_MS = 15_000;
+
 /** One start, stop or set-up at a time: clearing leftovers must not meet a server another command is just starting. */
-async function exclusive<T>(layout: ServerLayout, run: () => Promise<T>): Promise<T> {
+async function exclusive<T>(layout: ServerLayout, run: () => Promise<T>, maxWaitMs: number = LOCK_WAIT_MS): Promise<T> {
   mkdirSync(layout.dataRoot, { recursive: true });
   for (let waited = 0; ; waited += 500) {
     try {
@@ -66,8 +73,10 @@ async function exclusive<T>(layout: ServerLayout, run: () => Promise<T>): Promis
     }
     const owner = Number(readText(layout.lock));
     // A lock still empty after a while was left by a command killed while taking it
-    if (owner === process.pid || (owner ? !realProcessOps.isAlive(owner) : waited >= 5000)) rmSync(layout.lock, { force: true });
-    else if (waited >= 15 * 60_000) throw new DockError("already_running", "another GBrain-Dock command is working on the database server");
+    // After a restart the number may belong to another program: only a live Dock holds the lock
+    const isHeld = owner > 0 && realProcessOps.isAlive(owner) && isDockCommand(await realProcessOps.commandLine(owner));
+    if (owner === process.pid || (owner ? !isHeld : waited >= 5000)) rmSync(layout.lock, { force: true });
+    else if (waited >= maxWaitMs) throw new DockError("already_running", `another GBrain-Dock command (pid ${owner}) is working on the database server`);
     else await Bun.sleep(500);
   }
   try {
@@ -143,8 +152,46 @@ export interface SetUpResult {
   checks: DatabaseCheck[];
 }
 
+/** The address a brain has when it lives in this server, whatever database of it. */
+function brainUrlHere(ctx: Ctx, layout: ServerLayout): string | null {
+  const port = readRecord(layout)?.port;
+  const config = readJsonObject(brainConfigPath(ctx));
+  const url = config.state === "ok" && typeof config.value.database_url === "string" ? config.value.database_url : null;
+  if (!url || port === undefined) return null;
+  const { hostname, port: named } = new URL(url);
+  return hostname === LOOPBACK_HOST && Number(named) === port ? url : null;
+}
+
+/** A brain that lives here gets the password back after a new install. */
+async function restoreBrainPassword(ctx: Ctx, layout: ServerLayout): Promise<void> {
+  if (brainUrlHere(ctx, layout)) await storeDatabasePassword(ctx, await password(ctx));
+}
+
+/**
+ * The folder is there and its password is gone (an uninstall removed it, a Keychain item was deleted): set a new
+ * one. A store that only refuses to answer is left alone, or a readable password would be overwritten.
+ */
+async function replaceLostPassword(ctx: Ctx, layout: ServerLayout, probe?: KeychainProbe): Promise<void> {
+  if (!(await isSecretLost(ctx, SECRET, probe))) {
+    await password(ctx); // throws with the reason when the store will not give it
+    return;
+  }
+  if (await isRunning(ctx, layout)) await stopProcess(ctx, layout);
+  await endLeftovers(ctx, layout);
+  await removeStalePidFile(ctx, layout);
+  const fresh = randomBytes(32).toString("base64url");
+  await resetPassword(ctx, layout, fresh);
+  // Stored after the database took it: a failure before leaves "lost", and the next run sets one again
+  await setSecret(ctx, SECRET, fresh);
+  makeAppLog(ctx).info("database", "set a new password for Dock's database: the old one was gone");
+}
+
+export interface SetUpDeps {
+  keychain?: KeychainProbe;
+}
+
 /** From nothing to a running server; every step is skipped when its result is already there. */
-export async function setUpPrivateServer(ctx: Ctx, onProgress?: ProgressFn): Promise<SetUpResult> {
+export async function setUpPrivateServer(ctx: Ctx, onProgress?: ProgressFn, deps: SetUpDeps = {}): Promise<SetUpResult> {
   await checkThisComputer(ctx);
   const layout = serverLayout(ctx);
   return exclusive(layout, async () => {
@@ -155,9 +202,10 @@ export async function setUpPrivateServer(ctx: Ctx, onProgress?: ProgressFn): Pro
       if (!secret) await setSecret(ctx, SECRET, (secret = randomBytes(32).toString("base64url")));
       onProgress?.({ phase: "PostgreSQL: new database", pct: null, bytes: 0, total: null });
       await createCluster(ctx, layout, secret);
-    }
+    } else await replaceLostPassword(ctx, layout, deps.keychain);
     const port = await bringUp(ctx, layout);
     await prepareDatabase(ctx, port);
+    await restoreBrainPassword(ctx, layout);
     return { url: urlFor(port), checks: await checkDatabase(address(port), await password(ctx)) };
   });
 }
@@ -182,11 +230,11 @@ export function ownServerToolFolders(ctx: Ctx, databaseUrl: string): string[] | 
 export const isPrivateServerSetUp = (ctx: Ctx) => existsSync(join(serverLayout(ctx).data, "PG_VERSION"));
 
 /** Starts Dock's database when there is one; null when it was never set up. */
-export async function startPrivateServer(ctx: Ctx): Promise<string | null> {
+export async function startPrivateServer(ctx: Ctx, maxLockWaitMs?: number): Promise<string | null> {
   if (!isPrivateServerSetUp(ctx)) return null;
   const layout = serverLayout(ctx);
   if (!isProgramInstalled(layout)) throw new DockError("internal", "the PostgreSQL program is gone; run: gbrain-dock private-server setup --apply");
-  return exclusive(layout, async () => urlFor(await bringUp(ctx, layout)));
+  return exclusive(layout, async () => urlFor(await bringUp(ctx, layout)), maxLockWaitMs);
 }
 
 export async function stopPrivateServer(ctx: Ctx): Promise<void> {
@@ -205,15 +253,53 @@ export async function privateServerState(ctx: Ctx): Promise<PrivateServerState> 
   return { isSetUp, isRunning: isSetUp && isProgramInstalled(layout) && (await isRunning(ctx, layout)), url: record && isSetUp ? urlFor(record.port) : null, dataDir: layout.data };
 }
 
-/** A database that cannot start or stop must not stop Dock itself: the reason goes to Dock's log. */
-async function logged(ctx: Ctx, run: () => Promise<unknown>): Promise<void> {
+/** Every database of this server that holds a person's data, for the copy uninstall makes. */
+export async function ownDatabaseUrls(ctx: Ctx): Promise<{ name: string; url: string }[]> {
+  const record = readRecord(serverLayout(ctx));
+  if (!record) return [];
+  const sql = openByUrl(passwordlessUrl(address(record.port, "postgres")), await password(ctx));
   try {
-    await run();
-  } catch (e) {
-    // Dock runs on: what needs the database says so itself
-    makeAppLog(ctx).error("database", errorMessage(e));
+    const rows = (await sql`SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres' ORDER BY datname`) as { datname: string }[];
+    return rows.map((row) => ({ name: row.datname, url: passwordlessUrl(address(record.port, row.datname)) }));
+  } finally {
+    await sql.close();
   }
 }
 
-export const startWithDock = (ctx: Ctx) => logged(ctx, () => startPrivateServer(ctx));
-export const stopWithDock = (ctx: Ctx) => logged(ctx, () => stopPrivateServer(ctx));
+/** Whether a database address is this server's: uninstall names those as the folder they are in. */
+export function isOwnServerUrl(ctx: Ctx, databaseUrl: string): boolean {
+  const record = readRecord(serverLayout(ctx));
+  if (!record) return false;
+  const { hostname, port } = new URL(databaseUrl);
+  return hostname === LOOPBACK_HOST && Number(port) === record.port;
+}
+
+let retry: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Starts the database with Dock. A failure must not stop or hold up Dock: the reason goes to Dock's log and the
+ * start is tried again until it works or Dock stops.
+ */
+export async function startWithDock(ctx: Ctx): Promise<void> {
+  if (retry) clearTimeout(retry);
+  retry = null;
+  try {
+    await startPrivateServer(ctx, START_LOCK_WAIT_MS);
+  } catch (error) {
+    // Dock goes on: what needs the database says so itself, and the start is tried again
+    makeAppLog(ctx).error("database", `${errorMessage(error)} (trying again in ${RETRY_MS / 1000} s)`);
+    retry = setTimeout(() => void startWithDock(ctx), RETRY_MS);
+    retry.unref?.();
+  }
+}
+
+export async function stopWithDock(ctx: Ctx): Promise<void> {
+  if (retry) clearTimeout(retry);
+  retry = null;
+  try {
+    await stopPrivateServer(ctx);
+  } catch (error) {
+    // Dock still ends: the next start clears what is left
+    makeAppLog(ctx).error("database", errorMessage(error));
+  }
+}

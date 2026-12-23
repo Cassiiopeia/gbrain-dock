@@ -7,6 +7,8 @@ import type { Ctx } from "../core/context.ts";
 import { quoteName } from "../database/checks.ts";
 import { listAsideFolders } from "../database/aside-folder.ts";
 import { knownDatabases } from "../database/kept-copies.ts";
+import { isOwnServerUrl } from "../database/private-server.ts";
+import { privateDatabaseFolder } from "../database/private-server-uninstall.ts";
 import { defaultDocsFolderPath } from "../core/docs-default.ts";
 import { findGbrainCli } from "../core/gbrain.ts";
 import { isGbrainInstallRunByDock } from "../core/gbrain-install-record.ts";
@@ -23,7 +25,7 @@ import { planBackup, type BackupPlan } from "./backup.ts";
 import { isSetAsideMadeByDock, readInstallManifest, type ManifestFacts, type ManifestItem, type ManifestKind } from "./manifest.ts";
 
 export interface PlanItemView {
-  /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, shell-path, tool-connections, settings, brain, ollama, documents, your-gbrain, dock-gbrain, your-ollama, set-aside, your-set-aside, database. */
+  /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, shell-path, tool-connections, settings, brain, ollama, documents, your-gbrain, dock-gbrain, your-ollama, set-aside, your-set-aside, database, private-database. */
   id: string;
   label: string;
   /** Folder or file; null for an entry that is not a path (tool connections, registry). */
@@ -124,7 +126,12 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   // Databases are never dropped. With the data going, each known one comes with the line to do it by hand,
   // except for the person's own brain: that line would destroy what they made themselves
   const isOwnBrain = !brain && !isUsedBrainInHome && exists(brainDir);
+  // Dock's own database is a folder here, always Dock's, holding the person's pages: it goes only with the data
+  const ownDatabase = privateDatabaseFolder(ctx);
+  if (ownDatabase && choices.brain) await add("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase);
+  else if (ownDatabase) await keep("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase, "uninstall.reason.privateKeptWithPassword");
   for (const known of knownDatabases(ctx, brainDir)) {
+    if (ownDatabase && known && isOwnServerUrl(ctx, known.url)) continue;
     // An address that cannot be read is neither printed nor turned into a DROP line: the password may be inside
     const reason = known && choices.brain && !isOwnBrain
       ? m("uninstall.reason.dropYourself", { product: DISPLAY_NAME, statement: `DROP DATABASE ${quoteName(known.database)};` })
@@ -148,6 +155,6 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
     else await keep("your-gbrain", m("uninstall.plan.yourGbrain"), null, "uninstall.reason.notCreatedByDock");
   }
 
-  const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDirs: brainDeleteDirs }, { freeBytes: deps.freeBytes, sizeOf: deps.sizeOf });
+  const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDirs: brainDeleteDirs, databaseDir: choices.brain ? ownDatabase : null }, { freeBytes: deps.freeBytes, sizeOf: deps.sizeOf });
   return { deletes, keeps, backup, brainDeleteDirs };
 }

@@ -134,18 +134,56 @@ export async function serverProcesses(ctx: Ctx, layout: ServerLayout): Promise<n
     .map(([pid]) => Number(pid));
 }
 
-/** Ends what a killed server left behind: a leftover process keeps the port and the log file open. */
+const END_WAIT_MS = 30_000;
+
+/** Which of these processes no other of them started: the server itself, not its helpers. */
+async function mainProcesses(pids: number[]): Promise<number[]> {
+  if (process.platform === "win32" || pids.length < 2) return pids;
+  const result = await realSpawnRun(["/bin/ps", "-o", "pid=,ppid=", "-p", pids.join(",")]);
+  const parents = new Map(result.stdout.split("\n").map((line) => line.trim().split(/\s+/).map(Number) as [number, number]));
+  return pids.filter((pid) => !pids.includes(parents.get(pid) ?? 0));
+}
+
+/**
+ * Ends what a killed Dock left behind: a leftover process keeps the port and the log file open. The fast way, which
+ * drops connected clients (SIGTERM would wait for them), and returns only once every process is gone.
+ */
 export async function endLeftovers(ctx: Ctx, layout: ServerLayout): Promise<number> {
   const pids = await serverProcesses(ctx, layout);
-  for (const pid of pids) {
+  if (!pids.length) return 0;
+  const main = postmasterPid(layout);
+  // pg_ctl where the folder names the server; a signal for anything it does not know
+  if (main !== null && pids.includes(main)) await runTool(ctx, [program(layout, "pg_ctl"), "-D", layout.data, "-m", "fast", "-w", "-t", "30", "stop"], 45_000);
+  for (const pid of await mainProcesses(await serverProcesses(ctx, layout))) {
     try {
-      process.kill(pid);
+      process.kill(pid, "SIGINT");
     } catch {
       // Gone since it was listed
     }
   }
-  if (pids.length) await Bun.sleep(1000);
+  for (let waited = 0; (await serverProcesses(ctx, layout)).length; waited += 500) {
+    if (waited >= END_WAIT_MS) throw new DockError("internal", "the database server left by an earlier run did not end; restart the computer, or end its postgres processes");
+    await Bun.sleep(500);
+  }
   return pids.length;
+}
+
+/**
+ * A new password for the database user, for a folder whose password is lost. The server must be stopped:
+ * postgres runs alone on the folder, takes the statement on its input and ends. pg_hba.conf is not touched.
+ */
+export async function resetPassword(ctx: Ctx, layout: ServerLayout, password: string): Promise<void> {
+  const child = spawnHidden([program(layout, "postgres"), "--single", "-D", layout.data, "postgres"], {
+    env: serverEnv(ctx),
+    // The value is made by Dock (base64url): nothing in it can end the string
+    stdin: new TextEncoder().encode(`ALTER ROLE ${SERVER_USER} PASSWORD '${password}'\n`),
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  const errors = await new Response(child.stderr).text();
+  const exitCode = await child.exited;
+  // Single mode exits 0 even when the statement failed
+  if (exitCode !== 0 || /\b(ERROR|FATAL|PANIC):/.test(errors)) throw toolFailure("a new database password could not be set", { exitCode, stdout: "", stderr: errors.replaceAll(password, "***") });
 }
 
 function logTail(layout: ServerLayout, from: number): string {

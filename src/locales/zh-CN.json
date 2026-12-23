@@ -637,6 +637,8 @@
   "uninstall.reason.fromYourBrain": "其中是你自己的大脑，不会删除",
   "uninstall.reason.dropYourself": "{product} 从不删除数据库。如需自行删除，请执行：{statement}",
   "uninstall.keep.setAside": "{label}：{dir}（{reason}）",
+  "uninstall.plan.privateDatabase": "本机上的大脑数据库（由 {product} 运行的 PostgreSQL）",
+  "uninstall.reason.privateKeptWithPassword": "连同打开它所需的密码一起保留：重新安装 {product} 并完成设置即可找回页面",
   "uninstall.plan.ollama": "gbrain-dock 安装的 Ollama 和嵌入模型",
   "uninstall.plan.yourOllama": "你自己安装的 Ollama",
   "uninstall.plan.documents": "你的文档文件夹",

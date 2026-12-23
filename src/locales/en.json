@@ -637,6 +637,8 @@
   "uninstall.reason.fromYourBrain": "It holds your own brain, so it is never deleted",
   "uninstall.reason.dropYourself": "{product} never drops a database. To delete it yourself, run: {statement}",
   "uninstall.keep.setAside": "{label}: {dir} ({reason})",
+  "uninstall.plan.privateDatabase": "Brain database on this computer (PostgreSQL run by {product})",
+  "uninstall.reason.privateKeptWithPassword": "Kept, together with the password that opens it: install {product} again and set it up to get your pages back",
   "uninstall.plan.ollama": "Ollama and the embedding model gbrain-dock installed",
   "uninstall.plan.yourOllama": "Your own Ollama",
   "uninstall.plan.documents": "Your documents folder",

@@ -1,7 +1,50 @@
 # Changelog
 
-**Current version:** 0.33.9  
-**Last updated:** 2026-12-23T12:54:24Z  
+**Current version:** 0.34.1  
+**Last updated:** 2026-12-23T22:50:34Z  
+
+---
+
+## [0.34.1] - 2026-12-23
+
+**PR:** #491  
+
+**New features**
+- Your brain can move from the built-in database to your own PostgreSQL server and back, as often as you want. Find it in Settings > Brain database. macOS for now; Windows later.
+- Back up your brain and restore it from Settings > Brain backup, with either database. Restoring keeps the brain you were using.
+- Custom setup (optional): a file on the computer can fill in or fix settings in advance, and the app can be installed without any questions.
+
+**Improvements**
+- Uninstalling with data removal now lists and removes the brain folders left by earlier moves. PostgreSQL databases are never deleted; the list shows them with the command to delete them yourself.
+- If you installed gbrain yourself and point the app at your own brain folder, the app now asks before running its own jobs on that brain. Those jobs stay off until you switch them on.
+
+**Bug fixes**
+- Claude Code and Codex conversations are now saved, a few minutes after they pause. They were not saved before. If you updated, turn it on from the dashboard.
+- The button on the dashboard that turns this saving on now shows.
+- On Windows, backup no longer fails when Bun was installed with npm.
+- A brain in a folder you chose yourself is no longer deleted when you remove the app with its data.
+
+**Other**
+- Version 0.34.0 was not published; everything prepared for it is in this release.
+
+---
+
+## [0.34.0] - 2026-12-23
+
+**PR:** #485  
+
+**New features**
+- Your brain can move from the built-in database to your own PostgreSQL server and back, as often as you want. Find it in Settings > Brain database. macOS for now; Windows later.
+- Back up your brain and restore it from Settings > Brain backup, with either database. Restoring keeps the brain you were using.
+- Custom setup (optional): a file on the computer can fill in or fix settings in advance, and the app can be installed without any questions.
+
+**Improvements**
+- Uninstalling with data removal now lists and removes the brain folders left by earlier moves. PostgreSQL databases are never deleted; the list shows them with the command to delete them yourself.
+- If you installed gbrain yourself and point the app at your own brain folder, the app now asks before running its own jobs on that brain. Those jobs stay off until you switch them on.
+
+**Bug fixes**
+- Claude Code and Codex conversations are now saved, a few minutes after they pause. They were not saved before. If you updated, turn it on from the dashboard.
+- A brain in a folder you chose yourself is no longer deleted when you remove the app with its data.
 
 ---
 

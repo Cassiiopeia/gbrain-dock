@@ -54,7 +54,7 @@ async function readLocation(ctx: Ctx, location: string, opts: SourceOptions): Pr
     rmSync(dest, { force: true });
     return bytes;
   } catch (e) {
-    throw new DockError("gbrain_source_unreadable", `cannot read ${shown}: ${errorMessage(e)}`, "check the address or file in Settings > Company network > gbrain install source");
+    throw new DockError("gbrain_source_unreadable", `cannot read ${shown}: ${errorMessage(e)}`, "check the address or file in Settings > Network > gbrain install source");
   }
 }
 

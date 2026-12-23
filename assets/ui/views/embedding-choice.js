@@ -1,4 +1,4 @@
-// The search choice card: where the search index is made (this PC, a company Ollama, words only), shown with what this PC
+// The search choice card: where the search index is made (this PC, another computer's Ollama, words only), shown with what this PC
 // recommends and why. The model list and the storage options stay behind "Advanced options". One card for the first
 // setup, the guide and Settings; the screen keeps the selection, this file draws it and reads the clicks.
 

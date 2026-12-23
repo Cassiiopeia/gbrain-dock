@@ -99,7 +99,7 @@
       },
       {
         "h": "Works in closed networks",
-        "p": "Set the proxy, company certificate, npm mirror and Ollama mirror on the settings screen."
+        "p": "Set the proxy, extra CA certificate, npm mirror and Ollama mirror on the settings screen."
       }
     ]
   },
@@ -123,7 +123,7 @@
         "a": "The exe is not code-signed. Choose <b>More info</b>, then <b>Run anyway</b>. You can check the file against <code>gbrain-dock.exe.sha256</code> from the same release."
       },
       {
-        "q": "Does it work behind a company proxy?",
+        "q": "Does it work behind a proxy?",
         "a": "Yes. Every outbound request follows your proxy and mirror settings. See <a href=\"docs/closed-networks\">Closed networks</a>."
       }
     ]

@@ -95,7 +95,7 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 | 직접 하면 | GBrain-Dock |
 |---|---|
 | 런타임과 gbrain 설치, brain 생성, 서버 시작, 재부팅·비정상 종료 뒤에도 계속 실행 | 파일 하나 내려받기. 위 단계를 진행하고 5분마다 점검해 멈춘 것을 복구 |
-| Ollama 설치, 임베딩 모델 받기, gbrain 연결 | 설정 과정에 포함. 사내망용 프록시·CA·다운로드 미러 설정 제공 |
+| Ollama 설치, 임베딩 모델 받기, gbrain 연결 | 설정 과정에 포함. 제한된 네트워크용 프록시·CA·다운로드 미러 설정 제공 |
 | AI 도구마다 MCP 설정을 편집하고 무엇을 바꿨는지 기억 | 먼저 미리보기, 표시된 블록 안에서만 편집, 백업과 수령 기록, 스위치로 다시 해제 |
 | API 키를 평문 설정 파일이나 셸 프로필에 보관 | Windows DPAPI 또는 macOS 키체인에 저장, 화면에서는 마스킹, 로그에는 남기지 않음 |
 
@@ -159,14 +159,14 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 
 키를 넣으면 제공자에서 모델 목록을 가져옵니다. **연결 테스트**는 짧은 프롬프트를 하나 보내 답, 모델, 걸린 시간을 보여 줍니다. 제공자별 설명: [docs/providers.md](docs/providers.md).
 
-### 사내 LLM 예시
+### 자체 모델 게이트웨이 예시
 
-대부분의 사내 게이트웨이(vLLM, LiteLLM, Azure OpenAI 프록시 등)는 OpenAI API를 씁니다. **OpenAI 호환 엔드포인트**를 고르고:
+대부분의 자체 게이트웨이(vLLM, LiteLLM, Azure OpenAI 프록시 등)는 OpenAI API를 씁니다. **OpenAI 호환 엔드포인트**를 고르고:
 
 | 항목 | 예 |
 |---|---|
 | 기본 URL | `https://llm.example.internal/v1` |
-| 모델 | `company/model-a` |
+| 모델 | `my-gateway/model-a` |
 | API 키 | 게이트웨이가 발급한 키 |
 
 필요하면 **설정 → 네트워크**에서 프록시, 프록시 제외 목록, CA 파일, npm 레지스트리 미러, Ollama 다운로드 미러, (최후 수단으로) TLS 검증 끄기를 설정합니다. 완전 폐쇄망 안내: [docs/closed-networks.md](docs/closed-networks.md).
@@ -212,7 +212,7 @@ gbrain-dock help
 
 | 증상 | 해결 |
 |---|---|
-| `unable to get local issuer certificate`, `SELF_SIGNED_CERT_IN_CHAIN` | 네트워크가 TLS를 검사합니다. **설정 → 네트워크**에 사내 CA를 넣거나 `gbrain-dock config --set paths.caFile=/경로/ca.pem --apply` |
+| `unable to get local issuer certificate`, `SELF_SIGNED_CERT_IN_CHAIN` | 네트워크가 TLS를 검사합니다. **설정 → 네트워크**에 그 네트워크의 CA를 넣거나 `gbrain-dock config --set paths.caFile=/경로/ca.pem --apply` |
 | 설정 단계 실패 | **다시 시도**(그 단계부터) 또는 **수동 안내** |
 | "포트 사용 중" | `gbrain-dock config --set port=<빈 포트> --apply` |
 | AI 도구에서 brain이 안 보임 | 그 도구를 완전히 종료 후 다시 시작 |
@@ -256,7 +256,7 @@ curl -fsSL https://raw.githubusercontent.com/Cassiiopeia/gbrain-dock/main/script
 전체 사이트: **https://cassiiopeia.github.io/gbrain-dock/**
 
 - [LLM 제공자](docs/providers.md)
-- [폐쇄망·사내망](docs/closed-networks.md)
+- [폐쇄망·제한된 네트워크](docs/closed-networks.md)
 - [맞춤 설정과 무인 설치(영어)](docs/custom-setup.md)
 - [릴리스와 업데이트 피드](docs/release.md)
 - [claude CLI 사용](docs/claude-cli.md)

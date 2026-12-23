@@ -66,7 +66,7 @@ export function sessionStoreCard(capture, sessions, errorMessage) {
   if (auto?.toolsWithOwnHooks.length) lines.push(esc(t("dashboardSessionCards.ownHooksNote", { tools: auto.toolsWithOwnHooks.join(", ") })));
   const row = { id: "store", concept: "store", name: t("dashboardSessionCards.storeName"), health, state, status: isOff ? "off" : undefined, lines, note, soft: true, fix: null, stop: false };
   const turnOn = isUnsaved ? `<button class="btn btn-primary btn-xs" type="button" data-autosave-on>${esc(t("dashboardSessionCards.turnOn"))}</button>` : "";
-  return { row, html: componentCardHtml(row, { extraActions: turnOn + hasNoTool ? navButton("harnesses", t("dashboardSessionCards.connectTool"), true) : navButton("sessions", t("dashboardSessionCards.openSessions"), health !== "running" || isEmpty) }) };
+  return { row, html: componentCardHtml(row, { extraActions: turnOn + (hasNoTool ? navButton("harnesses", t("dashboardSessionCards.connectTool"), true) : navButton("sessions", t("dashboardSessionCards.openSessions"), health !== "running" || isEmpty)) }) };
 }
 
 document.addEventListener("click", (event) => {

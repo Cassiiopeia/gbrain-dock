@@ -150,7 +150,7 @@ Any view name works as the hash (`onboarding`, `harnesses`, `folders`, `settings
 
 ## Reporting bugs and asking questions
 
-Use the issue forms: **Bug report**, **Feature request** or **Question**. A bug report needs the steps, what you expected, what happened, your OS and the GBrain-Dock version (`gbrain-dock version`). Attach the output of `gbrain-dock doctor`; it never contains keys, but remove company host names and private paths. Report security problems privately as described in [SECURITY.md](SECURITY.md).
+Use the issue forms: **Bug report**, **Feature request** or **Question**. A bug report needs the steps, what you expected, what happened, your OS and the GBrain-Dock version (`gbrain-dock version`). Attach the output of `gbrain-dock doctor`; it never contains keys, but remove private host names and private paths. Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 By contributing you agree that your work is released under the [MIT License](LICENSE).
 

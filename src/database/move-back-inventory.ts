@@ -10,12 +10,15 @@ const CARRIED = ["files", "facts", "links", "page_aliases", "pages", "sources", 
 /** Made again by the new brain, or bookkeeping, caches, logs and queues that belong to one database. */
 const REBUILT = new Set(
   `access_policy_migrations access_policy_revisions budget_ledger budget_reservations chronicle_judge_reservations chronicle_page_state
-  code_edges_chunk code_edges_symbol code_traversal_cache content_chunks context_volunteer_events conversation_parser_llm_cache
+  chunk_fts code_edges_chunk code_edges_symbol code_traversal_cache content_chunks context_volunteer_events conversation_parser_llm_cache
   decide_review_queue decide_spend decide_state decide_sweep_deferred derived_generation_activations derived_generation_attempts
   derived_generation_items derived_generation_valve derived_generations dream_verdicts extract_atoms_page_state extract_atoms_transcript_state
   extract_rollup_7d fact_relink_attempts file_migration_ledger gbrain_cycle_locks git_canonical_brain ingest_applied_captures ingest_log
   mention_gazetteer_entries mention_index_status migration_impact_log oauth_codes oauth_grant_audit oauth_tokens op_checkpoint_paths
-  op_checkpoints page_body_manifest page_body_staging_parts page_body_staging_texts page_body_stagings page_derivation_spend
+  op_checkpoints conversation_publication_clock core_edit_notices derivation_inputs episode_enrollments needs_rederive
+  engine_writer_coverage_gaps engine_writer_observations engine_writer_sessions model_batch_attempts model_batch_items
+  model_batch_source_grants model_batches oauth_refresh_rotations subagent_messages subagent_tool_executions sync_wanted_markers
+  take_grade_cache wake_cron_runs page_body_manifest page_body_staging_parts page_body_staging_texts page_body_stagings page_derivation_spend
   page_embedding_budget page_extraction_state page_facts_reconcile page_generation_clock page_links page_mention_state page_projection_jobs
   page_retrievals page_segment_derivation_purge_pages page_segment_derivation_purges page_segment_derivations page_segment_texts
   page_view_digests page_write_guards persistence_brain persistence_consumers persistence_counters persistence_effects persistence_graduation
@@ -48,8 +51,8 @@ const NAMED: Record<string, string[]> = {
 /** Skills a new brain ships with; only those added on top are the person's. */
 const BUILT_IN_SKILL_COUNT = 3;
 /** Settings every brain writes itself; the embedding ones travel in the config file. */
-const OWN_SETTING = /^(version|engine|embed\..*|embedding_.*|persistence\..*|trust\..*|write_gate\..*|shared_skills\..*|graduation\..*|search\.mode_source)$/;
-const DEFAULT_SETTINGS: Record<string, string> = { chunk_strategy: "semantic", "search.mode": "conservative", "search.reranker.enabled": "false" };
+const OWN_SETTING = /^(version|engine|embed\..*|embedding_.*|persistence\..*|trust\..*|write_gate\..*|shared_skills\..*|graduation\..*|_internal\..*|schema\..*|search\.mode_source|search\.chunk_fts_.*)$/;
+const DEFAULT_SETTINGS: Record<string, string> = { chunk_strategy: "semantic", "search.mode": "conservative", "search.reranker.enabled": "false", "brain.audience": "personal" };
 
 export interface LeftBehind {
   kind: string;

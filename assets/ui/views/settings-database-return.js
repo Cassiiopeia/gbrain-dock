@@ -9,7 +9,7 @@ export function returnRows(view, ui) {
   if (!ui.isReturnOpen) return [actions(button("db-return-open", t("database.return.open")))];
   const card = (value, title, noteText) => `<label class="uninstall-card ${ui.way === value ? "is-selected" : ""}"><input type="radio" name="db-way" value="${value}" ${ui.way === value ? "checked" : ""}>
     <span class="uninstall-card-body"><span class="uninstall-card-title">${esc(title)}</span><span class="uninstall-card-note">${esc(noteText)}</span></span></label>`;
-  const missing = ui.pagesSince === null ? t("database.return.beforeCounting") : t("database.return.beforeNote", { count: ui.pagesSince });
+  const missing = ui.pagesSince === null ? t("database.return.beforeCounting") : ui.pagesSince === 0 ? t("database.return.beforeNone") : t("database.return.beforeNote", { count: ui.pagesSince });
   const cards = view.canGoBack ? [`<div class="uninstall-cards db-sources" role="radiogroup">${card("keep", t("database.return.keep"), t("database.return.keepNote"))}${card("before", t("database.return.before"), missing)}</div>`] : [];
   if (ui.way === "before" && view.canGoBack) return [...cards, actions(button("db-return-cancel", t("database.return.stay")), button("db-back", t("database.return.beforeStart"), true))];
   return [...cards, ...moveBackRows(ui)];

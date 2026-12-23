@@ -136,7 +136,7 @@ function bodyRows(view, ui) {
   }
   if (view.engine === "postgres") {
     // The counts of the move are news once; afterwards the card says only where the brain is
-    rows.push(ui.showResult ? resultRow(view.result) : "", note(`<div class="set-help">${esc(t("database.terminal"))} <span class="mono">${TERMINAL_COMMAND}</span></div>`));
+    rows.push(ui.showResult ? resultRow(view.result) : "", note(`<details class="set-more"><summary class="muted">${esc(t("database.terminal"))}</summary><div class="set-help mono">${TERMINAL_COMMAND}</div></details>`));
     // A copy taken back from a brain another computer writes could never be written here
     // With the database stopped only the earlier copy can be taken back; without one there is nothing to offer
     if (!ui.writer && (view.ownServerProblem === null || view.canGoBack)) rows.push(...returnRows(view, ui));

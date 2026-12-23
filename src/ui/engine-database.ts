@@ -13,6 +13,9 @@ export function databaseMethods(calls: EngineCalls): DatabaseViewMethods {
     inspectDatabaseMove: () => start("/database/inspect"),
     continueDatabaseMove: () => start("/database/continue"),
     goBackDatabase: (expect) => start("/database/go-back", { expect }),
+    moveDatabaseBack: () => start("/database/move-back"),
+    connectMovedDatabase: () => calls.call<{ isDone: boolean }>("POST", "/database/connect", {}),
+    getDatabaseLeftBehind: () => calls.call("GET", "/database/left-behind"),
     keepDatabase: () => calls.call<{ isDone: boolean }>("POST", "/database/keep", {}),
   };
 }

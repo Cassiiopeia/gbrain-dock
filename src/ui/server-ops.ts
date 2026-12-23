@@ -26,6 +26,8 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
     }
     case "GET /api/database":
       return { data: await api.getDatabase() };
+    case "GET /api/database/left-behind":
+      return { data: await api.getDatabaseLeftBehind() };
     case "POST /api/database/check":
       return { data: await api.checkDatabase(await readBody()) };
     case "POST /api/database/link-pages":
@@ -44,6 +46,12 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
     case "POST /api/database/keep":
       await readBody<Record<string, never>>();
       return { data: await api.keepDatabase() };
+    case "POST /api/database/move-back":
+      await readBody<Record<string, never>>();
+      return { data: await api.moveDatabaseBack() };
+    case "POST /api/database/connect":
+      await readBody<Record<string, never>>();
+      return { data: await api.connectMovedDatabase() };
     case "GET /api/shell-path":
       return { data: await api.getShellPath() };
     case "POST /api/shell-path":

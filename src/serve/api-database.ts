@@ -1,13 +1,20 @@
 // /database/*: check a PostgreSQL server, move the PGlite brain there, recover an interrupted move, go back.
 // Every gbrain call runs as a queued job: the gbrain server is stopped meanwhile (PGlite has one writer).
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError, ok } from "../core/contract.ts";
 import { databasePassword, forgetDatabasePassword, storeDatabasePassword } from "../core/database-secret.ts";
-import { inspectBrain } from "../core/brain.ts";
+import { brainDir, inspectBrain } from "../core/brain.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { parseAddress, passwordlessUrl, isThisComputer } from "../database/address.ts";
-import { checkDatabase, isTargetHalfSetUp } from "../database/checks.ts";
+import { checkDatabase, databaseBytes, isTargetHalfSetUp } from "../database/checks.ts";
+import { moveBack } from "../database/move-back.ts";
+import { readInventory } from "../database/move-back-inventory.ts";
+import { MoveRefusal } from "../database/move-refusal.ts";
+import { connectMovedBrain, keepOwedConnection } from "../database/move-back-connection.ts";
+import { owedConnection } from "../database/move-back-journal.ts";
 import * as move from "../database/move.ts";
 import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
 import { body, type RouteHandler } from "./api-system.ts";
@@ -16,12 +23,15 @@ interface DatabaseDeps {
   requestCtx: (apply: boolean) => Ctx;
   /** Runs while the gbrain server is stopped. */
   runJob: <T>(label: string, run: () => Promise<T>) => Promise<T>;
+  /** A new brain has no tokens: issue Dock's token (server still stopped) and reconnect the AI tools (after). */
+  issueToken: (ctx: Ctx, runner: GbrainRunner) => Promise<void>;
+  reconnectTools: (ctx: Ctx) => Promise<unknown>;
   runner?: (ctx: Ctx) => GbrainRunner;
   platform?: string;
 }
 
-const IDLE: DatabaseRun = { phase: "idle", step: null, error: null, loss: null, canContinue: null, stopReason: null };
-const BUSY_PHASES = new Set<DatabaseRun["phase"]>(["moving", "recovering"]);
+const IDLE: DatabaseRun = { phase: "idle", step: null, error: null, refusal: null, loss: null, canContinue: null, keptFolder: null, stopReason: null, isSearchLimited: false };
+const BUSY_PHASES = new Set<DatabaseRun["phase"]>(["moving", "movingBack", "recovering"]);
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -38,12 +48,13 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
   };
 
   /** Starts a job and answers at once; the screen follows GET /database. */
-  const startInBackground = (phase: DatabaseRun["phase"], label: string, task: (ctx: Ctx, runner: GbrainRunner) => Promise<void>) => {
+  const startInBackground = (phase: DatabaseRun["phase"], label: string, task: (ctx: Ctx, runner: GbrainRunner) => Promise<void>, after?: () => Promise<unknown>) => {
     requireFree();
     run = { ...IDLE, phase };
     const ctx = deps.requestCtx(true);
-    void deps.runJob(label, async () => task(ctx, makeRunner(ctx))).catch((error) => {
-      run = { ...run, phase: "failed", error: messageOf(error) };
+    void deps.runJob(label, async () => task(ctx, makeRunner(ctx))).then(after).catch((error) => {
+      const refusal = error instanceof MoveRefusal ? { reason: error.reason, values: error.values } : null;
+      run = { ...run, phase: "failed", error: messageOf(error), refusal };
     });
     return ok("database", "started", { started: true }, { apply: true });
   };
@@ -55,6 +66,15 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     // Asked of the target itself: gbrain's own error names it only after a failed attempt
     if (await isTargetHalfSetUp(record.url, databasePassword(ctx) ?? "")) return "targetSchema";
     return (await move.hasWritesSince(runner, record.startedAt)) ? "writes" : null;
+  };
+
+  const connect = (ctx: Ctx, runner: GbrainRunner) => connectMovedBrain(ctx, { issueToken: () => deps.issueToken(ctx, runner), reconnectTools: () => deps.reconnectTools(ctx) });
+
+  /** Once more after the job, with the server up again. */
+  const reconnectAfterMove = async () => {
+    const ctx = deps.requestCtx(true);
+    if (owedConnection(ctx)) return;
+    await deps.reconnectTools(ctx).catch((error: unknown) => keepOwedConnection(ctx, error)); // the move stays done
   };
 
   const onStep = (step: move.MoveStep) => void (run = { ...run, step });
@@ -82,6 +102,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       isInterrupted: !!status && move.isInterrupted(status),
       // gbrain keeps the original until the person deletes it, so a finished move can still be undone
       canGoBack: status?.state === "graduated" && brain.engine === "postgres",
+      owedConnection: owedConnection(ctx),
       result: record?.result ?? null,
     };
   };
@@ -156,6 +177,39 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       requireFree();
       run = IDLE;
       return ok("database", "applied", { isDone: true }, { apply: true });
+    },
+    "GET /database/left-behind": async () => {
+      const ctx = deps.requestCtx(false);
+      const folder = brainDir(ctx);
+      const { database_url: databaseUrl } = JSON.parse(readFileSync(join(folder, "config.json"), "utf8")) as { database_url?: string };
+      if (!databaseUrl) throw new DockError("bad_request", "the brain is not on PostgreSQL");
+      const { leftBehind, hasOutsideFolders } = await readInventory(databaseUrl, databasePassword(ctx) ?? "", folder);
+      return ok("database", "read", { leftBehind, hasOutsideFolders });
+    },
+    // Keeps what is in PostgreSQL now (unlike go-back): export, rebuild the built-in database, compare, then switch
+    "POST /database/move-back": async () => {
+      requireFree();
+      const isOnPostgres = inspectBrain(deps.requestCtx(false)).engine === "postgres";
+      if (!isOnPostgres) throw new DockError("bad_request", "the brain is not on PostgreSQL");
+      return startInBackground("movingBack", "move the brain back to the built-in database", async (ctx, runner) => {
+        const folder = brainDir(ctx);
+        const { database_url: databaseUrl } = JSON.parse(readFileSync(join(folder, "config.json"), "utf8")) as { database_url: string };
+        const size = await databaseBytes(databaseUrl, databasePassword(ctx) ?? "");
+        // After the comparison on purpose: a failed copy must not have replaced the stored token
+        const onSwitched = async () => {
+          move.forgetMoveRecord(ctx);
+          // Now, not after the job: re-embedding may take hours and can be cut off
+          await connect(ctx, runner);
+        };
+        const moved = await moveBack(ctx, runner, { brainDir: folder, databaseBytes: size, onSwitched }, (step) => void (run = { ...run, step }));
+        run = { ...IDLE, phase: "done", keptFolder: moved.asideDir, isSearchLimited: moved.isSearchLimited };
+      }, reconnectAfterMove);
+    },
+    "POST /database/connect": async () => {
+      requireFree();
+      const ctx = deps.requestCtx(true);
+      const isDone = await deps.runJob("connect the moved brain", () => connect(ctx, makeRunner(ctx)));
+      return ok("database", "applied", { isDone }, { apply: true });
     },
     // Cancel an interrupted move, or go back after a finished one
     "POST /database/go-back": async (req) => {

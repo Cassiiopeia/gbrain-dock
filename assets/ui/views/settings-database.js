@@ -7,10 +7,12 @@ import { rowHtml, sectionHtml } from "./set-rows.js";
 const POLL_MS = 1000;
 const CHECK_TIMEOUT_MS = 180000;
 const STEPS = ["quiesce", "drain", "schema", "copy", "indexes", "verify", "cutover", "flip", "doctor"];
-const BUSY = new Set(["moving", "recovering"]);
+const BACK_STEPS = ["export", "rename", "create", "import", "compare", "embed"];
+const BUSY = new Set(["moving", "movingBack", "recovering"]);
 /** Same rule as isThisComputer in src/database/address.ts. */
 const isLocalHost = (host) => host === "localhost" || host === "::1" || host === "[::1]" || host.startsWith("127.");
 const TERMINAL_COMMAND = "gbrain-dock exec -- gbrain ...";
+const REINDEX_COMMAND = "gbrain-dock exec -- gbrain embed --stale";
 
 const post = (path, body = {}, options = {}) => apiFetch(path, { method: "POST", body: JSON.stringify(body), ...options });
 const button = (id, text, isPrimary = false) => `<button id="${id}" class="btn btn-sm ${isPrimary ? "btn-primary" : ""}" type="button">${esc(text)}</button>`;
@@ -53,10 +55,10 @@ function planRows(plan) {
   return rows;
 }
 
-function stepRows(step) {
-  const reached = STEPS.indexOf(step);
-  const items = STEPS.map((name, index) => `<li class="${index < reached ? "is-done" : index === reached ? "is-active" : ""}">${esc(t(`database.step.${name}`))}</li>`).join("");
-  return [note(`<div class="set-label">${esc(t("database.moving"))}</div><ol class="db-steps">${items}</ol>`)];
+function stepRows(step, steps = STEPS, prefix = "database") {
+  const reached = steps.indexOf(step);
+  const items = steps.map((name, index) => `<li class="${index < reached ? "is-done" : index === reached ? "is-active" : ""}">${esc(t(`${prefix}.step.${name}`))}</li>`).join("");
+  return [note(`<div class="set-label">${esc(t(`${prefix}.moving`))}</div><ol class="db-steps">${items}</ol>`)];
 }
 
 function resultRow(result) {
@@ -75,14 +77,42 @@ function lossRows(loss) {
   ];
 }
 
+/** Moved, but Dock's token or the AI tools are still owed. */
+function owedRows(owed) {
+  return [
+    note(`<div class="set-label">${esc(t("database.back.owedTitle"))}</div><div class="set-help">${esc(t("database.back.owedBody"))}</div><div class="muted">${esc(owed.reason)}</div>`),
+    actions(button("db-connect", t("database.back.connect"), true)),
+  ];
+}
+
+/** What export and import cannot bring along is counted and listed before anything can start. */
+function moveBackRows(ui) {
+  if (!ui.isMoveBackOpen) return [actions(button("db-move-back-open", t("database.back.open")))];
+  const cancel = button("db-move-back-cancel", t("database.keep"));
+  if (!ui.inventory) return [note(`<div class="set-help">${esc(t("database.back.counting"))}</div>`), actions(cancel)];
+  const { leftBehind, hasOutsideFolders } = ui.inventory;
+  const items = leftBehind.map((item) => `<li>${esc(t(`database.back.lost.${item.kind}`, { count: item.count, tables: item.tables ?? "" }))}</li>`).join("");
+  const lost = items ? `<div class="set-label">${esc(t("database.back.title"))}</div><ul class="set-help">${items}</ul>` : "";
+  const lines = ["database.back.stays", ...(hasOutsideFolders ? ["database.back.folders"] : []), "database.back.reindex"];
+  return [
+    note(`${lost}${lines.map((key) => `<div class="set-help">${esc(t(key))}</div>`).join("")}`),
+    actions(cancel, button("db-move-back", t("database.back.start"), true)),
+  ];
+}
+
 function bodyRows(view, ui) {
   if (!view.isSupported) return [note(`<div class="set-help">${esc(t("database.notOnWindows"))}</div>`)];
   const { run } = view;
   const where = rowHtml({ label: t("database.where"), control: view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
   if (run.phase === "moving") return [where, ...stepRows(run.step)];
+  if (run.phase === "movingBack") {
+    const limited = run.step === "embed" ? [note(`<div class="set-help">${esc(t("database.back.embedding"))}</div>`)] : [];
+    return [where, ...stepRows(run.step, BACK_STEPS, "database.back"), ...limited];
+  }
   if (run.phase === "recovering") return [where, note(`<div class="set-help">${esc(t("database.working"))}</div>`)];
   const rows = [where];
-  if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div><div class="set-help">${esc(run.error)}</div>`));
+  if (view.owedConnection) rows.push(...owedRows(view.owedConnection));
+  if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div><div class="set-help">${esc(run.refusal ? t(`database.back.reason.${run.refusal.reason}`, run.refusal.values) : run.error)}</div>`));
   // Without a status the move buttons cannot be offered; everything already known stays, with a way to ask again
   if (view.statusError) rows.push(note(`<div class="set-label">${esc(t("database.statusFailed"))}</div><div class="set-help">${esc(view.statusError)}</div>`), actions(button("db-retry", t("database.retryStatus"))));
   if (run.loss) return [...rows, ...lossRows(run.loss)];
@@ -96,15 +126,18 @@ function bodyRows(view, ui) {
   if (view.engine === "postgres") {
     rows.push(resultRow(view.result), note(`<div class="set-help">${esc(t("database.terminal"))} <span class="mono">${TERMINAL_COMMAND}</span></div>`));
     if (view.canGoBack) rows.push(actions(button("db-back", t("database.goBack"))));
+    rows.push(...moveBackRows(ui));
     return rows;
   }
+  if (run.keptFolder) rows.push(note(`<div class="set-help">${esc(t("database.back.done"))} <span class="mono">${esc(run.keptFolder)}</span></div>`));
+  if (run.isSearchLimited) rows.push(note(`<div class="set-help">${esc(t("database.back.limited"))} <span class="mono">${REINDEX_COMMAND}</span></div>`));
   if (ui.isFormOpen) rows.push(...formRows());
   return rows;
 }
 
 /** The whole section; redrawn on every state change. The typed address stays while it is only being checked. */
 export function bindDatabaseSection(container) {
-  const ui = { isFormOpen: false };
+  const ui = { isFormOpen: false, isMoveBackOpen: false, inventory: null };
   let view = null;
   let timer = null;
 
@@ -178,6 +211,33 @@ export function bindDatabaseSection(container) {
       showAnswer(await post("/api/database/check", { address, password: value("#db-password") }, { timeoutMs: CHECK_TIMEOUT_MS }));
     });
     act("#db-retry", refresh);
+    act("#db-connect", async () => {
+      await post("/api/database/connect", {}, { timeoutMs: CHECK_TIMEOUT_MS });
+      await refresh();
+    });
+    const showMoveBack = (isOpen) => async () => {
+      ui.isMoveBackOpen = isOpen;
+      draw();
+    };
+    act("#db-move-back-open", async () => {
+      ui.inventory = null;
+      await showMoveBack(true)();
+      try {
+        ui.inventory = await apiFetch("/api/database/left-behind", { timeoutMs: CHECK_TIMEOUT_MS });
+      } catch (error) {
+        // Without the list there is nothing to agree to: close it again
+        ui.isMoveBackOpen = false;
+        draw();
+        throw error;
+      }
+      draw();
+    });
+    act("#db-move-back-cancel", showMoveBack(false));
+    act("#db-move-back", async () => {
+      ui.isMoveBackOpen = false;
+      await post("/api/database/move-back");
+      await refresh();
+    });
     const startThen = (selector, path, body) => act(selector, async () => {
       await post(path, body?.() ?? {});
       await refresh();

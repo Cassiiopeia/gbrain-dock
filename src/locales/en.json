@@ -501,7 +501,7 @@
   "window-notice.02": "Install the Microsoft Edge WebView2 Runtime to open the app window.",
   "discover.docDirs": "documents,document",
   "uninstall.option.settings": "{product} settings, stored keys and passwords, logs",
-  "uninstall.option.backups": "Backups: the brain before gbrain updates and the original AI tool files (cannot be recovered)",
+  "uninstall.option.backups": "Backups: brain backups you made, the brain before gbrain updates and the original AI tool files (cannot be recovered)",
   "uninstall.option.brain": "Brain data: the stored document index and memories (cannot be recovered)",
   "uninstall.option.ollama": "Ollama and the embedding model (other programs may use them too)",
   "uninstall.dialog.title": "Uninstall {product}",

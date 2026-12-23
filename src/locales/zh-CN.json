@@ -501,7 +501,7 @@
   "window-notice.02": "需要安装 Microsoft Edge WebView2 Runtime 才能打开应用窗口。",
   "discover.docDirs": "文档,设计,规划,会议记录,笔记,备忘,手册",
   "uninstall.option.settings": "{product} 的设置、已保存的密钥和密码、日志",
-  "uninstall.option.backups": "备份：gbrain 更新前的 brain 和 AI 工具原始文件（无法恢复）",
+  "uninstall.option.backups": "备份：您创建的大脑备份、gbrain 更新前的 brain 和 AI 工具原始文件（无法恢复）",
   "uninstall.option.brain": "Brain 数据：已存储的文档索引和记忆（无法恢复）",
   "uninstall.option.ollama": "Ollama 和嵌入模型（其他程序也可能在使用）",
   "uninstall.dialog.title": "卸载 {product}",

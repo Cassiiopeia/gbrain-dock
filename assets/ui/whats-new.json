@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.33.8",
+    "date": "2026-12-23",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "If the browser does not open on macOS, the app now shows the address so you can open it yourself.",
+          "ko": "macOS에서 브라우저가 열리지 않으면 직접 열 수 있게 주소를 보여 줍니다.",
+          "zh-CN": "在 macOS 上浏览器未打开时，应用会显示地址，方便您自行打开。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "On Windows, when a window from an older version is still open, the app says so instead of reporting that it opened.",
+          "ko": "Windows에서 이전 버전의 창이 남아 있으면 열었다고 하지 않고 그 사실을 알려 줍니다.",
+          "zh-CN": "在 Windows 上若仍有旧版本窗口未关闭，应用会如实提示，而不是显示已打开。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.33.7",
+    "date": "2026-12-23",
+    "entries": [
+      {
+        "kind": "improved",
+        "text": {
+          "en": "Nothing changes inside the app in this version. Only the download page was updated.",
+          "ko": "이 버전은 앱 안에서 달라진 것이 없고, 다운로드 페이지만 바뀌었습니다.",
+          "zh-CN": "此版本应用内没有变化，仅更新了下载页面。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.33.6",
     "date": "2026-12-23",
     "entries": [

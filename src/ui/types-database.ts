@@ -88,6 +88,7 @@ export interface DatabaseViewMethods {
   getPrivateServer(): Promise<PrivateServerView>;
   setUpPrivateServer(): Promise<{ started: true }>;
   cancelPrivateServer(): Promise<{ isDone: boolean }>;
+  useBuiltinDatabase(): Promise<{ isDone: boolean }>;
   startPrivateServer(): Promise<{ isDone: boolean }>;
   linkDatabasePages(): Promise<{ isDone: boolean }>;
   moveDatabase(planHash: string): Promise<{ started: true }>;

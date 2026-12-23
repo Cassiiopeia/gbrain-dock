@@ -1,6 +1,8 @@
 // /database/private: Dock's own PostgreSQL from the screen. Setting it up runs in the background with progress and
 // can be cancelled (the download continues where it stopped); it ends with the plan of the move, never a password.
 
+import { inspectBrain } from "../core/brain.ts";
+import { applyConfigPatch } from "../commands/config.ts";
 import type { Ctx } from "../core/context.ts";
 import { DockError, ok } from "../core/contract.ts";
 import { tlsFetch } from "../core/download.ts";
@@ -52,6 +54,11 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
     const password = (await getSecret(ctx, "private-server-password"))!;
     const url = await emptyDatabase(ctx, server.url, password);
     await databaseBytes(url, password); // the server answers before the plan is shown
+    // With no brain yet there is nothing to move: the first setup makes the new one here
+    if (!inspectBrain(ctx).initialized) {
+      if (!signal.aborted) applyConfigPatch(ctx, { database: { newBrain: "private" } });
+      return report({ ...IDLE, phase: "ready" });
+    }
     report({ ...IDLE, phase: "ready", plan: await deps.offerMove(ctx, url, password) });
   };
 
@@ -85,6 +92,10 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
     // "Try again" when the database did not come up with Dock
     "POST /database/private/start": async () => {
       await startPrivateServer(deps.requestCtx(true));
+      return ok("database", "applied", { isDone: true }, { apply: true });
+    },
+    "POST /database/private/use-builtin": async () => {
+      applyConfigPatch(deps.requestCtx(true), { database: { newBrain: "builtin" } });
       return ok("database", "applied", { isDone: true }, { apply: true });
     },
     "POST /database/private/cancel": async () => {

@@ -1,6 +1,7 @@
 // First setup (direction D): welcome > what was found on this PC as one page with one yes > progress > done.
 // Covers the window like the guide. Fed by /api/first-setup/*; the install steps (onboarding view) follow in finish().
 
+import { storageBodyHtml, storageScreenHtml, storageSummary } from "./first-setup-storage.js";
 import { apiFetch, esc, navigateTo, productName } from "../core.js";
 import { knownFeatures, loadTrialFeatures, saveFeature } from "../features.js";
 import { icon } from "../icons.js";
@@ -48,12 +49,15 @@ function rowsOf() {
     : { id: "history", art: "row-chats", fallback: "sessionSummary", title: t("firstSetup.chatsNone"), sub: chatsNoneHelp() });
   // A brain brought over keeps its own search model; only a new brain asks which one to make
   if (state.embedding && !willCopy()) rows.push({ id: "embedding", art: "row-search", fallback: "embedding", title: t("firstSetup.searchTitle"), sub: selectionSummary(state.embedding.view, state.embedding.selection), go: t("firstSetup.change") });
+  // Only a new brain can be made elsewhere; folded away, the built-in database is already chosen
+  if (state.privateServer?.isOffered && !willCopy()) rows.push({ id: "storage", art: "row-location", fallback: "folders", title: t("firstSetup.storageTitle"), sub: storageSummary(state.storage), go: t("firstSetup.change") });
   rows.push({ id: "where", art: "row-location", fallback: "folders", title: t("firstSetup.where"), sub: t("firstSetup.whereHelp"), go: t("firstSetup.show") });
   // A row shows once the check has found it
   return rows.filter((row) => state.revealed.has(row.id));
 }
 
 function bodyOf(id) {
+  if (id === "storage") return storageBodyHtml(state.storage, state.privateServer);
   if (id === "brain") return validBrains().length ? existingHtml({ plan: state.plan, isSkipped: state.isBrainSkipped }) : "";
   if (id === "tools") return toolsHtml({ tools: state.tools, isCopyChosen: willCopy(), plan: state.plan, shellPath: state.shellPath });
   if (id === "history") return historyHtml(state.history, state.sessionStorage);
@@ -76,6 +80,7 @@ const topHtml = () => `<header class="fs-top"><img src="/logo.svg" alt="" width=
 const stageHtml = (inner) => `<div class="fs-stage">${topHtml()}<div class="fs-main">${inner}</div></div>`;
 
 const SCREENS = {
+  database: () => storageScreenHtml(state.databaseRun, stageHtml),
   welcome: () => stageHtml(`<div class="fs-hero"><div><h1>${t("firstSetup.welcomeTitle")}</h1><p class="fs-lead">${t("firstSetup.welcomeBody")}</p><button class="btn btn-primary fs-big" type="button" data-fs="start">${t("firstSetup.start")}</button> <button class="btn btn-ghost" type="button" data-fs="join-team">${t("firstSetup.joinTeam")}</button></div>${artSlotHtml("welcome", "gbrain", { size: "xlarge", className: "fs-art fs-art-hero" })}</div>`),
   plan: () => `${stageHtml(`<h2>${t("firstSetup.planTitle")}</h2><p class="fs-lead">${t("firstSetup.planBody")}</p>${rowsOf().map(rowHtml).join("")}${state.isScanning ? `<p class="fs-scanning">${icon("progress", { className: "icon fs-spin" })}${t("firstSetup.scanning")}</p>` : ""}`)}${state.isScanning ? "" : `<footer class="fs-bar"><span class="muted">${esc(planSummary())}</span><button class="btn btn-primary fs-big" type="button" data-fs="go" ${canGo() ? "" : "disabled"}>${t(willCopy() ? "firstSetup.copyAndContinue" : "firstSetup.continue")}</button></footer>`}`,
   progress: () => stageHtml(`<div class="fs-center">${artSlotHtml("importing", "progress", { className: "fs-art fs-art-hero" })}<h2 data-fs-phase>${t("firstSetup.phaseCopy")}</h2><p class="fs-lead" data-fs-bytes>${formatSize(0)} / ${formatSize(state.plan?.sizeBytes ?? 0)}</p><div class="fs-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="fs-actions"><button class="btn" type="button" data-fs="stop">${t("firstSetup.stop")}</button></div></div>`),
@@ -215,6 +220,8 @@ function onClick(event) {
   const target = event.target.closest("[data-fs], [data-fs-open]");
   if (!target || !state) return;
   if (target.dataset.fsOpen) return toggleRow(target.dataset.fsOpen);
+  if (target.dataset.fs === "storage-builtin") return void useBuiltinStorage();
+  if (target.dataset.fs === "storage-retry") return void setUpStorage();
   const actions = {
     start: scan,
     "join-team": () => navigateTo("guide"),
@@ -259,6 +266,8 @@ async function connectAndFinish() {
 
 /** The press on this screen is the yes: starts the install (only what is missing) and shows its steps (onboarding view). */
 async function finish() {
+  // The server first: a failure here leaves nothing half made and the built-in database one press away
+  if (state.storage === "private" && !willCopy() && !state.isStorageReady) return setUpStorage();
   // On a new install every screen is new: store the trial introductions as seen
   await loadTrialFeatures();
   for (const feature of knownFeatures().filter((item) => item.stage === "trial" && !item.isSeen)) await saveFeature(feature.id).catch(() => {});
@@ -267,7 +276,37 @@ async function finish() {
   navigateTo("onboarding");
 }
 
+async function setUpStorage() {
+  state.screen = "database";
+  state.databaseRun = { phase: "installing", step: "download", percent: null };
+  paint(true);
+  await post("/api/database/private/setup", {}).catch((error) => void (state.databaseRun = { phase: "failed", error: error.message }));
+  while (state?.screen === "database" && state.databaseRun.phase === "installing") {
+    await wait(1000);
+    const view = await apiFetch("/api/database/private", { signal: state.signal }).catch(() => null);
+    if (!view || state?.screen !== "database") continue;
+    state.databaseRun = view.run.phase === "idle" ? state.databaseRun : view.run;
+    paint();
+  }
+  if (state?.databaseRun.phase !== "ready") return paint();
+  state.isStorageReady = true;
+  await finish();
+}
+
+async function useBuiltinStorage() {
+  state.storage = "builtin";
+  state.screen = "plan";
+  await post("/api/database/private/cancel", {}).catch(() => {});
+  await post("/api/database/private/use-builtin", {});
+  await finish();
+}
+
 function onChange(event) {
+  if (event.target.matches('input[name="fs-storage"]')) {
+    state.storage = event.target.value;
+    if (state.storage === "builtin") void post("/api/database/private/use-builtin", {}).catch(() => {});
+    return paint();
+  }
   if (state.embedding && applyEmbeddingEvent(event, state.root, state.embedding.selection)) {
     state.embedding.error = null;
     const summary = state.root.querySelector('[data-fs-row="embedding"] .fs-row-text small');
@@ -292,7 +331,8 @@ export const startFirstSetupAtCheck = () => void (shouldStartAtCheck = true);
 
 export async function renderFirstSetup(root, ctx) {
   if (ctx.refresh && state) return;
-  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], sessionStorage: { isSessionStorageOn: null, isSecretMaskingOn: null }, openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, embedding: null, applied: null, failedTools: [], error: null, failureCode: null, retry: null };
+  state = { root, signal: ctx.signal, screen: "welcome", discovery: null, plan: null, tools: [], history: [], sessionStorage: { isSessionStorageOn: null, isSecretMaskingOn: null }, openRows: new Set(), revealed: new Set(), justRevealed: new Set(), isScanning: false, isBrainSkipped: false, embedding: null, applied: null, failedTools: [], error: null, failureCode: null, retry: null, privateServer: null, storage: "builtin", isStorageReady: false, databaseRun: null };
+  void apiFetch("/api/database/private", { signal: ctx.signal }).then((view) => void (state && ((state.privateServer = view), paint()))).catch(() => {});
   root.onclick = onClick;
   root.onchange = onChange;
   root.oninput = (event) => void (event.target.matches("[data-embedding-url]") && onChange(event));

@@ -20,6 +20,7 @@ export function mockDatabaseMethods(): DatabaseViewMethods & BackupViewMethods {
     getPrivateServer: async () => ({ isOffered: true, isSetUp: false, isRunning: false, downloadBytes: 448_842_681, diskBytes: 1_078_000_000, servers: [], run: { phase: "idle", step: null, percent: null, error: null, plan: null } }),
     setUpPrivateServer: started,
     cancelPrivateServer: async () => ({ isDone: true }),
+    useBuiltinDatabase: async () => ({ isDone: true }),
     startPrivateServer: async () => ({ isDone: true }),
     createDatabase: async () => ({ database: "gbrain_20260101", isCreated: true, sql: null }),
     getDatabaseKept: async () => ({ databases: [], folders: [] }),

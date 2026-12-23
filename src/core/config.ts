@@ -92,6 +92,10 @@ export interface AppConfig {
     /** npm registry for installing gbrain and its dependencies (a company mirror); null: bun's default. */
     npmRegistry: string | null;
   };
+  database: {
+    /** Where the first setup makes a new brain: the built-in database, or Dock's own PostgreSQL server. */
+    newBrain: "builtin" | "private";
+  };
   capture: {
     /** Save raw conversation transcripts as sessions/<tool>/<date>/<id> pages. */
     sessions: boolean;
@@ -249,6 +253,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   paths: { bun: null, gbrainCli: null, gbrainHome: null, ollama: null, caFile: null },
   network: { proxy: null, noProxy: null, verifyTls: true, npmRegistry: null },
+  database: { newBrain: "builtin" },
   capture: { sessions: true, autoSave: false, maskSecrets: true, shouldSkipNonConversations: true },
   features: { choices: {}, seen: [] },
   recall: { enabled: true, mode: "always", minPromptChars: 8, timeoutMs: 8000, pauseSeconds: 60, limit: 5, snippetChars: 400 },

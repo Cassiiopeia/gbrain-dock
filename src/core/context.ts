@@ -93,6 +93,8 @@ export function withSavedConfig(ctx: Ctx): Ctx {
   if (!existsSync(configPath(ctx.stateDir))) return ctx;
   const { port, bind, uiPort } = ctx.config;
   const config = { ...loadConfig(ctx.stateDir), port, bind, uiPort };
+  // A language saved by another process (the command line) applies to the texts this one makes from now on
+  setLanguage(config.language);
   // A brain copied or undone after start-up moves gbrain's home too
   return { ...ctx, config, gbrainHome: gbrainHomeOf(config, ctx.isolated, ctx.home, ctx.env) };
 }

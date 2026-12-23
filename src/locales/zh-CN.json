@@ -630,6 +630,7 @@
   "uninstall.plan.brainCopy": "gbrain-dock 之前创建的 brain（副本或单独的 brain，当前未使用；删除后无法恢复）",
   "uninstall.plan.yourBrain": "你自己的 brain",
   "uninstall.plan.database": "PostgreSQL 数据库（{url}）",
+  "uninstall.plan.databaseUnreadable": "PostgreSQL 数据库（无法读取其地址）",
   "uninstall.reason.onServer": "保留在服务器上，{product} 不会删除它",
   "uninstall.keep.database": "{database}：{reason}",
   "uninstall.plan.setAside": "从 PostgreSQL 迁回时保留的大脑文件夹（{date}）",

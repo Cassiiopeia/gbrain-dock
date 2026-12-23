@@ -124,11 +124,12 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   // Databases are never dropped. With the data going, each known one comes with the line to do it by hand,
   // except for the person's own brain: that line would destroy what they made themselves
   const isOwnBrain = !brain && !isUsedBrainInHome && exists(brainDir);
-  for (const { name, database } of knownDatabases(ctx, brainDir)) {
-    const reason = choices.brain && !isOwnBrain
-      ? m("uninstall.reason.dropYourself", { product: DISPLAY_NAME, statement: `DROP DATABASE ${quoteName(database)};` })
+  for (const known of knownDatabases(ctx, brainDir)) {
+    // An address that cannot be read is neither printed nor turned into a DROP line: the password may be inside
+    const reason = known && choices.brain && !isOwnBrain
+      ? m("uninstall.reason.dropYourself", { product: DISPLAY_NAME, statement: `DROP DATABASE ${quoteName(known.database)};` })
       : m("uninstall.reason.onServer", { product: DISPLAY_NAME });
-    keeps.push({ id: "database", label: m("uninstall.plan.database", { url: name }), path: null, bytes: null, reason });
+    keeps.push({ id: "database", label: known ? m("uninstall.plan.database", { url: known.name }) : m("uninstall.plan.databaseUnreadable"), path: null, bytes: null, reason });
   }
   const ollama = byKind(items, "ollama");
   // What goes is what the screen lists: the Ollama folder and the models folder; ~/.ollama as a whole (its keys) is never touched

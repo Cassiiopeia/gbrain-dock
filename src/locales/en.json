@@ -630,6 +630,7 @@
   "uninstall.plan.brainCopy": "A brain gbrain-dock made earlier (a copy or a separate brain, not the one in use; cannot be recovered)",
   "uninstall.plan.yourBrain": "Your own brain",
   "uninstall.plan.database": "PostgreSQL database ({url})",
+  "uninstall.plan.databaseUnreadable": "A PostgreSQL database (its address cannot be read)",
   "uninstall.reason.onServer": "it is kept on the server; {product} never deletes it",
   "uninstall.keep.database": "{database}: {reason}",
   "uninstall.plan.setAside": "Brain folder set aside when moving back from PostgreSQL ({date})",

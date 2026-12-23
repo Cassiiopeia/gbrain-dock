@@ -10,7 +10,7 @@ import { brainDir, inspectBrain } from "../core/brain.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { parseAddress, passwordlessUrl, isThisComputer } from "../database/address.ts";
 import { checkDatabase, databaseBytes, isTargetHalfSetUp } from "../database/checks.ts";
-import { databaseName, lastAddress, listKeptCopies, noteDatabase } from "../database/kept-copies.ts";
+import { lastAddress, listKeptCopies, noteDatabase, readDatabaseUrl } from "../database/kept-copies.ts";
 import { moveBack } from "../database/move-back.ts";
 import { readInventory } from "../database/move-back-inventory.ts";
 import { MoveRefusal } from "../database/move-refusal.ts";
@@ -84,7 +84,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
   const currentDatabase = (ctx: Ctx): string | null => {
     if (inspectBrain(ctx).engine !== "postgres") return null;
     const { database_url: url } = JSON.parse(readFileSync(join(brainDir(ctx), "config.json"), "utf8")) as { database_url?: string };
-    return url ? databaseName(url) : null;
+    return url ? (readDatabaseUrl(url)?.name ?? null) : null;
   };
 
   /** gbrain's own record of the move; asked only when there is one, it needs no database lock. */

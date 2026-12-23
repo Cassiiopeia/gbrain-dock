@@ -4,6 +4,7 @@
 
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { customBrainHome } from "../onboarding/dock-brain-home.ts";
 import { listAsideFolders } from "../database/aside-folder.ts";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
@@ -78,9 +79,9 @@ function isPersonsBrain(ctx: Ctx, brainDir: string, recorded: Recorded): boolean
 
 /** The brain folder is gbrain-dock's when it was recorded, a copy or separate brain was made for it, or it appeared after gbrain-dock first installed gbrain. */
 export function isBrainMadeByDock(ctx: Ctx, brainDir: string, recorded: Recorded = readRecordedItems(ctx)): boolean {
-  if (isPersonsBrain(ctx, brainDir, recorded)) return false;
-  if (isRecorded(recorded, "brain-folder", brainDir)) return true;
-  if (ctx.config.paths.gbrainHome) return true;
+  // Before the record: earlier releases froze a brain at such a path as Dock's
+  if (customBrainHome(ctx) === "person" || isPersonsBrain(ctx, brainDir, recorded)) return false;
+  if (isRecorded(recorded, "brain-folder", brainDir) || customBrainHome(ctx) === "dock") return true;
   // A folder older than the first install gbrain-dock ran is the user's
   return isBornAfterDockInstall(ctx, brainDir) === true;
 }
@@ -94,10 +95,11 @@ export function recordSetAside(ctx: Pick<Ctx, "stateDir" | "now">, brainDir: str
 
 /** A set-aside folder Dock may delete: recorded at the move, or an older one with Dock's marks copy and a brain proven Dock's. */
 export function isSetAsideMadeByDock(ctx: Ctx, brainDir: string, asideDir: string): boolean {
+  if (customBrainHome(ctx) === "person") return false;
   const recorded = readRecordedItems(ctx);
   if (isRecorded(recorded, "set-aside-brain", asideDir)) return true;
   if (isPersonsBrain(ctx, brainDir, recorded) || !existsSync(join(asideDir, MARKS_COPY_NAME))) return false;
-  return !!ctx.config.paths.gbrainHome || isRecorded(recorded, "brain-folder", brainDir) || isBornAfterDockInstall(ctx, asideDir) === true;
+  return customBrainHome(ctx) === "dock" || isRecorded(recorded, "brain-folder", brainDir) || isBornAfterDockInstall(ctx, asideDir) === true;
 }
 
 export interface ManifestFacts {

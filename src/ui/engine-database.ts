@@ -15,6 +15,7 @@ export function databaseMethods(calls: EngineCalls): DatabaseViewMethods {
     startPrivateServer: () => calls.call("POST", "/database/private/start", {}),
     useBuiltinDatabase: () => calls.call("POST", "/database/private/use-builtin", {}),
     cancelPrivateServer: () => calls.call("POST", "/database/private/cancel", {}),
+    getPagesSinceMove: () => calls.call("GET", "/database/pages-since-move"),
     linkDatabasePages: () => calls.call<{ isDone: boolean }>("POST", "/database/link-pages", {}),
     moveDatabase: (planHash) => start("/database/move", { planHash }),
     inspectDatabaseMove: () => start("/database/inspect"),

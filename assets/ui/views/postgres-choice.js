@@ -3,10 +3,9 @@
 
 import { esc, fmtBytes } from "../core.js";
 import { t } from "../i18n.js";
+import { actions, button } from "./set-rows.js";
 
-const button = (id, text, isPrimary = false) => `<button id="${id}" class="btn btn-sm ${isPrimary ? "btn-primary" : ""}" type="button">${esc(text)}</button>`;
 const line = (text) => `<div class="set-help">${esc(text)}</div>`;
-const actions = (...items) => `<div class="set-row set-row-end">${items.join("")}</div>`;
 
 function card(value, picked, title, note) {
   return `<label class="uninstall-card ${picked === value ? "is-selected" : ""}">
@@ -30,7 +29,7 @@ function privateRows(server, readyRows) {
   const facts = server.isSetUp
     ? [line(t("database.private.already"))]
     : [line(t("database.private.download", { size: fmtBytes(server.downloadBytes) })), line(t("database.private.space", { size: fmtBytes(server.diskBytes) })), line(t("database.private.local"))];
-  const failed = run.phase === "failed" ? `<div class="set-label">${esc(t("database.private.failed"))}</div>${line(run.error)}` : "";
+  const failed = run.phase === "failed" ? `<div class="set-label">${esc(t("database.private.failed"))}</div>${line(t(`database.private.reason.${run.error ?? "other"}`))}` : "";
   return [`<div class="set-row"><div class="set-text">${failed}${facts.join("")}</div></div>`, actions(button("db-private-setup", t(run.phase === "failed" ? "database.private.retry" : server.isSetUp ? "database.private.use" : "database.private.install"), true))];
 }
 

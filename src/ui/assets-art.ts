@@ -9,6 +9,8 @@ import art_row_brain from "../../assets/ui/art/row-brain.svg" with { type: "text
 import art_row_brain_dark from "../../assets/ui/art/row-brain-dark.svg" with { type: "text" };
 import art_row_chats from "../../assets/ui/art/row-chats.svg" with { type: "text" };
 import art_row_chats_dark from "../../assets/ui/art/row-chats-dark.svg" with { type: "text" };
+import art_row_storage from "../../assets/ui/art/row-storage.svg" with { type: "text" };
+import art_row_storage_dark from "../../assets/ui/art/row-storage-dark.svg" with { type: "text" };
 import art_row_location from "../../assets/ui/art/row-location.svg" with { type: "text" };
 import art_row_location_dark from "../../assets/ui/art/row-location-dark.svg" with { type: "text" };
 import art_row_tools from "../../assets/ui/art/row-tools.svg" with { type: "text" };
@@ -46,6 +48,8 @@ export const UI_ART_ASSETS: Record<string, UiAsset> = {
   "/art/row-brain-dark.svg": art(art_row_brain_dark),
   "/art/row-chats.svg": art(art_row_chats),
   "/art/row-chats-dark.svg": art(art_row_chats_dark),
+  "/art/row-storage.svg": art(art_row_storage),
+  "/art/row-storage-dark.svg": art(art_row_storage_dark),
   "/art/row-location.svg": art(art_row_location),
   "/art/row-location-dark.svg": art(art_row_location_dark),
   "/art/row-tools.svg": art(art_row_tools),

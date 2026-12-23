@@ -35,6 +35,7 @@ interface ServerRecord {
 
 export interface PrivateServerState {
   isSetUp: boolean;
+  isProgramThere: boolean;
   isRunning: boolean;
   url: string | null;
   dataDir: string;
@@ -254,7 +255,7 @@ export async function privateServerState(ctx: Ctx): Promise<PrivateServerState> 
   const layout = serverLayout(ctx);
   const record = readRecord(layout);
   const isSetUp = isPrivateServerSetUp(ctx);
-  return { isSetUp, isRunning: isSetUp && isProgramInstalled(layout) && (await isRunning(ctx, layout)), url: record && isSetUp ? urlFor(record.port) : null, dataDir: layout.data };
+  return { isSetUp, isProgramThere: isProgramInstalled(layout), isRunning: isSetUp && isProgramInstalled(layout) && (await isRunning(ctx, layout)), url: record && isSetUp ? urlFor(record.port) : null, dataDir: layout.data };
 }
 
 /** Every database of this server that holds a person's data, for the copy uninstall makes. */

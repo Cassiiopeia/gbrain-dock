@@ -9,7 +9,7 @@ import { databasePassword, forgetDatabasePassword, storeDatabasePassword } from 
 import { brainDir, inspectBrain } from "../core/brain.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { parseAddress, passwordlessUrl, isThisComputer } from "../database/address.ts";
-import { checkDatabase, databaseBytes, isTargetHalfSetUp } from "../database/checks.ts";
+import { checkDatabase, databaseBytes, isTargetHalfSetUp, pagesSince } from "../database/checks.ts";
 import { lastAddress, listKeptCopies, noteDatabase, readDatabaseUrl } from "../database/kept-copies.ts";
 import { moveBack } from "../database/move-back.ts";
 import { readInventory } from "../database/move-back-inventory.ts";
@@ -20,7 +20,7 @@ import * as move from "../database/move.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
 import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
 import { body, type RouteHandler } from "./api-system.ts";
-import { privateServerRoutes } from "./api-private-server.ts";
+import { privateServerRoutes, reasonCode } from "./api-private-server.ts";
 import { isOwnServerUrl, lastServerError, privateServerState } from "../database/private-server.ts";
 
 interface DatabaseDeps {
@@ -93,7 +93,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     const name = currentDatabase(ctx);
     const state = name ? await privateServerState(ctx) : null;
     if (!state?.url || !isOwnServerUrl(ctx, `postgresql://x@${name}`)) return { isOwnServer: false, ownServerProblem: null };
-    return { isOwnServer: true, ownServerProblem: state.isRunning ? null : lastServerError() ?? "" };
+    return { isOwnServer: true, ownServerProblem: state.isRunning ? null : reasonCode(lastServerError() ?? (state.isProgramThere ? "" : "program is gone")) };
   };
 
   /** gbrain's own record of the move; asked only when there is one, it needs no database lock. */
@@ -157,6 +157,13 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
         if (!answer.plan.blockers.length) checked = { url, password, planHash: answer.plan.planHash };
       }
       return ok("database", "status", answer);
+    },
+    "GET /database/pages-since-move": async () => {
+      const ctx = deps.requestCtx(false);
+      const finishedAt = move.readMoveRecord(ctx)?.finishedAt;
+      if (!finishedAt) throw new DockError("bad_request", "there is no earlier copy to go back to");
+      const url = (JSON.parse(readFileSync(join(brainDir(ctx), "config.json"), "utf8")) as { database_url: string }).database_url;
+      return ok("database", "read", { pages: await pagesSince(url, databasePassword(ctx) ?? "", finishedAt) });
     },
     // Beside the one already filled: that one is kept as it is
     "POST /database/new-database": async (req) => {

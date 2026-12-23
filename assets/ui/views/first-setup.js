@@ -50,7 +50,7 @@ function rowsOf() {
   // A brain brought over keeps its own search model; only a new brain asks which one to make
   if (state.embedding && !willCopy()) rows.push({ id: "embedding", art: "row-search", fallback: "embedding", title: t("firstSetup.searchTitle"), sub: selectionSummary(state.embedding.view, state.embedding.selection), go: t("firstSetup.change") });
   // Only a new brain can be made elsewhere; folded away, the built-in database is already chosen
-  if (state.privateServer?.isOffered && !willCopy()) rows.push({ id: "storage", art: "row-location", fallback: "folders", title: t("firstSetup.storageTitle"), sub: storageSummary(state.storage), go: t("firstSetup.change") });
+  if (state.privateServer?.isOffered && !willCopy()) rows.push({ id: "storage", art: "row-storage", fallback: "folders", title: t("firstSetup.storageTitle"), sub: storageSummary(state.storage), go: t("firstSetup.change") });
   rows.push({ id: "where", art: "row-location", fallback: "folders", title: t("firstSetup.where"), sub: t("firstSetup.whereHelp"), go: t("firstSetup.show") });
   // A row shows once the check has found it
   return rows.filter((row) => state.revealed.has(row.id));
@@ -283,7 +283,7 @@ async function setUpStorage() {
   state.screen = "database";
   state.databaseRun = { phase: "installing", step: "download", percent: null };
   paint(true);
-  await post("/api/database/private/setup", {}).catch((error) => void (state.databaseRun = { phase: "failed", error: error.message }));
+  await post("/api/database/private/setup", {}).catch((error) => void (state.databaseRun = { phase: "failed", error: "other" }));
   while (state?.screen === "database" && state.databaseRun.phase === "installing") {
     await wait(1000);
     const view = await apiFetch("/api/database/private", { signal: state.signal }).catch(() => null);

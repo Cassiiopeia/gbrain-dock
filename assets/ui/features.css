@@ -42,3 +42,6 @@ body:has(.trial-bar) .toast-root { bottom: 92px; }
 #db-answer:not(:empty) { margin-top: 10px; }
 .db-sources { margin: 0; padding: var(--space-4, 16px) var(--space-4, 16px) 0; }
 .db-progress { width: 100%; height: 8px; margin: 8px 0; accent-color: var(--accent, currentColor); }
+/* Korean wraps between words, not inside them; long paths may still break */
+#settings-database .set-help, #settings-database .set-label, #settings-backup .set-help, #db-kept .set-help, .uninstall-card-title, .uninstall-card-note, .fs-lead { word-break: keep-all; overflow-wrap: anywhere; }
+.db-sources { padding-bottom: var(--space-3, 12px); }

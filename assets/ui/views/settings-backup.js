@@ -16,8 +16,8 @@ const help = (text) => `<div class="set-help">${esc(text)}</div>`;
 function statusRows(run) {
   if (BUSY.has(run.phase)) return [note(help(t(run.phase === "restoring" ? "backup.restoring" : run.step === "check" ? "backup.checking" : "backup.copying")))];
   if (run.phase === "failed") {
-    const reason = run.refusal ? t(`backup.reason.${run.refusal.reason}`, run.refusal.values) : run.error;
-    return [note(`<div class="set-label">${esc(t(`backup.failed.${run.action}`))}</div>${help(reason)}`)];
+    const reason = run.refusal ? help(t(`backup.reason.${run.refusal.reason}`, run.refusal.values)) : `${help(t("database.failedOther"))}<details class="set-more"><summary class="muted">${esc(t("database.lossDetails"))}</summary><div class="muted">${esc(run.error ?? "")}</div></details>`;
+    return [note(`<div class="set-label">${esc(t(`backup.failed.${run.action}`))}</div>${reason}`)];
   }
   if (run.phase !== "done") return [];
   if (run.action === "backup") return [note(help(t("backup.made")))];

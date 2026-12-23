@@ -28,11 +28,14 @@ export interface DatabaseRun {
   isSearchLimited: boolean;
 }
 
+/** Why Dock's own server could not be set up or started. */
+export type ServerReason = "gone" | "password" | "library" | "space" | "changed" | "busy" | "network" | "other";
+
 export interface PrivateServerRun {
   phase: "idle" | "installing" | "ready" | "failed";
   step: "download" | "unpack" | "prepare" | null;
   percent: number | null;
-  error: string | null;
+  error: ServerReason | null;
   /** After setting up: the move that can start now. */
   plan: MovePlan | null;
 }
@@ -64,7 +67,7 @@ export interface DatabaseView {
   /** The brain is in the server Dock runs on this computer. */
   isOwnServer: boolean;
   /** That server is not running: why, for the screen. */
-  ownServerProblem: string | null;
+  ownServerProblem: ServerReason | null;
   /** The server last moved to, to fill the form again. */
   lastAddress: PostgresAddress | null;
   result: MoveResult | null;
@@ -90,6 +93,8 @@ export interface DatabaseViewMethods {
   cancelPrivateServer(): Promise<{ isDone: boolean }>;
   useBuiltinDatabase(): Promise<{ isDone: boolean }>;
   startPrivateServer(): Promise<{ isDone: boolean }>;
+  /** How many pages were written since the move: the old copy does not have them. */
+  getPagesSinceMove(): Promise<{ pages: number }>;
   linkDatabasePages(): Promise<{ isDone: boolean }>;
   moveDatabase(planHash: string): Promise<{ started: true }>;
   inspectDatabaseMove(): Promise<{ started: true }>;

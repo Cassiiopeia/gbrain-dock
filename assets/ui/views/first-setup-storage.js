@@ -23,7 +23,7 @@ export function storageBodyHtml(picked, server) {
 /** Waiting for the database: progress with a way out, or why it failed and how to go on without it. */
 export function storageScreenHtml(run, stageHtml) {
   if (run.phase === "failed") {
-    return stageHtml(`<div class="fs-center"><h2>${t("database.private.failed")}</h2><p class="fs-lead">${esc(run.error ?? "")}</p><div class="fs-actions"><button class="btn" type="button" data-fs="storage-builtin">${t("firstSetup.storageFallback")}</button><button class="btn btn-primary fs-big" type="button" data-fs="storage-retry">${t("database.private.retry")}</button></div></div>`);
+    return stageHtml(`<div class="fs-center"><h2>${t("database.private.failed")}</h2><p class="fs-lead">${esc(t(`database.private.reason.${run.error}`) )}</p><div class="fs-actions"><button class="btn" type="button" data-fs="storage-builtin">${t("firstSetup.storageFallback")}</button><button class="btn btn-primary fs-big" type="button" data-fs="storage-retry">${t("database.private.retry")}</button></div></div>`);
   }
   const percent = run.percent === null || run.percent === undefined ? "" : ` ${run.percent}%`;
   return stageHtml(`<div class="fs-center"><h2>${esc(t(`database.private.step.${run.step ?? "download"}`) + percent)}</h2><p class="fs-lead">${t("database.private.resumes")}</p><progress class="db-progress" ${percent ? `value="${run.percent}" max="100"` : ""}></progress><div class="fs-actions"><button class="btn" type="button" data-fs="storage-builtin">${t("firstSetup.storageFallback")}</button></div></div>`);

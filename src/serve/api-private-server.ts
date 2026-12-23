@@ -1,6 +1,7 @@
 // /database/private: Dock's own PostgreSQL from the screen. Setting it up runs in the background with progress and
 // can be cancelled (the download continues where it stopped); it ends with the plan of the move, never a password.
 
+import { makeAppLog } from "../core/app-log.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { applyConfigPatch } from "../commands/config.ts";
 import type { Ctx } from "../core/context.ts";
@@ -22,6 +23,19 @@ export interface PrivateRouteDeps {
   /** Plans the move to this address and remembers it for POST /database/move. */
   offerMove: (ctx: Ctx, url: string, password: string) => Promise<NonNullable<PrivateServerRun["plan"]>>;
 }
+
+/** What the screen has a sentence for; the message itself goes to the log. */
+const REASONS: [NonNullable<PrivateServerRun["error"]>, RegExp][] = [
+  ["gone", /program is gone/],
+  ["password", /secret store/],
+  ["library", /may not be loaded/],
+  ["space", /not enough free space/],
+  ["changed", /sha256/],
+  ["busy", /another GBrain-Dock command/],
+  ["network", /download|fetch|ENOTFOUND|ECONN|ETIMEDOUT|Unable to connect|timed out/i],
+];
+
+export const reasonCode = (message: string): NonNullable<PrivateServerRun["error"]> => REASONS.find(([, pattern]) => pattern.test(message))?.[0] ?? "other";
 
 const IDLE: PrivateServerRun = { phase: "idle", step: null, percent: null, error: null, plan: null };
 
@@ -87,7 +101,10 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
       const { signal } = cancel;
       run = { ...IDLE, phase: "installing", step: "download" };
       void setUp(deps.requestCtx(true), signal).catch((error: unknown) => {
-        if (!signal.aborted) run = { ...IDLE, phase: "failed", error: error instanceof Error ? error.message : String(error) };
+        const message = error instanceof Error ? error.message : String(error);
+        const ctx = deps.requestCtx(false);
+        makeAppLog(ctx).error("database", message);
+        if (!signal.aborted) run = { ...IDLE, phase: "failed", error: reasonCode(message) };
       });
       return ok("database", "started", { started: true }, { apply: true });
     },

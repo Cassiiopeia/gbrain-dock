@@ -123,6 +123,17 @@ export async function checkDatabase(address: PostgresAddress, password: string):
   return checks;
 }
 
+/** Pages created or changed after this time: what a copy made then does not hold. */
+export async function pagesSince(databaseUrl: string, password: string, since: string): Promise<number> {
+  const sql = openByUrl(databaseUrl, password);
+  try {
+    const [row] = await sql`SELECT count(*)::int AS count FROM pages WHERE deleted_at IS NULL AND updated_at > ${new Date(since)}`;
+    return Number(row.count);
+  } finally {
+    await sql.close();
+  }
+}
+
 /** Every attached file of the brain (gbrain's own listing stops at 100). Read-only. */
 export async function listAttachmentRows(databaseUrl: string, password: string): Promise<AttachmentRow[]> {
   const sql = openByUrl(databaseUrl, password);

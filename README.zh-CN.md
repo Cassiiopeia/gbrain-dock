@@ -255,6 +255,7 @@ curl -fsSL https://raw.githubusercontent.com/Cassiiopeia/gbrain-dock/main/script
 
 - [LLM 提供方](docs/providers.md)
 - [内网与离线环境](docs/closed-networks.md)
+- [自定义配置与静默安装（英文）](docs/custom-setup.md)
 - [发布与更新源](docs/release.md)
 - [使用 claude CLI](docs/claude-cli.md)
 - [架构](docs/architecture.md)

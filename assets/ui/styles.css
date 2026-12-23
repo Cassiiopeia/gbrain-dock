@@ -423,6 +423,10 @@ html, body {
 }
 .nav-item:focus-visible,
 .btn:focus-visible,
+/* Fields custom setup or an environment variable fixed: read as unchangeable */
+.input.custom-locked, .select.custom-locked { background: var(--surface-2); color: var(--text-muted); cursor: not-allowed; }
+.switch input.custom-locked { opacity: 0.5; cursor: not-allowed; }
+
 .switch input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

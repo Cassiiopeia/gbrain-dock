@@ -760,5 +760,7 @@
   "embedding.error.brainUnreadable": "지식 저장소의 현재 검색 모델을 읽지 못해 여기서 바꿀 수 없습니다.",
   "bunShell.flowNote": "omp/pi는 PATH에 bun이 있어야 합니다. 직접 실행하거나 추가하세요: {manual}",
   "uninstall.plan.shellPath": "gbrain-dock이 셸 파일에 추가한 PATH 줄 (표시된 줄만)",
-  "uninstall.step.shellPath": "{file}에서 표시된 PATH 줄 제거"
+  "uninstall.step.shellPath": "{file}에서 표시된 PATH 줄 제거",
+  "custom-setup.locked": "{key}: 맞춤 설정으로 고정되어 여기서 바꿀 수 없습니다",
+  "custom-setup.env": "{key}: 환경 변수로 정해져 있어 여기서 바꿀 수 없습니다"
 }

@@ -1,3 +1,4 @@
+import { customSetupPath, registerCustomSetup } from "./custom-setup.ts";
 import { databaseEnv } from "./database-secret.ts";
 import { existsSync } from "node:fs";
 import { setLanguage } from "./i18n.ts";
@@ -54,6 +55,8 @@ export function makeCtx(opts: CtxOptions = {}): Ctx {
     baseEnv.APPDATA = join(home, "AppData", "Roaming");
   }
   const stateDir = join(home, STATE_DIR_NAME);
+  // An isolated run never reads this computer's custom setup file
+  registerCustomSetup(stateDir, { file: isolated ? join(home, "gbrain-dock-custom", "custom-setup.json") : customSetupPath(baseEnv), isTrustChecked: !isolated, env: baseEnv });
   const config = loadConfig(stateDir);
   if (opts.port) config.port = opts.port;
   // A real run (not a test with its own env) applies the proxy and certificate settings to this process.

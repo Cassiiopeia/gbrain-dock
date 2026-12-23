@@ -1,5 +1,6 @@
 // Ollama addresses: OLLAMA_HOST from the configured URL, gbrain's base URL, the installed-model check and saving a moved URL.
 
+import { fixedSetting } from "../core/custom-setup.ts";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
@@ -30,6 +31,7 @@ export function gbrainOllamaBaseUrl(url: string): string {
 
 /** Saves ollama.cpuOnly for this PC (config.json) and applies it to the running config. */
 export function saveOllamaCpuOnly(ctx: Ctx): void {
+  if (fixedSetting(ctx.stateDir, "ollama.cpuOnly")) return;
   ctx.config.ollama.cpuOnly = true;
   const dockFile = configPath(ctx.stateDir);
   const dock = readJsonObject(dockFile);
@@ -40,6 +42,7 @@ export function saveOllamaCpuOnly(ctx: Ctx): void {
 
 /** Save a moved Ollama URL: gbrain-dock config.json, the running ctx, and gbrain's file-plane provider_base_urls.ollama. */
 export function saveOllamaUrl(ctx: Ctx, url: string): void {
+  if (fixedSetting(ctx.stateDir, "ollama.url")) return;
   ctx.config.ollama.url = url;
   const dockFile = configPath(ctx.stateDir);
   const dock = readJsonObject(dockFile);

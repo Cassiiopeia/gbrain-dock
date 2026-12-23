@@ -760,5 +760,7 @@
   "embedding.error.brainUnreadable": "无法读取知识库当前的搜索模型，因此无法在此更改。",
   "bunShell.flowNote": "omp/pi 需要 PATH 中有 bun。请自行运行或添加: {manual}",
   "uninstall.plan.shellPath": "gbrain-dock 添加到 shell 文件的 PATH 行（仅带标记的行）",
-  "uninstall.step.shellPath": "从 {file} 中删除带标记的 PATH 行"
+  "uninstall.step.shellPath": "从 {file} 中删除带标记的 PATH 行",
+  "custom-setup.locked": "{key} 由自定义配置固定，无法在此更改",
+  "custom-setup.env": "{key} 由环境变量设定，无法在此更改"
 }

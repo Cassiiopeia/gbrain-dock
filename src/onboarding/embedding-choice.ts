@@ -1,6 +1,7 @@
 // The embedding choice of this PC: what is detected, what is recommended and why, what is selected now, and saving a new choice.
 // One source for the first-run guide, Settings and the CLI.
 
+import { assertSettable } from "../core/custom-setup.ts";
 import { canChangeEmbedding } from "./embedding-backup.ts";
 import { brainConfigPath, brainValue, inspectBrain } from "../core/brain.ts";
 import type { AppConfig } from "../core/config.ts";
@@ -171,6 +172,7 @@ export function saveEmbeddingChoice(ctx: Ctx, choice: EmbeddingChoice): void {
   if (choice.source === "remote-ollama") values.push([["ollama", "url"], ollamaUrl]);
   // Back from a remote Ollama: the address is this PC's again
   else if (ctx.config.ollama.remote) values.push([["ollama", "url"], OLLAMA_DEFAULT_URL]);
+  for (const [path, value] of values) assertSettable(ctx.stateDir, path, value);
   saveConfigValues(ctx, values);
 }
 

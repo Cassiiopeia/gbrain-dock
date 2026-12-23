@@ -1,6 +1,7 @@
 // "Reset settings to defaults": only the preference keys below. Document folders, keys and tokens, certificate and program
 // paths, the AI model and Ollama, gbrain engine settings and every stored file are not in the list, so they are never touched.
 
+import { fixedSetting } from "./custom-setup.ts";
 import { copyFileSync, existsSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { applyConfigPatch } from "../commands/config.ts";
@@ -42,7 +43,7 @@ const masked = (value: unknown) => (typeof value === "string" ? value.replace(/\
 
 function changedSettings(ctx: Ctx): SettingChange[] {
   const config = loadConfig(ctx.stateDir);
-  return RESETTABLE_SETTINGS.flatMap((key) => {
+  return RESETTABLE_SETTINGS.filter((key) => !fixedSetting(ctx.stateDir, key)).flatMap((key) => {
     const path = key.split(".");
     const current = getPointer(config, path);
     const fallback = getPointer(DEFAULT_CONFIG, path);

@@ -79,6 +79,14 @@ jobs:
         if: matrix.run
         shell: bash
         run: ./${{ matrix.out }} version
+      # A pull request build a person can try on a real Windows PC before the merge; never published
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'pull_request' && matrix.name == 'windows-x64'
+        with:
+          name: gbrain-dock-windows-x64-pull-request
+          path: dist/gbrain-dock.exe
+          if-no-files-found: error
+          retention-days: 7
       - name: Check the exe icon
         if: matrix.target == 'bun-windows-x64'
         run: bun -e 'const {brandPng}=await import("./src/core/brand-icon.ts");const exe=Buffer.from(await Bun.file(process.env.OUT).arrayBuffer());if(exe.indexOf(Buffer.from(brandPng(256)))<0){console.error("brand icon missing in the exe");process.exit(1)}'

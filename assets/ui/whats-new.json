@@ -1,5 +1,51 @@
 [
   {
+    "version": "0.34.0",
+    "date": "2026-12-24",
+    "entries": [
+      {
+        "kind": "new",
+        "text": {
+          "en": "Your brain can move from the built-in database to your own PostgreSQL server and back, as often as you want. Find it in Settings > Brain database. macOS and Linux for now; Windows later.",
+          "ko": "브레인을 내장 데이터베이스에서 내 PostgreSQL 서버로 옮기고 다시 되돌릴 수 있습니다. 몇 번이든 됩니다. 설정 > 브레인 데이터베이스에서 합니다. 지금은 macOS와 Linux에서 되며 Windows는 나중에 지원합니다.",
+          "zh-CN": "大脑可以从内置数据库迁移到您自己的 PostgreSQL 服务器，也可以迁回，次数不限。位置：设置 > 大脑数据库。目前支持 macOS 和 Linux，Windows 稍后支持。"
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "en": "Custom setup (optional): a file on the computer can fill in or fix settings in advance, and the app can be installed without any questions.",
+          "ko": "맞춤 설정(선택): 컴퓨터에 넣어 둔 파일로 설정을 미리 채우거나 고정할 수 있고, 아무것도 묻지 않는 설치도 됩니다.",
+          "zh-CN": "自定义安装（可选）：可以用电脑上的一个文件预先填写或固定设置，也可以在不提任何问题的情况下完成安装。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "Uninstalling with data removal now lists and removes the brain folders left by earlier moves. PostgreSQL databases are never deleted; the list shows them with the command to delete them yourself.",
+          "ko": "삭제할 때 데이터까지 지우면, 이전에 옮기며 남은 브레인 폴더도 목록에 보이고 함께 지웁니다. PostgreSQL 데이터베이스는 지우지 않으며, 직접 지울 수 있는 명령을 함께 보여 줍니다.",
+          "zh-CN": "卸载并删除数据时，之前迁移留下的大脑文件夹也会列出并一并删除。PostgreSQL 数据库不会被删除，清单中会给出供您自行删除的命令。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A brain in a folder you chose yourself is no longer deleted when you remove the app with its data.",
+          "ko": "직접 지정한 폴더에 있는 브레인은 데이터까지 삭제해도 지워지지 않습니다.",
+          "zh-CN": "位于您自己指定文件夹中的大脑，在删除应用及数据时不再被删除。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "If you installed gbrain yourself and point the app at your own brain folder, the app now asks before running its own jobs on that brain. Those jobs stay off until you switch them on.",
+          "ko": "gbrain을 직접 설치했고 앱에 내 브레인 폴더를 지정했다면, 이제 앱이 그 브레인에서 자체 작업을 하기 전에 먼저 묻습니다. 켜기 전까지 작업은 꺼져 있습니다.",
+          "zh-CN": "如果您自行安装了 gbrain，并让应用指向您自己的大脑文件夹，应用现在会先询问，然后才在该大脑上运行自己的任务。开启之前这些任务保持关闭。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.33.9",
     "date": "2026-12-23",
     "entries": [

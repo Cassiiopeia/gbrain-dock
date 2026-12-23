@@ -174,6 +174,16 @@ export function bindDatabaseSection(container) {
     clearTimeout(timer);
     if (!container.isConnected) return;
     view = await apiFetch("/api/database");
+    // A setup started earlier is still running or waits for its move: show it again
+    if (!ui.server && view.engine === "pglite" && !BUSY.has(view.run.phase)) {
+      void apiFetch("/api/database/private", { timeoutMs: CHECK_TIMEOUT_MS }).then((server) => {
+        if (server.run.phase === "idle") return;
+        ui.server = server;
+        ui.isFormOpen = true;
+        ui.source = "private";
+        void followSetup();
+      }).catch(() => {}); // a server without these routes keeps the section as it is
+    }
     draw();
     // Apart from the section: asking a server for sizes can take a while and must not redraw the form
     if (!BUSY.has(view.run.phase)) void apiFetch("/api/database/kept", { timeoutMs: CHECK_TIMEOUT_MS }).then((kept) => {
@@ -279,6 +289,7 @@ export function bindDatabaseSection(container) {
       act("#db-move", async () => {
         await post("/api/database/move", { planHash: ui.server.run.plan.planHash });
         ui.isFormOpen = false;
+        ui.server = null;
         await refresh();
       });
     }

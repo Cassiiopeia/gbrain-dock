@@ -38,18 +38,21 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
   };
 
   const setUp = async (ctx: Ctx, signal: AbortSignal) => {
+    // A cancelled run may still be ending while the next one works: only the current one says where things stand
+    const report = (next: PrivateServerRun) => void (signal.aborted || (run = next));
     const real = await tlsFetch(ctx);
     const fetch = ((input: string, init?: RequestInit) => real(input, { ...init, signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal })) as typeof real;
     const server = await setUpPrivateServer(
       ctx,
-      ({ phase, pct }) => void (run = { ...run, step: phase.includes("unpack") ? "unpack" : phase.includes("new database") ? "prepare" : "download", percent: pct }),
+      ({ phase, pct }) => report({ ...run, step: phase.includes("unpack") ? "unpack" : phase.includes("new database") ? "prepare" : "download", percent: pct }),
       { fetch },
     );
-    run = { ...run, step: "prepare", percent: null };
+    signal.throwIfAborted();
+    report({ ...run, step: "prepare", percent: null });
     const password = (await getSecret(ctx, "private-server-password"))!;
     const url = await emptyDatabase(ctx, server.url, password);
     await databaseBytes(url, password); // the server answers before the plan is shown
-    run = { ...IDLE, phase: "ready", plan: await deps.offerMove(ctx, url, password) };
+    report({ ...IDLE, phase: "ready", plan: await deps.offerMove(ctx, url, password) });
   };
 
   return {
@@ -75,7 +78,7 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
       const { signal } = cancel;
       run = { ...IDLE, phase: "installing", step: "download" };
       void setUp(deps.requestCtx(true), signal).catch((error: unknown) => {
-        run = signal.aborted ? IDLE : { ...IDLE, phase: "failed", error: error instanceof Error ? error.message : String(error) };
+        if (!signal.aborted) run = { ...IDLE, phase: "failed", error: error instanceof Error ? error.message : String(error) };
       });
       return ok("database", "started", { started: true }, { apply: true });
     },

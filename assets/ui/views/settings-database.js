@@ -57,7 +57,7 @@ function keptHtml({ databases, folders }) {
   const row = (name, parts) => note(`<div class="set-label mono">${esc(name)}</div><div class="set-help">${esc(parts.filter(Boolean).join(" · "))}</div>`);
   const rows = [
     note(`<div class="set-help">${esc(t("database.kept.help"))}</div>`),
-    ...databases.map((item) => row(item.name, [t("database.kept.database"), item.usedAt ? fmtTime(item.usedAt) : "", item.bytes === null ? t("database.kept.sizeUnknown") : fmtBytes(item.bytes)])),
+    ...databases.map((item) => row(item.name || t("database.kept.unreadable"), [t("database.kept.database"), item.usedAt ? fmtTime(item.usedAt) : "", item.bytes === null ? t("database.kept.sizeUnknown") : fmtBytes(item.bytes)])),
     ...folders.map((item) => row(item.path, [t("database.kept.folder"), fmtTime(item.date), fmtBytes(item.bytes), item.isGoBackCopy ? t("database.kept.goBackCopy") : ""])),
   ];
   return sectionHtml({ title: t("database.kept.title"), id: "set-sec-database-kept" }, rows);

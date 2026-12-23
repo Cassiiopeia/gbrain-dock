@@ -2055,6 +2055,7 @@
   "database.kept.database": "데이터베이스",
   "database.kept.folder": "폴더",
   "database.kept.sizeUnknown": "크기 확인 불가",
+  "database.kept.unreadable": "주소를 읽을 수 없음",
   "database.kept.goBackCopy": "'되돌리기'에 필요",
   "database.back.done": "옮겼습니다. 이전 브레인 폴더는 여기에 남아 있습니다:",
   "database.back.owedTitle": "이전은 끝났지만 아직 연결되지 않았습니다",

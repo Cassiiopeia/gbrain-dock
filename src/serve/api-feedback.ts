@@ -4,7 +4,7 @@
 import type { Ctx } from "../core/context.ts";
 import { ok, DockError } from "../core/contract.ts";
 import { m } from "../core/i18n.ts";
-import { getSecret } from "../core/secrets.ts";
+import { maskedSecrets } from "../core/secrets.ts";
 import type { AppLog } from "../core/app-log.ts";
 import { ISSUE_LIST_URL, isFeedbackUrl } from "../feedback/constants.ts";
 import { defaultSender } from "../feedback/sender.ts";
@@ -26,7 +26,7 @@ export interface FeedbackRouteDeps {
 }
 
 export function feedbackRoutes(deps: FeedbackRouteDeps): Record<string, RouteHandler> {
-  const secrets = async (ctx: Ctx) => [await getSecret(ctx, "api-key"), await getSecret(ctx, "mcp-token"), await getSecret(ctx, "update-token"), deps.uiToken];
+  const secrets = async (ctx: Ctx) => [...(await maskedSecrets(ctx)), deps.uiToken];
   const feedbackDeps = (): FeedbackDeps => {
     const ctx = deps.requestCtx(false);
     return {

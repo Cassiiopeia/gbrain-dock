@@ -18,6 +18,8 @@ export interface DatabaseView {
   isSupported: boolean;
   engine: string | null;
   run: DatabaseRun;
+  /** gbrain could not say how the move stands. */
+  statusError: string | null;
   isInterrupted: boolean;
   canGoBack: boolean;
   result: MoveResult | null;
@@ -32,11 +34,12 @@ export interface DatabaseCheckAnswer {
 
 export interface DatabaseViewMethods {
   getDatabase(): Promise<DatabaseView>;
-  /** Changes nothing on the server: the password is kept only when every check passed. */
+  /** Changes nothing on the server and stores nothing: the password is kept when a move starts. */
   checkDatabase(request: { address: PostgresAddress; password: string }): Promise<DatabaseCheckAnswer>;
   linkDatabasePages(): Promise<{ isDone: boolean }>;
   moveDatabase(planHash: string): Promise<{ started: true }>;
   inspectDatabaseMove(): Promise<{ started: true }>;
   continueDatabaseMove(): Promise<{ started: true }>;
   goBackDatabase(expect?: string): Promise<{ started: true }>;
+  keepDatabase(): Promise<{ isDone: boolean }>;
 }

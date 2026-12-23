@@ -8,6 +8,8 @@ const POLL_MS = 1000;
 const CHECK_TIMEOUT_MS = 180000;
 const STEPS = ["quiesce", "drain", "schema", "copy", "indexes", "verify", "cutover", "flip", "doctor"];
 const BUSY = new Set(["moving", "recovering"]);
+/** Same rule as isThisComputer in src/database/address.ts. */
+const isLocalHost = (host) => host === "localhost" || host === "::1" || host === "[::1]" || host.startsWith("127.");
 const TERMINAL_COMMAND = "gbrain-dock exec -- gbrain ...";
 
 const post = (path, body = {}, options = {}) => apiFetch(path, { method: "POST", body: JSON.stringify(body), ...options });
@@ -26,6 +28,7 @@ function formRows() {
     input("db-user", t("database.user"), { placeholder: "brain" }),
     input("db-password", t("database.password"), { type: "password" }),
     rowHtml({ label: t("database.tlsLabel"), forId: "db-tls", control: `<select id="db-tls" class="input">${tls}</select>` }),
+    `<div class="set-row" id="db-unencrypted" hidden><div class="set-text"><div class="set-help">${esc(t("database.notEncrypted"))}</div></div></div>`,
     actions(button("db-check", t("database.check"), true)),
   ];
 }
@@ -79,6 +82,7 @@ function bodyRows(view, ui) {
   if (run.phase === "moving") return [where, ...stepRows(run.step)];
   if (run.phase === "recovering") return [where, note(`<div class="set-help">${esc(t("database.working"))}</div>`)];
   const rows = [where];
+  if (view.statusError) return [...rows, note(`<div class="set-label">${esc(t("database.statusFailed"))}</div><div class="set-help">${esc(view.statusError)}</div>`)];
   if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div><div class="set-help">${esc(run.error)}</div>`));
   if (run.loss) return [...rows, ...lossRows(run.loss)];
   if (view.isInterrupted) {
@@ -150,6 +154,23 @@ export function bindDatabaseSection(container) {
       ui.isFormOpen = true;
       draw();
     });
+    // Encryption follows the host until the person picks a mode themselves
+    const host = container.querySelector("#db-host");
+    const tls = container.querySelector("#db-tls");
+    if (host && tls) {
+      let isTlsPicked = false;
+      const follow = () => {
+        const isLocal = isLocalHost(host.value.trim().toLowerCase());
+        if (!isTlsPicked) tls.value = isLocal ? "off" : "require";
+        container.querySelector("#db-unencrypted").hidden = isLocal || tls.value !== "off";
+      };
+      host.addEventListener("input", follow);
+      tls.addEventListener("change", () => {
+        isTlsPicked = true;
+        follow();
+      });
+      follow();
+    }
     act("#db-check", async () => {
       const address = { host: value("#db-host"), port: Number(value("#db-port")), database: value("#db-name"), user: value("#db-user"), tls: value("#db-tls") };
       showAnswer(await post("/api/database/check", { address, password: value("#db-password") }, { timeoutMs: CHECK_TIMEOUT_MS }));
@@ -163,7 +184,7 @@ export function bindDatabaseSection(container) {
     startThen("#db-cancel", "/api/database/go-back");
     startThen("#db-back", "/api/database/go-back");
     act("#db-keep", async () => {
-      await post("/api/database/go-back", { isKept: true });
+      await post("/api/database/keep");
       await refresh();
     });
     startThen("#db-back-anyway", "/api/database/go-back", () => ({ expect: view.run.loss.planHash }));

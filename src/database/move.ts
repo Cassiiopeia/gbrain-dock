@@ -91,9 +91,9 @@ function countsOf(tables: TableRows): MoveCounts {
   return { pages: rows("pages"), facts: rows("facts"), links: rows("links") };
 }
 
-export async function planMove(runner: GbrainRunner, url: string): Promise<MovePlan> {
+export async function planMove(runner: GbrainRunner, url: string, password?: string): Promise<MovePlan> {
   const answer = await json<{ plan: { planHash: string; tables: TableRows; estimateSeconds: { total: number }; blockers: { detail?: string; kind: string }[] } }>(
-    runner, ["migrate", "--to", "postgres", "--url-env", URL_VARIABLE, "--plan", "--json"], { [URL_VARIABLE]: url });
+    runner, ["migrate", "--to", "postgres", "--url-env", URL_VARIABLE, "--plan", "--json"], { [URL_VARIABLE]: url, ...(password ? { PGPASSWORD: password } : {}) });
   const { plan } = answer;
   return { planHash: plan.planHash, counts: countsOf(plan.tables), seconds: plan.estimateSeconds.total, blockers: plan.blockers.map((blocker) => blocker.detail ?? blocker.kind) };
 }

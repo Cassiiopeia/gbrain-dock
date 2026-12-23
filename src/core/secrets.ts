@@ -70,6 +70,12 @@ async function keychainDelete(ctx: Ctx, name: SecretName): Promise<void> {
   await child.exited;
 }
 
+/** Stored values that must never leave in an exported log or a feedback report. */
+export async function maskedSecrets(ctx: Ctx): Promise<(string | null)[]> {
+  const names: SecretName[] = ["api-key", "mcp-token", "update-token", "database-password"];
+  return Promise.all(names.map((name) => getSecret(ctx, name)));
+}
+
 export async function setSecret(ctx: Ctx, name: SecretName, value: string): Promise<void> {
   let payload: string;
   if (isWindows) payload = `dpapi:${await powershell(PROTECT, value)}`;

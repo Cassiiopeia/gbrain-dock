@@ -2000,6 +2000,8 @@
   "database.lossBody": "옮긴 뒤에 저장한 페이지와 기억은 PostgreSQL에만 있고, 내장 데이터베이스로 다시 가져오지 않습니다.",
   "database.lossDetails": "gbrain이 알려 준 사라지는 항목",
   "database.keep": "PostgreSQL 계속 쓰기",
+  "database.notEncrypted": "이 서버와의 연결은 암호화되지 않습니다.",
+  "database.statusFailed": "옮기기 상태를 읽지 못했습니다",
   "database.goBackAndDrop": "버리고 되돌리기",
   "database.interrupted": "옮기기가 중단되었습니다. 브레인은 그대로입니다.",
   "database.interruptedRestart": "중단된 뒤에 저장한 내용이 있어 처음부터 다시 해야 합니다. 저장한 내용은 남습니다.",

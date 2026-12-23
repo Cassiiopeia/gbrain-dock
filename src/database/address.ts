@@ -22,7 +22,8 @@ export function parseAddress(input: unknown): PostgresAddress {
   if (!host || /[\s/@?#]/.test(host)) throw new DockError("bad_request", "enter the server address (host name or IP)");
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new DockError("bad_request", "the port must be a number from 1 to 65535");
   if (!text("database") || !text("user")) throw new DockError("bad_request", "enter the database and the user");
-  const tls = TLS_MODES.find((mode) => mode === raw.tls) ?? "off";
+  // Nothing said: encrypted unless the server is this computer
+  const tls = TLS_MODES.find((mode) => mode === raw.tls) ?? (isThisComputer(host) ? "off" : "require");
   return { host, port, database: text("database"), user: text("user"), tls };
 }
 

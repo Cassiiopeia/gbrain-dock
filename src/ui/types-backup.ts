@@ -1,0 +1,32 @@
+// The "Brain backup" section of Settings.
+
+import type { BackupRefusalReason } from "../backup/refusal.ts";
+import type { Backup } from "../backup/store.ts";
+
+export interface BackupRun {
+  phase: "idle" | "backingUp" | "restoring" | "done" | "failed";
+  step: "copy" | "check" | null;
+  /** What was done last, for the sentence after it. */
+  action: "backup" | "restore" | null;
+  error: string | null;
+  /** A refusal the screen can say in its own language; null for other errors. */
+  refusal: { reason: BackupRefusalReason; values: Record<string, string | number> } | null;
+  /** After a restore: the brain folder that was in use, kept. */
+  keptFolder: string | null;
+}
+
+export interface BackupListItem extends Backup {
+  /** The installed gbrain is newer: restoring upgrades the brain. */
+  isUpgradedOnRestore: boolean;
+}
+
+export interface BackupView {
+  run: BackupRun;
+  backups: BackupListItem[];
+}
+
+export interface BackupViewMethods {
+  getBackups(): Promise<BackupView>;
+  createBackup(): Promise<{ started: true }>;
+  restoreBackup(request: { name: string; database?: string }): Promise<{ started: true }>;
+}

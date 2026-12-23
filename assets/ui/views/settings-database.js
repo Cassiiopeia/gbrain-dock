@@ -3,6 +3,7 @@
 import { apiFetch, esc, fmtBytes, fmtTime, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
+import { BACKUP_STARTED } from "./settings-backup.js";
 
 const POLL_MS = 1000;
 const CHECK_TIMEOUT_MS = 180000;
@@ -66,7 +67,8 @@ function keptHtml({ databases, folders }) {
 function planRows(plan) {
   const summary = t("database.planSummary", { pages: plan.counts.pages, facts: plan.counts.facts, seconds: Math.max(1, plan.seconds) });
   const rows = [note(`<div class="set-label">${esc(summary)}</div><div class="set-help">${esc(t("database.planPause"))}</div><div class="set-help">${esc(t("database.planStays"))}</div>`)];
-  if (!plan.blockers.length) return [...rows, actions(button("db-move", t("database.move"), true))];
+  // Offered, not required
+  if (!plan.blockers.length) return [...rows, actions(button("db-backup", t("backup.first")), button("db-move", t("database.move"), true))];
   const linkable = plan.blockers.some((blocker) => blocker.includes("orphan_ratio"));
   // The one blocker Dock can clear gets a plain sentence; the others stay in gbrain's words
   const sentence = (blocker) => (blocker.includes("orphan_ratio") ? t("database.needsLinks") : blocker);
@@ -116,7 +118,7 @@ function moveBackRows(ui) {
   const lines = ["database.back.stays", ...(hasOutsideFolders ? ["database.back.folders"] : []), "database.back.reindex"];
   return [
     note(`${lost}${lines.map((key) => `<div class="set-help">${esc(t(key))}</div>`).join("")}`),
-    actions(cancel, button("db-move-back", t("database.back.start"), true)),
+    actions(cancel, button("db-backup", t("backup.first")), button("db-move-back", t("database.back.start"), true)),
   ];
 }
 
@@ -209,6 +211,7 @@ export function bindDatabaseSection(container) {
       if (made.isCreated) return void container.querySelector("#db-check").click();
       box.innerHTML = `<div class="card set-card">${note(`<div class="set-help">${esc(t("database.fresh.denied"))}</div><pre class="mono db-sql">${esc(made.sql)}</pre>`)}</div>`;
     });
+    act("#db-backup", backUpFirst);
     act("#db-link", async () => {
       await post("/api/database/link-pages", {}, { timeoutMs: CHECK_TIMEOUT_MS });
       container.querySelector("#db-check").click();
@@ -217,6 +220,12 @@ export function bindDatabaseSection(container) {
 
   const value = (id) => container.querySelector(id).value;
   const typedRequest = () => ({ address: { host: value("#db-host"), port: Number(value("#db-port")), database: value("#db-name"), user: value("#db-user"), tls: value("#db-tls") }, password: value("#db-password") });
+
+  const backUpFirst = async () => {
+    await post("/api/backup/create");
+    document.dispatchEvent(new CustomEvent(BACKUP_STARTED));
+    showToast(t("backup.started"), "ok");
+  };
 
   function bind() {
     act("#db-open", async () => {
@@ -268,6 +277,7 @@ export function bindDatabaseSection(container) {
       draw();
     });
     act("#db-move-back-cancel", showMoveBack(false));
+    act("#db-backup", backUpFirst);
     act("#db-move-back", async () => {
       ui.isMoveBackOpen = false;
       await post("/api/database/move-back");

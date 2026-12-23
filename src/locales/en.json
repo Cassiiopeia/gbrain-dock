@@ -633,7 +633,7 @@
   "uninstall.plan.databaseUnreadable": "A PostgreSQL database (its address cannot be read)",
   "uninstall.reason.onServer": "it is kept on the server; {product} never deletes it",
   "uninstall.keep.database": "{database}: {reason}",
-  "uninstall.plan.setAside": "Brain folder set aside when moving back from PostgreSQL ({date})",
+  "uninstall.plan.setAside": "Earlier brain folder GBrain-Dock set aside ({date})",
   "uninstall.reason.fromYourBrain": "It holds your own brain, so it is never deleted",
   "uninstall.reason.dropYourself": "{product} never drops a database. To delete it yourself, run: {statement}",
   "uninstall.keep.setAside": "{label}: {dir} ({reason})",

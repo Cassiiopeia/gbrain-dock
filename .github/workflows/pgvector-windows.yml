@@ -1,0 +1,58 @@
+# Builds pgvector for the private PostgreSQL on Windows: exactly the PostgreSQL build GBrain-Dock downloads.
+# The files are committed under assets/postgres/windows-x64 and their SHA-256 is pinned in src/database/private-server-release.ts.
+# Change PG_URL, PG_SHA256 or the pgvector version there and here together.
+name: pgvector for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/pgvector-windows.yml]
+
+permissions:
+  contents: read
+
+env:
+  PG_URL: https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip
+  PG_SHA256: a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08
+  PGVECTOR_TAG: v1.0.0
+  PGVECTOR_COMMIT: 5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Download PostgreSQL and check it
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --output pg.zip "$PG_URL"
+          echo "$PG_SHA256  pg.zip" | sha256sum --check
+          tar -xf pg.zip pgsql/bin pgsql/lib pgsql/share pgsql/include
+      - name: Fetch pgvector
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -c core.autocrlf=false clone --depth 1 --branch "$PGVECTOR_TAG" https://github.com/pgvector/pgvector.git
+          test "$(git -C pgvector rev-parse HEAD)" = "$PGVECTOR_COMMIT"
+      - name: Build
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          set "PGROOT=%CD%\pgsql"
+          cd pgvector
+          nmake /NOLOGO /F Makefile.win || exit /b 1
+          nmake /NOLOGO /F Makefile.win install || exit /b 1
+      - name: Collect the files and print their sums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir out
+          cp pgsql/lib/vector.dll pgsql/share/extension/vector.control pgsql/share/extension/vector--"${PGVECTOR_TAG#v}".sql out/
+          cp pgvector/LICENSE out/pgvector-LICENSE.txt
+          cd out && sha256sum * && ls -l
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pgvector-windows-x64
+          path: out
+          if-no-files-found: error

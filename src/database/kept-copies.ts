@@ -2,10 +2,11 @@
 // Listed so a person can delete them; nothing here deletes anything.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { writeTextAtomic } from "../core/fsutil.ts";
 import { measureFolder } from "../onboarding/brain-discovery.ts";
+import { listAsideFolders } from "./aside-folder.ts";
 import { isThisComputer, type PostgresAddress, TLS_MODES } from "./address.ts";
 import { databaseBytes } from "./checks.ts";
 
@@ -38,7 +39,6 @@ interface Use {
   bytes?: number | null;
 }
 
-const ASIDE_MARK = ".on-postgres-";
 const GRADUATED_PREFIX = "brain.pglite.graduated-";
 
 const historyPath = (ctx: Ctx) => join(ctx.stateDir, "database-history.json");
@@ -53,43 +53,49 @@ function readJson<T>(path: string): T | null {
 
 const readHistory = (ctx: Ctx) => readJson<Use[]>(historyPath(ctx)) ?? [];
 
-export function databaseName(databaseUrl: string): string {
-  const url = new URL(databaseUrl);
-  return `${url.hostname}:${url.port || "5432"}${url.pathname}`;
+/** Only a plainly written URL is read: in anything else a piece of the password could pass for the host or the name. */
+const PLAIN_URL = /^postgres(ql)?:\/\/([^@\/?#]*@)?[^@\/?#]+\/[^@\/?#]+(\?[^@#]*)?$/;
+
+export function readDatabaseUrl(databaseUrl: string) {
+  if (!PLAIN_URL.test(databaseUrl)) return null;
+  try {
+    const url = new URL(databaseUrl);
+    const port = url.port || "5432";
+    const user = decodeURIComponent(url.username);
+    const database = decodeURIComponent(url.pathname.slice(1));
+    const host = url.hostname.replace(/^\[|\]$/g, "");
+    // login: the stored password belongs to one of these and is sent to no other
+    return { url, host, port, user, database, name: `${url.hostname}:${port}${url.pathname}`, login: `${url.username}@${url.hostname}:${port}` };
+  } catch {
+    return null; // a host or a % escape that cannot be read
+  }
 }
 
-/** user@host:port: the stored password belongs to one of these and is sent to no other. */
-function loginOf(databaseUrl: string): string {
-  const url = new URL(databaseUrl);
-  return `${url.username}@${url.hostname}:${url.port || "5432"}`;
-}
+const nameOf = (databaseUrl: string) => readDatabaseUrl(databaseUrl)?.name ?? null;
 
 /** The newest use goes last; the URL never carries a password. */
 export function noteDatabase(ctx: Ctx, databaseUrl: string, bytes: number | null = null): void {
-  const others = readHistory(ctx).filter((use) => databaseName(use.url) !== databaseName(databaseUrl));
-  writeTextAtomic(historyPath(ctx), JSON.stringify([...others, { url: databaseUrl, usedAt: ctx.now().toISOString(), bytes }], null, 2), { private: true });
+  const read = readDatabaseUrl(databaseUrl);
+  if (!read) return; // nothing to list it by; the config still names it
+  // A URL a person wrote may carry the password: the history never does
+  read.url.password = "";
+  const others = readHistory(ctx).filter((use) => nameOf(use.url) !== read.name);
+  writeTextAtomic(historyPath(ctx), JSON.stringify([...others, { url: read.url.href, usedAt: ctx.now().toISOString(), bytes }], null, 2), { private: true });
 }
 
 /** The server last moved to, to fill the form again. */
 export function lastAddress(ctx: Ctx): PostgresAddress | null {
-  const last = readHistory(ctx).at(-1);
+  const last = readDatabaseUrl(readHistory(ctx).at(-1)?.url ?? "");
   if (!last) return null;
-  const url = new URL(last.url);
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  const mode = url.searchParams.get("sslmode");
-  const tls = TLS_MODES.find((known) => known === mode) ?? (mode === "disable" || isThisComputer(host) ? "off" : "require");
-  return { host, port: Number(url.port || 5432), database: decodeURIComponent(url.pathname.slice(1)), user: decodeURIComponent(url.username), tls };
+  const mode = last.url.searchParams.get("sslmode");
+  const tls = TLS_MODES.find((known) => known === mode) ?? (mode === "disable" || isThisComputer(last.host) ? "off" : "require");
+  return { host: last.host, port: Number(last.port), database: last.database, user: last.user, tls };
 }
 
 /** Folders moving back set aside, and the built-in copies gbrain leaves when it moves to PostgreSQL. */
 function keptFolders(brainDir: string, isOnPostgres: boolean): { path: string; date: Date; isGoBackCopy: boolean }[] {
   const names = (folder: string) => (existsSync(folder) ? readdirSync(folder) : []);
-  const aside = names(dirname(brainDir)).filter((name) => name.startsWith(basename(brainDir) + ASIDE_MARK)).map((name) => {
-    const path = join(dirname(brainDir), name);
-    // The name holds the time with ":" and "." written as "-"
-    const stamp = new Date(name.split(ASIDE_MARK)[1]!.replace(/T(\d\d)-(\d\d)-(\d\d)-(\d+)Z/, "T$1:$2:$3.$4Z"));
-    return { path, date: Number.isNaN(stamp.getTime()) ? statSync(path).mtime : stamp, isGoBackCopy: false };
-  });
+  const aside = listAsideFolders(brainDir).map((folder) => ({ path: folder.path, date: folder.movedAt, isGoBackCopy: false }));
   const graduated = names(brainDir).filter((name) => name.startsWith(GRADUATED_PREFIX)).map((name) => {
     const path = join(brainDir, name);
     return { path, date: statSync(path).mtime, isGoBackCopy: isOnPostgres };
@@ -97,19 +103,35 @@ function keptFolders(brainDir: string, isOnPostgres: boolean): { path: string; d
   return [...aside, ...graduated].sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
-export async function listKeptCopies(ctx: Ctx, brainDir: string, password: string): Promise<KeptCopies> {
-  const current = readJson<{ engine?: string; database_url?: string }>(join(brainDir, "config.json"));
-  const isOnPostgres = current?.engine === "postgres" && !!current.database_url;
-  const folders = keptFolders(brainDir, isOnPostgres);
-  // Set-aside folders name their database too: moves made before the history was written
+const brainConfig = (folder: string) => readJson<{ engine?: string; database_url?: string }>(join(folder, "config.json"));
+
+/** Every database Dock knows of, by name: from its history and from folders set aside (moves made before it). */
+function knownUses(ctx: Ctx, folders: { path: string; date: Date }[]): Map<string, Use> {
   const fromFolders = folders.flatMap((folder) => {
-    const url = readJson<{ database_url?: string }>(join(folder.path, "config.json"))?.database_url;
+    const url = brainConfig(folder.path)?.database_url;
     return url ? [{ url, usedAt: folder.date.toISOString() }] : [];
   });
-  const uses = new Map<string, Use>([...fromFolders.reverse(), ...readHistory(ctx)].map((use) => [databaseName(use.url), use]));
-  if (isOnPostgres) uses.delete(databaseName(current.database_url!));
+  // "" gathers the ones whose address cannot be read
+  return new Map<string, Use>([...fromFolders.reverse(), ...readHistory(ctx)].map((use) => [nameOf(use.url) ?? "", use]));
+}
+
+/** The brain's current database and every earlier one, for the uninstall plan. */
+export function knownDatabases(ctx: Ctx, brainDir: string): ({ name: string; database: string } | null)[] {
+  const uses = knownUses(ctx, keptFolders(brainDir, false));
+  const current = brainConfig(brainDir);
+  if (current?.engine === "postgres" && current.database_url) uses.set(nameOf(current.database_url) ?? "", { url: current.database_url, usedAt: null });
+  return [...uses.values()].map((use) => readDatabaseUrl(use.url));
+}
+
+export async function listKeptCopies(ctx: Ctx, brainDir: string, password: string): Promise<KeptCopies> {
+  const current = brainConfig(brainDir);
+  const isOnPostgres = current?.engine === "postgres" && !!current.database_url;
+  const folders = keptFolders(brainDir, isOnPostgres);
+  const uses = knownUses(ctx, folders);
+  if (isOnPostgres) uses.delete(nameOf(current.database_url!) ?? "");
   const lastUrl = isOnPostgres ? current.database_url! : readHistory(ctx).at(-1)?.url;
-  const sizeOf = async (use: Use) => (lastUrl && loginOf(use.url) === loginOf(lastUrl) ? databaseBytes(use.url, password).catch(() => use.bytes ?? null) : (use.bytes ?? null));
+  const lastLogin = readDatabaseUrl(lastUrl ?? "")?.login;
+  const sizeOf = async (use: Use) => (lastLogin && readDatabaseUrl(use.url)?.login === lastLogin ? databaseBytes(use.url, password).catch(() => use.bytes ?? null) : (use.bytes ?? null));
   const databases = await Promise.all([...uses].map(async ([name, use]) => ({ name, usedAt: use.usedAt, bytes: await sizeOf(use) })));
   return {
     databases: databases.sort((a, b) => (b.usedAt ?? "").localeCompare(a.usedAt ?? "")),

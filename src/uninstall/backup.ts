@@ -2,8 +2,9 @@
 // Size and free disk space are checked first; with too little room nothing is deleted.
 
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, statfsSync } from "node:fs";
-import { dirname, join, sep } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { Ctx } from "../core/context.ts";
+import { listAsideFolders } from "../database/aside-folder.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { stamp } from "../core/fsutil.ts";
 import { pathBytesAsync } from "../core/storage-sizes.ts";
@@ -17,7 +18,7 @@ const BACKUP_SPACE_MARGIN_RATIO = 0.1;
 const BACKUP_SPACE_MARGIN_BYTES = 64 * 1024 * 1024;
 
 export interface BackupSource {
-  label: "settings" | "brain" | "brain-copy";
+  label: "settings" | "brain" | "brain-copy" | "set-aside";
   from: string;
   /** Entries of `from` to copy; null copies the whole folder. */
   only: string[] | null;
@@ -80,8 +81,9 @@ export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDirs
     const only = readdirSync(ctx.stateDir).filter((name) => !SKIPPED_STATE_ENTRIES.has(name) && join(ctx.stateDir, name) !== brainHome);
     sources.push({ label: "settings", from: ctx.stateDir, only, bytes: await sumBytes(only.map((name) => join(ctx.stateDir, name))) });
   }
+  const asides = new Set(listAsideFolders(join(ctx.gbrainHome, ".gbrain")).map((folder) => folder.path));
   for (const [index, brainDir] of wants.brainDirs.filter((dir) => existsSync(dir)).entries()) {
-    sources.push({ label: index === 0 ? "brain" : "brain-copy", from: brainDir, only: null, bytes: await sumBytes([brainDir]) });
+    sources.push({ label: asides.has(brainDir) ? "set-aside" : index === 0 ? "brain" : "brain-copy", from: brainDir, only: null, bytes: await sumBytes([brainDir]) });
   }
   const bytes = sources.reduce((total, source) => total + source.bytes, 0);
   const freeBytes = (deps.freeBytes ?? freeBytesAt)(dir);
@@ -90,9 +92,9 @@ export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDirs
   return { dir, sources, bytes, freeBytes, isNeeded: sources.length > 0, isEnoughSpace: isBackupSpaceEnough(bytes, freeBytes), ...(isSizePending && { isSizePending: true as const }), ...(isSizeFailed && { isSizeFailed: true as const }) };
 }
 
-// Windows refuses even lstat on the live PGlite endpoint. Filter it before cpSync probes it.
-const ipcSuffixes = [".gbrain-persistence.sock", ".gbrain-resolve.sock"].map((name) => sep + join("brain.pglite", name));
-const copyOptions = { recursive: true, filter: (src: string) => !ipcSuffixes.some((suffix) => src.endsWith(suffix)) };
+// Sockets cannot be copied, and Windows refuses even lstat on the live PGlite one: left out by name, wherever
+// they are (brain.pglite, the copies moves leave, run/)
+const copyOptions = { recursive: true, filter: (src: string) => !src.endsWith(".sock") };
 
 /** Copies every source into the backup folder (readable by the user only). */
 export function runBackup(plan: BackupPlan): void {
@@ -103,7 +105,8 @@ export function runBackup(plan: BackupPlan): void {
     // Windows has no mode bits; the folder is under the user's profile.
   }
   for (const source of plan.sources) {
-    const target = join(plan.dir, source.label);
+    // Set-aside folders share a label: each keeps its own name
+    const target = join(plan.dir, source.label === "set-aside" ? basename(source.from) : source.label);
     if (source.only === null) cpSync(source.from, target, copyOptions);
     else for (const name of source.only) cpSync(join(source.from, name), join(target, name), copyOptions);
   }

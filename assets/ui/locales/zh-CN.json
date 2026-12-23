@@ -2055,6 +2055,7 @@
   "database.kept.database": "数据库",
   "database.kept.folder": "文件夹",
   "database.kept.sizeUnknown": "大小未知",
+  "database.kept.unreadable": "无法读取地址",
   "database.kept.goBackCopy": "“返回”时需要",
   "database.back.done": "迁移完成。原大脑文件夹保留在：",
   "database.back.owedTitle": "已迁移，但尚未连接",

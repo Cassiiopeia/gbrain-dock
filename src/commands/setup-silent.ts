@@ -6,11 +6,12 @@ import { DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { findGbrainCli } from "../core/gbrain.ts";
 import { isGbrainInstalledByDock } from "../core/gbrain-install-record.ts";
+import { customBrainHome } from "../onboarding/dock-brain-home.ts";
 import type { SetupStep } from "./setup-install.ts";
 
 export function assertSilentTarget(ctx: Ctx): void {
   if (!ctx.apply) throw new DockError("bad_arguments", "--silent needs --apply", "gbrain-dock setup --apply --silent");
-  if (isGbrainInstalledByDock(ctx) || ctx.config.paths.gbrainHome) return;
+  if (isGbrainInstalledByDock(ctx) || customBrainHome(ctx) === "dock") return;
   if (findGbrainCli(ctx) || inspectBrain(ctx).configFile.state !== "missing") {
     throw new DockError("existing_gbrain", "this PC already has a gbrain that gbrain-dock did not install; nothing was changed", "open gbrain-dock and choose what to do with it");
   }

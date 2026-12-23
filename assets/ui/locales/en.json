@@ -2055,6 +2055,7 @@
   "database.kept.database": "Database",
   "database.kept.folder": "Folder",
   "database.kept.sizeUnknown": "size unknown",
+  "database.kept.unreadable": "Address cannot be read",
   "database.kept.goBackCopy": "needed for \"Go back\"",
   "database.back.done": "Moved. The previous brain folder is kept here:",
   "database.back.owedTitle": "Moved, but not connected yet",

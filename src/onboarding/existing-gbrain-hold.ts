@@ -1,5 +1,6 @@
 // A gbrain the user already runs: gbrain-dock's own jobs and its own gbrain server stay out of that brain until the user decides, and then only run where switched on.
 
+import { customBrainHome } from "./dock-brain-home.ts";
 import { isLocalStoreReady } from "./set-up-state.ts";
 import { withSavedConfig } from "../core/context.ts";
 import { hasMcpEntryReceipt } from "../harness/receipts.ts";
@@ -13,10 +14,10 @@ const SERVER_HOLD_REASON = "a gbrain that gbrain-dock did not install is already
 
 /**
  * The user's own gbrain: CLI and brain exist, no trusted install record, and the brain is not a folder gbrain-dock made
- * paths.gbrainHome is a brain gbrain-dock created (copy or separate): never the user's own
+ * A brain in gbrain-dock's own brain-home (copy or separate) is never the user's own; another paths.gbrainHome is
  */
 export function isUsersOwnGbrain(ctx: Ctx): boolean {
-  if (isGbrainInstalledByDock(ctx) || ctx.config.paths.gbrainHome) return false;
+  if (isGbrainInstalledByDock(ctx) || customBrainHome(ctx) === "dock") return false;
   return !!findGbrainCli(ctx) && isLocalStoreReady(ctx);
 }
 

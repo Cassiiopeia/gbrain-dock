@@ -134,6 +134,16 @@ async function cancel() {
   render();
 }
 
+/** A folder just added is indexed right away; a run already going is left to finish. Then the screen shows its progress. */
+export async function indexAddedFolders() {
+  try {
+    await apiFetch("/api/folders/ingest", { method: "POST", body: "{}" });
+  } catch (error) {
+    if (error.code !== "already_running") showToast(error.message, "err");
+  }
+  await renderCurrentView();
+}
+
 async function addChecked() {
   const items = view.candidates.filter((candidate) => checked.has(candidate.path)).map((candidate) => ({ path: candidate.path, ...(useSource ? { source: candidate.sourceName } : {}) }));
   if (!items.length) return;
@@ -149,7 +159,8 @@ async function addChecked() {
     const skippedNote = result.skipped.length ? t("foldersDiscover.skippedNote", { count: result.skipped.length, reasons: result.skipped.map((item) => item.reason).join(" / ") }) : "";
     showToast(t("foldersDiscover.addedToast", { count: result.added.length, skipped: skippedNote }));
     render();
-    await renderCurrentView();
+    if (result.added.length) await indexAddedFolders();
+    else await renderCurrentView();
   } catch (error) {
     showToast(error.message, "err");
   }

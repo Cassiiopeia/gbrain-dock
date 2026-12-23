@@ -914,6 +914,7 @@
   "navsec.summary": "요약",
   "navsec.tools": "도구별 세션",
   "nextRun.changeSchedule": "일정 바꾸기",
+  "nextRun.documentsNotScheduled": "문서는 일정에 따라 색인하지 않습니다",
   "nextRun.label": "다음 실행:",
   "nextRun.none": "예정 없음",
   "nextRun.alsoEvery": "요약은 {n}분마다도 실행",

@@ -5,6 +5,7 @@
 
 import { cpSync, existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { type FolderMark, restoreFolderMarks } from "../database/move-back-sources.ts";
 import { REPLACED_MARK } from "../database/aside-folder.ts";
 import { isBrainMadeByDock, recordSetAside } from "../uninstall/manifest.ts";
 import { brainDir } from "./brain.ts";
@@ -22,6 +23,8 @@ export interface BrainRestorePlan {
   setAside: string | null;
   /** A PostgreSQL brain restored into another database than the copied folder names. */
   databaseUrl?: string;
+  /** Outside source folders' ownership marks of the brain being put back. */
+  marks?: FolderMark[];
 }
 
 export const planReplacedFolder = (ctx: Pick<Ctx, "now">, brain: string) => `${brain}${REPLACED_MARK}${stamp(ctx.now())}`;
@@ -53,6 +56,8 @@ export async function restoreBrain(
   }
   cpSync(plan.from, plan.target, { recursive: true, filter: (src) => isBrainBackupPath(plan.from, src) });
   done.push(`copied ${plan.from}`);
+  // Before any gbrain command: gbrain refuses a folder that carries another brain's marks
+  if (plan.marks) restoreFolderMarks(plan.marks);
   // A brain copied from another home records its database there; point it at its new place.
   const configPath = join(plan.target, "config.json");
   const config = readJsonObject(configPath);

@@ -3,6 +3,7 @@
 
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import type { FolderMark } from "../database/move-back-sources.ts";
 import type { Ctx } from "../core/context.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 
@@ -25,6 +26,9 @@ export interface BackupInfo {
   excludedStorage: string | null;
   /** Attachment folder outside the brain folder, copied into the backup */
   storagePath: string | null;
+  /** Source folders outside the brain folder and their ownership marks, as they were for this brain */
+  outsideFolders: string[];
+  marks: FolderMark[];
 }
 
 export interface Backup extends BackupInfo {

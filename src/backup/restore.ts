@@ -11,6 +11,7 @@ import { DockError } from "../core/contract.ts";
 import { MIGRATE_ARGS } from "../core/gbrain-install.ts";
 import { connectMovedBrain, type ConnectionSteps } from "../database/move-back-connection.ts";
 import { markSwitched, recoverMoveBack, writeJournal } from "../database/move-back-journal.ts";
+import { readFolderMarks } from "../database/move-back-sources.ts";
 import { noteDatabase } from "../database/kept-copies.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
 import { assertSameCounts, type BackupDeps, compareGbrainVersions, flatCounts, gbrainVersion, readBrainConfig } from "./create.ts";
@@ -76,10 +77,16 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
     const previousUrl = existsSync(join(brain, "config.json")) ? readBrainConfig(brain).database_url : undefined;
     const setAside = existsSync(brain) ? planReplacedFolder(ctx, brain) : null;
     const runner = deps.runner(ctx);
+    // A folder that is gone since the backup gets nothing written into it
+    const folders = backup.outsideFolders.filter((path) => existsSync(path));
+    const current = readFolderMarks(folders);
+    const paths = new Set(current.map((mark) => mark.path));
+    const marks = backup.marks.filter((mark) => paths.has(mark.path));
     try {
-      if (setAside) writeJournal(ctx, { pid: process.pid, brainDir: brain, asideDir: setAside, marks: [] });
+      // The marks as they are now go into the journal: a failed or cut-off restore writes them back
+      writeJournal(ctx, { pid: process.pid, brainDir: brain, asideDir: setAside ?? "", marks: current, isNewFolder: !setAside });
       // The token is issued after the switch: a failed restore must not replace the stored one
-      await restoreBrain(ctx, { from: join(folder, BRAIN_PART), target: brain, setAside, databaseUrl }, runner, async () => {});
+      await restoreBrain(ctx, { from: join(folder, BRAIN_PART), target: brain, setAside, databaseUrl, marks }, runner, async () => {});
       // A newer gbrain upgrades the restored brain before it is counted
       if (compareGbrainVersions(installed, backup.gbrainVersion) > 0 && (await runner.run(MIGRATE_ARGS, { timeoutMs: MIGRATE_TIMEOUT_MS })).exitCode !== 0) {
         throw new DockError("gbrain_migrate_failed", "gbrain could not upgrade the restored brain; the brain in use was not changed");

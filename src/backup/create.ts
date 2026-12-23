@@ -5,12 +5,13 @@ import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmS
 import { basename, join } from "node:path";
 import { brainDir, inspectBrain } from "../core/brain.ts";
 import type { Ctx } from "../core/context.ts";
+import { DockError } from "../core/contract.ts";
 import { databasePassword } from "../core/database-secret.ts";
 import { isBrainBackupPath, gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { stamp } from "../core/fsutil.ts";
 import { databaseBytes } from "../database/checks.ts";
-import { isInsideFolder } from "../database/move-back-sources.ts";
+import { isInsideFolder, readFolderMarks } from "../database/move-back-sources.ts";
 import { brainCounts } from "../database/move-back.ts";
 import { measureFolder } from "../onboarding/brain-discovery.ts";
 import { freeBytesAt } from "../uninstall/backup.ts";
@@ -65,6 +66,14 @@ export function assertSameCounts(expected: Record<string, number>, found: Record
   if (different.length) throw new BackupRefusal("counts", `the copy does not match (${different.join(", ")})`, { details: different.join(", ") });
 }
 
+/** Source folders of this brain that lie outside its own folder. */
+async function outsideSourceFolders(runner: GbrainRunner, brain: string): Promise<string[]> {
+  const run = await runner.run(["sources", "list", "--json"]);
+  if (run.exitCode !== 0) throw new DockError("internal", "gbrain could not list the sources");
+  const { sources } = run.json as { sources: { local_path: string | null }[] };
+  return sources.flatMap((source) => (source.local_path && !isInsideFolder(brain, source.local_path) && existsSync(source.local_path) ? [source.local_path] : []));
+}
+
 /** Opens a throwaway copy of the copied brain and counts it: opening changes files, the backup must not. */
 async function openedCounts(ctx: Ctx, deps: BackupDeps, partial: string): Promise<Record<string, number>> {
   const home = join(partial, "verify");
@@ -106,13 +115,15 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
       const counts = engine === "postgres" ? await tableCounts(url, password) : await flatCounts(runner);
       const gbrain = await gbrainVersion(runner);
       const schema = (await runner.run(["config", "get", "version"])).stdout.trim().split("\n")[0] ?? "";
+      const outsideFolders = await outsideSourceFolders(runner, brain);
+      const marks = readFolderMarks(outsideFolders);
       // Tokens and keys are inside: this user only
       mkdirSync(partial, { recursive: true, mode: 0o700 });
       chmodSync(partial, 0o700);
       cpSync(brain, join(partial, BRAIN_PART), { recursive: true, filter: (src) => isBrainBackupPath(brain, src) && !basename(src).startsWith(GRADUATED_PREFIX) });
       if (storagePath) cpSync(storagePath, join(partial, STORAGE_PART), { recursive: true });
       if (tools) await dumpDatabase(ctx, tools, url, password, join(partial, DUMP_PART));
-      return { counts, gbrain, schema };
+      return { counts, gbrain, schema, outsideFolders, marks };
     });
     deps.onStep?.("check");
     assertSameCounts(taken.counts, tools ? await dumpedCounts(ctx, tools, url, join(partial, DUMP_PART)) : await openedCounts(ctx, deps, partial));
@@ -121,6 +132,8 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
       bytes: measureFolder(partial).sizeBytes,
       excludedStorage: storage?.backend && storage.backend !== "local" ? storage.backend : null,
       storagePath,
+      outsideFolders: taken.outsideFolders,
+      marks: taken.marks,
     };
     writeFileSync(join(partial, INFO_FILE), JSON.stringify(info, null, 2), { mode: 0o600 });
     renameSync(partial, backupFolder(ctx, name));

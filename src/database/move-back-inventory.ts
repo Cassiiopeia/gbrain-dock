@@ -4,8 +4,8 @@
 import { openByUrl } from "./checks.ts";
 import { isInsideFolder } from "./move-back-sources.ts";
 
-/** Arrives in the built-in brain through export, import or the file upload. */
-const CARRIED = ["files", "facts", "links", "page_aliases", "pages", "sources", "tags", "takes", "timeline_entries"];
+/** Arrives in the built-in brain through export, import, the file upload or the row copy of move-back-carry. */
+const CARRIED = ["fact_withdrawals", "files", "facts", "links", "page_aliases", "pages", "sources", "tags", "takes", "timeline_entries"];
 
 /** Made again by the new brain, or bookkeeping, caches, logs and queues that belong to one database. */
 const REBUILT = new Set(
@@ -39,7 +39,6 @@ const NAMED: Record<string, string[]> = {
   oauth: ["oauth_clients"],
   history: ["persistence_requests"],
   rawData: ["raw_data"],
-  withdrawals: ["fact_withdrawals"],
   slugAliases: ["slug_aliases"],
   secrets: ["secret_store"],
   accessRules: ["access_rules", "access_policy_state"],
@@ -48,6 +47,8 @@ const NAMED: Record<string, string[]> = {
   openLoops: ["open_loops", "loop_suppressions"],
 };
 
+/** May stay behind, listed on screen first: page history, trash, access tokens, app registrations, write history, settings. Anything else stops the move. */
+const ACCEPTED_LOSSES = new Set(["versions", "deletedPages", "tokens", "oauth", "history", "settings"]);
 /** Skills a new brain ships with; only those added on top are the person's. */
 const BUILT_IN_SKILL_COUNT = 3;
 /** Settings every brain writes itself; the embedding ones travel in the config file. */
@@ -57,6 +58,8 @@ const DEFAULT_SETTINGS: Record<string, string> = { chunk_strategy: "semantic", "
 export interface LeftBehind {
   kind: string;
   count: number;
+  /** The move is refused while these exist. */
+  isBlocking?: boolean;
   /** For "other": which tables. */
   tables?: string;
 }
@@ -100,7 +103,7 @@ export async function readInventory(databaseUrl: string, password: string, brain
       { kind: "skills", count: Math.max(0, (counts.get("shared_skill_heads") ?? 0) - BUILT_IN_SKILL_COUNT) },
       { kind: "settings", count: ownSettings.length },
       { kind: "other", count: sum(unknown), tables: unknown.join(", ") },
-    ].filter((item) => item.count > 0);
+    ].filter((item) => item.count > 0).map((item) => ({ ...item, isBlocking: !ACCEPTED_LOSSES.has(item.kind) }));
     // Every write through gbrain adds a history row, so an edit that changes no row count is seen too
     const watched = [...CARRIED, ...Object.values(NAMED).flat(), ...unknown];
     return {

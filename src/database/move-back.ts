@@ -1,4 +1,4 @@
-// PostgreSQL back to the built-in database by gbrain export and import. The new brain has to be built where the
+// PostgreSQL back to the built-in database by gbrain export and import (database-only rows: move-back-carry). The new brain has to be built where the
 // old one was (source paths and gbrain's move record stay in a copied folder), so the old folder is renamed aside.
 // A journal in Dock's state folder lets the next start put it back after a crash at any step.
 
@@ -12,6 +12,7 @@ import { databasePassword } from "../core/database-secret.ts";
 import { isBrainMadeByDock, recordSetAside } from "../uninstall/manifest.ts";
 import { asideFolderPath } from "./aside-folder.ts";
 import { listAttachmentRows } from "./checks.ts";
+import { carryDatabaseOnlyRows, readDatabaseOnlyRows } from "./move-back-carry.ts";
 import { planAttachments, uploadAttachments } from "./move-back-files.ts";
 import { readInventory } from "./move-back-inventory.ts";
 import { exportFolder, MARKS_COPY_NAME, markSwitched, recoverMoveBack, writeJournal } from "./move-back-journal.ts";
@@ -23,6 +24,9 @@ const LONG_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 const SPACE_FACTOR = 3;
 const MINIMUM_FREE_BYTES = 500 * 1024 * 1024;
 
+/** recall answers at most this many; the exact comparison is made on the rows (move-back-carry) */
+const RECALL_LIMIT = 100;
+
 export type MoveBackStep = "export" | "rename" | "create" | "import" | "compare" | "embed";
 
 export interface BrainCounts {
@@ -31,6 +35,9 @@ export interface BrainCounts {
   tags: number;
   timeline: number;
   facts: number;
+  /** Rows in PostgreSQL that must be in the new brain; only move-back knows them */
+  factRecords?: number;
+  withdrawalRecords?: number;
   pagesBySource: Record<string, number>;
 }
 
@@ -48,10 +55,14 @@ async function output(runner: GbrainRunner, args: string[]): Promise<unknown> {
   return run.json;
 }
 
-export async function brainCounts(runner: GbrainRunner): Promise<BrainCounts> {
+/** includeUndated: facts without an event date too (a backup made earlier counted without them) */
+export async function brainCounts(runner: GbrainRunner, { includeUndated = false } = {}): Promise<BrainCounts> {
   const stats = (await output(runner, ["stats", "--json"])) as { page_count: number; link_count: number; tag_count: number; timeline_entry_count: number };
-  const facts = (await output(runner, ["call", "recall", JSON.stringify({ since: "1970-01-01T00:00:00Z" })])) as { total: number };
+  const recallParams = { since: "1970-01-01T00:00:00Z", ...(includeUndated ? { include_undated: true, limit: RECALL_LIMIT } : {}) };
+  const facts = (await output(runner, ["call", "recall", JSON.stringify(recallParams)])) as { total: number };
   const pagesBySource = Object.fromEntries((await listSources(runner)).map((source) => [source.id, source.page_count]));
+  // A missing number would equal another missing number and pass the comparison
+  if (![stats.page_count, stats.link_count, stats.tag_count, stats.timeline_entry_count, facts.total].every(Number.isInteger)) throw new DockError("internal", "gbrain did not say how many rows the brain has");
   return { pages: stats.page_count, links: stats.link_count, tags: stats.tag_count, timeline: stats.timeline_entry_count, facts: facts.total, pagesBySource };
 }
 
@@ -83,17 +94,23 @@ export interface MoveBackRequest {
 
 /**
  * Exports from PostgreSQL, builds the built-in brain in place and keeps it only when the row counts match.
- * PostgreSQL is only read. The old folder stays next to the new one until the person deletes it.
+ * Refused at the start while something cannot be carried. PostgreSQL is only read; the old folder is kept.
  */
 export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBackRequest, onStep: (step: MoveBackStep) => void): Promise<{ before: BrainCounts; after: BrainCounts; asideDir: string; isSearchLimited: boolean }> {
   const { brainDir } = request;
   requireFreeSpace(dirname(brainDir), request.databaseBytes);
   const exportRoot = exportFolder(ctx);
-  const before = await brainCounts(runner);
+  const before = await brainCounts(runner, { includeUndated: true });
   const oldConfig = JSON.parse(readFileSync(join(brainDir, "config.json"), "utf8")) as Record<string, unknown>;
   const databaseUrl = String(oldConfig.database_url);
   const readPostgres = () => readInventory(databaseUrl, databasePassword(ctx) ?? "", brainDir);
   const first = await readPostgres();
+  const blocking = first.leftBehind.filter((item) => item.isBlocking);
+  if (blocking.length) {
+    const details = blocking.map((item) => `${item.kind} ${item.count}`).join(", ");
+    throw new MoveRefusal("notCarried", `the built-in database cannot take over ${details}; nothing was changed`, { details });
+  }
+  const databaseOnly = await readDatabaseOnlyRows(databaseUrl, databasePassword(ctx) ?? "");
   // Refused here, before anything is written, when a file could not be carried
   const attachments = planAttachments(await listAttachmentRows(databaseUrl, databasePassword(ctx) ?? ""), oldConfig.storage as { backend?: string; localPath?: string } | undefined);
 
@@ -149,9 +166,13 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
     await output(runner, ["extract", "links", "--source", "db"]);
     await uploadAttachments(attachments, { brainDir, asideDir, stageDir: join(exportRoot, "attachments") }, (sourceId, params) => output(runner, ["call", "--source", sourceId, "file_upload", JSON.stringify(params)]));
 
+    // Stays inside the undo: a row that cannot be written ends the move with PostgreSQL still in use
+    const carried = await carryDatabaseOnlyRows(runner, databaseOnly, exportRoot);
+
     onStep("compare");
-    after = await brainCounts(runner);
-    const different = mismatches({ ...before, ...first.live }, after);
+    after = { ...(await brainCounts(runner, { includeUndated: true })), ...carried };
+    const expected = { ...before, ...first.live, factRecords: databaseOnly.facts.length, withdrawalRecords: databaseOnly.withdrawals.length };
+    const different = mismatches(expected, after);
     if (different.length) throw new MoveRefusal("mismatch", `the copy does not match (${different.join(", ")}); nothing was changed`, { details: different.join(", ") });
 
     // Someone else may have written to PostgreSQL since the export

@@ -113,8 +113,11 @@ function moveBackRows(ui) {
   const cancel = button("db-move-back-cancel", t("database.keep"));
   if (!ui.inventory) return [note(`<div class="set-help">${esc(t("database.back.counting"))}</div>`), actions(cancel)];
   const { leftBehind, hasOutsideFolders } = ui.inventory;
-  const items = leftBehind.map((item) => `<li>${esc(t(`database.back.lost.${item.kind}`, { count: item.count, tables: item.tables ?? "" }))}</li>`).join("");
-  const lost = items ? `<div class="set-label">${esc(t("database.back.title"))}</div><ul class="set-help">${items}</ul>` : "";
+  const listed = (title, rows) => rows.length ? `<div class="set-label">${esc(t(title))}</div><ul class="set-help">${rows.map((item) => `<li>${esc(t(`database.back.lost.${item.kind}`, { count: item.count, tables: item.tables ?? "" }))}</li>`).join("")}</ul>` : "";
+  const blocking = leftBehind.filter((item) => item.isBlocking);
+  // While something cannot be carried there is no Move button, only the reason
+  if (blocking.length) return [note(listed("database.back.blockedTitle", blocking)), actions(cancel)];
+  const lost = listed("database.back.title", leftBehind);
   const lines = ["database.back.stays", ...(hasOutsideFolders ? ["database.back.folders"] : []), "database.back.reindex"];
   return [
     note(`${lost}${lines.map((key) => `<div class="set-help">${esc(t(key))}</div>`).join("")}`),

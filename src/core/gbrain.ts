@@ -25,7 +25,7 @@ export interface GbrainRun {
 export interface GbrainRunner {
   /** Absolute bun and cli.ts paths, or null when gbrain is not installed. */
   locate(): { bun: string; cli: string } | null;
-  run(args: string[], opts?: { timeoutMs?: number; env?: Record<string, string>; stdin?: string; onChunk?: (text: string) => void; idleTimeoutMs?: number; signal?: AbortSignal }): Promise<GbrainRun>;
+  run(args: string[], opts?: { timeoutMs?: number; env?: Record<string, string>; stdin?: string; onChunk?: (text: string) => void; idleTimeoutMs?: number; signal?: AbortSignal; /** Run this script with gbrain's environment instead of its cli */ script?: string }): Promise<GbrainRun>;
 }
 
 export function findBun(ctx: Ctx, platform: Platform = hostPlatform, exists: (path: string) => boolean = existsSync): string | null {
@@ -129,7 +129,7 @@ export function makeGbrainRunner(ctx: Ctx): GbrainRunner {
     async run(args, opts = {}) {
       const where = locate();
       if (!where) return { exitCode: 127, stdout: "", stderr: "gbrain is not installed", json: null, timedOut: false };
-      const child = spawnHidden([where.bun, where.cli, ...args], {
+      const child = spawnHidden([where.bun, opts.script ?? where.cli, ...args], {
         env: gbrainEnv(ctx, { BUN_BE_BUN: "1", ...(opts.env ?? {}) }),
         stdin: opts.stdin !== undefined ? new TextEncoder().encode(opts.stdin) : "ignore",
         stdout: "pipe",

@@ -1,7 +1,15 @@
 # Changelog
 
-**Current version:** 0.36.1  
-**Last updated:** 2026-12-24T07:03:15Z  
+**Current version:** 0.36.2  
+**Last updated:** 2026-12-24T09:11:16Z  
+
+---
+
+## [0.36.2] - 2026-12-24
+
+**PR:** #546  
+
+**A test setup with its own home folder no longer makes the Codex hook run the gbrain of your account.**
 
 ---
 

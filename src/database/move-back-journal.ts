@@ -5,6 +5,7 @@ import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
+import { realPathOf } from "./move-back-sources.ts";
 import { writeTextAtomic } from "../core/fsutil.ts";
 import { isDockCommand, realProcessOps, type ProcessOps } from "../serve/proc.ts";
 import { type FolderMark, restoreFolderMarks } from "./move-back-sources.ts";
@@ -27,7 +28,8 @@ const journalPath = (ctx: Ctx) => join(ctx.stateDir, "database-move-back.json");
 /** Present from the switch until the new brain has Dock's token and the AI tools know it */
 const tokenPendingPath = (ctx: Ctx) => join(ctx.stateDir, "database-move-back-token-pending");
 /** A full plain copy of the brain while a move runs */
-export const exportFolder = (ctx: Ctx) => join(ctx.stateDir, "database-move-back-export");
+// gbrain refuses to export through a link, and the home may be one
+export const exportFolder = (ctx: Ctx) => join(realPathOf(ctx.stateDir), "database-move-back-export");
 
 export const writeJournal = (ctx: Ctx, journal: Journal) => writeTextAtomic(journalPath(ctx), JSON.stringify(journal), { private: true });
 

@@ -22,7 +22,7 @@ export interface FeatureSettings {
   answeredHighlights?: string[];
 }
 
-export const TRIAL_FEATURES: readonly TrialFeature[] = [{ id: "activityStrip", stage: "trial" }];
+export const TRIAL_FEATURES: readonly TrialFeature[] = [{ id: "activityStrip", stage: "default" }];
 
 export const isKnownFeature = (id: string): boolean => TRIAL_FEATURES.some((feature) => feature.id === id && feature.stage !== "removed");
 

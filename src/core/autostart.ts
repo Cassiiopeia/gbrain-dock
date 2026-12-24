@@ -44,6 +44,11 @@ export function launchAgentPath(ctx: Partial<Pick<Ctx, "home">>): string {
   return nodeJoin(ctx.home ?? homedir(), "Library", "LaunchAgents", `${BUNDLE_ID}.plist`);
 }
 
+/** The sign-in entry as this system names it: the Run key and value, or the LaunchAgent file and label. */
+export function autostartEntry(ctx: Partial<Pick<Ctx, "home">>, platform: Platform = hostPlatform): { key: string; value: string } {
+  return platform.isMac ? { key: launchAgentPath(ctx), value: BUNDLE_ID } : { key: RUN_KEY, value: RUN_VALUE };
+}
+
 const xml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** The LaunchAgent document for a binary: runs `serve --tray` once at login, output to the state folder's logs. */
@@ -142,7 +147,7 @@ export async function planAutostart(ctx: Pick<Ctx, "isolated" | "installDir"> & 
 
 export async function applyAutostart(ctx: Pick<Ctx, "isolated">, plan: AutostartPlan, reg: RegRunner = realReg, platform: Platform = hostPlatform): Promise<void> {
   if (plan.change === "none") return;
-  if (ctx.isolated) throw new DockError("isolated_registry", "autostart is not applied in an isolated (--home) run: the registry is shared with the real user", "run without --home to change autostart");
+  if (ctx.isolated) throw new DockError("isolated_registry", "autostart is not applied in an isolated (--home) run: the sign-in entry is shared with the real user", "run without --home to change autostart");
   if (platform.isMac && reg === realReg) {
     const file = plan.where;
     if (plan.change === "delete") {

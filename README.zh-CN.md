@@ -40,7 +40,7 @@
 
 由于 exe 未做代码签名，SmartScreen 可能会警告：选择**更多信息 → 仍要运行**。可以用同一发布中的 `gbrain-dock.exe.sha256` 校验下载。
 
-确认构建来源：发布文件带有 GitHub 构建证明（attestation）。用 [GitHub CLI](https://cli.github.com/) 运行 `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock`，即可确认该文件由本仓库的发布工作流构建。
+确认构建来源：发布文件带有 GitHub 构建证明（attestation）。用 [GitHub CLI](https://cli.github.com/) 运行 `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock`（dmg 和 `latest.json` 同样适用），即可确认该文件由本仓库的发布工作流构建。
 
 ### macOS 12+（Apple Silicon 或 Intel）
 

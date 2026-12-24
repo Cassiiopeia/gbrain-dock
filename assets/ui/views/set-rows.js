@@ -42,3 +42,8 @@ export function segmentedHtml(name, options, current, { disabled = false, label 
 export function detailsHtml(summary, bodyHtml) {
   return `<details class="set-more"><summary class="muted">${esc(summary)}</summary>${bodyHtml}</details>`;
 }
+
+/** The small parts every settings card is made of. */
+export const button = (id, text, isPrimary = false, isDisabled = false) => `<button id="${id}" class="btn btn-sm ${isPrimary ? "btn-primary" : ""}" type="button"${isDisabled ? " disabled" : ""}>${esc(text)}</button>`;
+export const note = (html) => `<div class="set-row"><div class="set-text">${html}</div></div>`;
+export const actions = (...items) => `<div class="set-row set-row-end">${items.join("")}</div>`;

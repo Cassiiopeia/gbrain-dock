@@ -266,5 +266,5 @@ export async function mountDiscoverPrompt(container, signal) {
       localStorage.setItem(DISMISS_KEY, "1");
       container.innerHTML = "";
     }
-  });
+  }, { signal });
 }

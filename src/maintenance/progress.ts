@@ -2,6 +2,7 @@
 // each, derived from the run record the runner keeps up to date.
 
 import type { MaintenanceScope } from "../core/contract.ts";
+import { EMBED_BLOCKED_PREFIX } from "./ingest.ts";
 import { touchesScope } from "./last-runs.ts";
 import { labels, m } from "../core/i18n.ts";
 import { inCurrentLanguage, WORKLOG_FAILURE_PREFIX } from "./worklog.ts";
@@ -37,6 +38,8 @@ function cliStage(run: MaintenanceRun, id: "import" | "embed"): MaintenanceStage
   const state: StageState = states.includes("running") ? "running" : states.includes("failed") ? "failed" : states.every((s) => s === "skipped") ? "skipped" : "done";
   const done = steps.filter((step) => step.result !== "running").length;
   const detail = id === "import" && steps.length > 1 ? m("progress.folders", { done, total: steps.length }) : (failedReason(steps.find((step) => stepState(step.result) === "failed")?.result) ?? steps[steps.length - 1].detail);
+  const blocked = id === "embed" && state === "failed" ? run.issues.find((issue) => issue.startsWith(EMBED_BLOCKED_PREFIX)) : undefined;
+  if (blocked) return { id, label: LABELS[id], state, detail: blocked.slice(EMBED_BLOCKED_PREFIX.length), isBlocked: true };
   return { id, label: LABELS[id], state, detail };
 }
 

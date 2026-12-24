@@ -97,10 +97,11 @@ function componentRow(rawComponent, item) {
   };
 }
 
-const ITEM_FIX = { "api-key": "key", harness: "harness", autostart: "autostart" };
+const ITEM_FIX = { "api-key": "key", harness: "harness", autostart: "autostart", database: "database" };
 
 function itemRow(healthItem) {
   const optional = OPTIONAL_ITEMS.has(healthItem.id);
+  if (healthItem.isOffByUser) return offRow({ id: healthItem.id, name: healthItem.label, note: cleanDetail(healthItem.detail) });
   return {
     id: healthItem.id,
     name: healthItem.label,
@@ -111,6 +112,12 @@ function itemRow(healthItem) {
     fix: healthItem.ok ? null : (ITEM_FIX[healthItem.id] ?? null),
     stop: false,
   };
+}
+
+/** Off because the person turned the database off: not a problem, and one press turns it on. */
+export function offRow(row) {
+  const note = row.note === t("database.private.offByUser") ? "" : row.note;
+  return { ...row, health: "stopped", soft: true, isOffByUser: true, state: t("database.private.offByUser"), note, lines: [esc(note)], tooltip: note, fix: "database-on", stop: false };
 }
 
 /** `core`: components shown as grid cards, `extra`: check items grouped into the install/connection card. */
@@ -131,7 +138,7 @@ export function buildRows(status, health) {
   return { core, extra };
 }
 
-const FIX_ICON = { "ollama-start": "play", key: "wrench", harness: "wrench", autostart: "wrench" };
+const FIX_ICON = { "ollama-start": "play", key: "wrench", harness: "wrench", autostart: "wrench", "database-on": "play" };
 
 function fixButton(row) {
   return actionButton({ iconName: FIX_ICON[row.fix] ?? "wrench", ariaLabel: t("statusRows.fixItem", { name: row.name }), cls: "btn-primary", attrs: `data-row-fix="${esc(row.fix)}"` });
@@ -139,12 +146,12 @@ function fixButton(row) {
 
 /** One card structure: name and status word, one main value, at most two lines, then the action buttons. */
 export function componentCardHtml(row, { extraActions = "" } = {}) {
-  const toneCls = CARD_TONE[row.health] ?? "";
+  const toneCls = row.isOffByUser ? "" : (CARD_TONE[row.health] ?? "");
   const stopButton = row.stop ? actionButton({ iconName: "stop", ariaLabel: t("statusRows.stopItem", { name: row.name }), attrs: `data-row-stop="${esc(row.id)}"` }) : "";
   const actions = [extraActions, stopButton, row.fix ? fixButton(row) : ""].filter(Boolean).join("");
   const concept = row.concept ? CONCEPTS[row.concept] : null;
   const iconHtml = concept ? icon(concept.icon, { size: 18 }) : componentIcon(row.id);
-  const iconCls = concept ? "concept-icon" : row.health !== "running" ? "comp-icon-warn" : "";
+  const iconCls = concept ? "concept-icon" : row.health !== "running" && !row.isOffByUser ? "comp-icon-warn" : "";
   const status = row.status ?? HEALTH_STATUS[row.health] ?? "off";
   const statusText = t(`status.${status}`);
   const value = row.state && row.state !== statusText ? row.state : "";
@@ -174,7 +181,7 @@ export function componentCardHtml(row, { extraActions = "" } = {}) {
 /** Builds the HTML of a small check row inside the collapsible install/connection card. */
 export function rowHtml(row) {
   return `
-    <li class="status-chip ${row.health !== "running" ? "status-chip-problem" : ""}" data-row="${esc(row.id)}">
+    <li class="status-chip ${row.health !== "running" && !row.isOffByUser ? "status-chip-problem" : ""}" data-row="${esc(row.id)}">
       <div class="status-chip-main">
         ${statusIcon(row.health)}
         <span class="status-chip-name">${esc(row.name)}</span>
@@ -220,5 +227,15 @@ export async function handleRowClick(button) {
   if (fix === "key") return navigateTo("settings", { focusId: "llm-form" });
   if (fix === "harness") return navigateTo("harnesses");
   if (fix === "autostart") return navigateTo("settings", { focusId: "set-autostart" });
+  // The reason and "Try again" are on the database card
+  if (fix === "database") return navigateTo("settings", { focusId: "set-sec-database" });
+  if (fix === "database-on") {
+    try {
+      await apiFetch("/api/database/private/start", { method: "POST", body: "{}" });
+    } catch (error) {
+      showToast(error.message, "err");
+    }
+    return renderCurrentView();
+  }
   if (fix === "ollama-start") return control("/api/ollama/control", "start", t("statusRows.ollamaStarted"));
 }

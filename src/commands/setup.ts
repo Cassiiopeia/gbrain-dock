@@ -27,7 +27,7 @@ import { probeHealth } from "../serve/probes.ts";
 import { applyBunPathStep, applyInstalls, markStep, planBunPathStep, planGbrainInstall, planOllama, type InstallDeps, type SetupStep } from "./setup-install.ts";
 import { assertSilentTarget, silentChecked } from "./setup-silent.ts";
 import { applyPorts, planPorts, type SetupPortDeps } from "./setup-ports.ts";
-import { assertSetupTarget, aiDiff, brainInitArgs, initBrain, issueMcpToken, writeBrainAi } from "./setup-brain.ts";
+import { assertSetupTarget, aiDiff, brainInitArgs, initChosenBrain, issueMcpToken, writeBrainAi } from "./setup-brain.ts";
 import { errorMessage } from "../core/errors.ts";
 import { redactText } from "../core/redact.ts";
 
@@ -154,7 +154,7 @@ function planBrain(ctx: Ctx, willHaveGbrain: boolean): SetupStep[] {
           label: "MCP bearer token",
           kind: willHaveGbrain ? "run" : "manual",
           exclusive: true,
-          detail: `issue token "${ctx.config.gbrain.tokenName}" and store it (DPAPI); an earlier token with that name is revoked`,
+          detail: `issue token "${ctx.config.gbrain.tokenName}" and store it (${SECRET_STORE}); an earlier token with that name is revoked`,
           command: `gbrain auth create ${ctx.config.gbrain.tokenName}`,
         },
   );
@@ -201,7 +201,7 @@ async function applyApiKey(ctx: Ctx, request: SetupRequest, step: SetupStep): Pr
 
 async function runExclusiveStep(ctx: Ctx, gbrain: GbrainRunner, step: SetupStep): Promise<void> {
   if (step.id === "brain-init") {
-    await initBrain(ctx, gbrain);
+    await initChosenBrain(ctx, gbrain);
   } else if (step.id === "ai-config") {
     const change = aiDiff(ctx).change;
     if (Object.keys(change).length) {

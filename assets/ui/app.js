@@ -3,8 +3,8 @@
 import { isFeatureOn, loadTrialFeatures, onFeaturesChanged } from "./features.js";
 import { mountActivityStrip } from "./views/activity-strip.js";
 import { bindTrialKeys, paintTrial } from "./views/feature-trial.js";
-import { apiFetch, beginFirstRun, closeModal, esc, initTheme, initVersionBadge, loadFeatures, setFirstRunStep, setNavigator, setViewRenderer, syncOnboardingNav, updateTopStatus } from "./core.js";
-import { createViewContext } from "./loader.js";
+import { apiFetch, beginFirstRun, closeModal, initTheme, initVersionBadge, loadFeatures, setFirstRunStep, setNavigator, setViewRenderer, syncOnboardingNav, updateTopStatus } from "./core.js";
+import { createViewContext, errorCard } from "./loader.js";
 import { hydrateIcons } from "./icons.js";
 import { mountNavSections } from "./views/nav-sections.js";
 import { openWhatsNew } from "./views/whats-new.js";
@@ -131,8 +131,16 @@ async function renderActiveView({ refresh = false } = {}) {
     // Any failure while building a view is shown in place of the view instead of a blank page.
     const title = error.code === "not_available" ? t("common.unavailable") : t("common.error");
     root.dataset.view = "";
-    root.innerHTML = `<div class="card"><div class="card-title">${title}</div><p>${esc(error.message)}</p></div>`;
+    root.innerHTML = errorCard(error.message, { title, retryLabel: t("common.retry") });
+    root.querySelector("[data-retry]").addEventListener("click", () => void renderActiveView());
+    // A screen that covers the window has no sidebar: it needs its own way out
+    if (document.body.matches(".guide-open, .first-setup-open")) addLeaveButton(root.querySelector(".card-error"));
   }
+}
+
+function addLeaveButton(card) {
+  card.insertAdjacentHTML("beforeend", ` <button class="btn btn-sm" type="button" data-leave>${t("guide.close")}</button>`);
+  card.querySelector("[data-leave]").addEventListener("click", () => void navigate("dashboard"));
 }
 
 const DAY_MS = 86_400_000;
@@ -278,12 +286,27 @@ const whatsNewButton = document.getElementById("sidebar-whats-new");
 whatsNewButton.textContent = t("whatsNew.title");
 whatsNewButton.addEventListener("click", () => void openWhatsNew());
 initNavigation();
+const STARTING_STATUS_POLL_MS = 3000;
+let startingStatusTimer = null;
+let isServerStarting = false;
+
+/** While the server is still starting the status is read again, so the header does not keep saying so after it runs. */
+function followServerStart(isStarting) {
+  isServerStarting = isStarting;
+  clearTimeout(startingStatusTimer);
+  if (isStarting) startingStatusTimer = setTimeout(refreshSetupStatus, STARTING_STATUS_POLL_MS);
+}
+
 // Joining a team changes both the top status and the local setup steps.
 function refreshSetupStatus() {
   const statusPromise = apiFetch("/api/status");
   const progressPromise = apiFetch("/api/maintenance/progress").catch(() => null);
-  Promise.all([statusPromise, progressPromise]).then(([status, progress]) => updateTopStatus(status, { maintenance: Boolean(maintenanceFrom(status, progress)) })).catch(() => {
-    // Status pill stays in checking state until dashboard or refresh succeeds.
+  Promise.all([statusPromise, progressPromise]).then(([status, progress]) => {
+    updateTopStatus(status, { maintenance: Boolean(maintenanceFrom(status, progress)) });
+    followServerStart(Boolean(status.serverStarting));
+  }).catch(() => {
+    // The pill keeps what it shows; a read that fails while the server starts is tried again
+    followServerStart(isServerStarting);
   });
   void refreshOnboardingSidebar(statusPromise, progressPromise);
 }

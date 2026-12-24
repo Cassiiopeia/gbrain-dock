@@ -1,6 +1,7 @@
 // Team invite file: one small JSON a manager hands to a teammate (store name, address, access key). The admin token is
 // never part of it. The key is a secret while the file exists; after accepting, it lives only in the secret store.
 
+import { recordEvent } from "../core/action-log.ts";
 import { hostname } from "node:os";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
@@ -48,6 +49,7 @@ export async function createInvite(ctx: Ctx, brainId: string, request: InviteReq
   const read = request.read?.length ? request.read : (await readAccess(ctx, brainId, fetchFn)).projects.map((project) => project.id);
   const issued = await issueKey(ctx, brainId, { name: person, read, write }, fetchFn);
   const invite: Invite = { kind: INVITE_KIND, version: INVITE_VERSION, name: brain.name, url: brain.url, key: issued.key };
+  recordEvent(ctx, "team", `invite created brain=${brainId} keyId=${issued.id}`);
   return { keyId: issued.id, fileName: `${brain.id}-invite.json`, text: `${JSON.stringify(invite, null, 2)}\n`, notice: m("invite.containsKey") };
 }
 
@@ -78,7 +80,9 @@ export async function acceptInvite(ctx: Ctx, text: unknown, opts: { device?: str
   const invite = parseInvite(text);
   const device = String(opts.device ?? "").trim().slice(0, 60) || hostname();
   try {
-    return await connectBrain(ctx, { name: invite.name, url: invite.url, key: invite.key, device }, opts.fetch);
+    const joined = await connectBrain(ctx, { name: invite.name, url: invite.url, key: invite.key, device }, opts.fetch);
+    recordEvent(ctx, "team", `invite accepted brain=${joined.id}`);
+    return joined;
   } catch (error) {
     // Both paths throw: a refused key is explained as a dead invite.
     if (error instanceof DockError && error.code === "brain_refused") throw new DockError("invite_refused", m("invite.refused"));

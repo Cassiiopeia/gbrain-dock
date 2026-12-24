@@ -10,6 +10,7 @@ import { renderWindowNotice } from "./dashboard-window-notice.js";
 import { mountKeptDashboard } from "./dashboard-kept.js";
 import { mountExistingGbrainNotice } from "./existing-gbrain-notice.js";
 import { mountLegacyNotice } from "./legacy-notice.js";
+import { mountWriterOwnerNotice } from "./writer-owner-notice.js";
 import { mountDiscoverPrompt } from "./folders-discover.js";
 import { healthCardHtml, mountHealthCard } from "./health.js";
 import { logPreviewHtml, mountLogPreview } from "./log-preview.js";
@@ -154,6 +155,7 @@ export async function renderDashboard(root, ctx) {
     <div id="dash-window-notice"></div>
     <div id="dash-existing-gbrain-notice"></div>
     <div id="dash-legacy-notice"></div>
+    <div id="dash-writer-notice"></div>
     <div id="dash-onboarding"></div>
     <div id="dash-discover"></div>
     ${healthCardHtml()}
@@ -166,6 +168,7 @@ export async function renderDashboard(root, ctx) {
   mountWhatsNewCard(root.querySelector("#dash-whats-new"));
   void mountExistingGbrainNotice(root.querySelector("#dash-existing-gbrain-notice"), ctx.signal);
   void mountLegacyNotice(root.querySelector("#dash-legacy-notice"), ctx.signal);
+  void mountWriterOwnerNotice(root.querySelector("#dash-writer-notice"), ctx.signal);
   void mountDiscoverPrompt(root.querySelector("#dash-discover"), ctx.signal);
   void mountLogPreview(root.querySelector("#log-preview"), ctx.signal);
   mountActivity(root.querySelector("#dash-activity"), ctx.signal);

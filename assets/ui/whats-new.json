@@ -1,5 +1,36 @@
 [
   {
+    "version": "0.38.0",
+    "noCardReason": "The database choice is part of the first setup and of Settings; a card would push people to move a brain that works.",
+    "date": "2026-12-24",
+    "entries": [
+      {
+        "kind": "new",
+        "text": {
+          "en": "Mac: GBrain-Dock can set up PostgreSQL on this computer for you, at first setup or in Settings. The built-in database stays the default.",
+          "ko": "Mac: 처음 설정이나 설정 화면에서 GBrain-Dock이 이 컴퓨터에 PostgreSQL을 준비해 줄 수 있습니다. 기본은 그대로 내장 데이터베이스입니다.",
+          "zh-CN": "Mac：GBrain-Dock 可以在首次设置或设置页面中为您在本机准备 PostgreSQL。默认仍是内置数据库。"
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "en": "You can also start on a PostgreSQL server you already have, including one that already holds your brain.",
+          "ko": "이미 쓰던 PostgreSQL 서버로 시작할 수 있고, 그 안의 브레인을 그대로 이어 쓸 수도 있습니다.",
+          "zh-CN": "也可以使用您已有的 PostgreSQL 服务器开始，包括其中已经保存大脑的服务器。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When the server is not going to start, setup, backup and restore now say why within seconds instead of after minutes.",
+          "ko": "서버가 켜지지 않을 상황이면 설정·백업·복원이 몇 분 뒤가 아니라 몇 초 안에 이유를 알려 줍니다.",
+          "zh-CN": "当服务不会启动时，设置、备份和恢复会在几秒内说明原因，而不是几分钟之后。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.35.0",
     "noCardReason": "The only new item is the card itself; the features it introduces already have their cards.",
     "date": "2026-12-24",

@@ -51,6 +51,8 @@ export interface MoveRecord {
   before: MoveCounts;
   samples: SearchSample[];
   result: MoveResult | null;
+  /** When the copy was complete: later writes exist only in PostgreSQL. */
+  finishedAt?: string;
 }
 
 export interface GbrainMoveStatus {
@@ -145,7 +147,7 @@ async function runAndCompare(ctx: Ctx, runner: GbrainRunner, args: string[], env
   const samples = record ? await takeSamples(runner, record.samples.map((sample) => sample.query)) : [];
   const samplesMatching = samples.filter((sample, index) => sameSlugs(sample.slugs, record!.samples[index]!.slugs)).length;
   const result: MoveResult = { before: record?.before ?? after, after, samplesMatching, samplesTotal: samples.length };
-  if (record) writeMoveRecord(ctx, { ...record, result });
+  if (record) writeMoveRecord(ctx, { ...record, result, finishedAt: ctx.now().toISOString() });
   return result;
 }
 

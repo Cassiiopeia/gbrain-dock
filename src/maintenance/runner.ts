@@ -2,6 +2,7 @@
 // embed stale chunks, then the session summaries (worklog), written through the running server's MCP endpoint.
 // Runs never overlap: a trigger while one runs is refused (manual) or skipped (schedule).
 
+import { isBrainDatabaseOff } from "../database/private-server.ts";
 import { readBrainEmbedding } from "../onboarding/embedding-choice.ts";
 import { readLastRun, touchesScope, writeLastRun } from "./last-runs.ts";
 import { type AppConfig } from "../core/config.ts";
@@ -162,6 +163,7 @@ export class MaintenanceRunner {
 
   /** Start a run in the background; the returned promise settles when the whole run ends. */
   start(request: RunRequest): { run: MaintenanceRun; done: Promise<MaintenanceRun> } {
+    if (isBrainDatabaseOff(this.ctx)) throw new DockError("gbrain_unreachable", m("database.offByUser"));
     if (this.current) throw new DockError("already_running", `a maintenance run started at ${this.current.startedAt} is still running`, "wait for it to finish (gbrain-dock maintenance)");
     const isSummaryOnly = request.steps?.length === 1 && request.steps[0] === "summarize";
     if (request.trigger === "manual" && isSummaryOnly && !this.freshCtx().config.summarize.enabled) throw new DockError("bad_request", m("runner.summaryOff"));
@@ -215,7 +217,7 @@ export class MaintenanceRunner {
     if (steps.has("import") && !plan.changed.length) {
       const step = pushStep(run, "import");
       step.result = "skipped";
-      step.detail = plan.unchanged.length ? `no changes in ${plan.unchanged.length} folder(s)` : "no document folders";
+      step.detail = plan.unchanged.length ? m("runner.noChanges", { count: plan.unchanged.length }) : m("runner.noFolders");
     }
     if (!plan.changed.length && !steps.has("embed")) return;
 

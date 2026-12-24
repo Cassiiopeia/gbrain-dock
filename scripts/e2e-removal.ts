@@ -300,7 +300,7 @@ export async function removal(h: Helpers): Promise<void> {
 
     console.log("  only protected data remains");
     expect(!existsSync(installDir), "install folder is gone");
-    expect(existsSync(stateDir) && readdirSync(stateDir).join(",") === "backups", "only the unselected backups folder remains in settings");
+    expect(existsSync(stateDir) && readdirSync(stateDir).join(",") === "backups", `only the unselected backups folder remains in settings (left: ${existsSync(stateDir) ? readdirSync(stateDir).join(", ") : "no folder"})`);
     expect(existsSync(backupMarker) && readFileSync(backupMarker, "utf8") === "original", "the backup is intact");
     const marker = join(brainDir, "brain.pglite", "marker.txt");
     expect(existsSync(marker) && readFileSync(marker, "utf8") === "kept?", "the user-created brain is intact");

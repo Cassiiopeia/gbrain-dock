@@ -1,9 +1,10 @@
 // Data safety: an uninstall asked for everything still never touches a brain or documents folder gbrain-dock did not create.
 
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { uninstallCommand } from "../src/commands/uninstall.ts";
+import { startAction } from "../src/core/action-log.ts";
 import { defaultDocsFolderPath } from "../src/core/docs-default.ts";
 import { tempCtx } from "./engine-helpers.ts";
 
@@ -35,4 +36,14 @@ test("the user's own brain and documents are not deleted, whatever the options a
   expect(removed.some((dir) => isInside(dir, ctx.stateDir))).toBe(true);
   expect(removed.filter((dir) => isInside(dir, brainDir) || isInside(dir, documentsDir))).toEqual([]);
   expect(existsSync(join(brainDir, "page.md")) && existsSync(join(documentsDir, "page.md"))).toBe(true);
+});
+
+test("the job that removed the logs does not bring the folder back with its last line", () => {
+  const ctx = tempCtx();
+  const backups = join(ctx.stateDir, "backups");
+  mkdirSync(backups, { recursive: true });
+  const job = startAction(ctx, "cli.uninstall");
+  for (const name of readdirSync(ctx.stateDir)) if (name !== "backups") rmSync(join(ctx.stateDir, name), { recursive: true });
+  job.done();
+  expect(readdirSync(ctx.stateDir)).toEqual(["backups"]);
 });

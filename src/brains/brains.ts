@@ -156,7 +156,7 @@ export function removeBrain(ctx: Ctx, id: string): void {
   write(ctx, saved(ctx).filter((brain) => brain.id !== id));
 }
 
-/** A team brain read with this PC's key; a key the server refuses is told with the next step, not as the raw answer. */
+/** A team brain read with this PC's key; a refused key or a server that is not answering gets its own words, not the raw one. */
 async function teamClient(ctx: Ctx, id: string, fetch?: FetchLike): Promise<McpClient> {
   const client = makeMcpClient({ url: findBrain(ctx, id).url, token: (await getSecret(ctx, keyName(id))) ?? "", fetch, timeoutMs: PROBE_TIMEOUT_MS });
   return {

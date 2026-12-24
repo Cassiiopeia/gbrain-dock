@@ -62,7 +62,7 @@ const count = (value: number) => value.toLocaleString("ko-KR");
 const STAGE_STATE: Record<StageState, ActivityState | null> = { pending: "queued", running: "running", done: "done", failed: "failed", skipped: null };
 
 /** A stage of the running (or last) maintenance run as a row; `numbers` adds the counts the stage has. */
-function stageSource(id: string, label: string, stageId: MaintenanceStage["id"], view: string, numbers: (run: NonNullable<MaintenanceProgress["run"]>, stage: MaintenanceStage) => Partial<ActivityItem>): ActivitySource {
+function stageSource(id: string, labelKey: string, stageId: MaintenanceStage["id"], view: string, numbers: (run: NonNullable<MaintenanceProgress["run"]>, stage: MaintenanceStage) => Partial<ActivityItem>): ActivitySource {
   return {
     id,
     stop: (actions) => actions.cancelMaintenance?.() ?? false,
@@ -71,23 +71,23 @@ function stageSource(id: string, label: string, stageId: MaintenanceStage["id"],
       const stage = maintenance?.stages.find((candidate) => candidate.id === stageId);
       const state = stage ? STAGE_STATE[stage.state] : null;
       if (!run || !stage || !state) return [];
-      return [item(id, label, state, view, { startedAt: run.startedAt, finishedAt: state === "done" || state === "failed" ? run.finishedAt : null, canStop: isActive(state) && !run.cancelled, ...numbers(run, stage) })];
+      return [item(id, m(labelKey), state, view, { startedAt: run.startedAt, finishedAt: state === "done" || state === "failed" ? run.finishedAt : null, canStop: isActive(state) && !run.cancelled, ...numbers(run, stage) })];
     },
   };
 }
 
-const docIndex = stageSource("index", m("activity.index"), "import", "folders", (run, stage) => {
+const docIndex = stageSource("index", "activity.index", "import", "folders", (run, stage) => {
   const steps = run.steps.filter((step) => step.name === "import");
   const total = Math.max(run.importing?.length ?? 0, steps.length);
   return { done: total ? steps.filter((step) => step.result !== "running").length : null, total: total || null, unit: m("activity.unit.folders"), detail: stage.state === "failed" ? stage.detail : null };
 });
 
-const embedding = stageSource("embed", m("activity.embed"), "embed", "folders", (run, stage) => {
+const embedding = stageSource("embed", "activity.embed", "embed", "folders", (run, stage) => {
   const progress = run.steps.find((step) => step.name === "embed")?.progress;
   return { done: progress?.done ?? null, total: progress?.total ?? null, unit: m("activity.unit.items"), etaAt: progress?.etaAt ?? null, detail: stage.state === "failed" ? stage.detail : progress ? m("activity.remaining", { count: count(progress.total - progress.done) }) : null };
 });
 
-const sessionSummary = stageSource("summary", m("activity.summary"), "summarize", "sessions", (run, stage) => {
+const sessionSummary = stageSource("summary", "activity.summary", "summarize", "sessions", (run, stage) => {
   const summary = run.summarize;
   const detail = stage.state === "failed" ? stage.detail : summary?.failed ? m("activity.failed", { count: summary.failed }) : null;
   return summary && summary.total ? { done: summary.done, total: summary.total, unit: m("activity.unit.sessions"), detail } : { detail };

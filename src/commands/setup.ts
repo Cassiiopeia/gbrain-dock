@@ -5,6 +5,8 @@
 // --silent is --install for software distribution (commands below).
 // --install also installs what is missing, in order: bun, gbrain, Ollama, the embedding model.
 
+import { runRecordedStep, startAction } from "../core/action-log.ts";
+import { writeDockConfig } from "../core/config-write.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyAutostart, planAutostart, type AutostartPlan, type RegRunner } from "../core/autostart.ts";
@@ -15,7 +17,7 @@ import { isDefaultDocsDecided, plannedDefaultDocsFolder, settleDefaultDocsFolder
 import { normalizeDocsFolder, pathKey } from "../core/docs-folders.ts";
 import { ok, DockError, type CommandResult, type SetupRequest } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
-import { detectIndent, readJsonObject, readText, setPointer, writeJsonAtomic, type JsonRead } from "../core/fsutil.ts";
+import { detectIndent, readJsonObject, readText, setPointer, type JsonRead } from "../core/fsutil.ts";
 import { findBun, makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { hasSecret, SECRET_STORE, setSecret } from "../core/secrets.ts";
 import { isProvider, providerNeedsKey } from "../core/llm.ts";
@@ -176,7 +178,7 @@ function applyConfig(ctx: Ctx, request: SetupRequest, plan: ConfigPlan): void {
     if (docsFolders) setPointer(base, ["docsFolders"], docsFolders);
     if (request.caFile !== undefined) setPointer(base, ["paths", "caFile"], request.caFile);
     if (defaultDocs) settleDefaultDocsFolder(ctx, defaultDocs);
-    writeJsonAtomic(file, base, { indent: detectIndent(readText(file)) });
+    writeDockConfig(ctx, base, { indent: detectIndent(readText(file)) });
     if (docsFolders) ctx.config.docsFolders = docsFolders;
     if (request.caFile !== undefined) ctx.config.paths.caFile = request.caFile;
     markStep(step, "done");
@@ -302,18 +304,22 @@ export async function runSetup(ctx: Ctx, request: SetupRequest, deps: SetupDeps 
   const byId = (id: string) => steps.find((step) => step.id === id);
   for (const step of steps) if (step.kind === "manual") step.outcome = "manual";
   for (const step of steps) if (step.kind === "none") step.outcome = "skipped";
-  applyConfig(ctx, request, config);
+  const action = startAction(ctx, "setup.apply");
+  await runRecordedStep(action, "config", () => applyConfig(ctx, request, config));
   // An install that already has folders of its own never gets the default folder, now or later.
   if (!config.defaultDocs && ctx.config.docsFolders.length && !isDefaultDocsDecided(ctx)) settleDefaultDocsFolder(ctx, null);
-  await applyPorts(ctx, deps, config.step, taken);
-  await applyApiKey(ctx, request, byId("api-key")!);
-  await applyInstalls(ctx, deps, byId, bun);
-  await applyBunPathStep(ctx, deps, byId("bun-path"));
-  await applyExclusive(ctx, deps, gbrain, steps, isSupervised);
-  await applyAutostartStep(ctx, deps, byId("autostart"), autostartPlan);
+  await runRecordedStep(action, "ports", () => applyPorts(ctx, deps, config.step, taken));
+  await runRecordedStep(action, "api-key", () => applyApiKey(ctx, request, byId("api-key")!));
+  await runRecordedStep(action, "installs", () => applyInstalls(ctx, deps, byId, bun));
+  await runRecordedStep(action, "bun-path", () => applyBunPathStep(ctx, deps, byId("bun-path")));
+  await runRecordedStep(action, "brain", () => applyExclusive(ctx, deps, gbrain, steps, isSupervised));
+  await runRecordedStep(action, "autostart", () => applyAutostartStep(ctx, deps, byId("autostart"), autostartPlan));
 
   for (const step of steps) if (!step.outcome) step.outcome = "skipped";
-  return { steps, pending, failed: steps.some((step) => step.outcome === "failed") };
+  const failures = steps.filter((step) => step.outcome === "failed");
+  if (failures.length) action.fail(failures.map((step) => `${step.id}: ${step.error}`).join("; "));
+  else action.done({ changed: steps.filter((step) => step.outcome === "done").length });
+  return { steps, pending, failed: failures.length > 0 };
 }
 
 /** Build a SetupRequest from CLI flags. The API key is read from a file or stdin, never from argv. */

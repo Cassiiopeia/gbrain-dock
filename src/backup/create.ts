@@ -1,6 +1,7 @@
 // "Back up now" for both engines. The brain folder is copied (and the database dumped) while the server is
 // stopped; the copy is opened and counted afterwards, and only a matching one gets its final name.
 
+import type { Action } from "../core/action-log.ts";
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { brainDir, inspectBrain } from "../core/brain.ts";
@@ -31,6 +32,8 @@ export interface BackupDeps {
   freeBytes?: (path: string) => number | null;
   tools?: (serverMajor: number) => Promise<PostgresTools>;
   onStep?: (step: "copy" | "check") => void;
+  /** gbrain-dock.log record of this job: counts and the restore steps the screen does not show */
+  record?: Action;
 }
 
 interface BrainConfig {
@@ -126,6 +129,7 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
       return { counts, gbrain, schema, outsideFolders, marks };
     });
     deps.onStep?.("check");
+    deps.record?.note("counts", taken.counts);
     assertSameCounts(taken.counts, tools ? await dumpedCounts(ctx, tools, url, join(partial, DUMP_PART)) : await openedCounts(ctx, deps, partial));
     const info: BackupInfo = {
       createdAt: ctx.now().toISOString(), engine, gbrainVersion: taken.gbrain, schemaVersion: taken.schema, counts: taken.counts,

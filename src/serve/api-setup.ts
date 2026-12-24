@@ -1,5 +1,6 @@
 // Engine API routes of the first-run guide: silent detection, the registered modes and steps, and running one step.
 
+import { recorded } from "../core/action-log.ts";
 import { DockError, ok } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import type { Exclusive } from "../commands/setup.ts";
@@ -27,7 +28,12 @@ export function setupRoutes(deps: SetupRouteDeps): Record<string, RouteHandler> 
       if (typeof request.mode !== "string" || typeof request.step !== "string") throw new DockError("bad_request", "body is { mode, step, answers? }");
       if (deps.isFlowRunning()) throw new DockError("already_running", "the install flow is already running");
       const env = { ctx: deps.requestCtx(true), fetch: deps.fetch, exclusive: deps.exclusive };
-      const run = await runStep(registry, env, request.mode, request.step, request.answers ?? {});
+      const { mode, step, answers = {} } = request;
+      const run = await recorded(env.ctx, "setup.step", { mode, step }, async (action) => {
+        const stepRun = await runStep(registry, env, mode, step, answers);
+        action.note("result", { status: stepRun.status });
+        return stepRun;
+      });
       return ok("setup", run.status, run, { apply: run.status === "done" });
     },
   };

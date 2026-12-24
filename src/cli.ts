@@ -7,6 +7,7 @@ import { fail, DockError, type CommandResult } from "./core/contract.ts";
 import { makeCtx, type Ctx } from "./core/context.ts";
 import { assertKnownOptions, VALUE_OPTIONS } from "./core/cli-options.ts";
 import { isHeadless } from "./core/headless.ts";
+import { setProcessActor, startAction, type Action } from "./core/action-log.ts";
 import { harnessCommand } from "./commands/harness.ts";
 import { VERSION } from "./version.ts";
 
@@ -164,6 +165,8 @@ export async function run(argv: string[]): Promise<{ result: CommandResult; exit
   const args = parseArgs(argv);
   let commandResult: CommandResult;
   let writeHome: string | undefined;
+  let action: Action | undefined;
+  setProcessActor(args.command === "serve" || args.command === "launch" ? "app" : `cli:${args.command}`);
   try {
     assertKnownOptions(argv);
     const ctx = makeCtx({
@@ -173,11 +176,18 @@ export async function run(argv: string[]): Promise<{ result: CommandResult; exit
     });
     // A command that may write says whose home it works on.
     if (ctx.apply) writeHome = ctx.home;
+    // The update helper continues the job its update started
+    if (ctx.apply && args.command !== "update-run") {
+      const verb = /^[a-z-]+$/.test(args.positionals[0] ?? "") ? `.${args.positionals[0]}` : "";
+      action = startAction(ctx, `cli.${args.command}${verb}`, { version: VERSION });
+    }
     commandResult = await dispatch(ctx, args);
   } catch (e) {
     // Top-level boundary: every error becomes the JSON failure envelope the CLI prints.
     commandResult = fail(args.command, e);
   }
+  if (commandResult.ok) action?.done({ code: commandResult.code });
+  else action?.fail(commandResult.error?.message ?? commandResult.code, { code: commandResult.code });
   if (writeHome) commandResult = { ...commandResult, home: writeHome };
   return { result: commandResult, exitCode: commandResult.ok ? 0 : 1 };
 }

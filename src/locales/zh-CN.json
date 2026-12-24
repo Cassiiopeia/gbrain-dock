@@ -611,6 +611,7 @@
   "update.step.rollingBack": "新版本未能启动，正在回退到上一版本。",
   "update.step.downloadingInstalled": "正在将新版本（{version}）下载到安装位置。",
   "update.step.downloading": "正在下载新版本（{version}）。",
+  "log.jobId": "日志编号 {id}",
   "update.step.failed": "更新失败。",
   "update.step.waitingQueue": "正在等待维护任务完成（{detail}）。",
   "update.step.swapping": "正在替换程序文件。",

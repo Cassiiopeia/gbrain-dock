@@ -1,6 +1,7 @@
 // "Reset settings to defaults": only the preference keys below. Document folders, keys and tokens, certificate and program
 // paths, the AI model and Ollama, gbrain engine settings and every stored file are not in the list, so they are never touched.
 
+import { writeDockConfig } from "./config-write.ts";
 import { fixedSetting } from "./custom-setup.ts";
 import { copyFileSync, existsSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -96,7 +97,7 @@ export function restoreSettings(ctx: Ctx): { keys: string[] } {
     if (value !== undefined) setPointer(raw, path, value);
     else delete (getPointer(raw, path.slice(0, -1)) as Record<string, unknown> | undefined)?.[path.at(-1)!];
   }
-  writeJsonAtomic(file, raw, { indent: detectIndent(readText(file)) });
+  writeDockConfig(ctx, raw, { indent: detectIndent(readText(file)) });
   if (last.keys.includes("language")) {
     ctx.config.language = loadConfig(ctx.stateDir).language;
     setLanguage(ctx.config.language);

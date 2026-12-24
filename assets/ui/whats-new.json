@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.38.3",
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Searching this computer while its server is off now says so and offers to start the server.",
+          "ko": "이 PC의 서버가 꺼진 상태에서 검색하면, 꺼져 있다고 알려 주고 바로 켤 수 있습니다.",
+          "zh-CN": "本机服务器已关闭时进行搜索，现在会给出提示，并可直接启动服务器。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Number fields in Settings stay beside their titles at large text sizes.",
+          "ko": "글자를 크게 해도 설정의 숫자 입력 칸이 제목 옆에 그대로 있습니다.",
+          "zh-CN": "使用大字号时，设置中的数字输入框仍与标题并排。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.38.2",
     "date": "2026-12-25",
     "entries": [

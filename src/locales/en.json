@@ -550,6 +550,8 @@
   "failure.slug_taken.hint": "Skipped",
   "failure.permission.text": "No permission for the file or folder",
   "failure.permission.hint": "Check the folder's permissions, then try again",
+  "failure.model_missing.text": "The AI model is not installed",
+  "failure.model_missing.hint": "Download it, or choose another model in Settings",
   "failure.disk_full.text": "Not enough disk space",
   "failure.disk_full.hint": "Free up some disk space, then try again",
   "failure.unreadable.text": "The file could not be read",

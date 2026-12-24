@@ -550,6 +550,8 @@
   "failure.slug_taken.hint": "已跳过",
   "failure.permission.text": "没有访问该文件或文件夹的权限",
   "failure.permission.hint": "请检查文件夹权限后重试",
+  "failure.model_missing.text": "AI 模型未安装",
+  "failure.model_missing.hint": "请下载该模型，或在设置中选择其他模型",
   "failure.disk_full.text": "磁盘空间不足",
   "failure.disk_full.hint": "请释放磁盘空间后重试",
   "failure.unreadable.text": "无法读取文件",

@@ -27,6 +27,7 @@ const RULES: Rule[] = [
   { code: "retention", pattern: /^(?:retention cleanup|original cleanup):/i, kind: "other" },
   { code: "write_pending", pattern: /write_pending/, kind: "other" },
   { code: "mcp_auth", pattern: /gbrain [\w-]+ HTTP (?:401|403)\b/, kind: "other" },
+  { code: "model_missing", pattern: /model ['"]?[\w./:-]+['"]? not found/i, kind: "other" },
   { code: "key", pattern: /API key|HTTP (?:401|403)\b/i, kind: "key" },
   { code: "timeout", pattern: /timed? ?out|did not answer within|abort/i, kind: "timeout" },
   { code: "empty", pattern: /empty (?:summary|answer)|no content/i, kind: "empty" },

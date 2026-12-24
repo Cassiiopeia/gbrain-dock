@@ -887,6 +887,7 @@
   "memoryDetail.kindWorklog": "Work summary",
   "memoryDetail.noBody": "There is no text to show.",
   "memoryDetail.openDocIndex": "Open document index",
+  "memoryDetail.keptAsIs": "This gbrain is used as is, so nothing is deleted from here.",
   "memoryDetail.readOnlyText": "This document was imported from a folder registered in the document index, so it cannot be deleted here.",
   "memoryDetail.readOnlyTitle": "Exclude it from the document folder",
   "memoryDetail.truncated": "The text is long, so only the beginning is shown.",

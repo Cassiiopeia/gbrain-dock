@@ -41,6 +41,8 @@ export interface MemoryList {
   items: MemoryItem[];
   /** Offset to ask for the next rows; null when there are no more. */
   nextOffset: number | null;
+  /** The brain has no search by meaning: a query is matched by words only. */
+  isKeywordOnly?: boolean;
 }
 
 /** What the dashboard shows of a gbrain used as is. */

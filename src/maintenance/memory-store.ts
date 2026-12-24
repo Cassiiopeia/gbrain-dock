@@ -15,6 +15,8 @@ const MODES: MemoryMode[] = ["meaning", "exact"];
 const QUERY_MAX = 200;
 /** A search for one kind asks wider: the kind is sorted out after the search. */
 const QUERY_WIDE = 50;
+/** gbrain's query answers with at most this many rows, whatever is asked. */
+const QUERY_CAP = 100;
 /** gbrain's query stops at a token budget (4000 by default, about 15 rows): it is raised with the rows asked for. */
 const TOKENS_PER_ROW = 1500;
 /** list_pages rows per call (the remote maximum). */
@@ -177,25 +179,36 @@ async function searchPages(mcp: McpClient, docSources: string[], query: MemoryQu
   const items: MemoryItem[] = [];
   const seen = new Set<string>();
   let next = query.offset;
+  let hasMore = false;
+  const matching = (row: Row): MemoryItem | null => {
+    const memoryItem = pageItem(row, query.q, true);
+    return memoryItem && (query.filter === "all" || memoryItem.kind === query.filter) && !seen.has(memoryItem.id) ? memoryItem : null;
+  };
   for (let round = 0; round < 3 && !items.length; round++) {
     let rows: Row[];
     try {
-      rows = rowsOf(await mcp.callTool("query", { query: query.q, limit: size, offset: next, token_budget: size * TOKENS_PER_ROW, ...scope }));
+      // One row more than shown tells whether another result exists
+      rows = rowsOf(await mcp.callTool("query", { query: query.q, limit: size + 1, offset: next, token_budget: (size + 1) * TOKENS_PER_ROW, ...scope }));
     } catch (e) {
       // A document source that does not exist yet has nothing to find.
       if (query.filter === "doc" && isSourceDenied(e)) return { items, nextOffset: null };
       throw e;
     }
     if (!rows.length) return { items, nextOffset: null };
-    next += size;
-    for (const row of rows) {
-      const item = pageItem(row, query.q, true);
-      if (!item || (query.filter !== "all" && item.kind !== query.filter) || seen.has(item.id)) continue;
-      seen.add(item.id);
-      items.push(item);
+    const shown = Math.min(rows.length, size);
+    next += shown;
+    for (const row of rows.slice(0, shown)) {
+      const memoryItem = matching(row);
+      if (!memoryItem) continue;
+      seen.add(memoryItem.id);
+      items.push(memoryItem);
     }
+    // A full answer of gbrain's cap may have been cut, so more may follow
+    hasMore = rows.slice(shown).some(matching) || (size >= QUERY_CAP && rows.length >= QUERY_CAP);
+    // Nothing of the wanted kind yet: the next rows are still looked through
+    if (!items.length && rows.length > shown) hasMore = true;
   }
-  return { items: await withSaveTimes(mcp, items), nextOffset: next };
+  return { items: await withSaveTimes(mcp, items), nextOffset: hasMore ? next : null };
 }
 
 /** Where an exact search looks: one source (search_exact takes one) or every readable one, narrowed by slug prefix. */

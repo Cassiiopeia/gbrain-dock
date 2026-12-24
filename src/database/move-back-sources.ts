@@ -4,8 +4,8 @@
 // gbrain docs/guides/write-refusals.md, "Foreign ownership marker"
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, rmSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
 import { writeTextAtomic } from "../core/fsutil.ts";
 
 export interface FolderMark {
@@ -14,7 +14,21 @@ export interface FolderMark {
   content: string | null;
 }
 
-export const isInsideFolder = (parent: string, path: string) => !relative(parent, path).startsWith("..");
+/** The path with links resolved; a part that does not exist (yet) keeps its name under the resolved parent. */
+export function realPathOf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    // Not there: resolve what does exist above it
+    const parent = dirname(path);
+    return parent === path ? path : join(realPathOf(parent), basename(path));
+  }
+}
+
+/** Where `path` sits under `parent`, comparing real paths: gbrain records resolved ones, the home may be a link. */
+export const pathInside = (parent: string, path: string) => relative(realPathOf(parent), realPathOf(path));
+
+export const isInsideFolder = (parent: string, path: string) => !pathInside(parent, path).startsWith("..");
 
 export function readFolderMarks(folders: string[]): FolderMark[] {
   return folders.flatMap((folder) =>

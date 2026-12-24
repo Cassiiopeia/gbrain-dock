@@ -3,9 +3,9 @@
 
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { isAbsolute, join, relative } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { MoveRefusal, type RefusalReason } from "./move-refusal.ts";
-import { isInsideFolder } from "./move-back-sources.ts";
+import { isInsideFolder, pathInside } from "./move-back-sources.ts";
 
 export interface AttachmentRow {
   storage_path: string;
@@ -49,7 +49,7 @@ export async function uploadAttachments(
 ): Promise<void> {
   for (const [index, attachment] of attachments.entries()) {
     const { objectPath } = attachment;
-    const current = isInsideFolder(folders.brainDir, objectPath) ? join(folders.asideDir, relative(folders.brainDir, objectPath)) : objectPath;
+    const current = isInsideFolder(folders.brainDir, objectPath) ? join(folders.asideDir, pathInside(folders.brainDir, objectPath)) : objectPath;
     // A copy under its own file name: gbrain names the stored object after the file it is given
     const stageFolder = join(folders.stageDir, String(index));
     mkdirSync(stageFolder, { recursive: true });

@@ -943,15 +943,15 @@ html, body {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
 }
+/* The status keeps the top right corner in every card: a long title wraps beside it instead. */
+.comp-card-top > .pill { flex-shrink: 0; white-space: nowrap; }
 .comp-card-head {
   display: flex;
   align-items: center;
   gap: 9px;
-  /* The title never shrinks to make room for the status; a long status moves to its own line. */
-  flex: 1 0 auto;
-  max-width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .comp-icon {
   width: 32px;
@@ -978,6 +978,7 @@ html, body {
   font-weight: 700;
   letter-spacing: -0.01em;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .comp-metric {
   font-size: 13px;
@@ -1580,19 +1581,30 @@ details[open] > summary:not(.install-summary)::before { transform: rotate(90deg)
 }
 
 /* Card groups never leave one card alone beside empty space: the columns follow the content width and the number
-   of cards (four become 4, 2x2 or 1), and a card left over takes its whole row. */
+   of cards, and a card left over takes its whole row.
+   Dashboard cards need 300px for title and status on one line in every language, so four of them stay 2x2 (the
+   content is never wide enough for four). */
 /* Not during first setup: its bottom bar is fixed to the window and lives inside the content. */
 body:not(.first-setup-open) .content { container: content / inline-size; }
 .dash-grid, .brain-grid, .perf-grid { grid-template-columns: minmax(0, 1fr); }
 @container content (min-width: 520px) {
-  .dash-grid, .brain-grid, .perf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  :is(.dash-grid, .brain-grid, .perf-grid) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .brain-grid, .perf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.brain-grid, .perf-grid) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@container content (min-width: 620px) {
+  .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @container content (min-width: 840px) {
-  :is(.dash-grid, .brain-grid, .perf-grid):not(:has(> :nth-child(4):last-child)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  :is(.dash-grid, .brain-grid, .perf-grid):not(:has(> :nth-child(4):last-child)) > :last-child { grid-column: auto; }
-  :is(.dash-grid, .brain-grid, .perf-grid):not(:has(> :nth-child(4):last-child)) > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+  :is(.brain-grid, .perf-grid):not(:has(> :nth-child(4):last-child)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :is(.brain-grid, .perf-grid):not(:has(> :nth-child(4):last-child)) > :last-child { grid-column: auto; }
+  :is(.brain-grid, .perf-grid):not(:has(> :nth-child(4):last-child)) > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+}
+@container content (min-width: 940px) {
+  .dash-grid:not(:has(> :nth-child(4):last-child)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dash-grid:not(:has(> :nth-child(4):last-child)) > :last-child { grid-column: auto; }
+  .dash-grid:not(:has(> :nth-child(4):last-child)) > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
 }
 @container content (min-width: 960px) {
-  :is(.dash-grid, .brain-grid, .perf-grid):has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :is(.brain-grid, .perf-grid):has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

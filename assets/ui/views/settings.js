@@ -13,6 +13,7 @@ import { bindScheduleSection, bindStoreSection, scheduleSectionHtml, storeSectio
 import { bindRecallSection, recallSectionHtml } from "./settings-recall.js";
 import { bindUninstallSection, uninstallSectionHtml } from "./settings-uninstall.js";
 import { bindResetSection, resetSectionHtml } from "./settings-reset.js";
+import { icon, SETTING_ICONS } from "../icons.js";
 import { rowHtml, sectionHtml, toggleHtml } from "./set-rows.js";
 import { mountEmbeddingSection } from "./settings-embedding.js";
 
@@ -21,10 +22,10 @@ function settingsFormHtml(settings) {
   return `
     <form id="settings-form">
       ${sectionHtml({ title: t("settings.generalTitle"), about: t("settings.generalAbout"), id: "set-sec-general" }, [
-        rowHtml({ label: t("settings.gbrainPortLabel"), forId: "set-port", control: `<input id="set-port" class="input num" type="number" min="1024" max="65535" value="${esc(settings.port)}">` }),
-        rowHtml({ label: t("settings.uiPortLabel"), help: t("settings.uiPortHelp"), forId: "set-ui-port", control: `<input id="set-ui-port" class="input num" type="number" min="1024" max="65535" value="${esc(settings.uiPort)}">` }),
-        rowHtml({ label: settings.platform === "darwin" ? t("settings.29") : t("settings.30"), help: t("settings.autostartHelp"), control: toggleHtml("set-autostart", settings.autoStart, t("settings.autostartLabel")) }),
-        rowHtml({ label: t("settings.agentGuide"), help: t("settings.agentGuideHint"), control: toggleHtml("set-agent-guide", settings.agentGuide, t("settings.agentGuide")) }),
+        rowHtml({ icon: SETTING_ICONS.port, label: t("settings.gbrainPortLabel"), forId: "set-port", control: `<input id="set-port" class="input num" type="number" min="1024" max="65535" value="${esc(settings.port)}">` }),
+        rowHtml({ icon: SETTING_ICONS.appWindow, label: t("settings.uiPortLabel"), help: t("settings.uiPortHelp"), forId: "set-ui-port", control: `<input id="set-ui-port" class="input num" type="number" min="1024" max="65535" value="${esc(settings.uiPort)}">` }),
+        rowHtml({ icon: SETTING_ICONS.runOnStart, label: settings.platform === "darwin" ? t("settings.29") : t("settings.30"), help: t("settings.autostartHelp"), control: toggleHtml("set-autostart", settings.autoStart, t("settings.autostartLabel")) }),
+        rowHtml({ icon: SETTING_ICONS.agentGuide, label: t("settings.agentGuide"), help: t("settings.agentGuideHint"), control: toggleHtml("set-agent-guide", settings.agentGuide, t("settings.agentGuide")) }),
         `<div class="set-row set-row-end"><button class="btn btn-primary btn-sm" type="submit">${t("settings.save")}</button></div>`,
       ])}
     </form>`;
@@ -74,6 +75,12 @@ function sizeText(bytes) {
 }
 
 
+// Icon of each storage location; an unknown id gets the folder
+const STORAGE_ICONS = {
+  program: SETTING_ICONS.program, data: SETTING_ICONS.folder, backups: SETTING_ICONS.backup, brain: SETTING_ICONS.database,
+  docs: SETTING_ICONS.documents, ollama: SETTING_ICONS.ollama, "ollama-models": SETTING_ICONS.ollama,
+};
+
 /** Storage: what lives where, how large, plus cleanup of old backups. */
 function storageCardHtml(storage) {
   if (!storage) return "";
@@ -81,7 +88,7 @@ function storageCardHtml(storage) {
     .map(
       (row) => `
         <tr>
-          <td>${esc(row.label)}</td>
+          <td><span class="set-lead"><span class="set-icon">${icon(STORAGE_ICONS[row.id] ?? SETTING_ICONS.folder, { size: "large" })}</span><span>${esc(row.label)}</span></span></td>
           <td class="mono">${esc(row.path)}</td>
           <td>${row.exists ? (row.sizePending ? t("settings.calculating") : sizeText(row.bytes)) : t("settings.none")}</td>
           <td>${row.onUninstall === "removed" ? t("settings.removed") : t("settings.kept")}</td>
@@ -92,7 +99,7 @@ function storageCardHtml(storage) {
   return `
     <section class="set-section" id="set-sec-storage" tabindex="-1">
       <h3 class="set-heading">${t("settings.storageTitle")}<span class="set-about">${t("settings.storageTotal", { size: storage.sizesPending ? t("settings.calculating") : sizeText(storage.totalBytes) })}</span></h3>
-      <div class="card">
+      <div class="card set-card-table">
         <div class="between" style="margin-bottom:10px;">
           <div class="muted">${t("settings.storageNote", { product: productName() })}</div>
           <button id="storage-cleanup" class="btn btn-sm" type="button">${t("settings.cleanupBackups")}</button>
@@ -152,7 +159,7 @@ export async function renderSettings(root, ctx) {
   ctx.frame(`
     <div class="sec-group" id="set-nav-custom-setup"><div id="settings-custom-setup"></div></div>
     <div class="sec-group" id="set-nav-language" data-section>${slot("settings-language", skelCard(1))}</div>
-    <div class="sec-group" id="set-nav-guide" data-section><div id="settings-guide">${sectionHtml({ title: t("guide.settingsTitle") }, [rowHtml({ label: t("guide.settingsLabel"), help: t("guide.settingsHelp"), control: `<button class="btn btn-sm" type="button" data-open-guide>${t("guide.settingsOpen")}</button>` })])}</div></div>
+    <div class="sec-group" id="set-nav-guide" data-section><div id="settings-guide">${sectionHtml({ title: t("guide.settingsTitle") }, [rowHtml({ icon: SETTING_ICONS.guide, label: t("guide.settingsLabel"), help: t("guide.settingsHelp"), control: `<button class="btn btn-sm" type="button" data-open-guide>${t("guide.settingsOpen")}</button>` })])}</div></div>
     <div class="sec-group" id="set-nav-features"><div id="settings-features"></div></div>
     <div class="sec-group" id="set-nav-llm" data-section>${slot("settings-llm", skelCard(4))}</div>
     <div class="sec-group" id="set-nav-embedding" data-section>${slot("settings-embedding", skelCard(3))}</div>
@@ -201,7 +208,8 @@ export async function renderSettings(root, ctx) {
     alsoFills: ["language", "summary", "schedule", "network"].map((name) => root.querySelector(`#settings-${name}`)),
     load: (signal) => apiFetch("/api/settings", { signal }),
     render: (settings, element) => {
-      root.querySelector("#settings-language").innerHTML = sectionHtml({ title: t("settings.languageTitle") }, [rowHtml({ label: t("language.label"), control: languagePickerHtml().replace(/<span>[^<]*<\/span>/, "") }), rowHtml({
+      root.querySelector("#settings-language").innerHTML = sectionHtml({ title: t("settings.languageTitle") }, [rowHtml({ icon: SETTING_ICONS.language, label: t("language.label"), control: languagePickerHtml().replace(/<span>[^<]*<\/span>/, "") }), rowHtml({
+        icon: SETTING_ICONS.theme,
         label: t("follow.theme"),
         control: `<select class="input" id="theme-mode">${["system","light","dark"].map(mode => `<option value="${mode}">${esc(t("follow." + mode))}</option>`).join("")}</select>`,
       })]);

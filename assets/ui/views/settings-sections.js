@@ -3,6 +3,7 @@
 import { apiFetch, esc, renderCurrentView, showToast } from "../core.js";
 import { t } from "../i18n.js";
 import { CONCEPTS } from "./concepts.js";
+import { SETTING_ICONS } from "../icons.js";
 import { rowHtml, sectionHtml, toggleHtml } from "./set-rows.js";
 
 const DAYS = [["mon", t("settingsSections.dayMon")], ["tue", t("settingsSections.dayTue")], ["wed", t("settingsSections.dayWed")], ["thu", t("settingsSections.dayThu")], ["fri", t("settingsSections.dayFri")], ["sat", t("settingsSections.daySat")], ["sun", t("settingsSections.daySun")]];
@@ -11,9 +12,9 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** Session storage: live saving and secret masking. `capture` is the answer of GET /api/capture. */
 export function storeSectionHtml(capture) {
   return sectionHtml({ title: t("settingsSections.storeTitle"), concept: "store", about: CONCEPTS.store.about, id: "set-sec-store" }, [
-    rowHtml({ label: t("settingsSections.storeLiveLabel"), help: t("settingsSections.storeLiveHelp"), control: toggleHtml("set-store-sessions", capture.sessions && capture.autoSave.isOn, t("settingsSections.storeLiveLabel")) }),
-    rowHtml({ label: t("settingsSections.maskLabel"), help: capture.maskSecrets ? t("settingsSections.maskHelp") : t("firstRunSessions.noteMaskedOff"), control: toggleHtml("set-store-mask", capture.maskSecrets, t("settingsSections.maskLabel")) }),
-    rowHtml({ label: t("settingsSections.skipNonConversationsLabel"), help: t("settingsSections.skipNonConversationsHelp"), control: toggleHtml("set-store-skip", capture.shouldSkipNonConversations, t("settingsSections.skipNonConversationsLabel")) }),
+    rowHtml({ icon: SETTING_ICONS.liveSave, label: t("settingsSections.storeLiveLabel"), help: t("settingsSections.storeLiveHelp"), control: toggleHtml("set-store-sessions", capture.sessions && capture.autoSave.isOn, t("settingsSections.storeLiveLabel")) }),
+    rowHtml({ icon: SETTING_ICONS.maskSecrets, label: t("settingsSections.maskLabel"), help: capture.maskSecrets ? t("settingsSections.maskHelp") : t("firstRunSessions.noteMaskedOff"), control: toggleHtml("set-store-mask", capture.maskSecrets, t("settingsSections.maskLabel")) }),
+    rowHtml({ icon: SETTING_ICONS.skipFilter, label: t("settingsSections.skipNonConversationsLabel"), help: t("settingsSections.skipNonConversationsHelp"), control: toggleHtml("set-store-skip", capture.shouldSkipNonConversations, t("settingsSections.skipNonConversationsLabel")) }),
   ]);
 }
 
@@ -39,9 +40,9 @@ export function scheduleSectionHtml(schedule) {
   const off = schedule.enabled ? "" : "disabled";
   const chips = DAYS.map(([id, label]) => `<label class="seg"><input class="sch-day" type="checkbox" value="${id}" aria-label="${t("settingsSections.dayAria", { day: label })}" ${days.has(id) ? "checked" : ""} ${off}><span>${label}</span></label>`).join("");
   return sectionHtml({ title: t("settingsSections.scheduleTitle"), about: t("settingsSections.scheduleAbout"), id: "set-sec-schedule" }, [
-    rowHtml({ label: t("settingsSections.scheduleEnabledLabel"), help: t("settingsSections.scheduleEnabledHelp"), control: toggleHtml("sch-enabled", schedule.enabled, t("settingsSections.scheduleEnabledLabel")) }),
-    rowHtml({ label: t("settingsSections.daysLabel"), control: `<div class="segmented day-chips" role="group" aria-label="${t("settingsSections.daysLabel")}">${chips}</div>` }),
-    rowHtml({ label: t("settingsSections.timesLabel"), help: t("settingsSections.timesHelp"), forId: "sch-times", control: `<input id="sch-times" class="input mono time" type="text" value="${esc(schedule.times.join(", "))}" placeholder="12:00, 17:20" ${off}>` }),
+    rowHtml({ icon: SETTING_ICONS.schedule, label: t("settingsSections.scheduleEnabledLabel"), help: t("settingsSections.scheduleEnabledHelp"), control: toggleHtml("sch-enabled", schedule.enabled, t("settingsSections.scheduleEnabledLabel")) }),
+    rowHtml({ icon: SETTING_ICONS.days, label: t("settingsSections.daysLabel"), control: `<div class="segmented day-chips" role="group" aria-label="${t("settingsSections.daysLabel")}">${chips}</div>` }),
+    rowHtml({ icon: SETTING_ICONS.time, label: t("settingsSections.timesLabel"), help: t("settingsSections.timesHelp"), forId: "sch-times", control: `<input id="sch-times" class="input mono time" type="text" value="${esc(schedule.times.join(", "))}" placeholder="12:00, 17:20" ${off}>` }),
   ]);
 }
 

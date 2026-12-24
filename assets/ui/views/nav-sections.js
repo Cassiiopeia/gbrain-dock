@@ -2,8 +2,9 @@
 // and the current section follows the scroll.
 
 import { t } from "../i18n.js";
+import { icon, SETTING_ICONS } from "../icons.js";
 
-/** Sections per screen. Names match the screen's section titles; the ids are on the frame's `data-section` elements. */
+/** Sections per screen (id, name, icon on the settings screen). Names match the screen's section titles; the ids are on the frame's `data-section` elements. */
 const SECTIONS = {
   folders: [
     ["idx-sec-status", t("navsec.status")],
@@ -18,19 +19,19 @@ const SECTIONS = {
     ["ses-sec-list", t("navsec.list")],
   ],
   settings: [
-    ["set-nav-language", t("settings.languageTitle")],
-    ["set-nav-guide", t("guide.settingsTitle")],
-    ["set-nav-llm", t("settings.llmLabel")],
-    ["set-nav-embedding", t("embedding.title")],
-    ["set-nav-store", t("settingsSections.storeTitle")],
-    ["set-nav-summary", t("aiSettings.summaryTitle")],
-    ["set-nav-schedule", t("settingsSections.scheduleTitle")],
-    ["set-nav-network", t("settings.01")],
-    ["set-nav-general", t("settings.generalTitle")],
-    ["set-nav-database", t("database.title")],
-    ["set-nav-backup", t("backup.title")],
-    ["set-nav-storage", t("settings.storageTitle")],
-    ["set-nav-uninstall", t("settingsUninstall.sectionTitle")],
+    ["set-nav-language", t("settings.languageTitle"), SETTING_ICONS.language],
+    ["set-nav-guide", t("guide.settingsTitle"), SETTING_ICONS.guide],
+    ["set-nav-llm", t("settings.llmLabel"), SETTING_ICONS.llm],
+    ["set-nav-embedding", t("embedding.title"), SETTING_ICONS.embedding],
+    ["set-nav-store", t("settingsSections.storeTitle"), SETTING_ICONS.liveSave],
+    ["set-nav-summary", t("aiSettings.summaryTitle"), SETTING_ICONS.summaries],
+    ["set-nav-schedule", t("settingsSections.scheduleTitle"), SETTING_ICONS.schedule],
+    ["set-nav-network", t("settings.01"), SETTING_ICONS.network],
+    ["set-nav-general", t("settings.generalTitle"), SETTING_ICONS.general],
+    ["set-nav-database", t("database.title"), SETTING_ICONS.database],
+    ["set-nav-backup", t("backup.title"), SETTING_ICONS.backup],
+    ["set-nav-storage", t("settings.storageTitle"), SETTING_ICONS.storage],
+    ["set-nav-uninstall", t("settingsUninstall.sectionTitle"), SETTING_ICONS.remove],
   ],
 };
 
@@ -94,12 +95,13 @@ export function mountNavSections(view) {
   list.className = "nav-sub";
   list.setAttribute("role", "group");
   list.setAttribute("aria-label", t("navsec.group", { name: parent.textContent.trim() }));
-  for (const [id, label] of items) {
+  for (const [id, label, iconName] of items) {
     const button = document.createElement("button");
     button.className = "nav-sub-item";
     button.type = "button";
     button.dataset.target = id;
     button.textContent = label;
+    if (iconName) button.insertAdjacentHTML("afterbegin", icon(iconName));
     list.append(button);
   }
   list.addEventListener("click", (event) => {

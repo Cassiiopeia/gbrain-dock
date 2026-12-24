@@ -2,6 +2,7 @@
 // (bold name and a muted one-line description on the left, the control on the right).
 
 import { esc } from "../core.js";
+import { icon as iconSvg } from "../icons.js";
 import { CONCEPTS, conceptTagHtml } from "./concepts.js";
 
 /** Section: title (with the concept tag when there is one) above one card of rows. `rows` are rowHtml results. */
@@ -14,16 +15,17 @@ export function sectionHtml({ title, concept, id = "", about = "" }, rows) {
     </section>`;
 }
 
-/** One row. `control` is ready HTML, `chip` is { text, cls }, `extra` is HTML under the row (details and so on). */
-export function rowHtml({ label, help = "", control = "", chip = null, extra = "", forId = "" }) {
+/** One row. `icon` is a name from icons.js (settings screens), `control` is ready HTML, `chip` is { text, cls }, `extra` is HTML under the row. */
+export function rowHtml({ label, help = "", control = "", chip = null, extra = "", forId = "", icon = "" }) {
   const name = forId ? `<label for="${esc(forId)}" class="set-label">${esc(label)}</label>` : `<div class="set-label">${esc(label)}</div>`;
-  return `
-    <div class="set-row">
-      <div class="set-text">
+  const text = `<div class="set-text">
         <div class="set-name">${name}${chip ? `<span class="pill ${esc(chip.cls ?? "pill-muted")}">${esc(chip.text)}</span>` : ""}</div>
         ${help ? `<div class="set-help">${esc(help)}</div>` : ""}
         ${extra}
-      </div>
+      </div>`;
+  return `
+    <div class="set-row">
+      ${icon ? `<div class="set-lead"><span class="set-icon">${iconSvg(icon, { size: "large" })}</span>${text}</div>` : text}
       ${control ? `<div class="set-control">${control}</div>` : ""}
     </div>`;
 }

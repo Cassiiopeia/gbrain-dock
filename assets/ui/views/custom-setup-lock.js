@@ -3,6 +3,7 @@
 
 import { esc } from "../core.js";
 import { t } from "../i18n.js";
+import { SETTING_ICONS } from "../icons.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 
 // Control > the settings it changes; a key also covers everything under it
@@ -58,8 +59,8 @@ export function customSetupSectionHtml(customSetup) {
   const problems = customSetup?.problems ?? [];
   if (!fixed.length && !problems.length) return "";
   return sectionHtml({ title: t("customSetup.title"), about: t("customSetup.about"), id: "set-sec-custom-setup" }, [
-    ...fixed.map(({ key, source }) => rowHtml({ label: key, help: noteOf(source) })),
-    ...problems.map(({ reason, key, where }) => rowHtml({ label: key ?? where, help: `${t(`customSetup.problem.${reason}`)}${key ? ` (${where})` : ""}`, chip: { text: t("customSetup.ignored"), cls: "pill-warn" } })),
+    ...fixed.map(({ key, source }) => rowHtml({ icon: SETTING_ICONS.fixedByPolicy, label: key, help: noteOf(source) })),
+    ...problems.map(({ reason, key, where }) => rowHtml({ icon: SETTING_ICONS.ignored, label: key ?? where, help: `${t(`customSetup.problem.${reason}`)}${key ? ` (${where})` : ""}`, chip: { text: t("customSetup.ignored"), cls: "pill-warn" } })),
   ]);
 }
 

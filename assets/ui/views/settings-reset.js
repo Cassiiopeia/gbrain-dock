@@ -2,6 +2,7 @@
 
 import { apiFetch, closeModal, esc, openModal, renderCurrentView, showToast, withBusy } from "../core.js";
 import { LANGUAGES, t } from "../i18n.js";
+import { SETTING_ICONS } from "../icons.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 
 const DAY_KEYS = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
@@ -20,6 +21,7 @@ const changeText = (change) => `${valueText(change.key, change.current)} > ${val
 export function resetSectionHtml() {
   return sectionHtml({ title: t("settingsReset.sectionTitle"), id: "set-sec-reset" }, [
     rowHtml({
+      icon: SETTING_ICONS.restoreDefaults,
       label: t("settingsReset.button"),
       help: t("settingsReset.kept"),
       control: `<button id="settings-restore" class="btn btn-sm hidden" type="button">${t("settingsReset.restore")}</button>

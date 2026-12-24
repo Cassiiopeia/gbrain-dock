@@ -7,6 +7,7 @@ import { t } from "../i18n.js";
 import { skelCard, slot } from "../loader.js";
 import { mountActivity } from "./dashboard-activity.js";
 import { renderWindowNotice } from "./dashboard-window-notice.js";
+import { mountKeptDashboard } from "./dashboard-kept.js";
 import { mountExistingGbrainNotice } from "./existing-gbrain-notice.js";
 import { mountLegacyNotice } from "./legacy-notice.js";
 import { mountDiscoverPrompt } from "./folders-discover.js";
@@ -103,6 +104,9 @@ export async function renderDashboard(root, ctx) {
   // Not awaited before the frame is drawn: a frozen engine must not leave the previous screen up
   void apiFetch("/api/brains").catch(() => null).then((brains) => {
     if (brains?.isJoinOnly && !ctx.signal.aborted) ctx.frame(joinOnlyHtml());
+  });
+  void apiFetch("/api/status").catch(() => null).then((status) => {
+    if (status?.keptAsIs && !ctx.signal.aborted) mountKeptDashboard(ctx, root, status.keptAsIs);
   });
   ctx.frame(`
     ${slot("dash-alert", "")}

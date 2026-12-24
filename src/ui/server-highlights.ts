@@ -23,7 +23,7 @@ async function cardToShow(api: EngineAdapter, platform: NodeJS.Platform): Promis
   }
   // Something needs the person's attention first
   const isTroubled = status.serverState !== "running" || !!status.alert || !!status.isRestoreNeeded || status.components.some((component) => component.health === "error");
-  if (isTroubled) return null;
+  if (isTroubled || status.keptAsIs) return null;
   const [capture, database, backups] = await Promise.all([api.getCapture({ worklogs: false }), api.getDatabase(), api.getBackups()]);
   if (BUSY_PHASES.has(database.run.phase) || BUSY_PHASES.has(backups.run.phase) || database.isInterrupted) return null;
   return nextHighlight(

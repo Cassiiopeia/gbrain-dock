@@ -8,6 +8,7 @@ import { refuseUpdateOfUsersGbrain } from "../src/serve/api-existing-gbrain.ts";
 import { homeWithGbrain } from "./gbrain-update-fixtures.ts";
 import { memoryRoutes } from "../src/serve/api-memory.ts";
 import { fakeGbrain } from "./engine-helpers.ts";
+import { keptAsIs } from "../src/maintenance/kept-as-is.ts";
 
 describe("what may run beside a gbrain the user installed first", () => {
   test("no answer yet: every job is held, nothing is blocked, and no file is written", () => {
@@ -39,5 +40,16 @@ describe("the memory screen of a gbrain used as is", () => {
     const answer = await routes["GET /memory"]!(new Request(url), url);
     expect(answer.data).toMatchObject({ items: [{ slug: "notes/own-note", deletable: false, isKeptAsIs: true }] });
     expect(gbrain.calls.every((args) => args[0] === "call")).toBe(true);
+  });
+
+  test("used as is is a normal state: broken only when the brain cannot be read, gone once a job is switched on", async () => {
+    const ctx = homeWithGbrain({ isUserInstalled: true });
+    saveExistingGbrainChoice(ctx, "use-as-is");
+    expect(await keptAsIs(ctx, fakeGbrain(() => ({ json: [] })))).toEqual({ problem: null });
+    const other = homeWithGbrain({ isUserInstalled: true });
+    saveExistingGbrainChoice(other, "use-as-is");
+    expect(await keptAsIs(other, fakeGbrain(() => ({ exitCode: 1 })))).toEqual({ problem: "unreadable" });
+    saveExistingGbrainChoice(ctx, "use-as-is", ["summaries"]);
+    expect(await keptAsIs(ctx)).toBeNull();
   });
 });

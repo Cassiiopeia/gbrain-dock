@@ -601,6 +601,7 @@
   "brains.unreachable": "无法读取该 brain：{error}",
   "api.memory.notSetup": "gbrain 尚未设置。",
   "api.memory.notSetupHint": "请先完成初始设置",
+  "api.memory.busyGbrain": "其他 gbrain 任务完成后显示。",
   "api.memory.unreadable": "无法从 gbrain 读取。",
   "api.memory.unreadableHint": "请在状态仪表盘确认 gbrain 服务器正在运行",
   "api.memory.gone": "该项目已被删除或不存在。",

@@ -601,6 +601,7 @@
   "brains.unreachable": "이 brain 을 읽을 수 없습니다: {error}",
   "api.memory.notSetup": "gbrain이 아직 설정되지 않았습니다.",
   "api.memory.notSetupHint": "초기 설정을 먼저 끝내세요",
+  "api.memory.busyGbrain": "다른 gbrain 작업이 끝나면 표시됩니다.",
   "api.memory.unreadable": "gbrain에서 읽지 못했습니다.",
   "api.memory.unreadableHint": "상태 대시보드에서 gbrain 서버가 켜져 있는지 확인하세요",
   "api.memory.gone": "이미 지워졌거나 없는 항목입니다.",

@@ -45,7 +45,10 @@ export interface MemoryList {
 
 /** What the dashboard shows of a gbrain used as is. */
 export interface MemoryHome {
-  pages: number;
+  /** Another gbrain command holds the brain: nothing could be read right now. */
+  isBusy: boolean;
+  /** null while the brain is in use. */
+  pages: number | null;
   /** Where the brain is; the engine's name when it has no folder. */
   brain: string;
   isServerOn: boolean;

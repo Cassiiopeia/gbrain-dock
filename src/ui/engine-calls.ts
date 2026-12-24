@@ -104,7 +104,8 @@ export function makeEngineCalls(ctx: Ctx, client: EngineClient): EngineCalls {
     if (isJoinOnly(ctx)) Object.assign(status, { isJoinOnly: true, onboardingCompleted: true });
     const kept = await keptAsIs(ctx);
     // The gbrain server is not gbrain-dock's concern here, so neither setup nor its alerts apply
-    if (kept) return Object.assign(status, { keptAsIs: kept, onboardingCompleted: true, alert: null });
+    // gbrain-dock's own update notice below still applies
+    if (kept) Object.assign(status, { keptAsIs: kept, onboardingCompleted: true, alert: null });
     if (status.alert) return status;
     // An app that does not run from the installed executable is never replaced by the automatic update: say so instead of staying silent.
     try {

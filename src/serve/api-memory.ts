@@ -17,6 +17,7 @@ import { recordSearch } from "../metrics/collect.ts";
 import { deleteMemory, listMemory, parseMemoryQuery, readMemoryPage } from "../maintenance/memory-store.ts";
 import { WRITE_SOURCE } from "../maintenance/memory-text.ts";
 import { body, type RouteHandler } from "./api-system.ts";
+import { isBrainBusy, waitForBrain } from "./brain-holder.ts";
 import type { FetchLike } from "./probes.ts";
 import { readBrainHolderOrUserServer } from "./user-server-holder.ts";
 
@@ -34,7 +35,10 @@ export interface MemoryRouteDeps {
 /** gbrain's answer; a stopped server or a missing token is told in words the screen can show. */
 async function withMcp<T>(deps: MemoryRouteDeps, work: (mcp: McpClient, docSources: string[]) => Promise<T>): Promise<T> {
   const ctx = deps.requestCtx(false);
-  const mcp = isReadThroughCli(ctx) ? makeCliReader((deps.gbrain ?? makeGbrainRunner)(ctx)) : await localMcp(ctx, ctx.config, deps.fetch);
+  const isKept = isReadThroughCli(ctx);
+  const inUse = () => new DockError("brain_busy", m("api.memory.busyGbrain"));
+  if (isKept && !(await waitForBrain(ctx))) throw inUse();
+  const mcp = isKept ? makeCliReader((deps.gbrain ?? makeGbrainRunner)(ctx)) : await localMcp(ctx, ctx.config, deps.fetch);
   if (!mcp) throw new DockError("gbrain_unreachable", m("api.memory.notSetup"), m("api.memory.notSetupHint"));
   const docSources = [...new Set([ctx.config.ingest.source, ...ctx.config.docsFolders.map((folder) => folder.source)])].filter((source) => source !== WRITE_SOURCE);
   try {
@@ -42,6 +46,7 @@ async function withMcp<T>(deps: MemoryRouteDeps, work: (mcp: McpClient, docSourc
   } catch (error) {
     // A coded error passes through; a transport or gbrain failure shows one sentence on the screen and its cause goes to the log.
     if (error instanceof DockError) throw error;
+    if (isKept && (isBrainBusy(ctx) || /pglite_busy/.test(errorMessage(error)))) throw inUse();
     deps.log?.warn("memory", errorMessage(error));
     throw new DockError("gbrain_unreachable", m("api.memory.unreadable"), m("api.memory.unreadableHint"));
   }
@@ -61,10 +66,14 @@ export function memoryRoutes(deps: MemoryRouteDeps): Record<string, RouteHandler
       const ctx = withSavedConfig(deps.requestCtx(false));
       if (!isReadThroughCli(ctx)) throw new DockError("not_found", m("api.memory.notSetup"));
       // One gbrain call after the other: without a server of the user's, a second one would wait for the brain's lock
-      const found = await withMcp(deps, async (mcp, docSources) => {
+      const read = withMcp(deps, async (mcp, docSources) => {
         const stats = (await mcp.callTool("get_stats", {})) as { page_count?: number } | null;
         const list = await listMemory(mcp, docSources, parseMemoryQuery({}));
-        return { pages: Number(stats?.page_count) || 0, recent: list.items.slice(0, HOME_RECENT).map(asKept) };
+        return { isBusy: false, pages: Number(stats?.page_count) || 0, recent: list.items.slice(0, HOME_RECENT).map(asKept) };
+      });
+      const found = await read.catch((error) => {
+        if (error instanceof DockError && error.code === "brain_busy") return { isBusy: true, pages: null, recent: [] };
+        throw error;
       });
       const brain = inspectBrain(ctx);
       const holder = await readBrainHolderOrUserServer(ctx, []);

@@ -1554,6 +1554,7 @@
   "keptDashboard.body": "{product} 只读取和搜索此 brain。",
   "keptDashboard.not": "{product} 不会在其中保存对话、删除内容或运行自动检查。",
   "keptDashboard.recent": "最近的记忆",
+  "keptDashboard.busy": "其他 gbrain 任务完成后显示。",
   "keptDashboard.empty": "还没有保存任何记忆。",
   "keptDashboard.pages": "页面数：{count}",
   "keptDashboard.location": "大脑位置：",

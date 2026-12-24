@@ -1554,6 +1554,7 @@
   "keptDashboard.body": "{product}은 이 브레인을 읽고 검색만 해요.",
   "keptDashboard.not": "{product}은 대화를 저장하거나 내용을 지우지 않고, 자동 점검도 하지 않아요.",
   "keptDashboard.recent": "최근 기억",
+  "keptDashboard.busy": "다른 gbrain 작업이 끝나면 표시됩니다.",
   "keptDashboard.empty": "아직 저장된 기억이 없습니다.",
   "keptDashboard.pages": "페이지 {count}개",
   "keptDashboard.location": "브레인 위치:",

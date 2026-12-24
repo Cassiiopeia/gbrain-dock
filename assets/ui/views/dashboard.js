@@ -90,6 +90,12 @@ function alertCardHtml(alert) {
     </div>`;
 }
 
+function showAlert(slotElement, alert) {
+  if (!slotElement) return;
+  slotElement.innerHTML = alertCardHtml(alert);
+  slotElement.querySelector("[data-alert-view]")?.addEventListener("click", (event) => void navigateTo(event.currentTarget.dataset.alertView));
+}
+
 /** A team member without a local store: the cards about this PC's store would only report things nobody asked for. */
 function joinOnlyHtml() {
   return `
@@ -135,7 +141,11 @@ export async function renderDashboard(root, ctx) {
   if (kind !== "normal") {
     updateTopStatus(status);
     if (kind === "join") ctx.frame(joinOnlyHtml());
-    else mountKeptDashboard(ctx, root, status?.keptAsIs);
+    else {
+      // A status that did not answer keeps what was last seen: the kind carries the problem
+      mountKeptDashboard(ctx, root, status?.keptAsIs ?? { problem: kind.split("-")[1] ?? null });
+      if (status) showAlert(root.querySelector("#kept-alert"), status.alert);
+    }
     return;
   }
   ctx.frame(`
@@ -170,11 +180,7 @@ export async function renderDashboard(root, ctx) {
   await mountHealthCard(ctx.signal, {
     check: ctx.refresh,
     onStatus: (status) => {
-      const alertSlot = root.querySelector("#dash-alert");
-      if (alertSlot) {
-        alertSlot.innerHTML = alertCardHtml(status.alert);
-        alertSlot.querySelector("[data-alert-view]")?.addEventListener("click", (event) => void navigateTo(event.currentTarget.dataset.alertView));
-      }
+      showAlert(root.querySelector("#dash-alert"), status.alert);
       renderWindowNotice(root.querySelector("#dash-window-notice"), status.windowNotice);
     },
     onRendered: () => bindServerActions(),

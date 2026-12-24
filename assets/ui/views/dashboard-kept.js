@@ -10,6 +10,7 @@ const PROBLEM_TEXT = { noGbrain: "keptDashboard.noGbrain", unreadable: "keptDash
 
 function healthyHtml() {
   return `
+    ${slot("kept-alert", "")}
     <div class="card">
       <div class="card-header"><span class="card-title">${esc(t("keptDashboard.title"))}</span></div>
       <p>${esc(t("keptDashboard.body", { product: productName() }))}</p>
@@ -29,6 +30,7 @@ function healthyHtml() {
 
 function brokenHtml(problem) {
   return `
+    ${slot("kept-alert", "")}
     <div class="card" style="border-color:var(--err);">
       <div class="card-header"><span class="card-title">${esc(t("keptDashboard.brokenTitle"))}</span></div>
       <p>${esc(t(PROBLEM_TEXT[problem]))}</p>
@@ -37,14 +39,16 @@ function brokenHtml(problem) {
 }
 
 function factsHtml(home) {
+  const pages = home.pages === null ? "" : `<strong>${esc(t("keptDashboard.pages", { count: home.pages.toLocaleString(LOCALE) }))}</strong> · `;
   return `
-    <p><strong>${esc(t("keptDashboard.pages", { count: home.pages.toLocaleString(LOCALE) }))}</strong> · ${esc(t(home.isServerOn ? "keptDashboard.serverOn" : "keptDashboard.serverOff"))}</p>
+    <p>${pages}${esc(t(home.isServerOn ? "keptDashboard.serverOn" : "keptDashboard.serverOff"))}</p>
     <p class="muted">${esc(t("keptDashboard.location"))} <span class="mono">${esc(home.brain)}</span></p>`;
 }
 
 function renderHome(root, home, element) {
   root.querySelector("#kept-facts").innerHTML = factsHtml(home);
-  element.innerHTML = home.recent.length ? `<div class="card set-card mem-list">${home.recent.map((item) => memoryRowHtml(item)).join("")}</div>` : emptyCard(t("keptDashboard.empty"));
+  const rows = home.recent.map((item) => memoryRowHtml(item)).join("");
+  element.innerHTML = rows ? `<div class="card set-card mem-list">${rows}</div>` : emptyCard(t(home.isBusy ? "keptDashboard.busy" : "keptDashboard.empty"));
   for (const row of element.querySelectorAll("[data-id]")) {
     const memory = home.recent.find((candidate) => candidate.id === row.dataset.id);
     // Nothing is deleted here; a page that is gone leaves the list on the next read

@@ -134,7 +134,7 @@ export function mockMemoryMethods(now: () => number = Date.now): MemoryViewMetho
   return {
     listMemory: (params) => listMemory(mcp, [DOC_SOURCE], parseMemoryQuery(params)),
     // The mock engine never says "used as is", so only the interface asks for this
-    getMemoryHome: async () => ({ pages: 0, brain: "mock", isServerOn: false, recent: [] }),
+    getMemoryHome: async () => ({ isBusy: false, pages: 0, brain: "mock", isServerOn: false, recent: [] }),
     async getMemoryPage(slug, sourceId) {
       const page = await readMemoryPage(mcp, slug, sourceId || WRITE_SOURCE);
       if (!page) throw Object.assign(new Error("This item was already deleted or does not exist."), { code: "not_found" });

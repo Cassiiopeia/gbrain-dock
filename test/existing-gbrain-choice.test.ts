@@ -1,7 +1,8 @@
 // The answer about a gbrain the user already runs: which jobs may run, what is blocked, and that nothing changes before an answer.
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { existingGbrainStatePath, saveExistingGbrainChoice } from "../src/onboarding/existing-gbrain-choice.ts";
 import { existingGbrainJobPolicy } from "../src/onboarding/existing-gbrain-hold.ts";
 import { refuseUpdateOfUsersGbrain } from "../src/serve/api-existing-gbrain.ts";
@@ -43,6 +44,15 @@ describe("the memory screen of a gbrain used as is", () => {
     const home = await routes["GET /memory/own"]!(new Request(own), own);
     expect(home.data).toMatchObject({ isServerOn: false, recent: [{ slug: "notes/own-note", deletable: false }] });
     expect(gbrain.calls.every((args) => args[0] === "call")).toBe(true);
+    // A gbrain command of the user's holds the brain: the list waits for it instead of running into the lock
+    const lock = join(ctx.gbrainHome, ".gbrain", "brain.pglite", ".gbrain-lock");
+    mkdirSync(lock, { recursive: true });
+    writeFileSync(join(lock, "lock"), JSON.stringify({ pid: process.pid, subcommand: "import" }));
+    const calls = gbrain.calls.length;
+    const busy = await routes["GET /memory/own"]!(new Request(own), own);
+    expect(busy.data).toMatchObject({ isBusy: true, pages: null, recent: [] });
+    expect(await keptAsIs(ctx, fakeGbrain(() => ({ exitCode: 1 })))).toEqual({ problem: null });
+    expect(gbrain.calls.length).toBe(calls);
   });
 
   test("used as is is a normal state: broken only when the brain cannot be read, gone once a job is switched on", async () => {

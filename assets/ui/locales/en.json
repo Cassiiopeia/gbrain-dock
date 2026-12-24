@@ -1554,6 +1554,7 @@
   "keptDashboard.body": "{product} only reads and searches this brain.",
   "keptDashboard.not": "{product} does not save conversations, delete anything or run automatic checks on it.",
   "keptDashboard.recent": "Latest memories",
+  "keptDashboard.busy": "Shown when the other gbrain task has finished.",
   "keptDashboard.empty": "Nothing is stored yet.",
   "keptDashboard.pages": "Pages: {count}",
   "keptDashboard.location": "Brain location:",

@@ -20,7 +20,7 @@ import type { SizeOf } from "../core/size-meter.ts";
 import { hostPlatform } from "../core/platform.ts";
 import type { UninstallChoices } from "../core/uninstall-dialog.ts";
 import { planBackup, type BackupPlan } from "./backup.ts";
-import { isSetAsideMadeByDock, readInstallManifest, type ManifestFacts, type ManifestItem, type ManifestKind } from "./manifest.ts";
+import { isOwnTarget, isSetAsideMadeByDock, readInstallManifest, type ManifestFacts, type ManifestItem, type ManifestKind } from "./manifest.ts";
 
 export interface PlanItemView {
   /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, shell-path, tool-connections, settings, brain, ollama, documents, your-gbrain, dock-gbrain, your-ollama, set-aside, your-set-aside, database. */
@@ -133,7 +133,7 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   }
   const ollama = byKind(items, "ollama");
   // What goes is what the screen lists: the Ollama folder and the models folder; ~/.ollama as a whole (its keys) is never touched
-  const ollamaPaths = ollama ? [ollama.ref, ollamaModelsDir(ctx)].filter((path) => exists(path)).join(", ") : null;
+  const ollamaPaths = ollama ? [ollama.ref, ollamaModelsDir(ctx)].filter((path) => isOwnTarget(ctx, path) && exists(path)).join(", ") : null;
   if (ollama && choices.ollama) await add("ollama", m("uninstall.plan.ollama"), ollamaPaths);
   else if (ollama) await keep("ollama", m("uninstall.plan.ollama"), ollamaPaths, "uninstall.reason.dataChoice");
   else if (exists(hostPlatform.ollamaDir(ctx))) await keep("your-ollama", m("uninstall.plan.yourOllama"), hostPlatform.ollamaDir(ctx), "uninstall.reason.notCreatedByDock");

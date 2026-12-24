@@ -18,7 +18,7 @@ const BACKUP_SPACE_MARGIN_RATIO = 0.1;
 const BACKUP_SPACE_MARGIN_BYTES = 64 * 1024 * 1024;
 
 export interface BackupSource {
-  label: "settings" | "brain" | "brain-copy" | "set-aside";
+  label: "settings" | "brain" | "brain-copy" | "set-aside" | "database";
   from: string;
   /** Entries of `from` to copy; null copies the whole folder. */
   only: string[] | null;
@@ -65,7 +65,7 @@ export function isBackupSpaceEnough(bytes: number, freeBytes: number | null): bo
 const sumOf = (readings: SizeReading[]) => readings.reduce<number>((total, reading) => total + (reading.bytes ?? 0), 0);
 
 /** What would be copied and whether it fits; nothing is written. */
-export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDirs: string[] }, deps: { freeBytes?: (path: string) => number | null; sizeOf?: SizeOf } = {}): Promise<BackupPlan> {
+export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDirs: string[]; databaseDir?: string | null }, deps: { freeBytes?: (path: string) => number | null; sizeOf?: SizeOf } = {}): Promise<BackupPlan> {
   const sizeOf: SizeOf = deps.sizeOf ?? (async (path) => ({ bytes: await pathBytesAsync(path) }));
   const readings: SizeReading[] = [];
   const sumBytes = async (paths: string[]) => {
@@ -85,6 +85,8 @@ export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDirs
   for (const [index, brainDir] of wants.brainDirs.filter((dir) => existsSync(dir)).entries()) {
     sources.push({ label: asides.has(brainDir) ? "set-aside" : index === 0 ? "brain" : "brain-copy", from: brainDir, only: null, bytes: await sumBytes([brainDir]) });
   }
+  // Not copied as files: uninstall dumps it (its size on disk is the room asked for)
+  if (wants.databaseDir) sources.push({ label: "database", from: wants.databaseDir, only: [], bytes: await sumBytes([wants.databaseDir]) });
   const bytes = sources.reduce((total, source) => total + source.bytes, 0);
   const freeBytes = (deps.freeBytes ?? freeBytesAt)(dir);
   const isSizePending = readings.some((reading) => reading.isPending);

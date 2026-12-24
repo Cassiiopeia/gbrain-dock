@@ -24,6 +24,10 @@ GBRAIN_DOCK_VERSION="$VERSION" GBRAIN_DOCK_TARGET="bun-darwin-$ARCH" GBRAIN_DOCK
   bun "$ROOT/scripts/build.ts"
 rm -f "$APP/Contents/MacOS/$CLI_NAME.sha256"
 
+# pgvector for Dock's own PostgreSQL: built here so it is signed and notarized with the app (universal, both CPUs)
+PGVECTOR="$APP/Contents/Resources/postgres"
+bash "$ROOT/scripts/build-pgvector-mac.sh" "$PGVECTOR"
+
 # App icon: the brand PNG at every iconset size, folded into AppIcon.icns (iconutil ships with macOS).
 ICONSET="$WORK/AppIcon.iconset"
 mkdir -p "$ICONSET"
@@ -74,12 +78,15 @@ xcrun swiftc -O -target "$CPU-apple-macosx12.0" scripts/menu-bar.swift -o "$APP/
 SIGN_IDENTITY="${MACOS_SIGN_IDENTITY:-}"
 if [ -n "$SIGN_IDENTITY" ]; then
   ENTITLEMENTS="$ROOT/scripts/macos-entitlements.plist"
+  # A library the database loads: its own signature, no entitlements
+  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$PGVECTOR/vector.dylib"
   for TARGET in "$APP/Contents/MacOS/DockMenu" "$APP/Contents/MacOS/$CLI_NAME" "$APP"; do
     codesign --force --options runtime --timestamp --entitlements "$ENTITLEMENTS" --sign "$SIGN_IDENTITY" "$TARGET"
   done
   codesign --verify --strict --deep --verbose=2 "$APP"
 else
   # Apple Silicon refuses unsigned code; ad-hoc is not a Developer ID signature
+  codesign --force --sign - "$PGVECTOR/vector.dylib"
   codesign --force --deep --sign - "$APP"
   codesign --verify --verbose=2 "$APP"
 fi

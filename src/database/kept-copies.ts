@@ -116,11 +116,20 @@ function knownUses(ctx: Ctx, folders: { path: string; date: Date }[]): Map<strin
 }
 
 /** The brain's current database and every earlier one, for the uninstall plan. */
-export function knownDatabases(ctx: Ctx, brainDir: string): ({ name: string; database: string } | null)[] {
+/** The database the brain is in now; null while it is in a local file. */
+export function currentDatabaseName(brainDir: string): string | null {
+  const current = brainConfig(brainDir);
+  return current?.engine === "postgres" ? nameOf(current.database_url ?? "") : null;
+}
+
+export function knownDatabases(ctx: Ctx, brainDir: string): ({ name: string; database: string; url: string } | null)[] {
   const uses = knownUses(ctx, keptFolders(brainDir, false));
   const current = brainConfig(brainDir);
   if (current?.engine === "postgres" && current.database_url) uses.set(nameOf(current.database_url) ?? "", { url: current.database_url, usedAt: null });
-  return [...uses.values()].map((use) => readDatabaseUrl(use.url));
+  return [...uses.values()].map((use) => {
+    const read = readDatabaseUrl(use.url);
+    return read ? { name: read.name, database: read.database, url: read.url.href } : null;
+  });
 }
 
 export async function listKeptCopies(ctx: Ctx, brainDir: string, password: string): Promise<KeptCopies> {

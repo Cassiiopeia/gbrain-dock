@@ -45,7 +45,8 @@ async function run(ctx: Ctx, databaseUrl: string, password: string, argv: string
       else {
         const lines = (rest + text).split("\n");
         rest = lines.pop()!;
-        lines.forEach(onLine);
+        // The programs end lines with CR LF on Windows
+        for (const line of lines) onLine(line.replace(/\r$/, ""));
       }
     }
     if ((await child.exited) !== 0) throw new DockError("internal", (await errors).trim().split("\n").filter(Boolean).slice(0, 2).join(" ") || "PostgreSQL program failed");

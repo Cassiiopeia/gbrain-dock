@@ -1,6 +1,7 @@
 // Engine API routes of the memory screen: search and listing of what gbrain holds, one page's text, and deleting one
 // page or one fact. It goes through the gbrain MCP with the stored MCP token; a gbrain used as is is read through its CLI.
 
+import { isBrainDatabaseOff } from "../database/private-server.ts";
 import type { Ctx } from "../core/context.ts";
 import { ok, DockError } from "../core/contract.ts";
 import { brainDir, inspectBrain, isKeywordOnlyBrain } from "../core/brain.ts";
@@ -35,6 +36,8 @@ export interface MemoryRouteDeps {
 /** gbrain's answer; a stopped server or a missing token is told in words the screen can show. */
 async function withMcp<T>(deps: MemoryRouteDeps, work: (mcp: McpClient, docSources: string[]) => Promise<T>): Promise<T> {
   const ctx = deps.requestCtx(false);
+  // Turned off by the person: said as that, not as a read that failed
+  if (isBrainDatabaseOff(ctx)) throw new DockError("gbrain_unreachable", m("database.offByUser"));
   const isKept = isReadThroughCli(ctx);
   const inUse = () => new DockError("brain_busy", m("api.memory.busyGbrain"));
   if (isKept && !(await waitForBrain(ctx))) throw inUse();

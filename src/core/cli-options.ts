@@ -3,7 +3,7 @@
 
 import { DockError } from "./contract.ts";
 
-export const VALUE_OPTIONS = new Set(["home", "port", "harness", "target", "profile", "folder", "api-key-file", "docs", "ca-file", "set", "tail", "source", "channel", "steps", "from", "url", "store", "name", "scope", "project", "handle", "display-name", "contact", "memo", "member", "token-id", "lines", "id", "q", "brains", "person", "read", "write", "out", "file", "device"]);
+export const VALUE_OPTIONS = new Set(["home", "port", "harness", "target", "profile", "folder", "api-key-file", "docs", "ca-file", "set", "tail", "source", "channel", "steps", "from", "url", "model", "store", "name", "scope", "project", "handle", "display-name", "contact", "memo", "member", "token-id", "lines", "id", "q", "brains", "person", "read", "write", "out", "file", "device"]);
 
 const SWITCH_OPTIONS = new Set(["apply", "api-key-stdin", "ask", "autostart", "check", "even-if-busy", "force", "help", "install", "key-stdin", "local", "no-open", "off", "on", "once", "open", "recommended", "remove-backups", "remove-brain", "remove-data", "remove-ollama", "rollback", "silent", "status", "stdin", "stop", "text", "tray", "version", "writer-password-stdin"]);
 

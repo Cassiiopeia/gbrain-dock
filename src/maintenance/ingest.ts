@@ -8,6 +8,7 @@ import type { Ctx } from "../core/context.ts";
 import { redactText } from "../core/redact.ts";
 import type { ImportCounts, MaintenanceStep } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
+import { explainFailure } from "../core/failure-reason.ts";
 import { appendRotating, rotateLogFile } from "../core/log-rotate.ts";
 import { readJsonObject, sha256, writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
@@ -39,6 +40,9 @@ export interface IngestStateEntry {
 }
 
 export const EMBED_ARGS = ["embed", "--stale"];
+
+/** Issue line of an embed step that a rerun cannot fix (the screens match this text, run-advice.js). */
+export const EMBED_BLOCKED_PREFIX = "embed-blocked: ";
 
 const isWindows = process.platform === "win32";
 
@@ -291,6 +295,12 @@ function minutesText(ms: number): string {
   return Number.isInteger(minutes) ? String(minutes) : minutes.toFixed(1);
 }
 
+/** "First error: …" of gbrain embed, else its last output line ("[models]" warnings mention API keys, so the whole output is not matched). */
+function embedErrorLine(stderr: string, stdout: string): string {
+  const output = `${stdout}\n${stderr}`;
+  return redactText(/First error: (.+)/.exec(output)?.[1] ?? output.trim().split(/\r?\n/).at(-1) ?? "");
+}
+
 /** Run one gbrain CLI step, appending a header and its output to the log. Timeout and nonzero exit become issues. */
 export async function runCliStep(
   gbrain: GbrainRunner,
@@ -339,7 +349,11 @@ export async function runCliStep(
     return { name, result: "failed", seconds: seconds(), detail: null, ok: false, counts, issue, isCapacityRefused };
   }
   if (run.exitCode !== 0) {
-    return { name, result: `exit ${run.exitCode}`, seconds: seconds(), detail: null, ok: false, issue: `${name}${m("ingest.03", { exitCode: run.exitCode })}` };
+    // Embed failure reason: shown in words, raw output stays in the log
+    const reason = name === "embed" ? explainFailure(embedErrorLine(run.stderr, run.stdout)) : null;
+    const isReasonKnown = reason !== null && reason.code !== "unknown";
+    const issue = isReasonKnown ? `${EMBED_BLOCKED_PREFIX}${reason.text}. ${reason.hint}` : `${name}${m("ingest.03", { exitCode: run.exitCode })}`;
+    return { name, result: `exit ${run.exitCode}`, seconds: seconds(), detail: isReasonKnown ? reason.text : null, ok: false, issue };
   }
   return { name, result: "ok", seconds: seconds(), detail: null, ok: true, issue: null, counts };
 }

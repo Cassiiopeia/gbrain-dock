@@ -1,7 +1,86 @@
 # Changelog
 
-**Current version:** 0.37.1  
-**Last updated:** 2026-12-24T10:30:50Z  
+**Current version:** 0.38.0  
+**Last updated:** 2026-12-24T12:05:11Z  
+
+---
+
+## [0.38.0] - 2026-12-24
+
+**PR:** #589  
+
+**You can start on a PostgreSQL server you already have, including one that already holds your brain.**
+
+**Command line: `gbrain-dock private-server` sets up and runs the database on macOS and Windows.**
+
+**A move to PostgreSQL made by an earlier version no longer leaves the return screen counting forever.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/454**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/545**
+
+---
+
+## [0.37.5] - 2026-12-24
+
+**PR:** #588  
+
+**One click no longer starts the past-conversation import twice after a screen refreshes.**
+
+**The skipped import step now shows its text in your language instead of English.**
+
+**When embeddings are turned off, the screens now show why running the import again would not help.**
+
+**Doctor now shows a proxy set by environment variables.**
+
+**Closing a release pull request now stops the release before anything reaches the main branch.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/555**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/576**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/586**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/247**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/571**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/488**
+
+---
+
+## [0.37.4] - 2026-12-24
+
+**PR:** #577  
+
+**A status read that fails during a server start is tried again.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/552**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/553**
+
+---
+
+## [0.37.3] - 2026-12-24
+
+**PR:** #570  
+
+**`gbrain-dock embedding set --model` is accepted again instead of being refused as an unknown option.**
+
+**When an import cannot build the search index because the model is missing, the result says so.**
+
+---
+
+## [0.37.2] - 2026-12-24
+
+**PR:** #565  
+
+## Summary by CodeRabbit
+
+## Release notes
+
+**Bug fixes**
+- When a team key has been revoked, searching that team brain now says that the key is refused and what to do, instead of a raw "401" answer.
 
 ---
 

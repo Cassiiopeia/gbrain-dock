@@ -32,8 +32,28 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
       return { data: await api.checkDatabase(await readBody()) };
     case "POST /api/database/new-database":
       return { data: await api.createDatabase(await readBody()) };
+    case "GET /api/database/pages-since-move":
+      return { data: await api.getPagesSinceMove() };
+    case "GET /api/database/writer":
+      return { data: await api.getDatabaseWriter() };
     case "GET /api/database/kept":
       return { data: await api.getDatabaseKept() };
+    case "GET /api/database/private":
+      return { data: await api.getPrivateServer() };
+    case "POST /api/database/private/setup":
+      await readBody<Record<string, never>>();
+      return { data: await api.setUpPrivateServer() };
+    case "POST /api/database/private/start":
+      await readBody<Record<string, never>>();
+      return { data: await api.startPrivateServer() };
+    case "POST /api/database/private/use-builtin":
+      await readBody<Record<string, never>>();
+      return { data: await api.useBuiltinDatabase() };
+    case "POST /api/database/private/cancel":
+      await readBody<Record<string, never>>();
+      return { data: await api.cancelPrivateServer() };
+    case "POST /api/database/new-brain":
+      return { data: await api.chooseNewBrainServer(await readBody()) };
     case "POST /api/database/link-pages":
       await readBody<Record<string, never>>();
       return { data: await api.linkDatabasePages() };

@@ -1,9 +1,11 @@
 // The install flow's steps bound to a running `gbrain-dock serve`: the four install steps (bun, gbrain, Ollama, model) plus
-// the engine-side work around them (ports, brain, server start, harness connections, sign-in start).
+// the engine-side work around them (ports, brain, database, server start, harness connections, sign-in start).
 // Each step checks first and reports skipped when there is nothing to do; check() is what the health watch runs.
 // Ollama and the embedding model are optional: gbrain serves keyword search without them, so their failure does not
 // stop the flow. Details are shown to the user as they are, in the configured language.
 
+import { isBrainDatabaseOff, isPrivateServerSetUp, isStoppedByUser, privateServerState } from "../database/private-server.ts";
+import { lastServerError, startWithDock } from "../database/private-server-with-dock.ts";
 import { join } from "node:path";
 import { ensureDefaultAutostart, isAutostartEnabled, readAutostartChoice, type RegRunner } from "../core/autostart.ts";
 import { applyBunPath, planBunPath, type BunPathDeps } from "../core/bun-path.ts";
@@ -22,6 +24,8 @@ import type { ServerSnapshot } from "../serve/server.ts";
 import { bunStep } from "./steps/bun.ts";
 import { gbrainInstallStep } from "./steps/gbrain-install.ts";
 import { modelStep } from "./steps/model.ts";
+import { readBrainHolder } from "../serve/brain-holder.ts";
+import { existingGbrainServerHold } from "./existing-gbrain-hold.ts";
 import { ollamaStep } from "./steps/ollama.ts";
 import { applyRepoint, clearPendingRepoint, IMPORT_FOLDER_NAME, readPendingRepoint } from "./brain-repoint.ts";
 import type { FlowTask, OnboardingStep, StepProgress, StepResult } from "./types.ts";
@@ -32,7 +36,7 @@ export interface FlowServices {
   ctx: Ctx;
   fetch?: FetchLike;
   exclusive: Exclusive;
-  server: { snapshot(): ServerSnapshot };
+  server: { snapshot(): ServerSnapshot; startOutcome?(): { attempt: number; givenUp: string | null } };
   restartServer: (label: string) => void;
   ollama?: { start(): Promise<void>; snapshot(): { state: string; userStopped: boolean } };
   reg?: RegRunner;
@@ -96,7 +100,7 @@ function installTask(svc: FlowServices, id: FlowTask["id"], labelKey: string, st
   return {
     id,
     get label() { return m(labelKey); },
-    manual: step.manual,
+    get manual() { return typeof step.manual === "function" ? step.manual(applyCtx(svc)) : step.manual; },
     ...(opts.optional ? { optional: true } : {}),
     async check() {
       const result = await step.check(applyCtx(svc));
@@ -190,19 +194,55 @@ function brainTask(svc: FlowServices): FlowTask {
   };
 }
 
+/** Why no server will come up: the person's own server by name when one holds the brain, else the server's reason. */
+function givenUpDetail(ctx: Ctx, reason: string): string {
+  const holder = readBrainHolder(ctx);
+  if (holder?.isHttp) return m("flow-tasks.serverHeldByOwn", { pid: holder.pid, port: holder.port ?? "?" });
+  if (existingGbrainServerHold(ctx)) return m("flow-tasks.serverHeld");
+  return `${m("flow-tasks.34")}${reason}`;
+}
+
+/** Dock's own PostgreSQL, ahead of the gbrain server that reads from it. */
+function databaseTask(svc: FlowServices): FlowTask {
+  let isFailureSeen = false;
+  let isOffSeen = false;
+  const off = (): StepResult => ({ ok: true, isOffByUser: true, detail: m("flow-tasks.databaseOffByUser") });
+  const databaseState = (error: string | null, isRunning: boolean): StepResult => (isRunning ? { ok: true, detail: m("flow-tasks.databaseRunning") } : { ok: false, detail: error ? `${m("flow-tasks.databaseStopped")}: ${error}` : m("flow-tasks.databaseStopped") });
+  return {
+    id: "database",
+    get label() { return m("flow-tasks.database"); },
+    manual: "gbrain-dock private-server start --apply",
+    isAbsent: () => !isPrivateServerSetUp(svc.ctx),
+    isOutdated: () => isFailureSeen !== (lastServerError() !== null) || isOffSeen !== isStoppedByUser(svc.ctx),
+    async check() {
+      isFailureSeen = lastServerError() !== null;
+      isOffSeen = isStoppedByUser(svc.ctx);
+      if (isOffSeen) return off();
+      return databaseState(lastServerError(), (await privateServerState(applyCtx(svc))).isRunning);
+    },
+    async run() {
+      await startWithDock(applyCtx(svc));
+      if (isStoppedByUser(svc.ctx)) return { ...off(), skipped: true };
+      return databaseState(lastServerError(), lastServerError() === null);
+    },
+  };
+}
+
 function serveTask(svc: FlowServices): FlowTask {
   return {
     id: "serve",
     get label() { return m("flow-tasks.28"); },
     manual: 'gbrain-dock serve --tray  (log: <stateDir>/logs/gbrain-server.log), or the tray menu "restart"',
     async check() {
+      if (isBrainDatabaseOff(applyCtx(svc))) return { ok: true, isOffByUser: true, detail: m("flow-tasks.serverWaitsForDatabase") };
       const snapshot = svc.server.snapshot();
       const isAlive = snapshot.state === "running" || snapshot.state === "starting" || snapshot.state === "maintenance";
       if (!isAlive) return { ok: false, detail: snapshot.lastError ? `${m("flow-tasks.29", { state: serverState(snapshot.state) })}${snapshot.lastError}` : `${m("flow-tasks.30")}${serverState(snapshot.state)}` };
       return { ok: true, detail: `${m("flow-tasks.31", { state: serverState(snapshot.state), port: snapshot.port })}` };
     },
-    async run() {
+    async run(report: (progress: StepProgress) => void) {
       const ctx = applyCtx(svc);
+      if (isBrainDatabaseOff(ctx)) return { ok: true, detail: m("flow-tasks.serverWaitsForDatabase"), skipped: true };
       // The server serves keyword search without Ollama, so an Ollama that cannot start does not hold it back.
       const ollama = await startOllama(svc, ctx).catch((e: unknown) => `${m("flow-tasks.32")}${errorMessage(e)}`);
       const running = (port: number, version: string | null) => `${m("flow-tasks.33")}${port}${version ? `, ${version}` : ""})${ollama ? `; ${ollama}` : ""}`;
@@ -210,13 +250,19 @@ function serveTask(svc: FlowServices): FlowTask {
       if (before.state === "running") return { ok: true, detail: running(before.port, before.version), skipped: !ollama };
       // A maintenance run holds the server on purpose; it starts again when the run ends, so this is not a failure.
       if (before.state === "maintenance") return { ok: true, detail: m("flow-tasks.maintenanceHold"), skipped: true };
+      const attempt = svc.server.startOutcome?.().attempt ?? 0;
+      // A start already under way counts as this one
+      const attemptsBefore = before.state === "starting" ? attempt - 1 : attempt;
       if (before.state !== "starting") svc.restartServer("start gbrain server (install flow)");
+      report({ phase: m("flow-tasks.waitingServer"), pct: null });
       const deadline = Date.now() + (svc.serveTimeoutMs ?? 180_000);
       let isLeftStarting = false;
       while (Date.now() < deadline) {
         await Bun.sleep(svc.pollMs ?? 500);
         const now = svc.server.snapshot();
         if (now.state === "running") return { ok: true, detail: running(now.port, now.version) };
+        const outcome = svc.server.startOutcome?.();
+        if (outcome?.givenUp && outcome.attempt > attemptsBefore) return { ok: false, detail: givenUpDetail(ctx, outcome.givenUp) };
         if (now.state === "starting" || now.state === "maintenance") isLeftStarting = true;
         if (now.state === "failed" && (now.conflict || isLeftStarting)) return { ok: false, detail: now.lastError ? `${m("flow-tasks.34")}${now.lastError}` : m("flow-tasks.35") };
       }
@@ -323,6 +369,7 @@ export function buildFlowTasks(svc: FlowServices): FlowTask[] {
     manualOnly(brainTask(svc)),
     manualOnly(installTask(svc, "ollama", "Ollama", steps.ollama, { after: (ctx) => startOllama(svc, ctx), alive: (ctx) => ollamaAlive(svc, ctx), optional: true })),
     manualOnly(installTask(svc, "ollama-model", "flow-tasks.61", steps.model, { optional: true })),
+    databaseTask(svc),
     serveTask(svc),
     harnessTask(svc),
     autostartTask(svc),

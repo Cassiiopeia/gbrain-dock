@@ -182,6 +182,7 @@ export async function mountBackfill(host, { signal, variant = "manage", isTitleS
   }
 
   bindFailureGroups(host);
+  // A refresh mounts the same element again: the signal drops the earlier render's listeners
   host.addEventListener("click", async (event) => {
     const act = event.target.closest("[data-bf]")?.dataset.bf;
     if (act === "start") {
@@ -222,7 +223,7 @@ export async function mountBackfill(host, { signal, variant = "manage", isTitleS
       state.later = false;
       render();
     }
-  });
+  }, { signal });
 
   host.addEventListener("change", (event) => {
     const target = event.target;
@@ -239,7 +240,7 @@ export async function mountBackfill(host, { signal, variant = "manage", isTitleS
       if (state.range.from && state.range.to && state.range.from > state.range.to) showToast(t("backfill.startAfterEnd"), "err");
       else schedulePreview();
     }
-  });
+  }, { signal });
 
   host.innerHTML = selectionHtml(state, true);
   try {

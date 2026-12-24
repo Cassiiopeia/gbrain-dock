@@ -50,7 +50,7 @@ export class OnboardingFlow {
   constructor(private readonly opts: FlowOptions) {
     this.now = opts.now ?? (() => new Date());
     this.log = opts.log ?? (() => {});
-    this.state = { status: "idle", steps: opts.tasks.map(freshStep), currentStep: null, failedStep: null, pct: 0, trigger: null, startedAt: null, finishedAt: null };
+    this.state = { status: "idle", steps: opts.tasks.filter((task) => !task.isAbsent?.()).map(freshStep), currentStep: null, failedStep: null, pct: 0, trigger: null, startedAt: null, finishedAt: null };
   }
 
   get isRunning(): boolean {
@@ -64,7 +64,8 @@ export class OnboardingFlow {
   /** Starts a run in the background; `done` settles with the final view. Refuses while a run is going. */
   start(opts: FlowStart = {}): { view: FlowView; done: Promise<FlowView> } {
     if (this.running) throw new DockError("already_running", "the install flow is already running", "wait for it to finish (GET /onboarding/flow)");
-    const tasks = opts.only ? this.opts.tasks.filter((task) => opts.only!.includes(task.id)) : this.opts.tasks;
+    const present = this.opts.tasks.filter((task) => !task.isAbsent?.());
+    const tasks = opts.only ? present.filter((task) => opts.only!.includes(task.id)) : present;
     const fromIndex = opts.from ? tasks.findIndex((task) => task.id === opts.from) : 0;
     if (fromIndex < 0) throw new DockError("bad_request", `unknown flow step: ${opts.from}`);
     // Earlier steps keep their result; only a failed required step (which ended the last run) starts over.

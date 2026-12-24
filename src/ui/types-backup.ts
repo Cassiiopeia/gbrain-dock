@@ -15,6 +15,8 @@ export interface BackupRun {
   refusal: { reason: BackupRefusalReason; values: Record<string, string | number> } | null;
   /** After a restore: the brain folder that was in use, kept. */
   keptFolder: string | null;
+  /** After a restore over a damaged config.json: the damaged file under its new name. */
+  keptDamagedConfig: string | null;
 }
 
 export interface BackupListItem extends Backup {

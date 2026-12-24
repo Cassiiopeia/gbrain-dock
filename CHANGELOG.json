@@ -1,14 +1,51 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T19:24:15Z",
-    "currentVersion": "0.38.3",
+    "lastUpdated": "2026-12-24T19:57:29Z",
+    "currentVersion": "0.38.4",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 82
+    "totalReleases": 83
   },
   "releases": [
+    {
+      "version": "0.38.4",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 609,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Bug fixes**\n- If you close the window during first setup, the app opens on the remaining step next time.\n- A team brain that does not answer now says so in your language instead of a raw connection error.\n- A five-digit port is no longer cut off in a very narrow window.\n\n**Issues**\n- https://github.com/Cassiiopeia/gbrain-dock/issues/606\n- https://github.com/Cassiiopeia/gbrain-dock/issues/605\n- https://github.com/Cassiiopeia/gbrain-dock/issues/575",
+      "parsed_changes": {
+        "if_you_close_the_window_during_first_setup__the_app_opens_on_the_remaining_step_next_time": {
+          "title": "If you close the window during first setup, the app opens on the remaining step next time.",
+          "items": []
+        },
+        "a_team_brain_that_does_not_answer_now_says_so_in_your_language_instead_of_a_raw_connection_error": {
+          "title": "A team brain that does not answer now says so in your language instead of a raw connection error.",
+          "items": []
+        },
+        "a_five_digit_port_is_no_longer_cut_off_in_a_very_narrow_window": {
+          "title": "A five-digit port is no longer cut off in a very narrow window.",
+          "items": []
+        },
+        "https___github_com_cassiiopeia_gbrain_dock_issues_606": {
+          "title": "https://github.com/Cassiiopeia/gbrain-dock/issues/606",
+          "items": []
+        },
+        "https___github_com_cassiiopeia_gbrain_dock_issues_605": {
+          "title": "https://github.com/Cassiiopeia/gbrain-dock/issues/605",
+          "items": []
+        },
+        "https___github_com_cassiiopeia_gbrain_dock_issues_575": {
+          "title": "https://github.com/Cassiiopeia/gbrain-dock/issues/575",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.38.3",
       "project_type": "node",

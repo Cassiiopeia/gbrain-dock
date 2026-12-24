@@ -1,7 +1,25 @@
 # Changelog
 
-**Current version:** 0.38.3  
-**Last updated:** 2026-12-24T19:24:15Z  
+**Current version:** 0.38.4  
+**Last updated:** 2026-12-24T19:57:29Z  
+
+---
+
+## [0.38.4] - 2026-12-24
+
+**PR:** #609  
+
+**If you close the window during first setup, the app opens on the remaining step next time.**
+
+**A team brain that does not answer now says so in your language instead of a raw connection error.**
+
+**A five-digit port is no longer cut off in a very narrow window.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/606**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/605**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/575**
 
 ---
 

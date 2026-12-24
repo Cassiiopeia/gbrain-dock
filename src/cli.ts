@@ -179,7 +179,7 @@ export async function run(argv: string[]): Promise<{ result: CommandResult; exit
     // The update helper continues the job its update started
     if (ctx.apply && args.command !== "update-run") {
       const verb = /^[a-z-]+$/.test(args.positionals[0] ?? "") ? `.${args.positionals[0]}` : "";
-      action = startAction(ctx, `cli.${args.command}${verb}`, { version: VERSION });
+      action = startAction(ctx, `cli.${args.command}${verb}`, { version: VERSION, harness: args.flags.harness, target: args.flags.target });
     }
     commandResult = await dispatch(ctx, args);
   } catch (e) {

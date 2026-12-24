@@ -56,6 +56,9 @@ export function writeLogLine(ctx: ActionCtx, level: "info" | "error", source: st
   }
 }
 
+/** One line for something done at once (a key, an invite, a connected tool): who asked and what, never a secret. */
+export const recordEvent = (ctx: ActionCtx, source: string, message: string): void => writeLogLine(ctx, "info", source, `by=${currentActor()} ${message}`);
+
 /** `id` continues a job another process started (the update helper). */
 export function startAction(ctx: ActionCtx, name: string, values: LogValues = {}, { secrets, id }: { secrets?: Secrets; id?: string } = {}): Action {
   const actionId = id ?? randomBytes(3).toString("hex");

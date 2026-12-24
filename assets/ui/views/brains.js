@@ -78,7 +78,9 @@ function resultsHtml() {
   if (state.searching) return skelCard(3);
   if (!chosen().length) return emptyCard(t("brains.chooseOne"));
   if (!state.found) return "";
-  const failed = state.found.failed.map((item) => errorCard(item.error, { title: nameOf(item.brainId) })).join("");
+  const failed = state.found.failed
+    .map((item) => errorCard(item.error, { title: nameOf(item.brainId), ...(item.code === "server_off" ? { retryLabel: t("dashboardCards.startServer"), retryAttr: 'data-act="start-server"' } : {}) }))
+    .join("");
   if (!state.found.hits.length) return failed || emptyCard(t("memory.noMatch"));
   const rows = state.found.hits
     .map(
@@ -119,6 +121,20 @@ async function search(root) {
   state.found = found;
   state.searching = false;
   results.innerHTML = resultsHtml();
+}
+
+// The start call returns before the server listens: search again until this PC answers (30 s at most)
+const SERVER_START_TRIES = 15;
+const SERVER_START_RETRY_MILLISECONDS = 2000;
+
+async function startServerAndSearch() {
+  await change("/api/server/control", { action: "start" });
+  // The status change can redraw the view, so the search targets whatever is on screen now; leaving the page ends it
+  for (let attempt = 0; attempt < SERVER_START_TRIES && document.querySelector("#brain-results"); attempt++) {
+    await search(document);
+    if (!state.found?.failed.some((item) => item.code === "server_off")) return;
+    await new Promise((resolve) => setTimeout(resolve, SERVER_START_RETRY_MILLISECONDS));
+  }
 }
 
 function connectDialog() {
@@ -261,6 +277,8 @@ function bind(root) {
     if (handleBrowseClick(event, { paint: () => {
       if (results.isConnected) results.innerHTML = resultsHtml();
     }, openHit })) return;
+    const startButton = event.target.closest('[data-act="start-server"]');
+    if (startButton) return void withBusy(startButton, startServerAndSearch);
     const row = event.target.closest("[data-hit]");
     if (row) openHit(state.found.hits[Number(row.dataset.hit)]);
   });

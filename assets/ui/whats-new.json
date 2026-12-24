@@ -1,5 +1,35 @@
 [
   {
+    "version": "0.38.2",
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Settings stay readable in a narrow window with large text.",
+          "ko": "좁은 창에서 글자를 크게 해도 설정 화면이 깨지지 않습니다.",
+          "zh-CN": "在窄窗口中使用大字号时，设置页面也能正常阅读。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "At the smallest window size, tables no longer crush their columns into unreadable strips.",
+          "ko": "창을 가장 작게 줄여도 표의 글자가 세로로 눌리지 않습니다.",
+          "zh-CN": "即使窗口缩到最小，表格文字也不会被挤成竖排。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Moving back to the built-in database now works when your home folder is reached through a link.",
+          "ko": "홈 폴더가 바로가기(링크)로 연결된 경우에도 내장 데이터베이스로 되돌릴 수 있습니다.",
+          "zh-CN": "当主目录通过链接访问时，也可以正常迁回内置数据库。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.38.0",
     "noCardReason": "The database choice is part of the first setup and of Settings; a card would push people to move a brain that works.",
     "date": "2026-12-24",

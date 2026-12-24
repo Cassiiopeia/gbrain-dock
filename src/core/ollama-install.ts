@@ -73,9 +73,10 @@ export function ollamaManualText(ctx: Ctx, platform: Platform = hostPlatform): s
 
 export function modelManualText(ctx: Ctx): string {
   const { name, tag } = parseModelName(ctx.config.ollama.embeddingModel);
+  const models = ollamaModelsDir(ctx);
   return (
     `run ollama pull ${ctx.config.ollama.embeddingModel} once Ollama runs. If registry access is blocked, copy the manifest and blobs of ` +
-    `registry.ollama.ai library/${name}:${tag} into ${ollamaModelsDir(ctx)}\\manifests\\registry.ollama.ai\\library\\${name}\\${tag} and \\blobs`
+    `registry.ollama.ai library/${name}:${tag} into ${join(models, "manifests", "registry.ollama.ai", "library", name, tag)} and ${join(models, "blobs")}`
   );
 }
 

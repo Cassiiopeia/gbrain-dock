@@ -2,7 +2,7 @@
 
 import { existsSync } from "node:fs";
 import { errorMessage } from "../../core/errors.ts";
-import { installModel, manifestPath, ollamaModelsDir } from "../../core/ollama-install.ts";
+import { installModel, manifestPath, ollamaModelsDir, modelManualText } from "../../core/ollama-install.ts";
 import { probeOllama } from "../../serve/probes.ts";
 import type { OnboardingStep } from "../types.ts";
 import { m } from "../../core/i18n.ts";
@@ -31,7 +31,5 @@ export const modelStep: OnboardingStep = {
       return { ok: false, detail: `${m("model.06")}${errorMessage(e)}` };
     }
   },
-  manual:
-    "ollama pull <config.ollama.embeddingModel> once Ollama runs; if registry access is blocked, copy the manifest and blobs from registry.ollama.ai " +
-    "into %USERPROFILE%\\.ollama\\models\\manifests\\registry.ollama.ai\\library\\<name>\\<tag> and \\blobs",
+  manual: modelManualText,
 };

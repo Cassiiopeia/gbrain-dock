@@ -119,7 +119,7 @@ export function assertSetupTarget(ctx: Ctx): void {
   }
 }
 
-/** Revoke an active token of the configured name, issue a new one and store it (DPAPI). */
+/** Revoke an active token of the configured name, issue a new one and store it. */
 export async function issueMcpToken(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
   // The person's own HTTP server keeps the built-in brain open for good: asking gbrain would only wait out the timeout
   const userServer = readBrainHolder(ctx);

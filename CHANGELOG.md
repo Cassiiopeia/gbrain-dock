@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 0.37.3  
-**Last updated:** 2026-12-24T11:10:34Z  
+**Current version:** 0.37.4  
+**Last updated:** 2026-12-24T11:27:47Z  
+
+---
+
+## [0.37.4] - 2026-12-24
+
+**PR:** #577  
+
+**A status read that fails during a server start is tried again.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/552**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/553**
 
 ---
 

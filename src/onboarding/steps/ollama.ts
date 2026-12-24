@@ -3,7 +3,7 @@
 import { managesOllama } from "../../core/config.ts";
 import { errorMessage } from "../../core/errors.ts";
 import { findOllamaExe } from "../../commands/setup-brain.ts";
-import { installOllama } from "../../core/ollama-install.ts";
+import { installOllama, ollamaManualText } from "../../core/ollama-install.ts";
 import { probeOllama } from "../../serve/probes.ts";
 import type { OnboardingStep } from "../types.ts";
 import { m } from "../../core/i18n.ts";
@@ -30,7 +30,5 @@ export const ollamaStep: OnboardingStep = {
       return { ok: false, detail: `${m("ollama.08")}${errorMessage(e)}` };
     }
   },
-  manual:
-    "Download https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip, extract it into %LOCALAPPDATA%\\Programs\\Ollama, " +
-    "then run gbrain-dock config --set ollama.manage=true --apply so gbrain-dock serve starts it",
+  manual: ollamaManualText,
 };

@@ -1,13 +1,10 @@
 // The card that points an existing user at one feature. The engine says which one (core/highlights.ts); this file
-// draws it, stores the answer and, on "Try it", takes the person to the control without pressing it.
-import { apiFetch, esc, navigateTo, showToast } from "../core.js";
+// draws it and stores the answer; "Try it" opens the panel (feature-panel.js) in the card's place.
+import { apiFetch, esc, showToast } from "../core.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { featureArtHtml, HIGHLIGHT_TARGETS } from "./feature-art.js";
-
-const FIND_EVERY_MS = 200;
-const FIND_TRIES = 50;
-const FLASH_MS = 3600;
+import { openPanel } from "./feature-panel.js";
 
 let next = null;
 let isFetched = false;
@@ -37,36 +34,14 @@ async function store(id) {
   }
 }
 
-function pointAt(selector) {
-  let tries = 0;
-  let previous = null;
-  const timer = setInterval(() => {
-    const target = document.querySelector(selector);
-    // Screens redraw while they load: point only once the same element stayed for one round
-    if (target && target === previous) {
-      clearInterval(timer);
-      const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      target.scrollIntoView({ block: "center", behavior: isStill ? "auto" : "smooth" });
-      target.classList.add("feature-flash");
-      (target.matches("button") ? target : target.querySelector("button"))?.focus({ preventScroll: true });
-      setTimeout(() => target.classList.remove("feature-flash"), FLASH_MS);
-    }
-    previous = target;
-    if (++tries >= FIND_TRIES) clearInterval(timer);
-  }, FIND_EVERY_MS);
-}
-
 async function later(holder, id) {
   holder.innerHTML = "";
   if (await store(id)) showToast(t(`features.highlight.${id}.later`));
 }
 
-async function tryIt(holder, id) {
-  holder.innerHTML = "";
+async function tryIt(holder, id, repaint) {
   await store(id);
-  const { view, selector } = HIGHLIGHT_TARGETS[id];
-  navigateTo(view);
-  pointAt(selector);
+  openPanel(id, repaint);
 }
 
 function cardHtml(id) {
@@ -85,11 +60,11 @@ function cardHtml(id) {
   </aside>`;
 }
 
-export function drawHighlight(holder, id) {
+export function drawHighlight(holder, id, repaint) {
   if (holder.querySelector(`[data-card="${id}"]`)) return;
   holder.innerHTML = cardHtml(id);
   for (const button of holder.querySelectorAll("[data-later]")) button.addEventListener("click", () => void later(holder, id));
-  holder.querySelector("[data-try]").addEventListener("click", () => void tryIt(holder, id));
+  holder.querySelector("[data-try]").addEventListener("click", () => void tryIt(holder, id, repaint));
 }
 
 /** Esc means "Not now", unless a dialog is open or the person is typing. */

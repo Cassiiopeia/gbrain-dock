@@ -4,6 +4,12 @@ declare module "*.html" {
   export default content;
 }
 
+// Script handed to gbrain's bun at run time (database/move-back-carry.ts)
+declare module "*.mjs" {
+  const content: string;
+  export default content;
+}
+
 declare module "*.css" {
   const content: string;
   export default content;

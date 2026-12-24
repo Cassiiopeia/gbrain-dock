@@ -8,6 +8,7 @@ import { brainDir, inspectBrain } from "../core/brain.ts";
 import type { Ctx } from "../core/context.ts";
 import { databasePassword } from "../core/database-secret.ts";
 import { DockError } from "../core/contract.ts";
+import { errorMessage } from "../core/errors.ts";
 import { stamp } from "../core/fsutil.ts";
 import { MIGRATE_ARGS } from "../core/gbrain-install.ts";
 import { connectMovedBrain, type ConnectionSteps } from "../database/move-back-connection.ts";
@@ -117,8 +118,14 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
     // Renamed, not deleted: the person can still look at it, and nothing reads it as a config again
     let keptDamagedConfig: string | null = null;
     if (isConfigDamaged && setAside) {
-      keptDamagedConfig = join(setAside, `config.json.damaged-${stamp(ctx.now())}`);
-      renameSync(join(setAside, "config.json"), keptDamagedConfig);
+      const renamed = join(setAside, `config.json.damaged-${stamp(ctx.now())}`);
+      try {
+        renameSync(join(setAside, "config.json"), renamed);
+        keptDamagedConfig = renamed;
+      } catch (error) {
+        // The restore itself is done: the damaged file stays under its old name in the set-aside folder
+        deps.record?.note("damaged config not renamed", { reason: errorMessage(error) });
+      }
     }
     if (previousUrl) noteDatabase(ctx, previousUrl);
     deps.record?.step("connect");

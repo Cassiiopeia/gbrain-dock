@@ -147,6 +147,19 @@ export function followPort(ctx: Ctx, from: number, to: number): void {
   writeJsonAtomic(path, { ...read.value, database_url: url.toString() }, { indent: detectIndent(readText(path)) });
 }
 
+/**
+ * An address of Dock's own server on a port it used before > the port it uses now (an older backup carries the old one).
+ * Any other address stays, a server of the person's on that port included (another user name).
+ */
+export function currentServerUrl(ctx: Ctx, url: string): string {
+  const record = readRecord(serverLayout(ctx));
+  if (!record || !URL.canParse(url)) return url;
+  const parsed = new URL(url);
+  if (!isThisPc(parsed.hostname) || parsed.username !== SERVER_USER || !record.earlierPorts?.includes(Number(parsed.port))) return url;
+  parsed.port = String(record.port);
+  return parsed.toString();
+}
+
 /** Starts the server, or keeps the one that still runs. Callers hold the lock. */
 async function bringUp(ctx: Ctx, layout: ServerLayout): Promise<number> {
   const record = readRecord(layout);

@@ -5,6 +5,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { makeAppLog } from "./app-log.ts";
 import type { Ctx } from "./context.ts";
 import { m } from "./i18n.ts";
@@ -47,8 +48,8 @@ export const withLogId = (message: string, id: string): string => `${message} ($
 /** A log that cannot be written never changes what the job does. */
 export function writeLogLine(ctx: ActionCtx, level: "info" | "error", source: string, message: string, secrets?: Secrets): void {
   try {
-    // A removed state folder (uninstall) is not created again just to log; only a job's first line may create it
-    if (!existsSync(ctx.stateDir) && !message.includes(" start by=")) return;
+    // Removed logs (uninstall) are not created again just to log; only a job's first line may create them
+    if (!existsSync(join(ctx.stateDir, "logs")) && !message.includes(" start by=")) return;
     makeAppLog(ctx, secrets)[level](source, message);
   } catch {
     // the job goes on without this line

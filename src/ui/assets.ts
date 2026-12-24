@@ -8,6 +8,8 @@ import pretendardWoff2 from "../../assets/ui/fonts/PretendardVariable.woff2" wit
 import pretendardLicense from "../../assets/ui/fonts/PretendardVariable.LICENSE.txt" with { type: "text" };
 import iconsJs from "../../assets/ui/icons.js" with { type: "text" };
 import loaderJs from "../../assets/ui/loader.js" with { type: "text" };
+import motionJs from "../../assets/ui/motion.js" with { type: "text" };
+import motionPickerJs from "../../assets/ui/views/motion-picker.js" with { type: "text" };
 import readLimitJs from "../../assets/ui/read-limit.js" with { type: "text" };
 import favicon16 from "../../assets/ui/favicon-16.png" with { type: "file" };
 import favicon32 from "../../assets/ui/favicon-32.png" with { type: "file" };
@@ -149,6 +151,8 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/app.js": { body: text(appJs), contentType: JS },
   "/core.js": { body: text(coreJs), contentType: JS },
   "/i18n.js": { body: text(i18nJs), contentType: JS },
+  "/motion.js": { body: text(motionJs), contentType: JS },
+  "/views/motion-picker.js": { body: text(motionPickerJs), contentType: JS },
   "/fonts/PretendardVariable.woff2": { body: Bun.file(pretendardWoff2), contentType: "font/woff2" },
   "/fonts/PretendardVariable.LICENSE.txt": { body: text(pretendardLicense), contentType: "text/plain; charset=utf-8" },
   "/icons.js": { body: text(iconsJs), contentType: JS },

@@ -7,7 +7,7 @@ import type { Ctx } from "./context.ts";
 import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 
 const VALUE_KEYS = new Set([
-  "version", "port", "uiPort", "bind", "language", "languageChosen",
+  "version", "port", "uiPort", "bind", "language", "languageChosen", "motion",
   "ai.provider", "ai.model", "ai.chatModel", "ai.expansionModel", "ai.embeddingModel", "ai.embeddingDimensions", "ai.isEmbeddingEnabled",
   "ollama.embeddingModel", "ollama.manage", "ollama.remote", "ollama.cpuOnly",
   "gbrain.autoUpdate", "gbrain.channel", "gbrain.checkIntervalHours",

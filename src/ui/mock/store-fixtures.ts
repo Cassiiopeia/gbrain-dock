@@ -247,6 +247,7 @@ export function seedMockData(firstRun = false): MockSeed {
       apiKeyMasked: maskSecret(SEED_API_KEY),
       autoStart: true,
       language: DEFAULT_CONFIG.language,
+      motion: DEFAULT_CONFIG.motion,
       network: { proxy: null, noProxy: null, verifyTls: true, caFile: null, npmRegistry: null, ollamaReleaseUrl: DEFAULT_CONFIG.ollama.releaseUrl, ollamaUrl: DEFAULT_CONFIG.ollama.url, ollamaRemote: false, gbrainSource: null, bunPath: null, gbrainCliPath: null, ollamaPath: null, ollamaManage: true },
       platform: "win32",
       ai: { summarize: { enabled: DEFAULT_CONFIG.summarize.enabled, retentionDays: DEFAULT_CONFIG.summarize.retentionDays, onStart: DEFAULT_CONFIG.summarize.onStart, everyMinutes: DEFAULT_CONFIG.summarize.everyMinutes, parallel: DEFAULT_CONFIG.summarize.parallel, timeoutSeconds: DEFAULT_CONFIG.summarize.timeoutSeconds } },

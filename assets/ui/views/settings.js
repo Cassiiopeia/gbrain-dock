@@ -1,3 +1,4 @@
+import { bindMotionPicker } from "./motion-picker.js";
 import { mountFeatureSettings } from "./feature-settings.js";
 import { chooseTheme, apiFetch, esc, navigateTo, productName, runAction, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
@@ -212,7 +213,12 @@ export async function renderSettings(root, ctx) {
         icon: SETTING_ICONS.theme,
         label: t("follow.theme"),
         control: `<select class="input" id="theme-mode">${["system","light","dark"].map(mode => `<option value="${mode}">${esc(t("follow." + mode))}</option>`).join("")}</select>`,
+      }), rowHtml({
+        icon: SETTING_ICONS.motion,
+        label: t("motion.label"),
+        control: `<select class="input" id="motion-mode"><option value="system">${esc(t("follow.system"))}</option><option value="reduce">${esc(t("motion.reduce"))}</option></select>`,
       })]);
+      bindMotionPicker(root.querySelector("#motion-mode"), settings.motion);
       const picker = root.querySelector("#theme-mode");
       picker.value = localStorage.getItem("gbrain-dock-theme") || "system";
       picker.onchange = () => chooseTheme(picker.value);

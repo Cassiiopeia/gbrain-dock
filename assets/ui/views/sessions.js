@@ -1,5 +1,6 @@
 // Sessions view: stored sessions, session summary (run now and progress), per-tool status, filtered list. Schedule and settings live in the settings view.
 
+import { isReducedMotion } from "../motion.js";
 import { LOCALE, t } from "../i18n.js";
 import { apiFetch, esc, fmtTime, navigateTo, renderCurrentView, showToast } from "../core.js";
 import { skelCard, skelTable, slot } from "../loader.js";
@@ -56,7 +57,7 @@ async function runSummarize(root, button, signal) {
   const card = root.querySelector("#sum-progress");
   card.innerHTML = progressCardHtml(null, "summary");
   // The card sits above the button: bring it into sight
-  card.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  card.scrollIntoView({ block: "nearest", behavior: isReducedMotion() ? "auto" : "smooth" });
   try {
     await apiFetch("/api/capture/summarize", { method: "POST", body: "{}" });
   } catch (error) {

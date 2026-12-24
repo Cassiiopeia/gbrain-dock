@@ -1,7 +1,9 @@
 // "Restore" never overwrites: the brain in use is set aside, the backup takes its place, a PostgreSQL dump goes
 // into an empty database. A failure or a cut-off puts the old folder back (the journal of the move back).
+// Dock's own server that cannot start gets a new data folder first; a failed restore puts the broken one back.
 
 import { cpSync, existsSync } from "node:fs";
+import { rebuildBrokenServer } from "../database/private-server-rebuild.ts";
 import { join } from "node:path";
 import { planReplacedFolder, restoreBrain } from "../core/brain-restore.ts";
 import { brainDir, inspectBrain } from "../core/brain.ts";
@@ -60,6 +62,21 @@ async function restoreIntoDatabase(ctx: Ctx, deps: BackupDeps, backup: Backup, r
   return target.href;
 }
 
+/** The database of a PostgreSQL backup; Dock's own server that cannot start is set up again first. */
+async function restoreDatabasePart(ctx: Ctx, deps: BackupDeps, backup: Backup, request: RestoreRequest): Promise<string> {
+  deps.record?.step("database");
+  const url = readBrainConfig(brainDir(ctx)).database_url;
+  const rebuilt = typeof url === "string" ? await rebuildBrokenServer(ctx, url) : null;
+  if (rebuilt) deps.record?.note("database-rebuilt", { kept: rebuilt.kept });
+  try {
+    return await restoreIntoDatabase(ctx, deps, backup, request);
+  } catch (error) {
+    // back as it was found, then passed on unchanged
+    await rebuilt?.undo();
+    throw error;
+  }
+}
+
 export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: RestoreRequest, connection: ConnectionSteps): Promise<{ setAside: string | null }> {
   const backup = listBrainBackups(ctx).find((known) => known.name === request.name);
   if (!backup) throw new BackupRefusal("incomplete", "this backup is not there or was not finished");
@@ -75,8 +92,7 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
 
   deps.record?.note("expected", backup.counts);
   return deps.runJob("restore a backup", async () => {
-    if (backup.engine === "postgres") deps.record?.step("database");
-    const databaseUrl = backup.engine === "postgres" ? await restoreIntoDatabase(ctx, deps, backup, request) : undefined;
+    const databaseUrl = backup.engine === "postgres" ? await restoreDatabasePart(ctx, deps, backup, request) : undefined;
     const previousUrl = existsSync(join(brain, "config.json")) ? readBrainConfig(brain).database_url : undefined;
     const setAside = existsSync(brain) ? planReplacedFolder(ctx, brain) : null;
     const runner = deps.runner(ctx);

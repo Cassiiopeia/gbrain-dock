@@ -108,12 +108,18 @@ function owedRows(owed) {
   ];
 }
 
+/** The way out when the database will not start: how old the newest backup is. undefined: not read yet. */
+function newestBackupText(newest) {
+  if (newest === undefined) return t("database.private.backupsReading");
+  return newest ? t("database.private.restoreNewest", { time: fmtTime(newest.createdAt) }) : t("database.private.noBackup");
+}
+
 function bodyRows(view, ui) {
   const { run } = view;
   const where = rowHtml({ icon: SETTING_ICONS.database, label: t("database.where"), help: view.currentDatabase ? (view.isOwnServer ? t(view.ownServerProblem === null && !view.isOffByUser ? "database.private.current" : "database.private.currentStopped") : view.currentDatabase) : "", control: view.isSupported && view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
-  // Turned off by the person is not an error; a start that failed says why. Both are offered everywhere, Windows too
+  // Turned off by the person is not an error; a start that failed says why and leads to the backups. Both are offered everywhere, Windows too
   const ownRows = view.isOffByUser ? [note(`<div class="set-label">${esc(t("database.private.offByUser"))}</div><div class="set-help">${esc(t("database.private.offByUserBody"))}</div>`), actions(button("db-private-on", t("database.private.turnOn"), true))]
-    : view.ownServerProblem !== null ? [note(`<div class="set-label">${esc(t("database.private.stopped"))}</div><div class="set-help">${esc(t(`database.private.reason.${view.ownServerProblem}`))}</div>`), actions(button("db-private-start", t("database.private.retry"), true))] : [];
+    : view.ownServerProblem !== null ? [note(`<div class="set-label">${esc(t("database.private.stopped"))}</div><div class="set-help">${esc(t(`database.private.reason.${view.ownServerProblem}`))}</div>`), note(`<div class="set-help">${esc(newestBackupText(ui.newestBackup))}</div>`), actions(...(ui.newestBackup ? [button("db-to-backups", t("database.private.toBackups"))] : []), button("db-private-start", t("database.private.retry"), true))] : [];
   // Where moving is not offered: where the brain is, and why the built-in one stays where it is
   if (!view.isSupported) return view.engine === "pglite" ? [where, note(`<div class="set-help">${esc(t("database.notOnWindows"))}</div>`)] : [where, ...ownRows];
   if (BUSY.has(run.phase) && run.isWaitingServer) return [where, note(`<div class="set-help">${esc(t("backup.waitingServer"))}</div>`)];
@@ -190,6 +196,10 @@ export function bindDatabaseSection(container) {
       }).catch(() => {}); // a server without these routes keeps the section as it is
     }
     draw();
+    if (view.ownServerProblem !== null) void apiFetch("/api/backup").then((backups) => {
+      ui.newestBackup = backups.backups[0] ?? null;
+      draw();
+    }).catch(() => {}); // the card keeps "reading"; the backup section below says what went wrong
     if (view.engine === "postgres" && !isDatabaseDown(view)) void fetchWriterOwner().then((writer) => {
       if (!writer || !container.isConnected) return;
       ui.writer = writer;
@@ -296,6 +306,7 @@ export function bindDatabaseSection(container) {
       await post("/api/database/private/start", {}, { timeoutMs: CHECK_TIMEOUT_MS });
       await refresh();
     });
+    container.querySelector("#db-to-backups")?.addEventListener("click", () => document.getElementById("set-sec-backup")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     // The whole setup again: it downloads the program when that is what went missing
     act("#db-private-start", async () => {
       await post("/api/database/private/setup");

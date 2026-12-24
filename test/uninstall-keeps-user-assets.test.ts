@@ -1,9 +1,10 @@
 // Data safety: an uninstall asked for everything still never touches a brain or documents folder gbrain-dock did not create.
 
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { uninstallCommand } from "../src/commands/uninstall.ts";
+import { startAction } from "../src/core/action-log.ts";
 import { defaultDocsFolderPath } from "../src/core/docs-default.ts";
 import { serverLayout } from "../src/database/private-server-layout.ts";
 import { tempCtx } from "./engine-helpers.ts";
@@ -70,4 +71,14 @@ test("Dock's database is dumped after Dock stopped writing, and its folder stays
   const refused = await run(true);
   expect(refused.steps).toEqual(["stop", "dump"]);
   expect(refused.problems.join()).toContain("database folder");
+});
+
+test("the job that removed the logs does not bring the folder back with its last line", () => {
+  const ctx = tempCtx();
+  const backups = join(ctx.stateDir, "backups");
+  mkdirSync(backups, { recursive: true });
+  const job = startAction(ctx, "cli.uninstall");
+  for (const name of readdirSync(ctx.stateDir)) if (name !== "backups") rmSync(join(ctx.stateDir, name), { recursive: true });
+  job.done();
+  expect(readdirSync(ctx.stateDir)).toEqual(["backups"]);
 });

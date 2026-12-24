@@ -1,7 +1,23 @@
 # Changelog
 
-**Current version:** 0.38.4  
-**Last updated:** 2026-12-24T19:57:29Z  
+**Current version:** 0.39.0  
+**Last updated:** 2026-12-24T21:13:11Z  
+
+---
+
+## [0.39.0] - 2026-12-24
+
+**PR:** #620  
+
+**Opening a team page that cannot be read now says only the summary is shown, and lets you try again.**
+
+**Mac: the full uninstall removes everything else even when one app folder cannot be deleted.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/560**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/610**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/613**
 
 ---
 

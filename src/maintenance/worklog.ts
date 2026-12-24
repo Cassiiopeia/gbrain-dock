@@ -3,7 +3,7 @@
 // Raw sessions are read from gbrain's default source folder on disk; pages are written and deleted through MCP.
 // Disk helpers are in worklog-files.ts; the read-only worklog view (list and read) for the web UI is in worklog-view.ts.
 
-import { m } from "../core/i18n.ts";
+import { LANGUAGES, m } from "../core/i18n.ts";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -21,6 +21,12 @@ export { contentRoot } from "./worklog-files.ts";
 export const RETENTION_REASON_PREFIX = "retention cleanup:";
 /** Start of a run issue line that names a failed session. */
 export const WORKLOG_FAILURE_PREFIX = (): string => m("runner.03");
+
+/** A stored summary line under the prefix of the language on screen, whatever language its run was in. */
+export function inCurrentLanguage(issue: string): string {
+  const stored = LANGUAGES.map(({ id }) => m("runner.03", undefined, id)).find((prefix) => issue.startsWith(prefix));
+  return stored ? `${WORKLOG_FAILURE_PREFIX()}${issue.slice(stored.length)}` : issue;
+}
 export { listWorklogs, listWorklogsIn, readWorklog, readWorklogIn } from "./worklog-view.ts";
 
 export interface WorklogResult {

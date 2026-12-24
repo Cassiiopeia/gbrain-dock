@@ -47,8 +47,8 @@ const NAMED: Record<string, string[]> = {
   openLoops: ["open_loops", "loop_suppressions"],
 };
 
-/** May stay behind: old page versions, access tokens (issued again) and write history. Anything else stops the move. */
-const ACCEPTED_LOSSES = new Set(["versions", "tokens", "history"]);
+/** May stay behind, listed on screen first: page history, trash, access tokens, app registrations, write history, settings. Anything else stops the move. */
+const ACCEPTED_LOSSES = new Set(["versions", "deletedPages", "tokens", "oauth", "history", "settings"]);
 /** Skills a new brain ships with; only those added on top are the person's. */
 const BUILT_IN_SKILL_COUNT = 3;
 /** Settings every brain writes itself; the embedding ones travel in the config file. */

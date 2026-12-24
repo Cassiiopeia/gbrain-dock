@@ -1,7 +1,30 @@
 # Changelog
 
-**Current version:** 0.37.1  
-**Last updated:** 2026-12-24T10:30:50Z  
+**Current version:** 0.37.3  
+**Last updated:** 2026-12-24T11:10:34Z  
+
+---
+
+## [0.37.3] - 2026-12-24
+
+**PR:** #570  
+
+**`gbrain-dock embedding set --model` is accepted again instead of being refused as an unknown option.**
+
+**When an import cannot build the search index because the model is missing, the result says so.**
+
+---
+
+## [0.37.2] - 2026-12-24
+
+**PR:** #565  
+
+## Summary by CodeRabbit
+
+## Release notes
+
+**Bug fixes**
+- When a team key has been revoked, searching that team brain now says that the key is refused and what to do, instead of a raw "401" answer.
 
 ---
 

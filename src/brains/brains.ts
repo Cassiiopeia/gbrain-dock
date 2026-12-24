@@ -2,6 +2,7 @@
 // on/off) is in config.json; keys are stored secrets. Nothing is written to a team brain from here and all processing
 // stays on this PC.
 
+import { writeLogLine } from "../core/action-log.ts";
 import { writeDockConfig } from "../core/config-write.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
@@ -15,7 +16,7 @@ import { readJsonObject } from "../core/fsutil.ts";
 import { m } from "../core/i18n.ts";
 import { redactText } from "../core/redact.ts";
 import { deleteSecret, getSecret, hasSecret, setSecret } from "../core/secrets.ts";
-import { makeMcpClient } from "../maintenance/mcp-client.ts";
+import { makeMcpClient, type McpClient } from "../maintenance/mcp-client.ts";
 import { isReadThroughCli, makeCliReader } from "../maintenance/mcp-cli.ts";
 import { localMcp } from "../maintenance/mcp-local.ts";
 import type { MemoryList, MemoryListParams, MemoryPage } from "../core/contract-memory.ts";
@@ -42,6 +43,8 @@ export interface BrainSearch {
   failed: { brainId: string; error: string }[];
 }
 
+/** The MCP client's text for an answer that turns the key down. */
+const REFUSED_KEY = / HTTP 40[13]:/;
 const keyName = (id: string) => `brain-${id}-key` as const;
 export const adminName = (id: string) => `brain-${id}-admin` as const;
 
@@ -121,7 +124,7 @@ export async function connectBrain(ctx: Ctx, input: NewBrain, fetch?: FetchLike)
     // Turned into a coded error below; the key is masked in case the server echoed it.
     const reason = redactText(errorMessage(error), [key]);
     // The server answered and turned the key down: not the same problem as a server that is away.
-    if (/ HTTP 40[13]:/.test(reason)) throw new DockError("brain_refused", m("brains.keyRefused"));
+    if (REFUSED_KEY.test(reason)) throw new DockError("brain_refused", m("brains.keyRefused"));
     throw new DockError("brain_unreachable", m("brains.unreachable", { error: reason }));
   }
   const id = newId(name, brains.map((brain) => brain.id));
@@ -151,6 +154,24 @@ export function removeBrain(ctx: Ctx, id: string): void {
   write(ctx, saved(ctx).filter((brain) => brain.id !== id));
 }
 
+/** A team brain read with this PC's key; a key the server refuses is told with the next step, not as the raw answer. */
+async function teamClient(ctx: Ctx, id: string, fetch?: FetchLike): Promise<McpClient> {
+  const client = makeMcpClient({ url: findBrain(ctx, id).url, token: (await getSecret(ctx, keyName(id))) ?? "", fetch, timeoutMs: PROBE_TIMEOUT_MS });
+  return {
+    ...client,
+    async callTool(name, args, options) {
+      try {
+        return await client.callTool(name, args, options);
+      } catch (error) {
+        // Only a refused key gets its own words; anything else is passed on unchanged
+        if (!REFUSED_KEY.test(errorMessage(error))) throw error;
+        writeLogLine(ctx, "error", "team", `brain=${id} refused this PC's access key (${name})`);
+        throw new DockError("brain_refused", m("brains.keyRevoked"));
+      }
+    },
+  };
+}
+
 /** One search over the local brain and the connected team brains; `ids` narrows it. */
 export async function searchBrains(ctx: Ctx, q: string, ids?: string[], fetch?: FetchLike): Promise<BrainSearch> {
   const query = parseMemoryQuery({ q });
@@ -161,7 +182,7 @@ export async function searchBrains(ctx: Ctx, q: string, ids?: string[], fetch?: 
   const answers = await Promise.all(
     targets.map(async (brainId) => {
       try {
-        const mcp = brainId === LOCAL_BRAIN ? (isReadThroughCli(ctx) ? makeCliReader(makeGbrainRunner(ctx)) : await localMcp(ctx, ctx.config, fetch)) : makeMcpClient({ url: findBrain(ctx, brainId).url, token: (await getSecret(ctx, keyName(brainId))) ?? "", fetch, timeoutMs: PROBE_TIMEOUT_MS });
+        const mcp = brainId === LOCAL_BRAIN ? (isReadThroughCli(ctx) ? makeCliReader(makeGbrainRunner(ctx)) : await localMcp(ctx, ctx.config, fetch)) : await teamClient(ctx, brainId, fetch);
         if (!mcp) throw new Error(m("api.memory.notSetup"));
         const docSources = brainId === LOCAL_BRAIN ? [ctx.config.ingest.source, ...ctx.config.docsFolders.map((folder) => folder.source)] : [];
         const list = await listMemory(mcp, [...new Set(docSources)].filter((source) => source !== "default"), query);
@@ -180,7 +201,7 @@ export async function searchBrains(ctx: Ctx, q: string, ids?: string[], fetch?: 
 
 /** One page of a team brain in full, read with this PC's key (read only). */
 export async function readBrainPage(ctx: Ctx, id: string, slug: string, sourceId: string, fetch?: FetchLike): Promise<MemoryPage> {
-  const mcp = makeMcpClient({ url: findBrain(ctx, id).url, token: (await getSecret(ctx, keyName(id))) ?? "", fetch, timeoutMs: PROBE_TIMEOUT_MS });
+  const mcp = await teamClient(ctx, id, fetch);
   const page = await readMemoryPage(mcp, slug, sourceId);
   if (!page) throw new DockError("not_found", m("api.memory.gone"));
   return page;
@@ -188,7 +209,7 @@ export async function readBrainPage(ctx: Ctx, id: string, slug: string, sourceId
 
 /** The newest pages of one team brain (filter: all, session, worklog), without a search. */
 export async function browseBrain(ctx: Ctx, id: string, params: MemoryListParams, fetch?: FetchLike): Promise<MemoryList> {
-  const mcp = makeMcpClient({ url: findBrain(ctx, id).url, token: (await getSecret(ctx, keyName(id))) ?? "", fetch, timeoutMs: PROBE_TIMEOUT_MS });
+  const mcp = await teamClient(ctx, id, fetch);
   const list = await listTeamPages(mcp, parseMemoryQuery({ ...params, q: "" }));
   return { items: list.items.map((item) => ({ ...item, brainId: id }) as BrainHit), nextOffset: list.nextOffset };
 }

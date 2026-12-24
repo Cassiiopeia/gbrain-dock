@@ -1,5 +1,6 @@
 // Dashboard concept cards: document index, session storage, session summary. Each card shows its own state.
 
+import { isFeatureOn } from "../features.js";
 import { explainIssue, isOnlyResumable } from "./run-advice.js";
 import { summaryIssueTest } from "./summarize-progress.js";
 import { LOCALE, t } from "../i18n.js";
@@ -49,7 +50,9 @@ export function indexCard(folders, progress, errorMessage) {
 export function sessionStoreCard(capture, sessions, errorMessage) {
   if (errorMessage) return failedRow("store", "store", t("dashboardSessionCards.storeName"), errorMessage, "sessions", t("dashboardSessionCards.openSessions"));
   const totals = sessions?.totals;
-  const auto = capture?.autoSave;
+  // While the feature panel previews saving, the card shows how it will look; nothing is stored yet
+  const isPreview = isFeatureOn("conversationSaving");
+  const auto = isPreview ? { ...capture?.autoSave, isOn: true } : capture?.autoSave;
   const isOff = capture?.sessions === false;
   // Claude Code or Codex is connected but their conversations are not being saved: said here with the button that turns it on
   const isUnsaved = !isOff && auto?.isOn === false && auto.tools.length > 0;
@@ -63,6 +66,7 @@ export function sessionStoreCard(capture, sessions, errorMessage) {
   const note = isOff ? t("dashboardSessionCards.captureOffNote") : hasNoTool ? t(auto.isOn ? "dashboardSessionCards.noToolOnNote" : "dashboardSessionCards.noToolOffNote") : isUnsaved ? t("dashboardSessionCards.notSavedNote") : !totals ? t("dashboardSessionCards.readFailedNote") : isEmpty && !isLeftToHooks ? t("dashboardSessionCards.waitingNote") : "";
   const summary = totals && !isEmpty ? t("dashboardSessionCards.storeSummary", { count: esc(totals.sessions.toLocaleString(LOCALE)), time: relativeTimeHtml(auto?.lastSavedAt ?? totals.newestAt) }) : "";
   const lines = [note ? esc(note) : summary].filter(Boolean);
+  if (isPreview) lines.unshift(esc(t("features.panel.previewNote")));
   if (auto?.toolsWithOwnHooks.length) lines.push(esc(t("dashboardSessionCards.ownHooksNote", { tools: auto.toolsWithOwnHooks.join(", ") })));
   const row = { id: "store", concept: "store", name: t("dashboardSessionCards.storeName"), health, state, status: isOff ? "off" : undefined, lines, note, soft: true, fix: null, stop: false };
   const turnOn = isUnsaved ? `<button class="btn btn-primary btn-xs" type="button" data-autosave-on>${esc(t("dashboardSessionCards.turnOn"))}</button>` : "";

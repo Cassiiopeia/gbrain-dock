@@ -52,3 +52,14 @@ body:has(.trial-card) .content { padding-bottom: var(--feature-card-space); }
 /* The menu sits on top here (a browser tab only): no column to stay clear of. */
 @media (max-width: 640px) { :root { --feature-card-inline-start: 12px; } .trial-card { width: min(var(--feature-card-width), calc(100vw - 24px)); bottom: 12px; } }
 @media (prefers-reduced-motion: reduce) { .trial-card, .feature-flash { animation: none; } }
+
+/* Try-it panel: the card's place without its picture */
+.trial-card p[role="status"], .trial-card .trial-switch-row + .trial-tools + p { margin-top: 8px; }
+.trial-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font-weight: 600; }
+.trial-tools { margin: 6px 0 0; padding-left: 18px; color: var(--text-muted); font-size: 12px; }
+.trial-card[data-panel] .trial-close { top: 6px; }
+.trial-card[data-panel] h2 { padding-right: 32px; }
+.trial-running { height: 6px; margin-top: 10px; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
+.trial-running b { display: block; height: 100%; width: 40%; border-radius: var(--radius-pill); background: var(--accent); animation: trial-slide 1.2s ease-in-out infinite; }
+@keyframes trial-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .trial-running b { animation: none; } }

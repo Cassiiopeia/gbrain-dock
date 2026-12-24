@@ -1,7 +1,27 @@
 # Changelog
 
-**Current version:** 0.34.1  
-**Last updated:** 2026-12-23T22:50:34Z  
+**Current version:** 0.35.0  
+**Last updated:** 2026-12-24T02:57:23Z  
+
+---
+
+## [0.35.0] - 2026-12-24
+
+**PR:** #510  
+
+**The dashboard cards are laid out by window width, and only choices that work are offered.**
+
+**A folder you add is indexed right away, without pressing "Index now".**
+
+**"Summarize now" on the Sessions screen works. It showed "Not found" in earlier versions.**
+
+**Meaning search no longer shows dates one day early in time zones east of UTC.**
+
+**With no AI connected, no summary run is started, so Logs no longer shows a false failure.**
+
+**On Windows, commands typed in a terminal print their output again.**
+
+**The one-line macOS uninstall script lists what it will remove in a readable form.**
 
 ---
 

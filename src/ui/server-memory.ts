@@ -8,6 +8,8 @@ export async function memoryRoute(api: EngineAdapter, method: string, pathname: 
   switch (`${method} ${pathname}`) {
     case "GET /api/memory":
       return { data: await api.listMemory(Object.fromEntries(query)) };
+    case "GET /api/memory/own":
+      return { data: await api.getMemoryHome() };
     case "GET /api/memory/page":
       return { data: await api.getMemoryPage(query.get("slug") ?? "", query.get("source") ?? undefined) };
     case "POST /api/memory/delete":

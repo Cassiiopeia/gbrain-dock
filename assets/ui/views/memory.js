@@ -29,8 +29,8 @@ function highlightHtml(text, q, mode) {
     .join("");
 }
 
-function rowHtml(item) {
-  const second = item.snippet ? highlightHtml(item.snippet, state.shownQuery, state.shownMode) : esc(item.hint);
+export function memoryRowHtml(item, query = "", mode = "meaning") {
+  const second = item.snippet ? highlightHtml(item.snippet, query, mode) : esc(item.hint);
   return `
     <button type="button" class="mem-row" data-id="${esc(item.id)}">
       <span class="mem-head"><span class="mem-title">${esc(item.title)}</span>${kindChipHtml(item.kind)}<span class="mem-date muted">${esc(dayText(item.date))}</span></span>
@@ -50,7 +50,7 @@ function resultsHtml() {
   if (!state.items.length) return emptyCard(state.shownQuery ? t("memory.noMatch") : t("memory.noItems"));
   return `
     <div class="muted mem-count">${esc(summaryText())}</div>
-    <div class="card set-card mem-list">${state.items.map(rowHtml).join("")}</div>
+    <div class="card set-card mem-list">${state.items.map((item) => memoryRowHtml(item, state.shownQuery, state.shownMode)).join("")}</div>
     ${state.nextOffset !== null ? `<div class="row mem-more"><button class="btn btn-sm" type="button" data-act="more">${t("memory.loadMore")}</button></div>` : ""}`;
 }
 
@@ -103,6 +103,11 @@ function limitsHtml() {
 function dropItem(root, item) {
   state.items = state.items.filter((candidate) => candidate.id !== item.id);
   paint(root);
+}
+
+/** Puts a search into the memory screen; it runs when the screen opens. */
+export function presetMemorySearch(q) {
+  Object.assign(state, { q, filter: "all", items: [], nextOffset: null, error: "", loaded: false });
 }
 
 export async function renderMemory(root, ctx) {

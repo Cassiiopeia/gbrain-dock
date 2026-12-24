@@ -2,7 +2,7 @@
 
 import { mountWhatsNewCard } from "./whats-new.js";
 import { bindRunNowCard, runNowCardHtml } from "./dashboard-run.js";
-import { apiFetch, closeModal, esc, features, navigateTo, openModal, productName, renderCurrentView, runAction, showToast, withBusy } from "../core.js";
+import { apiFetch, closeModal, esc, features, navigateTo, openModal, productName, renderCurrentView, runAction, showToast, updateTopStatus, withBusy } from "../core.js";
 import { t } from "../i18n.js";
 import { skelCard, slot } from "../loader.js";
 import { mountActivity } from "./dashboard-activity.js";
@@ -100,14 +100,44 @@ function joinOnlyHtml() {
     </div>`;
 }
 
+/** Which dashboard the last status asked for; null until one answered. */
+let lastKind = null;
+
+function dashboardKind(status) {
+  if (status.keptAsIs) return status.keptAsIs.problem ? `kept-${status.keptAsIs.problem}` : "kept";
+  return status.isJoinOnly ? "join" : "normal";
+}
+
+/** The status says which dashboard this is. Only a PC last seen as a normal one is drawn before the answer. */
+async function readKind(ctx) {
+  const reading = apiFetch("/api/status").catch(() => null);
+  if (lastKind === "normal") {
+    void reading.then((status) => {
+      if (!status || ctx.signal.aborted || dashboardKind(status) === "normal") return;
+      lastKind = dashboardKind(status);
+      void renderCurrentView();
+    });
+    return { kind: lastKind, status: null };
+  }
+  // Not the previous screen: a frozen engine must not leave it up
+  ctx.frame(skelCard(3));
+  const status = await reading;
+  if (status) lastKind = dashboardKind(status);
+  return { kind: lastKind ?? "normal", status };
+}
+
 export async function renderDashboard(root, ctx) {
-  // Not awaited before the frame is drawn: a frozen engine must not leave the previous screen up
-  void apiFetch("/api/brains").catch(() => null).then((brains) => {
-    if (brains?.isJoinOnly && !ctx.signal.aborted) ctx.frame(joinOnlyHtml());
-  });
-  void apiFetch("/api/status").catch(() => null).then((status) => {
-    if (status?.keptAsIs && !ctx.signal.aborted) mountKeptDashboard(ctx, root, status.keptAsIs);
-  });
+  const { kind, status } = await readKind(ctx);
+  if (ctx.signal.aborted) return;
+  // A refresh keeps the frame only while the dashboard is still of the same kind
+  if (root.dataset.kind !== kind) root.dataset.view = "";
+  root.dataset.kind = kind;
+  if (kind !== "normal") {
+    updateTopStatus(status);
+    if (kind === "join") ctx.frame(joinOnlyHtml());
+    else mountKeptDashboard(ctx, root, status?.keptAsIs);
+    return;
+  }
   ctx.frame(`
     ${slot("dash-alert", "")}
     <div id="dash-whats-new"></div>

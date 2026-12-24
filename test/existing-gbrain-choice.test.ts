@@ -39,6 +39,9 @@ describe("the memory screen of a gbrain used as is", () => {
     const url = new URL("http://app.test/memory");
     const answer = await routes["GET /memory"]!(new Request(url), url);
     expect(answer.data).toMatchObject({ items: [{ slug: "notes/own-note", deletable: false, isKeptAsIs: true }] });
+    const own = new URL("http://app.test/memory/own");
+    const home = await routes["GET /memory/own"]!(new Request(own), own);
+    expect(home.data).toMatchObject({ isServerOn: false, recent: [{ slug: "notes/own-note", deletable: false }] });
     expect(gbrain.calls.every((args) => args[0] === "call")).toBe(true);
   });
 
@@ -49,6 +52,8 @@ describe("the memory screen of a gbrain used as is", () => {
     const other = homeWithGbrain({ isUserInstalled: true });
     saveExistingGbrainChoice(other, "use-as-is");
     expect(await keptAsIs(other, fakeGbrain(() => ({ exitCode: 1 })))).toEqual({ problem: "unreadable" });
+    // A failed read is not remembered: once the user repaired it, the next look says so
+    expect(await keptAsIs(other, fakeGbrain(() => ({ json: [] })))).toEqual({ problem: null });
     saveExistingGbrainChoice(ctx, "use-as-is", ["summaries"]);
     expect(await keptAsIs(ctx)).toBeNull();
   });

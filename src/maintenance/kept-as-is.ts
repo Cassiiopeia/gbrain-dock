@@ -1,5 +1,6 @@
 // The user's own gbrain used as it is, with nothing switched on: a normal state, broken only when gbrain or its brain cannot be read.
 
+import { inspectBrain } from "../core/brain.ts";
 import { withSavedConfig, type Ctx } from "../core/context.ts";
 import { findGbrainCli, makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { canReadBrain } from "../core/gbrain-restore.ts";
@@ -12,14 +13,19 @@ export interface KeptAsIs {
   problem: "noGbrain" | "unreadable" | null;
 }
 
-/** The status is read every half minute; one read of the brain serves that long. */
+/** The status is read every half minute; one good read of the brain serves that long. A failed one is read again. */
 const PROBE_KEEP_MS = 60_000;
 const probes = new Map<string, { at: number; isReadable: Promise<boolean> }>();
 
 function canReadLately(ctx: Ctx, gbrain: GbrainRunner): Promise<boolean> {
+  // A brain that is not on disk is seen at once: that look costs no gbrain run
+  if (!inspectBrain(ctx).initialized) probes.delete(ctx.gbrainHome);
   const kept = probes.get(ctx.gbrainHome);
   if (kept && Date.now() - kept.at < PROBE_KEEP_MS) return kept.isReadable;
-  const isReadable = canReadBrain(ctx, gbrain);
+  const isReadable = canReadBrain(ctx, gbrain).then((isOk) => {
+    if (!isOk) probes.delete(ctx.gbrainHome);
+    return isOk;
+  });
   probes.set(ctx.gbrainHome, { at: Date.now(), isReadable });
   return isReadable;
 }

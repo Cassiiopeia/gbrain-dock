@@ -34,7 +34,10 @@ const RULES: Rule[] = [
   { code: "server", pattern: /HTTP (?:5\d\d|429)\b/, kind: "server" },
   { code: "connection", pattern: /fetch failed|ECONN|ConnectionRefused|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|socket|network|certificate|CERT_|unable to (?:connect|verify)/i, kind: "connection" },
   { code: "slug_taken", pattern: /another session already uses (?:the )?(?:page )?name|same name \(/i, kind: "other" },
-  { code: "unreadable", pattern: /ENOENT|EACCES|EPERM|EBUSY|EISDIR|no such file|JSON Parse|Unexpected (?:token|end|EOF)|SyntaxError/i, kind: "other" },
+  // File work outside summaries (backup, restore) is explained here too: access and space are not "could not read".
+  { code: "permission", pattern: /EACCES|EPERM|permission denied|operation not permitted/i, kind: "other" },
+  { code: "disk_full", pattern: /ENOSPC|EDQUOT|no space left/i, kind: "other" },
+  { code: "unreadable", pattern: /ENOENT|EBUSY|EISDIR|no such file|JSON Parse|Unexpected (?:token|end|EOF)|SyntaxError/i, kind: "other" },
 ];
 
 const UNKNOWN_CODE = "unknown";

@@ -37,6 +37,7 @@ body:has(.trial-bar) .toast-root { bottom: 92px; }
 
 /* Database section: SQL for the administrator and the move steps */
 .db-sql { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; margin: 6px 0; padding: 8px 10px; background: var(--muted-soft); border-radius: inherit; }
+.db-confirm { display: block; margin: 0 0 14px; }
 .db-steps { margin: 8px 0 0; padding-left: 20px; color: var(--text-muted); }
 .db-steps li.is-active { color: var(--text); font-weight: 600; }
 .db-steps li.is-done { color: var(--ok); }

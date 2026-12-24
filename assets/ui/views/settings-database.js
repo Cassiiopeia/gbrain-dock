@@ -14,11 +14,9 @@ const BUSY = new Set(["moving", "movingBack", "recovering"]);
 const isLocalHost = (host) => host === "localhost" || host === "::1" || host === "[::1]" || host.startsWith("127.");
 const TERMINAL_COMMAND = "gbrain-dock exec -- gbrain ...";
 const REINDEX_COMMAND = "gbrain-dock exec -- gbrain embed --stale";
-/** A long list is cleared in turns: the rest shows after "Check again". */
-const SHOWN_COMMANDS = 5;
 
 const post = (path, body = {}, options = {}) => apiFetch(path, { method: "POST", body: JSON.stringify(body), ...options });
-const button = (id, text, isPrimary = false) => `<button id="${id}" class="btn btn-sm ${isPrimary ? "btn-primary" : ""}" type="button">${esc(text)}</button>`;
+const button = (id, text, isPrimary = false, isDisabled = false) => `<button id="${id}" class="btn btn-sm ${isPrimary ? "btn-primary" : ""}" type="button"${isDisabled ? " disabled" : ""}>${esc(text)}</button>`;
 const input = (id, label, { type = "text", value = "", placeholder = "" } = {}) =>
   rowHtml({ label, forId: id, control: `<input id="${id}" class="input mono wide" type="${type}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off">` });
 const note = (html) => `<div class="set-row"><div class="set-text">${html}</div></div>`;
@@ -110,21 +108,14 @@ function owedRows(owed) {
 }
 
 const lostText = (item) => t(`database.back.lost.${item.kind}`, { count: item.count });
-const copyRow = (command) => `<pre class="mono db-sql">${esc(command)}</pre><button class="btn btn-sm db-copy" type="button">${esc(t("database.copy"))}</button>`;
+const listed = (title, items) => items.length ? `<div class="set-label">${esc(t(title))}</div><ul class="set-help">${items.map((item) => `<li>${esc(lostText(item))}</li>`).join("")}</ul>` : "";
 
-/** Every blocking item with what to do next: commands to run, or a report when this version cannot move it. */
+/** Records this version cannot move: the reason and a report, no Move button. */
 function blockedRows(blocking) {
-  const settleable = blocking.filter((item) => item.commands);
-  const rows = settleable.map((item) => {
-    const hidden = item.commands.length - SHOWN_COMMANDS;
-    const more = hidden > 0 ? `<div class="set-help">${esc(t("database.back.more", { count: hidden }))}</div>` : "";
-    return note(`<div class="set-label">${esc(lostText(item))}</div><div class="set-help">${esc(t(`database.back.next.${item.kind}`))}</div>${item.commands.slice(0, SHOWN_COMMANDS).map(copyRow).join("")}${more}`);
-  });
-  const stuck = blocking.filter((item) => !item.commands);
-  if (stuck.length) {
-    rows.push(note(`<ul class="set-help">${stuck.map((item) => `<li>${esc(lostText(item))}</li>`).join("")}</ul><div class="set-help">${esc(t("database.back.cannot"))}</div><button id="db-report" class="btn btn-sm" type="button">${esc(t("database.back.report"))}</button>`));
-  }
-  return rows;
+  return [
+    note(`<div class="set-help">${esc(t("database.back.blockedTitle"))}</div><ul class="set-help">${blocking.map((item) => `<li>${esc(lostText(item))}</li>`).join("")}</ul><div class="set-help">${esc(t("database.back.cannot"))}</div><button id="db-report" class="btn btn-sm" type="button">${esc(t("database.back.report"))}</button>`),
+    actions(button("db-move-back-cancel", t("database.keep")), button("db-recount", t("database.back.recount"), true)),
+  ];
 }
 
 /** What export and import cannot bring along is counted and listed before anything can start. */
@@ -132,19 +123,17 @@ function moveBackRows(ui) {
   if (!ui.isMoveBackOpen) return [actions(button("db-move-back-open", t("database.back.open")))];
   const cancel = button("db-move-back-cancel", t("database.keep"));
   if (!ui.inventory) return [note(`<div class="set-help">${esc(t("database.back.counting"))}</div>`), actions(cancel)];
-  const { leftBehind, hasOutsideFolders } = ui.inventory;
-  const listed = (title, rows) => rows.length ? `<div class="set-label">${esc(t(title))}</div><ul class="set-help">${rows.map((item) => `<li>${esc(lostText(item))}</li>`).join("")}</ul>` : "";
+  const { leftBehind, confirmation, hasOutsideFolders } = ui.inventory;
   const blocking = leftBehind.filter((item) => item.isBlocking);
-  // While something cannot be carried there is no Move button: the reason and what to do next
-  if (blocking.length) {
-    const title = note(`<div class="set-help">${esc(t("database.back.blockedTitle"))}</div>`);
-    return [title, ...blockedRows(blocking), actions(cancel, button("db-recount", t("database.back.recount"), true))];
-  }
-  const lost = listed("database.back.title", leftBehind);
+  if (blocking.length) return blockedRows(blocking);
+  const lost = listed("database.back.title", leftBehind.filter((item) => !item.needsConfirmation));
+  // What the person made stays behind only with their yes: Move waits for the box
+  const made = listed("database.back.madeTitle", leftBehind.filter((item) => item.needsConfirmation));
+  const confirm = confirmation ? `<label class="set-help db-confirm"><input id="db-confirm" type="checkbox"> ${esc(t("database.back.confirm"))}</label>` : "";
   const lines = ["database.back.stays", ...(hasOutsideFolders ? ["database.back.folders"] : []), "database.back.reindex"];
   return [
-    note(`${lost}${lines.map((key) => `<div class="set-help">${esc(t(key))}</div>`).join("")}`),
-    actions(cancel, button("db-backup", t("backup.first")), button("db-move-back", t("database.back.start"), true)),
+    note(`${made}${confirm}${lost}${lines.map((key) => `<div class="set-help">${esc(t(key))}</div>`).join("")}`),
+    actions(cancel, button("db-backup", t("backup.first")), button("db-move-back", t("database.back.start"), true, Boolean(confirmation))),
   ];
 }
 
@@ -186,7 +175,7 @@ function bodyRows(view, ui) {
 
 /** The whole section; redrawn on every state change. The typed address stays while it is only being checked. */
 export function bindDatabaseSection(container) {
-  const ui = { isFormOpen: false, isMoveBackOpen: false, inventory: null, kept: null };
+  const ui = { isFormOpen: false, isMoveBackOpen: false, isListReshown: false, inventory: null, kept: null };
   let view = null;
   let timer = null;
 
@@ -199,6 +188,14 @@ export function bindDatabaseSection(container) {
     clearTimeout(timer);
     if (!container.isConnected) return;
     view = await apiFetch("/api/database");
+    // The list changed after the yes: it is shown again, once per refusal
+    const isUnconfirmed = view.run.phase === "failed" && view.run.refusal?.reason === "unconfirmed";
+    if (isUnconfirmed && !ui.isListReshown) {
+      ui.isListReshown = true;
+      void openMoveBack().catch((error) => showToast(error.message, "err"));
+      return;
+    }
+    if (!isUnconfirmed) ui.isListReshown = false;
     draw();
     // Apart from the section: asking a server for sizes can take a while and must not redraw the form
     if (!BUSY.has(view.run.phase)) void apiFetch("/api/database/kept", { timeoutMs: CHECK_TIMEOUT_MS }).then((kept) => {
@@ -220,9 +217,22 @@ export function bindDatabaseSection(container) {
     }));
   };
 
-  const bindCopy = (box) => {
-    for (const copy of box.querySelectorAll(".db-copy")) {
-      copy.addEventListener("click", () => void navigator.clipboard.writeText(copy.previousElementSibling.textContent).then(() => showToast(t("database.copied"))));
+  const loadInventory = async () => {
+    ui.inventory = await apiFetch("/api/database/left-behind", { timeoutMs: CHECK_TIMEOUT_MS });
+    draw();
+  };
+
+  const openMoveBack = async () => {
+    ui.inventory = null;
+    ui.isMoveBackOpen = true;
+    draw();
+    try {
+      await loadInventory();
+    } catch (error) {
+      // Without the list there is nothing to agree to: close it again
+      ui.isMoveBackOpen = false;
+      draw();
+      throw error;
     }
   };
 
@@ -230,7 +240,9 @@ export function bindDatabaseSection(container) {
     const rows = [...checkRows(answer.checks, value("#db-name")), ...(isOnlyFilled(answer.checks) ? newDatabaseRows() : []), ...(answer.plan ? planRows(answer.plan) : [])];
     const box = container.querySelector("#db-answer");
     box.innerHTML = `<div class="card set-card">${rows.join("")}</div>`;
-    bindCopy(box);
+    for (const copy of box.querySelectorAll(".db-copy")) {
+      copy.addEventListener("click", () => void navigator.clipboard.writeText(copy.previousElementSibling.textContent).then(() => showToast(t("database.copied"))));
+    }
     act("#db-move", async () => {
       await post("/api/database/move", { planHash: answer.plan.planHash });
       ui.isFormOpen = false;
@@ -259,7 +271,6 @@ export function bindDatabaseSection(container) {
   };
 
   function bind() {
-    bindCopy(container.querySelector("#set-sec-database") ?? container);
     act("#db-open", async () => {
       ui.isFormOpen = true;
       draw();
@@ -296,25 +307,14 @@ export function bindDatabaseSection(container) {
       draw();
     };
     act("#db-move-back-open", async () => {
-      ui.inventory = null;
-      await showMoveBack(true)();
-      try {
-        ui.inventory = await apiFetch("/api/database/left-behind", { timeoutMs: CHECK_TIMEOUT_MS });
-      } catch (error) {
-        // Without the list there is nothing to agree to: close it again
-        ui.isMoveBackOpen = false;
-        draw();
-        throw error;
-      }
-      draw();
+      await openMoveBack();
     });
     act("#db-move-back-cancel", showMoveBack(false));
-    act("#db-recount", async () => {
-      ui.inventory = await apiFetch("/api/database/left-behind", { timeoutMs: CHECK_TIMEOUT_MS });
-      draw();
-    });
+    act("#db-recount", loadInventory);
+    const confirmBox = container.querySelector("#db-confirm");
+    confirmBox?.addEventListener("change", () => (container.querySelector("#db-move-back").disabled = !confirmBox.checked));
     act("#db-report", async () => {
-      const stuck = ui.inventory.leftBehind.filter((item) => item.isBlocking && !item.commands);
+      const stuck = ui.inventory.leftBehind.filter((item) => item.isBlocking);
       // Table names go in the report only
       const body = stuck.map((item) => `- ${lostText(item)}${item.tables ? ` [${item.tables}]` : ""}`).join("\n");
       reportProblem({ title: t("database.back.reportTitle"), body });
@@ -322,7 +322,7 @@ export function bindDatabaseSection(container) {
     act("#db-backup", backUpFirst);
     act("#db-move-back", async () => {
       ui.isMoveBackOpen = false;
-      await post("/api/database/move-back");
+      await post("/api/database/move-back", { confirmation: ui.inventory.confirmation });
       await refresh();
     });
     const startThen = (selector, path, body) => act(selector, async () => {

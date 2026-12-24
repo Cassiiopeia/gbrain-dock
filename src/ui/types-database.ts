@@ -65,8 +65,8 @@ export interface DatabaseViewMethods {
   continueDatabaseMove(): Promise<{ started: true }>;
   goBackDatabase(expect?: string): Promise<{ started: true }>;
   keepDatabase(): Promise<{ isDone: boolean }>;
-  moveDatabaseBack(): Promise<{ started: true }>;
+  moveDatabaseBack(request: { confirmation: string | null }): Promise<{ started: true }>;
   connectMovedDatabase(): Promise<{ isDone: boolean }>;
   /** What moving back would not bring along, with numbers; read-only. */
-  getDatabaseLeftBehind(): Promise<Pick<Inventory, "leftBehind" | "hasOutsideFolders">>;
+  getDatabaseLeftBehind(): Promise<Pick<Inventory, "leftBehind" | "confirmation" | "hasOutsideFolders">>;
 }

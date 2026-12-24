@@ -2,7 +2,7 @@
 
 import { DockError } from "../core/contract.ts";
 
-export type RefusalReason = "space" | "storage" | "fileMissing" | "filePath" | "fileUpload" | "defaultFolder" | "mismatch" | "changed" | "notCarried";
+export type RefusalReason = "space" | "storage" | "fileMissing" | "filePath" | "fileUpload" | "defaultFolder" | "mismatch" | "changed" | "notCarried" | "unconfirmed";
 
 export class MoveRefusal extends DockError {
   constructor(

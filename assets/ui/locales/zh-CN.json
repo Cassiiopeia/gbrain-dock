@@ -887,6 +887,7 @@
   "memoryDetail.kindWorklog": "工作摘要",
   "memoryDetail.noBody": "没有可显示的正文。",
   "memoryDetail.openDocIndex": "打开文档索引",
+  "memoryDetail.keptAsIs": "此 gbrain 按原样使用，因此不会在这里删除内容。",
   "memoryDetail.readOnlyText": "此文档来自文档索引中登记的文件夹，因此无法在这里删除。",
   "memoryDetail.readOnlyTitle": "请从文档文件夹中排除",
   "memoryDetail.truncated": "正文较长，仅显示开头部分。",

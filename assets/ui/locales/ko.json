@@ -887,6 +887,7 @@
   "memoryDetail.kindWorklog": "작업 요약",
   "memoryDetail.noBody": "보여 줄 본문이 없습니다.",
   "memoryDetail.openDocIndex": "문서 색인 열기",
+  "memoryDetail.keptAsIs": "gbrain을 '그대로 쓰기'로 두어 여기서는 지우지 않습니다.",
   "memoryDetail.readOnlyText": "이 문서는 문서 색인에 등록한 폴더에서 가져온 것이라 여기서는 지울 수 없습니다.",
   "memoryDetail.readOnlyTitle": "문서 폴더에서 제외하세요",
   "memoryDetail.truncated": "본문이 길어 앞부분만 보여 줍니다.",

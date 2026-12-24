@@ -33,6 +33,8 @@ export interface MemoryItem {
   text: string | null;
   /** false for documents of a document folder: this connection may not delete them. */
   deletable: boolean;
+  /** The brain is the user's own, used as is: only read from here. */
+  isKeptAsIs?: boolean;
 }
 
 export interface MemoryList {

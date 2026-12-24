@@ -6,6 +6,8 @@ import { existingGbrainStatePath, saveExistingGbrainChoice } from "../src/onboar
 import { existingGbrainJobPolicy } from "../src/onboarding/existing-gbrain-hold.ts";
 import { refuseUpdateOfUsersGbrain } from "../src/serve/api-existing-gbrain.ts";
 import { homeWithGbrain } from "./gbrain-update-fixtures.ts";
+import { memoryRoutes } from "../src/serve/api-memory.ts";
+import { fakeGbrain } from "./engine-helpers.ts";
 
 describe("what may run beside a gbrain the user installed first", () => {
   test("no answer yet: every job is held, nothing is blocked, and no file is written", () => {
@@ -24,5 +26,18 @@ describe("the answer through the engine routes", () => {
     expect(() => refuseUpdateOfUsersGbrain(ctx)).toThrow(/does not update it/);
     saveExistingGbrainChoice(ctx, "later");
     expect(() => refuseUpdateOfUsersGbrain(ctx)).not.toThrow();
+  });
+});
+
+describe("the memory screen of a gbrain used as is", () => {
+  test("lists what the gbrain CLI reads, with no token and nothing to delete", async () => {
+    const ctx = homeWithGbrain({ isUserInstalled: true });
+    saveExistingGbrainChoice(ctx, "use-as-is");
+    const gbrain = fakeGbrain((args) => ({ json: args[1] === "list_pages" ? [{ slug: "notes/own-note", source_id: "default", title: "Own note" }] : { facts: [] } }));
+    const routes = memoryRoutes({ requestCtx: () => ctx, gbrain: () => gbrain });
+    const url = new URL("http://app.test/memory");
+    const answer = await routes["GET /memory"]!(new Request(url), url);
+    expect(answer.data).toMatchObject({ items: [{ slug: "notes/own-note", deletable: false, isKeptAsIs: true }] });
+    expect(gbrain.calls.every((args) => args[0] === "call")).toBe(true);
   });
 });

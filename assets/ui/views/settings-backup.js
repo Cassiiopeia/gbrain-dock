@@ -2,6 +2,7 @@
 
 import { apiFetch, esc, fmtBytes, fmtTime, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
+import { SETTING_ICONS } from "../icons.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 
 const POLL_MS = 1000;
@@ -28,7 +29,7 @@ function statusRows(run) {
 function databaseRows(run, name) {
   return [
     note(`<div class="set-help">${esc(t("database.adminRuns", { database: run.refusal.values.database }))}</div><pre class="mono db-sql">${esc(run.refusal.values.sql)}</pre>`),
-    rowHtml({ label: t("database.name"), forId: "backup-database", control: `<input id="backup-database" class="input mono wide" value="${esc(run.refusal.values.database)}">` }),
+    rowHtml({ icon: SETTING_ICONS.database, label: t("database.name"), forId: "backup-database", control: `<input id="backup-database" class="input mono wide" value="${esc(run.refusal.values.database)}">` }),
     `<div class="set-row set-row-end">${button(`data-restore-into="${esc(name)}"`, t("backup.restore"), true)}</div>`,
   ];
 }
@@ -36,7 +37,7 @@ function databaseRows(run, name) {
 function backupRow(backup, isBusy, isAsked) {
   const facts = [t(`database.${backup.engine === "postgres" ? "postgres" : "builtIn"}`), t("backup.pages", { count: backup.counts.pages }), fmtBytes(backup.bytes)];
   const notes = [backup.excludedStorage ? t("backup.excluded", { backend: backup.excludedStorage }) : "", backup.isUpgradedOnRestore ? t("backup.upgrades") : ""].filter(Boolean);
-  const row = rowHtml({ label: fmtTime(backup.createdAt), help: [facts.join(" · "), ...notes].join(" · "), control: isBusy || isAsked ? "" : button(`data-ask="${esc(backup.name)}"`, t("backup.restore")) });
+  const row = rowHtml({ icon: SETTING_ICONS.backup, label: fmtTime(backup.createdAt), help: [facts.join(" · "), ...notes].join(" · "), control: isBusy || isAsked ? "" : button(`data-ask="${esc(backup.name)}"`, t("backup.restore")) });
   if (!isAsked) return [row];
   return [row, note(help(t("backup.confirm"))), `<div class="set-row set-row-end">${button("data-cancel", t("backup.cancel"))}${button(`data-restore="${esc(backup.name)}"`, t("backup.restoreNow"), true)}</div>`];
 }
@@ -49,7 +50,7 @@ export function bindBackupSection(container) {
   const draw = () => {
     const isBusy = BUSY.has(view.run.phase);
     const rows = [
-      rowHtml({ label: t("backup.label"), help: t("backup.private"), control: isBusy ? "" : button('data-create=""', t("backup.now"), true) }),
+      rowHtml({ icon: SETTING_ICONS.backup, label: t("backup.label"), help: t("backup.private"), control: isBusy ? "" : button('data-create=""', t("backup.now"), true) }),
       ...statusRows(view.run),
       ...(view.run.refusal?.reason === "needsDatabase" && ui.last ? databaseRows(view.run, ui.last) : []),
       ...view.backups.flatMap((backup) => backupRow(backup, isBusy, ui.asked === backup.name)),

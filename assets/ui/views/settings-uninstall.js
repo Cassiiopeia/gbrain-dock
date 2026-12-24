@@ -2,6 +2,7 @@
 
 import { apiFetch, closeModal, esc, fmtBytes, openModal, productName, showToast } from "../core.js";
 import { t } from "../i18n.js";
+import { SETTING_ICONS } from "../icons.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 
 const UNINSTALL_LABELS = {
@@ -58,6 +59,7 @@ function planHtml(plan) {
 export function uninstallSectionHtml() {
   return sectionHtml({ title: t("settingsUninstall.sectionTitle"), id: "set-sec-uninstall" }, [
     rowHtml({
+      icon: SETTING_ICONS.remove,
       label: t("settingsUninstall.rowLabel"),
       help: t("settingsUninstall.rowHelp", { product: productName() }),
       control: `<button id="uninstall-open" class="btn btn-danger" type="button">${t("settingsUninstall.openButton")}</button>`,

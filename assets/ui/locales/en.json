@@ -1243,6 +1243,8 @@
   "update.appIntro": "Replaces the {product} app on this PC (admin UI, server supervision, tray) with a new version. Source: official releases.",
   "update.appStarted": "Update started. {product} will quit briefly and restart on the new version.",
   "update.applied": "Update applied.",
+  "update.downloadBtn": "Download new version",
+  "update.manualNote": "{product} cannot replace itself on this computer. Download the new file and drag it over the old app.",
   "update.applyBtn": "Update now",
   "update.busyConfirmTitle": "Update gbrain now?",
   "update.busyConfirmText": "An AI tool used gbrain in the last few minutes. The update stops gbrain for about 1 to 2 minutes, and a request that arrives meanwhile fails. Automatic updates wait for a quiet moment instead.",

@@ -1243,6 +1243,8 @@
   "update.appIntro": "이 PC에서 도는 {product}(관리 화면, 서버 감독, 트레이)를 새 버전으로 교체합니다. 출처: 공식 릴리스.",
   "update.appStarted": "업데이트를 시작했습니다. {product}가 잠시 종료된 뒤 새 버전으로 다시 시작합니다.",
   "update.applied": "업데이트가 적용되었습니다.",
+  "update.downloadBtn": "새 버전 내려받기",
+  "update.manualNote": "이 컴퓨터에서는 {product}이 스스로 바꿀 수 없습니다. 새 파일을 내려받아 기존 앱 위에 덮어써 주세요.",
   "update.applyBtn": "지금 업데이트",
   "update.busyConfirmTitle": "지금 gbrain을 업데이트할까요?",
   "update.busyConfirmText": "최근 몇 분 안에 AI 도구가 gbrain을 사용했습니다. 업데이트하는 동안 gbrain이 1~2분쯤 멈추고 그사이 들어온 요청은 실패합니다. 자동 업데이트는 조용해질 때까지 기다립니다.",

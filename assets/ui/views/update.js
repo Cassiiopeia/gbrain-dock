@@ -88,9 +88,14 @@ function versionCardHtml(updateState) {
           <button class="btn btn-sm" type="button" data-whats-new="panel">${t("whatsNew.title")}</button>
           <button id="upd-check" class="btn btn-sm" type="button">${t("update.checkBtn")}</button>
           ${canRollBack(updateState) ? `<button id="upd-rollback" class="btn btn-danger btn-sm" type="button">${updateState.rollbackVersion ? t("update.appRollbackTo", { version: esc(updateState.rollbackVersion) }) : t("update.appRollback")}</button>` : ""}
-          <button id="upd-apply" class="btn btn-primary btn-sm" type="button" ${updateState.hasUpdate && !updateState.updating ? "" : "disabled"}>${t("update.applyBtn")}</button>
+          ${
+            updateState.manualUrl
+              ? `<a id="upd-download" class="btn btn-primary btn-sm" href="${esc(updateState.manualUrl)}" target="_blank" rel="noopener">${t("update.downloadBtn")}</a>`
+              : `<button id="upd-apply" class="btn btn-primary btn-sm" type="button" ${updateState.hasUpdate && !updateState.updating ? "" : "disabled"}>${t("update.applyBtn")}</button>`
+          }
         </div>
       </div>
+      ${updateState.manualUrl ? `<div class="muted" style="margin-top:8px;">${t("update.manualNote", { product: productName() })}</div>` : ""}
       ${canRollBack(updateState) ? `<div class="muted" style="margin-top:8px;">${t("update.appRollbackNote")}</div>` : ""}
       ${
         updateState.progressPct > 0
@@ -204,7 +209,12 @@ function bindAppUpdateActions() {
         body: "{}",
         // The engine updates in the background and restarts the app: the banner follows it and reloads this page afterwards.
         onSuccess: (state) => state.updating && watchUpdate(state.currentVersion),
-        successMessage: (state) => (state.updating ? t("update.appStarted", { product: productName() }) : t("update.applied")),
+        // "Applied" only when the answer says a new version was installed (progress 100).
+        successMessage: (state) => {
+          if (state.updating) return t("update.appStarted", { product: productName() });
+          if (state.manualUrl) return t("update.manualNote", { product: productName() });
+          return state.progressPct === 100 ? t("update.applied") : t("update.upToDate");
+        },
       }),
     ),
   );

@@ -250,7 +250,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   paths: { bun: null, gbrainCli: null, gbrainHome: null, ollama: null, caFile: null },
   network: { proxy: null, noProxy: null, verifyTls: true, npmRegistry: null },
   capture: { sessions: true, autoSave: false, maskSecrets: true, shouldSkipNonConversations: true },
-  features: { choices: {}, seen: [] },
+  features: { choices: {}, seen: [], answeredHighlights: [] },
   recall: { enabled: true, mode: "always", minPromptChars: 8, timeoutMs: 8000, pauseSeconds: 60, limit: 5, snippetChars: 400 },
   language: "system",
   docsFolders: [],

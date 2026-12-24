@@ -18,6 +18,8 @@ export interface TrialFeatureView extends TrialFeature {
 export interface FeatureSettings {
   choices: Record<string, boolean>;
   seen: string[];
+  /** Feature cards already answered (core/highlights.ts); apart from `seen`, so an older version keeps them. */
+  answeredHighlights?: string[];
 }
 
 export const TRIAL_FEATURES: readonly TrialFeature[] = [{ id: "activityStrip", stage: "trial" }];

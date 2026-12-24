@@ -24,13 +24,14 @@ def inspect_views(page, base, out):
           {method:'POST',body:JSON.stringify({language:lang})})""", lang)
         for mode in ["light", "dark"]:
             page.evaluate("mode => localStorage.setItem('gbrain-dock-theme',mode)", mode)
-            for width, height in [(760,540), (1366,768), (1920,1080), (390,844)]:
+            for width, height in [(760,540), (1366,768), (1920,1080), (390,844), (277,600), (225,600)]:
                 page.set_viewport_size(dict(width=width, height=height))
                 sheet = Image.new("RGB", (1200, 5*360), "#ddd")
                 draw = ImageDraw.Draw(sheet)
                 page.goto(f"{base}/?qa={lang}-{mode}-{width}#settings")
                 page.wait_for_selector("#theme-mode",state="attached")
-                for i, view in enumerate(views):
+                # 360px 창의 1.3·1.6배 글자 크기에 해당하는 폭은 설정 화면만 검사
+                for i, view in enumerate(views if width >= 360 else ["settings"]):
                     # 첫 실행 리디렉션이 검사할 화면을 덮지 않도록 앱의 탐색을 기다린다.
                     page.evaluate("async view => (await import('/core.js')).navigateTo(view)",view)
                     page.evaluate("window.scrollTo(0,0)")
@@ -40,7 +41,7 @@ def inspect_views(page, base, out):
                       const errors = new Set(), html = document.documentElement;
                       if (window.__GBRAIN_DOCK_I18N__.lang !== lang || html.dataset.theme !== mode || location.hash !== '#'+view) errors.add('wrong state');
                       if (html.scrollWidth > innerWidth+1) errors.add('horizontal scroll');
-                      for (const el of document.querySelectorAll('#content :is(button,label,h1,h2,h3,p,select,input,.card,.set-row)')) {
+                      for (const el of document.querySelectorAll('#content :is(button,label,h1,h2,h3,p,select,input,.card,.set-row,.pill)')) {
                         const b = el.getBoundingClientRect(), name = el.id || el.classList[0] || el.tagName;
                         if (!el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) || !b.width || !b.height || b.bottom < 0 || b.top >= innerHeight) continue;
                         if (b.left < -1 || b.right > innerWidth+1) errors.add('outside '+name);
@@ -51,11 +52,11 @@ def inspect_views(page, base, out):
                           if (top && !el.contains(top) && !top.contains(el) && !top.closest('label')?.contains(el)) errors.add('covered '+name+' by '+(top.id || top.classList[0] || top.tagName));
                         }
                       }
-                      // 열이 눌려 글자가 세로로 쌓인 칸: 좁고(34px 미만) 높은(48px 초과) 글자 요소
+                      // 열이 눌려 글자가 세로로 쌓인 칸: 좁고(34px 미만, 제목은 64px 미만) 높은(48px 초과) 글자 요소
                       for (const el of document.querySelectorAll('#content :is(td,span,div)')) {
                         const box = el.getBoundingClientRect();
                         const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('');
-                        if (own.length >= 4 && box.width > 1 && box.width < 34 && box.height > 48 && el.checkVisibility({checkVisibilityCSS:true})) errors.add('squeezed '+(el.id || el.classList[0] || el.tagName));
+                        if (own.length >= 4 && box.width > 1 && box.width < (el.matches('.card-title,.set-name') ? 64 : 34) && box.height > 48 && el.checkVisibility({checkVisibilityCSS:true})) errors.add('squeezed '+(el.id || el.classList[0] || el.tagName));
                       }
                       return [...errors];
                     }""", [lang,mode,view])

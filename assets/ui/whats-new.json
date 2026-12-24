@@ -39,7 +39,8 @@
         "text": {
           "en": "If you close the window during first setup, the app opens on the remaining step next time.",
           "ko": "처음 설정 중에 창을 닫아도, 다시 열면 남은 단계부터 이어집니다.",
-          "zh-CN": "首次设置时即使关闭窗口，下次打开也会从剩下的步骤继续。"
+          "zh-CN": "首次设置时即使关闭窗口，下次打开也会从剩下的步骤继续。",
+          "ja": "初回設定の途中でウィンドウを閉じても、次に開くと残りの手順から再開します。"
         }
       },
       {
@@ -47,7 +48,8 @@
         "text": {
           "en": "A team brain that does not answer now says so in your language.",
           "ko": "팀 brain 서버가 응답하지 않으면 알아볼 수 있는 말로 알려 줍니다.",
-          "zh-CN": "团队 brain 服务器没有响应时，会用您的语言提示。"
+          "zh-CN": "团队 brain 服务器没有响应时，会用您的语言提示。",
+          "ja": "応答しないチームブレインは、設定した言語でそのことを知らせるようになりました。"
         }
       },
       {
@@ -55,7 +57,8 @@
         "text": {
           "en": "A five-digit port is no longer cut off in a very narrow window.",
           "ko": "창이 아주 좁아도 다섯 자리 포트 번호가 잘리지 않습니다.",
-          "zh-CN": "窗口很窄时，五位端口号不再被截断。"
+          "zh-CN": "窗口很窄时，五位端口号不再被截断。",
+          "ja": "非常に狭いウィンドウでも、5桁のポート番号が切れなくなりました。"
         }
       }
     ]
@@ -69,7 +72,8 @@
         "text": {
           "en": "Searching this computer while its server is off now says so and offers to start the server.",
           "ko": "이 PC의 서버가 꺼진 상태에서 검색하면, 꺼져 있다고 알려 주고 바로 켤 수 있습니다.",
-          "zh-CN": "本机服务器已关闭时进行搜索，现在会给出提示，并可直接启动服务器。"
+          "zh-CN": "本机服务器已关闭时进行搜索，现在会给出提示，并可直接启动服务器。",
+          "ja": "このパソコンのサーバーがオフのときに検索すると、そのことを知らせ、サーバーを起動できるようになりました。"
         }
       },
       {
@@ -77,7 +81,8 @@
         "text": {
           "en": "Number fields in Settings stay beside their titles at large text sizes.",
           "ko": "글자를 크게 해도 설정의 숫자 입력 칸이 제목 옆에 그대로 있습니다.",
-          "zh-CN": "使用大字号时，设置中的数字输入框仍与标题并排。"
+          "zh-CN": "使用大字号时，设置中的数字输入框仍与标题并排。",
+          "ja": "文字サイズを大きくしても、「設定」の数値入力欄がタイトルの横に表示されます。"
         }
       }
     ]
@@ -91,7 +96,8 @@
         "text": {
           "en": "Settings stay readable in a narrow window with large text.",
           "ko": "좁은 창에서 글자를 크게 해도 설정 화면이 깨지지 않습니다.",
-          "zh-CN": "在窄窗口中使用大字号时，设置页面也能正常阅读。"
+          "zh-CN": "在窄窗口中使用大字号时，设置页面也能正常阅读。",
+          "ja": "狭いウィンドウで文字を大きくしても、「設定」が読みやすいままになりました。"
         }
       },
       {
@@ -99,7 +105,8 @@
         "text": {
           "en": "At the smallest window size, tables no longer crush their columns into unreadable strips.",
           "ko": "창을 가장 작게 줄여도 표의 글자가 세로로 눌리지 않습니다.",
-          "zh-CN": "即使窗口缩到最小，表格文字也不会被挤成竖排。"
+          "zh-CN": "即使窗口缩到最小，表格文字也不会被挤成竖排。",
+          "ja": "最小のウィンドウサイズでも、表の列が読めないほど細くつぶれなくなりました。"
         }
       },
       {
@@ -107,7 +114,8 @@
         "text": {
           "en": "Moving back to the built-in database now works when your home folder is reached through a link.",
           "ko": "홈 폴더가 바로가기(링크)로 연결된 경우에도 내장 데이터베이스로 되돌릴 수 있습니다.",
-          "zh-CN": "当主目录通过链接访问时，也可以正常迁回内置数据库。"
+          "zh-CN": "当主目录通过链接访问时，也可以正常迁回内置数据库。",
+          "ja": "ホームフォルダーがリンク経由の場合も、内蔵データベースに戻せるようになりました。"
         }
       }
     ]
@@ -122,7 +130,8 @@
         "text": {
           "en": "Mac: GBrain-Dock can set up PostgreSQL on this computer for you, at first setup or in Settings. The built-in database stays the default.",
           "ko": "Mac: 처음 설정이나 설정 화면에서 GBrain-Dock이 이 컴퓨터에 PostgreSQL을 준비해 줄 수 있습니다. 기본은 그대로 내장 데이터베이스입니다.",
-          "zh-CN": "Mac：GBrain-Dock 可以在首次设置或设置页面中为您在本机准备 PostgreSQL。默认仍是内置数据库。"
+          "zh-CN": "Mac：GBrain-Dock 可以在首次设置或设置页面中为您在本机准备 PostgreSQL。默认仍是内置数据库。",
+          "ja": "Mac: 初回設定か「設定」で、GBrain-Dock がこのパソコンに PostgreSQL を用意できます。既定は引き続き内蔵データベースです。"
         }
       },
       {
@@ -130,7 +139,8 @@
         "text": {
           "en": "You can also start on a PostgreSQL server you already have, including one that already holds your brain.",
           "ko": "이미 쓰던 PostgreSQL 서버로 시작할 수 있고, 그 안의 브레인을 그대로 이어 쓸 수도 있습니다.",
-          "zh-CN": "也可以使用您已有的 PostgreSQL 服务器开始，包括其中已经保存大脑的服务器。"
+          "zh-CN": "也可以使用您已有的 PostgreSQL 服务器开始，包括其中已经保存大脑的服务器。",
+          "ja": "すでにある PostgreSQL サーバーでも始められます。ブレインが入っているサーバーもそのまま使えます。"
         }
       },
       {
@@ -138,7 +148,8 @@
         "text": {
           "en": "When the server is not going to start, setup, backup and restore now say why within seconds instead of after minutes.",
           "ko": "서버가 켜지지 않을 상황이면 설정·백업·복원이 몇 분 뒤가 아니라 몇 초 안에 이유를 알려 줍니다.",
-          "zh-CN": "当服务不会启动时，设置、备份和恢复会在几秒内说明原因，而不是几分钟之后。"
+          "zh-CN": "当服务不会启动时，设置、备份和恢复会在几秒内说明原因，而不是几分钟之后。",
+          "ja": "サーバーが起動できない場合、設定・バックアップ・復元は、数分後ではなく数秒で理由を示すようになりました。"
         }
       }
     ]
@@ -153,7 +164,8 @@
         "text": {
           "en": "After an update, a small card at the bottom left introduces one feature at a time. Try it opens a small window right there.",
           "ko": "업데이트한 뒤 왼쪽 아래 작은 카드가 새 기능을 하나씩 알려 줍니다. 써 보기를 누르면 그 자리에서 작은 창이 열립니다.",
-          "zh-CN": "更新后，左下角的小卡片会逐个介绍新功能。点击“试一试”即可在原处打开一个小窗口。"
+          "zh-CN": "更新后，左下角的小卡片会逐个介绍新功能。点击“试一试”即可在原处打开一个小窗口。",
+          "ja": "アップデート後、左下の小さなカードで新機能を1つずつ紹介します。「使ってみる」でその場に小さなウィンドウが開きます。"
         }
       },
       {
@@ -161,7 +173,8 @@
         "text": {
           "en": "Dashboard cards no longer leave one alone in a row, choices you cannot pick are gone, and the message for a stopped summary is in your language.",
           "ko": "대시보드 카드가 한 장만 따로 내려가지 않고, 고를 수 없는 선택지는 없앴으며, 요약이 멈췄을 때의 안내도 설정한 언어로 나옵니다.",
-          "zh-CN": "仪表盘卡片不再有单独一张落到下一行，移除了无法选择的选项，摘要中止时的提示也会用您设置的语言显示。"
+          "zh-CN": "仪表盘卡片不再有单独一张落到下一行，移除了无法选择的选项，摘要中止时的提示也会用您设置的语言显示。",
+          "ja": "ダッシュボードのカードが1枚だけ次の行に残らなくなり、選べない選択肢をなくし、要約が停止したときのメッセージも設定した言語で表示します。"
         }
       },
       {
@@ -169,7 +182,8 @@
         "text": {
           "en": "Windows: commands typed in a terminal show their result again.",
           "ko": "Windows: 터미널에서 친 명령의 결과가 다시 보입니다.",
-          "zh-CN": "Windows：在终端中输入的命令会重新显示结果。"
+          "zh-CN": "Windows：在终端中输入的命令会重新显示结果。",
+          "ja": "Windows: ターミナルで入力したコマンドの結果が再び表示されます。"
         }
       },
       {
@@ -177,7 +191,8 @@
         "text": {
           "en": "A folder you just added is indexed right away. You no longer need to press Index now.",
           "ko": "방금 추가한 폴더는 바로 색인됩니다. 지금 색인을 따로 누르지 않아도 됩니다.",
-          "zh-CN": "刚添加的文件夹会立即建立索引，无需再点击“立即索引”。"
+          "zh-CN": "刚添加的文件夹会立即建立索引，无需再点击“立即索引”。",
+          "ja": "追加したフォルダーはすぐにインデックスされます。「今すぐインデックス」を押す必要はありません。"
         }
       },
       {
@@ -185,7 +200,8 @@
         "text": {
           "en": "With no AI connected, session summaries are no longer reported as failed.",
           "ko": "AI를 연결하지 않았을 때 세션 요약이 실패로 표시되지 않습니다.",
-          "zh-CN": "未连接 AI 时，会话摘要不再显示为失败。"
+          "zh-CN": "未连接 AI 时，会话摘要不再显示为失败。",
+          "ja": "AI が未接続の場合、セッション要約が失敗と表示されなくなりました。"
         }
       },
       {
@@ -193,7 +209,8 @@
         "text": {
           "en": "Search by meaning no longer shows dates one day early.",
           "ko": "뜻으로 찾기 결과의 날짜가 하루 앞당겨 보이던 문제를 고쳤습니다.",
-          "zh-CN": "按含义搜索的结果日期不再提前一天显示。"
+          "zh-CN": "按含义搜索的结果日期不再提前一天显示。",
+          "ja": "意味検索の結果の日付が1日前にずれる問題を修正しました。"
         }
       },
       {
@@ -201,7 +218,8 @@
         "text": {
           "en": "Changing the language from the command line now also updates the running app.",
           "ko": "명령줄에서 언어를 바꾸면 켜져 있는 앱에도 바로 반영됩니다.",
-          "zh-CN": "在命令行中更改语言后，正在运行的应用也会立即更新。"
+          "zh-CN": "在命令行中更改语言后，正在运行的应用也会立即更新。",
+          "ja": "コマンドラインで言語を変更すると、実行中のアプリにも反映されます。"
         }
       },
       {
@@ -209,7 +227,8 @@
         "text": {
           "en": "macOS: the one-line uninstall command shows a readable list of what it will remove.",
           "ko": "macOS: 한 줄 삭제 명령이 지울 것을 읽기 쉬운 목록으로 보여 줍니다.",
-          "zh-CN": "macOS：一行卸载命令会用易读的列表显示将要删除的内容。"
+          "zh-CN": "macOS：一行卸载命令会用易读的列表显示将要删除的内容。",
+          "ja": "macOS: 1行のアンインストールコマンドが、削除するものを読みやすい一覧で表示します。"
         }
       }
     ]
@@ -223,7 +242,8 @@
         "text": {
           "en": "Claude Code and Codex conversations are now saved, a few minutes after they pause. They were not saved before. If you updated, turn it on from the dashboard.",
           "ko": "Claude Code와 Codex 대화가 이제 저장됩니다. 끝나고 몇 분 안에 저장되며, 이전에는 저장되지 않았습니다. 업데이트한 경우에는 대시보드에서 켜 주세요.",
-          "zh-CN": "Claude Code 和 Codex 的对话现在会在停下几分钟内保存，以前并没有保存。如果您是更新的用户，请在仪表板上开启。"
+          "zh-CN": "Claude Code 和 Codex 的对话现在会在停下几分钟内保存，以前并没有保存。如果您是更新的用户，请在仪表板上开启。",
+          "ja": "Claude Code と Codex の会話を、止まって数分後に保存するようになりました。以前は保存されていませんでした。アップデートした場合は、ダッシュボードでオンにしてください。"
         }
       },
       {
@@ -231,7 +251,8 @@
         "text": {
           "en": "Your brain can move from the built-in database to your own PostgreSQL server and back, as often as you want. Find it in Settings > Brain database. macOS for now; Windows later.",
           "ko": "브레인을 내장 데이터베이스에서 내 PostgreSQL 서버로 옮기고 다시 되돌릴 수 있습니다. 몇 번이든 됩니다. 설정 > 브레인 데이터베이스에서 합니다. 지금은 macOS에서 되며 Windows는 나중에 지원합니다.",
-          "zh-CN": "大脑可以从内置数据库迁移到您自己的 PostgreSQL 服务器，也可以迁回，次数不限。位置：设置 > 大脑数据库。目前支持 macOS，Windows 稍后支持。"
+          "zh-CN": "大脑可以从内置数据库迁移到您自己的 PostgreSQL 服务器，也可以迁回，次数不限。位置：设置 > 大脑数据库。目前支持 macOS，Windows 稍后支持。",
+          "ja": "ブレインを内蔵データベースから自分の PostgreSQL サーバーへ移し、何度でも戻せます。「設定」>「ブレインのデータベース」にあります。現在は macOS のみで、Windows は後日対応します。"
         }
       },
       {
@@ -239,7 +260,8 @@
         "text": {
           "en": "Custom setup (optional): a file on the computer can fill in or fix settings in advance, and the app can be installed without any questions.",
           "ko": "맞춤 설정(선택): 컴퓨터에 넣어 둔 파일로 설정을 미리 채우거나 고정할 수 있고, 아무것도 묻지 않는 설치도 됩니다.",
-          "zh-CN": "自定义配置（可选）：可以用电脑上的一个文件预先填写或固定设置，也可以在不提任何问题的情况下完成安装。"
+          "zh-CN": "自定义配置（可选）：可以用电脑上的一个文件预先填写或固定设置，也可以在不提任何问题的情况下完成安装。",
+          "ja": "カスタムセットアップ（任意）: パソコン上のファイルで設定をあらかじめ指定・固定でき、質問なしでインストールすることもできます。"
         }
       },
       {
@@ -247,7 +269,8 @@
         "text": {
           "en": "Back up your brain and restore it from Settings > Brain backup, with either database. Restoring keeps the brain you were using.",
           "ko": "설정 > 브레인 백업에서 브레인을 백업하고 복원할 수 있습니다. 두 데이터베이스 모두 됩니다. 복원해도 쓰던 브레인은 남습니다.",
-          "zh-CN": "可以在“设置 > 大脑备份”中备份和恢复大脑，两种数据库都支持。恢复时会保留之前使用的大脑。"
+          "zh-CN": "可以在“设置 > 大脑备份”中备份和恢复大脑，两种数据库都支持。恢复时会保留之前使用的大脑。",
+          "ja": "「設定」>「ブレインのバックアップ」で、どちらのデータベースでもブレインをバックアップ・復元できます。復元しても、使っていたブレインは残ります。"
         }
       },
       {
@@ -255,7 +278,8 @@
         "text": {
           "en": "Uninstalling with data removal now lists and removes the brain folders left by earlier moves. PostgreSQL databases are never deleted; the list shows them with the command to delete them yourself.",
           "ko": "삭제할 때 데이터까지 지우면, 이전에 옮기며 남은 브레인 폴더도 목록에 보이고 함께 지웁니다. PostgreSQL 데이터베이스는 지우지 않으며, 직접 지울 수 있는 명령을 함께 보여 줍니다.",
-          "zh-CN": "卸载并删除数据时，之前迁移留下的大脑文件夹也会列出并一并删除。PostgreSQL 数据库不会被删除，清单中会给出供您自行删除的命令。"
+          "zh-CN": "卸载并删除数据时，之前迁移留下的大脑文件夹也会列出并一并删除。PostgreSQL 数据库不会被删除，清单中会给出供您自行删除的命令。",
+          "ja": "データも削除してアンインストールすると、過去の移行で残ったブレインフォルダーを一覧に表示して削除します。PostgreSQL データベースは削除せず、ご自身で削除するためのコマンドを一覧に示します。"
         }
       },
       {
@@ -263,7 +287,8 @@
         "text": {
           "en": "A brain in a folder you chose yourself is no longer deleted when you remove the app with its data.",
           "ko": "직접 지정한 폴더에 있는 브레인은 데이터까지 삭제해도 지워지지 않습니다.",
-          "zh-CN": "位于您自己指定文件夹中的大脑，在删除应用及数据时不再被删除。"
+          "zh-CN": "位于您自己指定文件夹中的大脑，在删除应用及数据时不再被删除。",
+          "ja": "ご自身で選んだフォルダーにあるブレインは、データごとアプリを削除しても削除されなくなりました。"
         }
       },
       {
@@ -271,7 +296,8 @@
         "text": {
           "en": "If you installed gbrain yourself and point the app at your own brain folder, the app now asks before running its own jobs on that brain. Those jobs stay off until you switch them on.",
           "ko": "gbrain을 직접 설치했고 앱에 내 브레인 폴더를 지정했다면, 이제 앱이 그 브레인에서 자체 작업을 하기 전에 먼저 묻습니다. 켜기 전까지 작업은 꺼져 있습니다.",
-          "zh-CN": "如果您自行安装了 gbrain，并让应用指向您自己的大脑文件夹，应用现在会先询问，然后才在该大脑上运行自己的任务。开启之前这些任务保持关闭。"
+          "zh-CN": "如果您自行安装了 gbrain，并让应用指向您自己的大脑文件夹，应用现在会先询问，然后才在该大脑上运行自己的任务。开启之前这些任务保持关闭。",
+          "ja": "gbrain を自分でインストールしてアプリに自分のブレインフォルダーを指定している場合、アプリはそのブレインで独自のジョブを実行する前に確認します。オンにするまでジョブは実行されません。"
         }
       }
     ]
@@ -285,7 +311,8 @@
         "text": {
           "en": "Uninstalling with \"delete settings and data\" no longer deletes a brain you copied into the app. Only brains listed for deletion are removed.",
           "ko": "삭제할 때 '설정·데이터 삭제'를 골라도 앱으로 복사해 온 brain은 지워지지 않습니다. 삭제 목록에 표시된 brain만 지웁니다.",
-          "zh-CN": "卸载时选择“删除设置和数据”不再删除已复制到应用中的 brain，仅删除列入删除清单的 brain。"
+          "zh-CN": "卸载时选择“删除设置和数据”不再删除已复制到应用中的 brain，仅删除列入删除清单的 brain。",
+          "ja": "「設定とデータを削除」してアンインストールしても、アプリにコピーした brain は削除されなくなりました。削除するのは削除対象に表示された brain だけです。"
         }
       },
       {
@@ -293,7 +320,8 @@
         "text": {
           "en": "While a brain is being copied, AI tools keep their own connection until the app's connection is ready.",
           "ko": "brain을 복사하는 동안 AI 도구는 앱 연결이 준비될 때까지 기존 연결을 그대로 씁니다.",
-          "zh-CN": "复制 brain 期间，AI 工具会保留原有连接，直到应用的连接就绪。"
+          "zh-CN": "复制 brain 期间，AI 工具会保留原有连接，直到应用的连接就绪。",
+          "ja": "brain のコピー中、AIツールはアプリの接続が準備できるまで元の接続を使い続けます。"
         }
       },
       {
@@ -301,7 +329,8 @@
         "text": {
           "en": "\"Copy it\" goes straight to the check of this PC and says that AI tools will use the copy.",
           "ko": "'복사하기'를 누르면 바로 이 PC 확인 화면으로 가고, AI 도구가 복사본을 쓰게 된다고 안내합니다.",
-          "zh-CN": "点击“复制”会直接进入本机检查页面，并说明 AI 工具将改用副本。"
+          "zh-CN": "点击“复制”会直接进入本机检查页面，并说明 AI 工具将改用副本。",
+          "ja": "「コピーする」を押すとすぐにこのパソコンの確認に進み、AIツールがコピーを使うことを案内します。"
         }
       },
       {
@@ -309,7 +338,8 @@
         "text": {
           "en": "A settings file placed before the first run no longer turns off secret masking.",
           "ko": "첫 실행 전에 넣어 둔 설정 파일이 비밀값 가리기를 끄지 않습니다.",
-          "zh-CN": "首次运行前放置的设置文件不再关闭机密信息遮盖。"
+          "zh-CN": "首次运行前放置的设置文件不再关闭机密信息遮盖。",
+          "ja": "初回起動前に置いた設定ファイルによって、秘密情報のマスキングがオフになることがなくなりました。"
         }
       }
     ]
@@ -323,7 +353,8 @@
         "text": {
           "en": "If the browser does not open on macOS, the app now shows the address so you can open it yourself.",
           "ko": "macOS에서 브라우저가 열리지 않으면 직접 열 수 있게 주소를 보여 줍니다.",
-          "zh-CN": "在 macOS 上浏览器未打开时，应用会显示地址，方便您自行打开。"
+          "zh-CN": "在 macOS 上浏览器未打开时，应用会显示地址，方便您自行打开。",
+          "ja": "macOS でブラウザーが開かない場合、手動で開けるようにアドレスを表示します。"
         }
       },
       {
@@ -331,7 +362,8 @@
         "text": {
           "en": "On Windows, when a window from an older version is still open, the app says so instead of reporting that it opened.",
           "ko": "Windows에서 이전 버전의 창이 남아 있으면 열었다고 하지 않고 그 사실을 알려 줍니다.",
-          "zh-CN": "在 Windows 上若仍有旧版本窗口未关闭，应用会如实提示，而不是显示已打开。"
+          "zh-CN": "在 Windows 上若仍有旧版本窗口未关闭，应用会如实提示，而不是显示已打开。",
+          "ja": "Windows で以前のバージョンのウィンドウが開いたままの場合、開いたと表示せず、そのことを知らせます。"
         }
       }
     ]
@@ -345,7 +377,8 @@
         "text": {
           "en": "Nothing changes inside the app in this version. Only the download page was updated.",
           "ko": "이 버전은 앱 안에서 달라진 것이 없고, 다운로드 페이지만 바뀌었습니다.",
-          "zh-CN": "此版本应用内没有变化，仅更新了下载页面。"
+          "zh-CN": "此版本应用内没有变化，仅更新了下载页面。",
+          "ja": "このバージョンではアプリ内の変更はありません。ダウンロードページのみ更新しました。"
         }
       }
     ]
@@ -359,7 +392,8 @@
         "text": {
           "en": "First setup headings now match the step you are on, and the last step has a single Done button.",
           "ko": "첫 설정의 제목이 지금 단계에 맞게 바뀌고, 마지막 단계의 버튼은 ‘완료’ 하나입니다.",
-          "zh-CN": "初始设置的标题与当前步骤一致，最后一步只保留一个“完成”按钮。"
+          "zh-CN": "初始设置的标题与当前步骤一致，最后一步只保留一个“完成”按钮。",
+          "ja": "初回設定の見出しが現在の手順に合うようになり、最後の手順のボタンは「完了」1つになりました。"
         }
       }
     ]
@@ -373,7 +407,8 @@
         "text": {
           "en": "The last setup step no longer asks you to connect an AI when one is already connected.",
           "ko": "AI가 이미 연결돼 있으면 첫 설정 마지막 단계에서 AI를 연결하라고 하지 않습니다.",
-          "zh-CN": "已连接 AI 时，初始设置的最后一步不再提示连接 AI。"
+          "zh-CN": "已连接 AI 时，初始设置的最后一步不再提示连接 AI。",
+          "ja": "AI がすでに接続されている場合、設定の最後の手順で AI の接続を求めなくなりました。"
         }
       }
     ]
@@ -387,7 +422,8 @@
         "text": {
           "en": "More keys and tokens (GitHub, Google, AWS, Slack, npm, PyPI) are now hidden in saved conversations and logs.",
           "ko": "저장되는 대화와 로그에서 더 많은 키와 토큰(GitHub, Google, AWS, Slack, npm, PyPI)을 가립니다.",
-          "zh-CN": "保存的对话和日志现在会隐藏更多密钥和令牌（GitHub、Google、AWS、Slack、npm、PyPI）。"
+          "zh-CN": "保存的对话和日志现在会隐藏更多密钥和令牌（GitHub、Google、AWS、Slack、npm、PyPI）。",
+          "ja": "保存する会話とログで、より多くのキーとトークン（GitHub、Google、AWS、Slack、npm、PyPI）を隠すようになりました。"
         }
       }
     ]
@@ -401,7 +437,8 @@
         "text": {
           "en": "Fixed the app window staying on \"Loading\" after updating to 0.33.2.",
           "ko": "0.33.2로 업데이트하면 화면이 ‘불러오는 중’에서 멈추던 문제를 고쳤습니다.",
-          "zh-CN": "修复更新到 0.33.2 后界面一直停留在“加载中”的问题。"
+          "zh-CN": "修复更新到 0.33.2 后界面一直停留在“加载中”的问题。",
+          "ja": "0.33.2 へのアップデート後、アプリが「読み込み中」のままになる問題を修正しました。"
         }
       }
     ]
@@ -415,7 +452,8 @@
         "text": {
           "en": "Without an AI connection, setup and the dashboard no longer promise summaries: they say conversations are saved and searchable, with a button to connect an AI.",
           "ko": "AI를 연결하지 않았으면 첫 설정과 대시보드가 요약을 약속하지 않습니다. 대화를 저장하고 검색할 수 있다고 알려 주고, AI를 연결하는 버튼을 둡니다.",
-          "zh-CN": "未连接 AI 时，初始设置和仪表板不再承诺生成摘要，而是说明对话会保存并可搜索，并提供连接 AI 的按钮。"
+          "zh-CN": "未连接 AI 时，初始设置和仪表板不再承诺生成摘要，而是说明对话会保存并可搜索，并提供连接 AI 的按钮。",
+          "ja": "AI が未接続の場合、初回設定とダッシュボードは要約を約束せず、会話は保存して検索できることを伝え、AI を接続するボタンを表示します。"
         }
       }
     ]
@@ -429,7 +467,8 @@
         "text": {
           "en": "While the app restarts its own server, AI tools shows that the server is preparing instead of a failed connection.",
           "ko": "앱이 서버를 다시 켜는 동안 AI 도구 연결 화면이 ‘연결 실패’ 대신 ‘서버 준비 중’으로 보입니다.",
-          "zh-CN": "应用重启服务器期间，AI 工具页面显示“服务器准备中”，不再显示连接失败。"
+          "zh-CN": "应用重启服务器期间，AI 工具页面显示“服务器准备中”，不再显示连接失败。",
+          "ja": "アプリが自身のサーバーを再起動している間、AIツール画面は接続失敗ではなく「サーバー準備中」と表示します。"
         }
       },
       {
@@ -437,7 +476,8 @@
         "text": {
           "en": "Sessions says when past conversations are waiting to be imported, and setup shows them as a count of conversations.",
           "ko": "불러오지 않은 지난 대화가 있으면 세션 정리에서 바로 알려 주고, 첫 설정은 대화 개수로 보여 줍니다.",
-          "zh-CN": "有未导入的历史对话时，会话整理会直接提示；初始设置以对话数量显示。"
+          "zh-CN": "有未导入的历史对话时，会话整理会直接提示；初始设置以对话数量显示。",
+          "ja": "取り込み待ちの過去の会話があると「セッション」で知らせ、初回設定では会話の件数で表示します。"
         }
       },
       {
@@ -445,7 +485,8 @@
         "text": {
           "en": "A new install no longer starts with a new-feature card, and the folder suggestion buttons stay on one line.",
           "ko": "새로 설치하면 새 기능 카드가 뜨지 않고, 폴더 추천 버튼이 한 줄에 함께 있습니다.",
-          "zh-CN": "新安装不再弹出新功能卡片，文件夹建议按钮保持在同一行。"
+          "zh-CN": "新安装不再弹出新功能卡片，文件夹建议按钮保持在同一行。",
+          "ja": "新規インストール直後に新機能カードが表示されなくなり、フォルダー提案のボタンは1行に並びます。"
         }
       }
     ]
@@ -459,7 +500,8 @@
         "text": {
           "en": "Dashboard cards share one layout with seven status words, relative times and headings for engine, knowledge and connections.",
           "ko": "대시보드 카드가 같은 모양이 되었습니다. 상태 말은 일곱 가지로 정리하고, 시간은 ‘몇 분 전’으로 보여 주며, 엔진·내 지식·연결로 묶었습니다.",
-          "zh-CN": "仪表板卡片采用统一布局：七种状态用语、相对时间，并按引擎、知识、连接分组。"
+          "zh-CN": "仪表板卡片采用统一布局：七种状态用语、相对时间，并按引擎、知识、连接分组。",
+          "ja": "ダッシュボードのカードを同じレイアウトに統一し、7種類の状態表示、相対時刻、「エンジン」「知識」「接続」の見出しを採用しました。"
         }
       },
       {
@@ -467,7 +509,8 @@
         "text": {
           "en": "A failed documents import is no longer shown on the Session summary card.",
           "ko": "문서 가져오기 실패가 세션 요약 카드에 나타나지 않습니다.",
-          "zh-CN": "文档导入失败不再显示在会话摘要卡片上。"
+          "zh-CN": "文档导入失败不再显示在会话摘要卡片上。",
+          "ja": "ドキュメント取り込みの失敗が、セッション要約のカードに表示されなくなりました。"
         }
       }
     ]
@@ -481,7 +524,8 @@
         "text": {
           "en": "Importing a large folder into your own Postgres brain no longer loses about half of the files.",
           "ko": "내 Postgres 브레인에 큰 폴더를 가져올 때 파일의 절반가량이 빠지지 않습니다.",
-          "zh-CN": "向自己的 Postgres 大脑导入大型文件夹时，不再丢失约一半文件。"
+          "zh-CN": "向自己的 Postgres 大脑导入大型文件夹时，不再丢失约一半文件。",
+          "ja": "大きなフォルダーを自分の Postgres ブレインに取り込むとき、ファイルの約半分が失われる問題を修正しました。"
         }
       },
       {
@@ -489,7 +533,8 @@
         "text": {
           "en": "The Later button of the folder suggestion stays next to the other button.",
           "ko": "추천 폴더 안내의 ‘나중에’ 버튼이 옆 버튼과 함께 있습니다.",
-          "zh-CN": "文件夹建议中的“稍后”按钮与另一个按钮保持在一起。"
+          "zh-CN": "文件夹建议中的“稍后”按钮与另一个按钮保持在一起。",
+          "ja": "フォルダー提案の「後で」ボタンが、もう一方のボタンの横に表示されます。"
         }
       }
     ]
@@ -503,7 +548,8 @@
         "text": {
           "en": "The search by meaning status line no longer stays at waiting.",
           "ko": "의미 검색 상태 줄이 ‘대기’에 머물지 않습니다.",
-          "zh-CN": "语义搜索状态行不再停留在等待中。"
+          "zh-CN": "语义搜索状态行不再停留在等待中。",
+          "ja": "意味検索の状態表示が「待機中」のままになる問題を修正しました。"
         }
       }
     ]
@@ -517,7 +563,8 @@
         "text": {
           "en": "Buttons respond to presses, progress bars fill smoothly and dialogs fade (off with reduce motion).",
           "ko": "버튼 눌림, 진행 막대, 창 전환에 움직임이 생겼습니다. 동작 줄이기를 켜면 꺼집니다.",
-          "zh-CN": "按钮、进度条和对话框加入了过渡效果（开启减弱动态效果时关闭）。"
+          "zh-CN": "按钮、进度条和对话框加入了过渡效果（开启减弱动态效果时关闭）。",
+          "ja": "ボタンが押下に反応し、進行バーは滑らかに進み、ダイアログはフェードします（視差効果を減らす設定ではオフ）。"
         }
       },
       {
@@ -525,7 +572,8 @@
         "text": {
           "en": "Small windows keep the menu at the side.",
           "ko": "작은 창에서도 메뉴가 옆에 남습니다.",
-          "zh-CN": "小窗口中菜单仍保留在侧边。"
+          "zh-CN": "小窗口中菜单仍保留在侧边。",
+          "ja": "小さいウィンドウでもメニューは横に表示されます。"
         }
       }
     ]
@@ -539,7 +587,8 @@
         "text": {
           "en": "A password inside a download address is no longer printed in error messages or progress lines.",
           "ko": "내려받기 주소에 넣은 비밀번호가 오류 문구와 진행 줄에 표시되지 않습니다.",
-          "zh-CN": "下载地址中的密码不再出现在错误信息或进度行中。"
+          "zh-CN": "下载地址中的密码不再出现在错误信息或进度行中。",
+          "ja": "ダウンロードアドレスに含まれるパスワードが、エラーメッセージや進行状況に表示されなくなりました。"
         }
       }
     ]
@@ -553,7 +602,8 @@
         "text": {
           "en": "Use without AI is a choice in first run and Settings.",
           "ko": "첫 실행과 설정에서 ‘AI 없이 사용’을 고를 수 있습니다.",
-          "zh-CN": "首次运行和设置中可以选择不使用 AI。"
+          "zh-CN": "首次运行和设置中可以选择不使用 AI。",
+          "ja": "初回起動と「設定」で「AIなしで使う」を選べます。"
         }
       },
       {
@@ -561,7 +611,8 @@
         "text": {
           "en": "The Claude Code subscription is offered only when claude is signed in.",
           "ko": "Claude Code 구독은 claude에 로그인돼 있을 때만 제안합니다.",
-          "zh-CN": "仅当 claude 已登录时才提供 Claude Code 订阅选项。"
+          "zh-CN": "仅当 claude 已登录时才提供 Claude Code 订阅选项。",
+          "ja": "Claude Code のサブスクリプションは、claude にサインインしている場合にのみ提案します。"
         }
       }
     ]
@@ -575,7 +626,8 @@
         "text": {
           "en": "A folder import where only some files failed is logged as partial, with the real cause.",
           "ko": "일부 파일만 실패한 가져오기는 ‘부분 성공’으로 남고 실제 원인이 적힙니다.",
-          "zh-CN": "仅部分文件失败的导入记录为部分完成，并给出真实原因。"
+          "zh-CN": "仅部分文件失败的导入记录为部分完成，并给出真实原因。",
+          "ja": "一部のファイルだけが失敗したフォルダー取り込みは、「一部成功」として実際の原因とともに記録します。"
         }
       }
     ]
@@ -589,7 +641,8 @@
         "text": {
           "en": "The Logs screen shows why the latest background job failed.",
           "ko": "로그 화면에서 최근 실패한 작업의 원인을 볼 수 있습니다.",
-          "zh-CN": "日志界面显示最近失败的后台任务原因。"
+          "zh-CN": "日志界面显示最近失败的后台任务原因。",
+          "ja": "「ログ」画面で、直近のバックグラウンドジョブが失敗した理由を確認できます。"
         }
       },
       {
@@ -597,7 +650,8 @@
         "text": {
           "en": "The check command also checks the gbrain install source.",
           "ko": "점검 명령이 gbrain 설치 원본도 확인합니다.",
-          "zh-CN": "检查命令现在也检查 gbrain 安装来源。"
+          "zh-CN": "检查命令现在也检查 gbrain 安装来源。",
+          "ja": "チェックコマンドが gbrain のインストール元も確認します。"
         }
       }
     ]
@@ -611,7 +665,8 @@
         "text": {
           "en": "On a company network, the check command shows which proxy, certificate and mirror settings are on and tries each one.",
           "ko": "회사 네트워크에서 점검 명령이 켜져 있는 프록시·인증서·미러 설정을 보여 주고 하나씩 확인합니다.",
-          "zh-CN": "在公司网络中，检查命令会显示已启用的代理、证书和镜像设置，并逐一测试。"
+          "zh-CN": "在公司网络中，检查命令会显示已启用的代理、证书和镜像设置，并逐一测试。",
+          "ja": "社内ネットワークでは、チェックコマンドが有効なプロキシ、証明書、ミラーの設定を表示し、それぞれ試します。"
         }
       }
     ]
@@ -625,7 +680,8 @@
         "text": {
           "en": "See what changed after each update, here and on the Update page.",
           "ko": "업데이트할 때마다 달라진 점을 여기와 업데이트 화면에서 볼 수 있습니다.",
-          "zh-CN": "每次更新后，可在此处和更新页面查看变化。"
+          "zh-CN": "每次更新后，可在此处和更新页面查看变化。",
+          "ja": "アップデートごとの変更点を、ここと「アップデート」ページで確認できます。"
         }
       },
       {
@@ -633,7 +689,8 @@
         "text": {
           "en": "The log export starts with a list of recent background jobs and why any of them failed.",
           "ko": "로그 내보내기 첫머리에 최근 작업 목록과 실패 원인이 적힙니다.",
-          "zh-CN": "导出的日志开头会列出最近的后台任务及失败原因。"
+          "zh-CN": "导出的日志开头会列出最近的后台任务及失败原因。",
+          "ja": "ログの書き出しの先頭に、最近のバックグラウンドジョブと失敗理由の一覧を記載します。"
         }
       },
       {
@@ -641,7 +698,8 @@
         "text": {
           "en": "When the engine restarts, the dashboard cards reload by themselves instead of keeping an error.",
           "ko": "엔진이 다시 시작해도 대시보드 카드가 오류를 띄운 채 남지 않고 스스로 다시 불러옵니다.",
-          "zh-CN": "引擎重启后，仪表板卡片会自动重新加载，不再停留在错误状态。"
+          "zh-CN": "引擎重启后，仪表板卡片会自动重新加载，不再停留在错误状态。",
+          "ja": "エンジンが再起動すると、ダッシュボードのカードはエラーのまま残らず自動で再読み込みします。"
         }
       }
     ]
@@ -655,7 +713,8 @@
         "text": {
           "en": "Reset settings to defaults, with a preview of what changes and a backup you can restore.",
           "ko": "설정을 기본값으로 되돌릴 수 있습니다. 바뀌는 항목을 먼저 보여 주고, 되살릴 수 있는 백업을 남깁니다.",
-          "zh-CN": "可将设置恢复为默认值，先预览变化，并保留可还原的备份。"
+          "zh-CN": "可将设置恢复为默认值，先预览变化，并保留可还原的备份。",
+          "ja": "変更内容を事前に確認し、復元できるバックアップを作成して、設定を既定値に戻せます。"
         }
       },
       {
@@ -663,7 +722,8 @@
         "text": {
           "en": "The uninstall window opens right away and fills in folder sizes as they are measured.",
           "ko": "제거 창이 바로 열리고, 폴더 크기는 재는 대로 채워집니다.",
-          "zh-CN": "卸载窗口立即打开，文件夹大小在统计完成后填入。"
+          "zh-CN": "卸载窗口立即打开，文件夹大小在统计完成后填入。",
+          "ja": "アンインストール画面がすぐに開き、フォルダーのサイズは測定でき次第表示します。"
         }
       }
     ]
@@ -677,7 +737,8 @@
         "text": {
           "en": "Keep any single session in the session cleanup list.",
           "ko": "세션 정리 목록에서 원하는 세션만 남겨 둘 수 있습니다.",
-          "zh-CN": "在会话清理列表中可单独保留任意会话。"
+          "zh-CN": "在会话清理列表中可单独保留任意会话。",
+          "ja": "セッション整理の一覧で、任意のセッションを残せます。"
         }
       },
       {
@@ -685,7 +746,8 @@
         "text": {
           "en": "Sessions that hold only greetings or very short replies are not saved or summarized.",
           "ko": "인사나 아주 짧은 답만 있는 세션은 저장하거나 요약하지 않습니다.",
-          "zh-CN": "只包含问候或极短回复的会话不再保存和总结。"
+          "zh-CN": "只包含问候或极短回复的会话不再保存和总结。",
+          "ja": "挨拶やごく短い返答だけのセッションは、保存も要約もしません。"
         }
       },
       {
@@ -693,7 +755,8 @@
         "text": {
           "en": "Following the system language now uses your computer's language.",
           "ko": "'시스템 언어 따르기'가 컴퓨터 언어를 제대로 따릅니다.",
-          "zh-CN": "“跟随系统语言”现在会使用电脑的语言。"
+          "zh-CN": "“跟随系统语言”现在会使用电脑的语言。",
+          "ja": "「システム言語に従う」が、お使いのパソコンの言語を使うようになりました。"
         }
       }
     ]

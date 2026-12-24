@@ -1,5 +1,6 @@
 // Mock sessions overview for the dev server (--mock): a fixed list over four tools, filtered like the engine does.
 
+import { SESSION_COPY_KEEP_DAYS } from "../../maintenance/session-copies.ts";
 import { CLEANUP_RESTORE_HOURS, type SessionCleanupCandidate, type SessionCleanupPlan, type SessionCleanupResult, type SessionCounts, type SessionListItem, type SessionRestoreResult, type SessionSkipReason, type SessionsOverview, type SessionToolCounts } from "../../core/sessions-overview.ts";
 
 const HOUR = 3_600_000;
@@ -74,7 +75,7 @@ export function mockSessionCleanupPlan(): SessionCleanupPlan {
   const byReason: Record<SessionSkipReason, number> = { "tool-folder": 0, "tool-instruction": 0, "greeting-only": 0, empty: 0 };
   const candidates = state.isRemoved ? [] : CLEANUP_SEEDS.map(([reason, title], index): SessionCleanupCandidate => ({ sessionId: `mock-skip-${index}`, tool: "claude-code", title, cwd: null, reason, slugs: [`sessions/claude-code/2026-12-17/skip${index}`], worklog: null })).filter((candidate) => !state.kept.has(candidate.sessionId));
   for (const candidate of candidates) byReason[candidate.reason]++;
-  return { candidates, byReason, pages: candidates.length, restoreHours: CLEANUP_RESTORE_HOURS, restorablePages: state.isRemoved ? CLEANUP_SEEDS.length : 0 };
+  return { candidates, byReason, pages: candidates.length, restoreHours: CLEANUP_RESTORE_HOURS, restorablePages: state.isRemoved ? CLEANUP_SEEDS.length : 0, copyKeepDays: SESSION_COPY_KEEP_DAYS, latestCopy: state.isRemoved ? { folder: "C:\\Users\\me\\.gbrain-dock\\backups\\session-cleanup-2026-12-25", deleteAfter: "2027-01-24T00:00:00.000Z" } : null };
 }
 
 export function mockKeepSession(sessionId: string): SessionCleanupPlan {
@@ -84,7 +85,7 @@ export function mockKeepSession(sessionId: string): SessionCleanupPlan {
 
 export function mockCleanupSessions(): SessionCleanupResult {
   state.isRemoved = true;
-  return { removedSessions: CLEANUP_SEEDS.length, removedPages: CLEANUP_SEEDS.length, failures: [], restoreHours: CLEANUP_RESTORE_HOURS };
+  return { removedSessions: CLEANUP_SEEDS.length, removedPages: CLEANUP_SEEDS.length, failures: [], restoreHours: CLEANUP_RESTORE_HOURS, copyKeepDays: SESSION_COPY_KEEP_DAYS };
 }
 
 export function mockRestoreSessionCleanup(): SessionRestoreResult {

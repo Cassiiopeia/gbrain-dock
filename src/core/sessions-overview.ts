@@ -89,6 +89,10 @@ export interface SessionCleanupPlan {
   restoreHours: number;
   /** Pages removed by cleanups inside the recovery window: what a restore would put back. */
   restorablePages: number;
+  /** Days the copy of the removed pages is kept. */
+  copyKeepDays: number;
+  /** The newest copy of removed pages still on disk. */
+  latestCopy: { folder: string; deleteAfter: string } | null;
 }
 
 export interface SessionCleanupResult {
@@ -96,6 +100,9 @@ export interface SessionCleanupResult {
   removedPages: number;
   failures: { sessionId: string; reason: string }[];
   restoreHours: number;
+  /** The folder holding the removed pages; absent when there was nothing to remove. */
+  copyFolder?: string;
+  copyKeepDays: number;
 }
 
 export interface SessionRestoreResult {

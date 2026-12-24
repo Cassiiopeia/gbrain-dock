@@ -4,6 +4,7 @@
 // The data stays unless chosen: --remove-data (gbrain-dock settings, API key, logs), --remove-brain (saved pages and memories),
 // --remove-ollama (Ollama and models). --ask opens a window to choose them (what the Uninstall button of Apps & features runs).
 
+import { sessionCopiesRoot } from "../maintenance/session-copies.ts";
 import { runRecordedStep, startAction, type Action } from "../core/action-log.ts";
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
@@ -262,6 +263,7 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
     removeStartMenuShortcut(ctx, { platform: deps.platform });
   });
   const removeDir = deps.removeDir ?? removeFolder;
+  await attempt("removed conversation copies", async () => removeDir(sessionCopiesRoot(ctx)));
   if (choices.ollama) await attempt("ollama", async () => (deps.removeDir ? undefined : await stopOllama(ctx, ollamaDirs, platform, stopProcesses)));
   if (choices.ollama) for (const dir of ollamaDirs) await attempt(`ollama ${dir}`, async () => removeDir(dir));
   // Only a brain gbrain-dock created goes; the plan keeps any other, whatever was asked

@@ -5,6 +5,7 @@ import { LOCALE, t } from "../i18n.js";
 import { apiFetch, closeModal, esc, openModal, renderCurrentView, showToast, withBusy } from "../core.js";
 import { skelCard } from "../loader.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
+import { dayText } from "./memory-detail.js";
 
 const num = (value) => value.toLocaleString(LOCALE);
 
@@ -30,7 +31,7 @@ async function removeSessions(button) {
       const result = await apiFetch("/api/sessions/cleanup", { method: "POST", body: "{}" });
       const text = result.failures.length
         ? t("sessionsCleanup.removedPartly", { sessions: num(result.removedSessions), failed: num(result.failures.length) })
-        : t("sessionsCleanup.removed", { sessions: num(result.removedSessions), hours: result.restoreHours });
+        : t("sessionsCleanup.removed", { sessions: num(result.removedSessions), hours: result.restoreHours, days: result.copyKeepDays });
       showToast(text, result.failures.length ? "err" : "ok");
     } catch (error) {
       showToast(error.message, "err");
@@ -62,7 +63,7 @@ async function keep(button) {
 function confirmRemoval(plan) {
   openModal({
     title: t("sessionsCleanup.confirmTitle", { count: num(plan.candidates.length) }),
-    bodyHtml: `${reasonListHtml(plan)}${candidateListHtml(plan)}<p>${esc(t("sessionsCleanup.confirmText", { pages: num(plan.pages), hours: plan.restoreHours }))}</p>`,
+    bodyHtml: `${reasonListHtml(plan)}${candidateListHtml(plan)}<p>${esc(t("sessionsCleanup.confirmText", { pages: num(plan.pages), hours: plan.restoreHours }))}</p><p class="muted">${esc(t("sessionsCleanup.copyNote", { days: plan.copyKeepDays }))}</p>`,
     footerButtons: [
       { label: t("sessionsCleanup.cancel"), onClick: closeModal },
       { label: t("sessionsCleanup.confirmButton"), cls: "btn-danger", onClick: (event) => void removeSessions(event.target) },
@@ -86,7 +87,7 @@ async function putBack(button) {
   });
 }
 
-/** Nothing to remove and nothing to put back: the section is not shown at all. */
+/** Nothing to remove, put back or keep a copy of: the section is not shown at all. */
 function cleanupHtml(plan) {
   const rows = [];
   if (plan.candidates.length) {
@@ -101,6 +102,13 @@ function cleanupHtml(plan) {
       label: t("sessionsCleanup.restoreLabel"),
       help: t("sessionsCleanup.restoreHelp", { pages: num(plan.restorablePages), hours: plan.restoreHours }),
       control: `<button class="btn btn-sm" type="button" data-cleanup-restore>${t("sessionsCleanup.restore")}</button>`,
+    }));
+  }
+  if (plan.latestCopy) {
+    rows.push(rowHtml({
+      label: t("sessionsCleanup.copyLabel"),
+      help: t("sessionsCleanup.copyHelp", { folder: plan.latestCopy.folder, date: dayText(plan.latestCopy.deleteAfter) }),
+      control: "",
     }));
   }
   return rows.length ? sectionHtml({ title: t("sessionsCleanup.title"), concept: "store" }, rows) : "";

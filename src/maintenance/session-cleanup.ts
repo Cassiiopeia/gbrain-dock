@@ -1,5 +1,6 @@
 // Cleanup of sessions already stored that are no conversation of a person: found with the rules of the import,
 // removed softly (gbrain keeps a deleted page for 72 hours) and put back from the record the removal leaves in the state folder.
+// Before a removal the pages are copied (session-copies.ts), so they outlive gbrain's window.
 
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -8,6 +9,7 @@ import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import { CLEANUP_RESTORE_HOURS, type SessionCleanupCandidate, type SessionCleanupPlan, type SessionCleanupResult, type SessionRestoreResult, type SessionSkipReason } from "../core/sessions-overview.ts";
 import { loadSessionRows, worklogKey, worklogsOf } from "./captures.ts";
 import { callWrite, type McpClient } from "./mcp-client.ts";
+import { listSessionCopies, newCopyFolder, pruneSessionCopies, SESSION_COPY_KEEP_DAYS, writeSessionCopy } from "./session-copies.ts";
 import { skipReasonsOfRows } from "./session-skip.ts";
 
 interface RemovalRun {
@@ -20,6 +22,16 @@ const HOUR_MS = 3_600_000;
 
 export function cleanupRecordPath(ctx: Pick<Ctx, "stateDir">): string {
   return join(ctx.stateDir, "session-cleanup.json");
+}
+
+/** The pages as gbrain holds them now; a page that is already gone has nothing to keep. */
+async function readPages(mcp: McpClient, slugs: string[]): Promise<{ slug: string; page: unknown }[]> {
+  const pages: { slug: string; page: unknown }[] = [];
+  for (const slug of slugs) {
+    const page = await mcp.callTool("get_page", { slug }, { missingOk: true });
+    if (page !== null) pages.push({ slug, page });
+  }
+  return pages;
 }
 
 /** Removals still inside gbrain's recovery window; an unreadable record counts as none. */
@@ -38,7 +50,7 @@ function writeRuns(ctx: Ctx, runs: RemovalRun[]): void {
 export function planCleanup(ctx: Ctx): SessionCleanupPlan {
   const byReason: Record<SessionSkipReason, number> = { "tool-folder": 0, "tool-instruction": 0, "greeting-only": 0, empty: 0 };
   const restorablePages = readRecentRuns(ctx).reduce((sum, run) => sum + run.slugs.length, 0);
-  const plan: SessionCleanupPlan = { candidates: [], byReason, pages: 0, restoreHours: CLEANUP_RESTORE_HOURS, restorablePages };
+  const plan: SessionCleanupPlan = { candidates: [], byReason, pages: 0, restoreHours: CLEANUP_RESTORE_HOURS, restorablePages, copyKeepDays: SESSION_COPY_KEEP_DAYS, latestCopy: listSessionCopies(ctx)[0] ?? null };
   // No content folder yet (or no sessions folder): gbrain stored nothing, so there is nothing to clean.
   const loaded = loadSessionRows(ctx);
   if (!loaded) return plan;
@@ -57,14 +69,19 @@ export function planCleanup(ctx: Ctx): SessionCleanupPlan {
   return plan;
 }
 
-/** Soft-deletes the planned sessions and their worklog pages; the removed slugs are recorded so restoreCleanup can put them back. */
+/** Copies, then soft-deletes the planned sessions and their worklog pages; the removed slugs are recorded so restoreCleanup can put them back. */
 export async function applyCleanup(ctx: Ctx, mcp: McpClient, log: (line: string) => void = () => {}): Promise<SessionCleanupResult> {
   const plan = planCleanup(ctx);
-  const result: SessionCleanupResult = { removedSessions: 0, removedPages: 0, failures: [], restoreHours: CLEANUP_RESTORE_HOURS };
+  const result: SessionCleanupResult = { removedSessions: 0, removedPages: 0, failures: [], restoreHours: CLEANUP_RESTORE_HOURS, copyKeepDays: SESSION_COPY_KEEP_DAYS };
   const removedSlugs: string[] = [];
-  for (const candidate of plan.candidates) {
+  const copyFolder = newCopyFolder(ctx);
+  pruneSessionCopies(ctx, log);
+  for (const [number, candidate] of plan.candidates.entries()) {
     const slugs = candidate.worklog ? [...candidate.slugs, candidate.worklog] : candidate.slugs;
     try {
+      // Copy on disk first (conversation text, this user only): a session whose copy fails is not removed
+      writeSessionCopy(copyFolder, number + 1, candidate.sessionId, await readPages(mcp, slugs));
+      result.copyFolder = copyFolder;
       for (const slug of slugs) {
         await mcp.deletePage(slug);
         removedSlugs.push(slug);
@@ -78,7 +95,7 @@ export async function applyCleanup(ctx: Ctx, mcp: McpClient, log: (line: string)
     }
   }
   if (removedSlugs.length) writeRuns(ctx, [...readRecentRuns(ctx), { at: ctx.now().toISOString(), slugs: removedSlugs }]);
-  log(`[sessions cleanup] removed ${result.removedSessions} session(s), ${result.removedPages} page(s); restorable for ${CLEANUP_RESTORE_HOURS} h`);
+  log(`[sessions cleanup] removed ${result.removedSessions} session(s), ${result.removedPages} page(s); restorable for ${CLEANUP_RESTORE_HOURS} h; copy: ${result.copyFolder ?? "none"}`);
   return result;
 }
 

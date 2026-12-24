@@ -210,20 +210,24 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   if (ctx.isolated) throw new DockError("isolated_registry", "uninstall is not applied in an isolated (--home) run: the registry is shared with the real user", "run without --home");
   // Nothing is deleted when the copy of what goes does not fit; the copy is made first, while the connection records still exist
   if (view.backup.isNeeded && !view.backup.isEnoughSpace) throw new DockError("not_enough_disk_space", m("uninstall.error.diskSpace", { needed: String(view.backup.bytes), free: String(view.backup.freeBytes ?? 0), dir: view.backup.dir }), "free disk space or run without deleting the data");
+  const problems: string[] = [];
+  const attempt = async (label: string, run: () => Promise<unknown>): Promise<boolean> => {
+    try {
+      await run();
+      return true;
+    } catch (e) {
+      // One failed step must not leave the PC half removed: the rest still runs and the failure is reported.
+      problems.push(`${label}: ${errorMessage(e)}`);
+      return false;
+    }
+  };
+  // Dock stops first: a page saved while the copy is made would be in neither the copy nor what is left
+  const isServeStopped = await attempt("serve", () => (deps.stopServe ?? (async (c) => void (await serveCommand({ ...c, apply: true }, { command: "serve", positionals: [], flags: { stop: true } } as unknown as ParsedArgs))))(ctx));
   if (view.backup.isNeeded) runBackup(view.backup);
   // The database is dumped, not copied: a running server's folder would not open again. Failing stops here, nothing deleted
   const databaseSource = view.backup.sources.find((source) => source.label === "database");
   if (databaseSource) await (deps.backUpDatabase ?? backUpPrivateDatabase)(ctx, join(view.backup.dir, "database"));
 
-  const problems: string[] = [];
-  const attempt = async (label: string, run: () => Promise<unknown>): Promise<void> => {
-    try {
-      await run();
-    } catch (e) {
-      // One failed step must not leave the PC half removed: the rest still runs and the failure is reported.
-      problems.push(`${label}: ${errorMessage(e)}`);
-    }
-  };
   await attempt("harness", () => (deps.removeHarness ?? (async (c) => void (await harnessCommand({ ...c, apply: true }, { action: "remove" }))))(ctx));
   // The recorded "off" is dropped too: a later reinstall starts at sign-in again like a first install.
   await attempt("autostart", async () => {
@@ -233,9 +237,8 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   // Only the folder gbrain-dock recorded adding goes; a bun the user put on PATH themselves stays.
   await attempt("bun-path", async () => void (await removeBunPath(ctx, { platform: deps.platform, ...deps.bunPath })));
   await attempt("shell-path", async () => void removeShellPath(ctx));
-  await attempt("serve", () => (deps.stopServe ?? (async (c) => void (await serveCommand({ ...c, apply: true }, { command: "serve", positionals: [], flags: { stop: true } } as unknown as ParsedArgs))))(ctx));
   // Left running by a Dock that was killed, it would keep the program folder open
-  await attempt("database", () => stopPrivateServer(ctx));
+  const isDatabaseStopped = await attempt("database", () => stopPrivateServer(ctx));
   const fromInstalledExe = isSameFile(process.execPath, layout.exe) && !deps.deleteFiles;
   // The management window, the tray and an update helper must be gone before any folder is deleted, or they keep files open.
   const stopProcesses = deps.stopProcesses ?? stopMacProcesses;
@@ -252,8 +255,11 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   // Settings go without the backups folder unless it was chosen too, and without the brain folder kept inside the state folder
   // unless the plan lists it for deletion (both can hold the only copy)
   // Dock's own database goes only with the data, after its server has stopped
-  if (databaseSource) await attempt("database folder", async () => removeDir(databaseSource.from));
-  const isDatabaseKept = !databaseSource && privateDatabaseFolder(ctx) !== null;
+  // Something that may still be writing keeps the folder: the copy may lack what was saved last
+  const isDatabaseSafe = isServeStopped && isDatabaseStopped;
+  if (databaseSource && isDatabaseSafe) await attempt("database folder", async () => removeDir(databaseSource.from));
+  else if (databaseSource) problems.push(`database folder: kept, ${databaseSource.from}: Dock or its database could not be stopped; run the uninstall again`);
+  const isDatabaseKept = databaseSource ? !isDatabaseSafe : privateDatabaseFolder(ctx) !== null;
   const backupsDir = gbrainBackupRoot(ctx);
   if (choices.settings) {
     // Before the folder goes: its files are the list of what to remove from the Keychain

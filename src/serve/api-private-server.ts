@@ -61,7 +61,7 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
     const server = await setUpPrivateServer(
       ctx,
       ({ phase, pct }) => report({ ...run, step: phase.includes("unpack") ? "unpack" : phase.includes("new database") ? "prepare" : "download", percent: pct }),
-      { fetch },
+      { fetch, signal },
     );
     signal.throwIfAborted();
     report({ ...run, step: "prepare", percent: null });
@@ -85,6 +85,7 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
       const state = isOffered ? await privateServerState(ctx) : null;
       const view: PrivateServerView = {
         isOffered,
+        canMoveLater: process.platform !== "win32",
         isSetUp: !!state?.isSetUp,
         isRunning: !!state?.isRunning,
         downloadBytes: POSTGRES.zipBytes,

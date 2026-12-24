@@ -66,11 +66,32 @@ const LOCK_WAIT_MS = 15 * 60_000;
 const START_LOCK_WAIT_MS = 5_000;
 const RETRY_MS = 15_000;
 
+const busy = (who: string) => new DockError("already_running", `another GBrain-Dock command (${who}) is working on the database server`);
+
+/** The turns inside this process, by lock file: the file only tells processes apart, not two tasks of one. */
+const turns = new Map<string, Promise<void>>();
+
 /** One start, stop or set-up at a time: clearing leftovers must not meet a server another command is just starting. */
-async function exclusive<T>(layout: ServerLayout, run: () => Promise<T>, maxWaitMs: number = LOCK_WAIT_MS): Promise<T> {
+export async function exclusive<T>(layout: ServerLayout, run: () => Promise<T>, maxWaitMs: number = LOCK_WAIT_MS): Promise<T> {
+  const began = Date.now();
+  const before = turns.get(layout.lock) ?? Promise.resolve();
+  let done!: () => void;
+  const mine = new Promise<void>((resolve) => (done = resolve));
+  turns.set(layout.lock, before.then(() => mine));
+  try {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const isMyTurn = await Promise.race([before.then(() => true), new Promise<boolean>((resolve) => (timer = setTimeout(resolve, maxWaitMs, false)))]);
+    clearTimeout(timer);
+    if (!isMyTurn) throw busy("this one");
+    return await lockedByFile(layout, run, began, maxWaitMs);
+  } finally {
+    done();
+  }
+}
+
+async function lockedByFile<T>(layout: ServerLayout, run: () => Promise<T>, began: number, maxWaitMs: number): Promise<T> {
   mkdirSync(layout.dataRoot, { recursive: true });
   // By the clock, and each owner's command line read once: on Windows that read alone takes seconds
-  const began = Date.now();
   let seen = null as { pid: number; isDock: boolean } | null;
   for (;;) {
     try {
@@ -83,18 +104,19 @@ async function exclusive<T>(layout: ServerLayout, run: () => Promise<T>, maxWait
     const owner = Number(readText(layout.lock));
     // A lock still empty after a while was left by a command killed while taking it
     // After a restart the number may belong to another program: only a live Dock holds the lock
-    const isAlive = owner > 0 && realProcessOps.isAlive(owner);
+    // Our own number here is left from an earlier process that had it: the turns above hold this one's tasks back
+    const isAlive = owner > 0 && owner !== process.pid && realProcessOps.isAlive(owner);
     if (isAlive && seen?.pid !== owner) seen = { pid: owner, isDock: isDockCommand(await realProcessOps.commandLine(owner)) };
     const isHeld = isAlive && seen!.isDock;
     const waited = Date.now() - began;
-    if (owner === process.pid || (owner ? !isHeld : waited >= 5000)) rmSync(layout.lock, { force: true });
-    else if (waited >= maxWaitMs) throw new DockError("already_running", `another GBrain-Dock command (pid ${owner}) is working on the database server`);
+    if (owner ? !isHeld : waited >= 5000) rmSync(layout.lock, { force: true });
+    else if (waited >= maxWaitMs) throw busy(`pid ${owner}`);
     else await Bun.sleep(500);
   }
   try {
     return await run();
   } finally {
-    rmSync(layout.lock, { force: true });
+    if (readText(layout.lock) === String(process.pid)) rmSync(layout.lock, { force: true });
   }
 }
 
@@ -114,12 +136,18 @@ async function identify(ctx: Ctx, layout: ServerLayout, port: number): Promise<v
   }
 }
 
-/** The brain keeps the port in its address: follow it when the port had to change. */
-function followPort(ctx: Ctx, from: number, to: number): void {
+/** The names an address of this PC's own server can have: Dock writes the first, a person may type the other. */
+const isThisPc = (host: string) => host === LOOPBACK_HOST || host === "localhost";
+
+/** The brain keeps the port in its address: follow it when the port had to change. Its database and the rest stay. */
+export function followPort(ctx: Ctx, from: number, to: number): void {
   const path = brainConfigPath(ctx);
   const read = readJsonObject(path);
-  if (read.state !== "ok" || read.value.database_url !== urlFor(from)) return;
-  writeJsonAtomic(path, { ...read.value, database_url: urlFor(to) }, { indent: detectIndent(readText(path)) });
+  if (read.state !== "ok" || typeof read.value.database_url !== "string" || !URL.canParse(read.value.database_url)) return;
+  const url = new URL(read.value.database_url);
+  if (!isThisPc(url.hostname) || Number(url.port) !== from) return;
+  url.port = String(to);
+  writeJsonAtomic(path, { ...read.value, database_url: url.toString() }, { indent: detectIndent(readText(path)) });
 }
 
 /** Starts the server, or keeps the one that still runs. Callers hold the lock. */
@@ -136,9 +164,10 @@ async function bringUp(ctx: Ctx, layout: ServerLayout): Promise<number> {
   if (port === null) throw new DockError("internal", `no free port from ${wanted} upward on this PC`);
   const earlierPorts = [...new Set([...(record?.earlierPorts ?? []), ...(record ? [record.port] : [])])].filter((used) => used !== port);
   writeJsonAtomic(layout.record, { port, earlierPorts } satisfies ServerRecord);
+  // Together with the record: a start that fails must not leave the brain a port behind what is recorded
+  if (record && record.port !== port) followPort(ctx, record.port, port);
   await startProcess(ctx, layout, port);
   await identify(ctx, layout, port);
-  if (record && record.port !== port) followPort(ctx, record.port, port);
   return port;
 }
 
@@ -172,7 +201,7 @@ function brainUrlHere(ctx: Ctx, layout: ServerLayout): string | null {
   const url = config.state === "ok" && typeof config.value.database_url === "string" ? config.value.database_url : null;
   if (!url || port === undefined) return null;
   const read = readDatabaseUrl(url);
-  return read && read.host === LOOPBACK_HOST && Number(read.port) === port ? url : null;
+  return read && isThisPc(read.host) && Number(read.port) === port ? url : null;
 }
 
 /** A brain that lives here gets the password back after a new install. */
@@ -203,6 +232,8 @@ export interface SetUpDeps {
   keychain?: KeychainProbe;
   /** The screen passes a fetch it can cancel. */
   fetch?: InstallDeps["fetch"];
+  /** A cancel ends the set-up between its steps; a step already running finishes first. */
+  signal?: AbortSignal;
 }
 
 /** From nothing to a running server; every step is skipped when its result is already there. */
@@ -211,7 +242,9 @@ export async function setUpPrivateServer(ctx: Ctx, onProgress?: ProgressFn, deps
 
   const layout = serverLayout(ctx);
   return exclusive(layout, async () => {
+    deps.signal?.throwIfAborted();
     await installProgram(ctx, onProgress, { fetch: deps.fetch });
+    deps.signal?.throwIfAborted();
     if (!existsSync(join(layout.data, "PG_VERSION"))) {
       // Stored first: a database folder whose password was never saved could not be opened again
       let secret = await getSecret(ctx, SECRET);
@@ -219,6 +252,7 @@ export async function setUpPrivateServer(ctx: Ctx, onProgress?: ProgressFn, deps
       onProgress?.({ phase: "PostgreSQL: new database", pct: null, bytes: 0, total: null });
       await createCluster(ctx, layout, secret);
     } else await replaceLostPassword(ctx, layout, deps.keychain);
+    deps.signal?.throwIfAborted();
     const port = await bringUp(ctx, layout);
     await prepareDatabase(ctx, port);
     await restoreBrainPassword(ctx, layout);
@@ -240,7 +274,7 @@ export function ownServerToolFolders(ctx: Ctx, databaseUrl: string): string[] | 
   const record = readRecord(layout);
   if (!record || !isProgramInstalled(layout)) return undefined;
   const { hostname, port } = new URL(databaseUrl);
-  return hostname === LOOPBACK_HOST && Number(port) === record.port ? [layout.bin] : undefined;
+  return isThisPc(hostname) && Number(port) === record.port ? [layout.bin] : undefined;
 }
 
 export const isPrivateServerSetUp = (ctx: Ctx) => existsSync(join(serverLayout(ctx).data, "PG_VERSION"));
@@ -288,7 +322,7 @@ export function isOwnServerUrl(ctx: Ctx, databaseUrl: string): boolean {
   if (!record) return false;
   const read = readDatabaseUrl(databaseUrl);
   // Any port it ever had: taking another server for Dock's keeps a folder, the opposite deletes pages
-  return !!read && read.host === LOOPBACK_HOST && [record.port, ...(record.earlierPorts ?? [])].includes(Number(read.port));
+  return !!read && isThisPc(read.host) && [record.port, ...(record.earlierPorts ?? [])].includes(Number(read.port));
 }
 
 let retry: ReturnType<typeof setTimeout> | null = null;

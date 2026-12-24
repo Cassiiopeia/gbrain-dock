@@ -1,5 +1,6 @@
 // gbrain-side work of `gbrain-dock setup`: installing gbrain, brain init, AI settings and the MCP token.
 
+import { startPrivateServer } from "../database/private-server.ts";
 import { saveConfigValues } from "../core/download.ts";
 import { HIGHLIGHT_IDS } from "../core/highlights.ts";
 import { existsSync } from "node:fs";
@@ -105,10 +106,28 @@ export async function initBrain(ctx: Ctx, gbrain: GbrainRunner, url?: string, is
   // A new installation is not shown the cards that introduce features to existing users
   if (isBrainNew) saveConfigValues(ctx, [[["features", "answeredHighlights"], [...HIGHLIGHT_IDS]]]);
   // Started without embeddings: the brain keeps the chosen model's width, so turning them on later keeps every page
-  if (!ctx.config.ai.isEmbeddingEnabled) {
+  if (ctx.config.ai.isEmbeddingEnabled) return;
+  // A brain other computers use keeps its own setting: gbrain's "config set" would write it for all of them
+  if (isAttaching) turnEmbeddingOffHere(ctx);
+  else {
     const disabled = await gbrain.run(["config", "set", "embedding_disabled", "true"], { timeoutMs: 120_000 });
     if (disabled.exitCode !== 0) throw new Error(`gbrain config set embedding_disabled exited ${disabled.exitCode}: ${(disabled.stderr || disabled.stdout).trim().split("\n").slice(-1)[0] ?? ""}`);
   }
+}
+
+/** Chosen and gone since: making the built-in brain instead would be a choice nobody made. */
+export async function privateBrainUrl(ctx: Ctx): Promise<string> {
+  const url = await startPrivateServer(ctx);
+  if (!url) throw new Error(m("setup.privateServerGone"));
+  return url;
+}
+
+/** This computer's own file only; gbrain takes the switch from there or from the database. */
+function turnEmbeddingOffHere(ctx: Ctx): void {
+  const path = brainConfigPath(ctx);
+  const read = readJsonObject(path);
+  if (read.state !== "ok") throw new DockError("brain_config_unreadable", `${path} could not be read`);
+  writeJsonAtomic(path, { ...read.value, embedding_disabled: true }, { indent: detectIndent(readText(path)) });
 }
 
 /** A missing or broken file must never redirect a queued write to the default brain. */

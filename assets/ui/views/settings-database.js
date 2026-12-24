@@ -151,7 +151,7 @@ function bodyRows(view, ui) {
 
 /** The whole section; redrawn on every state change. The typed address stays while it is only being checked. */
 export function bindDatabaseSection(container) {
-  const ui = { isFormOpen: false, inventory: null, kept: null, server: null, source: "private", isReturnOpen: false, way: "keep", pagesSince: null, showResult: false, writer: null };
+  const ui = { isFormOpen: false, inventory: null, kept: null, server: null, source: "private", isReturnOpen: false, isDbDown: false, way: "keep", pagesSince: null, showResult: false, writer: null };
   let view = null;
   let timer = null;
 
@@ -327,14 +327,18 @@ export function bindDatabaseSection(container) {
     });
     // Opening reads what would stay behind and how many pages the old copy lacks; both only read
     act("#db-return-open", async () => {
-      Object.assign(ui, { isReturnOpen: true, way: "keep", inventory: null, pagesSince: null, showResult: false });
+      // A stopped database answers neither question: only the earlier copy is left to choose
+      const isDown = view.ownServerProblem !== null;
+      Object.assign(ui, { isReturnOpen: true, isDbDown: isDown, way: isDown ? "before" : "keep", inventory: null, pagesSince: null, showResult: false });
       draw();
+      if (isDown) return;
       try {
         ui.inventory = await apiFetch("/api/database/left-behind", { timeoutMs: CHECK_TIMEOUT_MS });
         if (view.canGoBack) ui.pagesSince = (await apiFetch("/api/database/pages-since-move", { timeoutMs: CHECK_TIMEOUT_MS }).catch(() => null))?.pages ?? null;
       } catch (error) {
-        // Without the list there is nothing to agree to: close it again
-        ui.isReturnOpen = false;
+        // Without the list there is nothing to agree to: close it again, unless the earlier copy can still be taken
+        if (view.canGoBack) Object.assign(ui, { isDbDown: true, way: "before" });
+        else ui.isReturnOpen = false;
         draw();
         throw error;
       }

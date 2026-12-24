@@ -21,7 +21,7 @@ const isChecked = (answer) => !!answer && (answer.isReady || answer.existingPage
 /** The address of the person's server, and what the check of it said. */
 function existingHtml(form, answer) {
   const said = !answer ? "" : answer.isReady ? `<p class="set-help">${esc(t("firstSetup.serverReady"))}</p>`
-    : answer.existingPages !== null ? `<p class="set-help">${esc(t("firstSetup.serverHasBrain", { count: answer.existingPages }))}</p><p class="set-help">${esc(t("firstSetup.serverHasBrainWrites"))}</p><button class="btn btn-sm btn-primary" type="button" data-fs="db-use">${esc(t("firstSetup.useThisBrain"))}</button>`
+    : answer.existingPages !== null ? `<p class="set-help">${esc(t("firstSetup.serverHasBrain", { count: answer.existingPages }))}</p>${answer.schemaChange === "none" ? "" : `<p class="set-help">${esc(t(`firstSetup.serverSchema.${answer.schemaChange}`))}</p>`}<p class="set-help">${esc(t("firstSetup.serverHasBrainWrites"))}</p><button class="btn btn-sm btn-primary" type="button" data-fs="db-use">${esc(t("firstSetup.useThisBrain"))}</button>`
     : answer.checks.map((check) => `<p class="guide-error">${esc(t(`database.check_.${check.id}`))}: ${esc(t(`database.fail.${check.id}`))}</p>${check.sql ? `<pre class="mono db-sql">${esc(check.sql)}</pre>` : ""}`).join("");
   return `<div class="fs-db-form">${field("host", t("database.host"), form.host)}${field("port", t("database.port"), form.port, "number")}${field("database", t("database.name"), form.database)}${field("user", t("database.user"), form.user)}${field("password", t("database.password"), form.password, "password")}</div>
     ${said}${isChecked(answer) ? "" : `<button class="btn btn-sm" type="button" data-fs="db-check">${esc(t("database.check"))}</button>`}`;
@@ -30,7 +30,7 @@ function existingHtml(form, answer) {
 export function storageBodyHtml(picked, server, form, answer) {
   const facts = t("database.private.download", { size: fmtBytes(server.downloadBytes) }) + " · " + t("database.private.space", { size: fmtBytes(server.diskBytes) });
   return `<div class="uninstall-cards" role="radiogroup">
-    ${card("builtin", picked, t("firstSetup.storageBuiltin"), t("firstSetup.storageBuiltinNote"))}
+    ${card("builtin", picked, t("firstSetup.storageBuiltin"), t(server.canMoveLater ? "firstSetup.storageBuiltinNote" : "firstSetup.storageBuiltinNoteFixed"))}
     ${server.isOffered ? card("private", picked, t("firstSetup.storagePostgres"), `${t("database.private.local")}. ${facts}`) : ""}
     ${card("existing", picked, t("database.existing.title"), t("database.existing.note"))}
   </div>${picked === "existing" ? existingHtml(form, answer) : ""}`;

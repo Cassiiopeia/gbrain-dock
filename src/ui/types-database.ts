@@ -30,7 +30,7 @@ export interface DatabaseRun {
 }
 
 /** Why Dock's own server could not be set up or started. */
-export type ServerReason = "gone" | "password" | "library" | "space" | "changed" | "busy" | "network" | "other";
+export type ServerReason = "gone" | "password" | "library" | "space" | "changed" | "busy" | "network" | "stopped" | "other";
 
 export interface PrivateServerRun {
   phase: "idle" | "installing" | "ready" | "failed";
@@ -44,6 +44,8 @@ export interface PrivateServerRun {
 export interface PrivateServerView {
   /** false where Dock does not set PostgreSQL up yet. */
   isOffered: boolean;
+  /** false where a brain made on this PC cannot be moved to PostgreSQL afterwards. */
+  canMoveLater: boolean;
   isSetUp: boolean;
   isRunning: boolean;
   downloadBytes: number;
@@ -86,6 +88,8 @@ export interface NewBrainAnswer {
   isReady: boolean;
   /** The database holds a brain with this many pages. */
   existingPages: number | null;
+  /** For a brain already there: whether attaching rebuilds its database for this PC's GBrain; null without a brain. */
+  schemaChange: "will" | "none" | "unknown" | null;
   /** What is wrong with the server, when not ready. */
   checks: DatabaseCheck[];
 }

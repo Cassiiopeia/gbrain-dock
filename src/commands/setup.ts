@@ -7,7 +7,7 @@
 
 import { databasePassword } from "../core/database-secret.ts";
 import { brainPages } from "../database/checks.ts";
-import { isPrivateServerSetUp, shareWithBrain, startPrivateServer } from "../database/private-server.ts";
+import { shareWithBrain } from "../database/private-server.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyAutostart, planAutostart, type AutostartPlan, type RegRunner } from "../core/autostart.ts";
@@ -28,7 +28,7 @@ import { probeHealth } from "../serve/probes.ts";
 import { applyBunPathStep, applyInstalls, markStep, planBunPathStep, planGbrainInstall, planOllama, type InstallDeps, type SetupStep } from "./setup-install.ts";
 import { assertSilentTarget, silentChecked } from "./setup-silent.ts";
 import { applyPorts, planPorts, type SetupPortDeps } from "./setup-ports.ts";
-import { assertSetupTarget, aiDiff, brainInitArgs, initBrain, issueMcpToken, writeBrainAi } from "./setup-brain.ts";
+import { assertSetupTarget, aiDiff, brainInitArgs, initBrain, privateBrainUrl, issueMcpToken, writeBrainAi } from "./setup-brain.ts";
 import { errorMessage } from "../core/errors.ts";
 import { redactText } from "../core/redact.ts";
 
@@ -203,8 +203,8 @@ async function applyApiKey(ctx: Ctx, request: SetupRequest, step: SetupStep): Pr
 async function runExclusiveStep(ctx: Ctx, gbrain: GbrainRunner, step: SetupStep): Promise<void> {
   if (step.id === "brain-init") {
     // Chosen on the first setup, and only saved once the server was up
-    if (ctx.config.database.newBrain === "private" && isPrivateServerSetUp(ctx)) {
-      const url = (await startPrivateServer(ctx))!;
+    if (ctx.config.database.newBrain === "private") {
+      const url = await privateBrainUrl(ctx);
       await shareWithBrain(ctx);
       await initBrain(ctx, gbrain, url);
     } else if (ctx.config.database.newBrain === "existing" && ctx.config.database.url) {

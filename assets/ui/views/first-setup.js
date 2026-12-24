@@ -276,6 +276,13 @@ async function connectAndFinish() {
 async function finish() {
   // The server first: a failure here leaves nothing half made and the built-in database one press away
   if (state.storage === "private" && !willCopy() && !state.isStorageReady) return setUpStorage();
+  // Ready earlier is not ready now: its folder may be gone since
+  if (state.storage === "private" && !willCopy() && (await apiFetch("/api/database/private").catch(() => null))?.isSetUp === false) {
+    Object.assign(state, { isStorageReady: false, screen: "database", databaseRun: { phase: "failed", error: "stopped" } });
+    return paint(true);
+  }
+  // Picked without pressing its button: an earlier choice must not stay behind
+  if (state.storage === "builtin") await post("/api/database/private/use-builtin", {}).catch(() => {});
   // On a new install every screen is new: store the trial introductions as seen
   await loadTrialFeatures();
   for (const feature of knownFeatures().filter((item) => item.stage === "trial" && !item.isSeen)) await saveFeature(feature.id).catch(() => {});
@@ -304,7 +311,8 @@ async function setUpStorage() {
     await wait(1000);
     const view = await apiFetch("/api/database/private", { signal: state.signal }).catch(() => null);
     if (!view || state?.screen !== "database") continue;
-    state.databaseRun = view.run.phase === "idle" ? state.databaseRun : view.run;
+    // Nothing is running any more and nothing said why: waiting longer would never end
+    state.databaseRun = view.run.phase === "idle" ? { phase: "failed", error: "stopped" } : view.run;
     paint();
   }
   if (state?.databaseRun.phase !== "ready") return paint();

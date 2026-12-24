@@ -9,6 +9,7 @@
   "embedding.error.stopped": "Stopped. Previous data and settings restored.",
   "embedding.error.restore": "Recovery failed. Check the backup before retrying.",
   "embedding.error.owner": "Manage the search model in your existing gbrain.",
+  "setup.privateServerGone": "PostgreSQL on this PC was chosen, but its database folder is not there, so no brain was made. Choose again where to store it.",
   "setup.targetChanged": "The selected brain changed or its settings are unavailable. Check the selection and retry setup.",
   "setup.authListFailed": "Could not read the token list. No token was changed.",
   "launch.01": "Start at sign-in: on (to switch off: gbrain-dock autostart off --apply, Settings, or the tray menu)",

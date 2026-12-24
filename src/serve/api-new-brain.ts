@@ -5,7 +5,8 @@ import type { Ctx } from "../core/context.ts";
 import { ok } from "../core/contract.ts";
 import { storeDatabasePassword } from "../core/database-secret.ts";
 import { parseAddress, passwordlessUrl } from "../database/address.ts";
-import { brainPages, checkDatabase } from "../database/checks.ts";
+import { makeGbrainRunner } from "../core/gbrain.ts";
+import { brainPages, brainSchemaVersion, checkDatabase, schemaChangeOnAttach } from "../database/checks.ts";
 import type { NewBrainAnswer } from "../ui/types-database.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 import { applyConfigPatch } from "../commands/config.ts";
@@ -26,7 +27,8 @@ export function newBrainRoutes(deps: { requestCtx: (apply: boolean) => Ctx }): R
         await storeDatabasePassword(ctx, password);
         applyConfigPatch(ctx, { database: { newBrain: "existing", url: passwordlessUrl(address) } });
       }
-      const answer: NewBrainAnswer = { isReady, existingPages: pages, checks: isReady ? [] : failed };
+      const schemaChange = pages === null ? null : schemaChangeOnAttach(await brainSchemaVersion(passwordlessUrl(address), password), makeGbrainRunner(ctx).locate()?.cli ?? null);
+      const answer: NewBrainAnswer = { isReady, existingPages: pages, schemaChange, checks: isReady ? [] : failed };
       return ok("database", "status", answer);
     },
   };

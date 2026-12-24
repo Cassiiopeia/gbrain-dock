@@ -9,6 +9,7 @@
   "embedding.error.stopped": "중지했습니다. 이전 데이터와 설정을 복구했습니다.",
   "embedding.error.restore": "복구하지 못했습니다. 다시 시도하기 전에 백업을 확인하세요.",
   "embedding.error.owner": "직접 관리하는 gbrain에서 검색 모델을 변경하세요.",
+  "setup.privateServerGone": "이 PC의 PostgreSQL을 고르셨는데 그 데이터베이스 폴더가 없어 브레인을 만들지 않았습니다. 저장할 곳을 다시 골라 주세요.",
   "setup.targetChanged": "선택한 브레인이 바뀌었거나 설정을 읽을 수 없습니다. 선택을 확인하고 설정을 다시 시도하세요.",
   "setup.authListFailed": "토큰 목록을 읽을 수 없어 토큰을 변경하지 않았습니다.",
   "launch.01": "로그인 시 자동 시작: 켜짐 (끄려면 gbrain-dock autostart off --apply, 관리 화면 설정 또는 트레이 메뉴)",

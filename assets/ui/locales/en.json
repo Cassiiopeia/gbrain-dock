@@ -2144,6 +2144,7 @@
   "backup.restoring": "Restoring. Connected tools cannot reach the brain until this finishes.",
   "backup.made": "Backup made and checked.",
   "backup.restored": "Restored. The brain that was in use is kept here:",
+  "backup.damagedConfigKept": "The settings file of the brain that was in use (config.json) was damaged, so the settings in the backup were used. The damaged file is kept under this name:",
   "backup.failed.backup": "The backup was not made",
   "backup.failed.restore": "Nothing was restored",
   "backup.restore": "Restore",

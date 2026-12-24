@@ -2144,6 +2144,7 @@
   "backup.restoring": "正在恢复，完成前已连接的工具无法访问大脑。",
   "backup.made": "备份已创建并核对。",
   "backup.restored": "已恢复。之前使用的大脑保留在此：",
+  "backup.damagedConfigKept": "之前使用的大脑的设置文件（config.json）已损坏，因此使用了备份中的设置。损坏的文件已改名保存在此：",
   "backup.failed.backup": "未能创建备份",
   "backup.failed.restore": "未进行恢复",
   "backup.restore": "恢复",

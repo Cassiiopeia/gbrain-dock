@@ -1,13 +1,14 @@
 // "Restore" never overwrites: the brain in use is set aside, the backup takes its place, a PostgreSQL dump goes
 // into an empty database. A failure or a cut-off puts the old folder back (the journal of the move back).
 
-import { cpSync, existsSync } from "node:fs";
+import { cpSync, existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { planReplacedFolder, restoreBrain } from "../core/brain-restore.ts";
 import { brainDir, inspectBrain } from "../core/brain.ts";
 import type { Ctx } from "../core/context.ts";
 import { databasePassword } from "../core/database-secret.ts";
 import { DockError } from "../core/contract.ts";
+import { stamp } from "../core/fsutil.ts";
 import { MIGRATE_ARGS } from "../core/gbrain-install.ts";
 import { connectMovedBrain, type ConnectionSteps } from "../database/move-back-connection.ts";
 import { markSwitched, recoverMoveBack, writeJournal } from "../database/move-back-journal.ts";
@@ -29,9 +30,9 @@ export interface RestoreRequest {
   database?: string;
 }
 
-/** The new database holding the dump, counted; the current one is not touched. */
-async function restoreIntoDatabase(ctx: Ctx, deps: BackupDeps, backup: Backup, request: RestoreRequest): Promise<string> {
-  const currentUrl = readBrainConfig(brainDir(ctx)).database_url!;
+/** The new database holding the dump, counted; the current one is not touched. `configFolder` names the server to use. */
+async function restoreIntoDatabase(ctx: Ctx, deps: BackupDeps, backup: Backup, request: RestoreRequest, configFolder: string): Promise<string> {
+  const currentUrl = readBrainConfig(configFolder).database_url!;
   const password = databasePassword(ctx) ?? "";
   const major = await serverMajor(currentUrl, password);
   const tools = await (deps.tools ?? (async (needed) => findPostgresTools(needed, ctx.env, ownServerToolFolders(ctx, currentUrl))))(major);
@@ -60,14 +61,17 @@ async function restoreIntoDatabase(ctx: Ctx, deps: BackupDeps, backup: Backup, r
   return target.href;
 }
 
-export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: RestoreRequest, connection: ConnectionSteps): Promise<{ setAside: string | null }> {
+export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: RestoreRequest, connection: ConnectionSteps): Promise<{ setAside: string | null; keptDamagedConfig: string | null }> {
   const backup = listBrainBackups(ctx).find((known) => known.name === request.name);
   if (!backup) throw new BackupRefusal("incomplete", "this backup is not there or was not finished");
   const installed = await gbrainVersion(deps.runner(ctx));
   if (compareGbrainVersions(backup.gbrainVersion, installed) > 0) {
     throw new BackupRefusal("olderGbrain", `this backup was made with gbrain ${backup.gbrainVersion}; the installed ${installed} is older`, { backup: backup.gbrainVersion, installed });
   }
-  if (backup.engine === "postgres" && inspectBrain(ctx).engine !== "postgres") throw new BackupRefusal("notOnPostgres", "move the brain to PostgreSQL first, then restore this backup");
+  // A damaged config.json of the brain in use has nothing to carry over: the backup's settings apply
+  const current = inspectBrain(ctx);
+  const isConfigDamaged = current.configFile.state === "invalid";
+  if (backup.engine === "postgres" && !isConfigDamaged && current.engine !== "postgres") throw new BackupRefusal("notOnPostgres", "move the brain to PostgreSQL first, then restore this backup");
 
   const brain = brainDir(ctx);
   const folder = backupFolder(ctx, backup.name);
@@ -76,18 +80,18 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
   deps.record?.note("expected", backup.counts);
   return deps.runJob("restore a backup", async () => {
     if (backup.engine === "postgres") deps.record?.step("database");
-    const databaseUrl = backup.engine === "postgres" ? await restoreIntoDatabase(ctx, deps, backup, request) : undefined;
-    const previousUrl = existsSync(join(brain, "config.json")) ? readBrainConfig(brain).database_url : undefined;
+    const databaseUrl = backup.engine === "postgres" ? await restoreIntoDatabase(ctx, deps, backup, request, isConfigDamaged ? join(folder, BRAIN_PART) : brain) : undefined;
+    const previousUrl = !isConfigDamaged && existsSync(join(brain, "config.json")) ? readBrainConfig(brain).database_url : undefined;
     const setAside = existsSync(brain) ? planReplacedFolder(ctx, brain) : null;
     const runner = deps.runner(ctx);
     // A folder that is gone since the backup gets nothing written into it
     const folders = backup.outsideFolders.filter((path) => existsSync(path));
-    const current = readFolderMarks(folders);
-    const paths = new Set(current.map((mark) => mark.path));
+    const currentMarks = readFolderMarks(folders);
+    const paths = new Set(currentMarks.map((mark) => mark.path));
     const marks = backup.marks.filter((mark) => paths.has(mark.path));
     try {
       // The marks as they are now go into the journal: a failed or cut-off restore writes them back
-      writeJournal(ctx, { pid: process.pid, brainDir: brain, asideDir: setAside ?? "", marks: current, isNewFolder: !setAside });
+      writeJournal(ctx, { pid: process.pid, brainDir: brain, asideDir: setAside ?? "", marks: currentMarks, isNewFolder: !setAside });
       // The token is issued after the switch: a failed restore must not replace the stored one
       deps.record?.step("copy");
       await restoreBrain(ctx, { from: join(folder, BRAIN_PART), target: brain, setAside, databaseUrl, marks }, runner, async () => {});
@@ -110,9 +114,15 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
       await recoverMoveBack(ctx);
       throw error;
     }
+    // Renamed, not deleted: the person can still look at it, and nothing reads it as a config again
+    let keptDamagedConfig: string | null = null;
+    if (isConfigDamaged && setAside) {
+      keptDamagedConfig = join(setAside, `config.json.damaged-${stamp(ctx.now())}`);
+      renameSync(join(setAside, "config.json"), keptDamagedConfig);
+    }
     if (previousUrl) noteDatabase(ctx, previousUrl);
     deps.record?.step("connect");
     await connectMovedBrain(ctx, connection);
-    return { setAside };
+    return { setAside, keptDamagedConfig };
   });
 }

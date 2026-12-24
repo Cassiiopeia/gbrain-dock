@@ -1,6 +1,7 @@
 // Resumable HTTP downloads for the installers (bun, Ollama, Ollama model blobs) and the small helpers they share:
 // TLS options from the update settings, sha256 sums files, zip extraction and config.json patches.
 
+import { writeDockConfig } from "./config-write.ts";
 import { fixedSetting } from "./custom-setup.ts";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
@@ -12,7 +13,7 @@ import { errorMessage } from "./errors.ts";
 import { redactText } from "./redact.ts";
 import { fetchSetup } from "./feed.ts";
 import { withTlsFallback } from "./tls.ts";
-import { detectIndent, readJsonObject, readText, setPointer, writeJsonAtomic } from "./fsutil.ts";
+import { detectIndent, readJsonObject, readText, setPointer } from "./fsutil.ts";
 import { VERSION } from "../version.ts";
 import { spawnHidden } from "./hidden-process.ts";
 
@@ -248,5 +249,5 @@ export function saveConfigValues(ctx: Ctx, values: [string[], unknown][]): void 
     setPointer(base, path, value);
     setPointer(ctx.config as unknown as Record<string, unknown>, path, value);
   }
-  writeJsonAtomic(file, base, { indent: detectIndent(readText(file)) });
+  writeDockConfig(ctx, base, { indent: detectIndent(readText(file)) });
 }

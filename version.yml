@@ -41,13 +41,13 @@
 # - The version is always synced automatically to the highest one
 # ===================================================================
 
-version: "0.36.0"
-version_code: 80 # app build number
+version: "0.36.1"
+version_code: 81 # app build number
 project_types: ["node"]   # array of types, first entry is primary, safe to edit by hand
 project_paths:                # project folder per type (relative to the repo root)
   node: "."   # package.json
 metadata:
-  last_updated: "2026-12-24 06:12:52"
+  last_updated: "2026-12-24 07:03:14"
   last_updated_by: "Cassiiopeia"
   default_branch: "main"
   integrated_from: "projectops"
@@ -64,7 +64,7 @@ metadata:
       deploy: "none"
       publish: []
       secret_backup: false
-      semver_auto: true   # decide the version bump from commit titles (false means always patch)
+      semver_auto: false   # decide the version bump from commit titles (false means always patch)
       projects_sync: false   # include the GitHub Projects status sync workflow
       close_on_release: true   # close issues labelled done when a release is merged (false or missing means do not close)
       language: en   # issue/PR template language (en | ko)

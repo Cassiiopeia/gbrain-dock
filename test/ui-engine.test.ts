@@ -10,6 +10,11 @@ import type { RunRequest } from "../src/maintenance/runner.ts";
 import { createEngineAdapter } from "../src/ui/engine-adapter.ts";
 import { serveUiMount } from "../src/ui/server.ts";
 import { fakeFetch, tempCtx } from "./engine-helpers.ts";
+import { homeWithGbrain } from "./gbrain-update-fixtures.ts";
+import { saveExistingGbrainChoice } from "../src/onboarding/existing-gbrain-choice.ts";
+import { buildProgress } from "../src/maintenance/progress.ts";
+import { setLanguage } from "../src/core/i18n.ts";
+import { explainFailure } from "../src/core/failure-reason.ts";
 
 // Storing a secret starts a real PowerShell process: 4-5 s per test on a quiet PC, over the 5 s default on a busy one.
 setDefaultTimeout(30_000);
@@ -99,6 +104,16 @@ describe("UI API on the serve port", () => {
     expect(evil.status).toBe(403);
   });
 
+  test("a gbrain used as is still shows gbrain-dock's own update notice", async () => {
+    const ctx = homeWithGbrain({ isUserInstalled: true });
+    saveExistingGbrainChoice(ctx, "use-as-is");
+    const auto = { notInstalled: "C:/dock", notInstalledError: "access denied", availableVersion: "9.9.9" };
+    const { adapter } = makeServe(ctx, { intercept: (url) => (url.includes("/update/progress") ? Response.json({ ok: true, data: { auto } }) : null) });
+    const status = await adapter.getStatus();
+    expect(status.keptAsIs).toBeDefined();
+    expect(status.alert?.title).toContain("9.9.9");
+  });
+
   test("API key save stores a secret and never echoes it", async () => {
     const ctx = tempCtx();
     const { ui } = makeServe(ctx);
@@ -118,4 +133,14 @@ describe("UI API on the serve port", () => {
 
   // Each DPAPI call spawns PowerShell, which is slow on a loaded machine.
 
+});
+
+describe("summary lines of an earlier run", () => {
+  test("are worded in the language on screen, whatever language the run was in", () => {
+    const failed = { title: "Deploy check", reason: "HTTP 429" };
+    const run = { trigger: "manual", startedAt: "2026-12-04T00:00:00.000Z", finishedAt: "2026-12-04T00:01:00.000Z", steps: [], issues: ["업무 요약: Deploy check: HTTP 429", "업무 요약: disk is full"], summaryIssues: [], summarize: { phase: "done", total: 1, done: 1, failed: 1, failures: [failed] } } as unknown as MaintenanceRun;
+    setLanguage("en");
+    const shown = buildProgress({ running: null, last: run, summarize: { enabled: true, retentionDays: 0 } } as unknown as MaintenanceStatus).run!.issues;
+    expect(shown).toEqual([`Work summary: Deploy check: ${explainFailure(failed.reason).text}`, "Work summary: disk is full"]);
+  });
 });

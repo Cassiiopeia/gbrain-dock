@@ -6,7 +6,7 @@ import type { GbrainRunner } from "../core/gbrain.ts";
 import { existingGbrainJobPolicy, existingGbrainServerHold } from "../onboarding/existing-gbrain-hold.ts";
 import type { McpClient } from "./mcp-client.ts";
 
-const READ_TOOLS = new Set(["query", "search_exact", "list_pages", "get_page", "recall"]);
+const READ_TOOLS = new Set(["query", "search_exact", "list_pages", "get_page", "recall", "get_stats"]);
 const TIMEOUT_MS = 30_000;
 
 /** The user chose "use as is" and gbrain-dock's own server stays off. */

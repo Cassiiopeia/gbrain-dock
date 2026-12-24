@@ -49,7 +49,8 @@ function detailBodyHtml(item, page) {
 function showDetail(item, page, onDeleted) {
   const footer = [{ label: t("memoryDetail.close"), cls: "btn-ghost", onClick: closeModal }];
   if (item.deletable) footer.push({ label: t("memoryDetail.delete"), cls: "btn-danger", onClick: () => confirmDelete(item, page, onDeleted) });
-  else {
+  // The document index belongs to a gbrain that Dock manages
+  else if (!item.isKeptAsIs) {
     footer.push({
       label: t("memoryDetail.openDocIndex"),
       cls: "btn-primary",

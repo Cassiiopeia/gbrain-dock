@@ -4,6 +4,7 @@
 // The data stays unless chosen: --remove-data (gbrain-dock settings, API key, logs), --remove-brain (saved pages and memories),
 // --remove-ollama (Ollama and models). --ask opens a window to choose them (what the Uninstall button of Apps & features runs).
 
+import { startAction, type Action } from "../core/action-log.ts";
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
@@ -207,12 +208,15 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   if (view.backup.isNeeded) runBackup(view.backup);
 
   const problems: string[] = [];
+  let record: Action | null = startAction(ctx, "uninstall", { ...choices });
   const attempt = async (label: string, run: () => Promise<unknown>): Promise<void> => {
+    record?.step(label);
     try {
       await run();
     } catch (e) {
       // One failed step must not leave the PC half removed: the rest still runs and the failure is reported.
       problems.push(`${label}: ${errorMessage(e)}`);
+      record?.note("step-failed", { step: label, reason: errorMessage(e) });
     }
   };
   await attempt("harness", () => (deps.removeHarness ?? (async (c) => void (await harnessCommand({ ...c, apply: true }, { action: "remove" }))))(ctx));
@@ -242,6 +246,9 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   // unless the plan lists it for deletion (both can hold the only copy)
   const backupsDir = gbrainBackupRoot(ctx);
   if (choices.settings) {
+    // The log goes with the settings: its record ends here
+    record?.done({ problems: problems.length });
+    record = null;
     // Before the folder goes: its files are the list of what to remove from the Keychain
     await attempt("stored keys", () => (deps.deleteSecrets ?? deleteAllSecrets)(ctx));
     await attempt("settings", async () => {
@@ -276,6 +283,8 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   // Is anything of gbrain-dock still on the PC (the running exe on Windows is removed by the helper after exit)
   const leftoverReport = await scanLeftovers(ctx, view, { exists: deps.exists, pendingPaths: fromInstalledExe && !platform.isMac ? [layout.dir] : [], ...deps.leftovers });
   for (const leftover of leftoverReport.leftovers) problems.push(`leftover ${leftover.kind}: ${leftover.ref}`);
+  if (problems.length) record?.fail(problems.join("; "));
+  else record?.done();
   const backup = view.backup.isNeeded ? { dir: view.backup.dir, bytes: view.backup.bytes } : null;
   return ok("uninstall", problems.length ? "partial" : "removed", { ...plan, problems, leftovers: leftoverReport, backup }, { apply: true, next: problems.length ? "see problems; run gbrain-dock uninstall --apply again" : null });
 }

@@ -1,7 +1,15 @@
 # Changelog
 
-**Current version:** 0.36.0  
-**Last updated:** 2026-12-24T06:12:53Z  
+**Current version:** 0.36.1  
+**Last updated:** 2026-12-24T07:03:15Z  
+
+---
+
+## [0.36.1] - 2026-12-24
+
+**PR:** #537  
+
+**Stored work summary lines are shown in the language on screen.**
 
 ---
 

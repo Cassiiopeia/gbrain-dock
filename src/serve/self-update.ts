@@ -4,6 +4,7 @@
 // The steps before the swap leave everything running when they fail; the swap is undone if the helper cannot start.
 // macOS: the two app bundles trade places (core/mac-update.ts) and the previous app hosts the helper.
 
+import { startAction, withLogId, type Action } from "../core/action-log.ts";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { removeMacStaging, replaceableMacApp, stageMacApp, swapMacApps, type MacApp } from "../core/mac-update.ts";
@@ -90,6 +91,7 @@ const inProgress = () => new DockError("already_running", "an gbrain-dock update
 
 export class SelfUpdater {
   private active: Active | null = null;
+  private record: Action | null = null;
   private failed: Active | null = null;
   /** Covers the planning before `active` is set, so a click and the automatic check cannot both start an update. */
   private readonly starting = new SingleFlight();
@@ -140,6 +142,7 @@ export class SelfUpdater {
       const version = plan.latest!.version;
       this.failed = null;
       this.active = { phase: "downloading", mode, target: version, message: m("update.step.downloading", { version }), error: null, startedAt: ctx.now().toISOString() };
+      this.startRecord(ctx, mode, plan.current, version);
       void this.runMac(ctx, plan, macApp).catch((e) => this.fail(e));
       return ok("update", "updating", this.snapshot(), { apply: true, next: "gbrain-dock serve stops and the new app starts by itself; progress: GET /update/progress" });
     }
@@ -153,6 +156,7 @@ export class SelfUpdater {
       const handTarget = plan.latest!.version;
       this.failed = null;
       this.active = { phase: "downloading", mode, target: handTarget, message: m("update.step.downloadingInstalled", { version: handTarget }), error: null, startedAt: ctx.now().toISOString() };
+      this.startRecord(ctx, mode, plan.current, handTarget);
       void this.handOff(ctx, plan, handTarget).catch((e) => this.fail(e));
       return ok("update", "updating", this.snapshot(), { apply: true, next: "gbrain-dock serve stops and the installed copy starts by itself; progress: GET /update/progress" });
     }
@@ -160,19 +164,28 @@ export class SelfUpdater {
     const target = opts.rollback ? (plan.previous.version ?? "previous") : plan.latest!.version;
     this.failed = null;
     this.active = { phase: "downloading", mode, target, message: m("update.step.downloading", { version: target }), error: null, startedAt: ctx.now().toISOString() };
+    this.startRecord(ctx, mode, plan.current, target);
     void this.run(ctx, plan, mode, target, opts.background === true).catch((e) => this.fail(e));
     return ok("update", "updating", this.snapshot(), { apply: true, next: "gbrain-dock serve stops and starts again by itself; progress: GET /update/progress" });
   }
 
+  private startRecord(ctx: Ctx, mode: UpdateMode, from: string, to: string): void {
+    this.record = startAction(ctx, `app.${mode}`, { from, to });
+    this.record.step("downloading");
+  }
+
   private set(phase: SelfUpdatePhase, message: string): void {
     if (this.active) Object.assign(this.active, { phase, message });
+    this.record?.step(phase);
   }
 
   private fail(error: unknown): void {
     const active = this.active;
     this.active = null;
     if (!active) return;
-    this.failed = { ...active, phase: "failed", message: m("update.step.failed"), error: errorMessage(error) };
+    this.record?.fail(error);
+    const reason = this.record ? withLogId(errorMessage(error), this.record.id) : errorMessage(error);
+    this.failed = { ...active, phase: "failed", message: m("update.step.failed"), error: reason };
     clearUpdatingFlag(this.ctx);
   }
 
@@ -290,7 +303,7 @@ export class SelfUpdater {
   }
 
   private startHelper(ctx: Ctx, layout: Layout, job: UpdateJob, background: boolean, helperExe: string = layout.old): void {
-    writeUpdateJob(ctx, job);
+    writeUpdateJob(ctx, { ...job, logId: this.record?.id });
     writeUpdatingFlag(ctx, { phase: "stopping", message: this.active!.message, target: job.targetVersion, startedAt: job.startedAt });
     // The swap renamed the running binary: gbrain-dock.old.exe is this very version, free to start again and not replaced by the swap back.
     // Started directly (detached, no window): a PC whose hidden console host ends at once would otherwise leave gbrain-dock stopped with no helper to start the new one.

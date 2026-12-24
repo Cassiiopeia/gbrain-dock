@@ -1,5 +1,6 @@
 // /backup: back the brain up and restore a backup, both in the background; the screen follows GET /backup.
 
+import { startAction, withLogId } from "../core/action-log.ts";
 import { createBackup, type BackupDeps, compareGbrainVersions, gbrainVersion } from "../backup/create.ts";
 import { BackupRefusal } from "../backup/refusal.ts";
 import { restoreBackup } from "../backup/restore.ts";
@@ -35,12 +36,20 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
     if (isBusy()) throw new DockError("bad_request", "a backup or restore is already running");
     run = { ...IDLE, phase: action === "backup" ? "backingUp" : "restoring", action };
     const ctx = deps.requestCtx(true);
-    const backupDeps: BackupDeps = { runner: makeGbrainRunner, runJob: deps.runJob, onStep: (step) => void (run = { ...run, step }) };
-    void task(ctx, backupDeps)
-      .then((keptFolder) => void (run = { ...IDLE, phase: "done", action, keptFolder }))
+    const job = startAction(ctx, `backup.${action}`);
+    const backupDeps: BackupDeps = { runner: makeGbrainRunner, runJob: deps.runJob, onStep: (step) => {
+      job.step(step);
+      run = { ...run, step };
+    } };
+    void task(ctx, { ...backupDeps, record: job })
+      .then((keptFolder) => {
+        job.done();
+        run = { ...IDLE, phase: "done", action, keptFolder };
+      })
       .catch((error: unknown) => {
         const refusal = error instanceof BackupRefusal ? { reason: error.reason, values: error.values } : null;
-        run = { ...IDLE, phase: "failed", action, error: failureMessage(error), refusal };
+        job.fail(error, { refusal: refusal?.reason });
+        run = { ...IDLE, phase: "failed", action, error: withLogId(failureMessage(error), job.id), refusal };
       });
     return ok("backup", "started", { started: true }, { apply: true });
   };

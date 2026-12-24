@@ -82,6 +82,8 @@ const SETUP_VIEWS = ["onboarding", "first-setup", "existing-gbrain", "guide"];
 /** An introduction also waits out an update or a repair. */
 let isBusyInstalling = true;
 let isJobRunning = false;
+/** A gbrain used as is has nothing of ours running, so no feature is introduced over it. */
+let isKeptAsIs = false;
 
 async function refreshBusyInstalling() {
   const [flow, activity, status] = await Promise.all(["/api/onboarding/flow", "/api/activity", "/api/status"].map((path) => apiFetch(path).catch(() => null)));
@@ -89,6 +91,7 @@ async function refreshBusyInstalling() {
   const isUpdating = running.some((item) => /update/i.test(item.id));
   isJobRunning = running.length > 0;
   isBusyInstalling = !status || status.onboardingCompleted === false || flow?.status === "running" || isUpdating;
+  isKeptAsIs = Boolean(status?.keptAsIs);
   paintFeatures();
 }
 
@@ -99,7 +102,7 @@ function paintFeatures() {
   mountActivityStrip(document.getElementById("activity-strip"), isStripShown);
   // A card waits while a job runs or a dialog is open
   const isDialogOpen = !document.getElementById("modal-backdrop").classList.contains("hidden");
-  paintTrial({ canIntroduce: !isSetup && !isBusyInstalling && !isJobRunning && !isDialogOpen, repaint: paintFeatures });
+  paintTrial({ canIntroduce: !isSetup && !isKeptAsIs && !isBusyInstalling && !isJobRunning && !isDialogOpen, repaint: paintFeatures });
 }
 
 async function renderActiveView({ refresh = false } = {}) {

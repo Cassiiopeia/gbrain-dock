@@ -1,5 +1,6 @@
 // `gbrain-dock serve` composition: one gbrain server, its maintenance queue and the engine API, plus clean shutdown.
 
+import { startAction } from "../core/action-log.ts";
 import { macBundleOf, removeMacStaging } from "../core/mac-update.ts";
 import { existsSync, rmSync } from "node:fs";
 import type { RegRunner } from "../core/autostart.ts";
@@ -160,7 +161,7 @@ function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, qu
     ollama,
   });
   const hasApiKey = () => llmReady(ctx);
-  const flow = new OnboardingFlow({ tasks, now: ctx.now, log });
+  const flow = new OnboardingFlow({ tasks, now: ctx.now, log, record: () => startAction(ctx, "setup.flow") });
   const watchTickMs = deps.onboarding?.watchTickMs ?? (deps.scheduleTickMs === 0 ? 0 : undefined);
   const onEmbeddingRestored = () => queueStaleEmbed(maintenance);
   const needsApiKey = () => providerNeedsKey(loadConfig(ctx.stateDir));

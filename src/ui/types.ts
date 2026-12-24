@@ -108,6 +108,8 @@ export interface SystemStatus {
   isRestoreNeeded?: boolean;
   /** Joined a team and keeps no store on this PC: nothing local is missing. */
   isJoinOnly?: boolean;
+  /** The user's own gbrain used as is; problem is set only when it cannot be read. */
+  keptAsIs?: { problem: "noGbrain" | "unreadable" | null };
   components: ComponentStatus[];
   logs: LogEntry[];
   /** A problem the dashboard shows above everything else (for example the gbrain port held by another program). */

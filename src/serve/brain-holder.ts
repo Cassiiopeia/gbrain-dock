@@ -57,3 +57,19 @@ export function readBrainHolder(ctx: Pick<Ctx, "gbrainHome">, isAlive: (pid: num
   const isServe = record.subcommand === "serve" || words.slice(0, 2).includes("serve");
   return { pid, isServe, isHttp: isServe && words.includes("--http"), port: portOfCommandWords(words) };
 }
+
+/** A gbrain command holds the brain, so another gbrain run would wait for its lock. A running `gbrain serve` answers others instead. */
+export function isBrainBusy(ctx: Pick<Ctx, "gbrainHome">): boolean {
+  const holder = readBrainHolder(ctx);
+  return holder !== null && !holder.isServe;
+}
+
+/** false when a command still holds the brain after the wait; a short one (a read of anybody's) has let go by then. */
+export async function waitForBrain(ctx: Pick<Ctx, "gbrainHome">, waitMs = 2000): Promise<boolean> {
+  const until = Date.now() + waitMs;
+  while (isBrainBusy(ctx)) {
+    if (Date.now() >= until) return false;
+    await Bun.sleep(200);
+  }
+  return true;
+}

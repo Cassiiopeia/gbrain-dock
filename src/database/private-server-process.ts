@@ -1,6 +1,7 @@
 // The PostgreSQL programs of the private server: making the database folder, starting, stopping and finding its processes.
 // Only processes whose image is inside Dock's own program folder are ever ended.
 
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, sep } from "node:path";
 import { DockError } from "../core/contract.ts";
@@ -177,22 +178,65 @@ export async function endLeftovers(ctx: Ctx, layout: ServerLayout): Promise<numb
   return pids.length;
 }
 
-/**
- * A new password for the database user, for a folder whose password is lost. The server must be stopped:
- * postgres runs alone on the folder, takes the statement on its input and ends. pg_hba.conf is not touched.
- */
-export async function resetPassword(ctx: Ctx, layout: ServerLayout, password: string): Promise<void> {
+/** The form PostgreSQL stores a password in: what goes into a file never names the password itself. */
+function scramVerifier(password: string): string {
+  const salt = randomBytes(16);
+  const salted = pbkdf2Sync(password, salt, 4096, 32, "sha256");
+  const key = (name: string) => createHmac("sha256", salted).update(name).digest();
+  const stored = createHash("sha256").update(key("Client Key")).digest("base64");
+  return `SCRAM-SHA-256$4096:${salt.toString("base64")}$${stored}:${key("Server Key").toString("base64")}`;
+}
+
+/** postgres alone on the folder: takes the statement on its input and ends. */
+async function runAlone(ctx: Ctx, layout: ServerLayout, statement: string): Promise<{ exitCode: number; output: string }> {
   const child = spawnHidden([program(layout, "postgres"), "--single", "-D", layout.data, "postgres"], {
     env: serverEnv(ctx),
-    // The value is made by Dock (base64url): nothing in it can end the string
-    stdin: new TextEncoder().encode(`ALTER ROLE ${SERVER_USER} PASSWORD '${password}'\n`),
+    stdin: new TextEncoder().encode(statement),
     stdout: "ignore",
     stderr: "pipe",
   });
-  const errors = await new Response(child.stderr).text();
-  const exitCode = await child.exited;
+  const output = await new Response(child.stderr).text();
+  return { exitCode: await child.exited, output };
+}
+
+/**
+ * postgres refuses to run with an administrator's rights. pg_ctl takes them away before it starts a program, so on
+ * Windows it starts a small script in the server's place, and the script runs postgres alone. The paths travel as
+ * environment variables: the script itself is plain ASCII whatever the folder is called.
+ */
+async function runAloneThroughPgCtl(ctx: Ctx, layout: ServerLayout, statement: string): Promise<{ exitCode: number; output: string }> {
+  const file = (name: string) => join(layout.dataRoot, `alone.${name}`);
+  const [script, input, output, done] = [file("cmd"), file("sql"), file("out"), file("done")];
+  const clear = () => [script, input, output, done].forEach((path) => rmSync(path, { force: true }));
+  clear();
+  writeFileSync(input, statement, { mode: 0o600 });
+  writeFileSync(script, ['@echo off', '"%GD_PG%" --single -D "%GD_DATA%" postgres < "%GD_IN%" > "%GD_OUT%" 2>&1', '>"%GD_DONE%" echo %ERRORLEVEL%', ""].join("\r\n"));
+  try {
+    // Ends with a failure either way: the script is gone before any server is ready. What it wrote says how it went
+    const child = spawnHidden([program(layout, "pg_ctl"), "-D", layout.data, "-p", script, "-w", "-t", "60", "start"], {
+      env: { ...serverEnv(ctx), GD_PG: program(layout, "postgres"), GD_DATA: layout.data, GD_IN: input, GD_OUT: output, GD_DONE: done },
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+    const started = await child.exited;
+    const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
+    const code = read(done).trim();
+    return { exitCode: code ? Number(code) : started || 1, output: read(output) };
+  } finally {
+    clear();
+  }
+}
+
+/**
+ * A new password for the database user, for a folder whose password is lost. The server must be stopped.
+ * pg_hba.conf is not touched.
+ */
+export async function resetPassword(ctx: Ctx, layout: ServerLayout, password: string): Promise<void> {
+  const statement = `ALTER ROLE ${SERVER_USER} PASSWORD '${scramVerifier(password)}'\n`;
+  const { exitCode, output } = await (process.platform === "win32" ? runAloneThroughPgCtl : runAlone)(ctx, layout, statement);
   // Single mode exits 0 even when the statement failed
-  if (exitCode !== 0 || /\b(ERROR|FATAL|PANIC):/.test(errors)) throw toolFailure("a new database password could not be set", { exitCode, stdout: "", stderr: errors.replaceAll(password, "***") });
+  if (exitCode !== 0 || /\b(ERROR|FATAL|PANIC):/.test(output)) throw toolFailure("a new database password could not be set", { exitCode, stdout: "", stderr: output });
 }
 
 function logTail(layout: ServerLayout, from: number): string {

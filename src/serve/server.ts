@@ -17,6 +17,7 @@ import { realProcessOps, type ProcessOps } from "./proc.ts";
 import { clearServerPid, readServerPid, RedactedLog, serverLogPath, writeServerPid } from "./runtime.ts";
 import { ServerActivity } from "./server-activity.ts";
 import { realSpawn, withBunOnPath, type ChildHandle, type SpawnFn } from "./spawn.ts";
+import { StartWaiters } from "./start-waiters.ts";
 import { errorMessage } from "../core/errors.ts";
 import { DEFAULT_TIMING, portConflictMessage, readAdminToken, readStoredApiKey, type ServerDeps, type ServerTiming } from "./server-options.ts";
 
@@ -64,7 +65,7 @@ export class GbrainServer {
   private healthTimer: ReturnType<typeof setInterval> | null = null;
   private healthFails = 0;
   private lock: Promise<unknown> = Promise.resolve();
-  private healthyListeners: (() => void)[] = [];
+  private readonly waiters = new StartWaiters();
 
   constructor(private readonly ctx: Ctx, deps: ServerDeps = {}) {
     this.port = ctx.config.port;
@@ -125,20 +126,12 @@ export class GbrainServer {
     return [this.lastChild, record].some((own) => !!own && own.port === this.port && this.proc.isAlive(own.pid));
   }
 
-  /** Resolve once the server answers /health (or reject after timeoutMs). */
+  /** The latest start: its number, and why it ended for good (null while it may still come up). */
+  startOutcome = (): { attempt: number; givenUp: string | null } => this.waiters.outcome();
+
+  /** Resolve once the server answers /health; reject as soon as the start is given up, else after timeoutMs. */
   waitHealthy(timeoutMs: number): Promise<void> {
-    if (this.state === "running") return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.healthyListeners = this.healthyListeners.filter((listener) => listener !== done);
-        reject(new Error(`gbrain server did not become healthy within ${Math.round(timeoutMs / 1000)}s${this.lastError ? `: ${this.lastError}` : ""}`));
-      }, timeoutMs);
-      const done = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-      this.healthyListeners.push(done);
-    });
+    return this.state === "running" ? Promise.resolve() : this.waiters.wait(timeoutMs, () => this.lastError);
   }
 
   cleanupOrphan = (): Promise<{ killed: number | null; note: string | null }> => killOrphanServer(this.ctx, this.proc, this.port, this.log);
@@ -159,6 +152,7 @@ export class GbrainServer {
     // Invalidate a launch in progress right away so it does not hold the lock until its health deadline.
     this.desired = false;
     this.generation++;
+    this.waiters.reset();
     if (this.restartTimer) {
       clearTimeout(this.restartTimer);
       this.restartTimer = null;
@@ -198,6 +192,7 @@ export class GbrainServer {
     if (this.child && this.proc.isAlive(this.child.pid)) return;
     this.activity.setNotice(false, this.ctx.config.bind, this.port);
     const launchGeneration = ++this.generation;
+    this.waiters.begin();
     this.state = "starting";
     this.version = null;
     this.conflict = null;
@@ -207,7 +202,8 @@ export class GbrainServer {
     const holdReason = this.startHold();
     if (holdReason) {
       [this.desired, this.state] = [false, "stopped"];
-      return this.log.write("gbrain-dock", `gbrain server not started: ${holdReason}`);
+      this.log.write("gbrain-dock", `gbrain server not started: ${holdReason}`);
+      return this.waiters.giveUp(holdReason);
     }
     const conflict = await this.resolvePortConflict(launchGeneration);
     if (conflict === "stale") return;
@@ -344,9 +340,7 @@ export class GbrainServer {
       if (stableGen === this.generation && this.state === "running") this.failures = 0;
     }, this.timing.stableMs).unref?.();
     this.startHealthLoop();
-    const listeners = this.healthyListeners;
-    this.healthyListeners = [];
-    for (const listener of listeners) listener();
+    this.waiters.answered();
   }
 
   private startHealthLoop(): void {
@@ -386,7 +380,8 @@ export class GbrainServer {
     this.lastError = message;
     this.version = null;
     this.log.write("gbrain-dock", message);
-    if (!this.desired || opts.retry === false) return;
+    if (opts.retry === false) return this.waiters.giveUp(message);
+    if (!this.desired) return;
     const delay = Math.min(this.timing.backoffBaseMs * 2 ** this.failures, this.timing.backoffMaxMs);
     this.failures++;
     if (this.restartTimer) clearTimeout(this.restartTimer);

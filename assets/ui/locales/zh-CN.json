@@ -2126,6 +2126,7 @@
   "backup.now": "立即备份",
   "backup.first": "先备份",
   "backup.started": "已开始备份，请在“大脑备份”中查看进度。",
+  "backup.waitingServer": "操作已完成，正在等待 gbrain 服务重新启动。",
   "backup.copying": "正在复制大脑，已连接的工具暂时无法访问。",
   "backup.checking": "正在打开副本并核对数量。",
   "backup.restoring": "正在恢复，完成前已连接的工具无法访问大脑。",

@@ -13,6 +13,7 @@
   "scripts": {
     "test": "bun test",
     "qa:layout": "python3 scripts/layout-qa.py",
+    "shots:readme": "python3 scripts/readme-screenshots.py",
     "build": "bun scripts/build.ts",
     "build:runtime": "bun scripts/fetch-bun-runtime.ts",
     "release:feed": "bun scripts/release-feed.ts",

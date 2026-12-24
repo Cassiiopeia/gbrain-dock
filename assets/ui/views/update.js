@@ -67,6 +67,14 @@ function appChannelHtml(updateState) {
 
 const canRollBack = (updateState) => typeof updateState.rollbackVersion === "string" && !updateState.updating;
 
+/** "Up to date" is said only after a check that succeeded. */
+const versionPillHtml = (updateState) =>
+  updateState.updating
+    ? `<span class="pill pill-info">${t("update.updating")}</span>`
+    : !updateState.hasUpdate && updateState.latestVersion !== "-" && !updateState.error
+      ? `<span class="pill pill-ok">${t("update.upToDate")}</span>`
+      : "";
+
 function versionCardHtml(updateState) {
   return `
     <div class="card">
@@ -77,7 +85,7 @@ function versionCardHtml(updateState) {
           <div class="row" style="margin-top:8px;">
             <span>${t("update.currentVersion")}: <strong class="mono">${esc(updateState.currentVersion)}</strong></span>
             <span>${t("update.latestVersion")}: <strong class="mono">${esc(updateState.latestVersion)}</strong></span>
-            ${updateState.updating ? `<span class="pill pill-info">${t("update.updating")}</span>` : updateState.hasUpdate ? "" : `<span class="pill pill-ok">${t("update.upToDate")}</span>`}
+            ${versionPillHtml(updateState)}
           </div>
           <div class="muted" style="margin-top:6px;">${t("update.lastChecked")}: ${esc(fmtTime(updateState.lastCheckedAt))}${updateState.source ? ` · <span class="mono">${esc(updateState.source)}</span>` : ""}</div>
           ${updateState.autoCheck?.hold ? `<div class="pill pill-err" style="margin-top:6px;">${t("update.autoHeld", { version: esc(updateState.autoCheck.hold.version), until: esc(fmtTime(updateState.autoCheck.hold.until)), reason: esc(updateState.autoCheck.hold.reason) })}</div>` : ""}
@@ -141,7 +149,11 @@ function gbrainCardHtml(gbrain, errorText) {
       ? `<span class="pill pill-err">${t("core.restoreNeeded")}</span>`
     : !gbrain.current
       ? `<span class="pill pill-warn">${t("update.notInstalled")}</span>`
-      : `<span class="pill ${gbrain.updateAvailable ? "pill-warn" : "pill-ok"}">${gbrain.updateAvailable ? t("update.updateAvailable") : t("update.upToDate")}</span>`;
+      : gbrain.updateAvailable
+        ? `<span class="pill pill-warn">${t("update.updateAvailable")}</span>`
+        : gbrain.lastCheckAt && !gbrain.lastCheckError
+          ? `<span class="pill pill-ok">${t("update.upToDate")}</span>`
+          : "";
 
   return `
     <div class="card">

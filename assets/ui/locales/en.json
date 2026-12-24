@@ -850,6 +850,7 @@
   "memory.filterSession": "Session transcripts",
   "memory.filterWorklog": "Work summaries",
   "memory.hintExact": "Finds every item that contains the typed text exactly (word order and spacing included, case-insensitive). Shown in the order found, without ranking. Good for ticket numbers or error messages.",
+  "memory.hintKeyword": "Finds text that holds the words you typed, ranked by relevance. Search by meaning is off for this brain, so only words are searched. Facts appear only if they contain every word you typed.",
   "memory.hintMeaning": "Finds text with a similar meaning even when the words differ, ranked by relevance. Combines embedding vector search (pgvector) with keyword search. Facts appear only if they contain every word you typed.",
   "memory.intro": "Browse and delete, one by one, the work summaries, session transcripts, notes and facts saved by AI tools, plus indexed documents.",
   "memory.kindAria": "Kind",

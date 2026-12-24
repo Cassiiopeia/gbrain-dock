@@ -850,6 +850,7 @@
   "memory.filterSession": "会话原文",
   "memory.filterWorklog": "工作摘要",
   "memory.hintExact": "找出所有原样包含所输入文字的条目（词序和空格也要一致，不区分大小写）。不排序，按找到的顺序显示。适合查找工单编号或错误信息。",
+  "memory.hintKeyword": "查找包含所输入词语的内容，按相关度排序。此 brain 已关闭语义搜索，只按词语查找。事实只显示包含你输入的所有词的条目。",
   "memory.hintMeaning": "即使用词不同，也会找出语义相近的内容并按相关度排序。同时使用嵌入向量搜索（pgvector）和关键词搜索。事实只显示包含你输入的所有词的条目。",
   "memory.intro": "可以查看并逐条删除 AI 工具保存的工作摘要、会话原文、备忘、事实以及已索引的文档。",
   "memory.kindAria": "类型",

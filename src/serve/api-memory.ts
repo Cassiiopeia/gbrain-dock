@@ -3,7 +3,7 @@
 
 import type { Ctx } from "../core/context.ts";
 import { ok, DockError } from "../core/contract.ts";
-import { brainDir, inspectBrain } from "../core/brain.ts";
+import { brainDir, inspectBrain, isKeywordOnlyBrain } from "../core/brain.ts";
 import { withSavedConfig } from "../core/context.ts";
 import type { MemoryDeleteRequest, MemoryHome, MemoryItem } from "../core/contract-memory.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -59,8 +59,9 @@ export function memoryRoutes(deps: MemoryRouteDeps): Record<string, RouteHandler
       const started = performance.now();
       const found = await withMcp(deps, (mcp, docSources) => listMemory(mcp, docSources, query));
       if (query.q) recordSearch(performance.now() - started);
-      const isKeptAsIs = isReadThroughCli(deps.requestCtx(false));
-      return ok("memory", "status", isKeptAsIs ? { ...found, items: found.items.map(asKept) } : found);
+      const ctx = deps.requestCtx(false);
+      const answer = { ...found, isKeywordOnly: isKeywordOnlyBrain(ctx) };
+      return ok("memory", "status", isReadThroughCli(ctx) ? { ...answer, items: found.items.map(asKept) } : answer);
     },
     "GET /memory/own": async () => {
       const ctx = withSavedConfig(deps.requestCtx(false));

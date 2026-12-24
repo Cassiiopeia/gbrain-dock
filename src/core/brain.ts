@@ -37,6 +37,12 @@ export function inspectBrain(ctx: Pick<Ctx, "gbrainHome">): BrainInfo {
   return { configFile: read, initialized: true, engine, databasePath: dbPath, detail: `${engine} brain at ${dbPath ?? brainDir(ctx)}` };
 }
 
+/** Embeddings are switched off in this brain: gbrain searches it by words only. */
+export function isKeywordOnlyBrain(ctx: Pick<Ctx, "gbrainHome">): boolean {
+  const read = readJsonObject(brainConfigPath(ctx));
+  return read.state === "ok" && read.value.embedding_disabled === true;
+}
+
 /** gbrain's own version: the VERSION file at the package root next to src/cli.ts. */
 export function gbrainVersionFromCli(cli: string): string | null {
   try {

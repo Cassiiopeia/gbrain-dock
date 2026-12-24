@@ -17,6 +17,7 @@ import { setSecret } from "../core/secrets.ts";
 import { hostPlatform, type Platform } from "../core/platform.ts";
 import { recordCreated } from "../uninstall/manifest.ts";
 import { readBrainHolder } from "../serve/brain-holder.ts";
+import { readServerPid } from "../serve/runtime.ts";
 
 /** `bun install -g <ref>` without git; picks an npm registry that answers and applies the update TLS settings. */
 export async function realInstallGbrain(ctx: Ctx, bun: string, ref: string): Promise<{ ok: boolean; detail: string }> {
@@ -120,6 +121,9 @@ export function assertSetupTarget(ctx: Ctx): void {
 
 /** Revoke an active token of the configured name, issue a new one and store it. */
 export async function issueMcpToken(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
+  // The person's own HTTP server keeps the built-in brain open for good: asking gbrain would only wait out the timeout
+  const userServer = readBrainHolder(ctx);
+  if (userServer?.isHttp && userServer.pid !== readServerPid(ctx)?.pid) throw new Error(m("setup.brainHeld", { pid: userServer.pid }));
   const name = ctx.config.gbrain.tokenName;
   const list = await gbrain.run(["auth", "list", "--json"], { timeoutMs: 120_000 });
   if (list.exitCode !== 0 || !Array.isArray(list.json)) {

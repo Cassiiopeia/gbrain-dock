@@ -174,7 +174,7 @@ export class MaintenanceQueue {
           await this.server!.start();
           await this.server!.waitHealthy(this.restartTimeoutMs);
         } catch (e) {
-          // A server that does not come back marks the job failed; the server keeps its own retry loop.
+          // A server that does not come back marks the job failed; it retries by itself unless its start was given up.
           isFailed = true;
           failureCause ??= `server restart: ${errorMessage(e)}`;
           notes.push(`server restart: ${errorMessage(e)}`);

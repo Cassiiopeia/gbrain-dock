@@ -2127,6 +2127,7 @@
   "backup.now": "Back up now",
   "backup.first": "Back up first",
   "backup.started": "Backup started. Follow it under Brain backup.",
+  "backup.waitingServer": "Done. Waiting for the gbrain server to start again.",
   "backup.copying": "Copying the brain. Connected tools cannot reach it for a moment.",
   "backup.checking": "Opening the copy and counting it.",
   "backup.restoring": "Restoring. Connected tools cannot reach the brain until this finishes.",

@@ -2127,6 +2127,7 @@
   "backup.now": "지금 백업",
   "backup.first": "먼저 백업",
   "backup.started": "백업을 시작했습니다. '브레인 백업'에서 진행을 확인하세요.",
+  "backup.waitingServer": "작업은 끝났고, gbrain 서버가 다시 켜지기를 기다리는 중입니다.",
   "backup.copying": "브레인을 복사하는 중입니다. 잠시 연결된 도구가 접속할 수 없습니다.",
   "backup.checking": "복사본을 열어 개수를 확인하는 중입니다.",
   "backup.restoring": "복원하는 중입니다. 끝날 때까지 연결된 도구가 접속할 수 없습니다.",

@@ -56,7 +56,14 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     run = { ...IDLE, phase };
     const ctx = deps.requestCtx(true);
     const action = startAction(ctx, `database.${name}`, {}, { secrets: () => [databasePassword(ctx)] });
-    void deps.runJob(label, async () => task(ctx, makeRunner(ctx), action)).then(() => (action.done(), after?.())).catch((error) => {
+    void deps.runJob(label, async () => {
+      // The queue starts the server again after the task and before it answers
+      try {
+        return await task(ctx, makeRunner(ctx), action);
+      } finally {
+        run = { ...run, isWaitingServer: true };
+      }
+    }).then(() => (action.done(), after?.())).catch((error) => {
       const refusal = error instanceof MoveRefusal ? { reason: error.reason, values: error.values } : null;
       action.fail(error, { refusal: refusal?.reason });
       run = { ...run, phase: "failed", error: withLogId(messageOf(error), action.id), refusal };

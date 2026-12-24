@@ -25,6 +25,8 @@ export interface DatabaseRun {
   keptFolder: string | null;
   /** After moving back: the search index could not be made again, so search is by words only. */
   isSearchLimited: boolean;
+  /** The move's work is done and the gbrain server is being started again. */
+  isWaitingServer?: boolean;
 }
 
 export interface DatabaseView {

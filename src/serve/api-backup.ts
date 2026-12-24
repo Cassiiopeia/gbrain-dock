@@ -37,9 +37,17 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
     run = { ...IDLE, phase: action === "backup" ? "backingUp" : "restoring", action };
     const ctx = deps.requestCtx(true);
     const job = startAction(ctx, `backup.${action === "backup" ? "create" : action}`, values);
-    const backupDeps: BackupDeps = { runner: makeGbrainRunner, runJob: deps.runJob, onStep: (step) => {
+    const runJob: BackupDeps["runJob"] = (label, task) => deps.runJob(label, async () => {
+      // The queue starts the server again after the task and before it answers
+      try {
+        return await task();
+      } finally {
+        run = { ...run, isWaitingServer: true };
+      }
+    });
+    const backupDeps: BackupDeps = { runner: makeGbrainRunner, runJob, onStep: (step) => {
       job.step(step);
-      run = { ...run, step };
+      run = { ...run, step, isWaitingServer: false };
     } };
     void task(ctx, { ...backupDeps, record: job })
       .then((keptFolder) => {

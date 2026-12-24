@@ -1,14 +1,71 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T11:27:47Z",
-    "currentVersion": "0.37.4",
+    "lastUpdated": "2026-12-24T11:51:27Z",
+    "currentVersion": "0.37.5",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 77
+    "totalReleases": 78
   },
   "releases": [
+    {
+      "version": "0.37.5",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 588,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Bug fixes**\n- Manual setup texts now name the downloads and folders of your system: macOS no longer shows Windows ones.\n- One click no longer starts the past-conversation import twice after a screen refreshes.\n- The skipped import step now shows its text in your language instead of English.\n- When embeddings are turned off, the screens now show why running the import again would not help.\n- Doctor now shows a proxy set by environment variables.\n- Closing a release pull request now stops the release before anything reaches the main branch.\n\n**Issues**\n- https://github.com/Cassiiopeia/gbrain-dock/issues/555\n- https://github.com/Cassiiopeia/gbrain-dock/issues/576\n- https://github.com/Cassiiopeia/gbrain-dock/issues/586\n- https://github.com/Cassiiopeia/gbrain-dock/issues/247\n- https://github.com/Cassiiopeia/gbrain-dock/issues/571\n- https://github.com/Cassiiopeia/gbrain-dock/issues/488",
+      "parsed_changes": {
+        "one_click_no_longer_starts_the_past_conversation_import_twice_after_a_screen_refreshes": {
+          "title": "One click no longer starts the past-conversation import twice after a screen refreshes.",
+          "items": []
+        },
+        "the_skipped_import_step_now_shows_its_text_in_your_language_instead_of_english": {
+          "title": "The skipped import step now shows its text in your language instead of English.",
+          "items": []
+        },
+        "when_embeddings_are_turned_off__the_screens_now_show_why_running_the_import_again_would_not_help": {
+          "title": "When embeddings are turned off, the screens now show why running the import again would not help.",
+          "items": []
+        },
+        "doctor_now_shows_a_proxy_set_by_environment_variables": {
+          "title": "Doctor now shows a proxy set by environment variables.",
+          "items": []
+        },
+        "closing_a_release_pull_request_now_stops_the_release_before_anything_reaches_the_main_branch": {
+          "title": "Closing a release pull request now stops the release before anything reaches the main branch.",
+          "items": []
+        },
+        "https___github_com_cassiiopeia_gbrain_dock_issues_555": {
+          "title": "https://github.com/Cassiiopeia/gbrain-dock/issues/555",
+          "items": []
+        },
+        "https___github_com_cassiiopeia_gbrain_dock_issues_576": {
+          "title": "https://github.com/Cassiiopeia/gbrain-dock/issues/576",
+          "items": []
+        },
+        "https___github_com_cassiiopeia_gbrain_dock_issues_586": {
+          "title": "https://github.com/Cassiiopeia/gbrain-dock/issues/586",
+          "items": []
+        },
+        "https___github_com_cassiiopeia_gbrain_dock_issues_247": {
+          "title": "https://github.com/Cassiiopeia/gbrain-dock/issues/247",
+          "items": []
+        },
+        "https___github_com_cassiiopeia_gbrain_dock_issues_571": {
+          "title": "https://github.com/Cassiiopeia/gbrain-dock/issues/571",
+          "items": []
+        },
+        "https___github_com_cassiiopeia_gbrain_dock_issues_488": {
+          "title": "https://github.com/Cassiiopeia/gbrain-dock/issues/488",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.37.4",
       "project_type": "node",

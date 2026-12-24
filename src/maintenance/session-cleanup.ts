@@ -1,6 +1,6 @@
 // Cleanup of sessions already stored that are no conversation of a person: found with the rules of the import,
 // removed softly (gbrain keeps a deleted page for 72 hours) and put back from the record the removal leaves in the state folder.
-// Before a removal the pages are copied into the backups folder (session-copies.ts), which outlives gbrain's window.
+// Before a removal the pages are copied (session-copies.ts), so they outlive gbrain's window.
 
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";

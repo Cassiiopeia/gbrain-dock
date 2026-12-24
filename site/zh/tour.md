@@ -30,7 +30,7 @@ GBrain-Dock 一键安装 gbrain、保持运行、连接你的 AI 工具并总结
 
 exe 没有代码签名，SmartScreen 可能给出警告：选择**更多信息 → 仍要运行**。可用同一发布页的 `gbrain-dock.exe.sha256` 校验。
 
-### macOS 12+（Apple Silicon 或 Intel，实验性）
+### macOS 12+（Apple Silicon 或 Intel）
 
 1. 下载 `GBrain-Dock-<version>-macos-arm64.dmg`（Apple Silicon）或 `-macos-x64.dmg`（Intel）。
 2. 打开 dmg，把 **GBrain-Dock** 拖到**应用程序**。

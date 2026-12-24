@@ -30,7 +30,7 @@ GBrain-Dock은 gbrain을 한 번에 설치하고, 계속 실행되게 지키고,
 
 exe에 코드 서명이 없어 SmartScreen 경고가 나올 수 있습니다: **추가 정보 → 실행**을 선택하세요. 같은 릴리스의 `gbrain-dock.exe.sha256`으로 확인할 수 있습니다.
 
-### macOS 12+ (Apple Silicon 또는 Intel, 실험 단계)
+### macOS 12+ (Apple Silicon 또는 Intel)
 
 1. `GBrain-Dock-<version>-macos-arm64.dmg`(Apple Silicon) 또는 `-macos-x64.dmg`(Intel)를 내려받습니다.
 2. dmg를 열어 **GBrain-Dock**을 **응용 프로그램**으로 끌어다 놓습니다.

@@ -42,9 +42,7 @@
 
 确认构建来源：发布文件带有 GitHub 构建证明（attestation）。用 [GitHub CLI](https://cli.github.com/) 运行 `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock`，即可确认该文件由本仓库的发布工作流构建。
 
-### macOS 12+（Apple Silicon 或 Intel，实验阶段）
-
-macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可能有不完善之处。
+### macOS 12+（Apple Silicon 或 Intel）
 
 1. 从[最新发布](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)下载 `GBrain-Dock-<版本>-macos-arm64.dmg`（Apple Silicon）或 `-macos-x64.dmg`（Intel）。
 2. 打开 dmg，把 **GBrain-Dock** 拖到**应用程序**。
@@ -104,7 +102,7 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 它让一台电脑上的多个 AI 工具共享本地记忆，需要时还能同时搜索团队知识库。如果符合下列情况，它可能不适合你：
 
 - 需要用本应用安装并运行团队知识库：目前可以加入，但还不能创建（[#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63)）；
-- 使用 Linux：目前没有 Linux 构建（[#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)）；
+- 使用 Linux：没有 Linux 构建（[#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)）；
 - 要求现在就使用已签名的 Windows 二进制：exe 没有代码签名（[#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)）；macOS 应用已签名并经公证。
 
 ## 功能

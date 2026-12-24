@@ -30,7 +30,7 @@ GBrain-Dock puts gbrain on your computer in one click, keeps it running, connect
 
 SmartScreen may warn because the exe is not code-signed: choose **More info → Run anyway**. Verify with `gbrain-dock.exe.sha256` from the same release.
 
-### macOS 12+ (Apple Silicon or Intel, experimental)
+### macOS 12+ (Apple Silicon or Intel)
 
 1. Download `GBrain-Dock-<version>-macos-arm64.dmg` (Apple Silicon) or `-macos-x64.dmg` (Intel).
 2. Open the dmg and drag **GBrain-Dock** into **Applications**.

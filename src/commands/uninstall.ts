@@ -127,9 +127,19 @@ async function stopMacProcesses(prefixes: string[]): Promise<void> {
 /** macOS: the app bundles and the program folder's content except the Ollama folder (it goes only when the user chose to remove Ollama); the folder itself once empty. */
 function removeMacFiles(dir: string, keepName: string, bundles: string[], removeDir: (dir: string) => void): void {
   for (const name of existsSync(dir) ? readdirSync(dir) : []) if (name !== keepName) removeDir(join(dir, name));
-  for (const bundle of bundles) removeDir(bundle);
+  const failures: string[] = [];
+  // One bundle that cannot go (no write right in /Applications) must not keep the other one or the folder
+  for (const bundle of bundles) {
+    try {
+      removeDir(bundle);
+    } catch (e) {
+      // Kept for the caller: the rest of the removal goes on, then this is reported as a problem
+      failures.push(errorMessage(e));
+    }
+  }
   // The folder itself goes once nothing is left in it (a kept Ollama keeps it)
   if (existsSync(dir) && readdirSync(dir).length === 0) removeDir(dir);
+  if (failures.length) throw new Error(failures.join("; "));
 }
 
 /** Every other gbrain-dock of this install (the window, the tray, an update helper running from gbrain-dock.old.exe) holds a file of it: end them, not this uninstall. */

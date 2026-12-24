@@ -79,7 +79,7 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   const program = byKind(items, "program-folder");
   if (program) await add("program-folder", m("uninstall.plan.programFolder"), program.ref);
   const autostart = byKind(items, "autostart");
-  if (autostart) await add("autostart", m("uninstall.plan.autostart"), hostPlatform.isMac ? autostart.ref : null);
+  if (autostart) await add("autostart", m("uninstall.plan.autostart", { product: DISPLAY_NAME }), hostPlatform.isMac ? autostart.ref : null);
   const bunPath = byKind(items, "bun-path");
   if (bunPath) await add("bun-path", m("uninstall.plan.bunPath"), null);
   const shellPath = byKind(items, "shell-path");

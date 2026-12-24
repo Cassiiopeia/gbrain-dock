@@ -1,5 +1,35 @@
 [
   {
+    "version": "0.38.4",
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "If you close the window during first setup, the app opens on the remaining step next time.",
+          "ko": "처음 설정 중에 창을 닫아도, 다시 열면 남은 단계부터 이어집니다.",
+          "zh-CN": "首次设置时即使关闭窗口，下次打开也会从剩下的步骤继续。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A team brain that does not answer now says so in your language.",
+          "ko": "팀 brain 서버가 응답하지 않으면 알아볼 수 있는 말로 알려 줍니다.",
+          "zh-CN": "团队 brain 服务器没有响应时，会用您的语言提示。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A five-digit port is no longer cut off in a very narrow window.",
+          "ko": "창이 아주 좁아도 다섯 자리 포트 번호가 잘리지 않습니다.",
+          "zh-CN": "窗口很窄时，五位端口号不再被截断。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.38.3",
     "date": "2026-12-25",
     "entries": [

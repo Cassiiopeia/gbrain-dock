@@ -4,7 +4,7 @@ import { apiFetch, esc, fmtBytes, fmtTime, showToast, withBusy } from "../core.j
 import { t } from "../i18n.js";
 import { actions, button, note, rowHtml, sectionHtml } from "./set-rows.js";
 import { fetchWriterOwner, writerOwnerRow } from "./writer-owner-notice.js";
-import { returnRows } from "./settings-database-return.js";
+import { isDatabaseDown, returnControls, returnRows } from "./settings-database-return.js";
 import { postgresChoiceRows } from "./postgres-choice.js";
 import { BACKUP_STARTED } from "./settings-backup.js";
 
@@ -152,11 +152,9 @@ function bodyRows(view, ui) {
   return rows;
 }
 
-const isDatabaseDown = (view) => view.ownServerProblem !== null || view.isOffByUser;
-
 /** The whole section; redrawn on every state change. The typed address stays while it is only being checked. */
 export function bindDatabaseSection(container) {
-  const ui = { isFormOpen: false, inventory: null, kept: null, server: null, source: "private", isReturnOpen: false, isDbDown: false, way: "keep", pagesSince: null, showResult: false, writer: null };
+  const ui = { isFormOpen: false, inventory: null, kept: null, server: null, source: "private", isReturnOpen: false, isListReshown: false, isDbDown: false, way: "keep", pagesSince: undefined, showResult: false, writer: null };
   let view = null;
   let timer = null;
 
@@ -170,6 +168,14 @@ export function bindDatabaseSection(container) {
     if (!container.isConnected) return;
     const wasMoving = view?.run.phase === "moving";
     view = await apiFetch("/api/database");
+    // The list changed after the yes: it is shown again, once per refusal
+    const isUnconfirmed = view.run.phase === "failed" && view.run.refusal?.reason === "unconfirmed";
+    if (isUnconfirmed && !ui.isListReshown) {
+      ui.isListReshown = true;
+      void returning.open().catch((error) => showToast(error.message, "err"));
+      return;
+    }
+    if (!isUnconfirmed) ui.isListReshown = false;
     if (wasMoving && view.run.phase === "done") ui.showResult = true;
     // A setup started earlier is still running or waits for its move: show it again
     if (!ui.server && view.engine === "pglite" && !BUSY.has(view.run.phase)) {
@@ -238,6 +244,8 @@ export function bindDatabaseSection(container) {
   const refreshServer = async () => {
     ui.server = await apiFetch("/api/database/private", { timeoutMs: CHECK_TIMEOUT_MS });
   };
+
+  const returning = returnControls({ container, ui, act, draw, post, refresh: () => refresh(), currentView: () => view, timeoutMs: CHECK_TIMEOUT_MS });
 
   const followSetup = async () => {
     clearTimeout(timer);
@@ -334,40 +342,7 @@ export function bindDatabaseSection(container) {
       await post("/api/database/connect", {}, { timeoutMs: CHECK_TIMEOUT_MS });
       await refresh();
     });
-    // Opening reads what would stay behind and how many pages the old copy lacks; both only read
-    act("#db-return-open", async () => {
-      // A stopped database answers neither question: only the earlier copy is left to choose
-      const isDown = isDatabaseDown(view);
-      Object.assign(ui, { isReturnOpen: true, isDbDown: isDown, way: isDown ? "before" : "keep", inventory: null, pagesSince: null, showResult: false });
-      draw();
-      if (isDown) return;
-      try {
-        ui.inventory = await apiFetch("/api/database/left-behind", { timeoutMs: CHECK_TIMEOUT_MS });
-        if (view.canGoBack) ui.pagesSince = (await apiFetch("/api/database/pages-since-move", { timeoutMs: CHECK_TIMEOUT_MS }).catch(() => null))?.pages ?? null;
-      } catch (error) {
-        // Without the list there is nothing to agree to: close it again, unless the earlier copy can still be taken
-        if (view.canGoBack) Object.assign(ui, { isDbDown: true, way: "before" });
-        else ui.isReturnOpen = false;
-        draw();
-        throw error;
-      }
-      draw();
-    });
-    act("#db-return-cancel", async () => {
-      ui.isReturnOpen = false;
-      draw();
-    });
-    for (const radio of container.querySelectorAll('input[name="db-way"]')) {
-      radio.addEventListener("change", () => {
-        ui.way = radio.value;
-        draw();
-      });
-    }
-    act("#db-move-back", async () => {
-      ui.isReturnOpen = false;
-      await post("/api/database/move-back");
-      await refresh();
-    });
+    returning.bind();
     act("#db-backup", backUpFirst);
     const startThen = (selector, path, body) => act(selector, async () => {
       await post(path, body?.() ?? {});

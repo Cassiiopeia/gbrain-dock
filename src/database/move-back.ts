@@ -88,6 +88,8 @@ export interface MoveBackRequest {
   /** <gbrain home>/.gbrain */
   brainDir: string;
   databaseBytes: number;
+  /** The inventory's confirmation the person said yes to; needed when something they made stays behind. */
+  confirmation?: string | null;
   /** Runs right after the switch, before the long re-embedding: the new brain has no token yet. Must not throw: the move is done. */
   onSwitched: () => Promise<void>;
   /** Row counts for the log: before the export and after the import. Must not throw. */
@@ -96,7 +98,7 @@ export interface MoveBackRequest {
 
 /**
  * Exports from PostgreSQL, builds the built-in brain in place and keeps it only when the row counts match.
- * Refused at the start while something cannot be carried. PostgreSQL is only read; the old folder is kept.
+ * Refused at the start while something cannot be carried, or what the person made is not confirmed. PostgreSQL is only read; the old folder is kept.
  */
 export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBackRequest, onStep: (step: MoveBackStep) => void): Promise<{ before: BrainCounts; after: BrainCounts; asideDir: string; isSearchLimited: boolean }> {
   const { brainDir } = request;
@@ -110,8 +112,12 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
   const first = await readPostgres();
   const blocking = first.leftBehind.filter((item) => item.isBlocking);
   if (blocking.length) {
-    const details = blocking.map((item) => `${item.kind} ${item.count}`).join(", ");
+    const details = blocking.map((item) => `${item.kind} ${item.count}${item.tables ? ` (${item.tables})` : ""}`).join(", ");
     throw new MoveRefusal("notCarried", `the built-in database cannot take over ${details}; nothing was changed`, { details });
+  }
+  if (first.confirmation && request.confirmation !== first.confirmation) {
+    const details = first.leftBehind.filter((item) => item.needsConfirmation).map((item) => `${item.kind} ${item.count}`).join(", ");
+    throw new MoveRefusal("unconfirmed", `not confirmed: ${details} would stay only in PostgreSQL; nothing was changed`, { details });
   }
   const databaseOnly = await readDatabaseOnlyRows(databaseUrl, databasePassword(ctx) ?? "");
   // Refused here, before anything is written, when a file could not be carried

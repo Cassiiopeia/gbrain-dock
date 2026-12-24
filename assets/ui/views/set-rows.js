@@ -42,6 +42,6 @@ export function detailsHtml(summary, bodyHtml) {
 }
 
 /** The small parts every settings card is made of. */
-export const button = (id, text, isPrimary = false) => `<button id="${id}" class="btn btn-sm ${isPrimary ? "btn-primary" : ""}" type="button">${esc(text)}</button>`;
+export const button = (id, text, isPrimary = false, isDisabled = false) => `<button id="${id}" class="btn btn-sm ${isPrimary ? "btn-primary" : ""}" type="button"${isDisabled ? " disabled" : ""}>${esc(text)}</button>`;
 export const note = (html) => `<div class="set-row"><div class="set-text">${html}</div></div>`;
 export const actions = (...items) => `<div class="set-row set-row-end">${items.join("")}</div>`;

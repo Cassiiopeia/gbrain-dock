@@ -1,7 +1,33 @@
 # Changelog
 
-**Current version:** 0.36.2  
-**Last updated:** 2026-12-24T09:11:16Z  
+**Current version:** 0.37.1  
+**Last updated:** 2026-12-24T10:30:50Z  
+
+---
+
+## [0.37.1] - 2026-12-24
+
+**PR:** #561  
+
+**The Updates screen no longer stays on "updating" after an update has finished.**
+
+**"Up to date" is shown only after a check for new versions has succeeded.**
+
+---
+
+## [0.37.0] - 2026-12-24
+
+**PR:** #557  
+
+**When something still blocks the move, the screen offers "Report this" and "Check again".**
+
+---
+
+## [0.36.3] - 2026-12-24
+
+**PR:** #556  
+
+**Windows: removing GBrain Dock while keeping your backups now leaves only the backups folder.**
 
 ---
 

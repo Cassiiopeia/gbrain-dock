@@ -112,7 +112,8 @@ export interface DatabaseViewMethods {
   /** Whether another computer writes this brain, and what waits for it. */
   getDatabaseWriter(): Promise<WriterOwner>;
   /** How many pages were written since the move: the old copy does not have them. */
-  getPagesSinceMove(): Promise<{ pages: number }>;
+  /** pages null: the move left no time to count from. */
+  getPagesSinceMove(): Promise<{ pages: number | null }>;
   chooseNewBrainServer(request: { address: PostgresAddress; password: string; useExisting?: boolean }): Promise<NewBrainAnswer>;
   linkDatabasePages(): Promise<{ isDone: boolean }>;
   moveDatabase(planHash: string): Promise<{ started: true }>;
@@ -120,8 +121,8 @@ export interface DatabaseViewMethods {
   continueDatabaseMove(): Promise<{ started: true }>;
   goBackDatabase(expect?: string): Promise<{ started: true }>;
   keepDatabase(): Promise<{ isDone: boolean }>;
-  moveDatabaseBack(): Promise<{ started: true }>;
+  moveDatabaseBack(request: { confirmation: string | null }): Promise<{ started: true }>;
   connectMovedDatabase(): Promise<{ isDone: boolean }>;
   /** What moving back would not bring along, with numbers; read-only. */
-  getDatabaseLeftBehind(): Promise<Pick<Inventory, "leftBehind" | "hasOutsideFolders">>;
+  getDatabaseLeftBehind(): Promise<Pick<Inventory, "leftBehind" | "confirmation" | "hasOutsideFolders">>;
 }

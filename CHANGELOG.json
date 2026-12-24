@@ -1,14 +1,69 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T09:11:16Z",
-    "currentVersion": "0.36.2",
+    "lastUpdated": "2026-12-24T10:30:50Z",
+    "currentVersion": "0.37.1",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 71
+    "totalReleases": 74
   },
   "releases": [
+    {
+      "version": "0.37.1",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 561,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Bug fixes**\n- The Updates screen no longer stays on \"updating\" after an update has finished.\n- \"Up to date\" is shown only after a check for new versions has succeeded.",
+      "parsed_changes": {
+        "the_updates_screen_no_longer_stays_on__updating__after_an_update_has_finished": {
+          "title": "The Updates screen no longer stays on \"updating\" after an update has finished.",
+          "items": []
+        },
+        "up_to_date__is_shown_only_after_a_check_for_new_versions_has_succeeded": {
+          "title": "\"Up to date\" is shown only after a check for new versions has succeeded.",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "0.37.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 557,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**New features**\n- Moving back to the built-in database is no longer blocked by things you made in PostgreSQL (pinned questions, open items, muted senders, access rules, members and groups, added skills). The screen lists them with counts, and you can move after confirming that they stay only in PostgreSQL.\n- When something still blocks the move, the screen offers \"Report this\" and \"Check again\".\n\n**Bug fixes**\n- Deleted skills, removed members and an internal status row no longer count as items that block the move.",
+      "parsed_changes": {
+        "when_something_still_blocks_the_move__the_screen_offers__report_this__and__check_again": {
+          "title": "When something still blocks the move, the screen offers \"Report this\" and \"Check again\".",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "0.36.3",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 556,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Bug fixes**\n- With a gbrain you use as is that has many pages, a search on the Memory screen now answers in time instead of failing with \"no answer within 8 seconds\". A save date that cannot be read in time is left empty.\n- Windows: removing GBrain Dock while keeping your backups now leaves only the backups folder.",
+      "parsed_changes": {
+        "windows__removing_gbrain_dock_while_keeping_your_backups_now_leaves_only_the_backups_folder": {
+          "title": "Windows: removing GBrain Dock while keeping your backups now leaves only the backups folder.",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.36.2",
       "project_type": "node",

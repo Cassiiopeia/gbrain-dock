@@ -27,7 +27,7 @@ export function mockDatabaseMethods(): DatabaseViewMethods & BackupViewMethods {
     getPagesSinceMove: async () => ({ pages: 0 }),
     chooseNewBrainServer: async () => ({ isReady: true, existingPages: null, schemaChange: null, checks: [] }),
     getDatabaseKept: async () => ({ databases: [], folders: [] }),
-    getDatabaseLeftBehind: async () => ({ leftBehind: [], hasOutsideFolders: false }),
+    getDatabaseLeftBehind: async () => ({ leftBehind: [], confirmation: null, hasOutsideFolders: false }),
     moveDatabaseBack: started,
     keepDatabase: async () => ({ isDone: true }),
   };

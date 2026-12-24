@@ -50,6 +50,8 @@ function scriptCounts(text: string, language: Language): { foreign: number; nati
   const kana = count(text, KANA);
   if (language === "ko") return { foreign: han + kana, native: hangul };
   if (language === "zh-CN") return { foreign: hangul + kana, native: han };
+  // 일본어는 한자와 가나를 함께 씀
+  if (language === "ja") return { foreign: hangul, native: han + kana };
   return { foreign: han + hangul + kana, native: count(text, LATIN) };
 }
 

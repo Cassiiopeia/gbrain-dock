@@ -963,6 +963,7 @@
   "runAdvice.importTimedOut": "Document import stopped because of a time limit. Running again continues with the changed documents.",
   "runAdvice.timedOutWords": "timed out|timeout|no progress",
   "runAdvice.openIndex": "Open document index",
+  "runAdvice.openSettings": "Open settings",
   "runAdvice.runAgain": "Run again",
   "runAdvice.stoppedResumable": "Stopped midway · can continue",
   "runAdvice.summaryFailed": "{detail} (failed sessions are retried at the next summary)",

@@ -963,6 +963,7 @@
   "runAdvice.importTimedOut": "문서 가져오기가 시간 제한으로 멈췄습니다. 다시 실행하면 바뀐 문서부터 이어서 가져옵니다.",
   "runAdvice.timedOutWords": "timed out|timeout|no progress|초과로 중단|진행이 없어|너무 오래",
   "runAdvice.openIndex": "문서 색인 열기",
+  "runAdvice.openSettings": "설정 열기",
   "runAdvice.runAgain": "다시 실행",
   "runAdvice.stoppedResumable": "중간에 멈춤 · 이어서 진행 가능",
   "runAdvice.summaryFailed": "{detail} (실패한 세션은 다음 요약 때 다시 시도합니다)",

@@ -28,5 +28,5 @@ Read from gbrain 0.60.739.0 (`src/core/cycle.ts`, `src/core/feature-flags.ts`, `
 
 gbrain 0.60.739.0 has no classifier for empty or greeting-only conversations, so Dock keeps the rule: [`templates/omp/session-rules.json`](../templates/omp/session-rules.json) holds the greetings, the "who are you" questions, the length below which a message counts as noise, and the slash-command pattern. A session is skipped only when **every** user message matches, or when it ran in a tool's own scratch folder.
 
-- Cleanup of sessions already stored shows a list first, lets you keep single sessions, copies the pages into the backups folder before removing them, deletes softly (gbrain keeps the pages for 72 hours) and can put them back. Nothing runs on its own.
+- Cleanup of sessions already stored shows a list first, lets you keep single sessions, copies the pages into the backups folder before removing them (one file per session, deleted after 30 days), deletes softly (gbrain keeps the pages for 72 hours) and can put them back. Nothing runs on its own.
 - Not done: a second pass by the chat model for unclear cases.

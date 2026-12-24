@@ -2,12 +2,13 @@
 import { showToast } from "../core.js";
 import { t } from "../i18n.js";
 import { knownFeatures, loadTrialFeatures, saveFeature } from "../features.js";
+import { SETTING_ICONS } from "../icons.js";
 import { rowHtml, sectionHtml, toggleHtml } from "./set-rows.js";
 
 function html() {
   const rows = knownFeatures().map((feature) => {
     const title = t(`features.${feature.id}.title`);
-    return rowHtml({ label: title, help: t(`features.${feature.id}.line`), control: toggleHtml(`feature-${feature.id}`, feature.isEnabled, title) });
+    return rowHtml({ icon: SETTING_ICONS.feature, label: title, help: t(`features.${feature.id}.line`), control: toggleHtml(`feature-${feature.id}`, feature.isEnabled, title) });
   });
   return rows.length ? sectionHtml({ title: t("features.settingsTitle") }, rows) : "";
 }

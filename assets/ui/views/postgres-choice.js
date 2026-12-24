@@ -3,7 +3,8 @@
 
 import { esc, fmtBytes } from "../core.js";
 import { t } from "../i18n.js";
-import { actions, button } from "./set-rows.js";
+import { SETTING_ICONS } from "../icons.js";
+import { actions, button, rowHtml } from "./set-rows.js";
 
 const line = (text) => `<div class="set-help">${esc(text)}</div>`;
 
@@ -38,7 +39,8 @@ function foundRows(servers) {
   return servers.map((found) => {
     const name = t("database.private.found", { version: found.version ?? "", port: found.port });
     const note = found.hasVector === false ? t("database.private.needsVector", { command: `brew install pgvector` }) : t("database.private.askSignIn");
-    return `<div class="set-row"><div class="set-text"><div class="set-label">${esc(name)}</div>${line(note)}</div><button class="btn btn-sm" type="button" data-found-port="${found.port}">${esc(t("database.private.fill"))}</button></div>`;
+    const fill = `<button class="btn btn-sm" type="button" data-found-port="${found.port}">${esc(t("database.private.fill"))}</button>`;
+    return rowHtml({ icon: SETTING_ICONS.database, label: name, help: note, control: fill });
   });
 }
 

@@ -2,6 +2,7 @@
 
 import { apiFetch, esc, fmtBytes, fmtTime, showToast, withBusy } from "../core.js";
 import { t } from "../i18n.js";
+import { SETTING_ICONS } from "../icons.js";
 import { actions, button, note, rowHtml, sectionHtml } from "./set-rows.js";
 import { fetchWriterOwner, writerOwnerRow } from "./writer-owner-notice.js";
 import { isDatabaseDown, returnControls, returnRows } from "./settings-database-return.js";
@@ -19,19 +20,19 @@ const TERMINAL_COMMAND = "gbrain-dock exec -- gbrain ...";
 const REINDEX_COMMAND = "gbrain-dock exec -- gbrain embed --stale";
 
 const post = (path, body = {}, options = {}) => apiFetch(path, { method: "POST", body: JSON.stringify(body), ...options });
-const input = (id, label, { type = "text", value = "", placeholder = "" } = {}) =>
-  rowHtml({ label, forId: id, control: `<input id="${id}" class="input mono wide" type="${type}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off">` });
+const input = (icon, id, label, { type = "text", value = "", placeholder = "" } = {}) =>
+  rowHtml({ icon, label, forId: id, control: `<input id="${id}" class="input mono wide" type="${type}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off">` });
 
 /** The last server is filled in again: only the password has to be typed. */
 function formRows(last) {
   const tls = ["off", "require", "verify-full"].map((mode) => `<option value="${mode}"${mode === last?.tls ? " selected" : ""}>${esc(t(`database.tls.${mode}`))}</option>`).join("");
   return [
-    input("db-host", t("database.host"), { value: last?.host ?? "localhost" }),
-    input("db-port", t("database.port"), { type: "number", value: String(last?.port ?? 5432) }),
-    input("db-name", t("database.name"), { value: last?.database ?? "", placeholder: "brain" }),
-    input("db-user", t("database.user"), { value: last?.user ?? "", placeholder: "brain" }),
-    input("db-password", t("database.password"), { type: "password" }),
-    rowHtml({ label: t("database.tlsLabel"), forId: "db-tls", control: `<select id="db-tls" class="input">${tls}</select>` }),
+    input(SETTING_ICONS.server, "db-host", t("database.host"), { value: last?.host ?? "localhost" }),
+    input(SETTING_ICONS.port, "db-port", t("database.port"), { type: "number", value: String(last?.port ?? 5432) }),
+    input(SETTING_ICONS.database, "db-name", t("database.name"), { value: last?.database ?? "", placeholder: "brain" }),
+    input(SETTING_ICONS.user, "db-user", t("database.user"), { value: last?.user ?? "", placeholder: "brain" }),
+    input(SETTING_ICONS.secretKey, "db-password", t("database.password"), { type: "password" }),
+    rowHtml({ icon: SETTING_ICONS.secure, label: t("database.tlsLabel"), forId: "db-tls", control: `<select id="db-tls" class="input">${tls}</select>` }),
     `<div class="set-row" id="db-unencrypted" hidden><div class="set-text"><div class="set-help">${esc(t("database.notEncrypted"))}</div></div></div>`,
     actions(button("db-check", t("database.check"), true)),
   ];
@@ -41,7 +42,7 @@ function checkRows(checks, database) {
   return checks.map((check) => {
     const fix = check.sql ? `<div class="set-help">${esc(t("database.adminRuns", { database }))}</div><pre class="mono db-sql">${esc(check.sql)}</pre><button class="btn btn-sm db-copy" type="button">${esc(t("database.copy"))}</button>` : "";
     const chip = { text: t(check.isOk ? "database.passed" : "database.failed"), cls: check.isOk ? "pill-ok" : "pill-err" };
-    return rowHtml({ label: t(`database.check_.${check.id}`), help: check.isOk ? (check.detail ?? "") : `${t(`database.fail.${check.id}`)} ${check.detail ?? ""}`, chip, extra: fix });
+    return rowHtml({ icon: SETTING_ICONS.checks, label: t(`database.check_.${check.id}`), help: check.isOk ? (check.detail ?? "") : `${t(`database.fail.${check.id}`)} ${check.detail ?? ""}`, chip, extra: fix });
   });
 }
 
@@ -55,11 +56,11 @@ function newDatabaseRows() {
 /** Databases and folders the moves left behind, with where they are; Dock deletes none of them. */
 function keptHtml({ databases, folders }) {
   if (!databases.length && !folders.length) return "";
-  const row = (name, parts) => note(`<div class="set-label mono">${esc(name)}</div><div class="set-help">${esc(parts.filter(Boolean).join(" · "))}</div>`);
+  const row = (icon, name, parts) => rowHtml({ icon, label: name, help: parts.filter(Boolean).join(" · ") });
   const rows = [
     note(`<div class="set-help">${esc(t("database.kept.help"))}</div>`),
-    ...databases.map((item) => row(item.name || t("database.kept.unreadable"), [t("database.kept.database"), item.usedAt ? fmtTime(item.usedAt) : "", item.bytes === null ? t("database.kept.sizeUnknown") : fmtBytes(item.bytes)])),
-    ...folders.map((item) => row(item.path, [t("database.kept.folder"), fmtTime(item.date), fmtBytes(item.bytes), item.isGoBackCopy ? t("database.kept.goBackCopy") : ""])),
+    ...databases.map((item) => row(SETTING_ICONS.database, item.name || t("database.kept.unreadable"), [t("database.kept.database"), item.usedAt ? fmtTime(item.usedAt) : "", item.bytes === null ? t("database.kept.sizeUnknown") : fmtBytes(item.bytes)])),
+    ...folders.map((item) => row(SETTING_ICONS.folder, item.path, [t("database.kept.folder"), fmtTime(item.date), fmtBytes(item.bytes), item.isGoBackCopy ? t("database.kept.goBackCopy") : ""])),
   ];
   return sectionHtml({ title: t("database.kept.title"), id: "set-sec-database-kept" }, rows);
 }
@@ -109,7 +110,7 @@ function owedRows(owed) {
 
 function bodyRows(view, ui) {
   const { run } = view;
-  const where = rowHtml({ label: t("database.where"), help: view.currentDatabase ? (view.isOwnServer ? t(view.ownServerProblem === null && !view.isOffByUser ? "database.private.current" : "database.private.currentStopped") : view.currentDatabase) : "", control: view.isSupported && view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
+  const where = rowHtml({ icon: SETTING_ICONS.database, label: t("database.where"), help: view.currentDatabase ? (view.isOwnServer ? t(view.ownServerProblem === null && !view.isOffByUser ? "database.private.current" : "database.private.currentStopped") : view.currentDatabase) : "", control: view.isSupported && view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
   // Turned off by the person is not an error; a start that failed says why. Both are offered everywhere, Windows too
   const ownRows = view.isOffByUser ? [note(`<div class="set-label">${esc(t("database.private.offByUser"))}</div><div class="set-help">${esc(t("database.private.offByUserBody"))}</div>`), actions(button("db-private-on", t("database.private.turnOn"), true))]
     : view.ownServerProblem !== null ? [note(`<div class="set-label">${esc(t("database.private.stopped"))}</div><div class="set-help">${esc(t(`database.private.reason.${view.ownServerProblem}`))}</div>`), actions(button("db-private-start", t("database.private.retry"), true))] : [];

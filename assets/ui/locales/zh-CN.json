@@ -1432,6 +1432,7 @@
   "brains.checking": "正在检查服务器…",
   "brains.connected": "已连接",
   "brains.cancel": "取消",
+  "brains.summaryOnly": "无法加载正文，仅显示摘要",
   "brains.close": "关闭",
   "brains.searchPlaceholder": "在所选 brain 中搜索",
   "brains.searchIn": "搜索范围",

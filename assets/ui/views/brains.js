@@ -247,12 +247,16 @@ async function openHit(hit) {
   // A local page opens as in the memory screen; a team page is read from its brain, and the search snippet shows when that fails.
   if (hit.brainId === LOCAL_BRAIN) return void openMemoryDetail({ ...hit, deletable: false }, { onDeleted: () => {} });
   let body = hit.text || hit.snippet || hit.hint;
+  let loadError = null;
   try {
     body = (await apiFetch(`/api/brains/page?${new URLSearchParams({ id: hit.brainId, slug: hit.slug, source: hit.sourceId })}`)).text;
-  } catch {
-    // The snippet from the search is still worth showing.
+  } catch (error) {
+    // The snippet from the search is still worth showing, marked as not being the whole page
+    loadError = error;
   }
-  openModal({ title: hit.title, bodyHtml: `<p class="muted">${esc(nameOf(hit.brainId))}</p><p class="brain-text">${esc(body)}</p>`, footerButtons: [{ label: t("brains.close"), onClick: closeModal }] });
+  const notice = loadError ? errorCard(loadError.message, { title: t("brains.summaryOnly"), retryLabel: t("common.retry") }) : "";
+  openModal({ title: hit.title, bodyHtml: `${notice}<p class="muted">${esc(nameOf(hit.brainId))}</p><p class="brain-text">${esc(body)}</p>`, footerButtons: [{ label: t("brains.close"), onClick: closeModal }] });
+  document.querySelector("#modal-backdrop [data-retry]")?.addEventListener("click", (event) => void withBusy(event.currentTarget, () => openHit(hit)));
 }
 
 function bind(root) {

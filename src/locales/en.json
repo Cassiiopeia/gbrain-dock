@@ -694,6 +694,7 @@
   "admin.badField": "{field} is not valid (expected {pattern}).",
   "admin.unknownMember": "There is no member with id {id}.",
   "admin.ownerCannotEnd": "The owner's membership cannot be ended.",
+  "brains.keyRevoked": "The team server no longer accepts this PC's access key. Ask the manager of the team brain for a new invite file, then join again.",
   "brains.keyRefused": "The team server did not accept this access key.",
   "invite.needPerson": "Enter who the invite is for.",
   "invite.containsKey": "This file contains an access key. Send it only to the person it is for, and delete it after they joined.",

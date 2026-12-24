@@ -1,10 +1,10 @@
 // The settings screen's uninstall: the options it offers (same list as the Apps & features window) and the start of
 // `gbrain-dock uninstall --apply` as a process of its own, which outlives the engine it stops.
 
-import { spawn } from "node:child_process";
 import { DockError } from "./contract.ts";
 import { DISPLAY_NAME } from "./product.ts";
 import type { Ctx } from "./context.ts";
+import { spawnDetachedHidden } from "./hidden-process.ts";
 import { isOllamaOwnedByDock } from "./ollama-install.ts";
 import { storageLocations } from "./storage.ts";
 import { pathBytesAsync } from "./storage-sizes.ts";
@@ -69,7 +69,7 @@ export async function startUninstall(ctx: Ctx, choices: UninstallChoices): Promi
   const flags = UNINSTALL_OPTIONS.filter((option) => choices[option.key]).map((option) => `--${option.flag}`);
   const home = ctx.isolated ? ["--home", ctx.home] : [];
   const [command, ...args] = [...selfCommand(), "uninstall", "--apply", ...flags, ...home];
-  const child = spawn(command!, args, { detached: true, stdio: ["ignore", "pipe", "ignore"], windowsHide: true, env: ctx.env as NodeJS.ProcessEnv });
+  const child = spawnDetachedHidden(command!, args, { stdio: ["ignore", "pipe", "ignore"], env: ctx.env as NodeJS.ProcessEnv });
   let output = "";
   child.stdout!.on("data", (chunk) => (output += chunk));
   const exit = await Promise.race([new Promise<number | null>((resolve) => child.once("exit", resolve)), Bun.sleep(EARLY_EXIT_WAIT_MS).then(() => undefined)]);

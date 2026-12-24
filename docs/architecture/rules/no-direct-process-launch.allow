@@ -2,5 +2,4 @@
 # Remove a file from this list once it is fixed (the rule test flags leftover lines)
 # The uninstall flow was being reworked by another worker (t53) when the rule was added: move these to hidden-process.ts after that merge
 src/commands/uninstall.ts
-src/core/uninstall-launch.ts
 src/core/uninstall-dialog.ts

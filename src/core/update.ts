@@ -9,6 +9,7 @@ import type { Ctx } from "./context.ts";
 import { engineApiUrl, RELEASES_PAGE } from "./endpoints.ts";
 import { hostPlatform, type Platform } from "./platform.ts";
 import { isSameFile } from "./same-file.ts";
+import { replaceableMacApp } from "./mac-update.ts";
 import { fetchFeed, fetchSetup, fileSha256Stream, httpGet, type ReleaseFeed } from "./feed.ts";
 import { readJsonObject, readText, writeJsonAtomic } from "./fsutil.ts";
 import { compareSemver } from "./semver.ts";
@@ -154,7 +155,7 @@ export function readMarker(layout: Layout): ReleaseMarker | null {
   return stored.value as unknown as ReleaseMarker;
 }
 
-export async function planUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: boolean; platform?: Platform } = {}): Promise<UpdatePlan> {
+export async function planUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: boolean; platform?: Platform; runningExe?: string } = {}): Promise<UpdatePlan> {
   const platform = opts.platform ?? hostPlatform;
   const current = opts.currentVersion ?? VERSION;
   const layout = installLayout(ctx);
@@ -176,7 +177,9 @@ export async function planUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: bo
   const { url, feed } = await fetchFeed(ctx, opts);
   const order = compareSemver(feed.version, current);
   const action: UpdateAction = order > 0 ? "update" : order === 0 ? "up_to_date" : "downgrade_refused";
-  return { ...base, feedUrl: url, latest: feed, action, queue, selfUpdate: { supported: platform.canSelfUpdate, manualUrl: platform.canSelfUpdate ? null : platform.manualDownloadUrl(feed) } };
+  // Windows swaps its exe; a signed app in a writable folder swaps itself on macOS; anything else is downloaded by hand.
+  const isSupported = platform.canSelfUpdate || (platform.isMac && action === "update" && !!feed.platforms[platform.feedKey()] && !!(await replaceableMacApp(opts.runningExe ?? runningExe)));
+  return { ...base, feedUrl: url, latest: feed, action, queue, selfUpdate: { supported: isSupported, manualUrl: isSupported ? null : platform.manualDownloadUrl(feed) } };
 }
 
 export function writeMarker(layout: Layout, marker: ReleaseMarker): void {
@@ -245,7 +248,7 @@ export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: b
   }
   // Only the Windows exe is swapped in place; other platforms install the new version from the release page.
   if (!platform.canSelfUpdate) {
-    throw new DockError("manual_update", `version ${plan.latest!.version} is available; download it from ${plan.selfUpdate.manualUrl}`, RELEASES_PAGE);
+    throw new DockError("manual_update", `version ${plan.latest!.version} is available; download it from ${platform.manualDownloadUrl(plan.latest!)}`, RELEASES_PAGE);
   }
   await downloadRelease(ctx, plan, layout);
   swapIn(layout);

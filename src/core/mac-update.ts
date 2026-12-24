@@ -1,0 +1,120 @@
+// macOS self update: fetch the dmg, check the app inside it, then exchange the two app bundles in one atomic step.
+// The app path never stops existing, so an interrupted update or a restart still finds an app to open.
+
+import { accessSync, constants, existsSync, mkdirSync, rmSync } from "node:fs";
+import { dlopen, FFIType, ptr } from "bun:ffi";
+import { basename, dirname, join } from "node:path";
+import { DockError } from "./contract.ts";
+import type { Ctx } from "./context.ts";
+import { fetchSetup, fileSha256Stream, httpGet } from "./feed.ts";
+import { spawnHidden } from "./hidden-process.ts";
+
+/** Hidden folder next to the app (same volume, or the exchange is not possible). It holds the new app, then the old one. */
+const STAGING_DIR_NAME = ".gbrain-dock-update";
+const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
+/** renamex_np flag: the two paths trade places atomically (APFS). */
+const RENAME_SWAP = 0x2;
+
+export interface MacApp {
+  /** The .app folder this process runs from. */
+  appPath: string;
+  /** Its program, relative to the app folder. */
+  program: string;
+  teamId: string;
+  bundleId: string;
+}
+
+export const macBundleOf = (execPath: string): string | null => /^(.*\.app)\/Contents\/MacOS\/[^/]+$/.exec(execPath)?.[1] ?? null;
+
+export const macStagingDir = (appPath: string): string => join(dirname(appPath), STAGING_DIR_NAME);
+
+async function run(command: string[]): Promise<{ code: number; output: string }> {
+  const child = spawnHidden(command, { stdout: "pipe", stderr: "pipe" });
+  const [out, err] = await Promise.all([new Response(child.stdout as ReadableStream).text(), new Response(child.stderr as ReadableStream).text()]);
+  return { code: await child.exited, output: `${out}${err}`.trim() };
+}
+
+/** Developer ID team and bundle id of a signed app; null when it is unsigned or signed ad hoc. */
+async function signatureOf(appPath: string): Promise<{ teamId: string; bundleId: string } | null> {
+  const { code, output } = await run(["/usr/bin/codesign", "-dv", "--verbose=4", appPath]);
+  const teamId = /^TeamIdentifier=([A-Z0-9]+)$/m.exec(output)?.[1];
+  const bundleId = /^Identifier=(.+)$/m.exec(output)?.[1];
+  return code === 0 && teamId && bundleId ? { teamId, bundleId } : null;
+}
+
+/** The app that can replace itself: signed, not translocated by Gatekeeper, in a folder this user may write. */
+export async function replaceableMacApp(execPath: string): Promise<MacApp | null> {
+  const appPath = macBundleOf(execPath);
+  if (!appPath || appPath.includes("/AppTranslocation/")) return null;
+  try {
+    accessSync(dirname(appPath), constants.W_OK);
+    accessSync(appPath, constants.W_OK);
+  } catch {
+    // Installed by another user: the download button is offered instead.
+    return null;
+  }
+  const signature = await signatureOf(appPath);
+  return signature ? { appPath, program: execPath.slice(appPath.length + 1), ...signature } : null;
+}
+
+/** Every check before the running app is touched: a failure leaves it exactly as it was. */
+async function assertGoodApp(staged: string, app: MacApp, version: string): Promise<void> {
+  const refuse = (why: string) => new DockError("update_rejected", `the downloaded app was not installed: ${why}`);
+  const verified = await run(["/usr/bin/codesign", "--verify", "--deep", "--strict", staged]);
+  if (verified.code !== 0) throw refuse(`its signature is not valid (${verified.output})`);
+  const signature = await signatureOf(staged);
+  if (signature?.teamId !== app.teamId || signature.bundleId !== app.bundleId) throw refuse("it is signed by someone else or is a different app");
+  const assessed = await run(["/usr/sbin/spctl", "--assess", "--type", "execute", "--verbose=2", staged]);
+  if (assessed.code !== 0) throw refuse(`macOS does not accept it (${assessed.output})`);
+  const plist = await run(["/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", join(staged, "Contents", "Info.plist")]);
+  if (plist.output !== version) throw refuse(`it is version ${plist.output}, not ${version}`);
+  const started = await run([join(staged, app.program), "--version"]);
+  if (started.code !== 0 || !started.output.includes(`"${version}"`)) throw refuse(`it does not start (exit ${started.code})`);
+}
+
+/** Downloads and checks the release; returns the staged app, ready to trade places with the running one. */
+export async function stageMacApp(ctx: Ctx, app: MacApp, release: { url: string; sha256: string; version: string; feedUrl: string }): Promise<string> {
+  const staging = macStagingDir(app.appPath);
+  const dmg = join(staging, "update.dmg");
+  const mount = join(staging, "mount");
+  const bundleName = basename(app.appPath);
+  const staged = join(staging, bundleName);
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(mount, { recursive: true });
+  try {
+    const response = await httpGet(release.url, await fetchSetup(ctx, release.feedUrl), DOWNLOAD_TIMEOUT_MS);
+    if (!response.ok || !response.body) throw new DockError("download_failed", `GET ${release.url} answered ${response.status}`);
+    await Bun.write(dmg, response);
+    const actual = await fileSha256Stream(dmg);
+    if (actual !== release.sha256) throw new DockError("sha256_mismatch", `downloaded dmg has sha256 ${actual}, latest.json says ${release.sha256}; nothing was replaced`);
+    const attached = await run(["/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mount, dmg]);
+    if (attached.code !== 0) throw new DockError("update_rejected", `the dmg cannot be opened: ${attached.output}`);
+    try {
+      const copied = await run(["/usr/bin/ditto", join(mount, bundleName), staged]);
+      if (copied.code !== 0 || !existsSync(staged)) throw new DockError("update_rejected", `the app could not be copied out of the dmg: ${copied.output}`);
+    } finally {
+      await run(["/usr/bin/hdiutil", "detach", mount, "-force"]);
+    }
+    rmSync(dmg, { force: true });
+    await assertGoodApp(staged, app, release.version);
+    return staged;
+  } catch (error) {
+    // Nothing was exchanged yet: the half-filled staging folder goes, the reason is passed on.
+    rmSync(staging, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+/** The two bundles trade places; calling it again puts them back. */
+export function swapMacApps(appPath: string, otherPath: string): void {
+  const libc = dlopen("libSystem.B.dylib", { renamex_np: { args: [FFIType.ptr, FFIType.ptr, FFIType.u32], returns: FFIType.i32 } });
+  const cString = (text: string) => ptr(Buffer.from(`${text}\0`));
+  const result = libc.symbols.renamex_np(cString(appPath), cString(otherPath), RENAME_SWAP);
+  libc.close();
+  if (result !== 0) throw new DockError("replace_failed", `cannot exchange ${appPath} with the new version (the disk may not support it); nothing was replaced`);
+}
+
+/** Drops the staging folder (old app after a good update, leftovers of an interrupted one). */
+export function removeMacStaging(appPath: string | null): void {
+  if (appPath) rmSync(macStagingDir(appPath), { recursive: true, force: true });
+}

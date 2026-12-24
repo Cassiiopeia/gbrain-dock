@@ -31,6 +31,8 @@ export interface UpdateJob {
   serverWasRunning: boolean;
   /** The management window was open and is shown again once the new gbrain-dock answers. */
   reopenWindow: boolean;
+  /** macOS: the app that was exchanged and where the previous one waits. */
+  macApp?: { appPath: string; previousPath: string };
   stopTimeoutMs: number;
   startTimeoutMs: number;
 }

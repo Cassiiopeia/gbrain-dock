@@ -1,5 +1,6 @@
 // `gbrain-dock serve` composition: one gbrain server, its maintenance queue and the engine API, plus clean shutdown.
 
+import { macBundleOf, removeMacStaging } from "../core/mac-update.ts";
 import { existsSync, rmSync } from "node:fs";
 import type { RegRunner } from "../core/autostart.ts";
 import { DockError } from "../core/contract.ts";
@@ -18,7 +19,7 @@ import { MaintenanceQueue } from "./queue.ts";
 import { acquireServeLock, type ServeLock } from "./instance-lock.ts";
 import { AutoUpdater, type AutoUpdaterDeps } from "./auto-update.ts";
 import { SelfUpdater, type SelfUpdateDeps } from "./self-update.ts";
-import { readUpdateResult } from "./update-job.ts";
+import { hasUpdateJob, readUpdateResult } from "./update-job.ts";
 import { createUiToken, readSupervisor, stopRequestPath, supervisorPath, uiTokenPath } from "./runtime.ts";
 import { GbrainServer, type ServerDeps } from "./server.ts";
 import { OllamaService, type OllamaDeps } from "./ollama.ts";
@@ -380,6 +381,8 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   const api = await openEngineApi(ctx, deps, token, services, selfUpdate, (reason) => void control.stop?.(reason));
   writeJsonAtomic(supervisorPath(ctx), { pid: process.pid, uiPort: ctx.config.uiPort, port: ctx.config.port, startedAt: ctx.now().toISOString() });
   server.log.write("gbrain-dock", `supervisor pid ${process.pid} started; engine API and web UI on 127.0.0.1:${ctx.config.uiPort}`);
+  // Leftovers of an interrupted macOS update; a running update keeps its staging folder.
+  if (!hasUpdateJob(ctx)) removeMacStaging(macBundleOf(process.execPath));
   const previous = readUpdateResult(ctx);
   if (previous) server.log.write("gbrain-dock", `last self update: ${previous.outcome} ${previous.fromVersion} -> ${previous.targetVersion} (running ${previous.runningVersion ?? "none"})${previous.error ? `: ${previous.error}` : ""}`);
   startServices(ctx, deps, services);

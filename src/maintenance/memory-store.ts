@@ -129,6 +129,33 @@ async function listPages(mcp: McpClient, docSources: string[], query: MemoryQuer
 
 /** Pages looked through for the save time of search hits; an older hit keeps the day gbrain gave. */
 const SAVE_TIME_ROUNDS = 5;
+/** A row count no brain reaches: through the CLI one list_pages call answers with every page. */
+const EVERY_PAGE = 1_000_000;
+/** A CLI search is answered by this time (ms): save times that are not there yet are left out. The screen gives up at 8 s. */
+const ANSWER_TARGET_MS = 5000;
+
+/** The save time of each wanted hit among list_pages rows. */
+function saveTimes(rows: Row[], wanted: Set<string>): [string, string][] {
+  return rows.map((row) => pageItem(row, "", false)).flatMap((item) => (item?.date && wanted.has(item.id) ? [[item.id, item.date] as [string, string]] : []));
+}
+
+/**
+ * The CLI form of withSaveTimes. Rounds of 100 cost a process each and missed older pages, so one call reads them all.
+ * A hit whose time is not there by the deadline shows no date rather than gbrain's day.
+ */
+async function withSaveTimesByCli(mcp: McpClient, items: MemoryItem[], deadline: number): Promise<MemoryItem[]> {
+  if (!items.length) return items;
+  const sourceIds = [...new Set(items.map((item) => item.sourceId))];
+  const lookup = mcp.callTool("list_pages", { source_ids: sourceIds, sort: "updated_desc", limit: EVERY_PAGE }).then(rowsOf, (): Row[] => []);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Row[]>((resolve) => {
+    timer = setTimeout(() => resolve([]), Math.max(0, deadline - performance.now()));
+  });
+  const rows = await Promise.race([lookup, late]);
+  clearTimeout(timer);
+  const times = new Map(saveTimes(rows, new Set(items.map((item) => item.id))));
+  return items.map((item) => ({ ...item, date: times.get(item.id) ?? null }));
+}
 
 /**
  * Search results carry gbrain's effective_date, a day in UTC, or no date at all: east of UTC that showed a page one day
@@ -146,10 +173,7 @@ async function withSaveTimes(mcp: McpClient, items: MemoryItem[]): Promise<Memor
       // The dates are a finishing touch: a list that cannot be read leaves them as the search gave them.
       break;
     }
-    for (const row of rows) {
-      const item = pageItem(row, "", false);
-      if (item?.date && wanted.has(item.id)) times.set(item.id, item.date);
-    }
+    for (const [id, date] of saveTimes(rows, wanted)) times.set(id, date);
     if (rows.length < LIST_FETCH) break;
   }
   return items.map((item) => ({ ...item, date: times.get(item.id) ?? item.date }));
@@ -208,7 +232,7 @@ async function searchPages(mcp: McpClient, docSources: string[], query: MemoryQu
     // Nothing of the wanted kind yet: the next rows are still looked through
     if (!items.length && rows.length > shown) hasMore = true;
   }
-  return { items: await withSaveTimes(mcp, items), nextOffset: hasMore ? next : null };
+  return { items, nextOffset: hasMore ? next : null };
 }
 
 /** Where an exact search looks: one source (search_exact takes one) or every readable one, narrowed by slug prefix. */
@@ -242,7 +266,7 @@ async function searchExact(mcp: McpClient, docSources: string[], query: MemoryQu
     if (item && (query.filter === "all" || item.kind === query.filter)) items.push(item);
   }
   const resume = Number(answer.resume_after);
-  return { items: await withSaveTimes(mcp, items), nextOffset: answer.complete === false && Number.isInteger(resume) && resume > 0 ? resume : null };
+  return { items, nextOffset: answer.complete === false && Number.isInteger(resume) && resume > 0 ? resume : null };
 }
 
 function factItem(row: Row, q: string): MemoryItem | null {
@@ -285,18 +309,19 @@ async function listFacts(mcp: McpClient, q: string, mode: MemoryMode): Promise<M
  * One answer of the memory list. `docSources` are the gbrain sources of the registered document folders. A search
  * (q) is by meaning (hybrid) or exact, an empty q lists the newest first; facts are in the facts chip and, a few, at the start of all.
  */
-export async function listMemory(mcp: McpClient, docSources: string[], query: MemoryQuery): Promise<MemoryList> {
+export async function listMemory(mcp: McpClient, docSources: string[], query: MemoryQuery, targetMs = ANSWER_TARGET_MS): Promise<MemoryList> {
+  const deadline = performance.now() + targetMs;
   if (query.filter === "fact") return { items: (await listFacts(mcp, query.q, query.mode)).slice(0, query.limit), nextOffset: null };
   const pages = !query.q ? await listPages(mcp, docSources, query) : query.mode === "exact" ? await searchExact(mcp, docSources, query) : await searchPages(mcp, docSources, query);
-  if (query.filter !== "all" || query.offset > 0) return pages;
-  let facts: MemoryItem[] = [];
-  try {
-    facts = (await listFacts(mcp, query.q, query.mode)).slice(0, FACTS_IN_ALL);
-  } catch {
-    // Pages are the main answer; an engine that cannot recall facts still lists them.
-    facts = [];
-  }
-  const items = [...pages.items, ...facts];
+  const isFirstOfAll = query.filter === "all" && query.offset === 0;
+  // Pages are the main answer; an engine that cannot recall facts still lists them. Through the CLI each call costs a
+  // process of its own, so there the facts are read while the save times are; over MCP one follows the other.
+  const [dated, facts] = await Promise.all([
+    !query.q ? pages.items : mcp.isCli ? withSaveTimesByCli(mcp, pages.items, deadline) : await withSaveTimes(mcp, pages.items),
+    isFirstOfAll ? listFacts(mcp, query.q, query.mode).then((found) => found.slice(0, FACTS_IN_ALL), (): MemoryItem[] => []) : [],
+  ]);
+  if (!isFirstOfAll) return { items: dated, nextOffset: pages.nextOffset };
+  const items = [...dated, ...facts];
   return { items: query.q ? items : items.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")), nextOffset: pages.nextOffset };
 }
 

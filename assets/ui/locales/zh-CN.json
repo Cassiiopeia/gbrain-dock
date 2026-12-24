@@ -963,6 +963,7 @@
   "runAdvice.importTimedOut": "文档导入因超时而停止。重新运行将从有变化的文档继续导入。",
   "runAdvice.timedOutWords": "timed out|timeout|no progress|超时|没有进展|无进展",
   "runAdvice.openIndex": "打开文档索引",
+  "runAdvice.openSettings": "打开设置",
   "runAdvice.runAgain": "重新运行",
   "runAdvice.stoppedResumable": "中途停止 · 可继续",
   "runAdvice.summaryFailed": "{detail}（失败的会话将在下次摘要时重试）",

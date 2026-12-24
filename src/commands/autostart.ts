@@ -1,4 +1,4 @@
-// gbrain-dock autostart [status]        is gbrain-dock registered to start (with the tray) at Windows sign-in
+// gbrain-dock autostart [status]        is gbrain-dock registered to start (with the tray) at sign-in (macOS: LaunchAgent)
 // gbrain-dock autostart on [--apply]    register the installed gbrain-dock.exe: HKCU Run value "gbrain-dock" -> serve --tray
 // gbrain-dock autostart off [--apply]   remove the Run value
 // An applied on/off is recorded in autostart.json, so the first-run default (on) never undoes a later "off".
@@ -7,7 +7,7 @@
 import { existsSync } from "node:fs";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
-import { autostartExe, autostartValue, planAutostart, readAutostart, readAutostartChoice, RUN_KEY, RUN_VALUE, setAutostart, type RegRunner } from "../core/autostart.ts";
+import { autostartExe, autostartValue, autostartEntry, planAutostart, readAutostart, readAutostartChoice, setAutostart, type RegRunner } from "../core/autostart.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { hostPlatform } from "../core/platform.ts";
 
@@ -24,7 +24,7 @@ export async function autostartCommand(ctx: Ctx, args: ParsedArgs, deps: Autosta
   if (!["status", "on", "off"].includes(action)) throw new DockError("bad_arguments", `unknown autostart action: ${action}`, "gbrain-dock autostart [status|on|off] [--apply]");
   const exe = autostartExe(ctx);
   const exeExists = (deps.exeExists ?? existsSync)(exe);
-  const base = { key: RUN_KEY, value: RUN_VALUE, exe, exeExists, isolated: ctx.isolated };
+  const base = { ...autostartEntry(ctx), exe, exeExists, isolated: ctx.isolated };
 
   if (action === "status") {
     const current = await readAutostart(ctx, deps.reg);
@@ -34,7 +34,7 @@ export async function autostartCommand(ctx: Ctx, args: ParsedArgs, deps: Autosta
   }
 
   if (ctx.apply && ctx.isolated) {
-    throw new DockError("isolated_registry", "autostart is not applied in an isolated (--home) run: the registry is shared with the real user", "run without --home to change autostart");
+    throw new DockError("isolated_registry", "autostart is not applied in an isolated (--home) run: the sign-in entry is shared with the real user", "run without --home to change autostart");
   }
   if (action === "on" && ctx.apply && !exeExists) {
     throw new DockError("not_installed", `the installed ${hostPlatform.appExe} was not found: ${exe}`, hostPlatform.isMac ? "move the app into /Applications and start it from there once" : "run the downloaded gbrain-dock.exe once: it installs itself");

@@ -9,6 +9,7 @@ import { parseAssignment, validateConfigValue } from "./config-values.ts";
 import { DockError } from "./contract.ts";
 import { deletePointer, getPointer, readJsonObject, setPointer } from "./fsutil.ts";
 import { m } from "./i18n.ts";
+import { redactText } from "./redact.ts";
 
 export type CustomSetupSource = "file" | "env";
 
@@ -45,8 +46,9 @@ const PER_USER_KEYS = ["paths.gbrainHome"];
 
 const ENV_PREFIX = "GBRAIN_DOCK_SET_";
 const SECRET_NAME = /api_?key|secret|passw|credential|token/i;
-// Credentials inside a URL, or a value shaped like a key
-const SECRET_VALUE = /^[a-z][a-z0-9+.-]*:\/\/[^/\s]*@|^(sk-|ghp_|gho_|github_pat_|AIza|xox[abp]-|Bearer )/i;
+// Credentials inside a URL, or a bearer value; key shapes come from the masking rules (redactText)
+const URL_USERINFO_OR_BEARER = /^[a-z][a-z0-9+.-]*:\/\/[^/\s]*@|^Bearer /i;
+const isSecretValue = (value: string): boolean => URL_USERINFO_OR_BEARER.test(value) || redactText(value) !== value;
 
 const locations = new Map<string, CustomSetupLocation>();
 
@@ -71,7 +73,7 @@ function leaves(value: unknown, path: string[] = [], out: [string[], unknown][] 
 }
 
 const isSecret = (path: string[], value: unknown): boolean =>
-  (getPointer(DEFAULT_CONFIG, path) === undefined && SECRET_NAME.test(path.join("."))) || [value].flat().some((item) => typeof item === "string" && SECRET_VALUE.test(item));
+  (getPointer(DEFAULT_CONFIG, path) === undefined && SECRET_NAME.test(path.join("."))) || [value].flat().some((item) => typeof item === "string" && isSecretValue(item));
 
 /** One setting of either source: checked like `config --set`, or recorded as a problem */
 function addEntry(settings: CustomSetup, path: string[], value: unknown, source: CustomSetupSource, where: string): void {

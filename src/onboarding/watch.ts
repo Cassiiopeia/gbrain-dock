@@ -85,8 +85,9 @@ export class HealthWatch {
   }
 
   view(): HealthView {
-    // Results are texts in the language of their run: after a language change, check again in the background.
-    if (this.state.checkedAt && this.checkedLanguage !== language() && !this.checking) void this.check();
+    // Checked again in the background after a language change (results are texts of their run) or when a step is outdated.
+    const isStale = this.checkedLanguage !== language() || this.opts.tasks.some((task) => task.isOutdated?.());
+    if (this.state.checkedAt && isStale && !this.checking) void this.check();
     return structuredClone(this.state);
   }
 
@@ -113,7 +114,7 @@ export class HealthWatch {
     items.push({ id: "api-key", label: m("watch.apiKey"), ok: true, detail: !hasKey ? m("watch.notStored") : this.opts.needsApiKey?.() === false ? m("watch.notNeeded") : m("watch.stored") });
     let hasHeld = false;
     for (const task of this.opts.tasks) {
-      if (!task.check) continue;
+      if (!task.check || task.isAbsent?.()) continue;
       const started = performance.now();
       let checked: HealthItem;
       try {

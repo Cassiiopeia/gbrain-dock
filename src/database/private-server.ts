@@ -65,6 +65,7 @@ const LOCK_WAIT_MS = 15 * 60_000;
 /** A start of Dock waits this long for another command, then goes on without the database and tries again */
 const START_LOCK_WAIT_MS = 5_000;
 const RETRY_MS = 15_000;
+const ALIVE_MS = 10_000;
 
 const busy = (who: string) => new DockError("already_running", `another GBrain-Dock command (${who}) is working on the database server`);
 
@@ -327,16 +328,19 @@ export function isOwnServerUrl(ctx: Ctx, databaseUrl: string): boolean {
 
 let retry: ReturnType<typeof setTimeout> | null = null;
 let startError: string | null = null;
+/** Counts stops: a start still running when Dock stopped must not bring the database back. */
+let stops = 0;
 /** Why the last start with Dock failed, for the screen. */
 export const lastServerError = (): string | null => startError;
 
 /**
- * Starts the database with Dock. A failure must not stop or hold up Dock: the reason goes to Dock's log and the
- * start is tried again until it works or Dock stops.
+ * Starts the database with Dock and keeps it running. A failure must not stop or hold up Dock: the reason goes to
+ * Dock's log and the start is tried again until it works or Dock stops.
  */
 export async function startWithDock(ctx: Ctx): Promise<void> {
   if (retry) clearTimeout(retry);
   retry = null;
+  const began = stops;
   try {
     await startPrivateServer(ctx, START_LOCK_WAIT_MS);
     startError = null;
@@ -344,12 +348,25 @@ export async function startWithDock(ctx: Ctx): Promise<void> {
     // Dock goes on: what needs the database says so itself, and the start is tried again
     startError = errorMessage(error);
     makeAppLog(ctx).error("database", `${errorMessage(error)} (trying again in ${RETRY_MS / 1000} s)`);
-    retry = setTimeout(() => void startWithDock(ctx), RETRY_MS);
-    retry.unref?.();
   }
+  if (began === stops) lookAgain(ctx, startError ? RETRY_MS : ALIVE_MS);
+}
+
+/** A failed start is tried again; a database that died since is started again. */
+function lookAgain(ctx: Ctx, delayMs: number): void {
+  if (retry) clearTimeout(retry);
+  retry = setTimeout(() => {
+    // The number alone is cheap to ask; the health watch also checks whose process it is
+    const pid = postmasterPid(serverLayout(ctx));
+    const isFine = !startError && (!isPrivateServerSetUp(ctx) || (pid !== null && realProcessOps.isAlive(pid)));
+    if (isFine) return lookAgain(ctx, delayMs);
+    void startWithDock(ctx);
+  }, delayMs);
+  retry.unref?.();
 }
 
 export async function stopWithDock(ctx: Ctx): Promise<void> {
+  stops++;
   if (retry) clearTimeout(retry);
   retry = null;
   try {

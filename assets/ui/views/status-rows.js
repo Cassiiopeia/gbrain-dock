@@ -97,7 +97,7 @@ function componentRow(rawComponent, item) {
   };
 }
 
-const ITEM_FIX = { "api-key": "key", harness: "harness", autostart: "autostart" };
+const ITEM_FIX = { "api-key": "key", harness: "harness", autostart: "autostart", database: "database" };
 
 function itemRow(healthItem) {
   const optional = OPTIONAL_ITEMS.has(healthItem.id);
@@ -220,5 +220,7 @@ export async function handleRowClick(button) {
   if (fix === "key") return navigateTo("settings", { focusId: "llm-form" });
   if (fix === "harness") return navigateTo("harnesses");
   if (fix === "autostart") return navigateTo("settings", { focusId: "set-autostart" });
+  // The reason and "Try again" are on the database card
+  if (fix === "database") return navigateTo("settings", { focusId: "set-sec-database" });
   if (fix === "ollama-start") return control("/api/ollama/control", "start", t("statusRows.ollamaStarted"));
 }

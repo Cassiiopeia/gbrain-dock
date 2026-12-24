@@ -1,9 +1,10 @@
 // The install flow's steps bound to a running `gbrain-dock serve`: the four install steps (bun, gbrain, Ollama, model) plus
-// the engine-side work around them (ports, brain, server start, harness connections, sign-in start).
+// the engine-side work around them (ports, brain, database, server start, harness connections, sign-in start).
 // Each step checks first and reports skipped when there is nothing to do; check() is what the health watch runs.
 // Ollama and the embedding model are optional: gbrain serves keyword search without them, so their failure does not
 // stop the flow. Details are shown to the user as they are, in the configured language.
 
+import { isPrivateServerSetUp, lastServerError, privateServerState, startWithDock } from "../database/private-server.ts";
 import { join } from "node:path";
 import { ensureDefaultAutostart, isAutostartEnabled, readAutostartChoice, type RegRunner } from "../core/autostart.ts";
 import { applyBunPath, planBunPath, type BunPathDeps } from "../core/bun-path.ts";
@@ -190,6 +191,27 @@ function brainTask(svc: FlowServices): FlowTask {
   };
 }
 
+/** Dock's own PostgreSQL, ahead of the gbrain server that reads from it. */
+function databaseTask(svc: FlowServices): FlowTask {
+  let isFailureSeen = false;
+  const databaseState = (error: string | null, isRunning: boolean): StepResult => (isRunning ? { ok: true, detail: m("flow-tasks.databaseRunning") } : { ok: false, detail: error ? `${m("flow-tasks.databaseStopped")}: ${error}` : m("flow-tasks.databaseStopped") });
+  return {
+    id: "database",
+    get label() { return m("flow-tasks.database"); },
+    manual: "gbrain-dock private-server start --apply",
+    isAbsent: () => !isPrivateServerSetUp(svc.ctx),
+    isOutdated: () => isFailureSeen !== (lastServerError() !== null),
+    async check() {
+      isFailureSeen = lastServerError() !== null;
+      return databaseState(lastServerError(), (await privateServerState(applyCtx(svc))).isRunning);
+    },
+    async run() {
+      await startWithDock(applyCtx(svc));
+      return databaseState(lastServerError(), lastServerError() === null);
+    },
+  };
+}
+
 function serveTask(svc: FlowServices): FlowTask {
   return {
     id: "serve",
@@ -323,6 +345,7 @@ export function buildFlowTasks(svc: FlowServices): FlowTask[] {
     manualOnly(brainTask(svc)),
     manualOnly(installTask(svc, "ollama", "Ollama", steps.ollama, { after: (ctx) => startOllama(svc, ctx), alive: (ctx) => ollamaAlive(svc, ctx), optional: true })),
     manualOnly(installTask(svc, "ollama-model", "flow-tasks.61", steps.model, { optional: true })),
+    databaseTask(svc),
     serveTask(svc),
     harnessTask(svc),
     autostartTask(svc),

@@ -32,7 +32,7 @@ export interface OnboardingStep {
 }
 
 /** Steps of the automatic install flow, in the order they run. */
-export type FlowStepId = "check" | "ports" | "bun" | "gbrain-install" | "brain" | "ollama" | "ollama-model" | "serve" | "harness" | "autostart";
+export type FlowStepId = "check" | "ports" | "bun" | "gbrain-install" | "brain" | "ollama" | "ollama-model" | "database" | "serve" | "harness" | "autostart";
 
 export type FlowStepStatus = "pending" | "running" | "done" | "skipped" | "failed";
 
@@ -75,6 +75,10 @@ export interface FlowTask {
   /** Downloads or rewrites the brain: runs only when the person starts it, never from automatic repair. */
   isManualRepairOnly?: boolean;
   run(report: (progress: StepProgress) => void): Promise<StepResult & { skipped?: boolean }>;
+  /** True while the step has nothing to do with this PC: it is neither listed nor watched. */
+  isAbsent?(): boolean;
+  /** Something happened that the last check has not seen: the watch looks again without waiting for its tick. */
+  isOutdated?(): boolean;
   /** Side-effect-free check for the health watch; tasks without one are not watched. */
   check?(): Promise<StepResult>;
 }

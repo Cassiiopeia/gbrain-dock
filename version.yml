@@ -64,7 +64,7 @@ metadata:
       deploy: "none"
       publish: []
       secret_backup: false
-      semver_auto: true   # decide the version bump from commit titles (false means always patch)
+      semver_auto: false   # decide the version bump from commit titles (false means always patch)
       projects_sync: false   # include the GitHub Projects status sync workflow
       close_on_release: true   # close issues labelled done when a release is merged (false or missing means do not close)
       language: en   # issue/PR template language (en | ko)

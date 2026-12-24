@@ -1432,6 +1432,7 @@
   "brains.checking": "서버를 확인하는 중…",
   "brains.connected": "연결했습니다",
   "brains.cancel": "취소",
+  "brains.summaryOnly": "본문을 불러오지 못해 요약만 보여 드려요",
   "brains.close": "닫기",
   "brains.searchPlaceholder": "고른 brain 에서 검색",
   "brains.searchIn": "검색 대상",

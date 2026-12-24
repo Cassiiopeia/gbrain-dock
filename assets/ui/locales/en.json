@@ -1432,6 +1432,7 @@
   "brains.checking": "Checking the server…",
   "brains.connected": "Connected",
   "brains.cancel": "Cancel",
+  "brains.summaryOnly": "The page could not be loaded, so only the summary is shown",
   "brains.close": "Close",
   "brains.searchPlaceholder": "Search the chosen brains",
   "brains.searchIn": "Search in",

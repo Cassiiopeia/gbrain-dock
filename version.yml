@@ -59,6 +59,9 @@ metadata:
     integrated_date: "2026-12-11"
     last_update_date: "2026-12-11"
     options:
+      # finish-issue refuses to close an issue without result evidence (projectops #1774)
+      evidence:
+        level: block
       intent: "none"   # project kind (app/library/both/none/manual), drives the deploy questions
       safety_net_tag: false   # a direct push to main bumps the version but pushes no tag: releases and their tags come from the release PR (#24)
       deploy: "none"

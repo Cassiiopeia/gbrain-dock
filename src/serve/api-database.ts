@@ -218,12 +218,13 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       const folder = brainDir(ctx);
       const { database_url: databaseUrl } = JSON.parse(readFileSync(join(folder, "config.json"), "utf8")) as { database_url?: string };
       if (!databaseUrl) throw new DockError("bad_request", "the brain is not on PostgreSQL");
-      const { leftBehind, hasOutsideFolders } = await readInventory(databaseUrl, databasePassword(ctx) ?? "", folder);
-      return ok("database", "read", { leftBehind, hasOutsideFolders });
+      const { leftBehind, confirmation, hasOutsideFolders } = await readInventory(databaseUrl, databasePassword(ctx) ?? "", folder);
+      return ok("database", "read", { leftBehind, confirmation, hasOutsideFolders });
     },
     // Keeps what is in PostgreSQL now (unlike go-back): export, rebuild the built-in database, compare, then switch
-    "POST /database/move-back": async () => {
+    "POST /database/move-back": async (req) => {
       requireFree();
+      const { confirmation } = await body<{ confirmation?: string | null }>(req);
       const isOnPostgres = inspectBrain(deps.requestCtx(false)).engine === "postgres";
       if (!isOnPostgres) throw new DockError("bad_request", "the brain is not on PostgreSQL");
       return startInBackground("movingBack", "move-back", "move the brain back to the built-in database", async (ctx, runner, action) => {
@@ -238,7 +239,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
           await connect(ctx, runner);
         };
         const onCounts = (stage: string, counts: BrainCounts) => action.note(stage, { ...counts });
-        const moved = await moveBack(ctx, runner, { brainDir: folder, databaseBytes: size, onSwitched, onCounts }, (step) => {
+        const moved = await moveBack(ctx, runner, { brainDir: folder, databaseBytes: size, confirmation, onSwitched, onCounts }, (step) => {
           action.step(step);
           run = { ...run, step };
         });

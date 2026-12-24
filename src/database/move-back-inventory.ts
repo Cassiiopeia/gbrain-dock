@@ -2,6 +2,7 @@
 // Read-only. A table named nowhere below counts as not carried, so a later gbrain version cannot hide a loss.
 
 import { openByUrl } from "./checks.ts";
+import { confirmationOf, readOwnedItems } from "./move-back-owned.ts";
 import { isInsideFolder } from "./move-back-sources.ts";
 
 /** Arrives in the built-in brain through export, import, the file upload or the row copy of move-back-carry. */
@@ -9,7 +10,7 @@ const CARRIED = ["fact_withdrawals", "files", "facts", "links", "page_aliases", 
 
 /** Made again by the new brain, or bookkeeping, caches, logs and queues that belong to one database. */
 const REBUILT = new Set(
-  `access_policy_migrations access_policy_revisions budget_ledger budget_reservations chronicle_judge_reservations chronicle_page_state
+  `access_group_members access_policy_migrations access_policy_revisions access_policy_state budget_ledger budget_reservations chronicle_judge_reservations chronicle_page_state
   chunk_fts code_edges_chunk code_edges_symbol code_traversal_cache content_chunks context_volunteer_events conversation_parser_llm_cache
   decide_review_queue decide_spend decide_state decide_sweep_deferred derived_generation_activations derived_generation_attempts
   derived_generation_items derived_generation_valve derived_generations dream_verdicts extract_atoms_page_state extract_atoms_transcript_state
@@ -41,16 +42,17 @@ const NAMED: Record<string, string[]> = {
   rawData: ["raw_data"],
   slugAliases: ["slug_aliases"],
   secrets: ["secret_store"],
-  accessRules: ["access_rules", "access_policy_state"],
+  accessRules: ["access_rules"],
+  members: ["access_members", "access_groups"],
   sharedSkills: ["shared_skill_members"],
   pinnedQuestions: ["pinned_questions"],
-  openLoops: ["open_loops", "loop_suppressions"],
+  openLoops: ["open_loops"],
+  mutedSenders: ["loop_suppressions"],
 };
 
-/** May stay behind, listed on screen first: page history, trash, access tokens, app registrations, write history, settings. Anything else stops the move. */
-const ACCEPTED_LOSSES = new Set(["versions", "deletedPages", "tokens", "oauth", "history", "settings"]);
-/** Skills a new brain ships with; only those added on top are the person's. */
-const BUILT_IN_SKILL_COUNT = 3;
+/** May stay behind, listed on screen first: page history, trash, access tokens, app registrations, write history, settings, unpinned questions, closed items, removed member names.
+ *  What the person made (readOwnedItems) also stays once they confirm the list. Anything else stops the move. */
+const ACCEPTED_LOSSES = new Set(["versions", "deletedPages", "tokens", "oauth", "history", "settings", "unpinnedQuestions", "closedItems", "removedMembers"]);
 /** Settings every brain writes itself; the embedding ones travel in the config file. */
 const OWN_SETTING = /^(version|engine|embed\..*|embedding_.*|persistence\..*|trust\..*|write_gate\..*|shared_skills\..*|graduation\..*|_internal\..*|schema\..*|search\.mode_source|search\.chunk_fts_.*)$/;
 const DEFAULT_SETTINGS: Record<string, string> = { chunk_strategy: "semantic", "search.mode": "conservative", "search.reranker.enabled": "false", "brain.audience": "personal" };
@@ -60,12 +62,16 @@ export interface LeftBehind {
   count: number;
   /** The move is refused while these exist. */
   isBlocking?: boolean;
-  /** For "other": which tables. */
+  /** Which tables, for a blocking item: for the report and the log, never for a sentence on screen. */
   tables?: string;
+  /** The person made it: the move needs their yes to this list. */
+  needsConfirmation?: boolean;
 }
 
 export interface Inventory {
   leftBehind: LeftBehind[];
+  /** What the person has to send back to move with their own items left behind; null when there are none. */
+  confirmation: string | null;
   /** A source keeps its files outside the brain folder. */
   hasOutsideFolders: boolean;
   /** Changes when someone writes to the brain. */
@@ -93,24 +99,41 @@ export async function readInventory(databaseUrl: string, password: string, brain
       (SELECT count(*)::int FROM tags t JOIN pages p ON p.id = t.page_id WHERE p.deleted_at IS NULL) AS tags,
       (SELECT count(*)::int FROM timeline_entries e JOIN pages p ON p.id = e.page_id WHERE p.deleted_at IS NULL) AS timeline`) as { links: number; tags: number; timeline: number }[];
 
+    const present = new Set(tables);
+    const owned = await readOwnedItems(sql, present);
+    // Unpinned, closed and removed rows stay behind too, listed apart from the live items
+    const count = async (table: string, query: () => PromiseLike<unknown>) => (present.has(table) ? ((await query()) as { n: number }[])[0]!.n : 0);
+    const unpinned = await count("pinned_questions", () => sql`SELECT count(*)::int AS n FROM pinned_questions WHERE state = 'archived'`);
+    const closed = await count("open_loops", () => sql`SELECT count(*)::int AS n FROM open_loops WHERE status NOT IN ('open', 'stale')`);
+    const removed = await count("access_members", () => sql`SELECT count(*)::int AS n FROM access_members WHERE tombstoned_at IS NOT NULL`);
     const sum = (names: string[]) => names.reduce((total, name) => total + (counts.get(name) ?? 0), 0);
     const listed = new Set([...CARRIED, ...REBUILT, ...Object.values(NAMED).flat(), "config", "shared_skill_heads"]);
     const unknown = tables.filter((name) => !listed.has(name) && counts.get(name));
     const ownSettings = settings.filter(({ key, value }) => !OWN_SETTING.test(key) && DEFAULT_SETTINGS[key] !== value);
     const leftBehind: LeftBehind[] = [
       { kind: "deletedPages", count: pages!.deleted },
-      ...Object.entries(NAMED).map(([kind, names]) => ({ kind, count: sum(names) })),
-      { kind: "skills", count: Math.max(0, (counts.get("shared_skill_heads") ?? 0) - BUILT_IN_SKILL_COUNT) },
+      ...Object.entries(NAMED).map(([kind, names]) => ({ kind, count: owned[kind]?.length ?? sum(names), tables: names.filter((name) => counts.get(name)).join(", ") })),
+      { kind: "unpinnedQuestions", count: unpinned },
+      { kind: "closedItems", count: closed },
+      { kind: "removedMembers", count: removed },
+      { kind: "skills", count: owned.skills!.length },
       { kind: "settings", count: ownSettings.length },
       { kind: "other", count: sum(unknown), tables: unknown.join(", ") },
-    ].filter((item) => item.count > 0).map((item) => ({ ...item, isBlocking: !ACCEPTED_LOSSES.has(item.kind) }));
+    ]
+      .filter((item) => item.count > 0)
+      .map(({ tables: names, ...item }: LeftBehind) => {
+        const needsConfirmation = Boolean(owned[item.kind]);
+        const isBlocking = !needsConfirmation && !ACCEPTED_LOSSES.has(item.kind);
+        return { ...item, isBlocking, ...(needsConfirmation ? { needsConfirmation } : {}), ...(isBlocking && names ? { tables: names } : {}) };
+      });
     // Every write through gbrain adds a history row, so an edit that changes no row count is seen too
     const watched = [...CARRIED, ...Object.values(NAMED).flat(), ...unknown];
     return {
       leftBehind,
+      confirmation: confirmationOf(owned),
       live: live!,
       hasOutsideFolders: folders.some((folder) => !isInsideFolder(brainDir, folder.local_path)),
-      fingerprint: JSON.stringify([watched.map((name) => counts.get(name) ?? 0), pages!.latest, ownSettings.map(({ key, value }) => `${key}=${value}`).sort()]),
+      fingerprint: JSON.stringify([watched.map((name) => counts.get(name) ?? 0), confirmationOf(owned), pages!.latest, ownSettings.map(({ key, value }) => `${key}=${value}`).sort()]),
     };
   } finally {
     await sql.close();

@@ -19,7 +19,7 @@ export function mockDatabaseMethods(): DatabaseViewMethods & BackupViewMethods {
     connectMovedDatabase: async () => ({ isDone: true }),
     createDatabase: async () => ({ database: "gbrain_20260101", isCreated: true, sql: null }),
     getDatabaseKept: async () => ({ databases: [], folders: [] }),
-    getDatabaseLeftBehind: async () => ({ leftBehind: [], hasOutsideFolders: false }),
+    getDatabaseLeftBehind: async () => ({ leftBehind: [], confirmation: null, hasOutsideFolders: false }),
     moveDatabaseBack: started,
     keepDatabase: async () => ({ isDone: true }),
   };

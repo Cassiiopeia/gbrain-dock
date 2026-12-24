@@ -1,5 +1,6 @@
 // Web UI entry: the sidebar router. Each view lives in views/, shared helpers in core.js, loading in loader.js.
 
+import { applyMotion } from "./motion.js";
 import { isFeatureOn, loadTrialFeatures, onFeaturesChanged } from "./features.js";
 import { mountActivityStrip } from "./views/activity-strip.js";
 import { bindTrialKeys, paintTrial } from "./views/feature-trial.js";
@@ -280,6 +281,8 @@ void refreshLogDot();
 setViewRenderer(() => renderActiveView({ refresh: true }));
 setNavigator(navigate);
 initTheme();
+// A failed read leaves the system setting in charge, so it is not reported
+void apiFetch("/api/settings").then((settings) => applyMotion(settings.motion)).catch(() => {});
 hydrateIcons();
 initVersionBadge();
 const whatsNewButton = document.getElementById("sidebar-whats-new");

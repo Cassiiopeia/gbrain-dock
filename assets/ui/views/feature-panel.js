@@ -1,6 +1,7 @@
 // What "Try it" opens, in the card's own place: a small panel to try the feature without leaving the screen.
 // Saving is a preview until "Keep" (nothing is stored); a backup runs here with its progress; moving to
 // PostgreSQL needs a long setup, so the panel leads to its screen.
+import { isReducedMotion } from "../motion.js";
 import { apiFetch, esc, navigateTo, renderCurrentView, showToast, withBusy } from "../core.js";
 import { previewedFeatureId, startPreview, stopPreview } from "../features.js";
 import { icon } from "../icons.js";
@@ -51,7 +52,7 @@ function goToScreen(id) {
     // Screens redraw while they load: point only once the same element stayed for one round
     if (target && target === previous) {
       clearInterval(timer);
-      const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const isStill = isReducedMotion();
       target.scrollIntoView({ block: "center", behavior: isStill ? "auto" : "smooth" });
       target.classList.add("feature-flash");
       (target.matches("button") ? target : target.querySelector("button"))?.focus({ preventScroll: true });

@@ -247,7 +247,7 @@ export async function runDoctor(ctx: Ctx, deps: DoctorDeps = {}): Promise<Doctor
   const checks: DoctorCheck[] = [configCheck(ctx), customSetupCheck(ctx), caFileCheck(ctx), await bunCheck(ctx, deps), await bunPathCheck(ctx, deps), gbrainCheck(ctx, isLocated)];
   const server = await serverCheck(ctx, deps);
   const brain = inspectBrain(ctx);
-  checks.push(server.check, check("brain", "gbrain brain", brain.initialized, brain.detail, "gbrain-dock setup --apply  (runs gbrain init --pglite)"));
+  checks.push(server.check, check("brain", "gbrain brain", brain.initialized, brain.detail, "gbrain-dock setup --apply  (runs gbrain init)"));
   checks.push(await aiCheck(ctx, gbrain, brain, isLocated, server.isAnswering));
   checks.push(...(await networkChecks(ctx, deps.fetch)), ...(await networkSettingChecks(ctx)), ...secretChecks(ctx), await appWindowCheck(ctx, deps));
   const failed = checks.filter((entry) => !entry.ok).length;

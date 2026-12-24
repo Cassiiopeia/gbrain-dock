@@ -1,6 +1,7 @@
 // Brains view: the brains this PC reads (the local one and team brains), one search over them, and connecting or
 // disconnecting a team brain. Member keys of a brain managed from here are in brains-keys.js.
 
+import { isReducedMotion } from "../motion.js";
 import { apiFetch, closeModal, esc, openModal, renderCurrentView, showToast, withBusy } from "../core.js";
 import { skelCard, emptyCard, errorCard } from "../loader.js";
 import { t } from "../i18n.js";
@@ -307,7 +308,7 @@ function bind(root) {
       void openBrowse(brain, () => {
         if (results.isConnected) results.innerHTML = resultsHtml();
       });
-      results.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+      results.scrollIntoView({ behavior: isReducedMotion() ? "instant" : "smooth", block: "start" });
       return;
     }
     const remove = event.target.closest("[data-remove]");

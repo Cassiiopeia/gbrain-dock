@@ -1,7 +1,43 @@
 # Changelog
 
-**Current version:** 0.39.0  
-**Last updated:** 2026-12-24T21:13:11Z  
+**Current version:** 0.40.0  
+**Last updated:** 2026-12-24T21:44:59Z  
+
+---
+
+## [0.40.0] - 2026-12-24
+
+**PR:** #630  
+
+**Japanese is now one of the languages.**
+
+**A screen motion setting reduces movement in this app.**
+
+**The line showing work in progress is on unless you turn it off.**
+
+**Session cleanup keeps a copy of what it removes for 30 days.**
+
+**Release files come with build attestations and virus scan links.**
+
+**Mac: the start-at-sign-in status no longer shows a Windows registry key.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/23**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/80**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/98**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/99**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/172**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/205**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/290**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/624**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/626**
 
 ---
 

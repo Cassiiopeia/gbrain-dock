@@ -4,6 +4,8 @@
   "database.writer.waiting": "等待写入的保存：{count} 个",
   "follow.system": "跟随系统",
   "follow.theme": "主题",
+  "motion.label": "界面动效",
+  "motion.reduce": "减少",
   "follow.light": "浅色",
   "follow.dark": "深色",
   "mcp.connected": "已连接，MCP 已响应。",

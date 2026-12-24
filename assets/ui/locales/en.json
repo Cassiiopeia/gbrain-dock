@@ -4,6 +4,8 @@
   "database.writer.waiting": "Saves waiting to be written: {count}",
   "follow.system": "System",
   "follow.theme": "Theme",
+  "motion.label": "Screen motion",
+  "motion.reduce": "Reduce",
   "follow.light": "Light",
   "follow.dark": "Dark",
   "mcp.connected": "Connected. MCP replied.",

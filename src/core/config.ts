@@ -123,6 +123,8 @@ export interface AppConfig {
   };
   /** Language of the UI, tray and messages, and of the text written into harness instruction blocks (zh-CN uses English there). */
   language: Language;
+  /** Screen motion of the web UI: as the system says, or reduced. */
+  motion: "system" | "reduce";
   /** What a person chose about the trial features (core/trial-features.ts). */
   features: import("./trial-features.ts").FeatureSettings;
   /** Document folders imported into gbrain: only folders whose documents changed are imported again. */
@@ -260,6 +262,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   features: { choices: {}, seen: [], answeredHighlights: [] },
   recall: { enabled: true, mode: "always", minPromptChars: 8, timeoutMs: 8000, pauseSeconds: 60, limit: 5, snippetChars: 400 },
   language: "system",
+  motion: "system",
   docsFolders: [],
   ingest: {
     source: "common",

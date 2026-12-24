@@ -1,5 +1,57 @@
 [
   {
+    "version": "0.40.0",
+    "noCardReason": "These work where people already are: the language list, Settings and the line at the top.",
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "kind": "new",
+        "text": {
+          "en": "Japanese is now one of the languages.",
+          "ko": "일본어를 고를 수 있습니다.",
+          "zh-CN": "新增日语界面。",
+          "ja": "日本語を選べるようになりました。"
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "en": "A screen motion setting reduces movement in this app.",
+          "ko": "설정에서 화면 움직임을 줄일 수 있습니다.",
+          "zh-CN": "可在设置中减少界面动画。",
+          "ja": "設定で画面の動きを抑えられます。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "The line showing work in progress is now on unless you turn it off.",
+          "ko": "진행 중인 작업 표시가 기본으로 켜집니다. 끈 설정은 그대로 둡니다.",
+          "zh-CN": "“进行中的工作”提示现在默认开启，您关闭过的设置保持不变。",
+          "ja": "進行中の作業の表示が最初からオンになります。オフにした設定はそのままです。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "Session cleanup keeps a copy of what it removes for 30 days.",
+          "ko": "대화 정리로 지운 내용은 사본이 30일 동안 남습니다.",
+          "zh-CN": "会话清理删除的内容会保留 30 天副本。",
+          "ja": "会話の整理で削除した内容は、コピーが30日間残ります。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A backup can now be restored when the settings file is damaged or Dock's PostgreSQL moved to another port.",
+          "ko": "설정 파일이 깨졌거나 Dock의 PostgreSQL 포트가 바뀐 경우에도 백업을 복원할 수 있습니다.",
+          "zh-CN": "当设置文件损坏或 Dock 的 PostgreSQL 换了端口时，也可以恢复备份。",
+          "ja": "設定ファイルが壊れている場合や、Dock の PostgreSQL のポートが変わった場合でもバックアップを復元できます。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.39.0",
     "noCardReason": "Going back is offered on the Update screen only when there is a previous app to go back to.",
     "date": "2026-12-25",

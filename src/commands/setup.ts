@@ -120,13 +120,16 @@ function planBrain(ctx: Ctx, willHaveGbrain: boolean): SetupStep[] {
     if (brain.configFile.state === "invalid") {
       steps.push({ id: "brain-init", label: "gbrain brain", kind: "manual", detail: brain.detail, command: `fix ${brainConfigPath(ctx)}` });
     } else {
+      // Same choice as initChosenBrain, so the plan names the brain that will be made
+      const { newBrain, url } = ctx.config.database;
+      const server = newBrain === "private" ? "<private server URL>" : newBrain === "existing" && url ? redactText(url) : undefined;
       steps.push({
         id: "brain-init",
         label: "gbrain brain",
         kind: willHaveGbrain ? "run" : "manual",
         exclusive: true,
-        detail: `initialize a PGLite brain in ${join(ctx.gbrainHome, ".gbrain")}`,
-        command: `gbrain ${brainInitArgs(ctx.config).join(" ")}`,
+        detail: `initialize a ${server ? "PostgreSQL" : "PGLite"} brain in ${join(ctx.gbrainHome, ".gbrain")}`,
+        command: `gbrain ${brainInitArgs(ctx.config, server).join(" ")}`,
       });
     }
   }

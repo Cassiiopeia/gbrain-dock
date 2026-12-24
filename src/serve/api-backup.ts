@@ -5,6 +5,7 @@ import { BackupRefusal } from "../backup/refusal.ts";
 import { restoreBackup } from "../backup/restore.ts";
 import { listBrainBackups } from "../backup/store.ts";
 import type { Ctx } from "../core/context.ts";
+import { explainFailure } from "../core/failure-reason.ts";
 import { DockError, ok } from "../core/contract.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import type { BackupRun, BackupView } from "../ui/types-backup.ts";
@@ -19,6 +20,13 @@ interface BackupRouteDeps {
 
 const IDLE: BackupRun = { phase: "idle", step: null, action: null, error: null, refusal: null, keptFolder: null };
 
+/** Access and space problems get plain words in front of the system message; anything else is shown as it is. */
+function failureMessage(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  const { code, text, hint } = explainFailure(raw);
+  return code === "permission" || code === "disk_full" ? `${text} · ${hint} (${raw})` : raw;
+}
+
 export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler> {
   let run: BackupRun = IDLE;
   const isBusy = () => run.phase === "backingUp" || run.phase === "restoring";
@@ -32,7 +40,7 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
       .then((keptFolder) => void (run = { ...IDLE, phase: "done", action, keptFolder }))
       .catch((error: unknown) => {
         const refusal = error instanceof BackupRefusal ? { reason: error.reason, values: error.values } : null;
-        run = { ...IDLE, phase: "failed", action, error: error instanceof Error ? error.message : String(error), refusal };
+        run = { ...IDLE, phase: "failed", action, error: failureMessage(error), refusal };
       });
     return ok("backup", "started", { started: true }, { apply: true });
   };

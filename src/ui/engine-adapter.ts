@@ -49,6 +49,8 @@ import {
   type UpdateState,
 } from "./types.ts";
 import { m } from "../core/i18n.ts";
+import { keptMacApp } from "../core/mac-update.ts";
+import { VERSION } from "../version.ts";
 
 export { EngineCallError } from "./engine-calls.ts";
 export { countAppliedSteps, mapHarnessStatus, pickPlan } from "./engine-harness.ts";
@@ -163,8 +165,12 @@ function onboardingMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: 
   };
 }
 
-/** The previous version kept next to the installed exe, on platforms that can swap it back. */
+/** The kept previous version (next to the installed exe, or the hidden app next to the macOS app), when it can be swapped back. */
 function rollbackTarget(ctx: Ctx): { rollbackVersion?: string } {
+  if (hostPlatform.isMac) {
+    const kept = keptMacApp(process.execPath, VERSION);
+    return kept ? { rollbackVersion: kept.version } : {};
+  }
   if (!hostPlatform.canSelfUpdate || !existsSync(installLayout(ctx).old)) return {};
   return { rollbackVersion: readMarker(installLayout(ctx))?.previous?.version ?? "" };
 }

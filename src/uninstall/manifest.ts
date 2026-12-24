@@ -17,6 +17,8 @@ import { installLayout } from "../core/update.ts";
 import { readShellPathRecord } from "../core/shell-path.ts";
 import { MARKS_COPY_NAME } from "../database/move-back-journal.ts";
 import { listReceipts } from "../harness/receipts.ts";
+import { macPreviousApp } from "../core/mac-update.ts";
+import { dirname } from "node:path";
 
 export type ManifestKind = "app" | "program-folder" | "state-folder" | "autostart" | "brain-folder" | "ollama" | "bun-path" | "shell-path" | "tool-connections"
   /** A folder moving back set aside, holding a brain Dock made */
@@ -130,6 +132,8 @@ export function readInstallManifest(ctx: Ctx, facts: ManifestFacts = {}): Manife
   const layout = installLayout(ctx);
   // Named by gbrain-dock itself (bundle, program folder, state folder, login entry): only gbrain-dock makes them
   for (const bundle of hostPlatform.isMac ? macBundlePaths(ctx.home) : [layout.exe]) if (exists(bundle)) add("app", bundle);
+  // The previous app an update kept for "go back" sits in a hidden folder next to the app
+  if (hostPlatform.isMac) for (const bundle of macBundlePaths(ctx.home)) if (exists(macPreviousApp(bundle))) add("app", dirname(macPreviousApp(bundle)));
   if (exists(layout.dir)) add("program-folder", layout.dir);
   if (exists(ctx.stateDir)) add("state-folder", ctx.stateDir);
   if (facts.isAutostartRegistered ?? (hostPlatform.isMac && exists(launchAgentPath(ctx)))) add("autostart", hostPlatform.isMac ? launchAgentPath(ctx) : "run-key");

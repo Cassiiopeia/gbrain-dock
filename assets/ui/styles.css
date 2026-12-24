@@ -267,6 +267,8 @@ html, body {
 
 /* An empty placeholder of a view must not leave a gap in the card column. */
 .content > :empty { display: none; }
+/* The first-setup screens have no page padding, so the error card brings its own */
+body.first-setup-open .content > .card-error { margin: 22px 24px; }
 
 .main-wrap {
   display: flex;

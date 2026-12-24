@@ -173,13 +173,15 @@ function databasePanel(card) {
 
 const PANELS = { conversationSaving: savingPanel, backup: backupPanel, postgresql: databasePanel };
 
-/** The card element stays (the page's extra room follows its size); only what is inside changes. */
+/** The card element stays; only what is inside changes. */
 export function drawPanel(holder) {
   let card = holder.querySelector(".trial-card");
   if (card?.dataset.panel === openId) return;
   if (!card) {
     holder.innerHTML = `<aside class="trial-card" aria-labelledby="trial-card-title"></aside>`;
     card = holder.firstElementChild;
+    // Opened from further down the page, the band above it has to come into view
+    requestAnimationFrame(() => card.scrollIntoView({ block: "nearest" }));
   }
   card.dataset.panel = openId;
   delete card.dataset.card;

@@ -71,25 +71,12 @@ function paintBar(id) {
   holder.querySelector("[data-back]").focus();
 }
 
-/** How much room the narrow layout keeps free for the card; its height changes with the window and the language. */
-const cardSizes = new ResizeObserver(([entry]) => {
-  const height = entry.target.isConnected ? entry.target.offsetHeight : 0;
-  document.documentElement.style.setProperty("--feature-card-space", height ? `${height + 32}px` : "0px");
-});
-
-function reserveCardSpace() {
-  cardSizes.disconnect();
-  const card = cardSlot().querySelector(".trial-card");
-  if (card) cardSizes.observe(card);
-}
-
 /** Draws the bar while previewing, else one card: a feature highlight, then a trial not yet introduced (only when `canIntroduce`). */
 export function paintTrial({ canIntroduce, repaint }) {
   const previewed = previewedFeatureId();
   // A highlight's preview is driven by its panel, not by the preview bar
   paintBar(previewed in HIGHLIGHT_TARGETS ? null : previewed);
   paintCard(canIntroduce && !previewed, repaint);
-  reserveCardSpace();
 }
 
 function paintCard(canIntroduce, repaint) {

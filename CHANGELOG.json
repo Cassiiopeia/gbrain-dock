@@ -1,14 +1,26 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T02:57:23Z",
-    "currentVersion": "0.35.0",
+    "lastUpdated": "2026-12-24T03:55:43Z",
+    "currentVersion": "0.35.1",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 67
+    "totalReleases": 68
   },
   "releases": [
+    {
+      "version": "0.35.1",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 514,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Bug fixes**\n- macOS users: \"Update now\" never installs anything on a Mac. Download the new dmg from the release page and replace the app; 0.35.0 and earlier wrongly said the update was applied.\n- The Updates screen now offers \"Download new version\" on macOS and no longer reports an update that did not happen.\n- Pressing \"Done\" or \"Connect an AI\" at the end of first setup no longer leaves conversation saving off when the step was still loading.",
+      "parsed_changes": {},
+      "parse_method": "markdown_failed"
+    },
     {
       "version": "0.35.0",
       "project_type": "node",

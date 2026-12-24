@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 0.35.0  
-**Last updated:** 2026-12-24T02:57:23Z  
+**Current version:** 0.35.1  
+**Last updated:** 2026-12-24T03:55:43Z  
+
+---
+
+## [0.35.1] - 2026-12-24
+
+**PR:** #514  
+
+## Summary by CodeRabbit
+
+## Release notes
+
+**Bug fixes**
+- macOS users: "Update now" never installs anything on a Mac. Download the new dmg from the release page and replace the app; 0.35.0 and earlier wrongly said the update was applied.
+- The Updates screen now offers "Download new version" on macOS and no longer reports an update that did not happen.
+- Pressing "Done" or "Connect an AI" at the end of first setup no longer leaves conversation saving off when the step was still loading.
 
 ---
 

@@ -22,6 +22,7 @@ import { readDatabaseUrl } from "./kept-copies.ts";
 import { checkDatabase, openByUrl, type DatabaseCheck } from "./checks.ts";
 import { checkThisComputer, type InstallDeps, installProgram, isProgramInstalled } from "./private-server-install.ts";
 import { serverLayout, type ServerLayout } from "./private-server-layout.ts";
+import { finishSwap } from "./private-server-swap.ts";
 import { createCluster, endLeftovers, folderIdentifier, postmasterPid, removeStalePidFile, resetPassword, SERVER_USER, serverProcesses, startProcess, stopProcess } from "./private-server-process.ts";
 
 const DATABASE = "gbrain";
@@ -299,6 +300,7 @@ export const forgetUserStop = (ctx: Ctx) => rmSync(serverLayout(ctx).userStop, {
 export const isBrainDatabaseOff = (ctx: Ctx) => isStoppedByUser(ctx) && brainUrlHere(withSavedConfig(ctx), serverLayout(ctx)) !== null;
 
 export async function startServer(ctx: Ctx, isAskedFor: boolean, maxLockWaitMs?: number): Promise<string | null> {
+  finishSwap(ctx); // a restore cut off while switching folders is finished before the database is looked at
   if (!isPrivateServerSetUp(ctx)) return null;
   const layout = serverLayout(ctx);
   if (!isProgramInstalled(layout)) throw new DockError("internal", "the PostgreSQL program is gone; run: gbrain-dock private-server setup --apply");

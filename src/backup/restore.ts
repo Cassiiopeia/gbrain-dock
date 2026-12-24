@@ -13,12 +13,15 @@ import { stamp } from "../core/fsutil.ts";
 import { MIGRATE_ARGS } from "../core/gbrain-install.ts";
 import { connectMovedBrain, type ConnectionSteps } from "../database/move-back-connection.ts";
 import { markSwitched, recoverMoveBack, writeJournal } from "../database/move-back-journal.ts";
-import { readFolderMarks } from "../database/move-back-sources.ts";
+import { readFolderMarks, restoreFolderMarks } from "../database/move-back-sources.ts";
 import { noteDatabase } from "../database/kept-copies.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
-import { currentServerUrl, ownServerToolFolders } from "../database/private-server.ts";
+import { currentServerUrl, ownServerToolFolders, startPrivateServer } from "../database/private-server.ts";
 import { assertSameCounts, type BackupDeps, compareGbrainVersions, flatCounts, gbrainVersion, readBrainConfig } from "./create.ts";
 import { isEmptyDatabase, missingSetup, parsedUrl, restoreDatabase, serverMajor, tableCounts } from "./postgres.ts";
+import { rebindAfterRestore } from "../core/gbrain-restore.ts";
+import { isOwnDatabaseDamaged, restoreBesideAndSwitch } from "../database/private-server-restore.ts";
+import { finishSwap } from "../database/private-server-swap.ts";
 import { findPostgresTools } from "./postgres-tools.ts";
 import { BackupRefusal } from "./refusal.ts";
 import { backupFolder, BRAIN_PART, DUMP_PART, listBrainBackups, type Backup, STORAGE_PART } from "./store.ts";
@@ -62,6 +65,26 @@ async function restoreIntoDatabase(ctx: Ctx, deps: BackupDeps, backup: Backup, r
   return target.href;
 }
 
+/** Dock's own database is damaged: built beside and switched, then the same finishing steps as any restore. */
+async function restoreOverDamaged(ctx: Ctx, deps: BackupDeps, backup: Backup, url: string, connection: ConnectionSteps): Promise<{ setAside: string; keptDamagedConfig: null }> {
+  const setAside = await restoreBesideAndSwitch(ctx, backup, url);
+  deps.record?.note("switched", { setAside });
+  await startPrivateServer(ctx);
+  const runner = deps.runner(ctx);
+  const current = readFolderMarks(backup.outsideFolders.filter((path) => existsSync(path)));
+  const paths = new Set(current.map((mark) => mark.path));
+  restoreFolderMarks(backup.marks.filter((mark) => paths.has(mark.path)));
+  if (backup.storagePath) cpSync(join(backupFolder(ctx, backup.name), STORAGE_PART), backup.storagePath, { recursive: true, force: false });
+  await rebindAfterRestore(runner);
+  const installed = await gbrainVersion(runner);
+  if (compareGbrainVersions(installed, backup.gbrainVersion) > 0 && (await runner.run(MIGRATE_ARGS, { timeoutMs: MIGRATE_TIMEOUT_MS })).exitCode !== 0) {
+    throw new DockError("gbrain_migrate_failed", "gbrain could not upgrade the restored brain");
+  }
+  deps.record?.step("connect");
+  await connectMovedBrain(ctx, connection);
+  return { setAside, keptDamagedConfig: null };
+}
+
 export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: RestoreRequest, connection: ConnectionSteps): Promise<{ setAside: string | null; keptDamagedConfig: string | null }> {
   const backup = listBrainBackups(ctx).find((known) => known.name === request.name);
   if (!backup) throw new BackupRefusal("incomplete", "this backup is not there or was not finished");
@@ -80,7 +103,12 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
 
   deps.record?.note("expected", backup.counts);
   return deps.runJob("restore a backup", async () => {
-    if (backup.engine === "postgres") deps.record?.step("database");
+    if (backup.engine === "postgres") {
+      deps.record?.step("database");
+      finishSwap(ctx);
+      const url = isConfigDamaged ? undefined : readBrainConfig(brain).database_url;
+      if (typeof url === "string" && (await isOwnDatabaseDamaged(ctx, url))) return restoreOverDamaged(ctx, deps, backup, url, connection);
+    }
     const databaseUrl = backup.engine === "postgres" ? await restoreIntoDatabase(ctx, deps, backup, request, isConfigDamaged ? join(folder, BRAIN_PART) : brain) : undefined;
     const previousUrl = !isConfigDamaged && existsSync(join(brain, "config.json")) ? readBrainConfig(brain).database_url : undefined;
     const setAside = existsSync(brain) ? planReplacedFolder(ctx, brain) : null;

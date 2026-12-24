@@ -1,5 +1,5 @@
 // The part of a self update that has to outlive the old supervisor: `gbrain-dock update-run`, started by the supervisor from
-// gbrain-dock.old.exe after it swapped the files. It waits for the old gbrain-dock to exit, starts the new gbrain-dock exactly like the old one
+// gbrain-dock.old.exe (macOS: the previous app) after it swapped the files. It waits for the old gbrain-dock to exit, starts the new gbrain-dock exactly like the old one
 // was started, and checks that the new engine answers with the target version. When it does not within the timeout the
 // files are put back, the old gbrain-dock is started again and the result says why.
 

@@ -55,7 +55,7 @@ The build stops with an error when the runtime's icon slot is not found (a new b
 ```
 
 - `url` and `sha256` at the top level are the Windows exe. They are what `gbrain-dock update --apply` downloads, verifies and swaps in (`src/core/update.ts`, `src/core/feed.ts`).
-- `platforms` is keyed by `<process.platform>-<process.arch>`; a client picks the entry for its own OS and CPU. The macOS entries are dmg files that are installed by hand.
+- `platforms` is keyed by `<process.platform>-<process.arch>`; a client picks the entry for its own OS and CPU. The macOS entries are dmg files.
 - URLs point at the immutable tag (`releases/download/vX.Y.Z/…`), never at `latest`.
 - `scripts/release-feed.ts` reads the `<file>.sha256` files next to the binaries, fails when the Windows exe is missing, and runs the result through `validateFeed` so a feed the updater would reject is never published.
 
@@ -64,7 +64,7 @@ The default update source is `https://github.com/Cassiiopeia/gbrain-dock/release
 ## How the updater picks the asset
 
 - Windows: the updater downloads the top-level `url` as `gbrain-dock.new.exe` in the install folder, checks its sha256 against the feed, and swaps it in (`gbrain-dock.exe` → `gbrain-dock.old.exe` for rollback).
-- macOS: there is no in-place swap of an app bundle. The `platforms["darwin-<arch>"]` dmg is the file to point the user at; installing it replaces `GBrain-Dock.app` by hand. Until the updater reads `platforms`, a macOS client sees the Windows exe in `url`.
+- macOS: a Developer ID signed app in a folder the user can write replaces itself from the `platforms["darwin-<arch>"]` dmg (`src/core/mac-update.ts`): sha256, signature, same team and bundle id, Gatekeeper and version are checked, then the two app bundles trade places in one step. Any other app (ad-hoc build, translocated, read-only folder) offers the dmg for download. There is no rollback button on macOS; a new version that does not answer is rolled back by the update itself.
 
 ## Testing a release locally
 

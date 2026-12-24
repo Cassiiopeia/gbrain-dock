@@ -30,7 +30,7 @@ export const macBundleOf = (execPath: string): string | null => /^(.*\.app)\/Con
 
 export const macStagingDir = (appPath: string): string => join(dirname(appPath), STAGING_DIR_NAME);
 
-async function run(command: string[]): Promise<{ code: number; output: string }> {
+async function runTool(command: string[]): Promise<{ code: number; output: string }> {
   const child = spawnHidden(command, { stdout: "pipe", stderr: "pipe" });
   const [out, err] = await Promise.all([new Response(child.stdout as ReadableStream).text(), new Response(child.stderr as ReadableStream).text()]);
   return { code: await child.exited, output: `${out}${err}`.trim() };
@@ -38,7 +38,7 @@ async function run(command: string[]): Promise<{ code: number; output: string }>
 
 /** Developer ID team and bundle id of a signed app; null when it is unsigned or signed ad hoc. */
 async function signatureOf(appPath: string): Promise<{ teamId: string; bundleId: string } | null> {
-  const { code, output } = await run(["/usr/bin/codesign", "-dv", "--verbose=4", appPath]);
+  const { code, output } = await runTool(["/usr/bin/codesign", "-dv", "--verbose=4", appPath]);
   const teamId = /^TeamIdentifier=([A-Z0-9]+)$/m.exec(output)?.[1];
   const bundleId = /^Identifier=(.+)$/m.exec(output)?.[1];
   return code === 0 && teamId && bundleId ? { teamId, bundleId } : null;
@@ -62,15 +62,15 @@ export async function replaceableMacApp(execPath: string): Promise<MacApp | null
 /** Every check before the running app is touched: a failure leaves it exactly as it was. */
 async function assertGoodApp(staged: string, app: MacApp, version: string): Promise<void> {
   const refuse = (why: string) => new DockError("update_rejected", `the downloaded app was not installed: ${why}`);
-  const verified = await run(["/usr/bin/codesign", "--verify", "--deep", "--strict", staged]);
+  const verified = await runTool(["/usr/bin/codesign", "--verify", "--deep", "--strict", staged]);
   if (verified.code !== 0) throw refuse(`its signature is not valid (${verified.output})`);
   const signature = await signatureOf(staged);
   if (signature?.teamId !== app.teamId || signature.bundleId !== app.bundleId) throw refuse("it is signed by someone else or is a different app");
-  const assessed = await run(["/usr/sbin/spctl", "--assess", "--type", "execute", "--verbose=2", staged]);
+  const assessed = await runTool(["/usr/sbin/spctl", "--assess", "--type", "execute", "--verbose=2", staged]);
   if (assessed.code !== 0) throw refuse(`macOS does not accept it (${assessed.output})`);
-  const plist = await run(["/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", join(staged, "Contents", "Info.plist")]);
+  const plist = await runTool(["/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", join(staged, "Contents", "Info.plist")]);
   if (plist.output !== version) throw refuse(`it is version ${plist.output}, not ${version}`);
-  const started = await run([join(staged, app.program), "--version"]);
+  const started = await runTool([join(staged, app.program), "--version"]);
   if (started.code !== 0 || !started.output.includes(`"${version}"`)) throw refuse(`it does not start (exit ${started.code})`);
 }
 
@@ -90,14 +90,14 @@ export async function stageMacApp(ctx: Ctx, app: MacApp, release: { url: string;
     await Bun.write(dmg, response);
     const actual = await fileSha256Stream(dmg);
     if (actual !== release.sha256) throw new DockError("sha256_mismatch", `downloaded dmg has sha256 ${actual}, latest.json says ${release.sha256}; nothing was replaced`);
-    const attached = await run(["/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mount, dmg]);
+    const attached = await runTool(["/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mount, dmg]);
     if (attached.code !== 0) throw new DockError("update_rejected", `the dmg cannot be opened: ${attached.output}`);
     try {
       // In the dmg the app has its release name; here it keeps the name the person gave it.
-      const copied = await run(["/usr/bin/ditto", join(mount, `${DISPLAY_NAME}.app`), staged]);
+      const copied = await runTool(["/usr/bin/ditto", join(mount, `${DISPLAY_NAME}.app`), staged]);
       if (copied.code !== 0 || !existsSync(staged)) throw new DockError("update_rejected", `the app could not be copied out of the dmg: ${copied.output}`);
     } finally {
-      await run(["/usr/bin/hdiutil", "detach", mount, "-force"]);
+      await runTool(["/usr/bin/hdiutil", "detach", mount, "-force"]);
     }
     rmSync(dmg, { force: true });
     await assertGoodApp(staged, app, release.version);
@@ -115,9 +115,9 @@ export function swapMacApps(appPath: string, otherPath: string): void {
   // Held in variables so the bytes outlive the call.
   const first = Buffer.from(`${appPath}\0`);
   const second = Buffer.from(`${otherPath}\0`);
-  const result = libc.symbols.renamex_np(ptr(first), ptr(second), RENAME_SWAP);
+  const swapStatus = libc.symbols.renamex_np(ptr(first), ptr(second), RENAME_SWAP);
   libc.close();
-  if (result !== 0) throw new DockError("replace_failed", `cannot exchange ${appPath} with the new version (the disk may not support it); nothing was replaced`);
+  if (swapStatus !== 0) throw new DockError("replace_failed", `cannot exchange ${appPath} with the new version (the disk may not support it); nothing was replaced`);
 }
 
 /**

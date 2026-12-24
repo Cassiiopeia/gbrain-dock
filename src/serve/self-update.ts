@@ -2,6 +2,7 @@
 // gbrain-dock.exe (previous kept as gbrain-dock.old.exe), start the update helper from gbrain-dock.old.exe and stop this whole gbrain-dock. The helper
 // (update-helper.ts) starts the new version, checks it and rolls back when it is not healthy.
 // The steps before the swap leave everything running when they fail; the swap is undone if the helper cannot start.
+// macOS: the two app bundles trade places (core/mac-update.ts) and the previous app hosts the helper.
 
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";

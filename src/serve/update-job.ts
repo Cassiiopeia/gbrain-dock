@@ -1,5 +1,5 @@
 // Files of a running self update, all under <stateDir>\run. The supervisor writes the job and the "updating" flag,
-// the helper (`gbrain-dock update-run`, started from gbrain-dock.old.exe) carries the job out and writes the result.
+// the helper (`gbrain-dock update-run`, started from the previous version) carries the job out and writes the result.
 //   update-job.json     what the helper has to do (removed when it is done)
 //   updating            exists while an update runs: the progress window closes when it disappears
 //   update-result.json  how the last update ended; read by the next supervisor and by `gbrain-dock update --apply`

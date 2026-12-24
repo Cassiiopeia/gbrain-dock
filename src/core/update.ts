@@ -246,7 +246,7 @@ export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: b
   if (plan.action === "downgrade_refused") {
     throw new DockError("downgrade_refused", `latest.json offers ${plan.latest!.version}, older than the running ${plan.current}; not downgrading`, "use gbrain-dock update --rollback --apply to go back one version");
   }
-  // Only the Windows exe is swapped in place; other platforms install the new version from the release page.
+  // The command swaps only the Windows exe; macOS replaces its app from the running serve (mac-update.ts).
   if (!platform.canSelfUpdate) {
     throw new DockError("manual_update", `version ${plan.latest!.version} is available; download it from ${platform.manualDownloadUrl(plan.latest!)}`, RELEASES_PAGE);
   }

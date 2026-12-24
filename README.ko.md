@@ -42,9 +42,7 @@
 
 어디서 빌드됐는지 확인: 릴리스 파일에는 GitHub 빌드 증명(attestation)이 붙습니다. [GitHub CLI](https://cli.github.com/)로 `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock`를 실행하면 이 저장소의 릴리스 워크플로가 만든 파일인지 확인할 수 있습니다.
 
-### macOS 12 이상 (Apple Silicon, Intel, 실험 단계)
-
-macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 부분이 있을 수 있습니다.
+### macOS 12 이상 (Apple Silicon, Intel)
 
 1. [최신 릴리스](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)에서 `GBrain-Dock-<버전>-macos-arm64.dmg`(Apple Silicon) 또는 `-macos-x64.dmg`(Intel)를 받습니다.
 2. dmg를 열고 **GBrain-Dock**을 **응용 프로그램**으로 끕니다.
@@ -69,7 +67,7 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 
 <p><img src="docs/images/first-run.gif" alt="첫 실행 안내: 지식 저장소 설명과 사용 방식 선택" width="80%"></p>
 
-이 앱으로 컴퓨터를 팀 저장소로 만드는 기능은 아직 없습니다. 팀 저장소는 누군가 운영하는 gbrain HTTP 서버입니다.
+이 앱은 팀 저장소에 참여합니다. 팀 저장소 자체는 누군가 운영하는 gbrain HTTP 서버입니다.
 
 ## 하는 일
 
@@ -103,8 +101,8 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 
 컴퓨터 한 대의 AI 도구들이 로컬 기억을 함께 쓰고, 필요하면 팀 저장소도 같이 검색하도록 만들었습니다. 아래에 해당하면 맞지 않을 수 있습니다.
 
-- 이 앱으로 팀 저장소를 설치하고 운영해야 한다: 참여는 되지만 만들기는 아직 안 됩니다([#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63)).
-- Linux를 쓴다: 아직 Linux 빌드가 없습니다([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)).
+- 이 앱으로 팀 저장소를 설치하고 운영해야 한다: 이 앱은 참여만 하고 만들지는 않습니다([#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63)).
+- Linux를 쓴다: Linux 빌드가 없습니다([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)).
 - 지금 당장 서명된 Windows 바이너리가 필요하다: exe는 코드 서명이 없습니다([#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)). macOS 앱은 서명과 공증이 되어 있습니다.
 
 ## 기능

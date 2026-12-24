@@ -116,7 +116,7 @@
       },
       {
         "q": "Which computers does it run on?",
-        "a": "Windows 10/11 (x64) and macOS 12 or later. The macOS app is signed and notarized, and still experimental. There is no Linux build yet."
+        "a": "Windows 10/11 (x64) and macOS 12 or later. The macOS app is signed and notarized. There is no Linux build."
       },
       {
         "q": "Why does Windows show a warning?",

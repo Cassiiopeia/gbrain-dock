@@ -42,9 +42,7 @@ SmartScreen may warn because the exe is not code-signed: choose **More info → 
 
 Where a file was built: release files carry a GitHub build attestation. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock` proves the file was built by this repository's release workflow. Before publishing, the workflow scans the files with Microsoft Defender and ClamAV; the release notes link VirusTotal reports when the repository has a VirusTotal key.
 
-### macOS 12+ (Apple Silicon or Intel, experimental)
-
-The macOS build is experimental while it is developed alongside the Windows version; expect rough edges.
+### macOS 12+ (Apple Silicon or Intel)
 
 1. Download `GBrain-Dock-<version>-macos-arm64.dmg` (Apple Silicon) or `-macos-x64.dmg` (Intel) from the [latest release](https://github.com/Cassiiopeia/gbrain-dock/releases/latest).
 2. Open the dmg and drag **GBrain-Dock** into **Applications**.
@@ -69,7 +67,7 @@ A short guide explains the knowledge store, asks how you want to use it, and the
 
 <p><img src="docs/images/first-run.gif" alt="First run guide: what a knowledge store is, then how you want to use it" width="80%"></p>
 
-Making a computer the team's store from this app is not available yet: a team store is a gbrain HTTP server that someone runs.
+This app joins a team store; a team store itself is a gbrain HTTP server that someone runs.
 
 ## What it does
 
@@ -104,7 +102,7 @@ You can: gbrain is a normal npm package. GBrain-Dock does the parts that are eas
 It is built for the AI tools on one computer to share a local memory, with optional team stores to search beside it. It is probably not what you want if:
 
 - you want this app to install and serve a team's store: you can join one, but not host one yet ([#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63));
-- you run Linux: there is no Linux build yet ([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13));
+- you run Linux: there is no Linux build ([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13));
 - your policy requires a signed Windows binary today: the exe is not code-signed ([#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)); the macOS app is signed and notarized.
 
 ## Features

@@ -15,6 +15,14 @@
       {
         "kind": "fixed",
         "text": {
+          "en": "Dashboard cards no longer leave one alone in a row, choices you cannot pick are gone, and the message for a stopped summary is in your language.",
+          "ko": "대시보드 카드가 한 장만 따로 내려가지 않고, 고를 수 없는 선택지는 없앴으며, 요약이 멈췄을 때의 안내도 설정한 언어로 나옵니다.",
+          "zh-CN": "仪表盘卡片不再有单独一张落到下一行，移除了无法选择的选项，摘要中止时的提示也会用您设置的语言显示。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
           "en": "Windows: commands typed in a terminal show their result again.",
           "ko": "Windows: 터미널에서 친 명령의 결과가 다시 보입니다.",
           "zh-CN": "Windows：在终端中输入的命令会重新显示结果。"

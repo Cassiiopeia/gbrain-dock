@@ -46,17 +46,17 @@ function modelHtml(view, selection, model) {
     </label>`;
 }
 
+/** Only what can be picked here is listed; where another storage is reached later, one line says so. */
 function storageHtml(view) {
-  const unavailableText = t(view.storage.canMoveLater ? "embedding.storage.moveLater" : "embedding.storage.notAvailable");
-  const rows = view.storage.options.map((option) => {
-    const note = option.isSelectable ? "" : `<span class="pill pill-muted">${esc(unavailableText)}</span>`;
+  const rows = view.storage.options.filter((option) => option.isSelectable).map((option) => {
     const recommended = option.id === view.storage.recommended ? recommendedPill() : "";
-    return `<label class="emb-model ${option.isSelectable ? "is-selected" : "is-unavailable"}">
-        <input type="radio" name="embedding-storage" ${option.isSelectable ? "checked" : "disabled"}>
-        <span class="emb-text"><span class="emb-title"><b>${t(STORAGE_COPY[option.id])}</b>${recommended}${note}</span></span>
+    return `<label class="emb-model is-selected">
+        <input type="radio" name="embedding-storage" checked>
+        <span class="emb-text"><span class="emb-title"><b>${t(STORAGE_COPY[option.id])}</b>${recommended}</span></span>
       </label>`;
   });
-  return `<h4 class="emb-subtitle">${t("embedding.storage.title")}</h4><p class="muted">${esc(view.storage.reason)}</p>${rows.join("")}`;
+  const later = view.storage.canMoveLater ? `<p class="muted">${t("embedding.storage.moveLater")}</p>` : "";
+  return `<h4 class="emb-subtitle">${t("embedding.storage.title")}</h4><p class="muted">${esc(view.storage.reason)}</p>${rows.join("")}${later}`;
 }
 
 /** The card for `view`; `selection` is { source, modelId, ollamaUrl } and changes as the person clicks. */

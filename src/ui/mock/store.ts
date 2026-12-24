@@ -340,6 +340,9 @@ function settingsMethods(state: MockState): Pick<EngineAdapter, "getSettings" | 
       if (patch.language !== undefined) {
         settings.language = patch.language;
         setLanguage(patch.language);
+        const { harnesses, folders, updateState } = seedMockData();
+        Object.assign(state, { harnesses, folders });
+        state.updateState.releaseNotes = updateState.releaseNotes;
       }
       if (patch.externalChecks !== undefined) settings.externalChecks = patch.externalChecks;
       if (patch.agentGuide !== undefined) settings.agentGuide = patch.agentGuide;

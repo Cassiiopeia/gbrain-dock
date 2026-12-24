@@ -699,8 +699,6 @@
   "setup.mode.solo.body": "Keep your own knowledge store here and let your AI tools use it.",
   "setup.mode.joinTeam.title": "Join a team store",
   "setup.mode.joinTeam.body": "Open the invite file your manager sent and read the team's knowledge.",
-  "setup.mode.hostTeam.title": "Make this PC the team store",
-  "setup.mode.hostTeam.body": "Serve a knowledge store for your team from this PC. Not available yet.",
   "setup.step.programs.title": "Programs",
   "setup.step.programs.body": "Install what the knowledge store runs on.",
   "setup.step.store.title": "Knowledge store",

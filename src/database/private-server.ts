@@ -8,7 +8,7 @@ import { SQL } from "bun";
 import { makeAppLog } from "../core/app-log.ts";
 import { brainConfigPath } from "../core/brain.ts";
 import { DockError } from "../core/contract.ts";
-import type { Ctx } from "../core/context.ts";
+import { withSavedConfig, type Ctx } from "../core/context.ts";
 import { storeDatabasePassword } from "../core/database-secret.ts";
 import type { ProgressFn } from "../core/download.ts";
 import { LOOPBACK_HOST } from "../core/endpoints.ts";
@@ -62,10 +62,6 @@ async function password(ctx: Ctx): Promise<string> {
 export const privateServerPassword = password;
 
 const LOCK_WAIT_MS = 15 * 60_000;
-/** A start of Dock waits this long for another command, then goes on without the database and tries again */
-const START_LOCK_WAIT_MS = 5_000;
-const RETRY_MS = 15_000;
-const ALIVE_MS = 10_000;
 
 const busy = (who: string) => new DockError("already_running", `another GBrain-Dock command (${who}) is working on the database server`);
 
@@ -254,6 +250,7 @@ export async function setUpPrivateServer(ctx: Ctx, onProgress?: ProgressFn, deps
       await createCluster(ctx, layout, secret);
     } else await replaceLostPassword(ctx, layout, deps.keychain);
     deps.signal?.throwIfAborted();
+    forgetUserStop(ctx);
     const port = await bringUp(ctx, layout);
     await prepareDatabase(ctx, port);
     await restoreBrainPassword(ctx, layout);
@@ -280,18 +277,38 @@ export function ownServerToolFolders(ctx: Ctx, databaseUrl: string): string[] | 
 
 export const isPrivateServerSetUp = (ctx: Ctx) => existsSync(join(serverLayout(ctx).data, "PG_VERSION"));
 
-/** Starts Dock's database when there is one; null when it was never set up. */
-export async function startPrivateServer(ctx: Ctx, maxLockWaitMs?: number): Promise<string | null> {
+/** Whether the person turned the database off: it stays off until they turn it on or Dock starts again. */
+export const isStoppedByUser = (ctx: Ctx) => existsSync(serverLayout(ctx).userStop);
+
+export const forgetUserStop = (ctx: Ctx) => rmSync(serverLayout(ctx).userStop, { force: true });
+
+/** The brain lives in this server and the person turned it off: nothing that reads the brain is to be started. */
+export const isBrainDatabaseOff = (ctx: Ctx) => isStoppedByUser(ctx) && brainUrlHere(withSavedConfig(ctx), serverLayout(ctx)) !== null;
+
+export async function startServer(ctx: Ctx, isAskedFor: boolean, maxLockWaitMs?: number): Promise<string | null> {
   if (!isPrivateServerSetUp(ctx)) return null;
   const layout = serverLayout(ctx);
   if (!isProgramInstalled(layout)) throw new DockError("internal", "the PostgreSQL program is gone; run: gbrain-dock private-server setup --apply");
-  return exclusive(layout, async () => urlFor(await bringUp(ctx, layout)), maxLockWaitMs);
+  return exclusive(layout, async () => {
+    // Read inside the lock: a stop that came while this start waited its turn wins
+    if (!isAskedFor && isStoppedByUser(ctx)) return null;
+    forgetUserStop(ctx);
+    return urlFor(await bringUp(ctx, layout));
+  }, maxLockWaitMs);
 }
 
-export async function stopPrivateServer(ctx: Ctx): Promise<void> {
+/** Starts Dock's database because someone asked for it; null when it was never set up. */
+export const startPrivateServer = (ctx: Ctx) => startServer(ctx, true);
+
+/** Stops the server. `isByUser`: the person turned it off; uninstall, update and the end of Dock leave no mark. */
+export async function stopPrivateServer(ctx: Ctx, { isByUser = false } = {}): Promise<void> {
   const layout = serverLayout(ctx);
   if (!isPrivateServerSetUp(ctx) || !isProgramInstalled(layout)) return;
+  // Marked before the wait and the stop, so the running Dock does not take it for a crash
+  if (isByUser) writeFileSync(layout.userStop, "");
   await exclusive(layout, async () => {
+    // Again: a start that held the lock meanwhile removed it
+    if (isByUser) writeFileSync(layout.userStop, "");
     if (await isRunning(ctx, layout)) await stopProcess(ctx, layout);
     await endLeftovers(ctx, layout);
   });
@@ -324,55 +341,4 @@ export function isOwnServerUrl(ctx: Ctx, databaseUrl: string): boolean {
   const read = readDatabaseUrl(databaseUrl);
   // Any port it ever had: taking another server for Dock's keeps a folder, the opposite deletes pages
   return !!read && isThisPc(read.host) && [record.port, ...(record.earlierPorts ?? [])].includes(Number(read.port));
-}
-
-let retry: ReturnType<typeof setTimeout> | null = null;
-let startError: string | null = null;
-/** Counts stops: a start still running when Dock stopped must not bring the database back. */
-let stops = 0;
-/** Why the last start with Dock failed, for the screen. */
-export const lastServerError = (): string | null => startError;
-
-/**
- * Starts the database with Dock and keeps it running. A failure must not stop or hold up Dock: the reason goes to
- * Dock's log and the start is tried again until it works or Dock stops.
- */
-export async function startWithDock(ctx: Ctx): Promise<void> {
-  if (retry) clearTimeout(retry);
-  retry = null;
-  const began = stops;
-  try {
-    await startPrivateServer(ctx, START_LOCK_WAIT_MS);
-    startError = null;
-  } catch (error) {
-    // Dock goes on: what needs the database says so itself, and the start is tried again
-    startError = errorMessage(error);
-    makeAppLog(ctx).error("database", `${errorMessage(error)} (trying again in ${RETRY_MS / 1000} s)`);
-  }
-  if (began === stops) lookAgain(ctx, startError ? RETRY_MS : ALIVE_MS);
-}
-
-/** A failed start is tried again; a database that died since is started again. */
-function lookAgain(ctx: Ctx, delayMs: number): void {
-  if (retry) clearTimeout(retry);
-  retry = setTimeout(() => {
-    // The number alone is cheap to ask; the health watch also checks whose process it is
-    const pid = postmasterPid(serverLayout(ctx));
-    const isFine = !startError && (!isPrivateServerSetUp(ctx) || (pid !== null && realProcessOps.isAlive(pid)));
-    if (isFine) return lookAgain(ctx, delayMs);
-    void startWithDock(ctx);
-  }, delayMs);
-  retry.unref?.();
-}
-
-export async function stopWithDock(ctx: Ctx): Promise<void> {
-  stops++;
-  if (retry) clearTimeout(retry);
-  retry = null;
-  try {
-    await stopPrivateServer(ctx);
-  } catch (error) {
-    // Dock still ends: the next start clears what is left
-    makeAppLog(ctx).error("database", errorMessage(error));
-  }
 }

@@ -16,6 +16,11 @@ export class Steady {
 
   constructor(private readonly log: (line: string) => void = () => {}) {}
 
+  /** Drops what was seen of `name`, so its next failure shows at once. */
+  forget(name: string): void {
+    this.entries.delete(name);
+  }
+
   /**
    * `found` is what one probe of `name` returned and `isOk` whether that is good. The result is what to show:
    * `found`, or the last good one while a failure after a good state is not yet confirmed (`isHeld`).

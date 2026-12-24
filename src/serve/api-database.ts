@@ -22,7 +22,8 @@ import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types
 import { body, type RouteHandler } from "./api-system.ts";
 import { newBrainRoutes } from "./api-new-brain.ts";
 import { privateServerRoutes, reasonCode } from "./api-private-server.ts";
-import { isOwnServerUrl, lastServerError, privateServerState } from "../database/private-server.ts";
+import { isBrainDatabaseOff, isOwnServerUrl, isStoppedByUser, privateServerState } from "../database/private-server.ts";
+import { lastServerError } from "../database/private-server-with-dock.ts";
 import { WRITER_IS_HERE, writerOwner } from "../database/writer-owner.ts";
 
 interface DatabaseDeps {
@@ -91,11 +92,12 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     return url ? (readDatabaseUrl(url)?.name ?? null) : null;
   };
 
-  const ownServer = async (ctx: Ctx): Promise<Pick<DatabaseView, "isOwnServer" | "ownServerProblem">> => {
+  const ownServer = async (ctx: Ctx): Promise<Pick<DatabaseView, "isOwnServer" | "ownServerProblem" | "isOffByUser">> => {
     const name = currentDatabase(ctx);
     const state = name ? await privateServerState(ctx) : null;
-    if (!state?.url || !isOwnServerUrl(ctx, `postgresql://x@${name}`)) return { isOwnServer: false, ownServerProblem: null };
-    return { isOwnServer: true, ownServerProblem: state.isRunning ? null : reasonCode(lastServerError() ?? (state.isProgramThere ? "" : "program is gone")) };
+    if (!state?.url || !isOwnServerUrl(ctx, `postgresql://x@${name}`)) return { isOwnServer: false, ownServerProblem: null, isOffByUser: false };
+    const isOffByUser = !state.isRunning && isStoppedByUser(ctx);
+    return { isOwnServer: true, isOffByUser, ownServerProblem: state.isRunning || isOffByUser ? null : reasonCode(lastServerError() ?? (state.isProgramThere ? "" : "program is gone")) };
   };
 
   /** gbrain's own record of the move; asked only when there is one, it needs no database lock. */
@@ -163,7 +165,8 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     },
     "GET /database/writer": async () => {
       const ctx = deps.requestCtx(false);
-      if (inspectBrain(ctx).engine !== "postgres") return ok("database", "read", WRITER_IS_HERE);
+      // A database the person turned off has no one to ask
+      if (inspectBrain(ctx).engine !== "postgres" || isBrainDatabaseOff(ctx)) return ok("database", "read", WRITER_IS_HERE);
       const { database_url: url } = JSON.parse(readFileSync(join(brainDir(ctx), "config.json"), "utf8")) as { database_url: string };
       return ok("database", "read", await writerOwner(ctx, url, databasePassword(ctx) ?? ""));
     },

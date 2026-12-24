@@ -35,6 +35,8 @@ import { GbrainUpdater, type GbrainUpdaterDeps } from "./gbrain-updater.ts";
 import { removeDisposableCopies } from "../core/gbrain-restore.ts";
 import { recoverInterruptedUpdate } from "../core/gbrain-update.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
+import { isBrainDatabaseOff } from "../database/private-server.ts";
+import { watchUserStop } from "../database/private-server-with-dock.ts";
 import { errorMessage } from "../core/errors.ts";
 import { llmReady, providerNeedsKey } from "../core/llm.ts";
 import { OnboardingFlow } from "../onboarding/flow.ts";
@@ -195,6 +197,8 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
   const scheduler = new MaintenanceScheduler(
     () => loadConfig(ctx.stateDir).schedule,
     () => {
+      // A database turned off leaves nothing to run on
+      if (isBrainDatabaseOff(ctx)) return;
       if (maintenance.isRunning) {
         server.log.write("maintenance", "scheduled run skipped: the previous run is still going");
         return;
@@ -216,7 +220,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
   });
   const background = new BackgroundSummaries({
     settings: () => loadConfig(ctx.stateDir).summarize,
-    isBusy: () => maintenance.isRunning,
+    isBusy: () => maintenance.isRunning || isBrainDatabaseOff(ctx),
     summarize: () => void (llmReady(ctx) && maintenance.start({ trigger: "background", steps: ["summarize"] })),
   });
   const session = {
@@ -366,7 +370,7 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   claimPortChange(ctx, process.pid);
   rmSync(stopRequestPath(ctx), { force: true });
 
-  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
+  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx) ?? (isBrainDatabaseOff(ctx) ? "its database was turned off by the person" : null), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
   const orphan = await server.cleanupOrphan();
   if (orphan.note) server.log.write("gbrain-dock", orphan.note);
   await recoverGbrainUpdate(ctx, server);
@@ -386,6 +390,7 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   const previous = readUpdateResult(ctx);
   if (previous) server.log.write("gbrain-dock", `last self update: ${previous.outcome} ${previous.fromVersion} -> ${previous.targetVersion} (running ${previous.runningVersion ?? "none"})${previous.error ? `: ${previous.error}` : ""}`);
   startServices(ctx, deps, services);
+  watchUserStop(ctx, server, () => services.queue.restart("start gbrain server: database turned on").result);
   if (deps.scheduleTickMs !== 0) autoUpdate.start();
   const { scheduler: _scheduler, background: _background, backfill: _backfill, autoSave: _autoSave, metrics: _metrics, ...owned } = services;
   const shutdown = makeShutdown(ctx, deps, services, api, lock, autoUpdate);

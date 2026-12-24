@@ -4,7 +4,8 @@
 // Ollama and the embedding model are optional: gbrain serves keyword search without them, so their failure does not
 // stop the flow. Details are shown to the user as they are, in the configured language.
 
-import { isPrivateServerSetUp, lastServerError, privateServerState, startWithDock } from "../database/private-server.ts";
+import { isBrainDatabaseOff, isPrivateServerSetUp, isStoppedByUser, privateServerState } from "../database/private-server.ts";
+import { lastServerError, startWithDock } from "../database/private-server-with-dock.ts";
 import { join } from "node:path";
 import { ensureDefaultAutostart, isAutostartEnabled, readAutostartChoice, type RegRunner } from "../core/autostart.ts";
 import { applyBunPath, planBunPath, type BunPathDeps } from "../core/bun-path.ts";
@@ -194,19 +195,24 @@ function brainTask(svc: FlowServices): FlowTask {
 /** Dock's own PostgreSQL, ahead of the gbrain server that reads from it. */
 function databaseTask(svc: FlowServices): FlowTask {
   let isFailureSeen = false;
+  let isOffSeen = false;
+  const off = (): StepResult => ({ ok: true, isOffByUser: true, detail: m("flow-tasks.databaseOffByUser") });
   const databaseState = (error: string | null, isRunning: boolean): StepResult => (isRunning ? { ok: true, detail: m("flow-tasks.databaseRunning") } : { ok: false, detail: error ? `${m("flow-tasks.databaseStopped")}: ${error}` : m("flow-tasks.databaseStopped") });
   return {
     id: "database",
     get label() { return m("flow-tasks.database"); },
     manual: "gbrain-dock private-server start --apply",
     isAbsent: () => !isPrivateServerSetUp(svc.ctx),
-    isOutdated: () => isFailureSeen !== (lastServerError() !== null),
+    isOutdated: () => isFailureSeen !== (lastServerError() !== null) || isOffSeen !== isStoppedByUser(svc.ctx),
     async check() {
       isFailureSeen = lastServerError() !== null;
+      isOffSeen = isStoppedByUser(svc.ctx);
+      if (isOffSeen) return off();
       return databaseState(lastServerError(), (await privateServerState(applyCtx(svc))).isRunning);
     },
     async run() {
       await startWithDock(applyCtx(svc));
+      if (isStoppedByUser(svc.ctx)) return { ...off(), skipped: true };
       return databaseState(lastServerError(), lastServerError() === null);
     },
   };
@@ -218,6 +224,7 @@ function serveTask(svc: FlowServices): FlowTask {
     get label() { return m("flow-tasks.28"); },
     manual: 'gbrain-dock serve --tray  (log: <stateDir>/logs/gbrain-server.log), or the tray menu "restart"',
     async check() {
+      if (isBrainDatabaseOff(applyCtx(svc))) return { ok: true, isOffByUser: true, detail: m("flow-tasks.serverWaitsForDatabase") };
       const snapshot = svc.server.snapshot();
       const isAlive = snapshot.state === "running" || snapshot.state === "starting" || snapshot.state === "maintenance";
       if (!isAlive) return { ok: false, detail: snapshot.lastError ? `${m("flow-tasks.29", { state: serverState(snapshot.state) })}${snapshot.lastError}` : `${m("flow-tasks.30")}${serverState(snapshot.state)}` };
@@ -225,6 +232,7 @@ function serveTask(svc: FlowServices): FlowTask {
     },
     async run() {
       const ctx = applyCtx(svc);
+      if (isBrainDatabaseOff(ctx)) return { ok: true, detail: m("flow-tasks.serverWaitsForDatabase"), skipped: true };
       // The server serves keyword search without Ollama, so an Ollama that cannot start does not hold it back.
       const ollama = await startOllama(svc, ctx).catch((e: unknown) => `${m("flow-tasks.32")}${errorMessage(e)}`);
       const running = (port: number, version: string | null) => `${m("flow-tasks.33")}${port}${version ? `, ${version}` : ""})${ollama ? `; ${ollama}` : ""}`;

@@ -45,7 +45,7 @@ export async function privateServerCommand(ctx: Ctx, args: ParsedArgs): Promise<
     return ok("private-server start", "applied", await privateServerState(ctx), { apply: true });
   }
   if (action === "stop") {
-    await stopPrivateServer(ctx);
+    await stopPrivateServer(ctx, { isByUser: true });
     return ok("private-server stop", "applied", await privateServerState(ctx), { apply: true });
   }
   if (action !== "setup") throw new DockError("bad_arguments", `unknown private-server action: ${action}`, USAGE);

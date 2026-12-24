@@ -12,6 +12,7 @@ import { findLocalServers } from "../database/local-servers.ts";
 import { checkDatabase, databaseBytes } from "../database/checks.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
 import { privateServerState, setUpPrivateServer, startPrivateServer } from "../database/private-server.ts";
+import { noteUserStop } from "../database/private-server-with-dock.ts";
 import { isPrivateServerOffered, NEEDED_BYTES, POSTGRES } from "../database/private-server-release.ts";
 import { parseAddress, passwordlessUrl } from "../database/address.ts";
 import { readDatabaseUrl } from "../database/kept-copies.ts";
@@ -63,6 +64,7 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
       ({ phase, pct }) => report({ ...run, step: phase.includes("unpack") ? "unpack" : phase.includes("new database") ? "prepare" : "download", percent: pct }),
       { fetch, signal },
     );
+    noteUserStop(ctx);
     signal.throwIfAborted();
     report({ ...run, step: "prepare", percent: null });
     const password = (await getSecret(ctx, "private-server-password"))!;
@@ -111,7 +113,9 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
     },
     // "Try again" when the database did not come up with Dock
     "POST /database/private/start": async () => {
-      await startPrivateServer(deps.requestCtx(true));
+      const ctx = deps.requestCtx(true);
+      await startPrivateServer(ctx);
+      noteUserStop(ctx);
       return ok("database", "applied", { isDone: true }, { apply: true });
     },
     "POST /database/private/use-builtin": async () => {

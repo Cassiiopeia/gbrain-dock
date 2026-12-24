@@ -206,7 +206,7 @@ export class GbrainServer {
     // The user's own gbrain, not yet released for gbrain-dock's server: nothing is spawned, so nothing connects to the brain
     const holdReason = this.startHold();
     if (holdReason) {
-      [this.desired, this.state] = [false, "stopped"];
+      [this.desired, this.state, this.lastError] = [false, "stopped", null];
       return this.log.write("gbrain-dock", `gbrain server not started: ${holdReason}`);
     }
     const conflict = await this.resolvePortConflict(launchGeneration);

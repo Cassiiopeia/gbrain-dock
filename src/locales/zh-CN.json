@@ -335,6 +335,8 @@
   "flow-tasks.database": "数据库",
   "flow-tasks.databaseRunning": "运行中",
   "flow-tasks.databaseStopped": "已停止",
+  "flow-tasks.databaseOffByUser": "已由你手动关闭",
+  "flow-tasks.serverWaitsForDatabase": "已随数据库一起停止；打开数据库后会自动启动",
   "flow-tasks.maintenanceHold": "正在自动运行（索引、摘要），结束后服务器会自动启动",
   "ingest.capacity": "导入：大脑中仍有太多写入在等待处理，拒绝了 {failed} 个文件。请等它完成其他工作后重新运行维护。已导入的文件会保留。",
   "ingest.cancelled": "已被用户停止",

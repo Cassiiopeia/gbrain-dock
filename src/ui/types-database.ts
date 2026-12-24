@@ -71,6 +71,8 @@ export interface DatabaseView {
   isOwnServer: boolean;
   /** That server is not running: why, for the screen. */
   ownServerProblem: ServerReason | null;
+  /** The person turned Dock's database off: not a problem, only off. */
+  isOffByUser: boolean;
   /** The server last moved to, to fill the form again. */
   lastAddress: PostgresAddress | null;
   result: MoveResult | null;

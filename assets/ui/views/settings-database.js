@@ -109,9 +109,12 @@ function owedRows(owed) {
 
 function bodyRows(view, ui) {
   const { run } = view;
-  const where = rowHtml({ label: t("database.where"), help: view.currentDatabase ? (view.isOwnServer ? t(view.ownServerProblem === null ? "database.private.current" : "database.private.currentStopped") : view.currentDatabase) : "", control: view.isSupported && view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
+  const where = rowHtml({ label: t("database.where"), help: view.currentDatabase ? (view.isOwnServer ? t(view.ownServerProblem === null && !view.isOffByUser ? "database.private.current" : "database.private.currentStopped") : view.currentDatabase) : "", control: view.isSupported && view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
+  // Turned off by the person is not an error; a start that failed says why. Both are offered everywhere, Windows too
+  const ownRows = view.isOffByUser ? [note(`<div class="set-label">${esc(t("database.private.offByUser"))}</div><div class="set-help">${esc(t("database.private.offByUserBody"))}</div>`), actions(button("db-private-on", t("database.private.turnOn"), true))]
+    : view.ownServerProblem !== null ? [note(`<div class="set-label">${esc(t("database.private.stopped"))}</div><div class="set-help">${esc(t(`database.private.reason.${view.ownServerProblem}`))}</div>`), actions(button("db-private-start", t("database.private.retry"), true))] : [];
   // Where moving is not offered: where the brain is, and why the built-in one stays where it is
-  if (!view.isSupported) return view.engine === "pglite" ? [where, note(`<div class="set-help">${esc(t("database.notOnWindows"))}</div>`)] : [where];
+  if (!view.isSupported) return view.engine === "pglite" ? [where, note(`<div class="set-help">${esc(t("database.notOnWindows"))}</div>`)] : [where, ...ownRows];
   if (run.phase === "moving") return [where, ...stepRows(run.step)];
   if (run.phase === "movingBack") {
     const limited = run.step === "embed" ? [note(`<div class="set-help">${esc(t("database.back.embedding"))}</div>`)] : [];
@@ -120,7 +123,7 @@ function bodyRows(view, ui) {
   if (run.phase === "recovering") return [where, note(`<div class="set-help">${esc(t("database.working"))}</div>`)];
   const rows = [where];
   if (ui.writer) rows.push(writerOwnerRow(ui.writer));
-  if (view.ownServerProblem !== null) rows.push(note(`<div class="set-label">${esc(t("database.private.stopped"))}</div><div class="set-help">${esc(t(`database.private.reason.${view.ownServerProblem}`))}</div>`), actions(button("db-private-start", t("database.private.retry"), true)));
+  rows.push(...ownRows);
   if (view.owedConnection) rows.push(...owedRows(view.owedConnection));
   // gbrain's own words stay one press away: the sentence is in the person's language
   const said = run.refusal ? `<div class="set-help">${esc(t(`database.back.reason.${run.refusal.reason}`, run.refusal.values))}</div>` : `<div class="set-help">${esc(t("database.failedOther"))}</div><details class="set-more"><summary class="muted">${esc(t("database.lossDetails"))}</summary><div class="muted">${esc(run.error ?? "")}</div></details>`;
@@ -140,7 +143,7 @@ function bodyRows(view, ui) {
     rows.push(ui.showResult ? resultRow(view.result) : "", note(`<details class="set-more"><summary class="muted">${esc(t("database.terminal"))}</summary><div class="set-help mono">${TERMINAL_COMMAND}</div></details>`));
     // A copy taken back from a brain another computer writes could never be written here
     // With the database stopped only the earlier copy can be taken back; without one there is nothing to offer
-    if (!ui.writer && (view.ownServerProblem === null || view.canGoBack)) rows.push(...returnRows(view, ui));
+    if (!ui.writer && (!isDatabaseDown(view) || view.canGoBack)) rows.push(...returnRows(view, ui));
     return rows;
   }
   if (run.keptFolder) rows.push(note(`<div class="set-help">${esc(t("database.back.done"))} <span class="mono">${esc(run.keptFolder)}</span></div>`));
@@ -148,6 +151,8 @@ function bodyRows(view, ui) {
   if (ui.isFormOpen && ui.server) rows.push(...postgresChoiceRows({ server: ui.server, picked: ui.source, existingRows: formRows(view.lastAddress), readyRows: planRows }));
   return rows;
 }
+
+const isDatabaseDown = (view) => view.ownServerProblem !== null || view.isOffByUser;
 
 /** The whole section; redrawn on every state change. The typed address stays while it is only being checked. */
 export function bindDatabaseSection(container) {
@@ -177,7 +182,7 @@ export function bindDatabaseSection(container) {
       }).catch(() => {}); // a server without these routes keeps the section as it is
     }
     draw();
-    if (view.engine === "postgres") void fetchWriterOwner().then((writer) => {
+    if (view.engine === "postgres" && !isDatabaseDown(view)) void fetchWriterOwner().then((writer) => {
       if (!writer || !container.isConnected) return;
       ui.writer = writer;
       draw();
@@ -277,6 +282,10 @@ export function bindDatabaseSection(container) {
       await post("/api/database/private/cancel");
       await followSetup();
     });
+    act("#db-private-on", async () => {
+      await post("/api/database/private/start", {}, { timeoutMs: CHECK_TIMEOUT_MS });
+      await refresh();
+    });
     // The whole setup again: it downloads the program when that is what went missing
     act("#db-private-start", async () => {
       await post("/api/database/private/setup");
@@ -328,7 +337,7 @@ export function bindDatabaseSection(container) {
     // Opening reads what would stay behind and how many pages the old copy lacks; both only read
     act("#db-return-open", async () => {
       // A stopped database answers neither question: only the earlier copy is left to choose
-      const isDown = view.ownServerProblem !== null;
+      const isDown = isDatabaseDown(view);
       Object.assign(ui, { isReturnOpen: true, isDbDown: isDown, way: isDown ? "before" : "keep", inventory: null, pagesSince: null, showResult: false });
       draw();
       if (isDown) return;

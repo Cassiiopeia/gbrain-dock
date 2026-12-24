@@ -21,7 +21,8 @@ import { readSupervisor, stopRequestPath } from "../serve/runtime.ts";
 import { GbrainServer } from "../serve/server.ts";
 import { startSupervisor, type Supervisor, type SupervisorDeps } from "../serve/supervisor.ts";
 import { supervisorCommand } from "./launch.ts";
-import { startWithDock, stopWithDock } from "../database/private-server.ts";
+import { forgetUserStop } from "../database/private-server.ts";
+import { startWithDock, stopWithDock } from "../database/private-server-with-dock.ts";
 import { makeAppLog } from "../core/app-log.ts";
 import { registerUninstallEntry } from "../core/uninstall-entry.ts";
 import { registerStartMenuShortcut } from "../core/start-menu-shortcut.ts";
@@ -163,6 +164,8 @@ async function serveStatus(ctx: Ctx, deps: ServeDeps): Promise<CommandResult> {
 
 /** Dock's own database first: repairing an interrupted move reads from it. */
 async function startDatabaseThenRepair(ctx: Ctx): Promise<void> {
+  // A database the person turned off stays off only while that Dock runs
+  forgetUserStop(ctx);
   await startWithDock(ctx);
   await finishInterruptedMoveBack(ctx);
 }

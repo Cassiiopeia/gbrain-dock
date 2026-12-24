@@ -15,6 +15,8 @@ export interface StepProgress {
 export interface StepResult {
   ok: boolean;
   detail: string;
+  /** Off because the person turned the database off. */
+  isOffByUser?: boolean;
 }
 
 export interface StepInstallOptions {
@@ -88,6 +90,8 @@ export interface HealthItem {
   label: string;
   ok: boolean;
   detail: string;
+  /** Off because the person turned the database off. */
+  isOffByUser?: boolean;
 }
 
 export interface HealthView {

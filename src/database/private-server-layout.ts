@@ -14,6 +14,8 @@ export interface ServerLayout {
   record: string;
   log: string;
   lock: string;
+  /** Present while the person keeps the database off. */
+  userStop: string;
 }
 
 export function serverLayout(ctx: Pick<Ctx, "installDir">): ServerLayout {
@@ -28,5 +30,6 @@ export function serverLayout(ctx: Pick<Ctx, "installDir">): ServerLayout {
     record: join(dataRoot, "server.json"),
     log: join(dataRoot, "server.log"),
     lock: join(dataRoot, "server.lock"),
+    userStop: join(dataRoot, "stopped-by-user"),
   };
 }

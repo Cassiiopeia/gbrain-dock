@@ -335,6 +335,8 @@
   "flow-tasks.database": "데이터베이스",
   "flow-tasks.databaseRunning": "켜져 있음",
   "flow-tasks.databaseStopped": "멈춤",
+  "flow-tasks.databaseOffByUser": "직접 껐습니다",
+  "flow-tasks.serverWaitsForDatabase": "데이터베이스와 함께 멈췄습니다. 데이터베이스를 켜면 다시 시작합니다",
   "flow-tasks.maintenanceHold": "자동 실행(색인, 요약) 중이라 서버는 끝나면 자동으로 켜집니다",
   "ingest.capacity": "가져오기: 브레인에 아직 처리 대기 중인 쓰기가 많아 파일 {failed}개를 받지 않았습니다. 다른 작업이 끝난 뒤 정리를 다시 실행하세요. 이미 가져온 파일은 그대로 있습니다.",
   "ingest.cancelled": "사용자가 중지함",

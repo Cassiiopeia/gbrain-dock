@@ -335,6 +335,8 @@
   "flow-tasks.database": "Database",
   "flow-tasks.databaseRunning": "Running",
   "flow-tasks.databaseStopped": "Stopped",
+  "flow-tasks.databaseOffByUser": "Turned off by you",
+  "flow-tasks.serverWaitsForDatabase": "Stopped with the database; it starts again when the database is on",
   "flow-tasks.maintenanceHold": "A scheduled run (indexing, summaries) is in progress; the server starts again when it ends",
   "ingest.capacity": "import: the brain refused {failed} files because too many writes are still waiting. Let it finish its other work, then run the maintenance again. Files already imported are kept.",
   "ingest.cancelled": "stopped by the user",

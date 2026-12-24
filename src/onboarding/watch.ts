@@ -119,12 +119,14 @@ export class HealthWatch {
       let checked: HealthItem;
       try {
         const result = await task.check();
-        checked = { id: task.id, label: task.label, ok: result.ok, detail: result.detail };
+        checked = { id: task.id, label: task.label, ok: result.ok, detail: result.detail, ...(result.isOffByUser ? { isOffByUser: true } : {}) };
       } catch (e) {
         // A check that throws counts as a failed check; the message says why.
         checked = { id: task.id, label: task.label, ok: false, detail: errorMessage(e) };
       }
-      const settled = this.steady.hold(`check ${task.id}`, checked, checked.ok, checked.detail, Math.round(performance.now() - started));
+      // "Turned off" is no probe result: a failure right after it must not be shown as still turned off
+      if (checked.isOffByUser) this.steady.forget(`check ${task.id}`);
+      const settled = checked.isOffByUser ? { shown: checked, isHeld: false } : this.steady.hold(`check ${task.id}`, checked, checked.ok, checked.detail, Math.round(performance.now() - started));
       hasHeld ||= settled.isHeld;
       items.push(settled.shown);
     }

@@ -5,7 +5,7 @@ import { t } from "../i18n.js";
 import { skelCard } from "../loader.js";
 import { indexCard, sessionStoreCard, sessionSummaryCard } from "./dashboard-session-cards.js";
 import { maintenanceFrom, maintenanceSentence } from "./maintenance-state.js";
-import { buildRows } from "./status-rows.js";
+import { buildRows, offRow } from "./status-rows.js";
 
 /** Install steps the user must finish after the model key. Server, AI tool connection and autostart belong to the health check, not to setup. */
 const INSTALL_STEP_IDS = ["bun", "gbrain-install", "brain"];
@@ -67,7 +67,14 @@ export function evaluateDashboard({ health, flow, status, progressResult, extras
   const progress = progressResult.ok ? progressResult.data : null;
   const maintenance = maintenanceFrom(status, progress);
   const built = buildRows(status, health);
-  const core = maintenance ? built.core.map((row) => (row.id === "gbrain" ? maintenanceRow(row, maintenance) : row)) : built.core;
+  // The server rests while the person keeps its database off
+  const serve = health?.items?.find((item) => item.id === "serve" && item.isOffByUser);
+  const isDatabaseOff = !!serve;
+  const core = built.core.map((row) => {
+    if (row.id !== "gbrain") return row;
+    if (serve) return offRow({ ...row, note: serve.detail });
+    return maintenance ? maintenanceRow(row, maintenance) : row;
+  });
   let cards = [WAITING_CARD, WAITING_CARD, WAITING_CARD];
   if (extras) {
     const { foldersResult, captureResult, sessionsResult } = extras;
@@ -80,10 +87,10 @@ export function evaluateDashboard({ health, flow, status, progressResult, extras
       sessionSummaryCard(capture, progress, sessions, captureError),
     ];
   }
-  const extraProblems = built.extra.filter((row) => row.health !== "running").length;
+  const extraProblems = built.extra.filter((row) => row.health !== "running" && !row.soft).length;
   const problemNames = [...core, ...cards.map((card) => card.row)]
     .filter((row) => row && row.health !== "running" && row.health !== "maintenance" && !row.soft && !(status?.serverStarting && row.id === "gbrain"))
     .map((row) => row.name);
   if (extraProblems) problemNames.push(t("dashboardState.installAndConnections"));
-  return { maintenance, core, cards, extra: built.extra, extraProblems, problemNames, isWaiting: !extras, setup: setupState({ flow, health, status, maintenance }) };
+  return { maintenance, isDatabaseOff, core, cards, extra: built.extra, extraProblems, problemNames, isWaiting: !extras, setup: setupState({ flow, health, status, maintenance }) };
 }

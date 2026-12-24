@@ -1982,6 +1982,7 @@
   "customSetup.problem.bad_value": "该值不适用于此设置。",
   "customSetup.problem.lock_without_setting": "锁定项没有值。",
   "database.title": "大脑数据库",
+  "database.notOnWindows": "Windows 上暂时无法迁移到 PostgreSQL：gbrain 尚未在 Windows 上测试迁移中断时保护页面的机制。数据仍保留在原处。",
   "database.where": "大脑的存储位置",
   "database.builtIn": "内置数据库",
   "database.postgres": "PostgreSQL",

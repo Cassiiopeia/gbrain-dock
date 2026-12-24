@@ -1982,6 +1982,7 @@
   "customSetup.problem.bad_value": "값이 이 설정에 맞지 않습니다.",
   "customSetup.problem.lock_without_setting": "값 없이 잠근 항목입니다.",
   "database.title": "브레인 데이터베이스",
+  "database.notOnWindows": "Windows에서는 아직 PostgreSQL로 옮길 수 없습니다. 옮기는 도중에 멈췄을 때 지켜 주는 장치를 gbrain이 Windows에서 아직 시험하지 않았기 때문입니다. 데이터는 지금 자리에 그대로 있습니다.",
   "database.where": "브레인이 저장된 곳",
   "database.builtIn": "내장 데이터베이스",
   "database.postgres": "PostgreSQL",

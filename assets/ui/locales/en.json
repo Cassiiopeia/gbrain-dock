@@ -1982,6 +1982,7 @@
   "customSetup.problem.bad_value": "The value does not fit this setting.",
   "customSetup.problem.lock_without_setting": "Locked without a value.",
   "database.title": "Brain database",
+  "database.notOnWindows": "Moving to PostgreSQL is not available on Windows yet: gbrain has not tested there what protects your pages if a move stops halfway. Your data stays where it is.",
   "database.where": "Where your brain is kept",
   "database.builtIn": "Built-in database",
   "database.postgres": "PostgreSQL",

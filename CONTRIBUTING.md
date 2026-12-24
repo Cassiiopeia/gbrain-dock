@@ -142,7 +142,7 @@ Missing keys fall back to English, so a partial translation is still useful.
 The pictures in `docs/images/` come from the mock UI, so no real keys, paths or names appear:
 
 ```sh
-bun src/ui/server.ts --mock --port 39132
+bun src/ui/server.ts --mock --healthy --port 39132   # --healthy: no problems or notices on screen
 chrome --headless=new --force-prefers-reduced-motion --hide-scrollbars --window-size=1280,1000   --screenshot=dashboard.png "http://127.0.0.1:39132/#dashboard"
 ```
 

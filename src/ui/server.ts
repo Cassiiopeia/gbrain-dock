@@ -367,11 +367,11 @@ export function startUiServer(opts: UiServerOptions): UiServerHandle {
   };
 }
 
-/** Loads the mock store (--first-run starts it as a fresh install) through a computed specifier so the bundler leaves it out of the compiled executable. */
-async function loadMockAdapter(firstRun: boolean): Promise<EngineAdapter> {
-  const mockStoreSpecifier = new URL("./mock/store.ts", import.meta.url).href;
-  const { createMockAdapter } = (await import(mockStoreSpecifier)) as typeof import("./mock/store.ts");
-  return createMockAdapter({ firstRun });
+/** Loads the mock store (--first-run: fresh install, --healthy: no problems or notices) through a computed specifier so the bundler leaves it out of the compiled executable. */
+async function loadMockAdapter(firstRun: boolean, isHealthy: boolean): Promise<EngineAdapter> {
+  const mockStoreSpecifier = new URL("./mock/store-healthy.ts", import.meta.url).href;
+  const { loadMockStore } = (await import(mockStoreSpecifier)) as typeof import("./mock/store-healthy.ts");
+  return loadMockStore({ firstRun, isHealthy });
 }
 
 if (import.meta.main) {
@@ -384,7 +384,7 @@ if (import.meta.main) {
   const isMock = args.includes("--mock");
   let adapter: EngineAdapter;
   if (isMock) {
-    adapter = await loadMockAdapter(args.includes("--first-run"));
+    adapter = await loadMockAdapter(args.includes("--first-run"), args.includes("--healthy"));
   } else {
     const ctx = makeCtx({ home: flag("--home") });
     const client = await connectEngine(ctx);

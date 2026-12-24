@@ -121,8 +121,15 @@ async function configure(box: Box, { ports = true } = {}): Promise<void> {
   for (const [key, setting] of settings) await run(box, ["config", "--set", `${key}=${typeof setting === "string" ? setting : JSON.stringify(setting)}`, "--apply"]);
 }
 
+/** Starts a whole maintenance run and waits for its result. */
 async function maintain(box: Box): Promise<any> {
-  await run(box, ["maintenance", "--apply"]);
+  // The program summarizes on its own shortly after it starts, and a start is refused while that pass runs: waited out here.
+  for (let i = 0; ; i++) {
+    const started = await run(box, ["maintenance", "--apply"], { allowFail: true });
+    if (started.exit === 0) break;
+    if (started.code !== "already_running" || i >= 180) throw new Error(`maintenance --apply exited ${started.exit}: ${started.text.slice(-1500)}`);
+    await Bun.sleep(2000);
+  }
   for (let i = 0; i < 180; i++) {
     const status = await run(box, ["maintenance"]);
     if (status.data && !status.data.running && status.data.last) return status.data.last;

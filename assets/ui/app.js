@@ -3,7 +3,7 @@
 import { isFeatureOn, loadTrialFeatures, onFeaturesChanged } from "./features.js";
 import { mountActivityStrip } from "./views/activity-strip.js";
 import { bindTrialKeys, paintTrial } from "./views/feature-trial.js";
-import { apiFetch, beginFirstRun, closeModal, initTheme, initVersionBadge, loadFeatures, setFirstRunStep, setNavigator, setViewRenderer, syncOnboardingNav, updateTopStatus } from "./core.js";
+import { apiFetch, beginFirstRun, closeModal, firstRunStep, initTheme, initVersionBadge, loadFeatures, setFirstRunStep, setNavigator, setViewRenderer, syncOnboardingNav, updateTopStatus } from "./core.js";
 import { createViewContext, errorCard } from "./loader.js";
 import { hydrateIcons } from "./icons.js";
 import { mountNavSections } from "./views/nav-sections.js";
@@ -334,6 +334,10 @@ void loadFeatures().then(async () => {
     const view = flow && flow.status !== "idle" ? "onboarding" : "first-setup";
     selectView(view);
     history.replaceState(null, "", `#${view}`);
+  } else if (START_VIEWS.includes(location.hash.slice(1)) && firstRunStep() !== null) {
+    // Closed before the last setup step: saving is only turned on there, so the app opens on it until it is finished or skipped
+    selectView("onboarding");
+    history.replaceState(null, "", "#onboarding");
   }
   void paintBrainSwitch();
   void renderActiveView();

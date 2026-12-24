@@ -8,7 +8,7 @@
 # A tag whose release already carries gbrain-dock.exe is skipped, so the paths cannot publish twice.
 # workflow_dispatch with dry_run builds, signs and notarizes the current main without a tag or a release (the files stay as artifacts).
 # Before publishing, the files are scanned (virus-scan.yml: Microsoft Defender and ClamAV): a detection stops the release.
-# After publishing: GitHub build attestations for the exe and the dmgs, and a VirusTotal upload when VT_API_KEY exists.
+# After publishing: GitHub build attestations for the exe, the dmgs and latest.json, and a VirusTotal upload when VT_API_KEY exists.
 # macOS: with the Developer ID secrets the app gets a hardened-runtime signature and the dmg is notarized and stapled; without them (forks) the build stays ad-hoc signed.
 name: Release builds
 
@@ -247,12 +247,13 @@ jobs:
           bun scripts/release-feed.ts "${{ needs.resolve.outputs.version }}" "${{ github.repository }}"
           bun scripts/release-notes.ts "${{ needs.resolve.outputs.version }}" > dist/notes.md
           ls -la dist
-      - name: Attest the build origin of the exe and the dmgs
+      - name: Attest the build origin of the exe, the dmgs and latest.json
         uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
         with:
           subject-path: |
             dist/gbrain-dock.exe
             dist/*.dmg
+            dist/latest.json
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

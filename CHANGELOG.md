@@ -1,7 +1,15 @@
 # Changelog
 
-**Current version:** 0.36.2  
-**Last updated:** 2026-12-24T09:11:16Z  
+**Current version:** 0.36.3  
+**Last updated:** 2026-12-24T10:01:28Z  
+
+---
+
+## [0.36.3] - 2026-12-24
+
+**PR:** #556  
+
+**Windows: removing GBrain Dock while keeping your backups now leaves only the backups folder.**
 
 ---
 

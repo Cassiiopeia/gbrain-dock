@@ -1,7 +1,23 @@
 # Changelog
 
-**Current version:** 0.38.1  
-**Last updated:** 2026-12-24T14:57:37Z  
+**Current version:** 0.38.2  
+**Last updated:** 2026-12-24T15:40:59Z  
+
+---
+
+## [0.38.2] - 2026-12-24
+
+**PR:** #599  
+
+**At the smallest window size, tables no longer crush their columns into unreadable strips.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/597**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/594**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/592**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/575**
 
 ---
 

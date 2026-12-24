@@ -34,3 +34,20 @@ declare module "*.png" {
   const path: string;
   export default path;
 }
+// The pgvector files of the private PostgreSQL, imported with { type: "file" } too.
+declare module "*.dll" {
+  const path: string;
+  export default path;
+}
+declare module "*.control" {
+  const path: string;
+  export default path;
+}
+declare module "*.sql" {
+  const path: string;
+  export default path;
+}
+declare module "*pgvector-LICENSE.txt" {
+  const path: string;
+  export default path;
+}

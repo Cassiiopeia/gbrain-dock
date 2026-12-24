@@ -14,6 +14,7 @@ import { markSwitched, recoverMoveBack, writeJournal } from "../database/move-ba
 import { readFolderMarks } from "../database/move-back-sources.ts";
 import { noteDatabase } from "../database/kept-copies.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
+import { ownServerToolFolders } from "../database/private-server.ts";
 import { assertSameCounts, type BackupDeps, compareGbrainVersions, flatCounts, gbrainVersion, readBrainConfig } from "./create.ts";
 import { isEmptyDatabase, missingSetup, parsedUrl, restoreDatabase, serverMajor, tableCounts } from "./postgres.ts";
 import { findPostgresTools } from "./postgres-tools.ts";
@@ -33,7 +34,7 @@ async function restoreIntoDatabase(ctx: Ctx, deps: BackupDeps, backup: Backup, r
   const currentUrl = readBrainConfig(brainDir(ctx)).database_url!;
   const password = databasePassword(ctx) ?? "";
   const major = await serverMajor(currentUrl, password);
-  const tools = await (deps.tools ?? (async (needed) => findPostgresTools(needed, ctx.env)))(major);
+  const tools = await (deps.tools ?? (async (needed) => findPostgresTools(needed, ctx.env, ownServerToolFolders(ctx, currentUrl))))(major);
   const current = parsedUrl(currentUrl);
   let database = request.database;
   if (!database) {

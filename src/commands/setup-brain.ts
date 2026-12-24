@@ -1,5 +1,8 @@
 // gbrain-side work of `gbrain-dock setup`: installing gbrain, brain init, AI settings and the MCP token.
 
+import { shareWithBrain, startPrivateServer } from "../database/private-server.ts";
+import { brainPages } from "../database/checks.ts";
+import { databasePassword } from "../core/database-secret.ts";
 import { saveConfigValues } from "../core/download.ts";
 import { HIGHLIGHT_IDS } from "../core/highlights.ts";
 import { existsSync } from "node:fs";
@@ -42,19 +45,23 @@ export function parseAuthToken(stdout: string): string | null {
   return null;
 }
 
-export function brainInitArgs(config: AppConfig): string[] {
+/** `url` puts the new brain on a PostgreSQL server instead of the built-in database. */
+export function brainInitArgs(config: AppConfig, url?: string, isAttaching = false): string[] {
   return [
     "init",
-    "--pglite",
+    ...(url ? ["--url", url] : ["--pglite"]),
     "--non-interactive",
     "--json",
     "--skip-embed-check",
-    "--embedding-model",
-    config.ai.embeddingModel,
-    "--embedding-dimensions",
-    String(config.ai.embeddingDimensions),
-    // Before a provider is chosen the brain starts without chat and expansion models; setup adds them later.
-    ...(config.ai.chatModel ? ["--chat-model", config.ai.chatModel, "--expansion-model", config.ai.expansionModel] : []),
+    // A brain that exists keeps its own models and vector width: naming others would be refused
+    ...(isAttaching ? [] : [
+      "--embedding-model",
+      config.ai.embeddingModel,
+      "--embedding-dimensions",
+      String(config.ai.embeddingDimensions),
+      // Before a provider is chosen the brain starts without chat and expansion models; setup adds them later.
+      ...(config.ai.chatModel ? ["--chat-model", config.ai.chatModel, "--expansion-model", config.ai.expansionModel] : []),
+    ]),
   ];
 }
 
@@ -90,22 +97,48 @@ export function writeBrainAi(ctx: Ctx, change: Record<string, string>): string |
   return backup;
 }
 
-export async function initBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
+export async function initBrain(ctx: Ctx, gbrain: GbrainRunner, url?: string, isAttaching = false): Promise<void> {
   // An empty brain over a restorable one would hide it
   if (readUpdateState(ctx).isRestoreNeeded) throw new DockError("restore_needed", "the brain could not be put back after an update; a backup holds it", "gbrain-dock gbrain-update --rollback --apply");
   const isBrainNew = !inspectBrain(ctx).initialized;
-  const run = await gbrain.run(brainInitArgs(ctx.config), { timeoutMs: 600_000 });
+  const run = await gbrain.run(brainInitArgs(ctx.config, url, isAttaching), { timeoutMs: 600_000 });
   if (run.exitCode !== 0) throw new Error(`gbrain init exited ${run.exitCode}: ${(run.stderr || run.stdout).trim().split("\n").slice(-1)[0] ?? ""}`);
   if (!inspectBrain(ctx).initialized) throw new Error("gbrain init finished but no brain was found");
   // The uninstall may delete this brain only when gbrain-dock made it
-  if (isBrainNew) recordCreated(ctx, "brain-folder", join(ctx.gbrainHome, ".gbrain"));
+  // The pages of an attached brain are not Dock's: uninstall must never offer to drop them
+  if (isBrainNew) recordCreated(ctx, isAttaching ? "own-brain" : "brain-folder", join(ctx.gbrainHome, ".gbrain"));
   // A new installation is not shown the cards that introduce features to existing users
   if (isBrainNew) saveConfigValues(ctx, [[["features", "answeredHighlights"], [...HIGHLIGHT_IDS]]]);
   // Started without embeddings: the brain keeps the chosen model's width, so turning them on later keeps every page
-  if (!ctx.config.ai.isEmbeddingEnabled) {
+  if (ctx.config.ai.isEmbeddingEnabled) return;
+  // A brain other computers use keeps its own setting: gbrain's "config set" would write it for all of them
+  if (isAttaching) turnEmbeddingOffHere(ctx);
+  else {
     const disabled = await gbrain.run(["config", "set", "embedding_disabled", "true"], { timeoutMs: 120_000 });
     if (disabled.exitCode !== 0) throw new Error(`gbrain config set embedding_disabled exited ${disabled.exitCode}: ${(disabled.stderr || disabled.stdout).trim().split("\n").slice(-1)[0] ?? ""}`);
   }
+}
+
+/** The brain where the first setup chose it: Dock's own server, the person's server, or the built-in database. */
+export async function initChosenBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
+  const { newBrain, url } = ctx.config.database;
+  if (newBrain === "private") {
+    const own = await startPrivateServer(ctx);
+    // Chosen and gone since: making the built-in brain instead would be a choice nobody made
+    if (!own) throw new Error(m("setup.privateServerGone"));
+    await shareWithBrain(ctx);
+    return initBrain(ctx, gbrain, own);
+  }
+  if (newBrain === "existing" && url) return initBrain(ctx, gbrain, url, (await brainPages(url, databasePassword(ctx) ?? "")) !== null);
+  await initBrain(ctx, gbrain);
+}
+
+/** This computer's own file only; gbrain takes the switch from there or from the database. */
+function turnEmbeddingOffHere(ctx: Ctx): void {
+  const path = brainConfigPath(ctx);
+  const read = readJsonObject(path);
+  if (read.state !== "ok") throw new DockError("brain_config_unreadable", `${path} could not be read`);
+  writeJsonAtomic(path, { ...read.value, embedding_disabled: true }, { indent: detectIndent(readText(path)) });
 }
 
 /** A missing or broken file must never redirect a queued write to the default brain. */

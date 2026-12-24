@@ -1,5 +1,7 @@
 // Read-only checks of the target database, run before anything is changed.
 
+import { existsSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { isThisComputer } from "./address.ts";
 import type { AttachmentRow } from "./move-back-files.ts";
 import { SQL } from "bun";
@@ -121,6 +123,51 @@ export async function checkDatabase(address: PostgresAddress, password: string):
     await sql.close();
   }
   return checks;
+}
+
+/** Pages created or changed after this time: what a copy made then does not hold. */
+export async function pagesSince(databaseUrl: string, password: string, since: string): Promise<number> {
+  const sql = openByUrl(databaseUrl, password);
+  try {
+    const [row] = await sql`SELECT count(*)::int AS count FROM pages WHERE deleted_at IS NULL AND updated_at > ${new Date(since)}`;
+    return Number(row.count);
+  } finally {
+    await sql.close();
+  }
+}
+
+/** How many pages the gbrain brain in this database holds; null when what is there is not a brain. */
+export async function brainPages(databaseUrl: string, password: string): Promise<number | null> {
+  const sql = openByUrl(databaseUrl, password);
+  try {
+    const [tables] = await sql`SELECT count(*)::int AS count FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('pages', 'sources', 'content_chunks')`;
+    if (tables.count !== 3) return null;
+    const [row] = await sql`SELECT count(*)::int AS count FROM pages WHERE deleted_at IS NULL`;
+    return Number(row.count);
+  } finally {
+    await sql.close();
+  }
+}
+
+/** gbrain's own number for how a brain's database is built; null when the brain does not say. */
+export async function brainSchemaVersion(databaseUrl: string, password: string): Promise<number | null> {
+  const sql = openByUrl(databaseUrl, password);
+  try {
+    const [row] = await sql`SELECT value FROM config WHERE key = 'version'`;
+    return Number(row?.value) || null;
+  } catch {
+    return null;
+  } finally {
+    await sql.close();
+  }
+}
+
+/** Whether attaching rebuilds the brain's database: gbrain migrates an older one to its own version as it connects. */
+export function schemaChangeOnAttach(brainVersion: number | null, gbrainCli: string | null): "will" | "none" | "unknown" {
+  if (!brainVersion || !gbrainCli) return "unknown";
+  const folder = join(dirname(gbrainCli), "core", "schema-migrations");
+  const versions = existsSync(folder) ? readdirSync(folder).flatMap((name) => /^v(\d+)-/.exec(name)?.[1] ?? []).map(Number) : [];
+  return !versions.length ? "unknown" : Math.max(...versions) > brainVersion ? "will" : "none";
 }
 
 /** Every attached file of the brain (gbrain's own listing stops at 100). Read-only. */

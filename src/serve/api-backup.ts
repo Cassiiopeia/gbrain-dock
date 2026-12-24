@@ -6,7 +6,9 @@ import { BackupRefusal } from "../backup/refusal.ts";
 import { restoreBackup } from "../backup/restore.ts";
 import { listBrainBackups } from "../backup/store.ts";
 import type { Ctx } from "../core/context.ts";
+import { isBrainDatabaseOff } from "../database/private-server.ts";
 import { explainFailure } from "../core/failure-reason.ts";
+import { m } from "../core/i18n.ts";
 import { DockError, ok } from "../core/contract.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import type { BackupRun, BackupView } from "../ui/types-backup.ts";
@@ -34,6 +36,7 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
 
   const start = (action: "backup" | "restore", values: { backup?: string }, task: (ctx: Ctx, backupDeps: BackupDeps) => Promise<string | null>) => {
     if (isBusy()) throw new DockError("bad_request", "a backup or restore is already running");
+    if (isBrainDatabaseOff(deps.requestCtx(false))) throw new DockError("gbrain_unreachable", m("database.offByUser"));
     run = { ...IDLE, phase: action === "backup" ? "backingUp" : "restoring", action };
     const ctx = deps.requestCtx(true);
     const job = startAction(ctx, `backup.${action === "backup" ? "create" : action}`, values);

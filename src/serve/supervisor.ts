@@ -34,9 +34,10 @@ import { MaintenanceRunner, type MaintenanceDeps } from "../maintenance/runner.t
 import { MaintenanceScheduler } from "../maintenance/schedule.ts";
 import { installGate } from "./quiet.ts";
 import { GbrainUpdater, type GbrainUpdaterDeps } from "./gbrain-updater.ts";
-import { removeDisposableCopies } from "../core/gbrain-restore.ts";
-import { recoverInterruptedUpdate } from "../core/gbrain-update.ts";
+import { recoverGbrainUpdate } from "./gbrain-update-recovery.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
+import { isBrainDatabaseOff } from "../database/private-server.ts";
+import { watchUserStop } from "../database/private-server-with-dock.ts";
 import { errorMessage } from "../core/errors.ts";
 import { llmReady, providerNeedsKey } from "../core/llm.ts";
 import { OnboardingFlow } from "../onboarding/flow.ts";
@@ -54,6 +55,8 @@ import { Steady } from "./steady.ts";
 export interface SupervisorDeps {
   /** Repairs left by a stopped start: runs with the serve lock held, before the server and the API. */
   beforeServer?: (ctx: Ctx) => Promise<void>;
+  /** Runs at shutdown once the server has stopped: what the server needed goes down after it. */
+  afterServer?: (ctx: Ctx) => Promise<void>;
   server?: ServerDeps;
   /** Process list the user's own gbrain server is looked up in (tests pass a stub); default: the real list. */
   processList?: () => Promise<ProcessCommandLine[] | null>;
@@ -170,17 +173,6 @@ function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, qu
   return { flow, watch };
 }
 
-async function recoverGbrainUpdate(ctx: Ctx, server: GbrainServer): Promise<void> {
-  try {
-    const recovered = await recoverInterruptedUpdate(ctx, realProcessOps.isAlive);
-    if (recovered) server.log.write("gbrain-update", recovered);
-    for (const path of removeDisposableCopies(ctx)) server.log.write("gbrain-update", `removed a leftover copy: ${path}`);
-  } catch (e) {
-    // The backup folder stays in place for a manual restore; the server start reports a missing gbrain itself.
-    server.log.write("gbrain-update", `recovery after an interrupted update failed: ${errorMessage(e)}`);
-  }
-}
-
 function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Services {
   const queue = new MaintenanceQueue(server, { restartTimeoutMs: deps.restartTimeoutMs, onEvent: (message) => server.log.write("queue", message) });
   // A gbrain server already running (the install flow starts it before Ollama exists) took the old Ollama address
@@ -195,6 +187,8 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
   const scheduler = new MaintenanceScheduler(
     () => loadConfig(ctx.stateDir).schedule,
     () => {
+      // A database turned off leaves nothing to run on
+      if (isBrainDatabaseOff(ctx)) return;
       if (maintenance.isRunning) {
         server.log.write("maintenance", "scheduled run skipped: the previous run is still going");
         return;
@@ -216,7 +210,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
   });
   const background = new BackgroundSummaries({
     settings: () => loadConfig(ctx.stateDir).summarize,
-    isBusy: () => maintenance.isRunning,
+    isBusy: () => maintenance.isRunning || isBrainDatabaseOff(ctx),
     summarize: () => void (llmReady(ctx) && maintenance.start({ trigger: "background", steps: ["summarize"] })),
   });
   const session = {
@@ -331,6 +325,7 @@ function makeShutdown(ctx: Ctx, deps: SupervisorDeps, services: Services, api: R
       // Let a running job finish its stop/run/start cycle so the brain is never left mid-command.
       await Promise.race([queue.idle(), Bun.sleep(10 * 60_000)]);
       await server.stop();
+      await deps.afterServer?.(ctx);
       await services.ollama.stop();
       api.stop(true);
       const record = readSupervisor(ctx);
@@ -365,7 +360,7 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   claimPortChange(ctx, process.pid);
   rmSync(stopRequestPath(ctx), { force: true });
 
-  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
+  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx) ?? (isBrainDatabaseOff(ctx) ? "its database was turned off by the person" : null), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
   const orphan = await server.cleanupOrphan();
   if (orphan.note) server.log.write("gbrain-dock", orphan.note);
   await recoverGbrainUpdate(ctx, server);
@@ -388,6 +383,7 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   const previous = readUpdateResult(ctx);
   if (previous) server.log.write("gbrain-dock", `last self update: ${previous.outcome} ${previous.fromVersion} -> ${previous.targetVersion} (running ${previous.runningVersion ?? "none"})${previous.error ? `: ${previous.error}` : ""}`);
   startServices(ctx, deps, services);
+  watchUserStop(ctx, server, () => services.queue.restart("start gbrain server: database turned on").result);
   if (deps.scheduleTickMs !== 0) autoUpdate.start();
   const { scheduler: _scheduler, background: _background, backfill: _backfill, autoSave: _autoSave, metrics: _metrics, ...owned } = services;
   const shutdown = makeShutdown(ctx, deps, services, api, lock, autoUpdate);

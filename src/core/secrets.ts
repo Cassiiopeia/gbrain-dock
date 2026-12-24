@@ -12,7 +12,7 @@ import { writeTextAtomic } from "./fsutil.ts";
 import { BUNDLE_ID } from "./product.ts";
 import { spawnHidden, spawnHiddenSync } from "./hidden-process.ts";
 
-export type SecretName = "api-key" | "mcp-token" | "update-token" | "admin-key" | "database-password" | `brain-${string}`;
+export type SecretName = "api-key" | "mcp-token" | "update-token" | "admin-key" | "database-password" | "private-server-password" | `brain-${string}`;
 
 export function secretPath(ctx: Ctx, name: SecretName): string {
   return join(ctx.stateDir, "secrets", `${name}.dpapi`);
@@ -74,7 +74,7 @@ async function keychainDelete(ctx: Ctx, name: SecretName): Promise<number> {
 
 /** Stored values that must never leave in an exported log or a feedback report. */
 export async function maskedSecrets(ctx: Ctx): Promise<(string | null)[]> {
-  const names: SecretName[] = ["api-key", "mcp-token", "update-token", "database-password"];
+  const names: SecretName[] = ["api-key", "mcp-token", "update-token", "database-password", "private-server-password"];
   return Promise.all(names.map((name) => getSecret(ctx, name)));
 }
 
@@ -127,12 +127,29 @@ export function deleteSecret(ctx: Ctx, name: SecretName): void {
   rmSync(file, { force: true });
 }
 
+/** Asks the Keychain whether an item is there; the exit code tells a missing item from one it will not give. */
+export type KeychainProbe = (ctx: Ctx, name: SecretName) => Promise<number>;
+
+const probeKeychain: KeychainProbe = async (ctx, name) => {
+  const child = spawnHidden(["/usr/bin/security", "find-generic-password", "-a", ctx.stateDir, "-s", keychainService(name)], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+  return child.exited;
+};
+
+/** True only when the secret is certainly gone. A Keychain that refuses to answer is not a lost secret. */
+export async function isSecretLost(ctx: Ctx, name: SecretName, probe: KeychainProbe = probeKeychain): Promise<boolean> {
+  const file = secretPath(ctx, name);
+  if (!existsSync(file)) return true;
+  if (!isMac || !readFileSync(file, "utf8").startsWith("keychain:")) return false;
+  return (await probe(ctx, name)) === KEYCHAIN_ITEM_NOT_FOUND;
+}
+
 /** Every stored secret of this state folder, Keychain items included: removing the folder alone leaves those behind. */
-export async function deleteAllSecrets(ctx: Ctx): Promise<void> {
+export async function deleteAllSecrets(ctx: Ctx, keep: readonly SecretName[] = []): Promise<void> {
   const folder = join(ctx.stateDir, "secrets");
   if (!existsSync(folder)) return;
   for (const file of readdirSync(folder).filter((name) => name.endsWith(".dpapi"))) {
     const name = file.slice(0, -".dpapi".length) as SecretName;
+    if (keep.includes(name)) continue;
     if (isMac && readFileSync(join(folder, file), "utf8").startsWith("keychain:")) {
       const exitCode = await keychainDelete(ctx, name);
       // A locked or refusing Keychain: the pointer stays with the item, so a second run can try again

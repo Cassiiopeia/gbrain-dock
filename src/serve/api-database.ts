@@ -10,7 +10,7 @@ import { databasePassword, forgetDatabasePassword, storeDatabasePassword } from 
 import { brainDir, inspectBrain } from "../core/brain.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { parseAddress, passwordlessUrl, isThisComputer } from "../database/address.ts";
-import { checkDatabase, databaseBytes, isTargetHalfSetUp } from "../database/checks.ts";
+import { checkDatabase, databaseBytes, isTargetHalfSetUp, pagesSince } from "../database/checks.ts";
 import { lastAddress, listKeptCopies, noteDatabase, readDatabaseUrl } from "../database/kept-copies.ts";
 import { moveBack, type BrainCounts } from "../database/move-back.ts";
 import { readInventory } from "../database/move-back-inventory.ts";
@@ -21,6 +21,11 @@ import * as move from "../database/move.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
 import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
 import { body, type RouteHandler } from "./api-system.ts";
+import { newBrainRoutes } from "./api-new-brain.ts";
+import { privateServerRoutes, reasonCode } from "./api-private-server.ts";
+import { isBrainDatabaseOff, isOwnServerUrl, isStoppedByUser, privateServerState } from "../database/private-server.ts";
+import { lastServerError } from "../database/private-server-with-dock.ts";
+import { WRITER_IS_HERE, writerOwner } from "../database/writer-owner.ts";
 
 interface DatabaseDeps {
   requestCtx: (apply: boolean) => Ctx;
@@ -100,6 +105,14 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     return url ? (readDatabaseUrl(url)?.name ?? null) : null;
   };
 
+  const ownServer = async (ctx: Ctx): Promise<Pick<DatabaseView, "isOwnServer" | "ownServerProblem" | "isOffByUser">> => {
+    const name = currentDatabase(ctx);
+    const state = name ? await privateServerState(ctx) : null;
+    if (!state?.url || !isOwnServerUrl(ctx, `postgresql://x@${name}`)) return { isOwnServer: false, ownServerProblem: null, isOffByUser: false };
+    const isOffByUser = !state.isRunning && isStoppedByUser(ctx);
+    return { isOwnServer: true, isOffByUser, ownServerProblem: state.isRunning || isOffByUser ? null : reasonCode(lastServerError() ?? (state.isProgramThere ? "" : "program is gone")) };
+  };
+
   /** gbrain's own record of the move; asked only when there is one, it needs no database lock. */
   const view = async (): Promise<DatabaseView> => {
     const ctx = deps.requestCtx(false);
@@ -125,12 +138,22 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       canGoBack: status?.state === "graduated" && brain.engine === "postgres",
       owedConnection: owedConnection(ctx),
       currentDatabase: currentDatabase(ctx),
+      ...(await ownServer(ctx)),
       lastAddress: lastAddress(ctx),
       result: record?.result ?? null,
     };
   };
 
+  /** The plan of a move into Dock's own server, kept for POST /database/move like a checked address. */
+  const offerMove = async (ctx: Ctx, url: string, password: string) => {
+    const plan = await deps.runJob("check the move to PostgreSQL", () => move.planAfterSync(makeRunner(ctx), url, password));
+    checked = plan.blockers.length ? null : { url, password, planHash: plan.planHash, counts: plan.counts };
+    return plan;
+  };
+
   return {
+    ...privateServerRoutes({ requestCtx: deps.requestCtx, offerMove }),
+    ...newBrainRoutes(deps),
     "GET /database": async () => ok("database", "status", await view()),
     "POST /database/check": async (req) => {
       requireFree();
@@ -152,6 +175,21 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
         if (!answer.plan.blockers.length) checked = { url, password, planHash: answer.plan.planHash, counts: answer.plan.counts };
       }
       return ok("database", "status", answer);
+    },
+    "GET /database/writer": async () => {
+      const ctx = deps.requestCtx(false);
+      // A database the person turned off has no one to ask
+      if (inspectBrain(ctx).engine !== "postgres" || isBrainDatabaseOff(ctx)) return ok("database", "read", WRITER_IS_HERE);
+      const { database_url: url } = JSON.parse(readFileSync(join(brainDir(ctx), "config.json"), "utf8")) as { database_url: string };
+      return ok("database", "read", await writerOwner(ctx, url, databasePassword(ctx) ?? ""));
+    },
+    "GET /database/pages-since-move": async () => {
+      const ctx = deps.requestCtx(false);
+      const finishedAt = move.readMoveRecord(ctx)?.finishedAt;
+      // A move made by an earlier version left no time to count from: said as unknown, never guessed
+      if (!finishedAt) return ok("database", "read", { pages: null });
+      const url = (JSON.parse(readFileSync(join(brainDir(ctx), "config.json"), "utf8")) as { database_url: string }).database_url;
+      return ok("database", "read", { pages: await pagesSince(url, databasePassword(ctx) ?? "", finishedAt) });
     },
     // Beside the one already filled: that one is kept as it is
     "POST /database/new-database": async (req) => {

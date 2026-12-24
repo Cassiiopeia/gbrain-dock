@@ -4,7 +4,7 @@
 // The data stays unless chosen: --remove-data (gbrain-dock settings, API key, logs), --remove-brain (saved pages and memories),
 // --remove-ollama (Ollama and models). --ask opens a window to choose them (what the Uninstall button of Apps & features runs).
 
-import { startAction, type Action } from "../core/action-log.ts";
+import { runRecordedStep, startAction, type Action } from "../core/action-log.ts";
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
@@ -28,8 +28,10 @@ import { askUninstallChoices, type UninstallChoices } from "../core/uninstall-di
 import type { ParsedArgs } from "../cli.ts";
 import { harnessCommand } from "./harness.ts";
 import { serveCommand } from "./serve.ts";
+import { stopPrivateServer } from "../database/private-server.ts";
+import { backUpPrivateDatabase, privateDatabaseFolder } from "../database/private-server-uninstall.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
-import { deleteAllSecrets } from "../core/secrets.ts";
+import { deleteAllSecrets, type SecretName } from "../core/secrets.ts";
 import { ollamaModelsDir } from "../core/ollama-install.ts";
 import { runBackup } from "../uninstall/backup.ts";
 import { scanLeftovers, type LeftoverDeps } from "../uninstall/leftovers.ts";
@@ -56,7 +58,9 @@ export interface UninstallDeps {
   /** Deletes a data folder (tests pass a recorder); Ollama is stopped first. */
   removeDir?: (dir: string) => void;
   /** Removes the stored keys and passwords (tests pass a recorder: the Keychain is the real user's). */
-  deleteSecrets?: (ctx: Ctx) => Promise<void>;
+  deleteSecrets?: (ctx: Ctx, keep?: readonly SecretName[]) => Promise<void>;
+  /** Dumps Dock's own database before it goes (tests pass a recorder). */
+  backUpDatabase?: (ctx: Ctx, folder: string) => Promise<void>;
   /** Deletes the installed files; the default waits for this process to exit when it runs from the installed exe. */
   deleteFiles?: (files: string[], dir: string) => void;
   /** Facts for the plan (tests pass free disk space and file existence). */
@@ -180,6 +184,7 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
       ...(c.settings ? [m("uninstall.step.settings", { product: DISPLAY_NAME, dir: ctx.stateDir })] : []),
       ...(c.backups ? [m("uninstall.step.backups", { dir: gbrainBackupRoot(ctx) })] : []),
       ...view.brainDeleteDirs.map((dir) => m("uninstall.step.brain", { dir })),
+      ...view.deletes.filter((item) => item.id === "private-database").map((item) => m("uninstall.step.brain", { dir: item.path ?? "" })),
       ...(c.ollama ? [m("uninstall.step.ollama", { dirs: ollamaDirs.join(", ") })] : []),
     ],
     keeps: [
@@ -187,6 +192,7 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
       c.backups ? null : m("uninstall.keep.backups", { dir: gbrainBackupRoot(ctx) }),
       ...view.keeps.filter((item) => item.id === "brain" || item.id === "brain-copy").map((item) => m("uninstall.keep.brain", { dir: item.path ?? "" })),
       ...view.keeps.filter((item) => item.id === "set-aside" || item.id === "your-set-aside").map((item) => m("uninstall.keep.setAside", { label: item.label, dir: item.path ?? "", reason: item.reason })),
+      ...view.keeps.filter((item) => item.id === "private-database").map((item) => m("uninstall.keep.setAside", { label: item.label, dir: item.path ?? "", reason: item.reason })),
       ...view.keeps.filter((item) => item.id === "database").map((item) => m("uninstall.keep.database", { database: item.label, reason: item.reason })),
       c.ollama ? null : ollamaOwned ? m("uninstall.keep.ollama") : m("uninstall.keep.ollamaOwn"),
     ].filter((line): line is string => !!line),
@@ -205,20 +211,27 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   if (ctx.isolated) throw new DockError("isolated_registry", "uninstall is not applied in an isolated (--home) run: the registry is shared with the real user", "run without --home");
   // Nothing is deleted when the copy of what goes does not fit; the copy is made first, while the connection records still exist
   if (view.backup.isNeeded && !view.backup.isEnoughSpace) throw new DockError("not_enough_disk_space", m("uninstall.error.diskSpace", { needed: String(view.backup.bytes), free: String(view.backup.freeBytes ?? 0), dir: view.backup.dir }), "free disk space or run without deleting the data");
-  if (view.backup.isNeeded) runBackup(view.backup);
-
   const problems: string[] = [];
   let record: Action | null = startAction(ctx, "uninstall", { ...choices });
-  const attempt = async (label: string, run: () => Promise<unknown>): Promise<void> => {
+  const attempt = async (label: string, run: () => Promise<unknown>): Promise<boolean> => {
     record?.step(label);
     try {
       await run();
+      return true;
     } catch (e) {
       // One failed step must not leave the PC half removed: the rest still runs and the failure is reported.
       problems.push(`${label}: ${errorMessage(e)}`);
       record?.note("step-failed", { step: label, reason: errorMessage(e) });
+      return false;
     }
   };
+  // Dock stops first: a page saved while the copy is made would be in neither the copy nor what is left
+  const isServeStopped = await attempt("serve", () => (deps.stopServe ?? (async (c) => void (await serveCommand({ ...c, apply: true }, { command: "serve", positionals: [], flags: { stop: true } } as unknown as ParsedArgs))))(ctx));
+  if (view.backup.isNeeded) await runRecordedStep(record, "backup", () => runBackup(view.backup));
+  // The database is dumped, not copied: a running server's folder would not open again. Failing stops here, nothing deleted
+  const databaseSource = view.backup.sources.find((source) => source.label === "database");
+  if (databaseSource) await runRecordedStep(record, "database dump", () => (deps.backUpDatabase ?? backUpPrivateDatabase)(ctx, join(view.backup.dir, "database")));
+
   await attempt("harness", () => (deps.removeHarness ?? (async (c) => void (await harnessCommand({ ...c, apply: true }, { action: "remove" }))))(ctx));
   // The recorded "off" is dropped too: a later reinstall starts at sign-in again like a first install.
   await attempt("autostart", async () => {
@@ -228,7 +241,8 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   // Only the folder gbrain-dock recorded adding goes; a bun the user put on PATH themselves stays.
   await attempt("bun-path", async () => void (await removeBunPath(ctx, { platform: deps.platform, ...deps.bunPath })));
   await attempt("shell-path", async () => void removeShellPath(ctx));
-  await attempt("serve", () => (deps.stopServe ?? (async (c) => void (await serveCommand({ ...c, apply: true }, { command: "serve", positionals: [], flags: { stop: true } } as unknown as ParsedArgs))))(ctx));
+  // Left running by a Dock that was killed, it would keep the program folder open
+  const isDatabaseStopped = await attempt("database", () => stopPrivateServer(ctx));
   const fromInstalledExe = isSameFile(process.execPath, layout.exe) && !deps.deleteFiles;
   // The management window, the tray and an update helper must be gone before any folder is deleted, or they keep files open.
   const stopProcesses = deps.stopProcesses ?? stopMacProcesses;
@@ -244,16 +258,23 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   for (const dir of view.brainDeleteDirs) await attempt(`brain ${dir}`, async () => removeDir(dir));
   // Settings go without the backups folder unless it was chosen too, and without the brain folder kept inside the state folder
   // unless the plan lists it for deletion (both can hold the only copy)
+  // Dock's own database goes only with the data, after its server has stopped
+  // Something that may still be writing keeps the folder: the copy may lack what was saved last
+  const isDatabaseSafe = isServeStopped && isDatabaseStopped;
+  if (databaseSource && isDatabaseSafe) await attempt("database folder", async () => removeDir(databaseSource.from));
+  else if (databaseSource) problems.push(`database folder: kept, ${databaseSource.from}: Dock or its database could not be stopped; run the uninstall again`);
+  const isDatabaseKept = databaseSource ? !isDatabaseSafe : privateDatabaseFolder(ctx) !== null;
   const backupsDir = gbrainBackupRoot(ctx);
   if (choices.settings) {
     // The log goes with the settings: its record ends here
     record?.done({ problems: problems.length });
     record = null;
     // Before the folder goes: its files are the list of what to remove from the Keychain
-    await attempt("stored keys", () => (deps.deleteSecrets ?? deleteAllSecrets)(ctx));
+    // A kept database keeps the password that opens it
+    await attempt("stored keys", () => (deps.deleteSecrets ?? deleteAllSecrets)(ctx, isDatabaseKept ? ["private-server-password"] : []));
     await attempt("settings", async () => {
       const brainHome = dockBrainHome(ctx);
-      const kept = [...(choices.backups ? [] : [backupsDir]), ...(view.brainDeleteDirs.includes(brainHome) ? [] : [brainHome])].filter((dir) => existsSync(dir));
+      const kept = [...(choices.backups ? [] : [backupsDir]), ...(view.brainDeleteDirs.includes(brainHome) ? [] : [brainHome]), ...(isDatabaseKept ? [join(ctx.stateDir, "secrets")] : [])].filter((dir) => existsSync(dir));
       if (!kept.length) return removeDir(ctx.stateDir);
       for (const name of readdirSync(ctx.stateDir)) if (!kept.includes(join(ctx.stateDir, name))) removeDir(join(ctx.stateDir, name));
     });

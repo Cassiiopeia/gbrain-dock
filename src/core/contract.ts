@@ -20,6 +20,8 @@ export interface CommandResult<T = unknown> {
   error?: { code: string; message: string; hint?: string };
   /** Human hint for the next step (a command line or an instruction). */
   next?: string | null;
+  /** The user home a command with --apply worked on. */
+  home?: string;
   contract_version: number;
 }
 

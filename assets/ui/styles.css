@@ -917,7 +917,6 @@ html, body {
 
 .dash-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
   gap: 14px;
   margin-top: 16px;
 }
@@ -1326,7 +1325,7 @@ html, body {
 .llm-openai-head { margin-top: 12px; }
 
 /* Brains: cards, the sidebar quick switch and the member-key table. */
-.brain-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.brain-grid { display: grid; gap: 12px; margin-bottom: 14px; }
 .brain-grid > .card { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .brain-card.is-off .brain-name, .brain-card.is-off .brain-url { opacity: 0.55; }
 .brain-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1504,7 +1503,7 @@ a.btn { text-decoration: none; }
 .server-log { max-height: 320px; overflow: auto; margin: 0; padding: 12px 16px; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
 
 /* Dashboard performance card: one small chart per measurement. */
-.perf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 10px; }
+.perf-grid { display: grid; gap: 12px; margin-top: 10px; }
 .perf-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--bg); }
 .perf-warned { border-color: var(--warn); }
 .perf-value { font-size: 20px; font-weight: 700; }
@@ -1578,4 +1577,22 @@ details[open] > summary:not(.install-summary)::before { transform: rotate(90deg)
   .table-wrap .table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .table-wrap .table td { padding-block: 6px; border: 0; }
   .table-wrap .table tr + tr { border-top: 1px solid var(--border); }
+}
+
+/* Card groups never leave one card alone beside empty space: the columns follow the content width and the number
+   of cards (four become 4, 2x2 or 1), and a card left over takes its whole row. */
+/* Not during first setup: its bottom bar is fixed to the window and lives inside the content. */
+body:not(.first-setup-open) .content { container: content / inline-size; }
+.dash-grid, .brain-grid, .perf-grid { grid-template-columns: minmax(0, 1fr); }
+@container content (min-width: 520px) {
+  .dash-grid, .brain-grid, .perf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.dash-grid, .brain-grid, .perf-grid) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@container content (min-width: 840px) {
+  :is(.dash-grid, .brain-grid, .perf-grid):not(:has(> :nth-child(4):last-child)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :is(.dash-grid, .brain-grid, .perf-grid):not(:has(> :nth-child(4):last-child)) > :last-child { grid-column: auto; }
+  :is(.dash-grid, .brain-grid, .perf-grid):not(:has(> :nth-child(4):last-child)) > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+}
+@container content (min-width: 960px) {
+  :is(.dash-grid, .brain-grid, .perf-grid):has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

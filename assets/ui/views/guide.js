@@ -15,7 +15,7 @@ const LATER = "gbrain-dock-guide-later";
 const SEEN = "gbrain-dock-guide-seen";
 
 // Mode asset id (from src/onboarding/modes.ts) > icon name; the art slot stays the asset id for the drawn version
-const MODE_ICON_NAME = { "setup/mode-solo": "modeSolo", "setup/mode-join-team": "modeJoinTeam", "setup/mode-host-team": "modeHostTeam" };
+const MODE_ICON_NAME = { "setup/mode-solo": "modeSolo", "setup/mode-join-team": "modeJoinTeam" };
 const icon = (asset) => lineIcon(MODE_ICON_NAME[asset] ?? "circle", { size: "xlarge", className: "guide-mode-icon" });
 
 /** Whether the guide should open on its own. A failure to tell never puts it in the way. */
@@ -73,10 +73,10 @@ function slidesHtml() {
 
 function chooseHtml() {
   const cards = state.modes.map((mode) => `
-      <button class="card guide-mode" type="button" data-mode="${esc(mode.id)}" ${mode.available ? "" : "disabled"}>
+      <button class="card guide-mode" type="button" data-mode="${esc(mode.id)}">
         ${icon(mode.asset)}
         <span class="guide-mode-text"><span class="guide-mode-title">${esc(mode.title)}</span><span class="muted">${esc(mode.body)}</span></span>
-        ${!mode.available ? `<span class="pill pill-muted">${t("guide.notYet")}</span>` : isDone(mode, state.detection) ? `<span class="pill pill-ok">${t("guide.alreadySet")}</span>` : ""}
+        ${isDone(mode, state.detection) ? `<span class="pill pill-ok">${t("guide.alreadySet")}</span>` : ""}
       </button>`);
   return `<section class="guide-choose">
       <h2 tabindex="-1" data-title>${t("guide.question")}</h2>

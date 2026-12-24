@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.37.0  
-**Last updated:** 2026-12-24T10:14:10Z  
+**Current version:** 0.37.1  
+**Last updated:** 2026-12-24T10:30:50Z  
+
+---
+
+## [0.37.1] - 2026-12-24
+
+**PR:** #561  
+
+**The Updates screen no longer stays on "updating" after an update has finished.**
+
+**"Up to date" is shown only after a check for new versions has succeeded.**
 
 ---
 

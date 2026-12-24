@@ -31,6 +31,8 @@
   "ingest.03": ": stopped with an error (see the logs)",
   "runner.01": "Folder not found.",
   "runner.02": "failed: {length}",
+  "runner.noChanges": "No changes in {count} folder(s)",
+  "runner.noFolders": "No document folders",
   "runner.03": "Work summary: ",
   "worklog-files.01": "cannot read the gbrain content folder: {content} ({e})",
   "worklog-files.02": "cannot pick one gbrain default folder ({length} found): ",

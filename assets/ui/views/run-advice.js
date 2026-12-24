@@ -10,6 +10,9 @@ import { t } from "../i18n.js";
 const TIMED_OUT = new RegExp(t("runAdvice.timedOutWords"), "i");
 
 export function explainIssue(issue) {
+  // A rerun does not fix it: the reason is shown with a way to the settings
+  const blocked = /^embed-blocked: (.+)$/.exec(issue);
+  if (blocked) return { kind: "settings", text: blocked[1] };
   if (/^embed: /.test(issue)) {
     return { kind: "resume", text: t("runAdvice.embedInterrupted") };
   }
@@ -29,7 +32,7 @@ export function isOnlyResumable(issues) {
 
 /** Turns a stage card cause code (exit 1 etc.) into user wording. */
 export function stageDetailText(stage) {
-  if (stage.state === "failed" && stage.id === "embed") return t("runAdvice.stoppedResumable");
+  if (stage.state === "failed" && stage.id === "embed" && !stage.isBlocked) return t("runAdvice.stoppedResumable");
   return stage.detail ?? "";
 }
 
@@ -38,6 +41,7 @@ function actionButtons(kinds) {
   const parts = [];
   if (run) parts.push(`<button class="btn btn-primary btn-sm" type="button" data-run-again>${icon("refresh", { size: 15 })}<span>${t("runAdvice.runAgain")}</span></button>`);
   if (kinds.has("folder")) parts.push(`<button class="btn btn-sm" type="button" data-nav-view="folders">${icon("folders", { size: 15 })}<span>${t("runAdvice.openIndex")}</span></button>`);
+  if (kinds.has("settings")) parts.push(`<button class="btn btn-sm" type="button" data-nav-view="settings">${icon("wrench", { size: 15 })}<span>${t("runAdvice.openSettings")}</span></button>`);
   if (kinds.has("log")) parts.push(`<button class="btn btn-sm" type="button" data-nav-view="logs">${icon("list", { size: 15 })}<span>${t("runAdvice.viewLogs")}</span></button>`);
   return parts.length ? `<div class="row advice-actions" style="gap:8px;margin-top:10px;flex-wrap:wrap;">${parts.join("")}</div>` : "";
 }

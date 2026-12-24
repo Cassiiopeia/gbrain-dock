@@ -54,6 +54,8 @@ export interface MaintenanceStage {
   label: string;
   state: StageState;
   detail: string | null;
+  /** The stage failed for a reason a rerun does not fix; `detail` says which. */
+  isBlocked?: boolean;
 }
 
 /** One captured session of the recent-captures list. */

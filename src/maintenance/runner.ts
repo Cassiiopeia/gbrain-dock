@@ -215,7 +215,7 @@ export class MaintenanceRunner {
     if (steps.has("import") && !plan.changed.length) {
       const step = pushStep(run, "import");
       step.result = "skipped";
-      step.detail = plan.unchanged.length ? `no changes in ${plan.unchanged.length} folder(s)` : "no document folders";
+      step.detail = plan.unchanged.length ? m("runner.noChanges", { count: plan.unchanged.length }) : m("runner.noFolders");
     }
     if (!plan.changed.length && !steps.has("embed")) return;
 

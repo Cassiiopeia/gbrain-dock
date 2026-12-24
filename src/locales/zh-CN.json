@@ -31,6 +31,8 @@
   "ingest.03": ": 因错误停止（请查看日志）",
   "runner.01": "找不到目录。",
   "runner.02": "失败 {length} 项",
+  "runner.noChanges": "{count} 个文件夹没有变化",
+  "runner.noFolders": "没有文档文件夹",
   "runner.03": "工作摘要：",
   "worklog-files.01": "无法读取 gbrain content 目录：{content}（{e}）",
   "worklog-files.02": "无法确定唯一的 gbrain default 目录（共 {length} 个）：",

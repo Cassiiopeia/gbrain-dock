@@ -23,7 +23,8 @@ function statusRows(run) {
   }
   if (run.phase !== "done") return [];
   if (run.action === "backup") return [note(help(t("backup.made")))];
-  return [note(`${help(t("backup.restored"))}${run.keptFolder ? `<div class="set-help mono">${esc(run.keptFolder)}</div>` : ""}`)];
+  const damaged = run.keptDamagedConfig ? `${help(t("backup.damagedConfigKept"))}<div class="set-help mono">${esc(run.keptDamagedConfig)}</div>` : "";
+  return [note(`${help(t("backup.restored"))}${run.keptFolder ? `<div class="set-help mono">${esc(run.keptFolder)}</div>` : ""}${damaged}`)];
 }
 
 /** A user who may not create databases makes one by hand and names it here. */

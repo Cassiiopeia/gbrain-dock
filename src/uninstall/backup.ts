@@ -1,6 +1,7 @@
 // The copy kept before gbrain-dock's own data is deleted: settings and tool-connection records, and the brain when it goes too.
 // Size and free disk space are checked first; with too little room nothing is deleted.
 
+import { SESSION_COPY_DIRECTORY } from "../maintenance/session-copies.ts";
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, statfsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -10,8 +11,8 @@ import { stamp } from "../core/fsutil.ts";
 import { pathBytesAsync } from "../core/storage-sizes.ts";
 import type { SizeOf, SizeReading } from "../core/size-meter.ts";
 
-/** State folder entries that are not worth a backup: logs, run files, metrics and the gbrain snapshots (which have their own folder). */
-const SKIPPED_STATE_ENTRIES: ReadonlySet<string> = new Set(["logs", "run", "backups", "metrics.jsonl"]);
+/** State folder entries that are not worth a backup: logs, run files, metrics, the gbrain snapshots (which have their own folder) and removed conversation text. */
+const SKIPPED_STATE_ENTRIES: ReadonlySet<string> = new Set(["logs", "run", "backups", "metrics.jsonl", SESSION_COPY_DIRECTORY]);
 
 /** Room kept free on top of the copy: 10 percent and 64 MB. */
 const BACKUP_SPACE_MARGIN_RATIO = 0.1;

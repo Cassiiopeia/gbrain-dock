@@ -3,6 +3,7 @@
 
 import { scrubReceipts } from "../harness/receipts.ts";
 import { pruneOldLogs } from "../logs/retention.ts";
+import { pruneSessionCopies } from "../maintenance/session-copies.ts";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { isAutostartEnabled, readAutostartChoice, setAutostart, type RegRunner } from "../core/autostart.ts";
@@ -42,6 +43,8 @@ import { errorMessage } from "../core/errors.ts";
 import { DISPLAY_NAME, PRODUCT_NAME } from "../core/product.ts";
 import { labels, m } from "../core/i18n.ts";
 import { finishInterruptedMoveBack } from "./move-back-startup.ts";
+
+const SESSION_COPY_PRUNE_MILLISECONDS = 86_400_000;
 
 export interface ServeDeps extends SupervisorDeps {
   /** Record uncaught errors in the log before the process ends (set by the CLI, not by tests). */
@@ -208,6 +211,9 @@ export async function serveCommand(ctx: Ctx, args: ParsedArgs, deps: ServeDeps =
   // Receipts written before 0.7.1 kept access keys.
   scrubReceipts(ctx.stateDir);
   pruneOldLogs(ctx, ctx.now().getTime());
+  // Copies of removed conversations end after their days, also on a computer that stays on for weeks
+  pruneSessionCopies(ctx);
+  setInterval(() => pruneSessionCopies(ctx), SESSION_COPY_PRUNE_MILLISECONDS).unref();
   // A self update starts the new exe the way this one was started (tray or not, same --home and --port).
   const relaunch = deps.relaunch ?? ((c: Ctx, exe: string) => supervisorCommand(c, [exe], args, process.platform, args.flags.tray === true));
   const sup = await startSupervisor(ctx, { ...deps, relaunch, beforeServer: startDatabaseThenRepair, afterServer: stopWithDock });

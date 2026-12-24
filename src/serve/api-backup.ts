@@ -21,7 +21,7 @@ interface BackupRouteDeps {
   reconnectTools: (ctx: Ctx) => Promise<unknown>;
 }
 
-const IDLE: BackupRun = { phase: "idle", step: null, action: null, error: null, refusal: null, keptFolder: null };
+const IDLE: BackupRun = { phase: "idle", step: null, action: null, error: null, refusal: null, keptFolder: null, keptDamagedConfig: null };
 
 /** Access and space problems get plain words in front of the system message; anything else is shown as it is. */
 function failureMessage(error: unknown): string {
@@ -34,7 +34,7 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
   let run: BackupRun = IDLE;
   const isBusy = () => run.phase === "backingUp" || run.phase === "restoring";
 
-  const start = (action: "backup" | "restore", values: { backup?: string }, task: (ctx: Ctx, backupDeps: BackupDeps) => Promise<string | null>) => {
+  const start = (action: "backup" | "restore", values: { backup?: string }, task: (ctx: Ctx, backupDeps: BackupDeps) => Promise<Partial<Pick<BackupRun, "keptFolder" | "keptDamagedConfig">>>) => {
     if (isBusy()) throw new DockError("bad_request", "a backup or restore is already running");
     if (isBrainDatabaseOff(deps.requestCtx(false))) throw new DockError("gbrain_unreachable", m("database.offByUser"));
     run = { ...IDLE, phase: action === "backup" ? "backingUp" : "restoring", action };
@@ -53,9 +53,9 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
       run = { ...run, step, isWaitingServer: false };
     } };
     void task(ctx, { ...backupDeps, record: job })
-      .then((keptFolder) => {
+      .then((kept) => {
         job.done();
-        run = { ...IDLE, phase: "done", action, keptFolder };
+        run = { ...IDLE, ...kept, phase: "done", action };
       })
       .catch((error: unknown) => {
         const refusal = error instanceof BackupRefusal ? { reason: error.reason, values: error.values } : null;
@@ -73,13 +73,13 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
       const view: BackupView = { run, backups: listed.map((backup) => ({ ...backup, isUpgradedOnRestore: !!installed && compareGbrainVersions(installed, backup.gbrainVersion) > 0 })) };
       return ok("backup", "status", view);
     },
-    "POST /backup/create": async () => start("backup", {}, async (ctx, backupDeps) => (await createBackup(ctx, backupDeps), null)),
+    "POST /backup/create": async () => start("backup", {}, async (ctx, backupDeps) => (await createBackup(ctx, backupDeps), {})),
     "POST /backup/restore": async (req) => {
       const request = await body<{ name: string; database?: string }>(req);
       return start("restore", { backup: String(request.name) }, async (ctx, backupDeps) => {
         const connection = { issueToken: () => deps.issueToken(ctx, makeGbrainRunner(ctx)), reconnectTools: () => deps.reconnectTools(ctx) };
-        const { setAside } = await restoreBackup(ctx, backupDeps, { name: String(request.name), database: request.database?.trim() || undefined }, connection);
-        return setAside;
+        const { setAside, keptDamagedConfig } = await restoreBackup(ctx, backupDeps, { name: String(request.name), database: request.database?.trim() || undefined }, connection);
+        return { keptFolder: setAside, keptDamagedConfig };
       });
     },
   };

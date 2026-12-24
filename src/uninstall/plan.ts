@@ -1,6 +1,7 @@
 // The uninstall plan one list serves: the command, the settings screen and the Apps & features window show the same
 // delete list, keep list (each with its reason) and backup. Only manifest items are ever deleted.
 
+import { sessionCopiesRoot } from "../maintenance/session-copies.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { join, sep } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -86,6 +87,10 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   if (shellPath) await addLine("shell-path", m("uninstall.plan.shellPath"), shellPath.ref);
   const connections = byKind(items, "tool-connections");
   if (connections) await add("tool-connections", m("uninstall.plan.toolConnections", { count: connections.ref }), null);
+
+  // Removed conversation text never stays behind: nothing would expire it once the program is gone
+  const sessionCopies = sessionCopiesRoot(ctx);
+  if (exists(sessionCopies)) await add("session-copies", m("uninstall.plan.sessionCopies"), sessionCopies);
 
   // Data gbrain-dock made: deleted only when chosen
   const state = byKind(items, "state-folder");

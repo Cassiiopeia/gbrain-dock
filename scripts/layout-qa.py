@@ -1,4 +1,5 @@
 """Run with bun run qa:layout after installing Playwright Chromium and Pillow."""
+import json
 import subprocess
 from pathlib import Path
 
@@ -19,7 +20,8 @@ def inspect_views(page, base, out):
         if (item.stage === 'trial' && !item.isSeen) await features.saveFeature(item.id);
       }
     }""")
-    for lang in ["en", "ko", "zh-CN"]:
+    # 언어 목록의 원본은 앱과 같은 파일
+    for lang in json.loads(Path("src/language-names.json").read_text(encoding="utf-8")):
         page.evaluate("""async lang => (await import('/core.js')).apiFetch('/api/settings',
           {method:'POST',body:JSON.stringify({language:lang})})""", lang)
         for mode in ["light", "dark"]:

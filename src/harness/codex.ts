@@ -3,6 +3,7 @@ import { toLanguage } from "../core/i18n.ts";
 // codex-cli 0.172.0 reads as streamable_http), plus the brain-first block in AGENTS.md. Each config change is simulated
 // first and refused unless the result parses with exactly one gbrain table. Hooks are only read (Codex on Windows cannot run gbrain's).
 
+import { gbrainLauncher } from "./claude-profile.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { findBlock, normalizeBody, upsertBlock } from "../core/blocks.ts";
@@ -258,8 +259,8 @@ async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   return { target, connection: connectionOf(ins.findings), findings: ins.findings, verification: "verified", notes };
 }
 
-export function officialArgv(isRemove: boolean): string[] {
-  return ["setup", "codex", "--instructions-only", ...(isRemove ? ["--remove"] : []), "--json"];
+export function officialArgv(launcher: string | null, isRemove: boolean): string[] {
+  return ["setup", "codex", "--instructions-only", ...(isRemove ? ["--remove"] : []), "--json", ...(launcher ? ["--gbrain-bin", launcher] : [])];
 }
 
 export function instructionsBody(ctx: HarnessCtx): string {
@@ -316,14 +317,17 @@ function instructionSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
     return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: "refresh gbrain-dock's brain-first block" }];
   }
   if (ins.hasOfficialInstructions && !(ctx.refreshOfficial && ins.hasOfficialRunInReceipt)) return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: "gbrain's own brain-first block is present", summary: "official block kept" }];
-  if (ctx.gbrain.locate()) {
+  // Without --gbrain-bin gbrain writes the gbrain on PATH into the hook, which in an isolated run is the account's own.
+  // Not on Windows: Codex there cannot run gbrain's hook, so none is asked for.
+  const launcher = process.platform === "win32" ? null : gbrainLauncher(ctx);
+  if (ctx.gbrain.locate() && (launcher || !ctx.isolated)) {
     return [
       {
         op: "run",
-        argv: officialArgv(false),
+        argv: officialArgv(launcher, false),
         maintenance: false,
         item: ITEM_INSTRUCTIONS,
-        undoArgv: officialArgv(true),
+        undoArgv: officialArgv(launcher, true),
         env: { CODEX_HOME: ins.paths.root },
         summary: "gbrain setup codex --instructions-only: gbrain's brain-first block in AGENTS.md (MCP entry and hooks unchanged)",
       },

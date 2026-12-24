@@ -115,7 +115,7 @@ It is built for the AI tools on one computer to share a local memory, with optio
 | **Import past conversations** | Bring earlier omp, pi, Claude Code and Codex sessions into the brain as pages. There is no file size limit; a single line over 2 million characters is skipped. |
 | **Brains** | Connect one or more team brains (a gbrain HTTP server) and search them together with your own; if you manage one, issue, change and revoke each member's key per project. Team brains are only searched: summarizing and indexing stay on your PC. |
 | **AI tools** | Finds the Claude Code, Codex, Cursor, omp and pi profiles on the PC, connects them with a preview first, and disconnects them again. |
-| **Updates** | On Windows GBrain-Dock updates itself from GitHub Releases (automatic, or on demand with a rollback); on macOS download the new dmg; gbrain itself is updated with a backup and rollback. |
+| **Updates** | On Windows GBrain-Dock updates itself from GitHub Releases (automatic, or on demand with a rollback); on macOS the signed app replaces itself too (otherwise download the new dmg); gbrain itself is updated with a backup and rollback. |
 | **Logs, tray** | One merged log view you can export with secrets masked; a tray icon with status, open, feedback and quit. |
 | **Feedback** | **Send feedback** opens a GitHub issue with your system details and screenshots filled in. |
 | **Uninstall** | **Settings → Delete everything** (or Windows **Settings → Apps**): shows a plan first, removes only what GBrain-Dock created, backs up your data before deleting any, then checks nothing is left. |
@@ -180,7 +180,7 @@ If [Claude Code](https://docs.claude.com/en/docs/claude-code) is installed and l
 - **Add documents**: add folders in **Documents** (or use **Find recommended folders**), or drop files into `~/gbrain`.
 - **Bring in old conversations**: **Sessions → Import past conversations**.
 - **Disconnect an AI tool**: switch off that profile in **AI tools**; it will not be reconnected.
-- **Updates**: automatic when switched on in **Settings**; **gbrain-dock update --apply** does it by hand (Windows). On macOS, download the new dmg and replace the app.
+- **Updates**: automatic when switched on in **Settings**; **gbrain-dock update --apply** does it by hand (Windows). On macOS use **Update now** on the Updates screen; 0.35.x and earlier need the new dmg once.
 - **Feedback**: **Send feedback** in the header or the tray menu opens a prefilled GitHub issue.
 - **Autostart**: switch it off in **Settings** or the tray menu.
 
@@ -273,6 +273,6 @@ Full site: **https://cassiiopeia.github.io/gbrain-dock/**
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v0.35.0 (2026-12-24)
+## Latest version : v0.35.1 (2026-12-24)
 
 [View the full version history](CHANGELOG.md)

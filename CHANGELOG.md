@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 0.35.1  
-**Last updated:** 2026-12-24T03:55:43Z  
+**Current version:** 0.36.0  
+**Last updated:** 2026-12-24T06:12:53Z  
+
+---
+
+## [0.36.0] - 2026-12-24
+
+**PR:** #533  
+
+**After "Use as is" with a gbrain you already had, the Memory screen reads and searches it.**
+
+**Another brain's gbrain server is no longer reported as holding your brain.**
+
+**Custom setup refuses more shapes of secret keys.**
 
 ---
 

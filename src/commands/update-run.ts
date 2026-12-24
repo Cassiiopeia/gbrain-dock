@@ -1,4 +1,4 @@
-// gbrain-dock update-run: internal. Started by `gbrain-dock serve` from gbrain-dock.old.exe after it swapped the files for a self update;
+// gbrain-dock update-run: internal. Started by `gbrain-dock serve` from gbrain-dock.old.exe (macOS: the previous app) after the swap;
 // carries out <stateDir>\run\update-job.json (start the new gbrain-dock, verify it, roll back when it is not healthy).
 // Not meant to be run by hand: it does nothing without a job file.
 

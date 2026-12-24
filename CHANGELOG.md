@@ -1,7 +1,23 @@
 # Changelog
 
-**Current version:** 0.37.5  
-**Last updated:** 2026-12-24T11:51:27Z  
+**Current version:** 0.38.0  
+**Last updated:** 2026-12-24T12:05:11Z  
+
+---
+
+## [0.38.0] - 2026-12-24
+
+**PR:** #589  
+
+**You can start on a PostgreSQL server you already have, including one that already holds your brain.**
+
+**Command line: `gbrain-dock private-server` sets up and runs the database on macOS and Windows.**
+
+**A move to PostgreSQL made by an earlier version no longer leaves the return screen counting forever.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/454**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/545**
 
 ---
 

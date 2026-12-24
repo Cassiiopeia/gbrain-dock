@@ -1,14 +1,47 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T11:51:27Z",
-    "currentVersion": "0.37.5",
+    "lastUpdated": "2026-12-24T12:05:11Z",
+    "currentVersion": "0.38.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 78
+    "totalReleases": 79
   },
   "releases": [
+    {
+      "version": "0.38.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 589,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**New features**\n- Mac: GBrain-Dock can now set up PostgreSQL on your computer for you, at first setup or in Settings. The built-in database stays the default.\n- You can start on a PostgreSQL server you already have, including one that already holds your brain.\n- Command line: `gbrain-dock private-server` sets up and runs the database on macOS and Windows.\n\n**Bug fixes**\n- When the server is not going to start, setup, backup and restore now say why within seconds instead of after minutes.\n- A move to PostgreSQL made by an earlier version no longer leaves the return screen counting forever.\n\n**Issues**\n- https://github.com/Cassiiopeia/gbrain-dock/issues/454\n- https://github.com/Cassiiopeia/gbrain-dock/issues/545",
+      "parsed_changes": {
+        "you_can_start_on_a_postgresql_server_you_already_have__including_one_that_already_holds_your_brain": {
+          "title": "You can start on a PostgreSQL server you already have, including one that already holds your brain.",
+          "items": []
+        },
+        "command_line___gbrain_dock_private_server__sets_up_and_runs_the_database_on_macos_and_windows": {
+          "title": "Command line: `gbrain-dock private-server` sets up and runs the database on macOS and Windows.",
+          "items": []
+        },
+        "a_move_to_postgresql_made_by_an_earlier_version_no_longer_leaves_the_return_screen_counting_forever": {
+          "title": "A move to PostgreSQL made by an earlier version no longer leaves the return screen counting forever.",
+          "items": []
+        },
+        "https___github_com_cassiiopeia_gbrain_dock_issues_454": {
+          "title": "https://github.com/Cassiiopeia/gbrain-dock/issues/454",
+          "items": []
+        },
+        "https___github_com_cassiiopeia_gbrain_dock_issues_545": {
+          "title": "https://github.com/Cassiiopeia/gbrain-dock/issues/545",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.37.5",
       "project_type": "node",

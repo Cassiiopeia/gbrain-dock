@@ -72,7 +72,9 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
   const folder = backupFolder(ctx, backup.name);
   if (!existsSync(join(folder, BRAIN_PART, "config.json"))) throw new DockError("internal", "the backup has no brain folder");
 
+  deps.record?.note("expected", backup.counts);
   return deps.runJob("restore a backup", async () => {
+    if (backup.engine === "postgres") deps.record?.step("database");
     const databaseUrl = backup.engine === "postgres" ? await restoreIntoDatabase(ctx, deps, backup, request) : undefined;
     const previousUrl = existsSync(join(brain, "config.json")) ? readBrainConfig(brain).database_url : undefined;
     const setAside = existsSync(brain) ? planReplacedFolder(ctx, brain) : null;
@@ -86,12 +88,18 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
       // The marks as they are now go into the journal: a failed or cut-off restore writes them back
       writeJournal(ctx, { pid: process.pid, brainDir: brain, asideDir: setAside ?? "", marks: current, isNewFolder: !setAside });
       // The token is issued after the switch: a failed restore must not replace the stored one
+      deps.record?.step("copy");
       await restoreBrain(ctx, { from: join(folder, BRAIN_PART), target: brain, setAside, databaseUrl, marks }, runner, async () => {});
       // A newer gbrain upgrades the restored brain before it is counted
       if (compareGbrainVersions(installed, backup.gbrainVersion) > 0 && (await runner.run(MIGRATE_ARGS, { timeoutMs: MIGRATE_TIMEOUT_MS })).exitCode !== 0) {
         throw new DockError("gbrain_migrate_failed", "gbrain could not upgrade the restored brain; the brain in use was not changed");
       }
-      if (backup.engine === "pglite") assertSameCounts(backup.counts, await flatCounts(runner));
+      deps.record?.step("check");
+      if (backup.engine === "pglite") {
+        const restored = await flatCounts(runner);
+        deps.record?.note("restored", restored);
+        assertSameCounts(backup.counts, restored);
+      }
       // Attachments kept outside the brain folder: only the missing files come back
       if (backup.storagePath) cpSync(join(folder, STORAGE_PART), backup.storagePath, { recursive: true, force: false });
       markSwitched(ctx);
@@ -101,6 +109,7 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
       throw error;
     }
     if (previousUrl) noteDatabase(ctx, previousUrl);
+    deps.record?.step("connect");
     await connectMovedBrain(ctx, connection);
     return { setAside };
   });

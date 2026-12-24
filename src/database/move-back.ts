@@ -90,6 +90,8 @@ export interface MoveBackRequest {
   databaseBytes: number;
   /** Runs right after the switch, before the long re-embedding: the new brain has no token yet. Must not throw: the move is done. */
   onSwitched: () => Promise<void>;
+  /** Row counts for the log: before the export and after the import. Must not throw. */
+  onCounts?: (stage: "before" | "after", counts: BrainCounts) => void;
 }
 
 /**
@@ -101,6 +103,7 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
   requireFreeSpace(dirname(brainDir), request.databaseBytes);
   const exportRoot = exportFolder(ctx);
   const before = await brainCounts(runner, { includeUndated: true });
+  request.onCounts?.("before", before);
   const oldConfig = JSON.parse(readFileSync(join(brainDir, "config.json"), "utf8")) as Record<string, unknown>;
   const databaseUrl = String(oldConfig.database_url);
   const readPostgres = () => readInventory(databaseUrl, databasePassword(ctx) ?? "", brainDir);
@@ -171,6 +174,7 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
 
     onStep("compare");
     after = { ...(await brainCounts(runner, { includeUndated: true })), ...carried };
+    request.onCounts?.("after", after);
     const expected = { ...before, ...first.live, factRecords: databaseOnly.facts.length, withdrawalRecords: databaseOnly.withdrawals.length };
     const different = mismatches(expected, after);
     if (different.length) throw new MoveRefusal("mismatch", `the copy does not match (${different.join(", ")}); nothing was changed`, { details: different.join(", ") });

@@ -1,11 +1,12 @@
 // The management connection that turns admin mode on: the address in config.json, the key in the secret store. It is
 // saved only after the server accepted the key; without it there is no admin mode.
 
+import { writeDockConfig } from "../core/config-write.ts";
 import { configPath, loadConfig } from "../core/config.ts";
 import type { Ctx } from "../core/context.ts";
 import type { AdminModeView } from "../core/contract-admin.ts";
 import { DockError } from "../core/contract.ts";
-import { readJsonObject, readText, writeJsonAtomic } from "../core/fsutil.ts";
+import { readJsonObject, readText } from "../core/fsutil.ts";
 import { m } from "../core/i18n.ts";
 import { deleteSecret, getSecret, hasSecret, secretPath, setSecret } from "../core/secrets.ts";
 import type { FetchLike } from "../serve/probes.ts";
@@ -57,7 +58,7 @@ function save(ctx: Ctx, management: { url: string } | null): void {
   const file = configPath(ctx.stateDir);
   const read = readJsonObject(file);
   if (read.state === "invalid") throw new DockError("config_invalid", `${file} is invalid: ${read.error}`);
-  writeJsonAtomic(file, { ...(read.state === "ok" ? read.value : { version: 1 }), management });
+  writeDockConfig(ctx, { ...(read.state === "ok" ? read.value : { version: 1 }), management });
 }
 
 export async function connectAdmin(ctx: Ctx, input: { url: string; key: string }, fetchFn?: FetchLike): Promise<AdminModeView> {

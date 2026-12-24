@@ -8,7 +8,8 @@ import { DEFAULT_CONFIG, configPath, loadConfig, type AppConfig } from "../core/
 import { migrateDocsConfig } from "../core/docs-folders.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
-import { detectIndent, getPointer, readJsonObject, readText, setPointer, writeJsonAtomic } from "../core/fsutil.ts";
+import { writeDockConfig } from "../core/config-write.ts";
+import { detectIndent, getPointer, readJsonObject, readText, setPointer } from "../core/fsutil.ts";
 import type { ParsedArgs } from "../cli.ts";
 
 export { parseAssignment, validateConfigValue };
@@ -64,7 +65,7 @@ export function applyConfigPatch(ctx: Ctx, patch: unknown): { config: AppConfig;
   }
   if (changed.length) {
     const file = configPath(ctx.stateDir);
-    writeJsonAtomic(file, raw, { indent: detectIndent(readText(file)) });
+    writeDockConfig(ctx, raw, { indent: detectIndent(readText(file)) });
   }
   const config = loadConfig(ctx.stateDir);
   // Server-side texts (health rows, notifications, errors) follow a new language at once, like the reloaded page.

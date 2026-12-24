@@ -34,6 +34,8 @@ export interface UpdateJob {
   /** macOS: the app that was exchanged and where the previous one waits. */
   macApp?: { appPath: string; previousPath: string };
   stopTimeoutMs: number;
+  /** gbrain-dock.log id of this update, continued by the helper */
+  logId?: string;
   startTimeoutMs: number;
 }
 

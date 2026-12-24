@@ -3,11 +3,14 @@
 // A failed step stops the flow with its manual text; start({ from }) retries from that step. An optional step (Ollama,
 // the embedding model) that fails does not stop it: the run ends as partial. No key or model is asked for.
 
+import type { Action } from "../core/action-log.ts";
 import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
 import type { FlowStepId, FlowStepView, FlowTask, FlowView, StepProgress } from "./types.ts";
 
 export interface FlowOptions {
+  /** Starts the gbrain-dock.log record of one run */
+  record?: () => Action;
   tasks: FlowTask[];
   now?: () => Date;
   log?: (line: string) => void;
@@ -91,6 +94,7 @@ export class OnboardingFlow {
   }
 
   private async runFrom(tasks: FlowTask[], fromIndex: number): Promise<FlowView> {
+    const action = this.opts.record?.();
     this.log(`install flow started (${this.state.trigger}${fromIndex ? `, from ${tasks[fromIndex].id}` : ""})`);
     for (let index = fromIndex; index < tasks.length; index++) {
       const task = tasks[index];
@@ -99,6 +103,7 @@ export class OnboardingFlow {
       step.status = "running";
       step.detail = "";
       step.progress = null;
+      action?.step(task.id);
       const report = (progress: StepProgress) => (step.progress = { ...progress });
       try {
         const result = await task.run(report);
@@ -110,14 +115,17 @@ export class OnboardingFlow {
         step.detail = errorMessage(e);
       }
       step.progress = null;
+      if (step.status === "failed" && task.optional) action?.note("optional-step-failed", { step: task.id, reason: step.detail });
       this.log(`install flow: ${task.id} ${step.status}${step.detail ? `: ${step.detail}` : ""}`);
       if (step.status === "failed" && !task.optional) {
         Object.assign(this.state, { status: "failed", failedStep: task.id, currentStep: null, finishedAt: this.now().toISOString() });
+        action?.fail(step.detail);
         return this.view();
       }
     }
     const isPartial = this.state.steps.some((step) => step.status === "failed" && step.optional);
     Object.assign(this.state, { status: isPartial ? "partial" : "done", currentStep: null, finishedAt: this.now().toISOString() });
+    action?.done({ status: this.state.status });
     this.log(isPartial ? "install flow finished; semantic search is off until Ollama and the embedding model work" : "install flow finished");
     return this.view();
   }

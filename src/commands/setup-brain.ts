@@ -16,6 +16,7 @@ import { installGbrainPackage } from "../core/runtime-install.ts";
 import { setSecret } from "../core/secrets.ts";
 import { hostPlatform, type Platform } from "../core/platform.ts";
 import { recordCreated } from "../uninstall/manifest.ts";
+import { readBrainHolder } from "../serve/brain-holder.ts";
 
 /** `bun install -g <ref>` without git; picks an npm registry that answers and applies the update TLS settings. */
 export async function realInstallGbrain(ctx: Ctx, bun: string, ref: string): Promise<{ ok: boolean; detail: string }> {
@@ -121,7 +122,10 @@ export function assertSetupTarget(ctx: Ctx): void {
 export async function issueMcpToken(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
   const name = ctx.config.gbrain.tokenName;
   const list = await gbrain.run(["auth", "list", "--json"], { timeoutMs: 120_000 });
-  if (list.exitCode !== 0 || !Array.isArray(list.json)) throw new Error(m("setup.authListFailed"));
+  if (list.exitCode !== 0 || !Array.isArray(list.json)) {
+    const holder = readBrainHolder(ctx);
+    throw new Error(holder?.isServe ? m("setup.brainHeld", { pid: holder.pid }) : m("setup.authListFailed"));
+  }
   const rows = list.json as { name?: string; status?: string }[];
   if (rows.some((row) => row.name === name && row.status === "active")) {
     assertSetupTarget(ctx);

@@ -170,6 +170,7 @@ export function mapUpdatePlan(plan: UpdatePlan, auto: boolean, checkedAt: string
     currentVersion: plan.current,
     latestVersion: plan.latest?.version ?? "-",
     hasUpdate: plan.action === "update",
+    manualUrl: plan.action === "update" ? (plan.selfUpdate?.manualUrl ?? null) : null,
     auto,
     channel: "stable",
     source: plan.feedUrl,

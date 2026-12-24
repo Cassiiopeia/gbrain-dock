@@ -26,6 +26,7 @@ import type { MemoryViewMethods } from "./types-memory.ts";
 import type { BackfillViewMethods } from "./types-backfill.ts";
 import type { ActivityViewMethods } from "./types-activity.ts";
 import type { MetricsViewMethods } from "./types-metrics.ts";
+import type { UpdateChannel, UpdateState } from "./types-update.ts";
 import type { WindowViewMethods } from "./types-window.ts";
 import type { ShellPathViewMethods } from "./types-shell-path.ts";
 
@@ -252,39 +253,7 @@ export interface CaptureState {
   worklogs: WorklogEntry[];
 }
 
-export type UpdateChannel = "stable" | "beta";
-
-export interface UpdateState {
-  currentVersion: string;
-  latestVersion: string;
-  hasUpdate: boolean;
-  auto: boolean;
-  channel: UpdateChannel;
-  source: string | null;
-  lastCheckedAt: string | null;
-  status: "idle" | "checking" | "updating" | "up_to_date" | "error";
-  progressPct: number;
-  /** A previous version that can be restored from this screen ("" when its number is unknown); absent: none. */
-  rollbackVersion?: string;
-  releaseNotes: string;
-  /** Last check failure (feed unreachable, invalid feed), redacted. */
-  error?: string;
-  /** A self update is running: the app is about to stop and start again by itself. */
-  updating?: { phase: string; message: string; target: string | null } | null;
-  /** How the previous self update ended; a rolled-back update is reported here once the old version is back. */
-  lastUpdate?: { outcome: "updated" | "rolled_back" | "failed"; fromVersion: string; targetVersion: string; finishedAt: string; error: string | null } | null;
-  /** The automatic release check of serve: "auto" above is the setting that counts now (default included). */
-  autoCheck?: {
-    intervalHours: number;
-    nextCheckAt: string | null;
-    lastCheckAt: string | null;
-    /** The setting comes from config.json (otherwise it is the default for this kind of run). */
-    explicit: boolean;
-    error: string | null;
-    /** A release that is not retried for now (it failed to install), and why. */
-    hold: { version: string; until: string; reason: string } | null;
-  } | null;
-}
+export type { UpdateChannel, UpdateState };
 
 /** The provider form: unsaved values for a connection test, or the values to save. apiKey is only sent when typed. */
 export interface LlmForm {

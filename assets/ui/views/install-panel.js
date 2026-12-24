@@ -1,6 +1,7 @@
 // Install screen: one plain sentence, one real bar, the live command or path blended in, finished steps as one line.
 // Structure is rebuilt only when a step changes state; the sentence, bar and live line are patched in place so hover, copy and motion are not reset by the 1-second poll.
 
+import { isReducedMotion } from "../motion.js";
 import { firstRunStep, copyText, esc, productName, showToast } from "../core.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
@@ -15,7 +16,6 @@ const SENTENCE_SWAP_MILLISECONDS = 140;
 /** Rows that change place when a step finishes glide to the new spot instead of jumping (same values as --fs-duration and --fs-ease). */
 const ROW_GLIDE_MILLISECONDS = 240;
 const ROW_GLIDE_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
-const isReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Home folder of any OS > "~" (also keeps the user name off the screen). */
 export function tildeHome(text) {

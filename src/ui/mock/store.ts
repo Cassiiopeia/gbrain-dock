@@ -336,7 +336,7 @@ function settingsMethods(state: MockState): Pick<EngineAdapter, "getSettings" | 
         if (patch.uiPort < 1024 || patch.uiPort > 65535) throw new Error(m("store.23"));
         settings.uiPort = patch.uiPort;
       }
-      if (patch.autoStart !== undefined) settings.autoStart = patch.autoStart;
+      Object.assign(settings, { autoStart: patch.autoStart ?? settings.autoStart, motion: patch.motion ?? settings.motion });
       if (patch.language !== undefined) {
         settings.language = patch.language;
         setLanguage(patch.language);

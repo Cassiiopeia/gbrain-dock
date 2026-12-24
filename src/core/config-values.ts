@@ -102,6 +102,7 @@ export function validateConfigValue(path: string[], value: unknown): unknown {
   if (key === "ollama.url" && !/^https?:\/\/[^/]/i.test(value)) throw new DockError("bad_config_value", "ollama.url takes an http(s) URL, e.g. http://ollama.lan:11434");
   if (key === "recall.mode" && !(RECALL_MODES as readonly string[]).includes(value)) throw new DockError("bad_config_value", `recall.mode is one of ${RECALL_MODES.join(", ")}`);
   if (key === "language" && value !== "system" && !isLanguage(value)) throw new DockError("bad_config_value", `language is one of ${LANGUAGES.map((entry) => entry.id).join(", ")}`);
+  if (key === "motion" && value !== "system" && value !== "reduce") throw new DockError("bad_config_value", "motion is system or reduce");
   if (key === "gbrain.channel" && !/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/.test(value)) throw new DockError("bad_config_value", "gbrain.channel is stable or a tag or commit of garrytan/gbrain");
   return value;
 }

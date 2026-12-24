@@ -4,6 +4,8 @@
   "database.writer.waiting": "반영을 기다리는 저장 {count}개",
   "follow.system": "시스템 설정 따르기",
   "follow.theme": "테마",
+  "motion.label": "화면 움직임",
+  "motion.reduce": "줄이기",
   "follow.light": "라이트",
   "follow.dark": "다크",
   "mcp.connected": "연결됨 · MCP가 응답했습니다.",

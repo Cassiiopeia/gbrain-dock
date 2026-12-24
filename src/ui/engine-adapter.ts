@@ -282,6 +282,7 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
       apiKeyMasked: await apiKey.masked(),
       autoStart: (await readAutostart(calls)).enabled,
       language: config.language,
+      motion: config.motion,
       network: networkView(config),
       platform: process.platform,
       updateSource: config.update.source,
@@ -306,6 +307,7 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
       if (patch.port !== undefined) configPatch.port = patch.port;
       if (patch.uiPort !== undefined) configPatch.uiPort = patch.uiPort;
       if (patch.language !== undefined) configPatch.language = patch.language;
+      if (patch.motion !== undefined) configPatch.motion = patch.motion;
       if (patch.updateSource !== undefined) configPatch.update = { ...(configPatch.update as object | undefined), source: patch.updateSource ? patch.updateSource.trim() : null };
       if (typeof patch.externalChecks === "boolean") configPatch.update = { ...(configPatch.update as object | undefined), check: patch.externalChecks };
       if (typeof patch.agentGuide === "boolean") configPatch.agentGuide = { settings: patch.agentGuide };

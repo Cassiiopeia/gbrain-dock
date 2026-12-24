@@ -68,6 +68,7 @@ export interface SettingsView {
   apiKeyMasked: string | null;
   autoStart: boolean;
   language: AppConfig["language"];
+  motion: AppConfig["motion"];
   network: NetworkSettings;
   /** win32 | darwin | linux: the UI words autostart and paths per platform. */
   platform: string;
@@ -86,6 +87,7 @@ export interface SettingsPatch {
   ai?: { summarize?: Partial<SummarySettings> };
   autoStart?: boolean;
   language?: AppConfig["language"];
+  motion?: AppConfig["motion"];
   network?: Partial<NetworkSettings>;
   schedule?: Partial<ScheduleSettings>;
 }

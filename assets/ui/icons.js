@@ -94,7 +94,7 @@ const ICONS = {
 /** Icon of each settings row by meaning: the one place the names are chosen, so the same meaning looks the same. */
 export const SETTING_ICONS = {
   // Look and help
-  language: "globe", theme: "theme", guide: "book", feature: "sparkles", fixedByPolicy: "lock", ignored: "statusWarn",
+  language: "globe", theme: "theme", motion: "play", guide: "book", feature: "sparkles", fixedByPolicy: "lock", ignored: "statusWarn",
   // Sessions, search, summaries
   liveSave: "chats", maskSecrets: "eyeOff", skipFilter: "filter", searchMode: "search", timeLimit: "hourglass", resultCount: "list", rest: "statusStopped",
   summaries: "sessionSummary", runOnStart: "power", interval: "repeat", parallel: "parallel", retention: "history",

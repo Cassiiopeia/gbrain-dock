@@ -13,6 +13,8 @@ import { fakeFetch, tempCtx } from "./engine-helpers.ts";
 import { buildProgress } from "../src/maintenance/progress.ts";
 import { setLanguage } from "../src/core/i18n.ts";
 import { explainFailure } from "../src/core/failure-reason.ts";
+import { homeWithGbrain } from "./gbrain-update-fixtures.ts";
+import { saveExistingGbrainChoice } from "../src/onboarding/existing-gbrain-choice.ts";
 
 // Storing a secret starts a real PowerShell process: 4-5 s per test on a quiet PC, over the 5 s default on a busy one.
 setDefaultTimeout(30_000);
@@ -100,6 +102,16 @@ describe("UI API on the serve port", () => {
     expect(page).toContain(`content="${ENGINE_TOKEN_HEADER}"`);
     const evil = await handler(new Request(`http://evil.example/`, { headers: { host: "evil.example" } }));
     expect(evil.status).toBe(403);
+  });
+
+  test("a gbrain used as is still shows gbrain-dock's own update notice", async () => {
+    const ctx = homeWithGbrain({ isUserInstalled: true });
+    saveExistingGbrainChoice(ctx, "use-as-is");
+    const auto = { notInstalled: "C:/dock", notInstalledError: "access denied", availableVersion: "9.9.9" };
+    const { adapter } = makeServe(ctx, { intercept: (url) => (url.includes("/update/progress") ? Response.json({ ok: true, data: { auto } }) : null) });
+    const status = await adapter.getStatus();
+    expect(status.keptAsIs).toBeDefined();
+    expect(status.alert?.title).toContain("9.9.9");
   });
 
   test("API key save stores a secret and never echoes it", async () => {

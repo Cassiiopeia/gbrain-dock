@@ -601,6 +601,7 @@
   "brains.unreachable": "Could not read this brain: {error}",
   "api.memory.notSetup": "gbrain is not set up yet.",
   "api.memory.notSetupHint": "Finish the first setup first",
+  "api.memory.busyGbrain": "Shown when the other gbrain task has finished.",
   "api.memory.unreadable": "Could not read from gbrain.",
   "api.memory.unreadableHint": "Check on the dashboard that the gbrain server is running",
   "api.memory.gone": "This item was already deleted or does not exist.",

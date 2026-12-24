@@ -114,6 +114,8 @@ function validateFeatureValue(path: string[], value: unknown): unknown {
   }
   if (path[1] === "choices" && path.length === 3 && isKnownFeature(path[2]) && typeof value === "boolean") return value;
   if (path[1] === "seen" && path.length === 2 && Array.isArray(value) && value.every((id) => typeof id === "string" && isKnownFeature(id))) return value;
+  // Unknown ids stay: a card removed later, or one a newer version answered, must not void the whole list
+  if (path[1] === "answeredHighlights" && path.length === 2 && Array.isArray(value) && value.every((id) => typeof id === "string" && /^[a-zA-Z0-9]+$/.test(id))) return value;
   throw new DockError("bad_config_value", `${path.join(".")}: unknown feature or wrong value`);
 }
 

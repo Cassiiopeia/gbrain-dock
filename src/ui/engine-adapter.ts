@@ -286,7 +286,8 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
     getSettings: settings,
     getFeatureSettings: async () => (await calls.getConfig()).features,
     async saveFeatureSettings(patch) {
-      await calls.putConfig({ features: patch.choices && Object.keys(patch.choices).length ? patch : { seen: patch.seen } });
+      const { choices, ...rest } = patch;
+      await calls.putConfig({ features: Object.keys(choices).length ? patch : rest });
     },
 
     async saveSettings(patch) {

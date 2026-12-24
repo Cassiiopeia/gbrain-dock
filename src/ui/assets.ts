@@ -23,6 +23,7 @@ import viewsActivityStripJs from "../../assets/ui/views/activity-strip.js" with 
 import viewsFeatureTrialJs from "../../assets/ui/views/feature-trial.js" with { type: "text" };
 import viewsFeatureArtJs from "../../assets/ui/views/feature-art.js" with { type: "text" };
 import viewsFeatureSettingsJs from "../../assets/ui/views/feature-settings.js" with { type: "text" };
+import viewsFeatureHighlightJs from "../../assets/ui/views/feature-highlight.js" with { type: "text" };
 import guideCss from "../../assets/ui/guide.css" with { type: "text" };
 import embeddingCss from "../../assets/ui/embedding.css" with { type: "text" };
 import viewsEmbeddingChoiceJs from "../../assets/ui/views/embedding-choice.js" with { type: "text" };
@@ -161,6 +162,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/feature-trial.js": { body: text(viewsFeatureTrialJs), contentType: JS },
   "/views/feature-art.js": { body: text(viewsFeatureArtJs), contentType: JS },
   "/views/feature-settings.js": { body: text(viewsFeatureSettingsJs), contentType: JS },
+  "/views/feature-highlight.js": { body: text(viewsFeatureHighlightJs), contentType: JS },
   "/guide.css": { body: text(guideCss), contentType: "text/css; charset=utf-8" },
   "/embedding.css": { body: text(embeddingCss), contentType: "text/css; charset=utf-8" },
   "/views/embedding-choice.js": { body: text(viewsEmbeddingChoiceJs), contentType: JS },

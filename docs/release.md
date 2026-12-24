@@ -5,6 +5,7 @@ How a GBrain-Dock release is cut, what it contains, and how the updater uses it.
 ## Cutting a release
 
 1. Work lands on `develop`. When the release changes something people notice, add one entry for the coming version to `assets/ui/whats-new.json` (plain sentences for readers, in every language; no internal terms or commit wording). An entry is optional: without one the release is still published, `release.yml` leaves a warning and the app shows no "what is new" card. A release PR `develop` → `main` is merged.
+   - **Feature card.** A version with a `"new"` entry also carries, next to `version`, either `"cards": ["<id>"]` or `"noCardReason": "<why>"` (`bun test` fails without one). Versions with fixes and improvements only need neither. A new card is: its id and condition in `src/core/highlights.ts`, `features.highlight.<id>.{title,line,later}` in the three UI languages, and its picture and "Try it" place in `assets/ui/views/feature-art.js` (the same check names what is missing). Updated users get it once if they have not used the feature; a new installation does not.
 2. The `RELEASE CHANGELOG` workflow (projectops) bumps `version.yml`, writes `CHANGELOG.md` and pushes the tag `vX.Y.Z`.
 3. `.github/workflows/release.yml` ("Release builds") starts. It has three triggers, so one of them always fires:
    - `workflow_run` after `RELEASE CHANGELOG` succeeds (the version is read from `version.yml` on `main`)

@@ -111,9 +111,10 @@ html, body {
   line-height: 1.5;
 }
 
+:root { --sidebar-width: 224px; }
 .app-shell {
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -1446,7 +1447,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 }
 /* The desktop window can be as small as 760x540: keep the menu at the side so the screen keeps its height. */
 @media (min-width: 641px) and (max-width: 900px) {
-  .app-shell { grid-template-columns: 176px minmax(0, 1fr); }
+  :root { --sidebar-width: 176px; }
   .sidebar { padding: 8px; overflow-y: auto; }
   .brand { padding: 0 6px 8px; margin-bottom: 6px; }
   .nav-sub { display: none; }
@@ -1461,6 +1462,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 }
 /* Narrower than the window can be (a browser tab): the menu wraps on top. */
 @media (max-width: 640px) {
+  :root { --sidebar-width: 0px; }
   .app-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .sidebar { padding: 10px 12px; }
   .brand { padding-bottom: 8px; margin-bottom: 8px; }

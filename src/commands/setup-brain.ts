@@ -1,5 +1,7 @@
 // gbrain-side work of `gbrain-dock setup`: installing gbrain, brain init, AI settings and the MCP token.
 
+import { saveConfigValues } from "../core/download.ts";
+import { HIGHLIGHT_IDS } from "../core/highlights.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { brainConfigPath, brainValue, desiredBrainAi, inspectBrain, SCHEMA_SIZING_KEYS } from "../core/brain.ts";
@@ -95,6 +97,8 @@ export async function initBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
   if (!inspectBrain(ctx).initialized) throw new Error("gbrain init finished but no brain was found");
   // The uninstall may delete this brain only when gbrain-dock made it
   if (isBrainNew) recordCreated(ctx, "brain-folder", join(ctx.gbrainHome, ".gbrain"));
+  // A new installation is not shown the cards that introduce features to existing users
+  if (isBrainNew) saveConfigValues(ctx, [[["features", "answeredHighlights"], [...HIGHLIGHT_IDS]]]);
   // Started without embeddings: the brain keeps the chosen model's width, so turning them on later keeps every page
   if (!ctx.config.ai.isEmbeddingEnabled) {
     const disabled = await gbrain.run(["config", "set", "embedding_disabled", "true"], { timeoutMs: 120_000 });

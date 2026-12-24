@@ -1113,8 +1113,14 @@ body.first-setup-open .content > .card-error { margin: 22px 24px; }
 @media (max-width: 720px) { .set-row { flex-direction: column; align-items: flex-start; } .set-control { justify-content: flex-start; } .set-row.fb-opt { flex-direction: row; align-items: center; } .set-row > .set-lead { flex: none; width: 100%; } .set-row > .set-text { width: 100%; } .set-lead ~ .set-control { padding-left: var(--set-icon-indent); } }
 @media (max-width: 720px) {
   .set-row:has(> .set-control > :is(.switch, .input.num):only-child) { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-  .set-row:has(> .set-control > :is(.switch, .input.num):only-child) > :is(.set-text, .set-lead) { flex: 1 1 160px; width: auto; }
+  .set-row:has(> .set-control > :is(.switch, .input.num):only-child) > :is(.set-text, .set-lead) { flex: 1 1 96px; width: auto; }
   .set-row:has(> .set-control > :is(.switch, .input.num):only-child) > .set-control { width: auto; margin-left: auto; padding-left: 0; }
+}
+/* Narrow window or large text: nowrap badges and buttons wrap instead of squeezing the title or overflowing */
+@media (max-width: 720px) {
+  .card-header { flex-wrap: wrap; }
+  .card-header > div:first-child { flex: 1 1 160px; min-width: 0; }
+  .card-header > .pill, .set-control .btn { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) { .set-row, .seg span { transition: none; } }
 .segmented.day-chips { border: 0; background: none; padding: 0; }

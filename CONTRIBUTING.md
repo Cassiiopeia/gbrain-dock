@@ -139,14 +139,14 @@ Missing keys fall back to English, so a partial translation is still useful.
 
 ## Screenshots
 
-The pictures in `docs/images/` come from the mock UI, so no real keys, paths or names appear:
+The pictures in `docs/images/` come from the mock UI, so no real keys, paths or names appear. One command takes all of them again:
 
 ```sh
-bun src/ui/server.ts --mock --healthy --port 39132   # --healthy: no problems or notices on screen
-chrome --headless=new --force-prefers-reduced-motion --hide-scrollbars --window-size=1280,1000   --screenshot=dashboard.png "http://127.0.0.1:39132/#dashboard"
+pip install playwright pillow && playwright install chromium   # once
+bun run shots:readme
 ```
 
-Any view name works as the hash (`onboarding`, `harnesses`, `folders`, `settings`). Switch the mock to another language in **Settings** first for a localized picture.
+A new picture is one row in `VIEW_SHOTS` in `scripts/readme-screenshots.py`.
 
 ## Reporting bugs and asking questions
 

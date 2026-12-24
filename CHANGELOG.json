@@ -1,14 +1,26 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T10:30:50Z",
-    "currentVersion": "0.37.1",
+    "lastUpdated": "2026-12-24T10:58:35Z",
+    "currentVersion": "0.37.2",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 74
+    "totalReleases": 75
   },
   "releases": [
+    {
+      "version": "0.37.2",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 565,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Bug fixes**\n- When a team key has been revoked, searching that team brain now says that the key is refused and what to do, instead of a raw \"401\" answer.",
+      "parsed_changes": {},
+      "parse_method": "markdown_failed"
+    },
     {
       "version": "0.37.1",
       "project_type": "node",

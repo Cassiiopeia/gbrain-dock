@@ -32,11 +32,11 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
   let run: BackupRun = IDLE;
   const isBusy = () => run.phase === "backingUp" || run.phase === "restoring";
 
-  const start = (action: "backup" | "restore", task: (ctx: Ctx, backupDeps: BackupDeps) => Promise<string | null>) => {
+  const start = (action: "backup" | "restore", values: { backup?: string }, task: (ctx: Ctx, backupDeps: BackupDeps) => Promise<string | null>) => {
     if (isBusy()) throw new DockError("bad_request", "a backup or restore is already running");
     run = { ...IDLE, phase: action === "backup" ? "backingUp" : "restoring", action };
     const ctx = deps.requestCtx(true);
-    const job = startAction(ctx, `backup.${action}`);
+    const job = startAction(ctx, `backup.${action === "backup" ? "create" : action}`, values);
     const backupDeps: BackupDeps = { runner: makeGbrainRunner, runJob: deps.runJob, onStep: (step) => {
       job.step(step);
       run = { ...run, step };
@@ -62,10 +62,10 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
       const view: BackupView = { run, backups: listed.map((backup) => ({ ...backup, isUpgradedOnRestore: !!installed && compareGbrainVersions(installed, backup.gbrainVersion) > 0 })) };
       return ok("backup", "status", view);
     },
-    "POST /backup/create": async () => start("backup", async (ctx, backupDeps) => (await createBackup(ctx, backupDeps), null)),
+    "POST /backup/create": async () => start("backup", {}, async (ctx, backupDeps) => (await createBackup(ctx, backupDeps), null)),
     "POST /backup/restore": async (req) => {
       const request = await body<{ name: string; database?: string }>(req);
-      return start("restore", async (ctx, backupDeps) => {
+      return start("restore", { backup: String(request.name) }, async (ctx, backupDeps) => {
         const connection = { issueToken: () => deps.issueToken(ctx, makeGbrainRunner(ctx)), reconnectTools: () => deps.reconnectTools(ctx) };
         const { setAside } = await restoreBackup(ctx, backupDeps, { name: String(request.name), database: request.database?.trim() || undefined }, connection);
         return setAside;

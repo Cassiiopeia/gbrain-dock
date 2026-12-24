@@ -114,6 +114,7 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
   let name = `${BACKUP_PREFIX}${stamp(ctx.now())}`;
   for (let number = 2; existsSync(backupFolder(ctx, name)); number++) name = `${BACKUP_PREFIX}${stamp(ctx.now())}-${number}`;
   const partial = backupFolder(ctx, `${name}${PARTIAL_SUFFIX}`);
+  deps.record?.note("backup", { name });
   try {
     deps.onStep?.("copy");
     const taken = await deps.runJob("back up the brain", async () => {

@@ -2,6 +2,7 @@
 // that server's admin token, stored only on the PC of whoever manages it. A project is a gbrain source. A key reads the
 // projects it is given and writes to at most one of them; gbrain cannot change a key's grant, so a change is a new key.
 
+import { recordEvent } from "../core/action-log.ts";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -109,18 +110,23 @@ export async function ownKey(call: Call, name: string): Promise<string> {
 
 /** The key is returned once; gbrain cannot show it again. */
 export async function issueKey(ctx: Ctx, id: string, request: KeyRequest, fetchFn: FetchLike = fetch): Promise<{ id: string; key: string }> {
-  return mint(await signIn(ctx, id, fetchFn), request);
+  const minted = await mint(await signIn(ctx, id, fetchFn), request);
+  recordEvent(ctx, "team", `key issued brain=${id} keyId=${minted.id}`);
+  return minted;
 }
 
 export async function revokeKey(ctx: Ctx, id: string, keyId: string, fetchFn: FetchLike = fetch): Promise<void> {
   const call = await signIn(ctx, id, fetchFn);
   await call("/admin/api/api-keys/revoke", { id: keyId });
+  recordEvent(ctx, "team", `key revoked brain=${id} keyId=${keyId}`);
 }
 
 /** New permissions for a person: the new key is issued first, so a failure leaves the old one working. */
 export async function replaceKey(ctx: Ctx, id: string, keyId: string, request: KeyRequest, fetchFn: FetchLike = fetch): Promise<{ id: string; key: string }> {
   const call = await signIn(ctx, id, fetchFn);
   const minted = await mint(call, request);
+  recordEvent(ctx, "team", `key issued brain=${id} keyId=${minted.id} replaces=${keyId}`);
   await call("/admin/api/api-keys/revoke", { id: keyId });
+  recordEvent(ctx, "team", `key revoked brain=${id} keyId=${keyId}`);
   return minted;
 }

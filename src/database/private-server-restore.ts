@@ -85,7 +85,7 @@ export async function restoreBesideAndSwitch(ctx: Ctx, backup: Backup, databaseU
   const brain = brainDir(ctx);
   const side: ServerLayout = { ...layout, data: `${layout.data}.restoring`, log: join(layout.dataRoot, "restore-server.log") };
   const brainStage = `${brain}.restoring`;
-  const databaseName = readDatabaseUrl(databaseUrl)?.name;
+  const databaseName = readDatabaseUrl(databaseUrl)?.database;
   if (!databaseName) throw new Error("the brain's database address could not be read");
   const clearStaging = () => [side.data, brainStage].forEach((path) => rmSync(path, { recursive: true, force: true }));
   return exclusive(layout, async () => {

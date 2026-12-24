@@ -713,6 +713,7 @@
   "admin.unknownMember": "没有 id 为 {id} 的成员。",
   "admin.ownerCannotEnd": "无法终止所有者的成员资格。",
   "brains.keyRevoked": "团队服务器不再接受本机的访问密钥。请向团队 brain 管理员索取新的邀请文件，然后重新加入。",
+  "brains.serverOff": "本机的 gbrain 服务器未运行，因此未搜索本机。启动服务器后即可搜索。",
   "brains.keyRefused": "团队服务器不接受此访问密钥。",
   "invite.needPerson": "请输入邀请对象。",
   "invite.containsKey": "此文件包含访问密钥。请只发送给受邀者，对方加入后删除。",

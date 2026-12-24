@@ -12,6 +12,7 @@ import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import type { MemoryItem } from "../core/contract-memory.ts";
 import { errorMessage } from "../core/errors.ts";
+import { classifyFailure } from "../core/failure-reason.ts";
 import { readJsonObject } from "../core/fsutil.ts";
 import { m } from "../core/i18n.ts";
 import { redactText } from "../core/redact.ts";
@@ -40,7 +41,8 @@ export interface BrainHit extends MemoryItem {
 export interface BrainSearch {
   hits: BrainHit[];
   /** Brains that did not answer, with why; the others' results are still returned. */
-  failed: { brainId: string; error: string }[];
+  /** `code` server_off: this PC's server did not answer, so the screen offers to start it. */
+  failed: { brainId: string; error: string; code?: string }[];
 }
 
 /** The MCP client's text for an answer that turns the key down. */
@@ -172,6 +174,25 @@ async function teamClient(ctx: Ctx, id: string, fetch?: FetchLike): Promise<McpC
   };
 }
 
+/** This PC's brain over its own server; a server that is off is told with the next step, not as the raw connection error. */
+async function ownClient(ctx: Ctx, fetch?: FetchLike): Promise<McpClient | null> {
+  const client = await localMcp(ctx, ctx.config, fetch);
+  if (!client) return null;
+  return {
+    ...client,
+    async callTool(name, args, options) {
+      try {
+        return await client.callTool(name, args, options);
+      } catch (error) {
+        // Only a server that is not answering gets its own words; anything else is passed on unchanged
+        if (classifyFailure(errorMessage(error)) !== "connection") throw error;
+        writeLogLine(ctx, "error", "search", `this PC's gbrain server did not answer (${name}): ${errorMessage(error)}`);
+        throw new DockError("server_off", m("brains.serverOff"));
+      }
+    },
+  };
+}
+
 /** One search over the local brain and the connected team brains; `ids` narrows it. */
 export async function searchBrains(ctx: Ctx, q: string, ids?: string[], fetch?: FetchLike): Promise<BrainSearch> {
   const query = parseMemoryQuery({ q });
@@ -182,14 +203,14 @@ export async function searchBrains(ctx: Ctx, q: string, ids?: string[], fetch?: 
   const answers = await Promise.all(
     targets.map(async (brainId) => {
       try {
-        const mcp = brainId === LOCAL_BRAIN ? (isReadThroughCli(ctx) ? makeCliReader(makeGbrainRunner(ctx)) : await localMcp(ctx, ctx.config, fetch)) : await teamClient(ctx, brainId, fetch);
+        const mcp = brainId === LOCAL_BRAIN ? (isReadThroughCli(ctx) ? makeCliReader(makeGbrainRunner(ctx)) : await ownClient(ctx, fetch)) : await teamClient(ctx, brainId, fetch);
         if (!mcp) throw new Error(m("api.memory.notSetup"));
         const docSources = brainId === LOCAL_BRAIN ? [ctx.config.ingest.source, ...ctx.config.docsFolders.map((folder) => folder.source)] : [];
         const list = await listMemory(mcp, [...new Set(docSources)].filter((source) => source !== "default"), query);
         return list.items.map((item): BrainHit => ({ ...item, brainId, deletable: false }));
       } catch (error) {
         // One brain being away must not hide what the others answered; it is named in the result.
-        result.failed.push({ brainId, error: errorMessage(error) });
+        result.failed.push({ brainId, error: errorMessage(error), ...(error instanceof DockError ? { code: error.code } : {}) });
         return [];
       }
     }),

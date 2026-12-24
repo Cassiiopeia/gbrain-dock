@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.37.2  
-**Last updated:** 2026-12-24T10:58:35Z  
+**Current version:** 0.37.3  
+**Last updated:** 2026-12-24T11:10:34Z  
+
+---
+
+## [0.37.3] - 2026-12-24
+
+**PR:** #570  
+
+**`gbrain-dock embedding set --model` is accepted again instead of being refused as an unknown option.**
+
+**When an import cannot build the search index because the model is missing, the result says so.**
 
 ---
 

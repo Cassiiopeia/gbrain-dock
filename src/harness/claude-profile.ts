@@ -100,7 +100,8 @@ export function gitShellPath(env: Record<string, string | undefined>, lookup: Sh
 
 /** gbrain launcher in the POSIX form gbrain setup accepts on Windows (/c/Users/...); null when not installed. */
 export function gbrainLauncher(ctx: HarnessCtx): string | null {
-  const dirs = [ctx.env.BUN_INSTALL ? join(ctx.env.BUN_INSTALL, "bin") : null, join(ctx.home, ".bun", "bin")];
+  // An isolated run keeps to its own home: the account's BUN_INSTALL is not part of it
+  const dirs = [ctx.env.BUN_INSTALL && !ctx.isolated ? join(ctx.env.BUN_INSTALL, "bin") : null, join(ctx.home, ".bun", "bin")];
   for (const dir of dirs) {
     if (!dir) continue;
     for (const name of ["gbrain.exe", "gbrain"]) {

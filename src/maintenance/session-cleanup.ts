@@ -1,9 +1,11 @@
 // Cleanup of sessions already stored that are no conversation of a person: found with the rules of the import,
 // removed softly (gbrain keeps a deleted page for 72 hours) and put back from the record the removal leaves in the state folder.
+// Before a removal the pages are copied into the backups folder, which outlives gbrain's window.
 
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
+import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import { CLEANUP_RESTORE_HOURS, type SessionCleanupCandidate, type SessionCleanupPlan, type SessionCleanupResult, type SessionRestoreResult, type SessionSkipReason } from "../core/sessions-overview.ts";
 import { loadSessionRows, worklogKey, worklogsOf } from "./captures.ts";
@@ -20,6 +22,21 @@ const HOUR_MS = 3_600_000;
 
 export function cleanupRecordPath(ctx: Pick<Ctx, "stateDir">): string {
   return join(ctx.stateDir, "session-cleanup.json");
+}
+
+/** The copy one cleanup leaves in the backups folder; storage cleanup only drops folders there, so the file stays. */
+function copyPath(ctx: Ctx): string {
+  return join(gbrainBackupRoot(ctx), `session-cleanup-${ctx.now().toISOString().replace(/[:.]/g, "-")}.json`);
+}
+
+/** The pages as gbrain holds them now; a page that is already gone has nothing to keep. */
+async function readPages(mcp: McpClient, slugs: string[]): Promise<{ slug: string; page: unknown }[]> {
+  const pages: { slug: string; page: unknown }[] = [];
+  for (const slug of slugs) {
+    const page = await mcp.callTool("get_page", { slug }, { missingOk: true });
+    if (page !== null) pages.push({ slug, page });
+  }
+  return pages;
 }
 
 /** Removals still inside gbrain's recovery window; an unreadable record counts as none. */
@@ -57,14 +74,20 @@ export function planCleanup(ctx: Ctx): SessionCleanupPlan {
   return plan;
 }
 
-/** Soft-deletes the planned sessions and their worklog pages; the removed slugs are recorded so restoreCleanup can put them back. */
+/** Copies, then soft-deletes the planned sessions and their worklog pages; the removed slugs are recorded so restoreCleanup can put them back. */
 export async function applyCleanup(ctx: Ctx, mcp: McpClient, log: (line: string) => void = () => {}): Promise<SessionCleanupResult> {
   const plan = planCleanup(ctx);
   const result: SessionCleanupResult = { removedSessions: 0, removedPages: 0, failures: [], restoreHours: CLEANUP_RESTORE_HOURS };
   const removedSlugs: string[] = [];
+  const copyFile = copyPath(ctx);
+  const copied: { slug: string; page: unknown }[] = [];
   for (const candidate of plan.candidates) {
     const slugs = candidate.worklog ? [...candidate.slugs, candidate.worklog] : candidate.slugs;
     try {
+      // Copy on disk first (conversation text, this user only): a session whose copy fails is not removed
+      copied.push(...(await readPages(mcp, slugs)));
+      writeJsonAtomic(copyFile, { pages: copied }, { private: true });
+      result.backupFile = copyFile;
       for (const slug of slugs) {
         await mcp.deletePage(slug);
         removedSlugs.push(slug);
@@ -78,7 +101,7 @@ export async function applyCleanup(ctx: Ctx, mcp: McpClient, log: (line: string)
     }
   }
   if (removedSlugs.length) writeRuns(ctx, [...readRecentRuns(ctx), { at: ctx.now().toISOString(), slugs: removedSlugs }]);
-  log(`[sessions cleanup] removed ${result.removedSessions} session(s), ${result.removedPages} page(s); restorable for ${CLEANUP_RESTORE_HOURS} h`);
+  log(`[sessions cleanup] removed ${result.removedSessions} session(s), ${result.removedPages} page(s); restorable for ${CLEANUP_RESTORE_HOURS} h; copy: ${result.backupFile ?? "none"}`);
   return result;
 }
 

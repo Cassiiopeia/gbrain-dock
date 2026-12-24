@@ -96,6 +96,8 @@ export interface SessionCleanupResult {
   removedPages: number;
   failures: { sessionId: string; reason: string }[];
   restoreHours: number;
+  /** The file holding the removed pages; absent when there was nothing to remove. */
+  backupFile?: string;
 }
 
 export interface SessionRestoreResult {

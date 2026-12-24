@@ -110,7 +110,7 @@ export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBack
   const first = await readPostgres();
   const blocking = first.leftBehind.filter((item) => item.isBlocking);
   if (blocking.length) {
-    const details = blocking.map((item) => `${item.kind} ${item.count}`).join(", ");
+    const details = blocking.map((item) => `${item.kind} ${item.count}${item.tables ? ` (${item.tables})` : ""}`).join(", ");
     throw new MoveRefusal("notCarried", `the built-in database cannot take over ${details}; nothing was changed`, { details });
   }
   const databaseOnly = await readDatabaseOnlyRows(databaseUrl, databasePassword(ctx) ?? "");

@@ -1,7 +1,25 @@
 # Changelog
 
-**Current version:** 0.38.0  
-**Last updated:** 2026-12-24T12:05:11Z  
+**Current version:** 0.38.1  
+**Last updated:** 2026-12-24T14:57:37Z  
+
+---
+
+## [0.38.1] - 2026-12-24
+
+**PR:** #593  
+
+**Every row in Settings starts with a small icon, so settings are easier to find.**
+
+**In a narrow window, switches and number fields stay beside their titles.**
+
+**When the existing gbrain screen or the setup guide fails to load, you can now retry or close it.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/564**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/575**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/590**
 
 ---
 

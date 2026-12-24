@@ -1,5 +1,59 @@
 [
   {
+    "version": "0.34.2",
+    "date": "2026-12-24",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Windows: commands typed in a terminal show their result again.",
+          "ko": "Windows: 터미널에서 친 명령의 결과가 다시 보입니다.",
+          "zh-CN": "Windows：在终端中输入的命令会重新显示结果。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A folder you just added is indexed right away. You no longer need to press Index now.",
+          "ko": "방금 추가한 폴더는 바로 색인됩니다. 지금 색인을 따로 누르지 않아도 됩니다.",
+          "zh-CN": "刚添加的文件夹会立即建立索引，无需再点击“立即索引”。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "With no AI connected, session summaries are no longer reported as failed.",
+          "ko": "AI를 연결하지 않았을 때 세션 요약이 실패로 표시되지 않습니다.",
+          "zh-CN": "未连接 AI 时，会话摘要不再显示为失败。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Search by meaning no longer shows dates one day early.",
+          "ko": "뜻으로 찾기 결과의 날짜가 하루 앞당겨 보이던 문제를 고쳤습니다.",
+          "zh-CN": "按含义搜索的结果日期不再提前一天显示。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Changing the language from the command line now also updates the running app.",
+          "ko": "명령줄에서 언어를 바꾸면 켜져 있는 앱에도 바로 반영됩니다.",
+          "zh-CN": "在命令行中更改语言后，正在运行的应用也会立即更新。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "macOS: the one-line uninstall command shows a readable list of what it will remove.",
+          "ko": "macOS: 한 줄 삭제 명령이 지울 것을 읽기 쉬운 목록으로 보여 줍니다.",
+          "zh-CN": "macOS：一行卸载命令会用易读的列表显示将要删除的内容。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.34.1",
     "date": "2026-12-24",
     "entries": [

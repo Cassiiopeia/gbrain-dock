@@ -91,11 +91,11 @@ async function ensureBunOnPath(svc: FlowServices, ctx: Ctx): Promise<string | nu
 }
 
 /** One install step: check, install with progress when missing, check again. */
-function installTask(svc: FlowServices, id: FlowTask["id"], label: string, step: OnboardingStep, opts: InstallTaskOptions = {}): FlowTask {
+function installTask(svc: FlowServices, id: FlowTask["id"], labelKey: string, step: OnboardingStep, opts: InstallTaskOptions = {}): FlowTask {
   const { after, alive } = opts;
   return {
     id,
-    label,
+    get label() { return m(labelKey); },
     manual: step.manual,
     ...(opts.optional ? { optional: true } : {}),
     async check() {
@@ -138,7 +138,7 @@ async function ollamaAlive(svc: FlowServices, ctx: Ctx): Promise<StepResult | nu
 function checkTask(svc: FlowServices, steps: OnboardingStep[]): FlowTask {
   return {
     id: "check",
-    label: m("flow-tasks.09"),
+    get label() { return m("flow-tasks.09"); },
     manual: "gbrain-dock doctor",
     async run() {
       const ctx = applyCtx(svc);
@@ -154,7 +154,7 @@ function checkTask(svc: FlowServices, steps: OnboardingStep[]): FlowTask {
 function portsTask(svc: FlowServices): FlowTask {
   return {
     id: "ports",
-    label: m("flow-tasks.13"),
+    get label() { return m("flow-tasks.13"); },
     manual: "gbrain-dock config --set port=<free port> --apply  (web UI: uiPort)",
     async run() {
       const ctx = applyCtx(svc);
@@ -172,7 +172,7 @@ const BRAIN_STEPS: Record<string, string> = labels({ config: "flow-tasks.16", "b
 function brainTask(svc: FlowServices): FlowTask {
   return {
     id: "brain",
-    label: m("flow-tasks.21"),
+    get label() { return m("flow-tasks.21"); },
     manual: "gbrain-dock setup --apply  (brain init, gbrain AI settings, MCP token)",
     async check() {
       const ctx = applyCtx(svc);
@@ -193,7 +193,7 @@ function brainTask(svc: FlowServices): FlowTask {
 function serveTask(svc: FlowServices): FlowTask {
   return {
     id: "serve",
-    label: m("flow-tasks.28"),
+    get label() { return m("flow-tasks.28"); },
     manual: 'gbrain-dock serve --tray  (log: <stateDir>/logs/gbrain-server.log), or the tray menu "restart"',
     async check() {
       const snapshot = svc.server.snapshot();
@@ -247,8 +247,8 @@ function harnessTask(svc: FlowServices): FlowTask {
   const optedOutNote = (data: HarnessReport) => (data.optedOut?.length ? ` ${m("flow-tasks.37", { length: data.optedOut.length })}` : "");
   return {
     id: "harness",
-    label: m("flow-tasks.38"),
-    manual: m("flow-tasks.39"),
+    get label() { return m("flow-tasks.38"); },
+    get manual() { return m("flow-tasks.39"); },
     async check() {
       // Tools waiting to move to a copied brain keep this step open: their own entry is still in place
       const waiting = readPendingRepoint(importFolder()).length;
@@ -286,8 +286,8 @@ const AUTOSTART_SKIP: Record<string, string> = labels({ isolated: "flow-tasks.45
 function autostartTask(svc: FlowServices): FlowTask {
   return {
     id: "autostart",
-    label: m("flow-tasks.48"),
-    manual: m("flow-tasks.49"),
+    get label() { return m("flow-tasks.48"); },
+    get manual() { return m("flow-tasks.49"); },
     async check(): Promise<StepResult> {
       const ctx = applyCtx(svc);
       const choice = readAutostartChoice(ctx);
@@ -314,15 +314,15 @@ export function buildFlowTasks(svc: FlowServices): FlowTask[] {
     model: svc.steps?.["ollama-model"] ?? modelStep,
   };
   // Large downloads stay a button press; automatic repair may only restart and rewrite what is already there
-  const manualOnly = (task: FlowTask): FlowTask => ({ ...task, isManualRepairOnly: true });
+  const manualOnly = (task: FlowTask): FlowTask => Object.assign(task, { isManualRepairOnly: true });
   return [
     checkTask(svc, [steps.bun, steps.gbrain, steps.ollama, steps.model]),
     portsTask(svc),
-    manualOnly(installTask(svc, "bun", m("flow-tasks.59"), steps.bun, { after: (ctx) => ensureBunOnPath(svc, ctx) })),
-    manualOnly(installTask(svc, "gbrain-install", m("flow-tasks.60"), steps.gbrain)),
+    manualOnly(installTask(svc, "bun", "flow-tasks.59", steps.bun, { after: (ctx) => ensureBunOnPath(svc, ctx) })),
+    manualOnly(installTask(svc, "gbrain-install", "flow-tasks.60", steps.gbrain)),
     manualOnly(brainTask(svc)),
     manualOnly(installTask(svc, "ollama", "Ollama", steps.ollama, { after: (ctx) => startOllama(svc, ctx), alive: (ctx) => ollamaAlive(svc, ctx), optional: true })),
-    manualOnly(installTask(svc, "ollama-model", m("flow-tasks.61"), steps.model, { optional: true })),
+    manualOnly(installTask(svc, "ollama-model", "flow-tasks.61", steps.model, { optional: true })),
     serveTask(svc),
     harnessTask(svc),
     autostartTask(svc),

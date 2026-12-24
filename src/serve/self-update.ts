@@ -2,12 +2,12 @@
 // gbrain-dock.exe (previous kept as gbrain-dock.old.exe), start the update helper from gbrain-dock.old.exe and stop this whole gbrain-dock. The helper
 // (update-helper.ts) starts the new version, checks it and rolls back when it is not healthy.
 // The steps before the swap leave everything running when they fail; the swap is undone if the helper cannot start.
-// macOS: the two app bundles trade places (core/mac-update.ts) and the previous app hosts the helper.
+// macOS: the app bundles trade places (core/mac-update.ts), downloaded or kept ("go back"); the replaced one hosts the helper.
 
 import { startAction, withLogId, type Action } from "../core/action-log.ts";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { removeMacStaging, replaceableMacApp, stageMacApp, swapMacApps, type MacApp } from "../core/mac-update.ts";
+import { assertKeptApp, macPreviousApp, removeMacStaging, replaceableMacApp, stageMacApp, swapMacApps, type MacApp } from "../core/mac-update.ts";
 import { DockError, ok, type CommandResult, type QueueSnapshot } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -129,21 +129,25 @@ export class SelfUpdater {
     if (this.active || ((hasUpdateJob(this.ctx) || readUpdatingFlag(this.ctx)) && !clearStaleUpdateState(this.ctx))) throw inProgress();
     const mode: UpdateMode = opts.rollback ? "rollback" : "update";
     const plan = await planUpdate(ctx, { rollback: opts.rollback, source: opts.source, queue: async () => this.queue.snapshot(), by: "gbrain-dock serve", platform: this.deps.platform, runningExe: this.deps.runningExe });
-    if (opts.rollback && plan.action === "no_previous") throw new DockError("no_previous_version", `${join(plan.installDir, "gbrain-dock.old.exe")} does not exist; nothing to roll back to`);
+    const platform = this.deps.platform ?? hostPlatform;
+    const running = this.deps.runningExe ?? process.execPath;
+    if (opts.rollback && plan.action === "no_previous") {
+      const missing = platform.isMac ? (platform.appBundle(running) ? macPreviousApp(platform.appBundle(running)!) : "a previous app") : join(plan.installDir, "gbrain-dock.old.exe");
+      throw new DockError("no_previous_version", `${missing} does not exist; nothing to roll back to`);
+    }
     if (!opts.rollback && plan.action === "up_to_date") return ok("update", "up_to_date", { ...plan, applied: false, installedVersion: plan.current });
     // No in-place replacement here (macOS): nothing is started; the caller shows where to download the new version.
     if (!opts.rollback && plan.action === "update" && !plan.selfUpdate.supported) return ok("update", "manual", { ...plan, applied: false, installedVersion: null }, { next: `download ${plan.selfUpdate.manualUrl}` });
     if (!opts.rollback && plan.action === "downgrade_refused") {
       throw new DockError("downgrade_refused", `latest.json offers ${plan.latest!.version}, older than the running ${plan.current}; not downgrading`, "use gbrain-dock update --rollback --apply to go back one version");
     }
-    const running = this.deps.runningExe ?? process.execPath;
-    const macApp = !opts.rollback && (this.deps.platform ?? hostPlatform).isMac ? await replaceableMacApp(running) : null;
+    const macApp = platform.isMac ? await replaceableMacApp(running) : null;
     if (macApp) {
-      const version = plan.latest!.version;
+      const version = opts.rollback ? plan.previous.version! : plan.latest!.version;
       this.failed = null;
       this.active = { phase: "downloading", mode, target: version, message: m("update.step.downloading", { version }), error: null, startedAt: ctx.now().toISOString() };
       this.startRecord(ctx, mode, plan.current, version);
-      void this.runMac(ctx, plan, macApp).catch((e) => this.fail(e));
+      void this.runMac(ctx, plan, macApp, mode, version).catch((e) => this.fail(e));
       return ok("update", "updating", this.snapshot(), { apply: true, next: "gbrain-dock serve stops and the new app starts by itself; progress: GET /update/progress" });
     }
     if (!isSameFile(running, installLayout(ctx).exe)) {
@@ -239,20 +243,25 @@ export class SelfUpdater {
     await this.deps.stop(`self update ${plan.current} -> ${target}`);
   }
 
-  /** macOS: check the new app, wait for the queue, exchange the two apps, let the previous one start the helper. */
-  private async runMac(ctx: Ctx, plan: UpdatePlan, app: MacApp): Promise<void> {
-    const feed = plan.latest!;
-    const download = feed.platforms[(this.deps.platform ?? hostPlatform).feedKey()]!;
-    const previousPath = await stageMacApp(ctx, app, { ...download, version: feed.version, feedUrl: plan.feedUrl! });
+  /** macOS: check the other app (downloaded or kept), wait for the queue, exchange the two, let the replaced one start the helper. */
+  private async runMac(ctx: Ctx, plan: UpdatePlan, app: MacApp, mode: UpdateMode, target: string): Promise<void> {
+    // After the exchange this path holds the version running now.
+    let previousPath: string;
+    if (mode === "rollback") {
+      previousPath = (await assertKeptApp(app, plan.current)).path;
+    } else {
+      const download = plan.latest!.platforms[(this.deps.platform ?? hostPlatform).feedKey()]!;
+      previousPath = await stageMacApp(ctx, app, { ...download, version: target, feedUrl: plan.feedUrl! });
+    }
     await this.untilIdle();
 
     this.set("swapping", m("update.step.swapping"));
     const job: UpdateJob = {
-      mode: "update",
+      mode,
       startedAt: this.active!.startedAt,
       oldPid: process.pid,
       fromVersion: plan.current,
-      targetVersion: feed.version,
+      targetVersion: target,
       relaunch: this.deps.relaunch(ctx, join(app.appPath, app.program)),
       uiPort: ctx.config.uiPort,
       markerBefore: null,
@@ -273,7 +282,7 @@ export class SelfUpdater {
       throw new DockError("update_helper_failed", `the update helper could not be started (${errorMessage(e)}); the previous app was put back`);
     }
     this.set("stopping", m("update.step.restartingNew", { product: DISPLAY_NAME }));
-    await this.deps.stop(`self update ${plan.current} -> ${feed.version}`);
+    await this.deps.stop(`self update ${plan.current} -> ${target}`);
   }
 
   /** Installs the release into the install folder, then the installed copy's helper starts the new supervisor once this one has exited. */

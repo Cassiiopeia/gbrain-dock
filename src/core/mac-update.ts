@@ -1,7 +1,8 @@
 // macOS self update: fetch the dmg, check the app inside it, then exchange the two app bundles in one atomic step.
 // The app path never stops existing, so an interrupted update or a restart still finds an app to open.
+// The replaced app is kept, hidden, for "go back".
 
-import { accessSync, constants, existsSync, mkdirSync, rmSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dlopen, FFIType, ptr } from "bun:ffi";
 import { basename, dirname, join } from "node:path";
 import { DockError } from "./contract.ts";
@@ -13,6 +14,8 @@ import { DISPLAY_NAME } from "./product.ts";
 
 /** Hidden folder next to the app (same volume, or the exchange is not possible). It holds the new app, then the old one. */
 const STAGING_DIR_NAME = ".gbrain-dock-update";
+/** Hidden folder next to the app (Finder and Spotlight skip it): the one previous version "go back" restores. */
+const PREVIOUS_DIR_NAME = ".gbrain-dock-previous";
 const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 /** renamex_np flag: the two paths trade places atomically (APFS). */
 const RENAME_SWAP = 0x2;
@@ -29,6 +32,25 @@ export interface MacApp {
 export const macBundleOf = (execPath: string): string | null => /^(.*\.app)\/Contents\/MacOS\/[^/]+$/.exec(execPath)?.[1] ?? null;
 
 export const macStagingDir = (appPath: string): string => join(dirname(appPath), STAGING_DIR_NAME);
+
+export const macPreviousApp = (appPath: string): string => join(dirname(appPath), PREVIOUS_DIR_NAME, basename(appPath));
+
+/** Version of an app bundle from its Info.plist; null when there is no app or no readable version. */
+function macAppVersion(appPath: string): string | null {
+  const plist = join(appPath, "Contents", "Info.plist");
+  if (!existsSync(plist)) return null;
+  const read = spawnHiddenSync(["/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", plist], { stdout: "pipe", stderr: "ignore" });
+  return read.exitCode === 0 ? read.stdout!.toString().trim() || null : null;
+}
+
+/** The kept previous app of the app this process runs from, when its version differs from `current`. */
+export function keptMacApp(execPath: string, current: string): { path: string; version: string } | null {
+  const appPath = macBundleOf(execPath);
+  if (!appPath) return null;
+  const path = macPreviousApp(appPath);
+  const version = macAppVersion(path);
+  return version && version !== current ? { path, version } : null;
+}
 
 async function runTool(command: string[]): Promise<{ code: number; output: string }> {
   const child = spawnHidden(command, { stdout: "pipe", stderr: "pipe" });
@@ -72,6 +94,32 @@ async function assertGoodApp(staged: string, app: MacApp, version: string): Prom
   if (plist.output !== version) throw refuse(`it is version ${plist.output}, not ${version}`);
   const started = await runTool([join(staged, app.program), "--version"]);
   if (started.code !== 0 || !started.output.includes(`"${version}"`)) throw refuse(`it does not start (exit ${started.code})`);
+}
+
+/** The same checks for the kept previous app before it trades places with the running one. */
+export async function assertKeptApp(app: MacApp, current: string): Promise<{ path: string; version: string }> {
+  const kept = keptMacApp(join(app.appPath, app.program), current);
+  if (!kept) throw new DockError("no_previous_version", `${macPreviousApp(app.appPath)} does not exist; nothing to roll back to`);
+  await assertGoodApp(kept.path, app, kept.version);
+  return kept;
+}
+
+/**
+ * After a good update: the replaced app in the staging folder becomes the one kept version (the older one is dropped),
+ * then the staging folder goes. Never throws; returns why it could not, for the log.
+ */
+export function keepPreviousApp(appPath: string, replacedApp: string): string | null {
+  const kept = macPreviousApp(appPath);
+  try {
+    rmSync(dirname(kept), { recursive: true, force: true });
+    mkdirSync(dirname(kept), { recursive: true });
+    renameSync(replacedApp, kept);
+  } catch (error) {
+    // The update itself is good: the reason goes to the log and the staging folder is still removed.
+    removeMacStaging(appPath);
+    return errorMessage(error);
+  }
+  return removeMacStaging(appPath);
 }
 
 /** Downloads and checks the release; returns the staged app, ready to trade places with the running one. */

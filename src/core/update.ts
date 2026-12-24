@@ -9,7 +9,7 @@ import type { Ctx } from "./context.ts";
 import { engineApiUrl, RELEASES_PAGE } from "./endpoints.ts";
 import { hostPlatform, type Platform } from "./platform.ts";
 import { isSameFile } from "./same-file.ts";
-import { replaceableMacApp } from "./mac-update.ts";
+import { assertKeptApp, keptMacApp, replaceableMacApp, swapMacApps } from "./mac-update.ts";
 import { fetchFeed, fetchSetup, fileSha256Stream, httpGet, type ReleaseFeed } from "./feed.ts";
 import { readJsonObject, readText, writeJsonAtomic } from "./fsutil.ts";
 import { compareSemver } from "./semver.ts";
@@ -161,18 +161,20 @@ export async function planUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: bo
   const layout = installLayout(ctx);
   const marker = readMarker(layout);
   const runningExe = resolve(process.execPath);
+  // macOS keeps the previous app next to this one; Windows keeps gbrain-dock.old.exe in the install folder.
+  const keptApp = platform.isMac ? keptMacApp(opts.runningExe ?? runningExe, current) : null;
   const base = {
     current,
     installDir: layout.dir,
     target: layout.exe,
     installed: { exists: existsSync(layout.exe), marker },
-    previous: { exists: existsSync(layout.old), version: marker?.previous?.version ?? null },
+    previous: platform.isMac ? { exists: !!keptApp, version: keptApp?.version ?? null } : { exists: existsSync(layout.old), version: marker?.previous?.version ?? null },
     runningExe,
     runningInstalled: isSameFile(runningExe, layout.exe),
   };
   const queue = queueState(await (opts.queue ?? (() => supervisorQueue(ctx)))());
   if (opts.rollback) {
-    return { ...base, feedUrl: null, latest: null, action: base.previous.exists ? "rollback" : "no_previous", queue, selfUpdate: { supported: platform.canSelfUpdate, manualUrl: null } };
+    return { ...base, feedUrl: null, latest: null, action: base.previous.exists ? "rollback" : "no_previous", queue, selfUpdate: { supported: platform.canSelfUpdate || (!!keptApp && !!(await replaceableMacApp(opts.runningExe ?? runningExe))), manualUrl: null } };
   }
   const { url, feed } = await fetchFeed(ctx, opts);
   const order = compareSemver(feed.version, current);
@@ -223,7 +225,7 @@ export function swapIn(layout: Layout): void {
   }
 }
 
-export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: boolean; platform?: Platform } = {}): Promise<UpdateResult> {
+export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: boolean; platform?: Platform; runningExe?: string } = {}): Promise<UpdateResult> {
   const platform = opts.platform ?? hostPlatform;
   const plan = await planUpdate(ctx, opts);
   const layout = installLayout(ctx);
@@ -234,6 +236,13 @@ export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: b
   mkdirSync(layout.dir, { recursive: true });
   const now = ctx.now().toISOString();
 
+  if (opts.rollback && platform.isMac) {
+    const app = await replaceableMacApp(opts.runningExe ?? process.execPath);
+    if (!app) throw new DockError("no_previous_version", "this app cannot go back by itself; download the earlier version and replace it", RELEASES_PAGE);
+    const kept = await assertKeptApp(app, plan.current);
+    swapMacApps(app.appPath, kept.path);
+    return { ...plan, applied: true, installedVersion: kept.version };
+  }
   if (opts.rollback) {
     if (plan.action === "no_previous") throw new DockError("no_previous_version", `${layout.old} does not exist; nothing to roll back to`);
     swapBack(layout, true);

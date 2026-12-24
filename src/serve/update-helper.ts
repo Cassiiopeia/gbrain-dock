@@ -10,7 +10,7 @@ import type { EngineStatus } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { engineApiUrl, uiUrl } from "../core/endpoints.ts";
 import { errorMessage } from "../core/errors.ts";
-import { removeMacStaging, swapMacApps } from "../core/mac-update.ts";
+import { keepPreviousApp, removeMacStaging, swapMacApps } from "../core/mac-update.ts";
 import { m } from "../core/i18n.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
 import { isHeadless } from "../core/headless.ts";
@@ -159,9 +159,12 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
     writeUpdateResult(ctx, result);
     if (outcome === "updated") action.done({ running: runningVersion });
     else action.fail(error, { outcome, running: runningVersion });
-    // The previous app is dropped only once a version answers.
-    const leftover = runningVersion && job.macApp ? removeMacStaging(job.macApp.appPath) : null;
-    if (leftover) note(`previous app not removed: ${leftover}`);
+    // Only once a version answers: a good update keeps the replaced app for "go back"; otherwise the staging folder just goes.
+    let leftover: string | null = null;
+    if (runningVersion && job.macApp) {
+      leftover = outcome === "updated" && job.mode === "update" ? keepPreviousApp(job.macApp.appPath, job.macApp.previousPath) : removeMacStaging(job.macApp.appPath);
+    }
+    if (leftover) note(`previous app not tidied: ${leftover}`);
     rmSync(updateJobPath(ctx), { force: true });
     if (job.reopenWindow && runningVersion && !isHeadless(ctx)) {
       const url = uiUrl(readSupervisor(ctx)?.uiPort ?? job.uiPort);

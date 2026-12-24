@@ -2,7 +2,7 @@
 // version, so this page loses its engine for a while. While it is away the banner says so and keeps asking; when the
 // new version answers (with a new session token, so the page is reloaded) it reports how the update ended.
 
-import { apiFetch, esc, productName, showToast, updateNavBadge } from "./core.js";
+import { apiFetch, esc, productName, renderCurrentView, showToast, updateNavBadge } from "./core.js";
 import { t } from "./i18n.js";
 
 const PENDING_KEY = "gbrain-dock-update-pending";
@@ -56,6 +56,8 @@ function report(result) {
   if (result.outcome === "updated") showToast(t("ub.updated", { version: result.targetVersion }));
   else if (result.outcome === "rolled_back") showToast(t("ub.rolledBack", { error: result.error ?? "" }), "err");
   else showToast(t("ub.failed", { error: result.error ?? "" }), "err");
+  // A page drawn while the update still ran keeps saying "updating" until it is drawn again
+  void renderCurrentView();
 }
 
 function poll(pending) {

@@ -1,6 +1,7 @@
 // /database/private: Dock's own PostgreSQL from the screen. Setting it up runs in the background with progress and
 // can be cancelled (the download continues where it stopped); it ends with the plan of the move, never a password.
 
+import { recorded, startAction, type Action } from "../core/action-log.ts";
 import { makeAppLog } from "../core/app-log.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { applyConfigPatch } from "../commands/config.ts";
@@ -54,14 +55,18 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
     return passwordlessUrl({ ...address, database: made.database });
   };
 
-  const setUp = async (ctx: Ctx, signal: AbortSignal) => {
+  const setUp = async (ctx: Ctx, signal: AbortSignal, action: Action) => {
     // A cancelled run may still be ending while the next one works: only the current one says where things stand
     const report = (next: PrivateServerRun) => void (signal.aborted || (run = next));
     const real = await tlsFetch(ctx);
     const fetch = ((input: string, init?: RequestInit) => real(input, { ...init, signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal })) as typeof real;
     const server = await setUpPrivateServer(
       ctx,
-      ({ phase, pct }) => report({ ...run, step: phase.includes("unpack") ? "unpack" : phase.includes("new database") ? "prepare" : "download", percent: pct }),
+      ({ phase, pct }) => {
+        const step = phase.includes("unpack") ? "unpack" : phase.includes("new database") ? "prepare" : "download";
+        action.step(step);
+        report({ ...run, step, percent: pct });
+      },
       { fetch, signal },
     );
     noteUserStop(ctx);
@@ -103,7 +108,10 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
       cancel = new AbortController();
       const { signal } = cancel;
       run = { ...IDLE, phase: "installing", step: "download" };
-      void setUp(deps.requestCtx(true), signal).catch((error: unknown) => {
+      const started = deps.requestCtx(true);
+      const action = startAction(started, "database.private-setup");
+      void setUp(started, signal, action).then(() => action.done()).catch((error: unknown) => {
+        action.fail(signal.aborted ? "cancelled by the person" : error);
         const message = error instanceof Error ? error.message : String(error);
         const ctx = deps.requestCtx(false);
         makeAppLog(ctx).error("database", message);
@@ -114,7 +122,7 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
     // "Try again" when the database did not come up with Dock
     "POST /database/private/start": async () => {
       const ctx = deps.requestCtx(true);
-      await startPrivateServer(ctx);
+      await recorded(ctx, "database.private-start", {}, () => startPrivateServer(ctx));
       noteUserStop(ctx);
       return ok("database", "applied", { isDone: true }, { apply: true });
     },

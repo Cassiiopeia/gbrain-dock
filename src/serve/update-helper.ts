@@ -1,14 +1,16 @@
 // The part of a self update that has to outlive the old supervisor: `gbrain-dock update-run`, started by the supervisor from
-// gbrain-dock.old.exe after it swapped the files. It waits for the old gbrain-dock to exit, starts the new gbrain-dock exactly like the old one
+// gbrain-dock.old.exe (macOS: the previous app) after it swapped the files. It waits for the old gbrain-dock to exit, starts the new gbrain-dock exactly like the old one
 // was started, and checks that the new engine answers with the target version. When it does not within the timeout the
 // files are put back, the old gbrain-dock is started again and the result says why.
 
+import { startAction } from "../core/action-log.ts";
 import { rmSync } from "node:fs";
 import { isAutostartEnabled, readAutostartChoice, setAutostart, type RegRunner } from "../core/autostart.ts";
 import type { EngineStatus } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { engineApiUrl, uiUrl } from "../core/endpoints.ts";
 import { errorMessage } from "../core/errors.ts";
+import { removeMacStaging, swapMacApps } from "../core/mac-update.ts";
 import { m } from "../core/i18n.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
 import { isHeadless } from "../core/headless.ts";
@@ -69,7 +71,9 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
   const layout = installLayout(ctx);
   const log = new RedactedLog(serverLogPath(ctx));
   const steps: string[] = [];
+  const action = startAction(ctx, `app.${job.mode}`, { from: job.fromVersion, to: job.targetVersion }, { id: job.logId });
   const note = (message: string) => {
+    action.note("helper", { message });
     steps.push(`${ctx.now().toISOString()} ${message}`);
     log.write("update", message);
   };
@@ -132,7 +136,7 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
   }
 
   async function checkAutostart(): Promise<void> {
-    if (ctx.isolated) return;
+    if (ctx.isolated || job.macApp) return;
     try {
       const choice = readAutostartChoice(ctx);
       if (choice?.enabled !== true) return;
@@ -153,6 +157,11 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
     const result: UpdateResultRecord = { outcome, mode: job.mode, fromVersion: job.fromVersion, targetVersion: job.targetVersion, runningVersion, startedAt: job.startedAt, finishedAt: ctx.now().toISOString(), error, steps };
     if (runningVersion) await checkAutostart();
     writeUpdateResult(ctx, result);
+    if (outcome === "updated") action.done({ running: runningVersion });
+    else action.fail(error, { outcome, running: runningVersion });
+    // The previous app is dropped only once a version answers.
+    const leftover = runningVersion && job.macApp ? removeMacStaging(job.macApp.appPath) : null;
+    if (leftover) note(`previous app not removed: ${leftover}`);
     rmSync(updateJobPath(ctx), { force: true });
     if (job.reopenWindow && runningVersion && !isHeadless(ctx)) {
       const url = uiUrl(readSupervisor(ctx)?.uiPort ?? job.uiPort);
@@ -180,6 +189,7 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
     while ((await inUse(job.uiPort)) && Date.now() < portDeadline) await sleep(pollMs);
 
     flag("starting", m("update.step.starting", { version: job.targetVersion }));
+    action.step("starting");
     note(`starting ${job.relaunch.join(" ")}`);
     const first = await startAndVerify(job.targetVersion);
     if (first.ok) {
@@ -189,9 +199,11 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
     note(`new gbrain-dock not healthy: ${first.error}`);
 
     flag("rolling_back", m("update.step.rollingBack"));
+    action.step("rolling_back");
     await endNew(first.child);
     try {
-      swapBack(layout, job.mode === "rollback");
+      if (job.macApp) swapMacApps(job.macApp.appPath, job.macApp.previousPath);
+      else swapBack(layout, job.mode === "rollback");
       if (job.markerBefore) writeMarker(layout, job.markerBefore);
     } catch (e) {
       return await finish("failed", null, `${first.error}; the files could not be put back: ${errorMessage(e)}`);

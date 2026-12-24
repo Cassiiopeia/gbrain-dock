@@ -1,5 +1,7 @@
 // `gbrain-dock serve` composition: one gbrain server, its maintenance queue and the engine API, plus clean shutdown.
 
+import { startAction } from "../core/action-log.ts";
+import { macBundleOf, removeMacStaging } from "../core/mac-update.ts";
 import { existsSync, rmSync } from "node:fs";
 import type { RegRunner } from "../core/autostart.ts";
 import { DockError } from "../core/contract.ts";
@@ -18,7 +20,7 @@ import { MaintenanceQueue } from "./queue.ts";
 import { acquireServeLock, type ServeLock } from "./instance-lock.ts";
 import { AutoUpdater, type AutoUpdaterDeps } from "./auto-update.ts";
 import { SelfUpdater, type SelfUpdateDeps } from "./self-update.ts";
-import { readUpdateResult } from "./update-job.ts";
+import { hasUpdateJob, readUpdateResult } from "./update-job.ts";
 import { createUiToken, readSupervisor, stopRequestPath, supervisorPath, uiTokenPath } from "./runtime.ts";
 import { GbrainServer, type ServerDeps } from "./server.ts";
 import { OllamaService, type OllamaDeps } from "./ollama.ts";
@@ -32,8 +34,7 @@ import { MaintenanceRunner, type MaintenanceDeps } from "../maintenance/runner.t
 import { MaintenanceScheduler } from "../maintenance/schedule.ts";
 import { installGate } from "./quiet.ts";
 import { GbrainUpdater, type GbrainUpdaterDeps } from "./gbrain-updater.ts";
-import { removeDisposableCopies } from "../core/gbrain-restore.ts";
-import { recoverInterruptedUpdate } from "../core/gbrain-update.ts";
+import { recoverGbrainUpdate } from "./gbrain-update-recovery.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
 import { isBrainDatabaseOff } from "../database/private-server.ts";
 import { watchUserStop } from "../database/private-server-with-dock.ts";
@@ -163,24 +164,13 @@ function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, qu
     ollama,
   });
   const hasApiKey = () => llmReady(ctx);
-  const flow = new OnboardingFlow({ tasks, now: ctx.now, log });
+  const flow = new OnboardingFlow({ tasks, now: ctx.now, log, record: () => startAction(ctx, "setup.flow") });
   const watchTickMs = deps.onboarding?.watchTickMs ?? (deps.scheduleTickMs === 0 ? 0 : undefined);
   const onEmbeddingRestored = () => queueStaleEmbed(maintenance);
   const needsApiKey = () => providerNeedsKey(loadConfig(ctx.stateDir));
   const isSetUp = () => inspectBrain(ctx).initialized;
   const watch = new HealthWatch({ tasks, flow, isSetUp, hasApiKey, needsApiKey, tickMs: watchTickMs, onEmbeddingRestored, steady: new Steady((line) => server.log.write("health", line)), now: ctx.now, log });
   return { flow, watch };
-}
-
-async function recoverGbrainUpdate(ctx: Ctx, server: GbrainServer): Promise<void> {
-  try {
-    const recovered = await recoverInterruptedUpdate(ctx, realProcessOps.isAlive);
-    if (recovered) server.log.write("gbrain-update", recovered);
-    for (const path of removeDisposableCopies(ctx)) server.log.write("gbrain-update", `removed a leftover copy: ${path}`);
-  } catch (e) {
-    // The backup folder stays in place for a manual restore; the server start reports a missing gbrain itself.
-    server.log.write("gbrain-update", `recovery after an interrupted update failed: ${errorMessage(e)}`);
-  }
 }
 
 function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Services {
@@ -387,6 +377,9 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   const api = await openEngineApi(ctx, deps, token, services, selfUpdate, (reason) => void control.stop?.(reason));
   writeJsonAtomic(supervisorPath(ctx), { pid: process.pid, uiPort: ctx.config.uiPort, port: ctx.config.port, startedAt: ctx.now().toISOString() });
   server.log.write("gbrain-dock", `supervisor pid ${process.pid} started; engine API and web UI on 127.0.0.1:${ctx.config.uiPort}`);
+  // Leftovers of an interrupted macOS update; a running update keeps its staging folder.
+  const leftover = hasUpdateJob(ctx) ? null : removeMacStaging(macBundleOf(process.execPath));
+  if (leftover) server.log.write("update", `leftovers of an update not removed: ${leftover}`);
   const previous = readUpdateResult(ctx);
   if (previous) server.log.write("gbrain-dock", `last self update: ${previous.outcome} ${previous.fromVersion} -> ${previous.targetVersion} (running ${previous.runningVersion ?? "none"})${previous.error ? `: ${previous.error}` : ""}`);
   startServices(ctx, deps, services);

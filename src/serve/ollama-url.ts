@@ -1,5 +1,6 @@
 // Ollama addresses: OLLAMA_HOST from the configured URL, gbrain's base URL, the installed-model check and saving a moved URL.
 
+import { writeDockConfig } from "../core/config-write.ts";
 import { fixedSetting } from "../core/custom-setup.ts";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -37,7 +38,7 @@ export function saveOllamaCpuOnly(ctx: Ctx): void {
   const dock = readJsonObject(dockFile);
   const dockConfig = dock.state === "ok" ? dock.value : { version: 1 };
   const ollama = (dockConfig.ollama && typeof dockConfig.ollama === "object" ? dockConfig.ollama : {}) as Record<string, unknown>;
-  writeJsonAtomic(dockFile, { ...dockConfig, ollama: { ...ollama, cpuOnly: true } });
+  writeDockConfig(ctx, { ...dockConfig, ollama: { ...ollama, cpuOnly: true } });
 }
 
 /** Save a moved Ollama URL: gbrain-dock config.json, the running ctx, and gbrain's file-plane provider_base_urls.ollama. */
@@ -48,7 +49,7 @@ export function saveOllamaUrl(ctx: Ctx, url: string): void {
   const dock = readJsonObject(dockFile);
   const dockConfig = dock.state === "ok" ? dock.value : { version: 1 };
   const ollama = (dockConfig.ollama && typeof dockConfig.ollama === "object" ? dockConfig.ollama : {}) as Record<string, unknown>;
-  writeJsonAtomic(dockFile, { ...dockConfig, ollama: { ...ollama, url } });
+  writeDockConfig(ctx, { ...dockConfig, ollama: { ...ollama, url } });
   const brainFile = join(ctx.gbrainHome, ".gbrain", "config.json");
   const brain = readJsonObject(brainFile);
   if (brain.state !== "ok") return;

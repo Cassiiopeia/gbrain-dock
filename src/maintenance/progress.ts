@@ -4,7 +4,7 @@
 import type { MaintenanceScope } from "../core/contract.ts";
 import { touchesScope } from "./last-runs.ts";
 import { labels, m } from "../core/i18n.ts";
-import { WORKLOG_FAILURE_PREFIX } from "./worklog.ts";
+import { inCurrentLanguage, WORKLOG_FAILURE_PREFIX } from "./worklog.ts";
 import type { MaintenanceRun, MaintenanceStatus } from "../core/contract.ts";
 import { actionFor, explainFailure, type FailureKind } from "../core/failure-reason.ts";
 import type { MaintenanceProgress, MaintenanceStage, StageState, SummarizeProgress } from "../core/maintenance-progress.ts";
@@ -69,7 +69,8 @@ function summaryStages(run: MaintenanceRun, retentionDays: number, isSummaryEnab
 /** The run with a readable reason on each failed session and on an early stop (raw text stays in the details). */
 function explained(run: MaintenanceRun): MaintenanceRun {
   const stop = run.summarize?.stoppedBy;
-  if (!run.summarize || (!run.summarize.failures.length && !stop)) return run;
+  const worded = { ...run, issues: run.issues.map(inCurrentLanguage), summaryIssues: run.summaryIssues?.map(inCurrentLanguage) };
+  if (!run.summarize || (!run.summarize.failures.length && !stop)) return worded;
   const failures = run.summarize.failures.map((failure) => {
     const { text, hint } = explainFailure(failure.reason);
     return { ...failure, text, hint };
@@ -79,7 +80,7 @@ function explained(run: MaintenanceRun): MaintenanceRun {
   // The stop was recorded with the raw error and the advice in the run's language: both are worded now
   const stoppedBy = stop ? { ...stop, message: explainFailure(stop.message).text, action: actionFor(stop.kind as FailureKind) } : null;
   const explain = (issue: string) => readable.get(issue) ?? (stop && stoppedBy && issue.endsWith(stop.action) ? m("worklog.stopped", { action: stoppedBy.action }) : issue);
-  return { ...run, issues: run.issues.map(explain), summaryIssues: run.summaryIssues?.map(explain), summarize: { ...run.summarize, failures, stoppedBy } };
+  return { ...worded, issues: worded.issues.map(explain), summaryIssues: worded.summaryIssues?.map(explain), summarize: { ...run.summarize, failures, stoppedBy } };
 }
 
 function runView(run: MaintenanceRun, status: MaintenanceStatus, isRunning: boolean): MaintenanceProgress {

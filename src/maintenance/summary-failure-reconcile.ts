@@ -6,7 +6,7 @@ import { m } from "../core/i18n.ts";
 import type { MaintenanceRun } from "../core/contract.ts";
 import type { SummaryFailure } from "../core/maintenance-progress.ts";
 import { summaryStamp } from "./summarizer.ts";
-import { RETENTION_REASON_PREFIX, WORKLOG_FAILURE_PREFIX, contentRoot, localDate, readSessions, readWorklogState, type SessionDoc } from "./worklog.ts";
+import { RETENTION_REASON_PREFIX, WORKLOG_FAILURE_PREFIX, contentRoot, inCurrentLanguage, localDate, readSessions, readWorklogState, type SessionDoc } from "./worklog.ts";
 
 const FIXED_RESULTS = new Set(["ok", "skipped", "running", "failed", "cancelled", "timeout"]);
 
@@ -67,7 +67,7 @@ export function reconcileSummaryFailures(ctx: Ctx, run: MaintenanceRun): boolean
   summary.summarized += recovered;
   summary.unchanged += dropped.length - recovered;
   const droppedIssues = new Set(dropped.map((failure) => `${WORKLOG_FAILURE_PREFIX()}${failure.title}: ${failure.reason}`));
-  run.issues = run.issues.filter((issue) => !droppedIssues.has(issue));
+  run.issues = run.issues.filter((issue) => !droppedIssues.has(inCurrentLanguage(issue)));
   const step = run.steps.find((candidate) => candidate.name === "summarize");
   if (step && isFailureCount(step.result)) step.result = kept.length ? m("runner.02", { length: kept.length }) : summary.stoppedBy ? step.result : "ok";
   return true;

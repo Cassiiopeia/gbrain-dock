@@ -10,12 +10,10 @@ const FILTERS = [["all", t("memory.filterAll")], ["worklog", t("memory.filterWor
 const MODES = [["meaning", t("memory.modeMeaning")], ["exact", t("memory.modeExact")]];
 /** Same as MEMORY_LIMITS on the server. */
 const LIMITS = [20, 50, 100, 200];
-const MODE_HINTS = {
-  meaning: t("memory.hintMeaning"),
-  exact: t("memory.hintExact"),
-};
+/** The text under the search field says what is searched: without embeddings a meaning search matches words only. */
+const modeHint = () => t(state.mode === "exact" ? "memory.hintExact" : state.isKeywordOnly ? "memory.hintKeyword" : "memory.hintMeaning");
 
-const state = { q: "", filter: "all", mode: "meaning", limit: LIMITS[0], items: [], nextOffset: null, shownQuery: "", shownMode: "meaning", error: "", loaded: false };
+const state = { q: "", filter: "all", mode: "meaning", limit: LIMITS[0], items: [], nextOffset: null, shownQuery: "", shownMode: "meaning", error: "", loaded: false, isKeywordOnly: false };
 /** Number of the latest request: late answers to earlier ones are dropped. */
 let request = 0;
 
@@ -29,8 +27,8 @@ function highlightHtml(text, q, mode) {
     .join("");
 }
 
-function rowHtml(item) {
-  const second = item.snippet ? highlightHtml(item.snippet, state.shownQuery, state.shownMode) : esc(item.hint);
+export function memoryRowHtml(item, query = "", mode = "meaning") {
+  const second = item.snippet ? highlightHtml(item.snippet, query, mode) : esc(item.hint);
   return `
     <button type="button" class="mem-row" data-id="${esc(item.id)}">
       <span class="mem-head"><span class="mem-title">${esc(item.title)}</span>${kindChipHtml(item.kind)}<span class="mem-date muted">${esc(dayText(item.date))}</span></span>
@@ -50,7 +48,7 @@ function resultsHtml() {
   if (!state.items.length) return emptyCard(state.shownQuery ? t("memory.noMatch") : t("memory.noItems"));
   return `
     <div class="muted mem-count">${esc(summaryText())}</div>
-    <div class="card set-card mem-list">${state.items.map(rowHtml).join("")}</div>
+    <div class="card set-card mem-list">${state.items.map((item) => memoryRowHtml(item, state.shownQuery, state.shownMode)).join("")}</div>
     ${state.nextOffset !== null ? `<div class="row mem-more"><button class="btn btn-sm" type="button" data-act="more">${t("memory.loadMore")}</button></div>` : ""}`;
 }
 
@@ -68,6 +66,7 @@ async function load(root, { more = false } = {}) {
     state.items = [...(more ? state.items : []), ...added];
     if (more && !added.length) showToast(t("memory.noMoreFound"));
     state.nextOffset = list.nextOffset;
+    state.isKeywordOnly = !!list.isKeywordOnly;
     state.shownQuery = state.q;
     state.shownMode = state.mode;
     state.error = "";
@@ -83,6 +82,7 @@ async function load(root, { more = false } = {}) {
 
 function paint(root) {
   const results = root.querySelector("#mem-results");
+  root.querySelector("#mem-hint").textContent = modeHint();
   results.innerHTML = resultsHtml();
   results.removeAttribute("aria-busy");
 }
@@ -105,6 +105,11 @@ function dropItem(root, item) {
   paint(root);
 }
 
+/** Puts a search into the memory screen; it runs when the screen opens. */
+export function presetMemorySearch(q) {
+  Object.assign(state, { q, filter: "all", items: [], nextOffset: null, error: "", loaded: false });
+}
+
 export async function renderMemory(root, ctx) {
   const fresh = ctx.frame(`
     <p class="muted mem-intro">${t("memory.intro")}</p>
@@ -117,7 +122,7 @@ export async function renderMemory(root, ctx) {
         <div class="segmented" id="mem-mode" role="radiogroup" aria-label="${t("memory.modeAria")}">${modesHtml()}</div>
         <select id="mem-limit" class="select" aria-label="${t("memory.limitAria")}">${limitsHtml()}</select>
       </div>
-      <p class="muted mem-hint" id="mem-hint">${esc(MODE_HINTS[state.mode])}</p>
+      <p class="muted mem-hint" id="mem-hint">${esc(modeHint())}</p>
     </form>
     <div class="chip-row mem-chips" id="mem-chips" role="group" aria-label="${t("memory.kindAria")}">${chipsHtml()}</div>
     <div id="mem-results" aria-live="polite">${skelCard(4)}</div>`);
@@ -138,7 +143,7 @@ export async function renderMemory(root, ctx) {
     });
     root.querySelector("#mem-mode").addEventListener("change", (event) => {
       state.mode = event.target.value;
-      root.querySelector("#mem-hint").textContent = MODE_HINTS[state.mode];
+      root.querySelector("#mem-hint").textContent = modeHint();
       // Without a query the list is just recent items, so the mode does not matter.
       if (state.q) void load(root);
     });

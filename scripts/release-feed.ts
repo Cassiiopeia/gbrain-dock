@@ -4,7 +4,7 @@
 // The update URL points at the immutable release tag (releases/download/v<version>/...), never at "latest".
 // `url` and `sha256` at the top are the Windows exe: the in-place update (`gbrain-dock update --apply`) installs it.
 // `platforms` lists every published binary under its `<process.platform>-<process.arch>` key, so a client picks
-// its own file; the macOS entries are dmg files that are installed by hand.
+// its own file; the macOS entries are the dmg files the app replaces itself from (or a person installs).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { validateFeed } from "../src/core/feed.ts";

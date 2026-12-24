@@ -5,7 +5,9 @@
 
 import { fail, DockError, type CommandResult } from "./core/contract.ts";
 import { makeCtx, type Ctx } from "./core/context.ts";
+import { assertKnownOptions, VALUE_OPTIONS } from "./core/cli-options.ts";
 import { isHeadless } from "./core/headless.ts";
+import { setProcessActor, startAction, type Action } from "./core/action-log.ts";
 import { harnessCommand } from "./commands/harness.ts";
 import { VERSION } from "./version.ts";
 
@@ -15,8 +17,6 @@ export interface ParsedArgs {
   flags: Record<string, string | boolean>;
   isSetRepeated?: boolean;
 }
-
-const VALUE_FLAGS = new Set(["home", "port", "harness", "target", "profile", "folder", "api-key-file", "docs", "ca-file", "set", "tail", "source", "channel", "steps", "from", "url", "store", "name", "scope", "project", "handle", "display-name", "contact", "memo", "member", "token-id", "lines", "id", "q", "brains", "person", "read", "write", "out", "file", "device"]);
 
 export function parseArgs(argv: string[]): ParsedArgs {
   const positionals: string[] = [];
@@ -30,7 +30,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
       // One value per flag name: a second --set would silently drop the first, so mark it for refusal.
       if (name === "set" && name in flags) isSetRepeated = true;
       if (eq > 0) flags[name] = arg.slice(eq + 1);
-      else if (VALUE_FLAGS.has(name) && i + 1 < argv.length) flags[name] = argv[++i];
+      else if (VALUE_OPTIONS.has(name) && i + 1 < argv.length) flags[name] = argv[++i];
       else flags[name] = true;
     } else if (arg === "-v" || arg === "-h") flags[arg === "-v" ? "version" : "help"] = true;
     else positionals.push(arg);
@@ -167,17 +167,31 @@ export function parsePortFlag(value: string | boolean | undefined): number | und
 export async function run(argv: string[]): Promise<{ result: CommandResult; exitCode: number }> {
   const args = parseArgs(argv);
   let commandResult: CommandResult;
+  let writeHome: string | undefined;
+  let action: Action | undefined;
+  setProcessActor(args.command === "serve" || args.command === "launch" ? "app" : `cli:${args.command}`);
   try {
+    assertKnownOptions(argv);
     const ctx = makeCtx({
       home: typeof args.flags.home === "string" ? args.flags.home : undefined,
       apply: args.flags.apply === true,
       port: parsePortFlag(args.flags.port),
     });
+    // A command that may write says whose home it works on.
+    if (ctx.apply) writeHome = ctx.home;
+    // The update helper continues the job its update started
+    if (ctx.apply && args.command !== "update-run") {
+      const verb = /^[a-z-]+$/.test(args.positionals[0] ?? "") ? `.${args.positionals[0]}` : "";
+      action = startAction(ctx, `cli.${args.command}${verb}`, { version: VERSION });
+    }
     commandResult = await dispatch(ctx, args);
   } catch (e) {
     // Top-level boundary: every error becomes the JSON failure envelope the CLI prints.
     commandResult = fail(args.command, e);
   }
+  if (commandResult.ok) action?.done({ code: commandResult.code });
+  else action?.fail(commandResult.error?.message ?? commandResult.code, { code: commandResult.code });
+  if (writeHome) commandResult = { ...commandResult, home: writeHome };
   return { result: commandResult, exitCode: commandResult.ok ? 0 : 1 };
 }
 

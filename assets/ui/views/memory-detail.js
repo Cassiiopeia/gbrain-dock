@@ -33,7 +33,8 @@ export function dayText(iso) {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("sv-SE");
 }
 
-function readOnlyHtml() {
+function readOnlyHtml(item) {
+  if (item.isKeptAsIs) return `<div class="mem-readonly"><div class="muted">${t("memoryDetail.keptAsIs")}</div></div>`;
   return `<div class="mem-readonly"><strong>${t("memoryDetail.readOnlyTitle")}</strong><div class="muted">${t("memoryDetail.readOnlyText")}</div></div>`;
 }
 
@@ -41,14 +42,15 @@ function detailBodyHtml(item, page) {
   const cut = page.truncated ? `<div class="muted">${t("memoryDetail.truncated")}</div>` : "";
   return `
     <div class="mem-detail-meta">${kindChipHtml(item.kind)}<span class="muted">${esc(dayText(item.date))}</span>${item.hint ? `<span class="muted">${esc(item.hint)}</span>` : ""}</div>
-    ${item.deletable ? "" : readOnlyHtml()}
+    ${item.deletable ? "" : readOnlyHtml(item)}
     ${page.text ? `<pre class="mono mem-text">${esc(page.text)}</pre>` : `<div class="muted">${t("memoryDetail.noBody")}</div>`}${cut}`;
 }
 
 function showDetail(item, page, onDeleted) {
   const footer = [{ label: t("memoryDetail.close"), cls: "btn-ghost", onClick: closeModal }];
   if (item.deletable) footer.push({ label: t("memoryDetail.delete"), cls: "btn-danger", onClick: () => confirmDelete(item, page, onDeleted) });
-  else {
+  // The document index belongs to a gbrain that Dock manages
+  else if (!item.isKeptAsIs) {
     footer.push({
       label: t("memoryDetail.openDocIndex"),
       cls: "btn-primary",

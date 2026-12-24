@@ -1,6 +1,7 @@
 // "Back up now" for both engines. The brain folder is copied (and the database dumped) while the server is
 // stopped; the copy is opened and counted afterwards, and only a matching one gets its final name.
 
+import type { Action } from "../core/action-log.ts";
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { brainDir, inspectBrain } from "../core/brain.ts";
@@ -15,6 +16,7 @@ import { isInsideFolder, readFolderMarks } from "../database/move-back-sources.t
 import { brainCounts } from "../database/move-back.ts";
 import { measureFolder } from "../onboarding/brain-discovery.ts";
 import { freeBytesAt } from "../uninstall/backup.ts";
+import { countFactRows } from "./count-facts.ts";
 import { dumpDatabase, dumpedCounts, serverMajor, tableCounts } from "./postgres.ts";
 import { ownServerToolFolders } from "../database/private-server.ts";
 import { findPostgresTools, type PostgresTools } from "./postgres-tools.ts";
@@ -32,6 +34,8 @@ export interface BackupDeps {
   freeBytes?: (path: string) => number | null;
   tools?: (serverMajor: number) => Promise<PostgresTools>;
   onStep?: (step: "copy" | "check") => void;
+  /** gbrain-dock.log record of this job: counts and the restore steps the screen does not show */
+  record?: Action;
 }
 
 interface BrainConfig {
@@ -56,10 +60,12 @@ export function compareGbrainVersions(a: string, b: string): number {
   return 0;
 }
 
-/** Totals and each source on its own, in one flat list. */
-export async function flatCounts(runner: GbrainRunner): Promise<Record<string, number>> {
+/** Totals and each source on its own, in one flat list. factsRule says how facts were counted (BackupInfo.factsRule). */
+export async function flatCounts(runner: GbrainRunner, { countsFactRows = true } = {}): Promise<{ counts: Record<string, number>; factsRule?: 2 }> {
   const { pagesBySource, ...totals } = await brainCounts(runner);
-  return { ...totals, ...Object.fromEntries(Object.entries(pagesBySource).map(([id, pages]) => [`pages in ${id}`, pages])) };
+  const factRows = countsFactRows ? await countFactRows(runner) : null;
+  const counts = { ...totals, ...(factRows === null ? {} : { facts: factRows }), ...Object.fromEntries(Object.entries(pagesBySource).map(([id, pages]) => [`pages in ${id}`, pages])) };
+  return { counts, factsRule: factRows === null ? undefined : 2 };
 }
 
 export function assertSameCounts(expected: Record<string, number>, found: Record<string, number>): void {
@@ -76,14 +82,14 @@ async function outsideSourceFolders(runner: GbrainRunner, brain: string): Promis
 }
 
 /** Opens a throwaway copy of the copied brain and counts it: opening changes files, the backup must not. */
-async function openedCounts(ctx: Ctx, deps: BackupDeps, partial: string): Promise<Record<string, number>> {
+async function openedCounts(ctx: Ctx, deps: BackupDeps, partial: string, countsFactRows: boolean): Promise<Record<string, number>> {
   const home = join(partial, "verify");
   const folder = join(home, ".gbrain");
   cpSync(join(partial, BRAIN_PART), folder, { recursive: true });
   const configPath = join(folder, "config.json");
   writeFileSync(configPath, JSON.stringify({ ...JSON.parse(readFileSync(configPath, "utf8")), database_path: join(folder, "brain.pglite") }));
   try {
-    return await flatCounts(deps.runner({ ...ctx, gbrainHome: home }));
+    return (await flatCounts(deps.runner({ ...ctx, gbrainHome: home }), { countsFactRows })).counts;
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -113,7 +119,8 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
     deps.onStep?.("copy");
     const taken = await deps.runJob("back up the brain", async () => {
       const runner = deps.runner(ctx);
-      const counts = engine === "postgres" ? await tableCounts(url, password) : await flatCounts(runner);
+      // PostgreSQL counts rows already
+      const { counts, factsRule }: { counts: Record<string, number>; factsRule?: 2 } = engine === "postgres" ? { counts: await tableCounts(url, password) } : await flatCounts(runner);
       const gbrain = await gbrainVersion(runner);
       const schema = (await runner.run(["config", "get", "version"])).stdout.trim().split("\n")[0] ?? "";
       const outsideFolders = await outsideSourceFolders(runner, brain);
@@ -124,12 +131,13 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
       cpSync(brain, join(partial, BRAIN_PART), { recursive: true, filter: (src) => isBrainBackupPath(brain, src) && !basename(src).startsWith(GRADUATED_PREFIX) });
       if (storagePath) cpSync(storagePath, join(partial, STORAGE_PART), { recursive: true });
       if (tools) await dumpDatabase(ctx, tools, url, password, join(partial, DUMP_PART));
-      return { counts, gbrain, schema, outsideFolders, marks };
+      return { counts, factsRule, gbrain, schema, outsideFolders, marks };
     });
     deps.onStep?.("check");
-    assertSameCounts(taken.counts, tools ? await dumpedCounts(ctx, tools, url, join(partial, DUMP_PART)) : await openedCounts(ctx, deps, partial));
+    deps.record?.note("counts", taken.counts);
+    assertSameCounts(taken.counts, tools ? await dumpedCounts(ctx, tools, url, join(partial, DUMP_PART)) : await openedCounts(ctx, deps, partial, !!taken.factsRule));
     const info: BackupInfo = {
-      createdAt: ctx.now().toISOString(), engine, gbrainVersion: taken.gbrain, schemaVersion: taken.schema, counts: taken.counts,
+      createdAt: ctx.now().toISOString(), engine, gbrainVersion: taken.gbrain, schemaVersion: taken.schema, counts: taken.counts, factsRule: taken.factsRule,
       bytes: measureFolder(partial).sizeBytes,
       excludedStorage: storage?.backend && storage.backend !== "local" ? storage.backend : null,
       storagePath,

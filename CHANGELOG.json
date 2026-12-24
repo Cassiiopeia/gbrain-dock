@@ -1,14 +1,73 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T03:55:43Z",
-    "currentVersion": "0.35.1",
+    "lastUpdated": "2026-12-24T09:11:16Z",
+    "currentVersion": "0.36.2",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 68
+    "totalReleases": 71
   },
   "releases": [
+    {
+      "version": "0.36.2",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 546,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Bug fixes**\n- Backups count every saved fact, including facts without a date, so a restore that lost one is now noticed. Backups made earlier restore as before.\n- With search by meaning switched off, the Memory screen says that only words are searched, and \"Show more\" appears only when there is another result.\n- A test setup with its own home folder no longer makes the Codex hook run the gbrain of your account.",
+      "parsed_changes": {
+        "a_test_setup_with_its_own_home_folder_no_longer_makes_the_codex_hook_run_the_gbrain_of_your_account": {
+          "title": "A test setup with its own home folder no longer makes the Codex hook run the gbrain of your account.",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "0.36.1",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 537,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**New features**\n- The log now records how each long job went (database move, backup, restore, setup, uninstall, update): each step, how long it took, row counts and why it ended. A failure message on screen shows the log number to look for.\n- The log records changed settings with the old and new value and where the change came from. Passwords, keys, page text and conversations are not written.\n\n**Bug fixes**\n- With \"Use as is\" for a gbrain you already had, the dashboard and the header show it as a normal, running state with its latest memories and a search.\n- Stored work summary lines are shown in the language on screen.",
+      "parsed_changes": {
+        "stored_work_summary_lines_are_shown_in_the_language_on_screen": {
+          "title": "Stored work summary lines are shown in the language on screen.",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "0.36.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 533,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**New features**\n- macOS users on 0.35.1 or earlier: download this version's dmg and replace the app once by hand. From 0.36.0 on, the Mac app updates itself from the Updates screen (and automatically when that is switched on).\n- The new version is checked before it is installed (signature, developer, Gatekeeper, version). If it does not start, the previous version comes back.\n\n**Bug fixes**\n- Moving back from PostgreSQL to the built-in database no longer loses saved facts and forgotten-fact records, and lists what cannot be moved before it starts.\n- After \"Use as is\" with a gbrain you already had, the Memory screen reads and searches it.\n- Another brain's gbrain server is no longer reported as holding your brain.\n- The command line refuses unknown options, so a mistyped `--home` can no longer change your real settings, and a command that writes says which home it used.\n- Custom setup refuses more shapes of secret keys.",
+      "parsed_changes": {
+        "after__use_as_is__with_a_gbrain_you_already_had__the_memory_screen_reads_and_searches_it": {
+          "title": "After \"Use as is\" with a gbrain you already had, the Memory screen reads and searches it.",
+          "items": []
+        },
+        "another_brain_s_gbrain_server_is_no_longer_reported_as_holding_your_brain": {
+          "title": "Another brain's gbrain server is no longer reported as holding your brain.",
+          "items": []
+        },
+        "custom_setup_refuses_more_shapes_of_secret_keys": {
+          "title": "Custom setup refuses more shapes of secret keys.",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.35.1",
       "project_type": "node",

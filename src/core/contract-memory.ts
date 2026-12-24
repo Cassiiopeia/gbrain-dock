@@ -1,4 +1,4 @@
-// Types of the memory API (GET /memory, GET /memory/page, POST /memory/delete): what gbrain holds, as the memory screen shows it.
+// Types of the memory API (GET /memory, GET /memory/own, GET /memory/page, POST /memory/delete): what gbrain holds, as the memory screen shows it.
 
 export type MemoryKind = "worklog" | "session" | "doc" | "note" | "fact";
 
@@ -33,12 +33,28 @@ export interface MemoryItem {
   text: string | null;
   /** false for documents of a document folder: this connection may not delete them. */
   deletable: boolean;
+  /** The brain is the user's own, used as is: only read from here. */
+  isKeptAsIs?: boolean;
 }
 
 export interface MemoryList {
   items: MemoryItem[];
   /** Offset to ask for the next rows; null when there are no more. */
   nextOffset: number | null;
+  /** The brain has no search by meaning: a query is matched by words only. */
+  isKeywordOnly?: boolean;
+}
+
+/** What the dashboard shows of a gbrain used as is. */
+export interface MemoryHome {
+  /** Another gbrain command holds the brain: nothing could be read right now. */
+  isBusy: boolean;
+  /** null while the brain is in use. */
+  pages: number | null;
+  /** Where the brain is; the engine's name when it has no folder. */
+  brain: string;
+  isServerOn: boolean;
+  recent: MemoryItem[];
 }
 
 export interface MemoryPage {

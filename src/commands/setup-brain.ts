@@ -1,6 +1,8 @@
 // gbrain-side work of `gbrain-dock setup`: installing gbrain, brain init, AI settings and the MCP token.
 
-import { startPrivateServer } from "../database/private-server.ts";
+import { shareWithBrain, startPrivateServer } from "../database/private-server.ts";
+import { brainPages } from "../database/checks.ts";
+import { databasePassword } from "../core/database-secret.ts";
 import { saveConfigValues } from "../core/download.ts";
 import { HIGHLIGHT_IDS } from "../core/highlights.ts";
 import { existsSync } from "node:fs";
@@ -17,6 +19,7 @@ import { installGbrainPackage } from "../core/runtime-install.ts";
 import { setSecret } from "../core/secrets.ts";
 import { hostPlatform, type Platform } from "../core/platform.ts";
 import { recordCreated } from "../uninstall/manifest.ts";
+import { readBrainHolder } from "../serve/brain-holder.ts";
 
 /** `bun install -g <ref>` without git; picks an npm registry that answers and applies the update TLS settings. */
 export async function realInstallGbrain(ctx: Ctx, bun: string, ref: string): Promise<{ ok: boolean; detail: string }> {
@@ -115,11 +118,18 @@ export async function initBrain(ctx: Ctx, gbrain: GbrainRunner, url?: string, is
   }
 }
 
-/** Chosen and gone since: making the built-in brain instead would be a choice nobody made. */
-export async function privateBrainUrl(ctx: Ctx): Promise<string> {
-  const url = await startPrivateServer(ctx);
-  if (!url) throw new Error(m("setup.privateServerGone"));
-  return url;
+/** The brain where the first setup chose it: Dock's own server, the person's server, or the built-in database. */
+export async function initChosenBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
+  const { newBrain, url } = ctx.config.database;
+  if (newBrain === "private") {
+    const own = await startPrivateServer(ctx);
+    // Chosen and gone since: making the built-in brain instead would be a choice nobody made
+    if (!own) throw new Error(m("setup.privateServerGone"));
+    await shareWithBrain(ctx);
+    return initBrain(ctx, gbrain, own);
+  }
+  if (newBrain === "existing" && url) return initBrain(ctx, gbrain, url, (await brainPages(url, databasePassword(ctx) ?? "")) !== null);
+  await initBrain(ctx, gbrain);
 }
 
 /** This computer's own file only; gbrain takes the switch from there or from the database. */
@@ -145,7 +155,10 @@ export function assertSetupTarget(ctx: Ctx): void {
 export async function issueMcpToken(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
   const name = ctx.config.gbrain.tokenName;
   const list = await gbrain.run(["auth", "list", "--json"], { timeoutMs: 120_000 });
-  if (list.exitCode !== 0 || !Array.isArray(list.json)) throw new Error(m("setup.authListFailed"));
+  if (list.exitCode !== 0 || !Array.isArray(list.json)) {
+    const holder = readBrainHolder(ctx);
+    throw new Error(holder?.isServe ? m("setup.brainHeld", { pid: holder.pid }) : m("setup.authListFailed"));
+  }
   const rows = list.json as { name?: string; status?: string }[];
   if (rows.some((row) => row.name === name && row.status === "active")) {
     assertSetupTarget(ctx);

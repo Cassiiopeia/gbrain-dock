@@ -1,6 +1,7 @@
 // Dock's own PostgreSQL over the life of Dock: started with it, started again when it dies, left off while the person
 // keeps it off, stopped when Dock ends.
 
+import { startAction } from "../core/action-log.ts";
 import { makeAppLog } from "../core/app-log.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -50,15 +51,27 @@ export async function startWithDock(ctx: Ctx): Promise<void> {
   if (retry) clearTimeout(retry);
   retry = null;
   const began = stops;
+  // The work log gets a start that had something to start; retries of one that failed go to Dock's log alone
+  const isDown = isPrivateServerSetUp(ctx) && !isStoppedByUser(ctx) && !isProcessAlive(ctx);
+  const action = startError === null && isDown ? startAction(ctx, "database.private-start", { reason: "not running" }) : null;
   try {
     await startServer(ctx, false, START_LOCK_WAIT_MS);
+    if (startError !== null) startAction(ctx, "database.private-start", { reason: "tried again after a failed start" }).done();
+    action?.done();
     startError = null;
   } catch (error) {
     // Dock goes on: what needs the database says so itself, and the start is tried again
+    action?.fail(error);
     startError = errorMessage(error);
     makeAppLog(ctx).error("database", `${errorMessage(error)} (trying again in ${RETRY_MS / 1000} s)`);
   }
   if (began === stops) lookAgain(ctx, startError ? RETRY_MS : ALIVE_MS);
+}
+
+/** The number alone is cheap to ask; the health watch also checks whose process it is. */
+function isProcessAlive(ctx: Ctx): boolean {
+  const pid = postmasterPid(serverLayout(ctx));
+  return pid !== null && realProcessOps.isAlive(pid);
 }
 
 /** A failed start is tried again; a database that died since is started again. */
@@ -71,9 +84,7 @@ function lookAgain(ctx: Ctx, delayMs: number): void {
       startError = null;
       return lookAgain(ctx, ALIVE_MS);
     }
-    // The number alone is cheap to ask; the health watch also checks whose process it is
-    const pid = postmasterPid(serverLayout(ctx));
-    const isFine = !startError && (!isPrivateServerSetUp(ctx) || (pid !== null && realProcessOps.isAlive(pid)));
+    const isFine = !startError && (!isPrivateServerSetUp(ctx) || isProcessAlive(ctx));
     if (isFine) return lookAgain(ctx, delayMs);
     void startWithDock(ctx);
   }, delayMs);

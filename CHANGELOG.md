@@ -1,7 +1,35 @@
 # Changelog
 
-**Current version:** 0.35.1  
-**Last updated:** 2026-12-24T03:55:43Z  
+**Current version:** 0.36.2  
+**Last updated:** 2026-12-24T09:11:16Z  
+
+---
+
+## [0.36.2] - 2026-12-24
+
+**PR:** #546  
+
+**A test setup with its own home folder no longer makes the Codex hook run the gbrain of your account.**
+
+---
+
+## [0.36.1] - 2026-12-24
+
+**PR:** #537  
+
+**Stored work summary lines are shown in the language on screen.**
+
+---
+
+## [0.36.0] - 2026-12-24
+
+**PR:** #533  
+
+**After "Use as is" with a gbrain you already had, the Memory screen reads and searches it.**
+
+**Another brain's gbrain server is no longer reported as holding your brain.**
+
+**Custom setup refuses more shapes of secret keys.**
 
 ---
 

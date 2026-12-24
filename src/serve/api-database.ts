@@ -1,6 +1,7 @@
 // /database/*: check a PostgreSQL server, move the PGlite brain there, recover an interrupted move, go back.
 // Every gbrain call runs as a queued job: the gbrain server is stopped meanwhile (PGlite has one writer).
 
+import { startAction, withLogId, type Action } from "../core/action-log.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -11,7 +12,7 @@ import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { parseAddress, passwordlessUrl, isThisComputer } from "../database/address.ts";
 import { checkDatabase, databaseBytes, isTargetHalfSetUp, pagesSince } from "../database/checks.ts";
 import { lastAddress, listKeptCopies, noteDatabase, readDatabaseUrl } from "../database/kept-copies.ts";
-import { moveBack } from "../database/move-back.ts";
+import { moveBack, type BrainCounts } from "../database/move-back.ts";
 import { readInventory } from "../database/move-back-inventory.ts";
 import { MoveRefusal } from "../database/move-refusal.ts";
 import { connectMovedBrain, keepOwedConnection } from "../database/move-back-connection.ts";
@@ -45,7 +46,7 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler> {
   let run: DatabaseRun = IDLE;
   /** Held in memory until the move starts, so a check that is never followed by a move stores nothing. */
-  let checked: { url: string; password: string; planHash: string } | null = null;
+  let checked: { url: string; password: string; planHash: string; counts: move.MoveCounts } | null = null;
   const isSupported = (deps.platform ?? process.platform) !== "win32";
   const makeRunner = deps.runner ?? makeGbrainRunner;
 
@@ -55,13 +56,15 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
   };
 
   /** Starts a job and answers at once; the screen follows GET /database. */
-  const startInBackground = (phase: DatabaseRun["phase"], label: string, task: (ctx: Ctx, runner: GbrainRunner) => Promise<void>, after?: () => Promise<unknown>) => {
+  const startInBackground = (phase: DatabaseRun["phase"], name: string, label: string, task: (ctx: Ctx, runner: GbrainRunner, action: Action) => Promise<void>, after?: () => Promise<unknown>) => {
     requireFree();
     run = { ...IDLE, phase };
     const ctx = deps.requestCtx(true);
-    void deps.runJob(label, async () => task(ctx, makeRunner(ctx))).then(after).catch((error) => {
+    const action = startAction(ctx, `database.${name}`, {}, { secrets: () => [databasePassword(ctx)] });
+    void deps.runJob(label, async () => task(ctx, makeRunner(ctx), action)).then(() => (action.done(), after?.())).catch((error) => {
       const refusal = error instanceof MoveRefusal ? { reason: error.reason, values: error.values } : null;
-      run = { ...run, phase: "failed", error: messageOf(error), refusal };
+      action.fail(error, { refusal: refusal?.reason });
+      run = { ...run, phase: "failed", error: withLogId(messageOf(error), action.id), refusal };
     });
     return ok("database", "started", { started: true }, { apply: true });
   };
@@ -84,7 +87,10 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     await deps.reconnectTools(ctx).catch((error: unknown) => keepOwedConnection(ctx, error)); // the move stays done
   };
 
-  const onStep = (step: move.MoveStep) => void (run = { ...run, step });
+  const onStep = (action: Action) => (step: move.MoveStep) => {
+    action.step(step);
+    run = { ...run, step };
+  };
 
   const currentDatabase = (ctx: Ctx): string | null => {
     if (inspectBrain(ctx).engine !== "postgres") return null;
@@ -134,7 +140,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
   /** The plan of a move into Dock's own server, kept for POST /database/move like a checked address. */
   const offerMove = async (ctx: Ctx, url: string, password: string) => {
     const plan = await deps.runJob("check the move to PostgreSQL", () => move.planAfterSync(makeRunner(ctx), url, password));
-    checked = plan.blockers.length ? null : { url, password, planHash: plan.planHash };
+    checked = plan.blockers.length ? null : { url, password, planHash: plan.planHash, counts: plan.counts };
     return plan;
   };
 
@@ -159,7 +165,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       if (answer.checks.every((check) => check.isOk)) {
         const url = passwordlessUrl(address);
         answer.plan = await deps.runJob("check the move to PostgreSQL", () => move.planAfterSync(makeRunner(ctx), url, password));
-        if (!answer.plan.blockers.length) checked = { url, password, planHash: answer.plan.planHash };
+        if (!answer.plan.blockers.length) checked = { url, password, planHash: answer.plan.planHash, counts: answer.plan.counts };
       }
       return ok("database", "status", answer);
     },
@@ -205,12 +211,14 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     "POST /database/move": async (req) => {
       const { planHash } = await body<{ planHash: string }>(req);
       if (!checked || checked.planHash !== planHash) throw new DockError("bad_request", "check the server again first");
-      const { url, password } = checked;
-      return startInBackground("moving", "move the brain to PostgreSQL", async (ctx, runner) => {
+      const { url, password, counts } = checked;
+      return startInBackground("moving", "move", "move the brain to PostgreSQL", async (ctx, runner, action) => {
+        action.note("before", { ...counts });
         await storeDatabasePassword(ctx, password);
         noteDatabase(ctx, url);
         try {
-          await move.startMove(ctx, runner, url, planHash, onStep);
+          const moved = await move.startMove(ctx, runner, url, planHash, onStep(action));
+          action.note("after", { ...moved.after, samplesMatching: moved.samplesMatching, samplesTotal: moved.samplesTotal });
         } catch (error) {
           // Kept only when the move can still be continued
           if (!move.isInterrupted(await move.moveStatus(runner))) forgetDatabasePassword(ctx);
@@ -221,19 +229,19 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       });
     },
     "POST /database/inspect": async () =>
-      startInBackground("recovering", "look at the interrupted move", async (ctx, runner) => {
+      startInBackground("recovering", "inspect", "look at the interrupted move", async (ctx, runner) => {
         const stopReason = await whyNotContinue(ctx, runner);
         run = { ...IDLE, canContinue: !stopReason, stopReason };
       }),
     "POST /database/continue": async () =>
-      startInBackground("moving", "continue the move to PostgreSQL", async (ctx, runner) => {
+      startInBackground("moving", "continue", "continue the move to PostgreSQL", async (ctx, runner, action) => {
         // Asked again here: something may have changed since the screen was drawn
         const stopReason = await whyNotContinue(ctx, runner);
         if (stopReason) {
           run = { ...IDLE, canContinue: false, stopReason };
           return;
         }
-        await move.continueMove(ctx, runner, onStep);
+        await move.continueMove(ctx, runner, onStep(action));
         run = { ...run, phase: "done" };
       }),
     // The person read what going back would drop and stays: only the question goes away, gbrain is not called
@@ -255,7 +263,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       requireFree();
       const isOnPostgres = inspectBrain(deps.requestCtx(false)).engine === "postgres";
       if (!isOnPostgres) throw new DockError("bad_request", "the brain is not on PostgreSQL");
-      return startInBackground("movingBack", "move the brain back to the built-in database", async (ctx, runner) => {
+      return startInBackground("movingBack", "move-back", "move the brain back to the built-in database", async (ctx, runner, action) => {
         const folder = brainDir(ctx);
         const { database_url: databaseUrl } = JSON.parse(readFileSync(join(folder, "config.json"), "utf8")) as { database_url: string };
         const size = await databaseBytes(databaseUrl, databasePassword(ctx) ?? "");
@@ -266,7 +274,11 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
           // Now, not after the job: re-embedding may take hours and can be cut off
           await connect(ctx, runner);
         };
-        const moved = await moveBack(ctx, runner, { brainDir: folder, databaseBytes: size, onSwitched }, (step) => void (run = { ...run, step }));
+        const onCounts = (stage: string, counts: BrainCounts) => action.note(stage, { ...counts });
+        const moved = await moveBack(ctx, runner, { brainDir: folder, databaseBytes: size, onSwitched, onCounts }, (step) => {
+          action.step(step);
+          run = { ...run, step };
+        });
         run = { ...IDLE, phase: "done", keptFolder: moved.asideDir, isSearchLimited: moved.isSearchLimited };
       }, reconnectAfterMove);
     },
@@ -279,7 +291,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     // Cancel an interrupted move, or go back after a finished one
     "POST /database/go-back": async (req) => {
       const { expect } = await body<{ expect?: string }>(req);
-      return startInBackground("recovering", "go back to the built-in database", async (ctx, runner) => {
+      return startInBackground("recovering", "go-back", "go back to the built-in database", async (ctx, runner) => {
         const loss = await move.rollbackMove(ctx, runner, expect);
         if (!loss) forgetDatabasePassword(ctx);
         run = { ...IDLE, loss };

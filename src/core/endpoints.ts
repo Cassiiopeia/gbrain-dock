@@ -6,7 +6,7 @@ import { GITHUB_REPO } from "./product.ts";
 
 /** latest.json attached to the newest GitHub Release of this project. */
 export const DEFAULT_UPDATE_SOURCE = `https://github.com/${GITHUB_REPO}/releases/latest/download/latest.json`;
-/** Release page shown when an update cannot be applied in place (macOS: download the new dmg). */
+/** Release page shown when an update cannot be applied in place (macOS: an app that cannot replace itself). */
 export const RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`;
 /** Public npm registry (gbrain's dependencies); config.network.npmRegistry replaces it, e.g. with a company mirror. */
 export const PUBLIC_NPM_REGISTRY = "https://registry.npmjs.org";

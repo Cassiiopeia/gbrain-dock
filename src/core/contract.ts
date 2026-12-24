@@ -20,6 +20,8 @@ export interface CommandResult<T = unknown> {
   error?: { code: string; message: string; hint?: string };
   /** Human hint for the next step (a command line or an instruction). */
   next?: string | null;
+  /** The user home a command with --apply worked on. */
+  home?: string;
   contract_version: number;
 }
 
@@ -128,6 +130,7 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "POST", path: "/api/v1/sessions/cleanup/keep", cli: "gbrain-dock sessions keep <session id> --apply", data: "SessionCleanupPlan" },
   { method: "POST", path: "/api/v1/sessions/cleanup/restore", cli: "gbrain-dock sessions restore --apply", data: "SessionRestoreResult" },
   { method: "GET", path: "/api/v1/memory", cli: "(search or list what gbrain holds)", body: "?q&filter&offset", data: "MemoryList" },
+  { method: "GET", path: "/api/v1/memory/own", cli: "(facts and latest memories of a gbrain used as is)", data: "MemoryHome" },
   { method: "GET", path: "/api/v1/memory/page", cli: "(one stored page)", body: "?slug&source", data: "MemoryPage" },
   { method: "POST", path: "/api/v1/memory/delete", cli: "(delete one page or fact)", body: "MemoryDeleteRequest", data: "MemoryDeleteResult" },
   { method: "GET", path: "/api/v1/logs/merged", cli: "(merged log view)", body: "?limit&cursor&order&sources&level&since&until&q", data: "LogPage" },

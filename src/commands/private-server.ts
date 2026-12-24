@@ -1,6 +1,7 @@
 // gbrain-dock private-server [status|setup|start|stop]: the PostgreSQL that GBrain-Dock runs for the person.
 // setup goes from nothing to a running server and, when there is no brain yet, makes the brain in it.
 
+import { recorded } from "../core/action-log.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { DockError, ok, type CommandResult } from "../core/contract.ts";
@@ -40,12 +41,12 @@ export async function privateServerCommand(ctx: Ctx, args: ParsedArgs): Promise<
   const action = args.positionals[0] ?? "status";
   if (action === "status") return ok("private-server", "status", await privateServerState(ctx));
   if (action === "start") {
-    const url = await startPrivateServer(ctx);
+    const url = await recorded(ctx, "database.private-start", {}, () => startPrivateServer(ctx));
     if (!url) throw new DockError("bad_arguments", "there is no database to start yet", "gbrain-dock private-server setup --apply");
     return ok("private-server start", "applied", await privateServerState(ctx), { apply: true });
   }
   if (action === "stop") {
-    await stopPrivateServer(ctx, { isByUser: true });
+    await recorded(ctx, "database.private-stop", { reason: "turned off by the person" }, () => stopPrivateServer(ctx, { isByUser: true }));
     return ok("private-server stop", "applied", await privateServerState(ctx), { apply: true });
   }
   if (action !== "setup") throw new DockError("bad_arguments", `unknown private-server action: ${action}`, USAGE);

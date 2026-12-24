@@ -2,6 +2,7 @@
 // CommandResult envelope. Every /api request must carry X-GBRAIN-DOCK-Token with the content of <stateDir>/run/ui-token.
 // Paths outside /api/v1 go to the optional UI mount (the management web UI), which shares the port and token.
 
+import { runAsActor } from "../core/action-log.ts";
 import { metricsRoutes } from "./api-metrics.ts";
 import { storeRoutes } from "./api-stores.ts";
 import { ENGINE_API_PREFIX, ENGINE_TOKEN_HEADER, fail, ok, DockError, type CommandResult, type HarnessRequest, type SetupRequest } from "../core/contract.ts";
@@ -368,7 +369,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     const handler = routes[route];
     if (!handler) return json(fail("api", new DockError("not_found", `no route ${route}`)), 404);
     try {
-      const answer = await handler(req, url);
+      const answer = await runAsActor(/^\w+ \/(setup|onboarding)\//.test(route) ? "setup" : "screen", () => handler(req, url));
       if (!answer.ok) deps.log?.warn("api", `${route} -> ${answer.code}: ${answer.error?.message ?? ""}`);
       return json(answer);
     } catch (e) {

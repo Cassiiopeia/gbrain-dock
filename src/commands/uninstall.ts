@@ -4,6 +4,7 @@
 // The data stays unless chosen: --remove-data (gbrain-dock settings, API key, logs), --remove-brain (saved pages and memories),
 // --remove-ollama (Ollama and models). --ask opens a window to choose them (what the Uninstall button of Apps & features runs).
 
+import { runRecordedStep, startAction, type Action } from "../core/action-log.ts";
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
@@ -211,22 +212,25 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   // Nothing is deleted when the copy of what goes does not fit; the copy is made first, while the connection records still exist
   if (view.backup.isNeeded && !view.backup.isEnoughSpace) throw new DockError("not_enough_disk_space", m("uninstall.error.diskSpace", { needed: String(view.backup.bytes), free: String(view.backup.freeBytes ?? 0), dir: view.backup.dir }), "free disk space or run without deleting the data");
   const problems: string[] = [];
+  let record: Action | null = startAction(ctx, "uninstall", { ...choices });
   const attempt = async (label: string, run: () => Promise<unknown>): Promise<boolean> => {
+    record?.step(label);
     try {
       await run();
       return true;
     } catch (e) {
       // One failed step must not leave the PC half removed: the rest still runs and the failure is reported.
       problems.push(`${label}: ${errorMessage(e)}`);
+      record?.note("step-failed", { step: label, reason: errorMessage(e) });
       return false;
     }
   };
   // Dock stops first: a page saved while the copy is made would be in neither the copy nor what is left
   const isServeStopped = await attempt("serve", () => (deps.stopServe ?? (async (c) => void (await serveCommand({ ...c, apply: true }, { command: "serve", positionals: [], flags: { stop: true } } as unknown as ParsedArgs))))(ctx));
-  if (view.backup.isNeeded) runBackup(view.backup);
+  if (view.backup.isNeeded) await runRecordedStep(record, "backup", () => runBackup(view.backup));
   // The database is dumped, not copied: a running server's folder would not open again. Failing stops here, nothing deleted
   const databaseSource = view.backup.sources.find((source) => source.label === "database");
-  if (databaseSource) await (deps.backUpDatabase ?? backUpPrivateDatabase)(ctx, join(view.backup.dir, "database"));
+  if (databaseSource) await runRecordedStep(record, "database dump", () => (deps.backUpDatabase ?? backUpPrivateDatabase)(ctx, join(view.backup.dir, "database")));
 
   await attempt("harness", () => (deps.removeHarness ?? (async (c) => void (await harnessCommand({ ...c, apply: true }, { action: "remove" }))))(ctx));
   // The recorded "off" is dropped too: a later reinstall starts at sign-in again like a first install.
@@ -262,6 +266,9 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   const isDatabaseKept = databaseSource ? !isDatabaseSafe : privateDatabaseFolder(ctx) !== null;
   const backupsDir = gbrainBackupRoot(ctx);
   if (choices.settings) {
+    // The log goes with the settings: its record ends here
+    record?.done({ problems: problems.length });
+    record = null;
     // Before the folder goes: its files are the list of what to remove from the Keychain
     // A kept database keeps the password that opens it
     await attempt("stored keys", () => (deps.deleteSecrets ?? deleteAllSecrets)(ctx, isDatabaseKept ? ["private-server-password"] : []));
@@ -297,6 +304,8 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   // Is anything of gbrain-dock still on the PC (the running exe on Windows is removed by the helper after exit)
   const leftoverReport = await scanLeftovers(ctx, view, { exists: deps.exists, pendingPaths: fromInstalledExe && !platform.isMac ? [layout.dir] : [], ...deps.leftovers });
   for (const leftover of leftoverReport.leftovers) problems.push(`leftover ${leftover.kind}: ${leftover.ref}`);
+  if (problems.length) record?.fail(problems.join("; "));
+  else record?.done();
   const backup = view.backup.isNeeded ? { dir: view.backup.dir, bytes: view.backup.bytes } : null;
   return ok("uninstall", problems.length ? "partial" : "removed", { ...plan, problems, leftovers: leftoverReport, backup }, { apply: true, next: problems.length ? "see problems; run gbrain-dock uninstall --apply again" : null });
 }

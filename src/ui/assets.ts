@@ -58,6 +58,7 @@ import viewsDashboardCardsJs from "../../assets/ui/views/dashboard-cards.js" wit
 import viewsDashboardSessionCardsJs from "../../assets/ui/views/dashboard-session-cards.js" with { type: "text" };
 import viewsDashboardStateJs from "../../assets/ui/views/dashboard-state.js" with { type: "text" };
 import viewsDashboardWindowNoticeJs from "../../assets/ui/views/dashboard-window-notice.js" with { type: "text" };
+import viewsDashboardKeptJs from "../../assets/ui/views/dashboard-kept.js" with { type: "text" };
 import viewsDashboardJs from "../../assets/ui/views/dashboard.js" with { type: "text" };
 import viewsFailureGroupJs from "../../assets/ui/views/failure-group.js" with { type: "text" };
 import viewsFeedbackFormJs from "../../assets/ui/views/feedback-form.js" with { type: "text" };
@@ -197,6 +198,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/dashboard-session-cards.js": { body: text(viewsDashboardSessionCardsJs), contentType: JS },
   "/views/dashboard-state.js": { body: text(viewsDashboardStateJs), contentType: JS },
   "/views/dashboard-window-notice.js": { body: text(viewsDashboardWindowNoticeJs), contentType: JS },
+  "/views/dashboard-kept.js": { body: text(viewsDashboardKeptJs), contentType: JS },
   "/views/dashboard.js": { body: text(viewsDashboardJs), contentType: JS },
   "/views/failure-group.js": { body: text(viewsFailureGroupJs), contentType: JS },
   "/views/feedback-form.js": { body: text(viewsFeedbackFormJs), contentType: JS },

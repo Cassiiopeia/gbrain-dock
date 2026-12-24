@@ -2,18 +2,21 @@
 // on/off) is in config.json; keys are stored secrets. Nothing is written to a team brain from here and all processing
 // stays on this PC.
 
+import { writeDockConfig } from "../core/config-write.ts";
 import { inspectBrain } from "../core/brain.ts";
+import { makeGbrainRunner } from "../core/gbrain.ts";
 import { hostname } from "node:os";
 import { configPath, loadConfig, type TeamBrain } from "../core/config.ts";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import type { MemoryItem } from "../core/contract-memory.ts";
 import { errorMessage } from "../core/errors.ts";
-import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
+import { readJsonObject } from "../core/fsutil.ts";
 import { m } from "../core/i18n.ts";
 import { redactText } from "../core/redact.ts";
 import { deleteSecret, getSecret, hasSecret, setSecret } from "../core/secrets.ts";
 import { makeMcpClient } from "../maintenance/mcp-client.ts";
+import { isReadThroughCli, makeCliReader } from "../maintenance/mcp-cli.ts";
 import { localMcp } from "../maintenance/mcp-local.ts";
 import type { MemoryList, MemoryListParams, MemoryPage } from "../core/contract-memory.ts";
 import { listMemory, listTeamPages, parseMemoryQuery, readMemoryPage } from "../maintenance/memory-store.ts";
@@ -58,7 +61,7 @@ function write(ctx: Ctx, teamBrains: TeamBrain[]): void {
   const file = configPath(ctx.stateDir);
   const read = readJsonObject(file);
   if (read.state === "invalid") throw new DockError("config_invalid", `${file} is invalid: ${read.error}`);
-  writeJsonAtomic(file, { ...(read.state === "ok" ? read.value : { version: 1 }), teamBrains });
+  writeDockConfig(ctx, { ...(read.state === "ok" ? read.value : { version: 1 }), teamBrains });
 }
 
 export function findBrain(ctx: Ctx, id: string): TeamBrain {
@@ -158,7 +161,7 @@ export async function searchBrains(ctx: Ctx, q: string, ids?: string[], fetch?: 
   const answers = await Promise.all(
     targets.map(async (brainId) => {
       try {
-        const mcp = brainId === LOCAL_BRAIN ? await localMcp(ctx, ctx.config, fetch) : makeMcpClient({ url: findBrain(ctx, brainId).url, token: (await getSecret(ctx, keyName(brainId))) ?? "", fetch, timeoutMs: PROBE_TIMEOUT_MS });
+        const mcp = brainId === LOCAL_BRAIN ? (isReadThroughCli(ctx) ? makeCliReader(makeGbrainRunner(ctx)) : await localMcp(ctx, ctx.config, fetch)) : makeMcpClient({ url: findBrain(ctx, brainId).url, token: (await getSecret(ctx, keyName(brainId))) ?? "", fetch, timeoutMs: PROBE_TIMEOUT_MS });
         if (!mcp) throw new Error(m("api.memory.notSetup"));
         const docSources = brainId === LOCAL_BRAIN ? [ctx.config.ingest.source, ...ctx.config.docsFolders.map((folder) => folder.source)] : [];
         const list = await listMemory(mcp, [...new Set(docSources)].filter((source) => source !== "default"), query);

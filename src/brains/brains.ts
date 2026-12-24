@@ -165,7 +165,11 @@ async function teamClient(ctx: Ctx, id: string, fetch?: FetchLike): Promise<McpC
       try {
         return await client.callTool(name, args, options);
       } catch (error) {
-        // Only a refused key gets its own words; anything else is passed on unchanged
+        // A refused key and a server that is not answering get their own words; anything else is passed on unchanged
+        if (classifyFailure(errorMessage(error)) === "connection") {
+          writeLogLine(ctx, "error", "team", `brain=${id} did not answer (${name}): ${errorMessage(error)}`);
+          throw new DockError("gbrain_unreachable", m("brains.teamUnreachable", { name: findBrain(ctx, id).name }));
+        }
         if (!REFUSED_KEY.test(errorMessage(error))) throw error;
         writeLogLine(ctx, "error", "team", `brain=${id} refused this PC's access key (${name})`);
         throw new DockError("brain_refused", m("brains.keyRevoked"));

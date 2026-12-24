@@ -14,6 +14,7 @@ const note = (html) => `<div class="set-row"><div class="set-text">${html}</div>
 const help = (text) => `<div class="set-help">${esc(text)}</div>`;
 
 function statusRows(run) {
+  if (BUSY.has(run.phase) && run.isWaitingServer) return [note(help(t("backup.waitingServer")))];
   if (BUSY.has(run.phase)) return [note(help(t(run.phase === "restoring" ? "backup.restoring" : run.step === "check" ? "backup.checking" : "backup.copying")))];
   if (run.phase === "failed") {
     const reason = run.refusal ? help(t(`backup.reason.${run.refusal.reason}`, run.refusal.values)) : `${help(t("database.failedOther"))}<details class="set-more"><summary class="muted">${esc(t("database.lossDetails"))}</summary><div class="muted">${esc(run.error ?? "")}</div></details>`;

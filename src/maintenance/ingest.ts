@@ -41,6 +41,9 @@ export interface IngestStateEntry {
 
 export const EMBED_ARGS = ["embed", "--stale"];
 
+/** Issue line of an embed step that a rerun cannot fix (the screens match this text, run-advice.js). */
+export const EMBED_BLOCKED_PREFIX = "embed-blocked: ";
+
 const isWindows = process.platform === "win32";
 
 function folderKey(folder: string): string {
@@ -349,7 +352,7 @@ export async function runCliStep(
     // Embed failure reason: shown in words, raw output stays in the log
     const reason = name === "embed" ? explainFailure(embedErrorLine(run.stderr, run.stdout)) : null;
     const isReasonKnown = reason !== null && reason.code !== "unknown";
-    const issue = isReasonKnown ? `${name}: ${reason.text}. ${reason.hint}` : `${name}${m("ingest.03", { exitCode: run.exitCode })}`;
+    const issue = isReasonKnown ? `${EMBED_BLOCKED_PREFIX}${reason.text}. ${reason.hint}` : `${name}${m("ingest.03", { exitCode: run.exitCode })}`;
     return { name, result: `exit ${run.exitCode}`, seconds: seconds(), detail: isReasonKnown ? reason.text : null, ok: false, issue };
   }
   return { name, result: "ok", seconds: seconds(), detail: null, ok: true, issue: null, counts };

@@ -6,6 +6,8 @@ import type { Backup } from "../backup/store.ts";
 export interface BackupRun {
   phase: "idle" | "backingUp" | "restoring" | "done" | "failed";
   step: "copy" | "check" | null;
+  /** The work is done and the gbrain server is being started again. */
+  isWaitingServer?: boolean;
   /** What was done last, for the sentence after it. */
   action: "backup" | "restore" | null;
   error: string | null;

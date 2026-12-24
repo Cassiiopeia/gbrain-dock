@@ -115,6 +115,7 @@ function bodyRows(view, ui) {
     : view.ownServerProblem !== null ? [note(`<div class="set-label">${esc(t("database.private.stopped"))}</div><div class="set-help">${esc(t(`database.private.reason.${view.ownServerProblem}`))}</div>`), actions(button("db-private-start", t("database.private.retry"), true))] : [];
   // Where moving is not offered: where the brain is, and why the built-in one stays where it is
   if (!view.isSupported) return view.engine === "pglite" ? [where, note(`<div class="set-help">${esc(t("database.notOnWindows"))}</div>`)] : [where, ...ownRows];
+  if (BUSY.has(run.phase) && run.isWaitingServer) return [where, note(`<div class="set-help">${esc(t("backup.waitingServer"))}</div>`)];
   if (run.phase === "moving") return [where, ...stepRows(run.step)];
   if (run.phase === "movingBack") {
     const limited = run.step === "embed" ? [note(`<div class="set-help">${esc(t("database.back.embedding"))}</div>`)] : [];

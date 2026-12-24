@@ -1,7 +1,47 @@
 # Changelog
 
-**Current version:** 0.37.3  
-**Last updated:** 2026-12-24T11:10:34Z  
+**Current version:** 0.37.5  
+**Last updated:** 2026-12-24T11:51:27Z  
+
+---
+
+## [0.37.5] - 2026-12-24
+
+**PR:** #588  
+
+**One click no longer starts the past-conversation import twice after a screen refreshes.**
+
+**The skipped import step now shows its text in your language instead of English.**
+
+**When embeddings are turned off, the screens now show why running the import again would not help.**
+
+**Doctor now shows a proxy set by environment variables.**
+
+**Closing a release pull request now stops the release before anything reaches the main branch.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/555**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/576**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/586**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/247**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/571**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/488**
+
+---
+
+## [0.37.4] - 2026-12-24
+
+**PR:** #577  
+
+**A status read that fails during a server start is tried again.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/552**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/553**
 
 ---
 

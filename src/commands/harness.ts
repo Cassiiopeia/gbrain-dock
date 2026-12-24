@@ -5,6 +5,7 @@
 // replace takes over the tool's own gbrain entry (the file is backed up first) and only runs for a named profile the user chose;
 // restore (= remove for a profile where the entry was replaced) puts the user's entry back from that backup.
 
+import { recordEvent } from "../core/action-log.ts";
 import { liveMcp } from "../harness/live.ts";
 import { join, resolve } from "node:path";
 import { syncTeamTools } from "../brains/tools.ts";
@@ -160,7 +161,12 @@ export async function harnessCommand(
   }
   const results = [];
   const runOfficial = deps.runOfficial ?? gbrainOfficialRunner(hctx.gbrain);
-  for (const plan of pending) results.push(await applyPlan(hctx, plan, runOfficial));
+  for (const plan of pending) {
+    const applied = await applyPlan(hctx, plan, runOfficial);
+    const failedSteps = applied.results.filter((step) => step.outcome === "failed").length;
+    recordEvent(ctx, "harness", `${args.action} harness=${plan.harness} target=${plan.target.id} failed=${failedSteps}`);
+    results.push(applied);
+  }
   // A profile connected just now also gets the team brains that are offered to the AI tools.
   if (action !== "remove") await syncTeamTools(ctx);
   // Only a named profile records a choice; a bulk remove must not turn every profile off.

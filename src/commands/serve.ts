@@ -225,7 +225,7 @@ export async function serveCommand(ctx: Ctx, args: ParsedArgs, deps: ServeDeps =
     try {
       await sup.server.waitHealthy(deps.onceTimeoutMs ?? 120_000);
     } catch (e) {
-      // waitHealthy rejects only on its timeout: the smoke test reports "unhealthy" with that reason.
+      // waitHealthy rejects on its timeout or when the start is given up: the smoke test reports "unhealthy" with that reason.
       isHealthy = false;
       error = errorMessage(e);
     }

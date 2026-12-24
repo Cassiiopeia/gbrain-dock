@@ -51,6 +51,12 @@ def inspect_views(page, base, out):
                           if (top && !el.contains(top) && !top.contains(el) && !top.closest('label')?.contains(el)) errors.add('covered '+name+' by '+(top.id || top.classList[0] || top.tagName));
                         }
                       }
+                      // 열이 눌려 글자가 세로로 쌓인 칸: 좁고(34px 미만) 높은(48px 초과) 글자 요소
+                      for (const el of document.querySelectorAll('#content :is(td,span,div)')) {
+                        const box = el.getBoundingClientRect();
+                        const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('');
+                        if (own.length >= 4 && box.width > 1 && box.width < 34 && box.height > 48 && el.checkVisibility({checkVisibilityCSS:true})) errors.add('squeezed '+(el.id || el.classList[0] || el.tagName));
+                      }
                       return [...errors];
                     }""", [lang,mode,view])
                     key = f"{lang}-{mode}-{width}"

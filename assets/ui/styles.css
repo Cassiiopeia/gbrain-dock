@@ -470,7 +470,7 @@ html, body {
 .switch input:checked { background: var(--accent); }
 .switch input:checked::after { transform: translateX(16px); }
 
-.table-wrap { width: 100%; overflow-x: auto; }
+.table-wrap { width: 100%; overflow-x: auto; container: table-wrap / inline-size; }
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -795,7 +795,7 @@ html, body {
 .log-auto { gap: 6px; cursor: pointer; }
 .log-list { display: flex; flex-direction: column; font-family: var(--mono); font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--bg); overflow: hidden; min-height: 60px; }
 .log-list-compact { margin-top: 8px; }
-.log-entry { display: grid; grid-template-columns: 104px 64px 150px minmax(0, 1fr); gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--border); align-items: baseline; }
+.log-entry { display: grid; grid-template-columns: 104px 76px 150px minmax(0, 1fr); gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--border); align-items: baseline; }
 .log-entry:last-child { border-bottom: 0; }
 .log-lvl-error-row { background: var(--err-soft); }
 .log-lvl-warn-row { background: var(--warn-soft); }
@@ -1226,7 +1226,7 @@ html, body {
 .fb-link:disabled { opacity: 0.5; cursor: default; }
 .fb-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fb-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--surface-2); }
-.fb-note-line { flex: 1; min-width: 0; font-size: 12px; color: var(--text-muted); }
+.fb-note-line { flex: 1 1 8em; min-width: 0; font-size: 12px; color: var(--text-muted); }
 .fb-note-line.is-err { color: var(--err); font-weight: 600; }
 .fb-foot-actions { display: flex; gap: 8px; margin-left: auto; }
 #fb-send { min-width: 116px; justify-content: center; }
@@ -1572,7 +1572,8 @@ details[open] > summary:not(.install-summary)::before { transform: rotate(90deg)
   .topbar, .topbar-actions, .topbar-left, .view-actions { flex-wrap: wrap; }
   .grid-2 { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 520px) {
+/* Cards follow the room the table has, not the window: beside the sidebar the smallest window leaves too little for columns */
+@container table-wrap (max-width: 600px) {
   .table-wrap .table, .table-wrap .table tbody, .table-wrap .table td { display: block; width: 100%; }
   .table-wrap .table tr { display: grid; grid-template-columns: minmax(0, 1fr); }
   .table-wrap .table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }

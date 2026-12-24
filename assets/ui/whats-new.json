@@ -9,7 +9,8 @@
         "text": {
           "en": "Mac: starting with the next update, the previous app is kept and you can go back to it on the Update screen.",
           "ko": "Mac: 다음 업데이트부터 이전 앱을 남겨 두어, 업데이트 화면에서 되돌아갈 수 있습니다.",
-          "zh-CN": "Mac：从下一次更新开始会保留上一版应用，可在更新页面回退。"
+          "zh-CN": "Mac：从下一次更新开始会保留上一版应用，可在更新页面回退。",
+          "ja": "Mac: 次のアップデートから以前のアプリを残し、アップデート画面で戻せるようになります。"
         }
       },
       {
@@ -17,7 +18,8 @@
         "text": {
           "en": "Opening a team page that cannot be read now says only the summary is shown, and lets you try again.",
           "ko": "팀 문서의 본문을 불러오지 못하면 요약만 보인다고 알려 주고, 다시 시도할 수 있습니다.",
-          "zh-CN": "团队页面无法读取时，会说明仅显示摘要，并可重试。"
+          "zh-CN": "团队页面无法读取时，会说明仅显示摘要，并可重试。",
+          "ja": "チームのページ本文を読み込めない場合は、要約のみ表示していることを伝え、再試行できるようになりました。"
         }
       },
       {
@@ -25,7 +27,8 @@
         "text": {
           "en": "Mac: the full uninstall removes everything else even when one app folder cannot be deleted.",
           "ko": "Mac: 전체 삭제에서 앱 하나를 지우지 못해도 나머지는 계속 지웁니다.",
-          "zh-CN": "Mac：完全卸载时即使某个应用无法删除，其余内容也会继续删除。"
+          "zh-CN": "Mac：完全卸载时即使某个应用无法删除，其余内容也会继续删除。",
+          "ja": "Mac: アプリのフォルダーを1つ削除できなくても、完全アンインストールはほかのものを削除します。"
         }
       }
     ]

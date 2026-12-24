@@ -650,6 +650,7 @@
   "uninstall.keep.ollamaOwn": "Ollama（ご自身でインストールしたため削除しません）",
   "uninstall.plan.app": "{product} アプリ",
   "uninstall.plan.programFolder": "プログラムファイル（gbrain-dock がダウンロードした bun、gbrain など）",
+  "uninstall.plan.sessionCopies": "セッション整理で削除した会話原文のコピー",
   "uninstall.plan.autostart": "{product} のサインイン時起動の項目",
   "uninstall.plan.bunPath": "gbrain-dock が PATH に追加した bun フォルダー",
   "uninstall.plan.toolConnections": "gbrain-dock が追加した AIツールの接続（{count}件）",

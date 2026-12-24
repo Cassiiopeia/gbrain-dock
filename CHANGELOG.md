@@ -1,7 +1,15 @@
 # Changelog
 
-**Current version:** 0.36.3  
-**Last updated:** 2026-12-24T10:01:28Z  
+**Current version:** 0.37.0  
+**Last updated:** 2026-12-24T10:14:10Z  
+
+---
+
+## [0.37.0] - 2026-12-24
+
+**PR:** #557  
+
+**When something still blocks the move, the screen offers "Report this" and "Check again".**
 
 ---
 

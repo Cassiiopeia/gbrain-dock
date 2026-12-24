@@ -8,6 +8,8 @@ import { errorMessage } from "../core/errors.ts";
 import { noteOwnToolCall } from "../core/own-tool-calls.ts";
 
 export interface McpClient {
+  /** Read through the gbrain CLI: every call starts a process, and list_pages is not held to the remote row cap. */
+  readonly isCli?: boolean;
   /** tools/call; returns the parsed JSON of the first text block. With missingOk, page_not_found yields null. */
   callTool(name: string, args: Record<string, unknown>, opts?: { missingOk?: boolean }): Promise<unknown>;
   /** null = page_not_found. revision is the text form of the page's revision (null when it has none). */

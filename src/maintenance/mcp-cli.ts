@@ -15,6 +15,7 @@ export const isReadThroughCli = (ctx: Ctx): boolean => existingGbrainJobPolicy(c
 export function makeCliReader(gbrain: GbrainRunner): McpClient {
   const refuse = () => Promise.reject(new DockError("gbrain_not_managed", "this gbrain is used as it is; gbrain-dock only reads it"));
   return {
+    isCli: true,
     async callTool(name, args, opts = {}) {
       if (!READ_TOOLS.has(name)) return refuse();
       const run = await gbrain.run(["call", name, JSON.stringify(args)], { timeoutMs: TIMEOUT_MS });

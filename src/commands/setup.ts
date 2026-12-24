@@ -154,7 +154,7 @@ function planBrain(ctx: Ctx, willHaveGbrain: boolean): SetupStep[] {
           label: "MCP bearer token",
           kind: willHaveGbrain ? "run" : "manual",
           exclusive: true,
-          detail: `issue token "${ctx.config.gbrain.tokenName}" and store it (DPAPI); an earlier token with that name is revoked`,
+          detail: `issue token "${ctx.config.gbrain.tokenName}" and store it (${SECRET_STORE}); an earlier token with that name is revoked`,
           command: `gbrain auth create ${ctx.config.gbrain.tokenName}`,
         },
   );

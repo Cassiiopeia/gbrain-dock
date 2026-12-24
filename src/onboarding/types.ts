@@ -28,7 +28,8 @@ export interface OnboardingStep {
   label: string;
   check(ctx: Ctx): Promise<StepResult>;
   install(ctx: Ctx, opts?: StepInstallOptions): Promise<StepResult>;
-  manual: string;
+  /** What to do by hand; a function where the folders and downloads differ per platform. */
+  manual: string | ((ctx: Ctx) => string);
 }
 
 /** Steps of the automatic install flow, in the order they run. */

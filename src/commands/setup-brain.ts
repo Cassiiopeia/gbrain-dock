@@ -118,7 +118,7 @@ export function assertSetupTarget(ctx: Ctx): void {
   }
 }
 
-/** Revoke an active token of the configured name, issue a new one and store it (DPAPI). */
+/** Revoke an active token of the configured name, issue a new one and store it. */
 export async function issueMcpToken(ctx: Ctx, gbrain: GbrainRunner): Promise<void> {
   const name = ctx.config.gbrain.tokenName;
   const list = await gbrain.run(["auth", "list", "--json"], { timeoutMs: 120_000 });

@@ -96,7 +96,7 @@ function installTask(svc: FlowServices, id: FlowTask["id"], labelKey: string, st
   return {
     id,
     get label() { return m(labelKey); },
-    manual: step.manual,
+    get manual() { return typeof step.manual === "function" ? step.manual(applyCtx(svc)) : step.manual; },
     ...(opts.optional ? { optional: true } : {}),
     async check() {
       const result = await step.check(applyCtx(svc));

@@ -133,15 +133,13 @@ const teamToolsStep: SetupStep = {
 /** A new way of using the app, or a new step of one, is one call here. */
 export function buildSetupRegistry(): SetupRegistry {
   const registry = new SetupRegistry();
-  registry.addMode({ id: "solo", copy: copy("mode.solo"), asset: "setup/mode-solo", available: true }, [
+  registry.addMode({ id: "solo", copy: copy("mode.solo"), asset: "setup/mode-solo" }, [
     installStep("programs", [bunStep, gbrainInstallStep]),
     embeddingStep,
     storeStep,
     installStep("search", [ollamaStep, modelStep], true),
     toolsStep,
   ]);
-  registry.addMode({ id: "join-team", copy: copy("mode.joinTeam"), asset: "setup/mode-join-team", available: true }, [inviteStep, teamToolsStep]);
-  // Placeholder: making this PC the team store has no installer yet.
-  registry.addMode({ id: "host-team", copy: copy("mode.hostTeam"), asset: "setup/mode-host-team", available: false });
+  registry.addMode({ id: "join-team", copy: copy("mode.joinTeam"), asset: "setup/mode-join-team" }, [inviteStep, teamToolsStep]);
   return registry;
 }

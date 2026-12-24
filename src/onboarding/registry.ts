@@ -48,8 +48,6 @@ export interface SetupMode {
   id: string;
   copy: { title: string; body: string };
   asset: string;
-  /** False: shown as a choice that cannot be taken yet. */
-  available: boolean;
 }
 
 export interface SetupStepView {

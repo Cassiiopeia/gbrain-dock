@@ -699,8 +699,6 @@
   "setup.mode.solo.body": "把自己的知识库放在这台电脑上，供 AI 工具使用。",
   "setup.mode.joinTeam.title": "加入团队知识库",
   "setup.mode.joinTeam.body": "打开管理员发来的邀请文件，读取团队知识。",
-  "setup.mode.hostTeam.title": "将这台电脑作为团队知识库",
-  "setup.mode.hostTeam.body": "由这台电脑为团队提供知识库。尚未开放。",
   "setup.step.programs.title": "程序",
   "setup.step.programs.body": "安装知识库运行所需的程序。",
   "setup.step.store.title": "知识库",

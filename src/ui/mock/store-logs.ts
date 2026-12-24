@@ -4,6 +4,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LogEntryView } from "../../logs/merge.ts";
+import { actionFor, explainFailure } from "../../core/failure-reason.ts";
+import { m } from "../../core/i18n.ts";
+import { WORKLOG_FAILURE_PREFIX } from "../../maintenance/worklog.ts";
 import { LEVEL_ORDER, type LogLevel } from "../../logs/parse.ts";
 import { ZipWriter } from "../../logs/zip.ts";
 import type { MaintenanceProgress } from "../types.ts";
@@ -57,7 +60,7 @@ function progress(now: number): MaintenanceProgress {
         { name: "embed", result: "ok", seconds: 21, detail: "12 embeddings" },
         { name: "summarize", result: "1 failed", seconds: 60, detail: "2 summaries, 5 unchanged, 0 cleaned" },
       ],
-      issues: ["Work summary: deploy failure check: HTTP 429"],
+      issues: [`${WORKLOG_FAILURE_PREFIX()}Deploy failure check: ${explainFailure("HTTP 429").text}`],
       planned: ["import", "embed", "summarize"],
       summarize: {
         provider: "openai",
@@ -71,9 +74,9 @@ function progress(now: number): MaintenanceProgress {
         failed: 1,
         givenUp: 1,
         fallbackUsed: 1,
-        stoppedBy: { kind: "rate_limit", message: "The AI request limit was reached and summarizing stopped part way.", action: "Continue later with Summarize now." },
+        stoppedBy: { kind: "rate_limit", message: explainFailure("HTTP 429").text, action: actionFor("server") },
         current: null,
-        failures: [{ title: "Deploy failure check", reason: "HTTP 429 rate limited", kind: "server", sessionId: "a1", stamp: "s1", text: "The server returned an error", hint: "Try again in a moment" }],
+        failures: [{ title: "Deploy failure check", reason: "HTTP 429 rate limited", kind: "server", sessionId: "a1", stamp: "s1", text: explainFailure("HTTP 429 rate limited").text, hint: explainFailure("HTTP 429 rate limited").hint }],
         created: [
           { date: "2026-12-03", id: "b2", title: "Login improvements" },
           { date: "2026-12-04", id: "c3", title: "Settings screen cleanup" },
@@ -82,10 +85,10 @@ function progress(now: number): MaintenanceProgress {
       },
     },
     stages: [
-      { id: "import", label: "Document index · import", state: "done", detail: "3 folders, 4 changed documents" },
-      { id: "embed", label: "Document index · search prep (embeddings)", state: "done", detail: "12 embeddings" },
-      { id: "summarize", label: "Session summaries · summaries", state: "failed", detail: "8/8 sessions, 1 failed" },
-      { id: "retention", label: "Session summaries · old source cleanup", state: "skipped", detail: "No retention limit" },
+      { id: "import", label: m("progress.import"), state: "done", detail: m("progress.folders", { done: 3, total: 3 }) },
+      { id: "embed", label: m("progress.embed"), state: "done", detail: null },
+      { id: "summarize", label: m("progress.summarize"), state: "failed", detail: m("progress.sessionsFailed", { done: 8, total: 8, failed: 1 }) },
+      { id: "retention", label: m("progress.retention"), state: "skipped", detail: m("progress.noRetention") },
     ],
   };
 }
@@ -110,12 +113,12 @@ export function mockLogMethods(): LogViewMethods {
       return {
         dir: "C:\\Users\\me\\.gbrain-dock\\logs",
         sources: [
-          { id: "app", label: "GBrain-Dock", about: "The app's own log", files: [file("gbrain-dock.log", 48_000)] },
-          { id: "gbrain", label: "gbrain server", about: "gbrain server output", files: [file("gbrain-server.log", 2_300_000), file("gbrain-server.log.1", 5_242_880)] },
-          { id: "maintenance", label: "Automatic run output", about: "Index and embedding output", files: [file("maintenance.log", 120_000)] },
-          { id: "ollama", label: "Ollama", about: "Ollama output", files: [file("ollama.log", 3_900_000)] },
-          { id: "window", label: "Management window", about: "Window open log", files: [file("ui-window.log", 1200)] },
-          { id: "update", label: "Update result", about: "Last update log", files: [] },
+          { id: "app", label: "GBrain-Dock", about: m("logs.app.about"), files: [file("gbrain-dock.log", 48_000)] },
+          { id: "gbrain", label: m("logs.gbrain.label"), about: m("logs.gbrain.about"), files: [file("gbrain-server.log", 2_300_000), file("gbrain-server.log.1", 5_242_880)] },
+          { id: "maintenance", label: m("logs.maintenance.label"), about: m("logs.maintenance.about"), files: [file("maintenance.log", 120_000)] },
+          { id: "ollama", label: "Ollama", about: m("logs.ollama.about"), files: [file("ollama.log", 3_900_000)] },
+          { id: "window", label: m("logs.window.label"), about: m("logs.window.about"), files: [file("ui-window.log", 1200)] },
+          { id: "update", label: m("logs.update.label"), about: m("logs.update.about"), files: [] },
         ],
         other: [],
       };

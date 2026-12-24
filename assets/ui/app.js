@@ -278,12 +278,27 @@ const whatsNewButton = document.getElementById("sidebar-whats-new");
 whatsNewButton.textContent = t("whatsNew.title");
 whatsNewButton.addEventListener("click", () => void openWhatsNew());
 initNavigation();
+const STARTING_STATUS_POLL_MS = 3000;
+let startingStatusTimer = null;
+let isServerStarting = false;
+
+/** While the server is still starting the status is read again, so the header does not keep saying so after it runs. */
+function followServerStart(isStarting) {
+  isServerStarting = isStarting;
+  clearTimeout(startingStatusTimer);
+  if (isStarting) startingStatusTimer = setTimeout(refreshSetupStatus, STARTING_STATUS_POLL_MS);
+}
+
 // Joining a team changes both the top status and the local setup steps.
 function refreshSetupStatus() {
   const statusPromise = apiFetch("/api/status");
   const progressPromise = apiFetch("/api/maintenance/progress").catch(() => null);
-  Promise.all([statusPromise, progressPromise]).then(([status, progress]) => updateTopStatus(status, { maintenance: Boolean(maintenanceFrom(status, progress)) })).catch(() => {
-    // Status pill stays in checking state until dashboard or refresh succeeds.
+  Promise.all([statusPromise, progressPromise]).then(([status, progress]) => {
+    updateTopStatus(status, { maintenance: Boolean(maintenanceFrom(status, progress)) });
+    followServerStart(Boolean(status.serverStarting));
+  }).catch(() => {
+    // The pill keeps what it shows; a read that fails while the server starts is tried again
+    followServerStart(isServerStarting);
   });
   void refreshOnboardingSidebar(statusPromise, progressPromise);
 }

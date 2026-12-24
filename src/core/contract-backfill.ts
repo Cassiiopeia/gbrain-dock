@@ -104,6 +104,8 @@ export interface BackfillProgress extends BackfillCounts {
 export interface AutoSaveStatus {
   isOn: boolean;
   lastSavedAt: string | null;
+  /** False when no tool that can be saved (Claude Code, Codex, omp, pi) is connected. */
+  hasConnectedTool: boolean;
   /** Connected profiles whose conversations it saves. */
   tools: string[];
   /** Connected profiles left to gbrain's own capture hooks. */

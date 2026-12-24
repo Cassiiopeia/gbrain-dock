@@ -246,6 +246,11 @@ function updateMethods(ctx: Ctx, calls: EngineCalls): Pick<EngineAdapter, "getUp
       if (response.code === "updating") return withUpdateProgress(await baseState(), response.data as SelfUpdateView);
       const result = response.data as UpdateResult;
       const config = await calls.getConfig();
+      // "manual": nothing was installed, so the new version stays on offer with its download address.
+      if (response.code === "manual") {
+        lastUpdate = mapUpdatePlan(result, config.update.auto, ctx.now().toISOString());
+        return updateState();
+      }
       lastUpdate = {
         ...mapUpdatePlan(result, config.update.auto, ctx.now().toISOString()),
         hasUpdate: false,
@@ -286,7 +291,8 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
     getSettings: settings,
     getFeatureSettings: async () => (await calls.getConfig()).features,
     async saveFeatureSettings(patch) {
-      await calls.putConfig({ features: patch.choices && Object.keys(patch.choices).length ? patch : { seen: patch.seen } });
+      const { choices, ...rest } = patch;
+      await calls.putConfig({ features: Object.keys(choices).length ? patch : rest });
     },
 
     async saveSettings(patch) {

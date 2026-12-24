@@ -90,7 +90,7 @@ export const PROVIDERS: Record<LlmProvider, ProviderInfo> = {
     needsKey: true,
     defaultBaseUrl: null,
     needsBaseUrl: true,
-    exampleModel: "my-company-model",
+    exampleModel: "my-model",
     baseUrlKey: "provider_base_urls.openai",
   },
   "google-compatible": {

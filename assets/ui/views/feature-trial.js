@@ -3,7 +3,9 @@ import { esc, showToast } from "../core.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { knownFeatures, previewedFeatureId, saveFeature, startPreview, stopPreview } from "../features.js";
-import { featureArtHtml } from "./feature-art.js";
+import { featureArtHtml, HIGHLIGHT_TARGETS } from "./feature-art.js";
+import { dismissHighlight, drawHighlight, isVisitAnswered, loadHighlight, pendingHighlight } from "./feature-highlight.js";
+import { closePanel, drawPanel, openPanelId } from "./feature-panel.js";
 
 const cardSlot = () => document.getElementById("trial-root");
 const barSlot = () => document.getElementById("trial-bar-slot");
@@ -69,12 +71,35 @@ function paintBar(id) {
   holder.querySelector("[data-back]").focus();
 }
 
-/** Draws the bar while previewing, else the card of the first feature not yet introduced (only when `canIntroduce`). */
-export function paintTrial({ canIntroduce }) {
+/** How much room the narrow layout keeps free for the card; its height changes with the window and the language. */
+const cardSizes = new ResizeObserver(([entry]) => {
+  const height = entry.target.isConnected ? entry.target.offsetHeight : 0;
+  document.documentElement.style.setProperty("--feature-card-space", height ? `${height + 32}px` : "0px");
+});
+
+function reserveCardSpace() {
+  cardSizes.disconnect();
+  const card = cardSlot().querySelector(".trial-card");
+  if (card) cardSizes.observe(card);
+}
+
+/** Draws the bar while previewing, else one card: a feature highlight, then a trial not yet introduced (only when `canIntroduce`). */
+export function paintTrial({ canIntroduce, repaint }) {
   const previewed = previewedFeatureId();
-  paintBar(previewed);
+  // A highlight's preview is driven by its panel, not by the preview bar
+  paintBar(previewed in HIGHLIGHT_TARGETS ? null : previewed);
+  paintCard(canIntroduce && !previewed, repaint);
+  reserveCardSpace();
+}
+
+function paintCard(canIntroduce, repaint) {
   const holder = cardSlot();
-  const next = !previewed && canIntroduce ? knownFeatures().find((feature) => feature.stage === "trial" && !feature.isSeen && !feature.isEnabled) : null;
+  // An open panel stays, whatever else is going on (its own backup counts as a running job)
+  if (openPanelId()) return drawPanel(holder);
+  if (canIntroduce) void loadHighlight(repaint);
+  const highlight = canIntroduce ? pendingHighlight() : null;
+  if (highlight) return drawHighlight(holder, highlight, repaint);
+  const next = canIntroduce && !isVisitAnswered() ? knownFeatures().find((feature) => feature.stage === "trial" && !feature.isSeen && !feature.isEnabled) : null;
   if (!next) {
     holder.innerHTML = "";
     return;
@@ -92,7 +117,9 @@ export function paintTrial({ canIntroduce }) {
 /** Esc leaves the preview, unless a dialog is open (Esc closes that first). */
 export function bindTrialKeys() {
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !previewedFeatureId()) return;
-    if (document.getElementById("modal-backdrop").classList.contains("hidden")) stopPreview();
+    if (event.key !== "Escape" || !document.getElementById("modal-backdrop").classList.contains("hidden")) return;
+    if (openPanelId()) closePanel();
+    else if (previewedFeatureId()) stopPreview();
+    else dismissHighlight(cardSlot());
   }, true);
 }

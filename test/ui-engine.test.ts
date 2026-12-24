@@ -33,6 +33,7 @@ function fakeMaintenance(ctx: Ctx) {
       };
     },
     cancel: () => false,
+    ingestWhenFree(): void {},
     retrySummaryFailures() {
       const run: MaintenanceRun = { trigger: "manual", startedAt: "2026-12-04T00:00:00.000Z", finishedAt: null, steps: [], issues: [] };
       return { run, done: Promise.resolve(run) };

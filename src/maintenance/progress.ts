@@ -6,7 +6,7 @@ import { touchesScope } from "./last-runs.ts";
 import { labels, m } from "../core/i18n.ts";
 import { WORKLOG_FAILURE_PREFIX } from "./worklog.ts";
 import type { MaintenanceRun, MaintenanceStatus } from "../core/contract.ts";
-import { explainFailure } from "../core/failure-reason.ts";
+import { actionFor, explainFailure, type FailureKind } from "../core/failure-reason.ts";
 import type { MaintenanceProgress, MaintenanceStage, StageState, SummarizeProgress } from "../core/maintenance-progress.ts";
 
 // The stage names carry the concept they belong to: documents (import, embed) or sessions (summarize, retention).
@@ -66,17 +66,20 @@ function summaryStages(run: MaintenanceRun, retentionDays: number, isSummaryEnab
   return [summarize, retentionStage(run, own, progress, retentionDays)];
 }
 
-/** The run with a readable reason on each failed session (the raw text stays as it is, for the details). */
+/** The run with a readable reason on each failed session and on an early stop (raw text stays in the details). */
 function explained(run: MaintenanceRun): MaintenanceRun {
-  if (!run.summarize?.failures.length) return run;
+  const stop = run.summarize?.stoppedBy;
+  if (!run.summarize || (!run.summarize.failures.length && !stop)) return run;
   const failures = run.summarize.failures.map((failure) => {
     const { text, hint } = explainFailure(failure.reason);
     return { ...failure, text, hint };
   });
   // The run's issue lines name the same failures with their raw text (the dashboard card shows the first one).
   const readable = new Map(failures.map((failure) => [`${WORKLOG_FAILURE_PREFIX()}${failure.title}: ${failure.reason}`, `${WORKLOG_FAILURE_PREFIX()}${failure.title}: ${failure.text}`]));
-  const explain = (issue: string) => readable.get(issue) ?? issue;
-  return { ...run, issues: run.issues.map(explain), summaryIssues: run.summaryIssues?.map(explain), summarize: { ...run.summarize, failures } };
+  // The stop was recorded with the raw error and the advice in the run's language: both are worded now
+  const stoppedBy = stop ? { ...stop, message: explainFailure(stop.message).text, action: actionFor(stop.kind as FailureKind) } : null;
+  const explain = (issue: string) => readable.get(issue) ?? (stop && stoppedBy && issue.endsWith(stop.action) ? m("worklog.stopped", { action: stoppedBy.action }) : issue);
+  return { ...run, issues: run.issues.map(explain), summaryIssues: run.summaryIssues?.map(explain), summarize: { ...run.summarize, failures, stoppedBy } };
 }
 
 function runView(run: MaintenanceRun, status: MaintenanceStatus, isRunning: boolean): MaintenanceProgress {

@@ -85,12 +85,12 @@ export function externalServerAlert(external: ExternalServer | null | undefined)
   };
 }
 
-const OLLAMA_STATE: Record<NonNullable<EngineStatus["ollama"]["state"]>, { health: ServiceHealth; detail: string }> = {
-  running: { health: "running", detail: m("engine-mappers.07") },
-  external: { health: "running", detail: m("engine-mappers.08") },
-  starting: { health: "degraded", detail: m("engine-mappers.09") },
-  stopped: { health: "stopped", detail: m("engine-mappers.10") },
-  failed: { health: "error", detail: m("engine-mappers.11") },
+const OLLAMA_STATE: Record<NonNullable<EngineStatus["ollama"]["state"]>, { health: ServiceHealth; detailKey: string }> = {
+  running: { health: "running", detailKey: "engine-mappers.07" },
+  external: { health: "running", detailKey: "engine-mappers.08" },
+  starting: { health: "degraded", detailKey: "engine-mappers.09" },
+  stopped: { health: "stopped", detailKey: "engine-mappers.10" },
+  failed: { health: "error", detailKey: "engine-mappers.11" },
 };
 
 /** Start/stop buttons only while the app manages Ollama (ollama.manage); one it did not start cannot be stopped from here. */
@@ -101,7 +101,8 @@ function ollamaActions(ollama: EngineStatus["ollama"]): ComponentStatus["actions
 
 /** Ollama health; the managed state (ollama.manage) is finer than reachability when the engine reports it. */
 export function ollamaComponent(ollama: EngineStatus["ollama"]): Pick<ComponentStatus, "health" | "detail" | "note"> {
-  if (ollama.managed && ollama.state && OLLAMA_STATE[ollama.state]) return { ...OLLAMA_STATE[ollama.state] };
+  const managed = ollama.managed && ollama.state ? OLLAMA_STATE[ollama.state] : undefined;
+  if (managed) return { health: managed.health, detail: m(managed.detailKey) };
   return ollama.reachable ? { health: "running", detail: m("engine-mappers.12") } : { health: "stopped", detail: m("engine-mappers.13") };
 }
 
@@ -169,6 +170,7 @@ export function mapUpdatePlan(plan: UpdatePlan, auto: boolean, checkedAt: string
     currentVersion: plan.current,
     latestVersion: plan.latest?.version ?? "-",
     hasUpdate: plan.action === "update",
+    manualUrl: plan.action === "update" ? (plan.selfUpdate?.manualUrl ?? null) : null,
     auto,
     channel: "stable",
     source: plan.feedUrl,

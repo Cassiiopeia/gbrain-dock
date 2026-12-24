@@ -16,6 +16,9 @@ export async function summaryRoute(api: EngineAdapter, method: string, pathname:
     case "POST /api/maintenance/retry-failed":
       await readBody<Record<string, never>>();
       return { data: await api.retrySummaryFailures() };
+    case "POST /api/capture/summarize":
+      await readBody<Record<string, never>>();
+      return { data: await api.runSummarize() };
     case "GET /api/sessions":
       return { data: await api.getSessions(Object.fromEntries(query)) };
     case "GET /api/sessions/cleanup":

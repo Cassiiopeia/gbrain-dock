@@ -47,7 +47,13 @@ export function findBun(ctx: Ctx, platform: Platform = hostPlatform, exists: (pa
     joinPath(ctx.installDir, "bun", platform.bunExe),
     joinPath(ctx.installDir, "bun-embedded", platform.bunExe),
   ];
-  for (const candidate of candidates) if (candidate && exists(candidate)) return candidate;
+  for (const candidate of candidates) {
+    if (!candidate || !exists(candidate)) continue;
+    // npm's bun.cmd cannot be handed arguments with quotes (the JSON of `gbrain call`); the bun.exe it starts can
+    if (!/\.cmd$/i.test(candidate)) return candidate;
+    const exe = joinPath(platform.path.dirname(candidate), "node_modules", "bun", "bin", platform.bunExe);
+    return exists(exe) ? exe : candidate;
+  }
   return null;
 }
 

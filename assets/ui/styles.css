@@ -111,9 +111,10 @@ html, body {
   line-height: 1.5;
 }
 
+:root { --sidebar-width: 224px; }
 .app-shell {
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -916,7 +917,6 @@ html, body {
 
 .dash-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
   gap: 14px;
   margin-top: 16px;
 }
@@ -943,15 +943,15 @@ html, body {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
 }
+/* The status keeps the top right corner in every card: a long title wraps beside it instead. */
+.comp-card-top > .pill { flex-shrink: 0; white-space: nowrap; }
 .comp-card-head {
   display: flex;
   align-items: center;
   gap: 9px;
-  /* The title never shrinks to make room for the status; a long status moves to its own line. */
-  flex: 1 0 auto;
-  max-width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .comp-icon {
   width: 32px;
@@ -978,6 +978,7 @@ html, body {
   font-weight: 700;
   letter-spacing: -0.01em;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .comp-metric {
   font-size: 13px;
@@ -1325,7 +1326,7 @@ html, body {
 .llm-openai-head { margin-top: 12px; }
 
 /* Brains: cards, the sidebar quick switch and the member-key table. */
-.brain-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.brain-grid { display: grid; gap: 12px; margin-bottom: 14px; }
 .brain-grid > .card { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .brain-card.is-off .brain-name, .brain-card.is-off .brain-url { opacity: 0.55; }
 .brain-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1446,7 +1447,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 }
 /* The desktop window can be as small as 760x540: keep the menu at the side so the screen keeps its height. */
 @media (min-width: 641px) and (max-width: 900px) {
-  .app-shell { grid-template-columns: 176px minmax(0, 1fr); }
+  :root { --sidebar-width: 176px; }
   .sidebar { padding: 8px; overflow-y: auto; }
   .brand { padding: 0 6px 8px; margin-bottom: 6px; }
   .nav-sub { display: none; }
@@ -1461,6 +1462,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 }
 /* Narrower than the window can be (a browser tab): the menu wraps on top. */
 @media (max-width: 640px) {
+  :root { --sidebar-width: 0px; }
   .app-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .sidebar { padding: 10px 12px; }
   .brand { padding-bottom: 8px; margin-bottom: 8px; }
@@ -1502,7 +1504,7 @@ a.btn { text-decoration: none; }
 .server-log { max-height: 320px; overflow: auto; margin: 0; padding: 12px 16px; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
 
 /* Dashboard performance card: one small chart per measurement. */
-.perf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 10px; }
+.perf-grid { display: grid; gap: 12px; margin-top: 10px; }
 .perf-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--bg); }
 .perf-warned { border-color: var(--warn); }
 .perf-value { font-size: 20px; font-weight: 700; }
@@ -1576,4 +1578,33 @@ details[open] > summary:not(.install-summary)::before { transform: rotate(90deg)
   .table-wrap .table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .table-wrap .table td { padding-block: 6px; border: 0; }
   .table-wrap .table tr + tr { border-top: 1px solid var(--border); }
+}
+
+/* Card groups never leave one card alone beside empty space: the columns follow the content width and the number
+   of cards, and a card left over takes its whole row.
+   Dashboard cards need 300px for title and status on one line in every language, so four of them stay 2x2 (the
+   content is never wide enough for four). */
+/* Not during first setup: its bottom bar is fixed to the window and lives inside the content. */
+body:not(.first-setup-open) .content { container: content / inline-size; }
+.dash-grid, .brain-grid, .perf-grid { grid-template-columns: minmax(0, 1fr); }
+@container content (min-width: 520px) {
+  .brain-grid, .perf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.brain-grid, .perf-grid) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@container content (min-width: 620px) {
+  .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@container content (min-width: 840px) {
+  :is(.brain-grid, .perf-grid):not(:has(> :nth-child(4):last-child)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :is(.brain-grid, .perf-grid):not(:has(> :nth-child(4):last-child)) > :last-child { grid-column: auto; }
+  :is(.brain-grid, .perf-grid):not(:has(> :nth-child(4):last-child)) > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+}
+@container content (min-width: 940px) {
+  .dash-grid:not(:has(> :nth-child(4):last-child)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dash-grid:not(:has(> :nth-child(4):last-child)) > :last-child { grid-column: auto; }
+  .dash-grid:not(:has(> :nth-child(4):last-child)) > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+}
+@container content (min-width: 960px) {
+  :is(.brain-grid, .perf-grid):has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

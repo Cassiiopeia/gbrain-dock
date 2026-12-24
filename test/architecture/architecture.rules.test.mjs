@@ -117,8 +117,22 @@ test('architecture rules and translations', async () => {
       for (const key of Object.keys(table)) if (!(key in english)) problems.push(`[locales] ${name}/${id}: extra key ${key}`);
     }
   }
-  // A release may have no "what is new" entry; an entry that exists is written in every language
+  // A highlight card needs its text (other languages follow English above), its picture and the place it leads to
+  const { HIGHLIGHT_IDS } = await import('../../src/core/highlights.ts');
+  const { featureArtHtml, HIGHLIGHT_TARGETS } = await import('../../assets/ui/views/feature-art.js');
+  for (const id of HIGHLIGHT_IDS) {
+    for (const part of ['title', 'line', 'later']) if (!(`features.highlight.${id}.${part}` in UI_LOCALES.en)) problems.push(`[highlight] ${id}: no ${part} text`);
+    if (!featureArtHtml(id)) problems.push(`[highlight] ${id}: no picture`);
+    if (!HIGHLIGHT_TARGETS[id]) problems.push(`[highlight] ${id}: no place for "Try it"`);
+  }
+  // A release may have no "what is new" entry; an entry that exists is written in every language.
+  // A release after 0.34.2 with a new feature also says which card introduces it, or why there is none.
+  const isAfterCards = (version) => version.localeCompare('0.34.2', 'en', { numeric: true }) > 0;
   for (const release of JSON.parse(fs.readFileSync(path.join(repositoryRoot, 'assets', 'ui', 'whats-new.json'), 'utf8'))) {
+    const cards = release.cards ?? [];
+    if (isAfterCards(release.version) && release.entries.some((entry) => entry.kind === 'new') && !cards.length && !release.noCardReason?.trim())
+      problems.push(`[whats-new] ${release.version}: a new feature needs "cards" or "noCardReason"`);
+    for (const id of cards) if (!HIGHLIGHT_IDS.includes(id)) problems.push(`[whats-new] ${release.version}: unknown card ${id}`);
     for (const [index, entry] of release.entries.entries()) {
       for (const { id } of LANGUAGES) if (!entry.text[id]?.trim()) problems.push(`[whats-new] ${release.version} entry ${index + 1}: no ${id} text`);
     }

@@ -42,9 +42,7 @@
 
 确认构建来源：发布文件带有 GitHub 构建证明（attestation）。用 [GitHub CLI](https://cli.github.com/) 运行 `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock`，即可确认该文件由本仓库的发布工作流构建。
 
-### macOS 12+（Apple Silicon 或 Intel，实验阶段）
-
-macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可能有不完善之处。
+### macOS 12+（Apple Silicon 或 Intel）
 
 1. 从[最新发布](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)下载 `GBrain-Dock-<版本>-macos-arm64.dmg`（Apple Silicon）或 `-macos-x64.dmg`（Intel）。
 2. 打开 dmg，把 **GBrain-Dock** 拖到**应用程序**。
@@ -95,7 +93,7 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 | 手动 | 使用 GBrain-Dock |
 |---|---|
 | 安装运行时和 gbrain、创建 brain、启动服务，并在重启或崩溃后保持运行 | 下载一个文件；执行上述步骤，之后每 5 分钟检查并修复停止的组件 |
-| 安装 Ollama、拉取嵌入模型、让 gbrain 指向它 | 包含在设置流程中，并提供适用于公司网络的代理、CA 和下载镜像设置 |
+| 安装 Ollama、拉取嵌入模型、让 gbrain 指向它 | 包含在设置流程中，并提供适用于受限网络的代理、CA 和下载镜像设置 |
 | 为每个 AI 工具编辑 MCP 配置，并记住改了什么 | 先预览，只在带标记的块内编辑，有备份和回执，可一键断开 |
 | 把 API 密钥放在明文配置文件或 shell 配置中 | 用 Windows DPAPI 或 macOS 钥匙串保存，界面中遮蔽，从不写入日志 |
 
@@ -104,7 +102,7 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 它让一台电脑上的多个 AI 工具共享本地记忆，需要时还能同时搜索团队知识库。如果符合下列情况，它可能不适合你：
 
 - 需要用本应用安装并运行团队知识库：目前可以加入，但还不能创建（[#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63)）；
-- 使用 Linux：目前没有 Linux 构建（[#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)）；
+- 使用 Linux：没有 Linux 构建（[#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)）；
 - 要求现在就使用已签名的 Windows 二进制：exe 没有代码签名（[#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)）；macOS 应用已签名并经公证。
 
 ## 功能
@@ -117,7 +115,7 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 | **导入过往对话** | 把以前的 omp、pi、Claude Code、Codex 会话导入 brain 作为页面。 没有文件大小限制；超过 200 万个字符的单行会被跳过。 |
 | **Brain** | 连接一个或多个团队 brain（gbrain HTTP 服务器），与自己的 brain 一起搜索；若你是管理员，可按人员和项目签发、修改、吊销密钥。团队 brain 只做查询，摘要和索引仍在本机进行。 |
 | **AI 工具** | 找出电脑上的 Claude Code、Codex、Cursor、omp、pi 配置，先预览再连接，也可再断开。 |
-| **更新** | GBrain-Dock 从 GitHub Releases 自动更新（自动或手动，可回滚）；gbrain 更新前会备份，失败则回滚。 |
+| **更新** | 在 Windows 上 GBrain-Dock 从 GitHub Releases 自动更新（自动或手动，可回滚），macOS 请下载新的 dmg；gbrain 更新前会备份，失败则回滚。 |
 | **日志、托盘** | 合并的日志视图，可遮盖密钥后导出；托盘图标提供状态、打开、反馈和退出。 |
 | **反馈** | 打开已填好系统信息和截图的 GitHub issue。 |
 | **卸载** | **设置 → 全部删除**（或 Windows **设置 → 应用**）：先显示计划，只删除 GBrain-Dock 创建的内容，删除前先备份，结束后检查是否有残留。 |
@@ -159,14 +157,14 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 
 填入密钥后会从提供方获取模型列表。**测试连接**会发送一条简短提示，并显示回答、模型和耗时。各提供方说明见 [docs/providers.md](docs/providers.md)。
 
-### 公司内部 LLM 示例
+### 自建模型网关示例
 
 大多数内部网关（vLLM、LiteLLM、Azure OpenAI 代理等）都兼容 OpenAI API。选择**自定义 OpenAI 兼容端点**并填写：
 
 | 字段 | 示例 |
 |---|---|
 | Base URL | `https://llm.example.internal/v1` |
-| 模型 | `company/model-a` |
+| 模型 | `my-gateway/model-a` |
 | API 密钥 | 网关签发的密钥 |
 
 如有需要，在**设置 → 网络**中配置代理、不走代理列表、CA 文件、npm 镜像、Ollama 下载镜像，以及（万不得已时）关闭 TLS 校验。完全离线环境见 [docs/closed-networks.md](docs/closed-networks.md)。
@@ -182,7 +180,7 @@ macOS 版本与 Windows 版本同步开发，目前仍处于实验阶段，可�
 - **添加文档**：在**文档目录**中添加目录（可用**查找推荐目录**），或把文件放入 `~/gbrain`。
 - **导入旧对话**：**会话 → 导入过往对话**。
 - **断开某个 AI 工具**：在 **AI 工具**中关闭该配置的开关，之后不会再自动连接。
-- **更新**：在**设置**中开启后自动更新；手动执行 `gbrain-dock update --apply`。
+- **更新**：在**设置**中开启后自动更新；手动执行 `gbrain-dock update --apply`（Windows）。macOS 请下载新的 dmg 并替换应用。
 - **反馈**：标题栏或托盘菜单中的**发送反馈**会打开已填好内容的 GitHub issue。
 - **关闭开机启动**：在**设置**或托盘菜单中关闭。
 
@@ -212,7 +210,7 @@ gbrain-dock help
 
 | 现象 | 解决 |
 |---|---|
-| `unable to get local issuer certificate`、`SELF_SIGNED_CERT_IN_CHAIN` | 网络在检查 TLS。在**设置 → 网络**中设置公司 CA，或 `gbrain-dock config --set paths.caFile=/path/ca.pem --apply` |
+| `unable to get local issuer certificate`、`SELF_SIGNED_CERT_IN_CHAIN` | 网络在检查 TLS。在**设置 → 网络**中设置该网络的 CA，或 `gbrain-dock config --set paths.caFile=/path/ca.pem --apply` |
 | 某个设置步骤失败 | 点**重试**（从该步骤继续）或**手动步骤** |
 | "端口被占用" | `gbrain-dock config --set port=<空闲端口> --apply` |
 | AI 工具看不到 brain | 完全退出该工具后重新启动 |

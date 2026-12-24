@@ -34,6 +34,7 @@ import { deleteAllSecrets, type SecretName } from "../core/secrets.ts";
 import { ollamaModelsDir } from "../core/ollama-install.ts";
 import { runBackup } from "../uninstall/backup.ts";
 import { scanLeftovers, type LeftoverDeps } from "../uninstall/leftovers.ts";
+import { isOwnTarget } from "../uninstall/manifest.ts";
 import { buildUninstallPlan, type PlanDeps, type UninstallPlanView } from "../uninstall/plan.ts";
 
 export interface UninstallDeps {
@@ -160,14 +161,14 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   const platform = platformFor(deps.platform ?? hostPlatform.id);
   const layout = installLayout(ctx);
   // macOS: the app bundle in an Applications folder is what gets deleted; the exe files below are the Windows layout.
-  const bundles = platform.isMac ? macBundlePaths(ctx.home).filter((bundle) => (deps.exists ?? existsSync)(bundle)) : [];
+  const bundles = platform.isMac ? macBundlePaths(ctx.home).filter((bundle) => isOwnTarget(ctx, bundle) && (deps.exists ?? existsSync)(bundle)) : [];
   const files = platform.isMac ? bundles : [layout.exe, layout.old, layout.next, layout.marker].filter((file) => existsSync(file));
   let choices: UninstallChoices = { settings: args.flags["remove-data"] === true, backups: args.flags["remove-backups"] === true, brain: args.flags["remove-brain"] === true, ollama: args.flags["remove-ollama"] === true };
   // An Ollama the user installed themselves (other tools use it) is never deleted, whatever was asked.
   const ollamaDir = platform.ollamaDir(ctx);
   const ollamaOwned = deps.ollamaOwned ?? isOllamaOwnedByDock(ctx, platform, deps.exists);
   // What the screen lists is what goes: the Ollama folder and the models folder, never ~/.ollama as a whole (it holds the Ollama keys)
-  const ollamaDirs = ollamaOwned ? [platform.path.resolve(ollamaDir), platform.path.resolve(ollamaModelsDir(ctx))] : [];
+  const ollamaDirs = ollamaOwned ? [platform.path.resolve(ollamaDir), platform.path.resolve(ollamaModelsDir(ctx))].filter((dir) => isOwnTarget(ctx, dir)) : [];
   // The same file check serves the plan and the leftover scan (tests pass a fake for macOS paths)
   const planDeps: PlanDeps = { exists: deps.exists, ...deps.plan };
   const describe = (c: UninstallChoices, view: UninstallPlanView) => ({

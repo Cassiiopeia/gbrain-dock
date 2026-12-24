@@ -195,11 +195,11 @@ export function folderMethods(calls: EngineCalls): Pick<EngineAdapter, "listFold
     },
 
     /** Starts import + embed in the background, for one registered folder (or every changed one without a path). */
-    async ingestFolder(path) {
+    async ingestFolder(path, options) {
       const target = typeof path === "string" ? path.trim() : "";
       const folder = target ? await known(target) : null;
       if (target && !folder) throw new EngineCallError("bad_request", m("engine-maintenance.06"));
-      await calls.call<MaintenanceRun>("POST", "/ingest", folder ? { folder } : {});
+      await calls.call<MaintenanceRun>("POST", "/ingest", folder ? { folder } : { isWhenFree: options?.isWhenFree });
       return folders();
     },
 
@@ -260,7 +260,7 @@ export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapt
       return await calls.call<AutoSaveStatus>("GET", "/captures/auto-save");
     } catch (error) {
       // An engine without the route (an older serve): the screens say it is off and claim no save
-      if (error instanceof UiUnavailableError || error instanceof EngineCallError) return { isOn: config.capture.sessions && config.capture.autoSave, lastSavedAt: null, tools: [], toolsWithOwnHooks: [] };
+      if (error instanceof UiUnavailableError || error instanceof EngineCallError) return { isOn: config.capture.sessions && config.capture.autoSave, lastSavedAt: null, hasConnectedTool: true, tools: [], toolsWithOwnHooks: [] };
       throw error;
     }
   }

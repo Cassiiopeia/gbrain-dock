@@ -217,7 +217,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
   const background = new BackgroundSummaries({
     settings: () => loadConfig(ctx.stateDir).summarize,
     isBusy: () => maintenance.isRunning,
-    summarize: () => void maintenance.start({ trigger: "background", steps: ["summarize"] }),
+    summarize: () => void (llmReady(ctx) && maintenance.start({ trigger: "background", steps: ["summarize"] })),
   });
   const session = {
     requestCtx: () => {

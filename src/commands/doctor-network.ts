@@ -43,6 +43,6 @@ export async function networkSettingChecks(ctx: Ctx, fetchImpl: NetFetch = netFe
   if (update.source) checks.push(reach(fetchImpl, "net-update-feed", "update feed", update.source, "check update.source"));
   if (gbrain.installSource) checks.push(reachSource(fetchImpl, gbrain.installSource));
   const tried = await Promise.all(checks);
-  const active = [network.proxy && "proxy", network.noProxy && "noProxy", paths.caFile && "company CA", !network.verifyTls && "TLS verification OFF", network.npmRegistry && "npm mirror", gbrain.installSource && "gbrain install source", !update.check && "update checks off"].filter(Boolean);
+  const active = [network.proxy && "proxy", network.noProxy && "noProxy", paths.caFile && "extra CA", !network.verifyTls && "TLS verification OFF", network.npmRegistry && "npm mirror", gbrain.installSource && "gbrain install source", !update.check && "update checks off"].filter(Boolean);
   return [{ id: "network", label: "network settings", ok: true, detail: active.length ? `active: ${active.join(", ")}` : "no proxy, CA or mirror set", fix: null }, ...tried];
 }

@@ -99,7 +99,7 @@
       },
       {
         "h": "Works in closed networks",
-        "p": "Set the proxy, company certificate, npm mirror and Ollama mirror on the settings screen."
+        "p": "Set the proxy, extra CA certificate, npm mirror and Ollama mirror on the settings screen."
       }
     ]
   },
@@ -116,14 +116,14 @@
       },
       {
         "q": "Which computers does it run on?",
-        "a": "Windows 10/11 (x64) and macOS 12 or later. The macOS app is signed and notarized, and still experimental. There is no Linux build yet."
+        "a": "Windows 10/11 (x64) and macOS 12 or later. The macOS app is signed and notarized. There is no Linux build."
       },
       {
         "q": "Why does Windows show a warning?",
         "a": "The exe is not code-signed. Choose <b>More info</b>, then <b>Run anyway</b>. You can check the file against <code>gbrain-dock.exe.sha256</code> from the same release."
       },
       {
-        "q": "Does it work behind a company proxy?",
+        "q": "Does it work behind a proxy?",
         "a": "Yes. Every outbound request follows your proxy and mirror settings. See <a href=\"docs/closed-networks\">Closed networks</a>."
       }
     ]

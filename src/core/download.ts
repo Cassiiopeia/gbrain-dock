@@ -155,7 +155,7 @@ async function downloadOnce(url: string, dest: string, opts: DownloadOptions): P
     response = await opts.fetch(url, { headers, redirect: "follow" });
   } catch (e) {
     // fetch rejects only before an HTTP answer (DNS, connect, TLS).
-    throw new DockError("download_unreachable", redactText(`cannot reach ${url}: ${errorMessage(e)}`), "check the network; behind a TLS-inspecting proxy set the company CA with paths.caFile");
+    throw new DockError("download_unreachable", redactText(`cannot reach ${url}: ${errorMessage(e)}`), "check the network; behind a TLS-inspecting proxy set the network's CA with paths.caFile");
   }
   if (response.status === 416 && offset > 0) {
     // The .part already holds the whole file.

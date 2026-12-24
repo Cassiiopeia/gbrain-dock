@@ -61,7 +61,7 @@ body:
     id: doctor
     attributes:
       label: Output of `gbrain-dock doctor`
-      description: It never contains API keys. Remove anything else you do not want to share, such as company host names.
+      description: It never contains API keys. Remove anything else you do not want to share, such as private host names.
       render: shell
     validations:
       required: false

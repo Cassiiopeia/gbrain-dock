@@ -42,9 +42,7 @@
 
 어디서 빌드됐는지 확인: 릴리스 파일에는 GitHub 빌드 증명(attestation)이 붙습니다. [GitHub CLI](https://cli.github.com/)로 `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock`를 실행하면 이 저장소의 릴리스 워크플로가 만든 파일인지 확인할 수 있습니다.
 
-### macOS 12 이상 (Apple Silicon, Intel, 실험 단계)
-
-macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 부분이 있을 수 있습니다.
+### macOS 12 이상 (Apple Silicon, Intel)
 
 1. [최신 릴리스](https://github.com/Cassiiopeia/gbrain-dock/releases/latest)에서 `GBrain-Dock-<버전>-macos-arm64.dmg`(Apple Silicon) 또는 `-macos-x64.dmg`(Intel)를 받습니다.
 2. dmg를 열고 **GBrain-Dock**을 **응용 프로그램**으로 끕니다.
@@ -69,7 +67,7 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 
 <p><img src="docs/images/first-run.gif" alt="첫 실행 안내: 지식 저장소 설명과 사용 방식 선택" width="80%"></p>
 
-이 앱으로 컴퓨터를 팀 저장소로 만드는 기능은 아직 없습니다. 팀 저장소는 누군가 운영하는 gbrain HTTP 서버입니다.
+이 앱은 팀 저장소에 참여합니다. 팀 저장소 자체는 누군가 운영하는 gbrain HTTP 서버입니다.
 
 ## 하는 일
 
@@ -95,7 +93,7 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 | 직접 하면 | GBrain-Dock |
 |---|---|
 | 런타임과 gbrain 설치, brain 생성, 서버 시작, 재부팅·비정상 종료 뒤에도 계속 실행 | 파일 하나 내려받기. 위 단계를 진행하고 5분마다 점검해 멈춘 것을 복구 |
-| Ollama 설치, 임베딩 모델 받기, gbrain 연결 | 설정 과정에 포함. 사내망용 프록시·CA·다운로드 미러 설정 제공 |
+| Ollama 설치, 임베딩 모델 받기, gbrain 연결 | 설정 과정에 포함. 제한된 네트워크용 프록시·CA·다운로드 미러 설정 제공 |
 | AI 도구마다 MCP 설정을 편집하고 무엇을 바꿨는지 기억 | 먼저 미리보기, 표시된 블록 안에서만 편집, 백업과 수령 기록, 스위치로 다시 해제 |
 | API 키를 평문 설정 파일이나 셸 프로필에 보관 | Windows DPAPI 또는 macOS 키체인에 저장, 화면에서는 마스킹, 로그에는 남기지 않음 |
 
@@ -103,8 +101,8 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 
 컴퓨터 한 대의 AI 도구들이 로컬 기억을 함께 쓰고, 필요하면 팀 저장소도 같이 검색하도록 만들었습니다. 아래에 해당하면 맞지 않을 수 있습니다.
 
-- 이 앱으로 팀 저장소를 설치하고 운영해야 한다: 참여는 되지만 만들기는 아직 안 됩니다([#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63)).
-- Linux를 쓴다: 아직 Linux 빌드가 없습니다([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)).
+- 이 앱으로 팀 저장소를 설치하고 운영해야 한다: 이 앱은 참여만 하고 만들지는 않습니다([#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63)).
+- Linux를 쓴다: Linux 빌드가 없습니다([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13)).
 - 지금 당장 서명된 Windows 바이너리가 필요하다: exe는 코드 서명이 없습니다([#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)). macOS 앱은 서명과 공증이 되어 있습니다.
 
 ## 기능
@@ -117,7 +115,7 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 | **지난 대화 불러오기** | 예전 omp, pi, Claude Code, Codex 세션을 brain 페이지로 가져옵니다. 파일 크기 제한은 없고, 한 줄이 2백만 자를 넘으면 그 줄은 건너뜁니다. |
 | **Brain** | 팀 brain(gbrain HTTP 서버)을 하나 이상 연결해 내 brain 과 함께 검색합니다. 관리자라면 사람별·프로젝트별 키를 발급·변경·폐기합니다. 팀 brain 은 조회만 하고 요약과 색인은 내 PC에서만 합니다. |
 | **AI 도구** | PC의 Claude Code, Codex, Cursor, omp, pi 프로필을 찾아 미리 보기 후 연결하고, 다시 끊을 수 있습니다. |
-| **업데이트** | GBrain-Dock은 GitHub Releases에서 스스로 업데이트하고(자동 또는 수동, 롤백 지원), gbrain은 백업 후 업데이트하며 실패하면 되돌립니다. |
+| **업데이트** | Windows에서는 GBrain-Dock이 GitHub Releases에서 스스로 업데이트하고(자동 또는 수동, 롤백 지원), macOS는 새 dmg를 내려받아 바꿉니다. gbrain은 백업 후 업데이트하며 실패하면 되돌립니다. |
 | **로그, 트레이** | 합쳐 보는 로그와 비밀을 가린 내보내기, 상태·열기·의견·종료가 있는 트레이 아이콘. |
 | **의견 보내기** | 시스템 정보와 스크린샷이 채워진 GitHub 이슈를 엽니다. |
 | **제거** | **설정 → 전체 삭제**(또는 Windows **설정 → 앱**): 먼저 계획을 보여 주고, GBrain-Dock이 만든 것만 지우며, 지우기 전에 백업하고, 끝나면 남은 것이 없는지 확인합니다. |
@@ -159,14 +157,14 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 
 키를 넣으면 제공자에서 모델 목록을 가져옵니다. **연결 테스트**는 짧은 프롬프트를 하나 보내 답, 모델, 걸린 시간을 보여 줍니다. 제공자별 설명: [docs/providers.md](docs/providers.md).
 
-### 사내 LLM 예시
+### 자체 모델 게이트웨이 예시
 
-대부분의 사내 게이트웨이(vLLM, LiteLLM, Azure OpenAI 프록시 등)는 OpenAI API를 씁니다. **OpenAI 호환 엔드포인트**를 고르고:
+대부분의 자체 게이트웨이(vLLM, LiteLLM, Azure OpenAI 프록시 등)는 OpenAI API를 씁니다. **OpenAI 호환 엔드포인트**를 고르고:
 
 | 항목 | 예 |
 |---|---|
 | 기본 URL | `https://llm.example.internal/v1` |
-| 모델 | `company/model-a` |
+| 모델 | `my-gateway/model-a` |
 | API 키 | 게이트웨이가 발급한 키 |
 
 필요하면 **설정 → 네트워크**에서 프록시, 프록시 제외 목록, CA 파일, npm 레지스트리 미러, Ollama 다운로드 미러, (최후 수단으로) TLS 검증 끄기를 설정합니다. 완전 폐쇄망 안내: [docs/closed-networks.md](docs/closed-networks.md).
@@ -182,7 +180,7 @@ macOS 빌드는 Windows 버전과 함께 개발 중인 실험 단계라 거친 �
 - **문서 추가**: **문서 폴더**에서 폴더를 추가하거나(**추천 폴더 찾기** 사용 가능) `~/gbrain`에 파일을 넣습니다.
 - **지난 대화 가져오기**: **세션 → 지난 대화 불러오기**.
 - **AI 도구 연결 끄기**: **AI 도구**에서 프로필 스위치를 끕니다. 다시 연결하지 않습니다.
-- **업데이트**: **설정**에서 켜면 자동, 수동은 `gbrain-dock update --apply`.
+- **업데이트**: **설정**에서 켜면 자동, 수동은 `gbrain-dock update --apply`(Windows). macOS는 새 dmg를 내려받아 앱을 바꿉니다.
 - **의견 보내기**: 머리글이나 트레이 메뉴의 **의견 보내기**가 내용이 채워진 GitHub 이슈를 엽니다.
 - **자동 시작 끄기**: **설정** 또는 트레이 메뉴.
 
@@ -212,7 +210,7 @@ gbrain-dock help
 
 | 증상 | 해결 |
 |---|---|
-| `unable to get local issuer certificate`, `SELF_SIGNED_CERT_IN_CHAIN` | 네트워크가 TLS를 검사합니다. **설정 → 네트워크**에 사내 CA를 넣거나 `gbrain-dock config --set paths.caFile=/경로/ca.pem --apply` |
+| `unable to get local issuer certificate`, `SELF_SIGNED_CERT_IN_CHAIN` | 네트워크가 TLS를 검사합니다. **설정 → 네트워크**에 그 네트워크의 CA를 넣거나 `gbrain-dock config --set paths.caFile=/경로/ca.pem --apply` |
 | 설정 단계 실패 | **다시 시도**(그 단계부터) 또는 **수동 안내** |
 | "포트 사용 중" | `gbrain-dock config --set port=<빈 포트> --apply` |
 | AI 도구에서 brain이 안 보임 | 그 도구를 완전히 종료 후 다시 시작 |
@@ -256,7 +254,7 @@ curl -fsSL https://raw.githubusercontent.com/Cassiiopeia/gbrain-dock/main/script
 전체 사이트: **https://cassiiopeia.github.io/gbrain-dock/**
 
 - [LLM 제공자](docs/providers.md)
-- [폐쇄망·사내망](docs/closed-networks.md)
+- [폐쇄망·제한된 네트워크](docs/closed-networks.md)
 - [맞춤 설정과 무인 설치(영어)](docs/custom-setup.md)
 - [릴리스와 업데이트 피드](docs/release.md)
 - [claude CLI 사용](docs/claude-cli.md)

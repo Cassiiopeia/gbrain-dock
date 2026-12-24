@@ -142,7 +142,7 @@ Missing keys fall back to English, so a partial translation is still useful.
 The pictures in `docs/images/` come from the mock UI, so no real keys, paths or names appear:
 
 ```sh
-bun src/ui/server.ts --mock --port 39132
+bun src/ui/server.ts --mock --healthy --port 39132   # --healthy: no problems or notices on screen
 chrome --headless=new --force-prefers-reduced-motion --hide-scrollbars --window-size=1280,1000   --screenshot=dashboard.png "http://127.0.0.1:39132/#dashboard"
 ```
 
@@ -150,7 +150,7 @@ Any view name works as the hash (`onboarding`, `harnesses`, `folders`, `settings
 
 ## Reporting bugs and asking questions
 
-Use the issue forms: **Bug report**, **Feature request** or **Question**. A bug report needs the steps, what you expected, what happened, your OS and the GBrain-Dock version (`gbrain-dock version`). Attach the output of `gbrain-dock doctor`; it never contains keys, but remove company host names and private paths. Report security problems privately as described in [SECURITY.md](SECURITY.md).
+Use the issue forms: **Bug report**, **Feature request** or **Question**. A bug report needs the steps, what you expected, what happened, your OS and the GBrain-Dock version (`gbrain-dock version`). Attach the output of `gbrain-dock doctor`; it never contains keys, but remove private host names and private paths. Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 By contributing you agree that your work is released under the [MIT License](LICENSE).
 

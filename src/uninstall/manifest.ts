@@ -111,12 +111,19 @@ export interface ManifestFacts {
   exists?: (path: string) => boolean;
 }
 
+/** An isolated (--home) run touches only what lies in its home: /Applications and paths set elsewhere are the real user's. */
+export function isOwnTarget(ctx: Pick<Ctx, "isolated" | "home">, path: string): boolean {
+  return !ctx.isolated || hostPlatform.contains(ctx.home, path);
+}
+
 /** Everything gbrain-dock created on this PC, each item with its proof. */
 export function readInstallManifest(ctx: Ctx, facts: ManifestFacts = {}): ManifestItem[] {
   const exists = facts.exists ?? existsSync;
   const recorded = readRecordedItems(ctx);
   const items: ManifestItem[] = [];
   const add = (kind: ManifestKind, ref: string) => {
+    // tool-connections carries a count, not a path
+    if (kind !== "tool-connections" && !isOwnTarget(ctx, ref)) return;
     const proof = recorded.find((item) => item.kind === kind && item.ref === ref);
     items.push({ kind, ref, origin: proof ? "recorded" : "reconstructed", recordedAt: proof?.recordedAt ?? null });
   };
@@ -129,7 +136,7 @@ export function readInstallManifest(ctx: Ctx, facts: ManifestFacts = {}): Manife
   if (exists(bunPathRecordPath(ctx))) add("bun-path", bunPathRecordPath(ctx));
   // The marked block in the shell file, listed only while it is still there
   const shellPath = readShellPathRecord(ctx);
-  if (shellPath) items.push({ kind: "shell-path", ref: shellPath.file, origin: "recorded", recordedAt: shellPath.at });
+  if (shellPath && isOwnTarget(ctx, shellPath.file)) items.push({ kind: "shell-path", ref: shellPath.file, origin: "recorded", recordedAt: shellPath.at });
   const brainDir = join(ctx.gbrainHome, ".gbrain");
   if (exists(brainDir) && isBrainMadeByDock(ctx, brainDir, recorded)) add("brain-folder", brainDir);
   if (isOllamaOwnedByDock(ctx)) add("ollama", hostPlatform.ollamaDir(ctx));

@@ -70,8 +70,8 @@ export function isCompiledDock(execPath = process.execPath): boolean {
 
 export const BUN_MANUAL =
   process.platform === "win32"
-    ? "install bun (https://bun.sh: powershell -c \"irm bun.sh/install.ps1 | iex\"), or download bun-windows-x64.zip from https://github.com/oven-sh/bun/releases and enter the path of bun.exe in Settings > Company network > bun path (or ask your AI agent: gbrain-dock config --set paths.bun=<bun.exe> --apply)"
-    : "install bun (https://bun.sh: curl -fsSL https://bun.sh/install | bash), then enter its path in Settings > Company network > bun path (or ask your AI agent: gbrain-dock config --set paths.bun=<path to bun> --apply)";
+    ? "install bun (https://bun.sh: powershell -c \"irm bun.sh/install.ps1 | iex\"), or download bun-windows-x64.zip from https://github.com/oven-sh/bun/releases and enter the path of bun.exe in Settings > Network > bun path (or ask your AI agent: gbrain-dock config --set paths.bun=<bun.exe> --apply)"
+    : "install bun (https://bun.sh: curl -fsSL https://bun.sh/install | bash), then enter its path in Settings > Network > bun path (or ask your AI agent: gbrain-dock config --set paths.bun=<path to bun> --apply)";
 
 /**
  * A bun for gbrain: the one already found, else the release zip, else the running gbrain-dock.exe linked as bun.exe.

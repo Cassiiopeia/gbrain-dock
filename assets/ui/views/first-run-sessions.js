@@ -38,7 +38,7 @@ export function mountSessionsStep(outer, { finish }) {
     <div id="fr-backfill"></div>
     <div class="row" id="fr-ai" hidden><span class="muted">${t("firstRunSessions.aiLater")}</span><button class="btn btn-sm" type="button" data-act="ai">${t("firstRunSessions.connectAi")}</button></div>
     <div class="row first-run-actions">
-      <button class="btn btn-primary" type="button" data-act="done">${t("firstRunSessions.done")}</button>
+      <button class="btn btn-primary" type="button" data-act="done" disabled>${t("firstRunSessions.done")}</button>
     </div>`;
 
   void mountBackfill(host.querySelector("#fr-backfill"), { variant: "setup" });
@@ -48,6 +48,8 @@ export function mountSessionsStep(outer, { finish }) {
   const toolRowsResult = apiFetch("/api/harnesses").then((items) => toolRows(items), (error) => [rowHtml({ label: t("firstRunSessions.loadFailedLabel"), help: t("firstRunSessions.loadFailedHelp"), extra: `<details class="set-more"><summary class="muted">${t("firstRunSessions.details")}</summary><div class="muted">${esc(error.message)}</div></details>` })]);
   void Promise.all([storage, toolRowsResult, isAiMissing()]).then(([state, rows, hasNoAi]) => {
     if (!host.isConnected) return;
+    // Ending the step before the saving switch exists would leave saving off
+    host.querySelector('[data-act="done"]').disabled = false;
     host.querySelector("#fr-ai").hidden = !hasNoAi;
     const about = state.isSessionStorageOn === true ? t("firstRunSessions.toolsAbout") : state.isSessionStorageOn === false ? t("firstRunSessions.toolsAboutOff") : "";
     host.querySelector("#fr-tools-section").innerHTML = sectionHtml({ title: t("firstRunSessions.toolsTitle"), about }, rows);
@@ -65,6 +67,14 @@ export function mountSessionsStep(outer, { finish }) {
       </section>`;
   });
 
+  // Both buttons that end the setup keep what the saving switch says
+  const endSetup = async (view, options) => {
+    const autoSave = host.querySelector("#fr-autosave-on");
+    if (autoSave) await apiFetch("/api/capture", { method: "POST", body: JSON.stringify({ autoSave: autoSave.checked }) }).catch((error) => showToast(error.message, "err"));
+    finish();
+    void navigateTo(view, options);
+  };
+
   host.addEventListener("click", (event) => {
     const act = event.target.closest("[data-act]")?.dataset.act;
     if (act === "mask") {
@@ -79,17 +89,9 @@ export function mountSessionsStep(outer, { finish }) {
         showToast(error.message, "err");
       });
     }
-    if (act === "done") {
-      const autoSave = host.querySelector("#fr-autosave-on");
-      const saved = autoSave ? apiFetch("/api/capture", { method: "POST", body: JSON.stringify({ autoSave: autoSave.checked }) }).catch((error) => showToast(error.message, "err")) : Promise.resolve();
-      void saved.then(() => {
-        finish();
-        void navigateTo("sessions");
-      });
-    } else if (act === "ai") {
-      finish();
-      void navigateTo("settings", { focusId: "set-nav-llm" });
-    } else if (act === "connect") void navigateTo("harnesses");
+    if (act === "done") void endSetup("sessions");
+    else if (act === "ai") void endSetup("settings", { focusId: "set-nav-llm" });
+    else if (act === "connect") void navigateTo("harnesses");
     else if (act === "settings") void navigateTo("settings", { focusId: "set-sec-store" });
   });
 }

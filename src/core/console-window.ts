@@ -16,7 +16,10 @@ let api: ConsoleApi | null | undefined;
 const ATTACH_PARENT_PROCESS = 0xffffffff;
 // GetStdHandle(STD_OUTPUT_HANDLE = -11) as a DWORD
 const STD_OUTPUT_HANDLE = 0xfffffff5;
-const FILE_TYPE_UNKNOWN = 0;
+// GetFileType of a redirected output: a file or a pipe. A character device is not one: with no console the runtime
+// opens NUL as stdout, so a bare command in a shell would print nothing
+const FILE_TYPE_DISK = 1;
+const FILE_TYPE_PIPE = 3;
 // CreateFileW("CONOUT$"): read + write access, shared with the shell, existing console buffer
 const GENERIC_READ_WRITE = 0xc0000000;
 const FILE_SHARE_READ_WRITE = 3;
@@ -54,7 +57,8 @@ async function loadApi(): Promise<ConsoleApi | null> {
       writeToTerminal(text) {
         // Output redirected to a pipe or file: stdout carries it
         const standardOutput = kernel32.symbols.GetStdHandle(STD_OUTPUT_HANDLE);
-        if (standardOutput !== 0n && standardOutput !== -1n && kernel32.symbols.GetFileType(standardOutput) !== FILE_TYPE_UNKNOWN) return false;
+        const outputType = standardOutput !== 0n && standardOutput !== -1n ? kernel32.symbols.GetFileType(standardOutput) : 0;
+        if (outputType === FILE_TYPE_DISK || outputType === FILE_TYPE_PIPE) return false;
         // No console yet (GUI build): take the one of the shell that started us
         if (processCount() === 0 && !attachParentConsole()) return false;
         // Buffers stay in locals until the calls end, so the garbage collector cannot free what the pointers aim at

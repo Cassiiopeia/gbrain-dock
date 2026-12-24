@@ -42,9 +42,7 @@ SmartScreen may warn because the exe is not code-signed: choose **More info → 
 
 Where a file was built: release files carry a GitHub build attestation. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify gbrain-dock.exe --repo Cassiiopeia/gbrain-dock` proves the file was built by this repository's release workflow. Before publishing, the workflow scans the files with Microsoft Defender and ClamAV; the release notes link VirusTotal reports when the repository has a VirusTotal key.
 
-### macOS 12+ (Apple Silicon or Intel, experimental)
-
-The macOS build is experimental while it is developed alongside the Windows version; expect rough edges.
+### macOS 12+ (Apple Silicon or Intel)
 
 1. Download `GBrain-Dock-<version>-macos-arm64.dmg` (Apple Silicon) or `-macos-x64.dmg` (Intel) from the [latest release](https://github.com/Cassiiopeia/gbrain-dock/releases/latest).
 2. Open the dmg and drag **GBrain-Dock** into **Applications**.
@@ -69,7 +67,7 @@ A short guide explains the knowledge store, asks how you want to use it, and the
 
 <p><img src="docs/images/first-run.gif" alt="First run guide: what a knowledge store is, then how you want to use it" width="80%"></p>
 
-Making a computer the team's store from this app is not available yet: a team store is a gbrain HTTP server that someone runs.
+This app joins a team store; a team store itself is a gbrain HTTP server that someone runs.
 
 ## What it does
 
@@ -95,7 +93,7 @@ You can: gbrain is a normal npm package. GBrain-Dock does the parts that are eas
 | By hand | With GBrain-Dock |
 |---|---|
 | Install a runtime and gbrain, create the brain, start the server, keep it running after a reboot or a crash | One download; the steps above, then a check every 5 minutes that repairs what stopped |
-| Install Ollama, pull an embedding model, point gbrain at it | Part of the setup, with proxy, CA and download-mirror settings for company networks |
+| Install Ollama, pull an embedding model, point gbrain at it | Part of the setup, with proxy, CA and download-mirror settings for restricted networks |
 | Edit the MCP configuration of each AI tool and remember what you changed | A preview first, edits only inside marked blocks, a backup and a receipt, and a switch that disconnects again |
 | Keep API keys in plain-text config files or shell profiles | Stored with Windows DPAPI or the macOS Keychain, masked in the UI, never logged |
 
@@ -104,7 +102,7 @@ You can: gbrain is a normal npm package. GBrain-Dock does the parts that are eas
 It is built for the AI tools on one computer to share a local memory, with optional team stores to search beside it. It is probably not what you want if:
 
 - you want this app to install and serve a team's store: you can join one, but not host one yet ([#63](https://github.com/Cassiiopeia/gbrain-dock/issues/63));
-- you run Linux: there is no Linux build yet ([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13));
+- you run Linux: there is no Linux build ([#13](https://github.com/Cassiiopeia/gbrain-dock/issues/13));
 - your policy requires a signed Windows binary today: the exe is not code-signed ([#12](https://github.com/Cassiiopeia/gbrain-dock/issues/12)); the macOS app is signed and notarized.
 
 ## Features
@@ -117,7 +115,7 @@ It is built for the AI tools on one computer to share a local memory, with optio
 | **Import past conversations** | Bring earlier omp, pi, Claude Code and Codex sessions into the brain as pages. There is no file size limit; a single line over 2 million characters is skipped. |
 | **Brains** | Connect one or more team brains (a gbrain HTTP server) and search them together with your own; if you manage one, issue, change and revoke each member's key per project. Team brains are only searched: summarizing and indexing stay on your PC. |
 | **AI tools** | Finds the Claude Code, Codex, Cursor, omp and pi profiles on the PC, connects them with a preview first, and disconnects them again. |
-| **Updates** | GBrain-Dock updates itself from GitHub Releases (automatic, or on demand with a rollback); gbrain itself is updated with a backup and rollback. |
+| **Updates** | On Windows GBrain-Dock updates itself from GitHub Releases (automatic, or on demand with a rollback); on macOS download the new dmg; gbrain itself is updated with a backup and rollback. |
 | **Logs, tray** | One merged log view you can export with secrets masked; a tray icon with status, open, feedback and quit. |
 | **Feedback** | **Send feedback** opens a GitHub issue with your system details and screenshots filled in. |
 | **Uninstall** | **Settings → Delete everything** (or Windows **Settings → Apps**): shows a plan first, removes only what GBrain-Dock created, backs up your data before deleting any, then checks nothing is left. |
@@ -159,17 +157,17 @@ The setup page and **Settings → LLM** list these providers. The API key is sho
 
 With a key entered, the model list is fetched from the provider. **Test connection** sends one short prompt and shows the answer, the model and the time it took. See [docs/providers.md](docs/providers.md) for each provider.
 
-### Company-internal LLM (example)
+### Private model gateway (example)
 
 Most internal gateways (vLLM, LiteLLM, Azure OpenAI proxies, OpenRouter-style gateways) speak the OpenAI API. Pick **Custom OpenAI-compatible endpoint** and fill in:
 
 | Field | Example |
 |---|---|
 | Base URL | `https://llm.example.internal/v1` |
-| Model | `company/model-a` |
+| Model | `my-gateway/model-a` |
 | API key | the key your gateway issued |
 
-Then open **Settings → Network** if your network needs it: proxy (`http://proxy.example.internal:8080`), no-proxy list, a CA file (`/path/to/company-ca.pem`), an npm registry mirror, an Ollama download mirror, and, as a last resort, turning TLS verification off. [docs/closed-networks.md](docs/closed-networks.md) walks through a fully closed network.
+Then open **Settings → Network** if your network needs it: proxy (`http://proxy.example.internal:8080`), no-proxy list, a CA file (`/path/to/network-ca.pem`), an npm registry mirror, an Ollama download mirror, and, as a last resort, turning TLS verification off. [docs/closed-networks.md](docs/closed-networks.md) walks through a fully closed network.
 
 ### Using `claude -p`
 
@@ -182,7 +180,7 @@ If [Claude Code](https://docs.claude.com/en/docs/claude-code) is installed and l
 - **Add documents**: add folders in **Documents** (or use **Find recommended folders**), or drop files into `~/gbrain`.
 - **Bring in old conversations**: **Sessions → Import past conversations**.
 - **Disconnect an AI tool**: switch off that profile in **AI tools**; it will not be reconnected.
-- **Updates**: automatic when switched on in **Settings**; **gbrain-dock update --apply** does it by hand.
+- **Updates**: automatic when switched on in **Settings**; **gbrain-dock update --apply** does it by hand (Windows). On macOS, download the new dmg and replace the app.
 - **Feedback**: **Send feedback** in the header or the tray menu opens a prefilled GitHub issue.
 - **Autostart**: switch it off in **Settings** or the tray menu.
 
@@ -212,7 +210,7 @@ Logs are in `~/.gbrain-dock/logs/`, or open the **Logs** page.
 
 | Symptom | Fix |
 |---|---|
-| `unable to get local issuer certificate`, `SELF_SIGNED_CERT_IN_CHAIN` | Your network inspects TLS. Set the company CA in **Settings → Network**, or `gbrain-dock config --set paths.caFile=/path/ca.pem --apply` |
+| `unable to get local issuer certificate`, `SELF_SIGNED_CERT_IN_CHAIN` | Your network inspects TLS. Set the network's CA in **Settings → Network**, or `gbrain-dock config --set paths.caFile=/path/ca.pem --apply` |
 | A setup step fails | Press **Retry** (resumes from that step) or **Manual steps** (shows the commands) |
 | "Port in use" | `gbrain-dock config --set port=<free port> --apply` |
 | An AI tool does not see the brain | Quit that tool completely and start it again |
@@ -275,6 +273,6 @@ Full site: **https://cassiiopeia.github.io/gbrain-dock/**
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v0.33.8 (2026-12-23)
+## Latest version : v0.35.0 (2026-12-24)
 
 [View the full version history](CHANGELOG.md)

@@ -335,6 +335,7 @@
   "flow-tasks.bunPathFailed": "Could not add bun to the user PATH (needed for omp/pi): {error}",
   "flow-tasks.database": "Database",
   "flow-tasks.databaseRunning": "Running",
+  "database.offByUser": "You turned the database off. Turn it on again under Database in Settings.",
   "flow-tasks.databaseStopped": "Stopped",
   "flow-tasks.databaseOffByUser": "Turned off by you",
   "flow-tasks.serverWaitsForDatabase": "Stopped with the database; it starts again when the database is on",

@@ -335,6 +335,7 @@
   "flow-tasks.bunPathFailed": "无法将 bun 加入用户 PATH（使用 omp/pi 时需要）：{error}",
   "flow-tasks.database": "数据库",
   "flow-tasks.databaseRunning": "运行中",
+  "database.offByUser": "你已关闭数据库。请在设置的数据库中重新开启。",
   "flow-tasks.databaseStopped": "已停止",
   "flow-tasks.databaseOffByUser": "已由你手动关闭",
   "flow-tasks.serverWaitsForDatabase": "已随数据库一起停止；打开数据库后会自动启动",

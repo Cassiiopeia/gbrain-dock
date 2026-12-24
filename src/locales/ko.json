@@ -335,6 +335,7 @@
   "flow-tasks.bunPathFailed": "bun을 사용자 PATH에 등록하지 못했습니다(omp/pi를 쓰려면 필요): {error}",
   "flow-tasks.database": "데이터베이스",
   "flow-tasks.databaseRunning": "켜져 있음",
+  "database.offByUser": "데이터베이스를 직접 껐습니다. 설정의 데이터베이스에서 다시 켜세요.",
   "flow-tasks.databaseStopped": "멈춤",
   "flow-tasks.databaseOffByUser": "직접 껐습니다",
   "flow-tasks.serverWaitsForDatabase": "데이터베이스와 함께 멈췄습니다. 데이터베이스를 켜면 다시 시작합니다",

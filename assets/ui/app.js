@@ -280,11 +280,13 @@ whatsNewButton.addEventListener("click", () => void openWhatsNew());
 initNavigation();
 const STARTING_STATUS_POLL_MS = 3000;
 let startingStatusTimer = null;
+let isServerStarting = false;
 
 /** While the server is still starting the status is read again, so the header does not keep saying so after it runs. */
-function followServerStart(status) {
+function followServerStart(isStarting) {
+  isServerStarting = isStarting;
   clearTimeout(startingStatusTimer);
-  if (status.serverStarting) startingStatusTimer = setTimeout(refreshSetupStatus, STARTING_STATUS_POLL_MS);
+  if (isStarting) startingStatusTimer = setTimeout(refreshSetupStatus, STARTING_STATUS_POLL_MS);
 }
 
 // Joining a team changes both the top status and the local setup steps.
@@ -293,9 +295,10 @@ function refreshSetupStatus() {
   const progressPromise = apiFetch("/api/maintenance/progress").catch(() => null);
   Promise.all([statusPromise, progressPromise]).then(([status, progress]) => {
     updateTopStatus(status, { maintenance: Boolean(maintenanceFrom(status, progress)) });
-    followServerStart(status);
+    followServerStart(Boolean(status.serverStarting));
   }).catch(() => {
-    // Status pill stays in checking state until dashboard or refresh succeeds.
+    // The pill keeps what it shows; a read that fails while the server starts is tried again
+    followServerStart(isServerStarting);
   });
   void refreshOnboardingSidebar(statusPromise, progressPromise);
 }

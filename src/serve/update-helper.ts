@@ -155,7 +155,8 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
     if (runningVersion) await checkAutostart();
     writeUpdateResult(ctx, result);
     // The previous app is dropped only once a version answers.
-    if (runningVersion && job.macApp) removeMacStaging(job.macApp.appPath);
+    const leftover = runningVersion && job.macApp ? removeMacStaging(job.macApp.appPath) : null;
+    if (leftover) note(`previous app not removed: ${leftover}`);
     rmSync(updateJobPath(ctx), { force: true });
     if (job.reopenWindow && runningVersion && !isHeadless(ctx)) {
       const url = uiUrl(readSupervisor(ctx)?.uiPort ?? job.uiPort);

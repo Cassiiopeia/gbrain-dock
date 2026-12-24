@@ -382,7 +382,8 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   writeJsonAtomic(supervisorPath(ctx), { pid: process.pid, uiPort: ctx.config.uiPort, port: ctx.config.port, startedAt: ctx.now().toISOString() });
   server.log.write("gbrain-dock", `supervisor pid ${process.pid} started; engine API and web UI on 127.0.0.1:${ctx.config.uiPort}`);
   // Leftovers of an interrupted macOS update; a running update keeps its staging folder.
-  if (!hasUpdateJob(ctx)) removeMacStaging(macBundleOf(process.execPath));
+  const leftover = hasUpdateJob(ctx) ? null : removeMacStaging(macBundleOf(process.execPath));
+  if (leftover) server.log.write("update", `leftovers of an update not removed: ${leftover}`);
   const previous = readUpdateResult(ctx);
   if (previous) server.log.write("gbrain-dock", `last self update: ${previous.outcome} ${previous.fromVersion} -> ${previous.targetVersion} (running ${previous.runningVersion ?? "none"})${previous.error ? `: ${previous.error}` : ""}`);
   startServices(ctx, deps, services);

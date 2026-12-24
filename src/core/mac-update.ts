@@ -7,7 +7,9 @@ import { basename, dirname, join } from "node:path";
 import { DockError } from "./contract.ts";
 import type { Ctx } from "./context.ts";
 import { fetchSetup, fileSha256Stream, httpGet } from "./feed.ts";
-import { spawnHidden } from "./hidden-process.ts";
+import { errorMessage } from "./errors.ts";
+import { spawnHidden, spawnHiddenSync } from "./hidden-process.ts";
+import { DISPLAY_NAME } from "./product.ts";
 
 /** Hidden folder next to the app (same volume, or the exchange is not possible). It holds the new app, then the old one. */
 const STAGING_DIR_NAME = ".gbrain-dock-update";
@@ -79,7 +81,8 @@ export async function stageMacApp(ctx: Ctx, app: MacApp, release: { url: string;
   const mount = join(staging, "mount");
   const bundleName = basename(app.appPath);
   const staged = join(staging, bundleName);
-  rmSync(staging, { recursive: true, force: true });
+  const leftover = removeMacStaging(app.appPath);
+  if (leftover) throw new DockError("update_rejected", `an earlier update left files that cannot be removed (${leftover}); nothing was replaced`);
   mkdirSync(mount, { recursive: true });
   try {
     const response = await httpGet(release.url, await fetchSetup(ctx, release.feedUrl), DOWNLOAD_TIMEOUT_MS);
@@ -90,7 +93,8 @@ export async function stageMacApp(ctx: Ctx, app: MacApp, release: { url: string;
     const attached = await run(["/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mount, dmg]);
     if (attached.code !== 0) throw new DockError("update_rejected", `the dmg cannot be opened: ${attached.output}`);
     try {
-      const copied = await run(["/usr/bin/ditto", join(mount, bundleName), staged]);
+      // In the dmg the app has its release name; here it keeps the name the person gave it.
+      const copied = await run(["/usr/bin/ditto", join(mount, `${DISPLAY_NAME}.app`), staged]);
       if (copied.code !== 0 || !existsSync(staged)) throw new DockError("update_rejected", `the app could not be copied out of the dmg: ${copied.output}`);
     } finally {
       await run(["/usr/bin/hdiutil", "detach", mount, "-force"]);
@@ -100,7 +104,7 @@ export async function stageMacApp(ctx: Ctx, app: MacApp, release: { url: string;
     return staged;
   } catch (error) {
     // Nothing was exchanged yet: the half-filled staging folder goes, the reason is passed on.
-    rmSync(staging, { recursive: true, force: true });
+    removeMacStaging(app.appPath);
     throw error;
   }
 }
@@ -108,13 +112,30 @@ export async function stageMacApp(ctx: Ctx, app: MacApp, release: { url: string;
 /** The two bundles trade places; calling it again puts them back. */
 export function swapMacApps(appPath: string, otherPath: string): void {
   const libc = dlopen("libSystem.B.dylib", { renamex_np: { args: [FFIType.ptr, FFIType.ptr, FFIType.u32], returns: FFIType.i32 } });
-  const cString = (text: string) => ptr(Buffer.from(`${text}\0`));
-  const result = libc.symbols.renamex_np(cString(appPath), cString(otherPath), RENAME_SWAP);
+  // Held in variables so the bytes outlive the call.
+  const first = Buffer.from(`${appPath}\0`);
+  const second = Buffer.from(`${otherPath}\0`);
+  const result = libc.symbols.renamex_np(ptr(first), ptr(second), RENAME_SWAP);
   libc.close();
   if (result !== 0) throw new DockError("replace_failed", `cannot exchange ${appPath} with the new version (the disk may not support it); nothing was replaced`);
 }
 
-/** Drops the staging folder (old app after a good update, leftovers of an interrupted one). */
-export function removeMacStaging(appPath: string | null): void {
-  if (appPath) rmSync(macStagingDir(appPath), { recursive: true, force: true });
+/**
+ * Drops the staging folder (old app after a good update, leftovers of an interrupted one). Never throws: cleaning up must
+ * not stop the start or change an update's result. Returns why it could not, for the log.
+ */
+export function removeMacStaging(appPath: string | null): string | null {
+  if (!appPath) return null;
+  const staging = macStagingDir(appPath);
+  if (!existsSync(staging)) return null;
+  try {
+    // An update killed while copying leaves the dmg attached: it is read only and blocks the removal.
+    const mount = join(staging, "mount");
+    if (existsSync(mount)) spawnHiddenSync(["/usr/bin/hdiutil", "detach", mount, "-force"], { stdout: "ignore", stderr: "ignore" });
+    rmSync(staging, { recursive: true, force: true });
+    return null;
+  } catch (error) {
+    // Left for the next start; the reason goes to the log.
+    return errorMessage(error);
+  }
 }

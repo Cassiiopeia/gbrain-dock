@@ -96,7 +96,8 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
       }
       deps.record?.step("check");
       if (backup.engine === "pglite") {
-        const restored = await flatCounts(runner);
+        // Counted as this backup was: an earlier one stored what recall answered
+        const { counts: restored } = await flatCounts(runner, { countsFactRows: !!backup.factsRule });
         deps.record?.note("restored", restored);
         assertSameCounts(backup.counts, restored);
       }

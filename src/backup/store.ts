@@ -21,6 +21,8 @@ export interface BackupInfo {
   gbrainVersion: string;
   schemaVersion: string;
   counts: Record<string, number>;
+  /** 2: counts.facts of a built-in brain is every fact row; missing: what recall answered (an earlier version's count) */
+  factsRule?: 2;
   bytes: number;
   /** Attachments kept somewhere Dock cannot copy (S3, Supabase): the backend's name */
   excludedStorage: string | null;

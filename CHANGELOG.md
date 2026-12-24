@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 0.38.2  
-**Last updated:** 2026-12-24T15:40:59Z  
+**Current version:** 0.38.3  
+**Last updated:** 2026-12-24T19:24:15Z  
+
+---
+
+## [0.38.3] - 2026-12-24
+
+**PR:** #603  
+
+**Number fields in Settings stay beside their titles at large text sizes.**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/601**
+
+**https://github.com/Cassiiopeia/gbrain-dock/issues/575**
 
 ---
 

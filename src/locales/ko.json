@@ -714,6 +714,7 @@
   "admin.ownerCannotEnd": "소유자는 종료할 수 없습니다.",
   "brains.keyRevoked": "팀 저장소 서버가 이 PC 의 접속 키를 더 받지 않습니다. 팀 brain 관리자에게 새 초대 파일을 받아 다시 참여하세요.",
   "brains.serverOff": "이 PC의 gbrain 서버가 꺼져 있어 이 PC는 검색하지 못했어요. 서버를 시작하면 검색할 수 있어요.",
+  "brains.teamUnreachable": "{name} 서버가 응답하지 않아 내용을 가져오지 못했어요. 네트워크를 확인하거나 서버 관리자에게 알려 주세요.",
   "brains.keyRefused": "팀 저장소 서버가 이 접속 키를 받아주지 않았습니다.",
   "invite.needPerson": "누구에게 줄 초대인지 입력하세요.",
   "invite.containsKey": "이 파일에는 접속 키가 들어 있습니다. 받을 사람에게만 보내고, 참여가 끝나면 지우세요.",

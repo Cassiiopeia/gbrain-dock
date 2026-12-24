@@ -156,7 +156,7 @@ export function removeBrain(ctx: Ctx, id: string): void {
   write(ctx, saved(ctx).filter((brain) => brain.id !== id));
 }
 
-/** A team brain read with this PC's key; a key the server refuses is told with the next step, not as the raw answer. */
+/** A team brain read with this PC's key; a refused key or a server that is not answering gets its own words, not the raw one. */
 async function teamClient(ctx: Ctx, id: string, fetch?: FetchLike): Promise<McpClient> {
   const client = makeMcpClient({ url: findBrain(ctx, id).url, token: (await getSecret(ctx, keyName(id))) ?? "", fetch, timeoutMs: PROBE_TIMEOUT_MS });
   return {
@@ -165,7 +165,11 @@ async function teamClient(ctx: Ctx, id: string, fetch?: FetchLike): Promise<McpC
       try {
         return await client.callTool(name, args, options);
       } catch (error) {
-        // Only a refused key gets its own words; anything else is passed on unchanged
+        // A refused key and a server that is not answering get their own words; anything else is passed on unchanged
+        if (classifyFailure(errorMessage(error)) === "connection") {
+          writeLogLine(ctx, "error", "team", `brain=${id} did not answer (${name}): ${errorMessage(error)}`);
+          throw new DockError("gbrain_unreachable", m("brains.teamUnreachable", { name: findBrain(ctx, id).name }));
+        }
         if (!REFUSED_KEY.test(errorMessage(error))) throw error;
         writeLogLine(ctx, "error", "team", `brain=${id} refused this PC's access key (${name})`);
         throw new DockError("brain_refused", m("brains.keyRevoked"));

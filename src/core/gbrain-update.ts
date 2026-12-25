@@ -251,7 +251,7 @@ export function gbrainUpdateMarkerPath(ctx: Pick<Ctx, "stateDir">): string {
   return join(ctx.stateDir, "run", "gbrain-update.inprogress.json");
 }
 
-/** Written once the backup exists and removed when the job ends; a marker left behind means gbrain-dock died mid-update. */
+/** Written before anything moves and removed once the brain is settled; a marker left behind means gbrain-dock died mid-update. */
 export function writeInProgressMarker(ctx: Ctx, backup: GbrainBackup, action: "update" | "rollback"): void {
   writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { pid: process.pid, action, backupDir: backup.dir, at: ctx.now().toISOString() });
 }
@@ -261,16 +261,15 @@ export function clearInProgressMarker(ctx: Ctx): void {
 }
 
 /**
- * At supervisor start (server not running yet): an update or rollback that was cut off (gbrain-dock killed, power loss)
+ * At supervisor start, under the serve lock (no other job of this home can be running, whatever has the marker's pid now): an update or rollback that was cut off (gbrain-dock killed, power loss)
  * leaves the marker; its backup holds the state from before the job, so it is put back. Returns what happened.
  */
-export async function recoverInterruptedUpdate(ctx: Ctx, isAlive: (pid: number) => boolean): Promise<string | null> {
+export async function recoverInterruptedUpdate(ctx: Ctx): Promise<string | null> {
   const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
   if (read.state === "missing") return null;
-  const marker = read.state === "ok" ? (read.value as { pid?: number; backupDir?: string; action?: string }) : {};
-  if (typeof marker.pid === "number" && marker.pid !== process.pid && isAlive(marker.pid)) return null;
+  const marker = read.state === "ok" ? (read.value as { backupDir?: string; action?: string }) : {};
   const backup = listBackups(ctx).find((b) => b.dir === marker.backupDir);
-  clearInProgressMarker(ctx);
+  if (!backup) clearInProgressMarker(ctx);
   if (!backup) return `an interrupted gbrain ${marker.action ?? "update"} left no backup to restore`;
   const action = marker.action === "rollback" ? "rollback" : "update";
   let rebind: string | null;
@@ -278,11 +277,14 @@ export async function recoverInterruptedUpdate(ctx: Ctx, isAlive: (pid: number) 
     rebind = await restoreBackup(ctx, backup);
   } catch (e) {
     // Recorded, so the screen says it and offers the rollback; the backup stays.
+    clearInProgressMarker(ctx);
     writeUpdateState(ctx, {
       lastResult: { action, state: "failed", from: null, to: null, at: ctx.now().toISOString(), error: `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}`, steps: [`restore failed: ${errorMessage(e)}`] },
     });
     throw e;
   }
+  // Only now: a second cut during the restore leaves the marker, and the next start restores again
+  clearInProgressMarker(ctx);
   discardCopy(ctx, backup.dir);
   writeUpdateState(ctx, {
     lastResult: { action, state: "rolled_back", from: null, to: null, at: ctx.now().toISOString(), error: "gbrain-dock stopped during the job; the backup was restored at the next start", steps: [`restored ${backup.manifest.build.version ?? "previous"} from ${backup.dir}${rebind ? ` (${rebind})` : ""}`] },

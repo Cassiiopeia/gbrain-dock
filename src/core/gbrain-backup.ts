@@ -45,8 +45,10 @@ export async function moveDir(from: string, to: string, opts: { retries?: number
       // Cross-volume and sharing errors are handled below; anything else is rethrown.
       const code = (e as NodeJS.ErrnoException).code;
       if (code === "EXDEV") {
-        // Another volume: copy, then remove the source.
-        copyDir(from, to);
+        // Another volume: copy under a partial name, so `to` is whole or absent, then remove the source.
+        rmSync(`${to}.partial`, { recursive: true, force: true });
+        copyDir(from, `${to}.partial`);
+        renameSync(`${to}.partial`, to);
         rmSync(from, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
         return;
       }
@@ -103,8 +105,9 @@ export function pruneBackups(ctx: Pick<Ctx, "stateDir">, keep = KEEP_BACKUPS): s
  * Back up the brain (copied: it stays in place) and the bun global folder. For an update the folder is moved: the
  * install then starts from an empty global folder, the way gbrain's own upgrade removes the package first. For a
  * rollback it is copied, so it stays in place. The server must be stopped.
+ * beforePackageMove: called with the manifest already on disk, before the installed package leaves its place.
  */
-export async function createBackup(ctx: Ctx, location: GbrainPackageLocation, reason: BackupManifest["reason"]): Promise<GbrainBackup> {
+export async function createBackup(ctx: Ctx, location: GbrainPackageLocation, reason: BackupManifest["reason"], beforePackageMove?: (backup: GbrainBackup) => void): Promise<GbrainBackup> {
   const installed = readInstalledGbrain(ctx, location);
   let dir = join(gbrainBackupRoot(ctx), `gbrain-${stamp(ctx.now())}`);
   for (let i = 2; existsSync(dir); i++) dir = join(gbrainBackupRoot(ctx), `gbrain-${stamp(ctx.now())}-${i}`);
@@ -124,18 +127,18 @@ export async function createBackup(ctx: Ctx, location: GbrainPackageLocation, re
       cpSync(brain, join(dir, "brain"), { recursive: true, verbatimSymlinks: true, filter: (src) => isBrainBackupPath(brain, src) });
       manifest.hasBrain = true;
     }
-    if (existsSync(location.globalDir)) {
-      if (reason === "update") await moveDir(location.globalDir, join(dir, "package"));
-      else copyDir(location.globalDir, join(dir, "package"));
-      manifest.hasPackage = true;
-    }
+    manifest.hasPackage = existsSync(location.globalDir);
+    if (manifest.hasPackage && reason !== "update") copyDir(location.globalDir, join(dir, "package"));
+    // On disk before the move: a cut from here on finds the package through the manifest
+    writeJsonAtomic(join(dir, "manifest.json"), manifest);
+    beforePackageMove?.({ dir, manifest });
+    if (manifest.hasPackage && reason === "update") await moveDir(location.globalDir, join(dir, "package"));
   } catch (e) {
     // Nothing was installed yet: put back what moved, drop the partial backup and report the cause.
-    if (manifest.hasPackage && reason === "update") await moveDir(join(dir, "package"), location.globalDir);
+    if (reason === "update" && existsSync(join(dir, "package")) && !existsSync(location.globalDir)) await moveDir(join(dir, "package"), location.globalDir);
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     throw e;
   }
-  writeJsonAtomic(join(dir, "manifest.json"), manifest);
   return { dir, manifest };
 }
 

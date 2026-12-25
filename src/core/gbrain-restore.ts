@@ -1,5 +1,6 @@
 // Putting a backup back without ever holding the only good copy in a place that gets deleted:
-// set the live folder aside > copy the backup into its place > read the brain > only then delete the set-aside copy.
+// copy the backup beside the live folder > set the live folder aside > rename the copy into its place > read the brain >
+// only then delete the set-aside copy. The live path never holds a half copy.
 // Any failure before the read check puts the set-aside copy back. The backup folder is removed by the caller
 // (discardBackup) once the whole job is done.
 
@@ -91,6 +92,9 @@ function freeAsideName(ctx: Ctx, path: string): string {
   return name;
 }
 
+/** Where a backup is copied before it takes the live path; a copy left by a cut restore is made again. */
+const incomingPath = (live: string) => `${live}.gbrain-dock-incoming`;
+
 interface Swap {
   live: string;
   /** Where the live folder went; null when there was none. */
@@ -133,18 +137,22 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
   if (!parts.length) throw new Error(`${dir} holds neither a brain nor the gbrain package`);
   const swaps: Swap[] = [];
   try {
-    // Set aside, then copy into place
+    // Copy beside, set aside, rename into place
     for (const { source, live } of parts) {
+      const incoming = incomingPath(live);
+      if (existsSync(incoming)) remove(incoming);
+      copy(source, incoming);
       const aside = existsSync(live) ? freeAsideName(ctx, live) : null;
       if (aside) await move(live, aside);
       swaps.push({ live, aside });
-      copy(source, live);
+      await move(incoming, live);
     }
     // Read check
     if (isBrainIncluded && !(await canReadBrain(ctx, gbrain))) throw new Error("the restored brain cannot be read");
   } catch (e) {
     // Back to the folders as they were; the reason is rethrown with what could not be undone
     const left = await undoSwaps(swaps, move, remove);
+    for (const { live } of parts) if (existsSync(incomingPath(live))) discardCopy(ctx, incomingPath(live), remove);
     throw new Error([errorMessage(e), ...left].join("; "));
   }
   // Verified: the set-aside copies can go

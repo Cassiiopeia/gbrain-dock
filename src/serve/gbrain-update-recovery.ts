@@ -4,12 +4,11 @@ import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { removeDisposableCopies } from "../core/gbrain-restore.ts";
 import { recoverInterruptedUpdate } from "../core/gbrain-update.ts";
-import { realProcessOps } from "./proc.ts";
 import type { GbrainServer } from "./server.ts";
 
 export async function recoverGbrainUpdate(ctx: Ctx, server: GbrainServer): Promise<void> {
   try {
-    const recovered = await recoverInterruptedUpdate(ctx, realProcessOps.isAlive);
+    const recovered = await recoverInterruptedUpdate(ctx);
     if (recovered) server.log.write("gbrain-update", recovered);
     for (const path of removeDisposableCopies(ctx)) server.log.write("gbrain-update", `removed a leftover copy: ${path}`);
   } catch (e) {

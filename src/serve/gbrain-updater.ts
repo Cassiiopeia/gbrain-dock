@@ -262,6 +262,7 @@ export class GbrainUpdater {
     try {
       await this.deps.server.stop({ maintenance: true });
       const rebind = await restoreBackup(ctx, backup, { gbrain: this.runner(ctx) });
+      clearInProgressMarker(ctx);
       discardCopy(ctx, backup.dir);
       steps.push(`restored ${backup.manifest.build.version ?? "previous"} from backup${rebind ? ` (${rebind})` : ""}`);
       // The new version may have rewritten gbrain's blocks and hooks already: run the restored version's setup again.
@@ -302,8 +303,7 @@ export class GbrainUpdater {
     this.setPhase("backup", steps);
     let backup: GbrainBackup;
     try {
-      backup = await createBackup(ctx, location, "update");
-      writeInProgressMarker(ctx, backup, "update");
+      backup = await createBackup(ctx, location, "update", (made) => writeInProgressMarker(ctx, made, "update"));
       steps.push(`backup ${backup.dir}`);
       const pruned = pruneBackups(ctx, KEEP_BACKUPS);
       if (pruned.length) steps.push(`pruned ${pruned.length} old backup(s)`);

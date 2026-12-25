@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { basename, join, resolve } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
-import { readJsonObject, readText, stamp, writeJsonAtomic, writeTextAtomic, detectIndent } from "../core/fsutil.ts";
+import { readJsonObject, readText, readTextToRewrite, stamp, writeJsonAtomic, writeTextAtomic, detectIndent } from "../core/fsutil.ts";
 import { claudeEntries, codexEntries, type ToolEntry } from "./brain-discovery.ts";
 
 /** Folder under the state folder that keeps the records of a copy. */
@@ -30,7 +30,7 @@ export interface RepointPlan {
 }
 
 export interface RepointLedger {
-  entries: { file: string; backup: string; hashAfter: string; serverName: string }[];
+  entries: { tool?: string; file: string; backup: string; hashAfter: string; serverName: string }[];
   doneAt: string;
 }
 
@@ -80,9 +80,9 @@ export function applyRepoint(ctx: Ctx, tools: ToolOnOldBrain[], ledgerFolder: st
       delete servers[tool.serverName];
       writeJsonAtomic(tool.file, read.value, { indent: detectIndent(readText(tool.file)) });
     } else {
-      writeTextAtomic(tool.file, removeCodexServer(readText(tool.file) ?? "", tool.serverName));
+      writeTextAtomic(tool.file, removeCodexServer(readTextToRewrite(tool.file) ?? "", tool.serverName));
     }
-    ledger.entries.push({ file: tool.file, backup, hashAfter: hashOf(tool.file), serverName: tool.serverName });
+    ledger.entries.push({ tool: tool.tool, file: tool.file, backup, hashAfter: hashOf(tool.file), serverName: tool.serverName });
   }
   writeJsonAtomic(join(ledgerFolder, LEDGER_FILE_NAME), ledger);
   return { ledger, skipped };
@@ -100,6 +100,14 @@ export function readPendingRepoint(ledgerFolder: string): ToolOnOldBrain[] {
 
 export function clearPendingRepoint(ledgerFolder: string): void {
   rmSync(join(ledgerFolder, PENDING_FILE_NAME), { force: true });
+}
+
+/** The tools whose settings the repoint changed; an undo touches no other. */
+export function repointedTools(ledgerFolder: string): string[] {
+  const read = readJsonObject(join(ledgerFolder, LEDGER_FILE_NAME));
+  const entries = read.state === "ok" ? (read.value as unknown as RepointLedger).entries : [];
+  // A record from before the tool was kept: told by the file
+  return [...new Set(entries.map((entry) => entry.tool ?? (entry.file.endsWith(".json") ? "claude-code" : "codex")))];
 }
 
 /** Undo: puts the saved settings files back; a file changed by anything since (the new connection, the user) is kept and reported. */

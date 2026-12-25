@@ -23,8 +23,9 @@ export async function shouldOpenGuide() {
   if (sessionStorage.getItem(LATER)) return false;
   try {
     if ((await apiFetch("/api/setup/detect")).setUp) return false;
-    // A gbrain used as is that cannot be read is said so on the dashboard, not treated as a new install
-    if ((await apiFetch("/api/status")).keptAsIs) return false;
+    // A brain that cannot be read (used as is, or a damaged settings file) is said so on the dashboard, not treated as a new install
+    const status = await apiFetch("/api/status");
+    if (status.keptAsIs || status.isBrainConfigDamaged) return false;
   } catch {
     // Without the answer the console opens as usual.
     return false;

@@ -1163,6 +1163,7 @@
   "statusRows.more": "More for {name}",
   "statusRows.viewLogs": "View logs",
   "statusRows.restart": "Restart",
+  "statusRows.fix_backups": "Open backups",
   "statusRows.fix_key": "Connect AI",
   "statusRows.fix_harness": "Connect AI tools",
   "statusRows.fix_autostart": "Autostart settings",

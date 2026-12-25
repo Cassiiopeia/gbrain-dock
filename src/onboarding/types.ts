@@ -17,6 +17,8 @@ export interface StepResult {
   detail: string;
   /** Off because the person turned the database off. */
   isOffByUser?: boolean;
+  /** The brain's config.json cannot be read: the row leads to the backups. */
+  isConfigDamaged?: boolean;
 }
 
 export interface StepInstallOptions {
@@ -93,6 +95,8 @@ export interface HealthItem {
   detail: string;
   /** Off because the person turned the database off. */
   isOffByUser?: boolean;
+  /** The brain's config.json cannot be read: the row leads to the backups. */
+  isConfigDamaged?: boolean;
 }
 
 export interface HealthView {

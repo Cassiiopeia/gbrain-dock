@@ -35,7 +35,8 @@ export function setupState({ flow, health, status, maintenance = null } = {}) {
   }
   const items = new Map((health?.items ?? []).map((item) => [item.id, item]));
   // No health result yet: unknown.
-  const installMissing = items.size ? INSTALL_STEP_IDS.some((id) => items.get(id)?.ok === false) : null;
+  // A damaged settings file is not a missing install: running setup again is not the way out
+  const installMissing = items.size ? INSTALL_STEP_IDS.some((id) => items.get(id)?.ok === false && !items.get(id).isConfigDamaged) : null;
   if (flow?.status === "running") {
     const isSetup = installMissing === null ? flow.trigger !== "repair" : installMissing;
     return isSetup ? { pending: true, kind: "running", text: t("dashboardState.setupRunning", { pct: flow.pct }) } : NO_SETUP;

@@ -1163,6 +1163,7 @@
   "statusRows.more": "{name} 더 보기",
   "statusRows.viewLogs": "로그 보기",
   "statusRows.restart": "다시 시작",
+  "statusRows.fix_backups": "백업 열기",
   "statusRows.fix_key": "AI 연결하기",
   "statusRows.fix_harness": "AI 도구 연결",
   "statusRows.fix_autostart": "자동 시작 설정",

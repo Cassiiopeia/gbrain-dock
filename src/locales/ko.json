@@ -154,6 +154,7 @@
   "flow-tasks.19": "MCP 토큰",
   "flow-tasks.20": "서버 재시작",
   "flow-tasks.21": "brain 초기화·AI 설정",
+  "flow-tasks.brainConfigDamaged": "브레인 설정 파일(config.json)을 읽을 수 없습니다. 파일을 고치거나 백업에서 복원하세요",
   "flow-tasks.22": "brain이 아직 만들어지지 않았습니다",
   "flow-tasks.23": "brain과 MCP 토큰 준비됨",
   "flow-tasks.24": "MCP 토큰이 없습니다",

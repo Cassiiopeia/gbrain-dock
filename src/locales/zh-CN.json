@@ -154,6 +154,7 @@
   "flow-tasks.19": "MCP 令牌",
   "flow-tasks.20": "重启服务",
   "flow-tasks.21": "初始化 brain 与 AI 设置",
+  "flow-tasks.brainConfigDamaged": "无法读取大脑的设置文件（config.json）。请修复该文件或从备份恢复",
   "flow-tasks.22": "brain 尚未创建",
   "flow-tasks.23": "brain 与 MCP 令牌已就绪",
   "flow-tasks.24": "没有 MCP 令牌",

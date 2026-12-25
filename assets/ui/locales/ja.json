@@ -1163,6 +1163,7 @@
   "statusRows.more": "{name} のその他の操作",
   "statusRows.viewLogs": "ログを見る",
   "statusRows.restart": "再起動",
+  "statusRows.fix_backups": "バックアップを開く",
   "statusRows.fix_key": "AI を接続",
   "statusRows.fix_harness": "AI ツールを接続",
   "statusRows.fix_autostart": "自動起動の設定",

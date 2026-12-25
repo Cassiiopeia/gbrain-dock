@@ -103,7 +103,7 @@ function itemRow(healthItem) {
     state: healthItem.ok ? t("statusRows.stateOk") : optional ? t("statusRows.stateInactive") : t("statusRows.stateNeedsCheck"),
     note: cleanDetail(healthItem.detail),
     tooltip: cleanDetail(healthItem.detail),
-    fix: healthItem.ok ? null : (ITEM_FIX[healthItem.id] ?? null),
+    fix: healthItem.ok ? null : healthItem.isConfigDamaged ? "backups" : (ITEM_FIX[healthItem.id] ?? null),
     stop: false,
   };
 }
@@ -255,6 +255,7 @@ export async function handleRowClick(button) {
   if (fix === "key") return navigateTo("settings", { focusId: "llm-form" });
   if (fix === "harness") return navigateTo("harnesses");
   if (fix === "autostart") return navigateTo("settings", { focusId: "set-autostart" });
+  if (fix === "backups") return navigateTo("settings", { focusId: "set-nav-backup" });
   // The reason and "Try again" are on the database card
   if (fix === "database") return navigateTo("settings", { focusId: "set-sec-database" });
   if (fix === "database-on") {

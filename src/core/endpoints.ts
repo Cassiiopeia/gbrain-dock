@@ -10,6 +10,8 @@ export const DEFAULT_UPDATE_SOURCE = `https://github.com/${GITHUB_REPO}/releases
 export const RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`;
 /** Public npm registry (gbrain's dependencies); config.network.npmRegistry replaces it, e.g. with a company mirror. */
 export const PUBLIC_NPM_REGISTRY = "https://registry.npmjs.org";
+/** Where gbrain itself is downloaded from, unless gbrain.installSource names another place. */
+export const GBRAIN_SOURCE_HOST = "https://github.com";
 export const OLLAMA_DEFAULT_PORT = 11434;
 /** PostgreSQL for the private server, from EDB; its SHA-256 is pinned in src/database/private-server-release.ts. */
 export const PRIVATE_POSTGRES_URL =

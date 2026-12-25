@@ -27,6 +27,12 @@ function statusRows(run) {
   return [note(`${help(t("backup.restored"))}${run.keptFolder ? `<div class="set-help mono">${esc(run.keptFolder)}</div>` : ""}${damaged}`)];
 }
 
+/** An earlier restore left a linked brain in two places: say which holds what. */
+function splitRows(split) {
+  if (!split) return [];
+  return [note(`<div class="set-label">${esc(t("backup.split.title"))}</div>${help(t("backup.split.database"))}<div class="set-help mono">${esc(split.databaseFolder)}</div>${help(t("backup.split.pages"))}<div class="set-help mono">${esc(split.pagesFolder)}</div>${help(t("backup.split.keep"))}`)];
+}
+
 /** A user who may not create databases makes one by hand and names it here. */
 function databaseRows(run, name) {
   return [
@@ -38,7 +44,7 @@ function databaseRows(run, name) {
 
 function backupRow(backup, isBusy, isAsked) {
   const facts = [t(`database.${backup.engine === "postgres" ? "postgres" : "builtIn"}`), t("backup.pages", { count: backup.counts.pages }), fmtBytes(backup.bytes)];
-  const notes = [backup.excludedStorage ? t("backup.excluded", { backend: backup.excludedStorage }) : "", backup.isUpgradedOnRestore ? t("backup.upgrades") : ""].filter(Boolean);
+  const notes = [backup.excludedStorage ? t("backup.excluded", { backend: backup.excludedStorage }) : "", backup.isUpgradedOnRestore ? t("backup.upgrades") : "", backup.madeBy === "update" ? t("backup.madeByUpdate") : ""].filter(Boolean);
   const row = rowHtml({ icon: SETTING_ICONS.backup, label: fmtTime(backup.createdAt), help: [facts.join(" · "), ...notes].join(" · "), control: isBusy || isAsked ? "" : button(`data-ask="${esc(backup.name)}"`, t("backup.restore")) });
   if (!isAsked) return [row];
   return [row, note(help(t("backup.confirm"))), `<div class="set-row set-row-end">${button("data-cancel", t("backup.cancel"))}${button(`data-restore="${esc(backup.name)}"`, t("backup.restoreNow"), true)}</div>`];
@@ -54,6 +60,7 @@ export function bindBackupSection(container) {
     const rows = [
       rowHtml({ icon: SETTING_ICONS.backup, label: t("backup.label"), help: t("backup.private"), control: isBusy ? "" : button('data-create=""', t("backup.now"), true) }),
       note(`${help(t("backup.copyElsewhere"))}<div class="set-help mono">${esc(view.folder)}</div>`),
+      ...splitRows(view.splitBrain),
       ...statusRows(view.run),
       ...(view.run.refusal?.reason === "needsDatabase" && ui.last ? databaseRows(view.run, ui.last) : []),
       ...view.backups.flatMap((backup) => backupRow(backup, isBusy, ui.asked === backup.name)),

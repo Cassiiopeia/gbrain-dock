@@ -28,7 +28,9 @@ export function cleanupRecordPath(ctx: Pick<Ctx, "stateDir">): string {
 async function readPages(mcp: McpClient, slugs: string[]): Promise<{ slug: string; page: unknown }[]> {
   const pages: { slug: string; page: unknown }[] = [];
   for (const slug of slugs) {
-    const page = await mcp.callTool("get_page", { slug }, { missingOk: true });
+    // Without include_content a large page comes back as its first window only
+    const page = await mcp.callTool("get_page", { slug, include_content: true }, { missingOk: true });
+    if ((page as { truncated?: unknown } | null)?.truncated) throw new Error(`only part of ${slug} could be read, so it was not copied`);
     if (page !== null) pages.push({ slug, page });
   }
   return pages;
@@ -73,7 +75,10 @@ export function planCleanup(ctx: Ctx): SessionCleanupPlan {
 export async function applyCleanup(ctx: Ctx, mcp: McpClient, log: (line: string) => void = () => {}): Promise<SessionCleanupResult> {
   const plan = planCleanup(ctx);
   const result: SessionCleanupResult = { removedSessions: 0, removedPages: 0, failures: [], restoreHours: CLEANUP_RESTORE_HOURS, copyKeepDays: SESSION_COPY_KEEP_DAYS };
-  const removedSlugs: string[] = [];
+  // Written before each removal: after a power cut "Undo" still knows every page that went
+  const earlier = readRecentRuns(ctx);
+  const removal: RemovalRun = { at: ctx.now().toISOString(), slugs: [] };
+  const record = () => writeRuns(ctx, removal.slugs.length ? [...earlier, removal] : earlier);
   const copyFolder = newCopyFolder(ctx);
   pruneSessionCopies(ctx, log);
   for (const [number, candidate] of plan.candidates.entries()) {
@@ -83,28 +88,40 @@ export async function applyCleanup(ctx: Ctx, mcp: McpClient, log: (line: string)
       writeSessionCopy(copyFolder, number + 1, candidate.sessionId, await readPages(mcp, slugs));
       result.copyFolder = copyFolder;
       for (const slug of slugs) {
-        await mcp.deletePage(slug);
-        removedSlugs.push(slug);
+        removal.slugs.push(slug);
+        record();
+        try {
+          await mcp.deletePage(slug);
+        } catch (error) {
+          // Out of the record only when the page is seen to be there still: a lost answer may hide a removal
+          if ((await mcp.callTool("get_page", { slug }, { missingOk: true }).catch(() => null)) !== null) {
+            removal.slugs.pop();
+            record();
+          }
+          throw error;
+        }
+        result.removedPages++;
       }
       result.removedSessions++;
-      result.removedPages += slugs.length;
     } catch (error) {
       // One session failing leaves the rest of its pages; the next cleanup finds them again.
       result.failures.push({ sessionId: candidate.sessionId, reason: errorMessage(error) });
       log(`[sessions cleanup] ${candidate.sessionId} not removed: ${errorMessage(error)}`);
     }
   }
-  if (removedSlugs.length) writeRuns(ctx, [...readRecentRuns(ctx), { at: ctx.now().toISOString(), slugs: removedSlugs }]);
   log(`[sessions cleanup] removed ${result.removedSessions} session(s), ${result.removedPages} page(s); restorable for ${CLEANUP_RESTORE_HOURS} h; copy: ${result.copyFolder ?? "none"}`);
   return result;
 }
 
 /** restore_page asks for the revision of the deleted page (read with include_deleted); a page gbrain no longer holds is an error. */
-async function restorePage(mcp: McpClient, slug: string): Promise<void> {
+async function restorePage(mcp: McpClient, slug: string): Promise<boolean> {
+  // Recorded, but a power cut came before the removal: the page is still there
+  if ((await mcp.callTool("get_page", { slug }, { missingOk: true })) !== null) return false;
   const page = await mcp.callTool("get_page", { slug, include_deleted: true }, { missingOk: true });
   const revision = typeof page === "object" && page !== null ? (page as { revision?: unknown }).revision : undefined;
   if (typeof revision !== "string") throw new Error("gbrain no longer holds this page (the recovery window ended)");
   await callWrite(mcp, "restore_page", { slug, expected_revision: revision });
+  return true;
 }
 
 /** Puts back every page the cleanups of the last 72 hours removed; a page that cannot be restored stays in the record until its window ends. */
@@ -115,8 +132,7 @@ export async function restoreCleanup(ctx: Ctx, mcp: McpClient, log: (line: strin
     const left: string[] = [];
     for (const slug of run.slugs) {
       try {
-        await restorePage(mcp, slug);
-        result.restoredPages++;
+        if (await restorePage(mcp, slug)) result.restoredPages++;
       } catch (error) {
         // A page past its recovery window or refused: reported, and kept in the record while its window lasts.
         result.failures.push({ slug, reason: errorMessage(error) });

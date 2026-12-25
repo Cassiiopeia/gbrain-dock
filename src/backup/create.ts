@@ -36,6 +36,7 @@ export interface BackupDeps {
   onStep?: (step: "copy" | "check") => void;
   /** gbrain-dock.log record of this job: counts and the restore steps the screen does not show */
   record?: Action;
+  madeBy?: BackupInfo["madeBy"];
 }
 
 interface BrainConfig {
@@ -144,6 +145,7 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
       storagePath,
       outsideFolders: taken.outsideFolders,
       marks: taken.marks,
+      madeBy: deps.madeBy,
     };
     writeFileSync(join(partial, INFO_FILE), JSON.stringify(info, null, 2), { mode: 0o600 });
     renameSync(partial, backupFolder(ctx, name));

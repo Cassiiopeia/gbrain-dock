@@ -1,6 +1,6 @@
 import { startGbrainUpdate } from "./gbrain-apply.js";
 import { bindGbrainResult, gbrainResultHtml } from "./gbrain-result.js";
-import { apiFetch, esc, features, fmtTime, navigateTo, productName, renderCurrentView, runAction, showToast, updateNavBadge, withBusy } from "../core.js";
+import { apiFetch, closeModal, esc, features, fmtTime, navigateTo, openModal, productName, renderCurrentView, runAction, showToast, updateNavBadge, withBusy } from "../core.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { skelCard, slot } from "../loader.js";
@@ -253,17 +253,36 @@ function bindAppUpdateActions() {
   );
 }
 
-function bindGbrainUpdateActions() {
+/** Going back also takes the brain folder back in time: said, with the date, before anything starts. */
+function confirmGbrainRollback(button, backupAt) {
+  openModal({
+    title: t("update.rollbackBtn"),
+    bodyHtml: `<p>${esc(t("update.rollbackConfirm", { date: fmtTime(backupAt) }))}</p>`,
+    footerButtons: [
+      { label: t("brains.cancel"), onClick: closeModal },
+      {
+        label: t("update.rollbackBtn"),
+        cls: "btn-danger",
+        onClick: () => {
+          closeModal();
+          void updateAction(button, "/api/gbrain/update/rollback", "{}", t("update.rollbackStarted"));
+        },
+      },
+    ],
+  });
+}
+
+function bindGbrainUpdateActions(rollbackTo) {
   document.getElementById("gb-retry")?.addEventListener("click", () => void renderCurrentView());
   document.getElementById("gb-change-choice")?.addEventListener("click", () => navigateTo("existing-gbrain"));
   const gbCheckBtn = document.getElementById("gb-check");
   gbCheckBtn?.addEventListener("click", () => updateAction(gbCheckBtn, "/api/gbrain/update/check", "{}", t("update.gbrainChecked")));
 
   const gbApplyBtn = document.getElementById("gb-apply");
-  gbApplyBtn?.addEventListener("click", () => startGbrainUpdate(gbApplyBtn, false));
+  gbApplyBtn?.addEventListener("click", () => startGbrainUpdate(gbApplyBtn));
 
   const gbRollbackBtn = document.getElementById("gb-rollback");
-  gbRollbackBtn?.addEventListener("click", () => updateAction(gbRollbackBtn, "/api/gbrain/update/rollback", "{}", t("update.rollbackStarted")));
+  gbRollbackBtn?.addEventListener("click", () => confirmGbrainRollback(gbRollbackBtn, rollbackTo.createdAt));
 
   document.getElementById("gb-interval")?.addEventListener("change", async (event) => {
     try {
@@ -370,7 +389,7 @@ export async function renderUpdate(root, ctx) {
         known.gbrain = result.data;
         known.gbrainError = result.error;
         element.innerHTML = gbrainCardHtml(result.data, result.error);
-        bindGbrainUpdateActions();
+        bindGbrainUpdateActions(result.data?.rollbackTo);
         bindGbrainResult(result.data?.lastResult);
         drawSummary();
         if (result.data?.inProgress) followGbrainUpdate(ctx.signal, (data) => drawGbrain({ data, error: null }, element));

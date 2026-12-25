@@ -50,8 +50,8 @@ export function updateRoutes(deps: UpdateRouteDeps): Record<string, (req: Reques
       } catch {
         throw new DockError("bad_request", "the request body is not valid JSON");
       }
-      if (request.source !== undefined && typeof request.source !== "string") throw new DockError("bad_request", "source must be a string");
-      return deps.selfUpdate.start(deps.requestCtx(true), { rollback: request.rollback === true, source: request.source as string | undefined });
+      if (request.source !== undefined) throw new DockError("bad_request", "the update address is not accepted from a request; it is config update.source");
+      return deps.selfUpdate.start(deps.requestCtx(true), { rollback: request.rollback === true });
     },
   };
 }

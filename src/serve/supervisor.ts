@@ -34,7 +34,10 @@ import { MaintenanceRunner, type MaintenanceDeps } from "../maintenance/runner.t
 import { MaintenanceScheduler } from "../maintenance/schedule.ts";
 import { installGate } from "./quiet.ts";
 import { GbrainUpdater, type GbrainUpdaterDeps } from "./gbrain-updater.ts";
-import { recoverGbrainUpdate } from "./gbrain-update-recovery.ts";
+import { putBackCopiedBrains, strandedBrainReason } from "../uninstall/brain-aside.ts";
+import { heldRecoveryReason } from "../core/gbrain-update.ts";
+import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
+import { recoverCutWork } from "./cut-work-recovery.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
 import { holdDuringUnfinishedMoveBack, unfinishedMoveBackReason } from "../database/move-back-journal.ts";
 import { isBrainDatabaseOff } from "../database/private-server.ts";
@@ -361,10 +364,13 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   claimPortChange(ctx, process.pid);
   rmSync(stopRequestPath(ctx), { force: true });
 
-  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx) ?? unfinishedMoveBackReason(ctx) ?? (isBrainDatabaseOff(ctx) ? "its database was turned off by the person" : null), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
+  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx) ?? heldRecoveryReason(ctx) ?? strandedBrainReason([ctx.gbrainHome, dockBrainHome(ctx)]) ?? unfinishedMoveBackReason(ctx) ?? (isBrainDatabaseOff(ctx) ? "its database was turned off by the person" : null), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
   const orphan = await server.cleanupOrphan();
   if (orphan.note) server.log.write("gbrain-dock", orphan.note);
-  await recoverGbrainUpdate(ctx, server);
+  for (const { dir, setAside } of putBackCopiedBrains([ctx.gbrainHome, dockBrainHome(ctx)])) {
+    server.log.write("gbrain-dock", `gave the brain folder its name back after a cut uninstall: ${dir}${setAside ? ` (a folder a program had made there is kept at ${setAside})` : ""}`);
+  }
+  await recoverCutWork(ctx, server);
 
   const services = makeServices(ctx, deps, server);
   const token = createUiToken(ctx);

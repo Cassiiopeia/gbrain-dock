@@ -175,7 +175,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),
     ...metricsRoutes({ requestCtx }),
     ...storeRoutes({ requestCtx, fetch: deps.fetch, exclusive, isFlowRunning: () => deps.onboarding?.flow.isRunning === true }),
-    ...backfillRoutes(needBackfill), ...liveBrainImportRoutes(requestCtx, () => (void queue.restart(), deps.applyJobPolicy?.()), (label, run) => queue.submit({ kind: "gbrain_cli", label, stopServer: false, run }).result),
+    ...backfillRoutes(needBackfill), ...liveBrainImportRoutes(requestCtx, () => (void queue.restart(), deps.applyJobPolicy?.()), (label, run) => queue.submit({ kind: "gbrain_cli", label, stopServer: false, run }).result, (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result),
     ...existingGbrainRoutes({ requestCtx, applyJobPolicy: deps.applyJobPolicy, restartServer: () => void queue.restart() }),
     ...activityRoutes({ maintenance: deps.maintenance, backfill: deps.backfill, queue, gbrainUpdate: deps.gbrainUpdate, selfUpdate: deps.selfUpdate }),
     ...storageRoutes({ requestCtx, openFolder: (path) => (deps.openFolder ?? openFolderInExplorer)(path) }),
@@ -331,10 +331,10 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     "GET /gbrain/update": async () => ok("gbrain-update", "status", withUpdateBlock(requestCtx(false), needGbrainUpdate().status())),
     "POST /gbrain/update/check": async () => ok("gbrain-update", "status", withUpdateBlock(requestCtx(false), await needGbrainUpdate().check())),
     "POST /gbrain/update/apply": async (req) => {
-      const request = await body<{ force?: unknown; isBusyConfirmed?: unknown }>(req);
+      const request = await body<{ force?: unknown; isBusyConfirmed?: unknown; isDatabaseBackupSkipped?: unknown }>(req);
       refuseUpdateOfUsersGbrain(requestCtx(false));
       try {
-        const { started } = await needGbrainUpdate().apply({ trigger: "manual", force: request.force === true, isBusyConfirmed: request.isBusyConfirmed === true });
+        const { started } = await needGbrainUpdate().apply({ trigger: "manual", force: request.force === true, isBusyConfirmed: request.isBusyConfirmed === true, isDatabaseBackupSkipped: request.isDatabaseBackupSkipped === true });
         return ok("gbrain-update", "started", started, { apply: true, next: "gbrain-dock gbrain-update  (progress)" });
       } catch (e) {
         // Nothing newer for the channel is an answer, not an error.

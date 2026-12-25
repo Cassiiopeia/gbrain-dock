@@ -4,7 +4,6 @@
 import type { AppConfig } from "../core/config.ts";
 import type { CustomSetupView } from "./types-settings.ts";
 import { recommendedMethods } from "./engine-recommended.ts";
-import { existsSync } from "node:fs";
 import type { EngineStatus } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { hostPlatform } from "../core/platform.ts";
@@ -12,7 +11,7 @@ import { redactText } from "../core/redact.ts";
 import { deleteSecret, hasSecret, setSecret } from "../core/secrets.ts";
 import type { DoctorReport } from "../commands/doctor.ts";
 import type { SetupStep } from "../commands/setup.ts";
-import { installLayout, readMarker, type UpdatePlan, type UpdateResult } from "../core/update.ts";
+import { hasPreviousExe, installLayout, readMarker, type UpdatePlan, type UpdateResult } from "../core/update.ts";
 import type { SelfUpdateView } from "../serve/self-update.ts";
 import type { EngineClient } from "../serve/client.ts";
 import { makeApiKeyAccess, type ApiKeyAccess } from "./engine-apikey.ts";
@@ -172,7 +171,7 @@ function rollbackTarget(ctx: Ctx): { rollbackVersion?: string } {
     const kept = keptMacApp(process.execPath, VERSION);
     return kept ? { rollbackVersion: kept.version } : {};
   }
-  if (!hostPlatform.canSelfUpdate || !existsSync(installLayout(ctx).old)) return {};
+  if (!hostPlatform.canSelfUpdate || !hasPreviousExe(installLayout(ctx))) return {};
   return { rollbackVersion: readMarker(installLayout(ctx))?.previous?.version ?? "" };
 }
 

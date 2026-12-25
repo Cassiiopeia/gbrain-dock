@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 // Constants and helpers of the past-conversation import: the pacing and retry limits, the date range, and which errors are worth another try.
 
 import type { BackfillRange } from "../core/contract-backfill.ts";
@@ -115,3 +116,15 @@ export function titleOf(content: string): string {
   }
 }
 
+/** The page slug `gbrain transcripts ingest` gives a conversation: a session saved that way is not saved again. */
+export function ingestedSlugs(tool: string, sessionId: string, startedAt: string): string[] {
+  const hash = createHash("sha256").update(sessionId).digest("hex").slice(0, 12);
+  const slug = `conversations/sessions/${new Date(startedAt).toISOString().slice(0, 10)}-${tool}-${hash}`;
+  return [slug, `${slug}-p1`];
+}
+
+/** Whether gbrain's own transcript capture already holds this conversation. */
+export async function isHeldByGbrainCapture(mcp: McpClient, tool: string, sessionId: string, startedAt: string): Promise<boolean> {
+  for (const slug of ingestedSlugs(tool, sessionId, startedAt)) if (await mcp.getPage(slug)) return true;
+  return false;
+}

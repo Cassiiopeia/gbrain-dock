@@ -1,0 +1,223 @@
+// ---- saving a session: the stored page says what it holds, the record is only a hint ----
+
+/**
+ * One per session. brain and slug: where the last save went; last: the last turn put on that page; earlier: turns on the
+ * pages before it; skipped: turns left out because saving was off.
+ */
+type SavedTurns = { brain: string; slug: string; last: string | null; earlier: string[]; skipped: string[] };
+/** read: content of a page, null when there is none; it throws when a page cannot be read whole. */
+type PageIo = { read: (slug: string) => Promise<string | null>; write: (slug: string, content: string) => Promise<void> };
+type SaveOutcome = { slug: string; isWritten: boolean; hasSkipped: boolean } | null;
+
+type AnsweredTurn = { key: string; at: string; user: string; answer: string; isOff: boolean; entries: unknown[] };
+type StoredBlock = { user: string; answer: string };
+
+/** Left for the header of a page when turns are split over pages. */
+const PAGE_HEADER_ROOM_CHARS = 2_000;
+const STORED_TURN_HEADING = new RegExp(`^## (?:${anyWord("user")})(?: \\([^)\\n]*\\))?$`, "gm");
+const STORED_ANSWER_HEADING = new RegExp(`^### (?:${anyWord("assistant")})$`, "m");
+
+function fingerprint(text: string): string {
+	let first = 2166136261;
+	let second = 5381;
+	for (let index = 0; index < text.length; index++) {
+		first = Math.imul(first ^ text.charCodeAt(index), 16777619);
+		second = Math.imul(second, 33) ^ text.charCodeAt(index);
+	}
+	return `${(first >>> 0).toString(16)}-${(second >>> 0).toString(16)}`;
+}
+
+/** Turns that have an answer. Unless off time is asked for, turns asked then are marked and answers given then left out. */
+function answeredTurns(entries: readonly unknown[], periods: readonly OffPeriod[], isOffIncluded: boolean): AnsweredTurn[] {
+	const turns: { at: string; user: string; question: unknown; answers: { entry: unknown; at: string; text: string }[] }[] = [];
+	for (const entry of entries) {
+		if (!isRecord(entry) || entry.type !== "message" || !isRecord(entry.message)) continue;
+		const at = typeof entry.timestamp === "string" ? entry.timestamp : "";
+		const user = entry.message.role === "user" ? stripInjected(textOf(entry.message)) : "";
+		if (user) turns.push({ at, user, question: entry, answers: [] });
+		else if (entry.message.role === "assistant" && turns.length) turns[turns.length - 1].answers.push({ entry, at, text: textOf(entry.message).trim() });
+	}
+	return turns.flatMap(turn => {
+		// A turn asked in an off time is kept whole and marked, so it can be recorded as skipped and brought in later
+		const isOff = !isOffIncluded && isWithin(periods, turn.at);
+		const answers = turn.answers.filter(answer => answer.text && (isOff || isOffIncluded || !isWithin(periods, answer.at)));
+		if (!answers.length) return [];
+		return [{
+			key: fingerprint(`${turn.at}\n${turn.user}`),
+			at: turn.at,
+			user: turn.user,
+			answer: answers.map(answer => answer.text).join("\n\n"),
+			isOff,
+			entries: [turn.question, ...answers.map(answer => answer.entry)],
+		}];
+	});
+}
+
+/** Both sides of a comparison: masked whatever the setting, without gbrain's timeline marker. */
+const comparable = (text: string): string => maskSecrets(text.replace(/\r\n/g, "\n").replace(/<!-- timeline -->\n*/g, "")).trim();
+
+/** The questions and answers a stored page holds. */
+function storedBlocks(content: string): StoredBlock[] {
+	const body = content.replace(/\r\n/g, "\n").replace(/<!-- timeline -->\n*/g, "");
+	const headings = [...body.matchAll(STORED_TURN_HEADING)];
+	const blocks: StoredBlock[] = [];
+	headings.forEach((found, index) => {
+		const part = body.slice(found.index! + found[0].length, headings[index + 1]?.index ?? body.length);
+		const answer = STORED_ANSWER_HEADING.exec(part);
+		if (answer) blocks.push({ user: part.slice(0, answer.index).trim(), answer: part.slice(answer.index + answer[0].length).trim() });
+		// A heading quoted inside an answer
+		else if (blocks.length) blocks[blocks.length - 1].answer += `\n\n${found[0]}${part.trimEnd()}`;
+	});
+	return blocks;
+}
+
+/** Which turns of the session the stored blocks are, in order. lastKey: set when the final block was found. */
+function findOnPage(turns: readonly AnsweredTurn[], blocks: readonly StoredBlock[]): { keys: Set<string>; unmatched: number; lastKey: string | null } {
+	const keys = new Set<string>();
+	let from = 0;
+	let unmatched = 0;
+	let lastKey: string | null = null;
+	for (const block of blocks) {
+		const isSameQuestion = (turn: AnsweredTurn, index: number) => index >= from && comparable(clip(turn.user, CAPTURE_USER_MAX_CHARS)) === comparable(block.user);
+		// The same words can be asked twice: the one with this answer first
+		let found = turns.findIndex((turn, index) => isSameQuestion(turn, index) && comparable(turn.answer).startsWith(comparable(block.answer)));
+		if (found < 0) found = turns.findIndex(isSameQuestion);
+		lastKey = found < 0 ? null : turns[found].key;
+		if (found < 0) unmatched++;
+		else {
+			keys.add(turns[found].key);
+			from = found + 1;
+		}
+	}
+	return { keys, unmatched, lastKey };
+}
+
+const blockOf = (turn: AnsweredTurn): string => turnBlock(turn.at, turn.user, turn.answer);
+
+/** Turns in order, cut into groups that each fit a page: nothing is dropped for size. */
+function pageGroups(turns: readonly AnsweredTurn[], firstRoom: number): AnsweredTurn[][] {
+	const groups: AnsweredTurn[][] = [[]];
+	let room = firstRoom;
+	for (const turn of turns) {
+		const size = blockOf(turn).length + 1;
+		if (size > room && (groups[groups.length - 1].length || groups.length === 1)) {
+			groups.push([]);
+			room = CAPTURE_SESSION_MAX_CHARS - PAGE_HEADER_ROOM_CHARS;
+		}
+		groups[groups.length - 1].push(turn);
+		room -= size;
+	}
+	return groups;
+}
+
+const partSlug = (base: string, part: number): string => (part > 1 ? `${base}-part${part}` : base);
+const partNumber = (slug: string): number => Number(/-part(\d+)$/.exec(slug)?.[1] ?? 1);
+
+type SavePlan = { pages: { slug: string; content: string }[]; record: SavedTurns };
+type PageState = { brain: string; base: string; slug: string; stored: string | null; record: SavedTurns | null; earlier: Set<string>; skipped: string[] };
+
+/** Turns written to new pages from part `firstPart` on. */
+function newParts(tool: string, session: SessionInfo, base: string, groups: AnsweredTurn[][], firstPart: number): { slug: string; content: string }[] {
+	return groups.filter(group => group.length).flatMap((group, index) => {
+		const page = sessionPage(tool, { ...session, entries: group.flatMap(turn => turn.entries) }, true);
+		return page ? [{ slug: partSlug(base, firstPart + index), content: page.content }] : [];
+	});
+}
+
+/** What one save does: add what the page does not hold, at its end; nothing stored is rewritten. */
+function planSave(tool: string, session: SessionInfo, state: PageState, periods: readonly OffPeriod[], isOffIncluded: boolean): SavePlan | null {
+	const turns = answeredTurns(session.entries, periods, isOffIncluded);
+	const skippedBefore = new Set(state.skipped);
+	const allowed = turns.filter(turn => isOffIncluded || (!turn.isOff && !skippedBefore.has(turn.key)));
+	const offKeys = turns.filter(turn => turn.isOff).map(turn => turn.key);
+	const recordOf = (slug: string, last: string | null, earlier: Iterable<string>, written: ReadonlySet<string>): SavedTurns => ({
+		brain: state.brain, slug, last, earlier: [...new Set(earlier)],
+		skipped: [...new Set([...state.skipped, ...offKeys])].filter(key => !written.has(key)),
+	});
+	const keysOf = (chosen: readonly AnsweredTurn[]) => chosen.map(turn => turn.key);
+	/** A save on new pages only, from part `firstPart`. */
+	const onNewPages = (chosen: AnsweredTurn[], firstPart: number, earlier: readonly string[], written: Set<string>): SavePlan => {
+		const groups = pageGroups(chosen, CAPTURE_SESSION_MAX_CHARS - PAGE_HEADER_ROOM_CHARS).filter(group => group.length);
+		const pages = newParts(tool, session, state.base, groups, firstPart);
+		const slug = pages.length ? pages[pages.length - 1].slug : state.slug;
+		const last = chosen.length ? chosen[chosen.length - 1].key : null;
+		return { pages, record: recordOf(slug, last, [...earlier, ...groups.slice(0, -1).flatMap(keysOf)], new Set([...written, ...keysOf(chosen)])) };
+	};
+
+	if (state.stored === null) {
+		if (!allowed.length) return turns.length ? { pages: [], record: recordOf(state.base, null, [], new Set()) } : null;
+		if (SETTINGS.capture.shouldSkipNonConversations && sessionSkipReason(session.cwd, allowed.map(turn => turn.user))) return null;
+		return onNewPages(allowed, 1, [], new Set());
+	}
+	const blocks = storedBlocks(state.stored);
+	const found = findOnPage(turns, blocks);
+	const held = new Set([...state.earlier, ...found.keys]);
+	const fresh = allowed.filter(turn => !held.has(turn.key));
+	// Sure of the page: it holds the last turn the record put there, or every block of it is a turn of this session
+	const isSure = (!!state.record?.last && found.keys.has(state.record.last)) || found.unmatched === 0;
+	if (!isSure && fresh.length) return onNewPages(fresh, partNumber(state.slug) + 1, [...held], held);
+
+	const last = turns.find(turn => turn.key === found.lastKey);
+	const storedAnswer = blocks.length ? comparable(blocks[blocks.length - 1].answer) : "";
+	const answerNow = last ? (SETTINGS.capture.maskSecrets ? maskSecrets(last.answer) : last.answer).trim() : "";
+	// What the last answer gained since it was stored; it goes on this page even when the new turns do not fit
+	const isGrown = !!last && !!storedAnswer && answerNow.length <= CAPTURE_ASSISTANT_MAX_CHARS && answerNow.startsWith(storedAnswer) && answerNow.length > storedAnswer.length;
+	const gained = isGrown ? answerNow.slice(storedAnswer.length) : "";
+	let content = `${state.stored.trimEnd()}${gained}`;
+	const [here, ...later] = pageGroups(fresh, CAPTURE_SESSION_MAX_CHARS - content.length);
+	if (here.length) content = `${content}\n\n${here.map(blockOf).join("\n")}`;
+	const count = storedBlocks(content).length;
+	if (count) content = content.replace(new RegExp(`^(- (?:${anyWord("cycles")}): )\\d+`, "m"), `$1${count}`);
+	const written = new Set([...held, ...keysOf(here)]);
+	const lastHere = here.length ? here[here.length - 1].key : found.lastKey;
+	const pages = here.length || gained ? [{ slug: state.slug, content: `${content.trimEnd()}\n` }] : [];
+	if (!later.length) return { pages, record: recordOf(state.slug, lastHere, state.earlier, written) };
+	const rest = onNewPages(later.flat(), partNumber(state.slug) + 1, [...written], written);
+	return { pages: [...pages, ...rest.pages], record: rest.record };
+}
+
+const savedTurnsFile = (dir: string, tool: string, sessionId: string): string => `${dir}/${tool}-${fingerprint(sessionId)}.json`;
+
+function readSavedTurns(dir: string, tool: string, sessionId: string): SavedTurns | null {
+	try {
+		const file = savedTurnsFile(dir, tool, sessionId);
+		if (!existsSync(file)) return null;
+		const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+		return isRecord(parsed) && typeof parsed.slug === "string" && Array.isArray(parsed.earlier) && Array.isArray(parsed.skipped) ? (parsed as SavedTurns) : null;
+	} catch {
+		// Unreadable: the pages say what is stored
+		return null;
+	}
+}
+
+/**
+ * One save: find the page written last (the record, else the last part there is) > plan against what it holds > write
+ * the pages, then the record. A record of another brain, or of a page that is gone, counts for nothing but its skipped turns.
+ */
+async function saveTurns(tool: string, session: SessionInfo, periods: readonly OffPeriod[], isOffIncluded: boolean, dir: string, brain: string, io: PageIo): Promise<SaveOutcome> {
+	const base = pageSlug(tool, session);
+	const kept = readSavedTurns(dir, tool, session.sessionId);
+	const record = kept?.brain === brain ? kept : null;
+	let slug = record?.slug ?? base;
+	let stored = record ? await io.read(slug) : null;
+	const isRecordHeld = stored !== null;
+	const earlier = new Set<string>(isRecordHeld ? record!.earlier : []);
+	if (!isRecordHeld) {
+		slug = base;
+		stored = await io.read(base);
+		const turns = answeredTurns(session.entries, periods, true);
+		for (let part = 2; stored !== null; part++) {
+			const next = await io.read(partSlug(base, part));
+			if (next === null) break;
+			for (const key of findOnPage(turns, storedBlocks(stored)).keys) earlier.add(key);
+			[slug, stored] = [partSlug(base, part), next];
+		}
+	}
+	const state: PageState = { brain, base, slug, stored, record: isRecordHeld ? record : null, earlier, skipped: kept?.skipped ?? [] };
+	const plan = planSave(tool, session, state, periods, isOffIncluded);
+	if (!plan) return null;
+	for (const page of plan.pages) await io.write(page.slug, page.content);
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(savedTurnsFile(dir, tool, session.sessionId), JSON.stringify(plan.record));
+	return { slug: plan.record.slug, isWritten: plan.pages.length > 0, hasSkipped: plan.record.skipped.length > 0 };
+}

@@ -9,13 +9,20 @@ import { sectionHtml } from "./set-rows.js";
 
 const CHANGE_POLL_MILLISECONDS = 1500;
 
+/** A failed undo of a model change, with memories saved since: the person says which brain stays. */
+function cutChoiceHtml(view) {
+  if (!view.isCutChoiceWaiting) return "";
+  return `<div class="set-row" data-embedding-cut><div class="set-text"><div class="set-label">${t("embedding.cut.title")}</div><div class="set-help">${t("embedding.cut.body")}</div></div></div>
+    <div class="set-row set-row-end"><button class="btn btn-sm" type="button" data-embedding-cut-choice="restore">${t("embedding.cut.restore")}</button><button class="btn btn-primary btn-sm" type="button" data-embedding-cut-choice="keep">${t("embedding.cut.keep")}</button></div>`;
+}
+
 /** The section as a whole card; `view` comes from GET /api/setup/embedding. */
 export function embeddingSectionHtml(view, selection) {
   const line = changeLine(view.change);
   const status = `<p class="emb-status ${line?.isError ? "is-error" : "muted"}" data-embedding-status role="status" ${line ? "" : "hidden"}>${line ? esc(line.text) : ""}</p>`;
   const body = `<div class="set-row emb-row"><div class="set-text">${embeddingChoiceHtml(view, selection)}${status}</div></div>
     <div class="set-row set-row-end"><button class="btn btn-sm" type="button" data-embedding-stop hidden>${t("embedding.stop")}</button><button class="btn btn-primary btn-sm" type="button" data-embedding-apply ${line?.isRunning ? "disabled" : ""}>${t("embedding.save")}</button></div>`;
-  return sectionHtml({ title: t("embedding.title"), about: t("embedding.about"), id: "set-sec-embedding" }, [body]);
+  return sectionHtml({ title: t("embedding.title"), about: t("embedding.about"), id: "set-sec-embedding" }, [cutChoiceHtml(view), body]);
 }
 
 function showLine(root, change) {
@@ -57,6 +64,12 @@ export function mountEmbeddingSection(host, view, ctx) {
   host.innerHTML = embeddingSectionHtml(view, selection);
   host.onchange = (event) => void applyEmbeddingEvent(event, host, selection);
   host.oninput = (event) => void (event.target.matches("[data-embedding-url]") && applyEmbeddingEvent(event, host, selection));
+  for (const button of host.querySelectorAll("[data-embedding-cut-choice]")) {
+    button.onclick = () => saveEmbeddingChoice({ cutChange: button.dataset.embeddingCutChoice }).then(() => {
+      for (const row of host.querySelectorAll("[data-embedding-cut], [data-embedding-cut-choice]")) (row.closest(".set-row") ?? row).hidden = true;
+      showToast(t("settings.saved"));
+    }).catch((error) => showToast(error.message, "err"));
+  }
   host.querySelector("[data-embedding-stop]").onclick = () => saveEmbeddingChoice({ cancel: true }).catch((err) => showToast(err.message, "err"));
   if (showLine(host, view.change)?.isRunning) void followChange(host, ctx);
   host.querySelector("[data-embedding-apply]").addEventListener("click", async (event) => {

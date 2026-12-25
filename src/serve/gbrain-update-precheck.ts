@@ -14,6 +14,8 @@ export interface UpdateRequest {
   trigger: "manual" | "auto";
   force?: boolean;
   isBusyConfirmed?: boolean;
+  /** The person chose to update a PostgreSQL brain without a database backup (manual only). */
+  isDatabaseBackupSkipped?: boolean;
 }
 
 /** What one update job needs, gathered before anything starts. */
@@ -26,6 +28,7 @@ export interface UpdateJob {
   harnessBefore: string;
   /** The user pressed Update (not the automatic check): a finished update records that gbrain-dock manages this gbrain. */
   isUserRequested: boolean;
+  isDatabaseBackupSkipped: boolean;
 }
 
 /** null: the target can be installed; otherwise the `aborted` result to record. */

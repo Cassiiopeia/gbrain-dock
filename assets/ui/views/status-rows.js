@@ -11,7 +11,7 @@ const OPTIONAL_ITEMS = new Set(["ollama", "ollama-model"]);
 /** Pairs engine components with always-on check items (the same target is never shown twice). */
 const PAIRED_ITEM = { gbrain: "serve", ollama: "ollama", embedding: "ollama-model", llm: "api-key" };
 
-// The only status words a card can show; everything more specific is the value line under it
+// The only status words a row can show; everything more specific is the value line under it
 const HEALTH_STATUS = { running: "healthy", degraded: "attention", error: "problem", stopped: "off", maintenance: "progress" };
 const STATUS_PILL = { healthy: "pill-ok", attention: "pill-warn", problem: "pill-err", progress: "pill-info", waiting: "pill-info", onHold: "pill-warn", off: "pill-muted" };
 const MAX_CARD_LINES = 2;
@@ -76,7 +76,7 @@ function componentRow(rawComponent, item) {
   const component = rawComponent.id === "llm" ? effectiveLlm(rawComponent) : rawComponent;
   const itemProblem = item && !item.ok ? cleanDetail(item.detail) : "";
   const metric = componentMetric(component);
-  // The check item often repeats the card's own reason behind a prefix: say it once
+  // The check item often repeats the row's own reason behind a prefix: say it once
   const isRepeated = metric.includes(itemProblem) || (metric !== "" && itemProblem.includes(metric));
   const note = [metric, isRepeated ? "" : itemProblem].filter(Boolean).join(" · ");
   const health = itemProblem && component.health === "running" ? "degraded" : component.health;
@@ -116,7 +116,7 @@ export function offRow(row) {
   return { ...row, health: "stopped", soft: true, isOffByUser: true, state: t("database.private.offByUser"), note, lines: [esc(note)], tooltip: note, fix: "database-on", stop: false };
 }
 
-/** `core`: components shown as grid cards, `extra`: check items grouped into the install/connection card. */
+/** `core`: components listed as dashboard rows, `extra`: check items grouped into the install/connection card. */
 export function buildRows(status, health) {
   const items = new Map((health?.items ?? []).map((item) => [item.id, item]));
   const used = new Set();

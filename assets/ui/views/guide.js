@@ -1,7 +1,7 @@
 // The first-run guide: three explanation slides, one question (how to use it), then the steps of the chosen way.
 // It covers the whole window. It opens by itself only when nothing is set up, and from Settings at any time.
 
-import { icon as lineIcon } from "../icons.js";
+import { artSlotHtml, mountArt } from "./first-setup-art.js";
 import { apiFetch, esc, navigateTo, productName } from "../core.js";
 import { t } from "../i18n.js";
 import { bindLanguagePicker, languagePickerHtml } from "./language.js";
@@ -16,7 +16,7 @@ const SEEN = "gbrain-dock-guide-seen";
 
 // Mode asset id (from src/onboarding/modes.ts) > icon name; the art slot stays the asset id for the drawn version
 const MODE_ICON_NAME = { "setup/mode-solo": "modeSolo", "setup/mode-join-team": "modeJoinTeam" };
-const icon = (asset) => lineIcon(MODE_ICON_NAME[asset] ?? "circle", { size: "xlarge", className: "guide-mode-icon" });
+const icon = (asset) => artSlotHtml(asset.replace("setup/", ""), MODE_ICON_NAME[asset] ?? "circle", { className: "fs-art guide-mode-art" });
 
 /** Whether the guide should open on its own. A failure to tell never puts it in the way. */
 export async function shouldOpenGuide() {
@@ -148,6 +148,7 @@ function mountCurrent(body) {
 function paint() {
   const { root, screen } = state;
   root.innerHTML = frameHtml(screen === "slides" ? slidesHtml() : screen === "choose" ? chooseHtml() : stepsHtml());
+  if (screen === "choose") mountArt(root);
   bindLanguagePicker("guide-language");
   if (screen === "steps") mountCurrent(root.querySelector("[data-step-body]"));
   root.querySelector("[data-title]")?.focus({ preventScroll: true });

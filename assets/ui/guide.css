@@ -26,7 +26,9 @@ body.guide-open .content { max-width: 760px; margin: 0 auto; }
 .guide-mode { display: flex; align-items: center; gap: 16px; width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer; margin: 0; }
 .guide-mode:hover:not(:disabled), .guide-mode:focus-visible { border-color: var(--text); outline: none; }
 .guide-mode:disabled { cursor: not-allowed; opacity: 0.55; }
-.guide-mode-icon { width: 32px; height: 32px; flex: none; }
+.fs-art.guide-mode-art { width: 112px; height: 86px; }
+.fs-art.guide-done { width: 160px; height: 122px; margin-inline: auto; animation: art-pop 0.6s var(--ease-spring) both; }
+@keyframes art-pop { from { transform: scale(0.8); opacity: 0; } }
 .guide-mode-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .guide-mode-title { font-size: 15px; font-weight: 700; }
 .guide-choose > .btn, .guide > section > .btn-ghost { align-self: center; }
@@ -60,6 +62,12 @@ body.guide-open .content { max-width: 760px; margin: 0 auto; }
 .gs-main { stroke-width: 2.5; }
 .gs-line, .gs-key-stem { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linecap: round; }
 .gs-row { fill: var(--surface-3); }
+.gs-tray { fill: var(--accent); stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; }
+.gs-inside { fill: var(--text); }
+.gs-fold { fill: var(--accent); stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; }
+.gs-halftone { stroke: var(--text); stroke-width: 2.2; stroke-linecap: round; opacity: 0.45; }
+.gs-box.gs-invite { fill: var(--accent); }
+.gs-invite ~ .gs-key, .gs-invite ~ .gs-key-stem, .gs-invite ~ .gs-line { stroke: #ffffff; }
 .gs-wire { fill: none; stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 3 5; }
 .gs-dot { fill: var(--accent); }
 .gs-key { fill: none; stroke: var(--accent); stroke-width: 2.5; }
@@ -91,7 +99,7 @@ body.guide-open .content { max-width: 760px; margin: 0 auto; }
   .guide-mode { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gs-dot, .gs-row, .gs-ring, .gs-letter { animation: none; }
+  .gs-dot, .gs-row, .gs-ring, .gs-letter, .fs-art.guide-done { animation: none; }
   .gs-row { fill: var(--text); }
 }
 

@@ -61,8 +61,12 @@ export function errorCard(message, { title = "", retryLabel = "", retryAttr = "d
 }
 
 /** Card with one muted line: nothing to list, nothing matched. */
-export function emptyCard(text) {
-  return `<div class="card muted">${esc(text)}</div>`;
+/** A drawing in both themes; styles.css shows the one that matches. */
+export const artPictureHtml = (name) => `<span class="art-picture" aria-hidden="true"><img class="art-light" src="/art/${name}.svg" alt=""><img class="art-dark" src="/art/${name}-dark.svg" alt=""></span>`;
+
+/** `art` (a name under assets/ui/art) only where the screen has nothing else to show. */
+export function emptyCard(text, art) {
+  return `<div class="card muted${art ? " art-empty" : ""}">${art ? artPictureHtml(art) : ""}<span>${esc(text)}</span></div>`;
 }
 
 /** Placeholder card: a title bar and `lines` text bars with the shimmer. */

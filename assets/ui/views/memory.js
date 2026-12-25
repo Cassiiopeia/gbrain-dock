@@ -45,7 +45,7 @@ function summaryText() {
 
 function resultsHtml() {
   if (state.error) return errorCard(state.error, { retryLabel: t("memory.retry"), retryAttr: 'data-act="retry"' });
-  if (!state.items.length) return emptyCard(state.shownQuery ? t("memory.noMatch") : t("memory.noItems"));
+  if (!state.items.length) return emptyCard(state.shownQuery ? t("memory.noMatch") : t("memory.noItems"), state.shownQuery ? "nothing-found" : "empty-store");
   return `
     <div class="muted mem-count">${esc(summaryText())}</div>
     <div class="card set-card mem-list">${state.items.map((item) => memoryRowHtml(item, state.shownQuery, state.shownMode)).join("")}</div>

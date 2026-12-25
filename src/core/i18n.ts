@@ -46,6 +46,34 @@ export function m(key: string, vars?: Record<string, unknown>, lang: Language = 
   return interpolate(MESSAGES[toLanguage(lang)][key] ?? MESSAGES.en[key] ?? key, vars);
 }
 
+/** Text of its own a template needs to be found inside a longer message: the shortest sentence an error is worded with. */
+const MIN_FIXED_INSIDE = 5;
+/** A whole message may be shorter; this keeps out templates that are only placeholders and punctuation. */
+const MIN_FIXED_WHOLE = 2;
+const templates = new Map<Language, { inside: RegExp[]; whole: RegExp[] }>();
+
+function translatedTemplates(lang: Language) {
+  let found = templates.get(lang);
+  if (found) return found;
+  found = { inside: [], whole: [] };
+  for (const [key, text] of Object.entries(MESSAGES[lang])) {
+    if (text === MESSAGES.en[key]) continue;
+    const parts = text.split(/\{\w+\}/);
+    const fixed = parts.join("").replace(/\s/g, "").length;
+    const pattern = parts.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\s\\S]*?");
+    if (fixed >= MIN_FIXED_INSIDE) found.inside.push(new RegExp(pattern));
+    else if (fixed >= MIN_FIXED_WHOLE) found.whole.push(new RegExp(`^${pattern}$`));
+  }
+  templates.set(lang, found);
+  return found;
+}
+
+/** Whether a sentence was worded from this language's catalog; the catalog decides, not the letters. */
+export function isTranslated(text: string, lang: Language = current): boolean {
+  const { inside, whole } = translatedTemplates(toLanguage(lang));
+  return inside.some((pattern) => pattern.test(text)) || whole.some((pattern) => pattern.test(text));
+}
+
 /**
  * A record of message keys read as messages: each property is looked up in the current language when it is read, so
  * module-level label tables follow a language change. Values that are not keys come back as they are.

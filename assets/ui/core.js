@@ -131,7 +131,8 @@ export async function apiFetch(path, options = {}) {
     const response = await fetchRepeatedWhileRefused(path, { ...fetchOptions, method, headers, signal }, { isRead, limitMs, startedAt, limit });
     const payload = await response.json();
     if (!response.ok || !payload.ok) {
-      throw loadError(payload.code, payload.code === "not_available" ? `${UNAVAILABLE_TEXT} (${payload.error})` : payload.error || `${t("core.06", { status: response.status })}`);
+      // `original`: the sentence without the general line, for a screen that already says its own
+      throw Object.assign(loadError(payload.code, payload.code === "not_available" ? `${UNAVAILABLE_TEXT} (${payload.error})` : payload.error || `${t("core.06", { status: response.status })}`), { original: payload.original });
     }
     return payload.data;
   } catch (error) {

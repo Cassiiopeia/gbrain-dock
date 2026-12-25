@@ -28,6 +28,7 @@ import { feedbackRoute } from "./server-feedback.ts";
 import { llmModelsRoute } from "./server-llm-models.ts";
 import { takeRequestedView } from "./view-request.ts";
 import type { EngineAdapter, FlowStepId, HarnessApplyRequest, HarnessPlanRequest, LegacyNoticeAnswer, LlmForm, SettingsPatch } from "./types.ts";
+import { failureOf } from "./failure-line.ts";
 import { errorMessage } from "../core/errors.ts";
 import { VERSION } from "../version.ts";
 import { DISPLAY_NAME, PRODUCT_NAME } from "../core/product.ts";
@@ -113,10 +114,8 @@ async function readJsonBody<T>(req: Request): Promise<T> {
 }
 
 function errorResponse(err: unknown): Response {
-  const message = errorMessage(err);
-  const code = err && typeof err === "object" && typeof (err as { code?: unknown }).code === "string" ? (err as { code: string }).code : "bad_request";
-  const status = code === "not_available" ? 501 : code === "engine_unreachable" ? 503 : code === "already_running" ? 409 : code === "not_found" ? 404 : 400;
-  return jsonResponse({ ok: false, code, error: message }, status);
+  const { status, ...failed } = failureOf(err);
+  return jsonResponse(failed, status);
 }
 
 /**

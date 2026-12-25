@@ -146,7 +146,7 @@ async function scan() {
     state.openRows = new Set(brain ? ["brain"] : ["embedding"]);
     state.isScanning = false;
   } catch (error) {
-    Object.assign(state, { screen: "failed", error: error.message, failureCode: error.code, retry: scan, isScanning: false });
+    Object.assign(state, { screen: "failed", error: error.original ?? error.message, failureCode: error.code, retry: scan, isScanning: false });
   }
   paint();
 }
@@ -196,7 +196,7 @@ async function copyBrain() {
   } catch (error) {
     // A stopped copy leaves nothing behind: back to the plan
     if (error.code === "copy_stopped") Object.assign(state, { screen: "plan", openRows: new Set(["brain"]) });
-    else Object.assign(state, { screen: "failed", error: error.message, failureCode: error.code, retry: copyBrain });
+    else Object.assign(state, { screen: "failed", error: error.original ?? error.message, failureCode: error.code, retry: copyBrain });
   }
   paint(true);
 }
@@ -207,7 +207,7 @@ async function undoCopy() {
     Object.assign(state, { applied: null, screen: "plan", openRows: new Set(["brain"]) });
     state.plan = await loadPlan(validBrains()[0].folder);
   } catch (error) {
-    Object.assign(state, { screen: "failed", error: error.message, failureCode: error.code, retry: undoCopy });
+    Object.assign(state, { screen: "failed", error: error.original ?? error.message, failureCode: error.code, retry: undoCopy });
   }
   paint(true);
 }

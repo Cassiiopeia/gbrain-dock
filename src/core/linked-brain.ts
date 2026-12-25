@@ -1,17 +1,16 @@
 // A brain folder that is a link (~/.gbrain pointing at another folder or disk): a restore replaces what is in the
 // folder it points at and the link stays. Also finds a brain an earlier restore split between the two places.
 
-import { accessSync, constants, existsSync, lstatSync, readlinkSync, realpathSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { listAsideFolders, REPLACED_MARK } from "../database/aside-folder.ts";
 import { brainDir } from "./brain.ts";
 import type { Ctx } from "./context.ts";
+import { isLink } from "./links.ts";
 
 export type LinkedBrainProblem = "missing" | "notWritable";
 
 export type BrainFolderToReplace = { folder: string; problem: null } | { folder: string; problem: LinkedBrainProblem; target: string };
-
-const isLink = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
 
 /** The folder a restore renames and fills; `problem` says why it must change nothing. */
 export function brainFolderToReplace(ctx: Pick<Ctx, "gbrainHome">): BrainFolderToReplace {

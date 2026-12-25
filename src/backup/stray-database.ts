@@ -13,7 +13,8 @@ import { readJsonObject, stamp, writeJsonAtomic } from "../core/fsutil.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { flatCounts } from "./create.ts";
-import { BRAIN_PART, isCheckCopyDatabase, isStrayCheckCopy, listBrainBackups, PARTIAL_SUFFIX, removeKeepingLinkTargets } from "./store.ts";
+import { BRAIN_PART, isCheckCopyDatabase, isStrayCheckCopy, listBrainBackups, PARTIAL_SUFFIX } from "./store.ts";
+import { removeKeepingLinkTargets } from "../core/links.ts";
 
 export interface KeptStray {
   /** The partial backup the database was in, and the folder it moves to */

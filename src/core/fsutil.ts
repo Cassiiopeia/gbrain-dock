@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, writeSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { errorMessage } from "./errors.ts";
+import { followLinks } from "./links.ts";
 
 export function sha256(text: string | Buffer | Uint8Array): string {
   return createHash("sha256").update(text).digest("hex");
@@ -114,28 +115,6 @@ function renameWithRetry(from: string, to: string): void {
 const OWNER_ONLY_MODE = 0o600;
 const NEW_FILE_MODE = 0o666;
 const PERMISSION_BITS = 0o777;
-const MAXIMUM_LINK_HOPS = 40;
-
-/** The file a write must land in: a symlink is followed, also one whose target does not exist yet. */
-function writeTargetOf(path: string): string {
-  let target = path;
-  for (let hop = 0; hop < MAXIMUM_LINK_HOPS; hop++) {
-    try {
-      if (!lstatSync(target).isSymbolicLink()) return target;
-    } catch {
-      // Nothing there yet: this is the path to create.
-      return target;
-    }
-    try {
-      return realpathSync(target);
-    } catch {
-      // The link points at nothing yet: follow it by hand and create the file there.
-      target = resolve(dirname(target), readlinkSync(target));
-    }
-  }
-  throw new Error(`too many links at ${path}`);
-}
-
 /** Permission bits of an existing file; undefined for a new one and on Windows, where the profile folder protects it. */
 function modeOf(path: string): number | undefined {
   if (process.platform === "win32") return undefined;
@@ -150,7 +129,8 @@ function modeOf(path: string): number | undefined {
 /** Temp file next to the target (flushed to disk) and rename, so a crash never leaves a half-written file.
  *  The target keeps its permissions and a link stays a link; `private` makes the file owner-only. */
 function writeAtomic(path: string, bytes: Uint8Array, opts: { private?: boolean }): void {
-  const target = writeTargetOf(path);
+  // A symlink is followed, also one whose target does not exist yet: the file is made there
+  const target = followLinks(path);
   mkdirSync(dirname(target), { recursive: true });
   const temporaryPath = `${target}.gbrain-dock-tmp-${process.pid}`;
   const mode = opts.private ? OWNER_ONLY_MODE : modeOf(target);

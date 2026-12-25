@@ -1,13 +1,14 @@
 // Where brain backups live and what each says about itself: <state>/backups/brain-<time>/backup.json.
 // A folder being written ends in ".partial" and is never listed.
 
-import { existsSync, lstatSync, readdirSync, readFileSync, rmdirSync, rmSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { brainConfigPath } from "../core/brain.ts";
 import { readJsonObject } from "../core/fsutil.ts";
 import type { FolderMark } from "../database/move-back-sources.ts";
 import type { Ctx } from "../core/context.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
+import { isLink, removeKeepingLinkTargets } from "../core/links.ts";
 
 export const BACKUP_PREFIX = "brain-";
 export const PARTIAL_SUFFIX = ".partial";
@@ -43,7 +44,7 @@ export interface Backup extends BackupInfo {
   hasNoBrain: boolean;
 }
 
-export const isLinkOnlyCopy = (brainCopy: string) => lstatSync(brainCopy, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+export const isLinkOnlyCopy = (brainCopy: string) => isLink(brainCopy);
 
 export const backupFolder = (ctx: Pick<Ctx, "stateDir">, name: string) => join(gbrainBackupRoot(ctx), name);
 
@@ -76,16 +77,6 @@ const CHECK_COPY_DATABASE = /^brain-[^/\\]+\.partial[/\\]verify[/\\]\.gbrain[/\\
 
 /** A database path inside a backup's check copy: only the 0.42.1 fault puts the brain's settings there. */
 export const isCheckCopyDatabase = (ctx: Pick<Ctx, "stateDir">, database: string) => CHECK_COPY_DATABASE.test(relative(resolve(gbrainBackupRoot(ctx)), resolve(database)));
-
-/** Deletes a tree without ever going through a link or junction in it: each link is removed before its folder. */
-export function removeKeepingLinkTargets(path: string): void {
-  const entry = lstatSync(path, { throwIfNoEntry: false });
-  if (!entry) return;
-  if (entry.isSymbolicLink()) return unlinkSync(path);
-  if (!entry.isDirectory()) return rmSync(path, { force: true });
-  for (const name of readdirSync(path)) removeKeepingLinkTargets(join(path, name));
-  rmdirSync(path);
-}
 
 const isRealFolder = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 

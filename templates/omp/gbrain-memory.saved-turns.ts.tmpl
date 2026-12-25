@@ -29,24 +29,24 @@ function fingerprint(text: string): string {
 
 /** Turns that have an answer. Unless off time is asked for, turns asked then are marked and answers given then left out. */
 function answeredTurns(entries: readonly unknown[], periods: readonly OffPeriod[], isOffIncluded: boolean): AnsweredTurn[] {
-	const turns: { at: string; user: string; question: unknown; answers: { entry: unknown; at: string; text: string }[] }[] = [];
+	const turns: { at: string; user: string; question: unknown; answers: { entry: unknown; at: string; text: string; isUnanswered: boolean }[] }[] = [];
 	for (const entry of entries) {
 		if (!isRecord(entry) || entry.type !== "message" || !isRecord(entry.message)) continue;
 		const at = typeof entry.timestamp === "string" ? entry.timestamp : "";
 		const user = entry.message.role === "user" ? stripInjected(textOf(entry.message)) : "";
 		if (user) turns.push({ at, user, question: entry, answers: [] });
-		else if (entry.message.role === "assistant" && turns.length) turns[turns.length - 1].answers.push({ entry, at, text: textOf(entry.message).trim() });
+		else if (entry.message.role === "assistant" && turns.length) turns[turns.length - 1].answers.push({ entry, at, text: textOf(entry.message).trim(), isUnanswered: !!entry.isUnanswered });
 	}
 	return turns.flatMap(turn => {
 		// A turn asked in an off time is kept whole and marked, so it can be recorded as skipped and brought in later
 		const isOff = !isOffIncluded && isWithin(periods, turn.at);
-		const answers = turn.answers.filter(answer => answer.text && (isOff || isOffIncluded || !isWithin(periods, answer.at)));
+		const answers = turn.answers.filter(answer => (answer.text || answer.isUnanswered) && (isOff || isOffIncluded || !isWithin(periods, answer.at)));
 		if (!answers.length) return [];
 		return [{
 			key: fingerprint(`${turn.at}\n${turn.user}`),
 			at: turn.at,
 			user: turn.user,
-			answer: answers.map(answer => answer.text).join("\n\n"),
+			answer: answers.map(answer => answer.text).filter(Boolean).join("\n\n"),
 			isOff,
 			entries: [turn.question, ...answers.map(answer => answer.entry)],
 		}];
@@ -78,15 +78,19 @@ function findOnPage(turns: readonly AnsweredTurn[], blocks: readonly StoredBlock
 	let unmatched = 0;
 	let lastKey: string | null = null;
 	for (const block of blocks) {
-		const isSameQuestion = (turn: AnsweredTurn, index: number) => index >= from && comparable(clip(turn.user, CAPTURE_USER_MAX_CHARS)) === comparable(block.user);
-		// The same words can be asked twice: the one with this answer first
-		let found = turns.findIndex((turn, index) => isSameQuestion(turn, index) && comparable(turn.answer).startsWith(comparable(block.answer)));
+		const isSameQuestion = (turn: AnsweredTurn) => !keys.has(turn.key) && comparable(clip(turn.user, CAPTURE_USER_MAX_CHARS)) === comparable(block.user);
+		const hasSameAnswer = (turn: AnsweredTurn) => comparable(turn.answer).startsWith(comparable(block.answer));
+		// The same words can be asked twice: in order with this answer first. Off time brought in later sits at the
+		// end of the page although it was said earlier, so a block out of order is still its turn
+		let found = turns.findIndex((turn, index) => index >= from && isSameQuestion(turn) && hasSameAnswer(turn));
+		if (found < 0) found = turns.findIndex((turn, index) => index >= from && isSameQuestion(turn));
+		if (found < 0) found = turns.findIndex(turn => isSameQuestion(turn) && hasSameAnswer(turn));
 		if (found < 0) found = turns.findIndex(isSameQuestion);
 		lastKey = found < 0 ? null : turns[found].key;
 		if (found < 0) unmatched++;
 		else {
 			keys.add(turns[found].key);
-			from = found + 1;
+			from = Math.max(from, found + 1);
 		}
 	}
 	return { keys, unmatched, lastKey };

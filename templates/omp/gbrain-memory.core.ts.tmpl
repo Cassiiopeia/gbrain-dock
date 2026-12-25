@@ -127,12 +127,13 @@ function sessionExchanges(entries: readonly unknown[]): { at: string; user: stri
 			if (user) exchanges.push({ at: typeof entry.timestamp === "string" ? entry.timestamp : "", user, assistant: [] });
 		} else if (role === "assistant" && exchanges.length) {
 			const text = textOf(entry.message).trim();
-			if (text) exchanges[exchanges.length - 1].assistant.push(text);
+			// isUnanswered: the session file says no answer will come, so the question is kept alone
+			if (text || entry.isUnanswered) exchanges[exchanges.length - 1].assistant.push(text);
 		}
 	}
 	return exchanges
 		.filter(e => e.assistant.length)
-		.map(e => ({ at: e.at, user: e.user, assistant: e.assistant.join("\n\n") }));
+		.map(e => ({ at: e.at, user: e.user, assistant: e.assistant.filter(Boolean).join("\n\n") }));
 }
 
 function clip(text: string, max: number): string {

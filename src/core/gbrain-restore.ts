@@ -167,7 +167,14 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
     const left = await undoSwaps(swaps, move, remove);
     for (const { live } of parts) if (existsSync(incomingPath(live))) discardCopy(ctx, incomingPath(live), remove);
     // With the incoming copy gone the link would lead nowhere and every later restore would be refused as "not there"
-    if (wasCutBefore && !existsSync(brainLive)) mkdirSync(brainLive);
+    if (wasCutBefore && !existsSync(brainLive)) {
+      // The disk may have gone out meanwhile: what stopped the restore is still what gets said
+      try {
+        mkdirSync(brainLive);
+      } catch (again) {
+        left.push(`${brainLive} could not be made again (${errorMessage(again)})`);
+      }
+    }
     throw new Error([errorMessage(e), ...left].join("; "), { cause: e });
   }
   // Verified: the set-aside copies can go, except a brain the caller keeps

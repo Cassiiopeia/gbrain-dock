@@ -40,6 +40,8 @@ export interface IngestStateEntry {
   errorAt?: string;
   /** The last failure was a folder that could not be read, whole or in part; it is over as soon as a scan reads it all. */
   isUnreadable?: boolean;
+  /** Fingerprint of what could be read when only part of the folder was imported; while it stays the same there is nothing new to import. */
+  partFingerprint?: string;
 }
 
 export const EMBED_ARGS = ["embed", "--stale"];
@@ -177,13 +179,13 @@ function updateState(ctx: Ctx, change: (targets: Record<string, IngestStateEntry
 
 export type ChangedTarget = IngestTarget & FolderScan;
 export type UnchangedTarget = IngestTarget & { docCount: number };
-export type UnreadableTarget = IngestTarget & { unreadable: UnreadablePart };
+export type UnreadableTarget = IngestTarget & { unreadable: UnreadablePart; partFingerprint?: string };
 
 export interface TargetPlan {
   changed: ChangedTarget[];
   unchanged: UnchangedTarget[];
   missing: IngestTarget[];
-  /** The folder itself cannot be read, so there is nothing to import. */
+  /** Nothing to import: the folder itself cannot be read, or the part that can be read is imported already. */
   unreadable: UnreadableTarget[];
 }
 
@@ -198,8 +200,10 @@ export function changedTargets(ctx: Ctx, targets: IngestTarget[]): TargetPlan {
     const scan = scanFolder(target.folder, { extensions: target.extensions, exclude: target.exclude });
     const last = state[targetKey(target)];
     if (scan === null) missing.push(target);
-    else if (scan.unreadable?.path === "") unreadable.push({ ...target, unreadable: scan.unreadable });
-    // Partly read: imported again until all of it can be read, and the last full count stays
+    // The folder itself: nothing was read, so what is known about its readable part stays
+    else if (scan.unreadable?.path === "") unreadable.push({ ...target, unreadable: scan.unreadable, partFingerprint: last?.partFingerprint });
+    else if (scan.unreadable && last?.partFingerprint === scan.fingerprint) unreadable.push({ ...target, unreadable: scan.unreadable, partFingerprint: scan.fingerprint });
+    // Partly read: the last full count stays
     else if (scan.unreadable) changed.push({ ...target, ...scan, docCount: last?.docCount ?? scan.docCount });
     else if (last?.fingerprint === scan.fingerprint) unchanged.push({ ...target, docCount: scan.docCount });
     else changed.push({ ...target, ...scan });
@@ -231,12 +235,22 @@ export function markUnchanged(ctx: Ctx, list: UnchangedTarget[]): void {
       delete entry.error;
       delete entry.errorAt;
       delete entry.isUnreadable;
+      delete entry.partFingerprint;
     }
   });
 }
 
 /** Record a failed attempt; the last successful import (fingerprint, time) stays. */
-export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string, counts?: ImportCounts, docCount?: number, isUnreadable = false): void {
+export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string, counts?: ImportCounts, docCount?: number): void {
+  recordFailure(ctx, target, error, { counts, docCount });
+}
+
+/** Record a folder that could not be read, whole or in part; partFingerprint only when everything readable is imported. */
+export function markUnreadable(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string, part: { counts?: ImportCounts; docCount?: number; partFingerprint?: string }): void {
+  recordFailure(ctx, target, error, { ...part, isUnreadable: true });
+}
+
+function recordFailure(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string, { counts, docCount, isUnreadable, partFingerprint }: Pick<IngestStateEntry, "counts" | "docCount" | "isUnreadable" | "partFingerprint">): void {
   updateState(ctx, (targets) => {
     const key = targetKey(target);
     const entry = targets[key] ?? { source: target.source, folder: target.folder, fingerprint: "", importedAt: "" };
@@ -246,6 +260,8 @@ export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "fold
     entry.errorAt = ctx.now().toISOString();
     if (isUnreadable) entry.isUnreadable = true;
     else delete entry.isUnreadable;
+    if (partFingerprint) entry.partFingerprint = partFingerprint;
+    else delete entry.partFingerprint;
     targets[key] = entry;
   });
 }

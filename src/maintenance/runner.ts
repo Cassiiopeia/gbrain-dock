@@ -18,7 +18,7 @@ import { join } from "node:path";
 import type { MaintenanceQueue } from "../serve/queue.ts";
 import { embedProgress, progressText } from "./progress-eta.ts";
 import { unreadableText } from "./folder-read.ts";
-import { changedTargets, EMBED_ARGS, ingestTargets, maintenanceLogPath, markFailed, markImported, markUnchanged, runCliStep, runImportStep } from "./ingest.ts";
+import { changedTargets, EMBED_ARGS, ingestTargets, maintenanceLogPath, markFailed, markImported, markUnchanged, markUnreadable, runCliStep, runImportStep } from "./ingest.ts";
 import type { McpClient } from "./mcp-client.ts";
 import { nextRunAt } from "./schedule.ts";
 import { ensureSources } from "./sources.ts";
@@ -217,7 +217,7 @@ export class MaintenanceRunner {
     }
     for (const target of plan.unreadable) {
       const reason = unreadableText(target.unreadable);
-      markFailed(ctx, target, reason, undefined, undefined, true);
+      markUnreadable(ctx, target, reason, { partFingerprint: target.partFingerprint });
       const step = pushStep(run, "import");
       step.result = "failed";
       step.detail = `${target.source}: ${target.folder}`;
@@ -258,7 +258,9 @@ export class MaintenanceRunner {
           // The report counts what was read; what was not is the reason to show, unless the import itself broke
           if (target.unreadable && (outcome.ok || (outcome.counts && !outcome.isCapacityRefused))) {
             const reason = unreadableText(target.unreadable);
-            markFailed(ctx, target, reason, outcome.counts, target.docCount, true);
+            // gbrain counts every path it could not read as failed; more than those means a document failed, which is tried again
+            const isPartImported = outcome.ok || (outcome.counts?.failed ?? 0) <= target.unreadable.count;
+            markUnreadable(ctx, target, reason, { counts: outcome.counts, docCount: target.docCount, partFingerprint: isPartImported ? target.fingerprint : undefined });
             importFailures.push(reason);
             run.issues.push(`${target.folder}: ${reason}`);
             continue;

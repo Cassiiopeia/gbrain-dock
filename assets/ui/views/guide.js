@@ -1,6 +1,7 @@
 // The first-run guide: three explanation slides, one question (how to use it), then the steps of the chosen way.
 // It covers the whole window. It opens by itself only when nothing is set up, and from Settings at any time.
 
+import { icon as lineIcon } from "../icons.js";
 import { artSlotHtml, mountArt } from "./first-setup-art.js";
 import { apiFetch, esc, navigateTo, productName } from "../core.js";
 import { t } from "../i18n.js";

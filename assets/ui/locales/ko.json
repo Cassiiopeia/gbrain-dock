@@ -1760,7 +1760,7 @@
   "firstSetup.originalStays": "복사해요, 원본은 그대로",
   "firstSetup.show": "보기",
   "firstSetup.emptyHelp": "빈 브레인으로 새로 시작해요",
-  "firstSetup.emptyUnavailable": "새 브레인을 만들 자리에 이미 gbrain이 있어 빈 상태로 시작할 수 없습니다.",
+  "firstSetup.emptyUnavailable": "여기에 이미 gbrain이 있어 빈 브레인으로 시작할 수 없어요. 복사해서 시작해 주세요.",
   "firstSetup.tools": "AI 도구",
   "firstSetup.toolsNone": "연결하지 않아요",
   "firstSetup.toolUsesCopy": "복사본을 써요",

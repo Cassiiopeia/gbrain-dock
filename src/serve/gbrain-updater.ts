@@ -19,11 +19,12 @@ import { SingleFlight } from "../core/single-flight.ts";
 import { isInside } from "../maintenance/doc-discover-paths.ts";
 import { getSecret } from "../core/secrets.ts";
 import {
-  checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, createBackup, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
+  checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
   isGbrainInstalledByDock, locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, restoreBackup,
-  runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, writeInProgressMarker, recordGbrainUpdate, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
+  runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, recordGbrainUpdate, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
 } from "../core/gbrain-update.ts";
+import { backUpBeforeUpdate } from "./gbrain-update-backup.ts";
 import { runRollback, type RollbackSteps } from "./gbrain-rollback-job.ts";
 import { abortedIfNotInstallable, refuseUnconfirmedWhileToolInUse, type UpdateJob, type UpdateRequest } from "./gbrain-update-precheck.ts";
 import { defaultHarnessSnapshot, reapplyHarness, verifyGbrain, type VerifyInput } from "./gbrain-verify.ts";
@@ -237,7 +238,6 @@ export class GbrainUpdater {
     if (this.progress) this.progress.phase = phase;
     if (note) steps.push(note);
   }
-
   private async startAndVerify(ctx: Ctx, input: VerifyInput, steps: string[]): Promise<void> {
     this.setPhase("start", steps);
     await this.deps.server.start();
@@ -303,7 +303,7 @@ export class GbrainUpdater {
     this.setPhase("backup", steps);
     let backup: GbrainBackup;
     try {
-      backup = await createBackup(ctx, location, "update", (made) => writeInProgressMarker(ctx, made, "update"));
+      backup = await backUpBeforeUpdate(ctx, location, this.runner(ctx), steps);
       steps.push(`backup ${backup.dir}`);
       const pruned = pruneBackups(ctx, KEEP_BACKUPS);
       if (pruned.length) steps.push(`pruned ${pruned.length} old backup(s)`);

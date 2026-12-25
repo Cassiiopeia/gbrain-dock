@@ -8,6 +8,7 @@ import { planReplacedFolder } from "../core/brain-restore.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { detectIndent, readJsonObject, readText, writeJsonAtomic } from "../core/fsutil.ts";
+import { isBrainMadeByDock, recordSetAside } from "../uninstall/manifest.ts";
 import { isBrainBackupPath } from "../core/gbrain-backup.ts";
 import { assertSameCounts } from "../backup/create.ts";
 import { restoreDatabase, tableCounts } from "../backup/postgres.ts";
@@ -100,6 +101,8 @@ export async function restoreBesideAndSwitch(ctx: Ctx, backup: Backup, databaseU
       throw error;
     }
     const kept = `${layout.dataRoot}-broken-${Date.now()}`;
+    // Whose brain the folder holds, asked and written before it moves, as any restore does
+    recordSetAside(ctx, brain, aside, isBrainMadeByDock(ctx, brain));
     switchFolders(ctx, { data: layout.data, dataStage: side.data, dataKept: kept, brain, brainStage, brainAside: aside });
     return aside;
   });

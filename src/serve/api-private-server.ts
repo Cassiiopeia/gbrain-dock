@@ -1,6 +1,7 @@
 // /database/private: Dock's own PostgreSQL from the screen. Setting it up runs in the background with progress and
 // can be cancelled (the download continues where it stopped); it ends with the plan of the move, never a password.
 
+import { errorMessage } from "../core/errors.ts";
 import { recorded, startAction, type Action } from "../core/action-log.ts";
 import { makeAppLog } from "../core/app-log.ts";
 import { inspectBrain } from "../core/brain.ts";
@@ -42,7 +43,20 @@ const REASONS: [NonNullable<PrivateServerRun["error"]>, RegExp][] = [
   ["unreadable", CANNOT_BE_READ],
 ];
 
-export const reasonCode = (message: string): NonNullable<PrivateServerRun["error"]> => REASONS.find(([code, pattern]) => (code === "damaged" ? isDamagedDatabase(message) : pattern.test(message)))?.[0] ?? "other";
+/** Refusals known by their code: their sentence is worded in the app's language, so its words tell nothing. */
+const CODE_REASONS: Record<string, NonNullable<PrivateServerRun["error"]>> = {
+  not_enough_disk_space: "space",
+  download_unreachable: "network",
+  download_failed: "network",
+  download_interrupted: "network",
+};
+
+export function reasonCode(error: unknown): NonNullable<PrivateServerRun["error"]> {
+  const known = error instanceof DockError ? CODE_REASONS[error.code] : undefined;
+  if (known) return known;
+  const message = errorMessage(error);
+  return REASONS.find(([code, pattern]) => (code === "damaged" ? isDamagedDatabase(message) : pattern.test(message)))?.[0] ?? "other";
+}
 
 const IDLE: PrivateServerRun = { phase: "idle", step: null, percent: null, error: null, plan: null };
 
@@ -120,10 +134,9 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
       const action = startAction(started, "database.private-setup");
       void setUp(started, signal, action).then(() => action.done()).catch((error: unknown) => {
         action.fail(signal.aborted ? "cancelled by the person" : error);
-        const message = error instanceof Error ? error.message : String(error);
         const ctx = deps.requestCtx(false);
-        makeAppLog(ctx).error("database", message);
-        if (!signal.aborted) run = { ...IDLE, phase: "failed", error: reasonCode(message) };
+        makeAppLog(ctx).error("database", errorMessage(error));
+        if (!signal.aborted) run = { ...IDLE, phase: "failed", error: reasonCode(error) };
       });
       return ok("database", "started", { started: true }, { apply: true });
     },

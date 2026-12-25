@@ -826,7 +826,7 @@
   "brain-import.error.targetExists": "{folder} already exists; the copy never replaces anything",
   "brain-import.error.inUseBy": "the brain is open in another program (pid {pid}, {program}); close it and try again",
   "brain-import.error.inUseUnknown": "it cannot be told whether the brain is open in another program; close the AI tools that use it and try again",
-  "brain-import.error.noSpace": "the copy needs {needed} bytes and {free} are free",
+  "brain-import.error.noSpace": "the copy needs {needed} MB and {free} MB are free",
   "brain-import.error.mismatch": "the copy does not match the brain it was taken from; it was removed and the original is untouched",
   "brain-import.error.changedWhileCopied": "the brain was opened or changed while it was copied; the copy was removed. Close the AI tools that use it and try again",
   "brain-import.error.stopped": "the copy was stopped; nothing was kept and the original is untouched",

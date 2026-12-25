@@ -66,7 +66,8 @@ export async function planBrainImport(ctx: Ctx, source: string, target: string, 
   } catch {
     // free space cannot be read here: the check is skipped, not failed
   }
-  if (freeBytes !== null && freeBytes < sourceSizeBytes * (1 + FREE_SPACE_MARGIN_RATIO)) throw new DockError("not_enough_space", m("brain-import.error.noSpace", { needed: sourceSizeBytes, free: freeBytes }));
+  const neededBytes = sourceSizeBytes * (1 + FREE_SPACE_MARGIN_RATIO);
+  if (freeBytes !== null && freeBytes < neededBytes) throw new DockError("not_enough_space", m("brain-import.error.noSpace", { needed: Math.ceil(neededBytes / 1e6), free: Math.floor(freeBytes / 1e6) }));
   return { source: from, target: to, sourceSizeBytes, freeBytes };
 }
 

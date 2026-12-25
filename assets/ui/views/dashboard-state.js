@@ -25,7 +25,7 @@ function failedBannerText(flow, step) {
 /**
  * Whether setup is really still pending: { pending, kind, text }. Pending only when the brain does not exist yet, an install
  * step is missing, or the install is running or stalled. Repairing an install that is already complete, or a finished
- * flow, is not pending (the hero shows that progress).
+ * flow, is not pending (the hero shows that progress). A damaged brain settings file is a problem, not a missing install.
  */
 export function setupState({ flow, health, status, maintenance = null } = {}) {
   if (status?.isJoinOnly || status?.keptAsIs) return NO_SETUP;

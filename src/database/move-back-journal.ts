@@ -2,7 +2,7 @@
 // Plain file moves only, so it works without gbrain or PostgreSQL.
 
 import { existsSync, lstatSync, readFileSync, renameSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -42,7 +42,7 @@ export const finishJournal = (ctx: Ctx) => rmSync(journalPath(ctx), { force: tru
 /** A journal left on disk: the brain folder may be half made, so the server must not serve it and nothing new may start over it. */
 export const hasUnfinishedMoveBack = (ctx: Ctx): boolean => existsSync(journalPath(ctx));
 
-/** Why the server stays off, for the screen; null when nothing is half done. */
+/** Why the server stays off and gbrain's own jobs wait, for the screen; null when nothing is half done. */
 export function unfinishedMoveBackHold(ctx: Ctx): Error | null {
   if (!hasUnfinishedMoveBack(ctx)) return null;
   // Read while Dock starts: a journal that cannot be read must still give a message, not stop the start
@@ -50,6 +50,10 @@ export function unfinishedMoveBackHold(ctx: Ctx): Error | null {
   const { asideDir, failure } = (read.state === "ok" ? read.value : { failure: `its record ${journalPath(ctx)} cannot be read` }) as Partial<Journal>;
   return new Error(`a restore or move could not be undone${failure ? ` (${failure})` : ""}. Fix that, then quit GBrain-Dock and start it again${asideDir ? `; the previous brain is in ${asideDir}` : ""}`);
 }
+
+/** The queue jobs that write into the brain by themselves; a restore or move (gbrain_cli) still runs, it is the way out. */
+const HELD_JOB_KINDS = new Set(["maintenance", "gbrain_upgrade"]);
+export const holdDuringUnfinishedMoveBack = (ctx: Ctx) => (kind: string): string | null => (HELD_JOB_KINDS.has(kind) ? (unfinishedMoveBackHold(ctx)?.message ?? null) : null);
 
 /** From here the new brain is the brain; a token is still owed to it. */
 export function markSwitched(ctx: Ctx): void {
@@ -87,6 +91,10 @@ export async function recoverMoveBack(ctx: Ctx, proc: ProcessOps = realProcessOp
 
 /** Removes the half-made brain folder and renames the set-aside one back. */
 function putOldBrainBack(journal: Journal): void {
+  // A disk that is out looks like a rename that never happened: the journal has to stay until the folders can be seen
+  for (const folder of [journal.asideDir, journal.brainDir]) {
+    if (folder && !existsSync(dirname(folder))) throw new Error(`${dirname(folder)} is not there; connect that disk (nothing was changed)`);
+  }
   if (journal.isNewFolder) {
     restoreFolderMarks(journal.marks);
     rmSync(journal.brainDir, { recursive: true, force: true });

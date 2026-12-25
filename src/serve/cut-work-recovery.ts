@@ -4,6 +4,7 @@
 import { join, resolve } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
+import { repairStrayDatabaseAtStart } from "../backup/stray-database.ts";
 import { brainDir } from "../core/brain.ts";
 import { gbrainLockProbe, type LockProbe } from "../onboarding/brain-discovery.ts";
 import { IMPORT_FOLDER_NAME } from "../onboarding/brain-repoint.ts";
@@ -39,6 +40,8 @@ async function undoEmbeddingChanges(ctx: Ctx, probe: LockProbe): Promise<string 
 }
 
 export async function recoverCutWork(ctx: Ctx, server: GbrainServer, probe: LockProbe = gbrainLockProbe(ctx)): Promise<void> {
+  // First: every later step reads the brain the settings name
+  await repairStrayDatabaseAtStart(ctx, (line) => server.log.write("gbrain-dock", line));
   await recoverGbrainUpdate(ctx, server);
   for (const recover of [() => putImportBack(ctx), () => undoEmbeddingChanges(ctx, probe)]) {
     try {

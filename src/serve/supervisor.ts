@@ -35,11 +35,11 @@ import { MaintenanceScheduler } from "../maintenance/schedule.ts";
 import { installGate } from "./quiet.ts";
 import { GbrainUpdater, type GbrainUpdaterDeps } from "./gbrain-updater.ts";
 import { putBackCopiedBrains, strandedBrainReason } from "../uninstall/brain-aside.ts";
-import { heldRecoveryReason } from "../core/gbrain-update.ts";
+import { heldRecoveryHold } from "../core/gbrain-update.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { recoverCutWork } from "./cut-work-recovery.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
-import { unfinishedMoveBackHold } from "../database/move-back-journal.ts";
+import { holdDuringUnfinishedMoveBack, unfinishedMoveBackHold } from "../database/move-back-journal.ts";
 import { isBrainDatabaseOff } from "../database/private-server.ts";
 import { watchUserStop } from "../database/private-server-with-dock.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -178,7 +178,7 @@ function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, qu
 }
 
 function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Services {
-  const queue = new MaintenanceQueue(server, { restartTimeoutMs: deps.restartTimeoutMs, onEvent: (message) => server.log.write("queue", message) });
+  const queue = new MaintenanceQueue(server, { holdReason: holdDuringUnfinishedMoveBack(ctx), restartTimeoutMs: deps.restartTimeoutMs, onEvent: (message) => server.log.write("queue", message) });
   // A gbrain server already running (the install flow starts it before Ollama exists) took the old Ollama address
   // from its environment: restart it so its embeddings go to the moved port.
   const onMoved = (url: string) => {
@@ -364,7 +364,7 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   claimPortChange(ctx, process.pid);
   rmSync(stopRequestPath(ctx), { force: true });
 
-  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx) ?? heldRecoveryReason(ctx) ?? strandedBrainReason([ctx.gbrainHome, dockBrainHome(ctx)]) ?? unfinishedMoveBackHold(ctx) ?? (isBrainDatabaseOff(ctx) ? "its database was turned off by the person" : null), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
+  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx) ?? heldRecoveryHold(ctx) ?? strandedBrainReason([ctx.gbrainHome, dockBrainHome(ctx)]) ?? unfinishedMoveBackHold(ctx) ?? (isBrainDatabaseOff(ctx) ? "its database was turned off by the person" : null), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
   const orphan = await server.cleanupOrphan();
   if (orphan.note) server.log.write("gbrain-dock", orphan.note);
   for (const { dir, setAside } of putBackCopiedBrains([ctx.gbrainHome, dockBrainHome(ctx)])) {

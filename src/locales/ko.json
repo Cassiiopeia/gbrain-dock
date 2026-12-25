@@ -8,6 +8,7 @@
   "mcp.refresh": "MCP 상태 새로고침",
   "embedding.error.retry": "이전 상태를 복구했습니다. 모델과 연결을 확인하고 다시 시도하세요.",
   "embedding.error.stopped": "중지했습니다. 이전 데이터와 설정을 복구했습니다.",
+  "embedding.error.cutChoice": "검색 모델 변경이 선택을 기다리고 있습니다. 어느 브레인을 남길지 먼저 골라 주세요.",
   "embedding.error.restore": "복구하지 못했습니다. 다시 시도하기 전에 백업을 확인하세요.",
   "embedding.error.owner": "직접 관리하는 gbrain에서 검색 모델을 변경하세요.",
   "setup.attachFailed": "서버의 브레인에 연결하다 멈췄습니다. 서버의 페이지는 바꾸지 않았습니다. 서버가 켜져 있는지 확인하고 ‘다시 시도’를 눌러 주세요.",

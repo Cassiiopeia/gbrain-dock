@@ -8,6 +8,7 @@
   "mcp.refresh": "刷新 MCP 状态",
   "embedding.error.retry": "已恢复之前的状态。请检查模型和连接后重试。",
   "embedding.error.stopped": "已停止。已恢复之前的数据和设置。",
+  "embedding.error.cutChoice": "搜索模型的更改正在等待你的选择。请先选择保留哪个大脑。",
   "embedding.error.restore": "恢复失败。重试前请检查备份。",
   "embedding.error.owner": "请在原有的 gbrain 中管理搜索模型。",
   "setup.attachFailed": "连接服务器上的大脑时停止了。服务器上的页面没有改动。请确认服务器已开启，然后点击“重试”。",

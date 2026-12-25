@@ -6,6 +6,7 @@
 // Files: <stateDir>/gbrain-update.json (check and last result), <stateDir>/gbrain-version.json (what gbrain-dock installed),
 // <stateDir>/backups/gbrain-<stamp>/ { manifest.json, package/ (bun's install/global folder), brain/ (.gbrain copy) }.
 
+import { isBrainWrittenSince } from "./brain-written-since.ts";
 import { PRODUCT_NAME } from "./product.ts";
 import { rmSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -277,17 +278,6 @@ export function clearInProgressMarker(ctx: Ctx): void {
 export function clearMarkerOfRemovedBackup(ctx: Ctx): void {
   const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
   if (read.state === "ok" && !existsSync(String(read.value.backupDir))) clearInProgressMarker(ctx);
-}
-
-/** Whether a brain file was written after `time`. A PostgreSQL brain lives outside the folder, so it counts as written. */
-function isBrainWrittenSince(ctx: Ctx, time: number): boolean {
-  if (inspectBrain(ctx).engine === "postgres" || !Number.isFinite(time)) return true;
-  const brain = brainDir(ctx);
-  if (!existsSync(brain)) return false;
-  return readdirSync(brain, { recursive: true, withFileTypes: true }).some((entry) => {
-    const path = join(entry.parentPath, entry.name);
-    return entry.isFile() && isBrainBackupPath(brain, path) && statSync(path).mtimeMs > time;
-  });
 }
 
 /**

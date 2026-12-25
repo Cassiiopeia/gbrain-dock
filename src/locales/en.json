@@ -8,6 +8,7 @@
   "mcp.refresh": "Refresh MCP status",
   "embedding.error.retry": "Restored the previous state. Check the model and connection, then retry.",
   "embedding.error.stopped": "Stopped. Previous data and settings restored.",
+  "embedding.error.cutChoice": "A search model change is waiting for your choice. Choose which brain stays first.",
   "embedding.error.restore": "Recovery failed. Check the backup before retrying.",
   "embedding.error.owner": "Manage the search model in your existing gbrain.",
   "setup.attachFailed": "Connecting to the brain on the server stopped. The pages on the server were not changed. Check that the server is on, then press Try again.",

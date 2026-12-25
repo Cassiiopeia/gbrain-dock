@@ -880,5 +880,21 @@
   "update.error.exchange": "cannot exchange {path} with the new version (the disk may not support it); nothing was replaced",
   "update.error.notInstalled": "the update was not installed: {why}. The installed version stays; you can download the new one by hand from {page}",
   "update.error.signatureMissing": "latest.json has no signature for {version} ({platform})",
-  "update.error.signatureMismatch": "the downloaded file does not match the release signature for {version} ({platform})"
+  "update.error.signatureMismatch": "the downloaded file does not match the release signature for {version} ({platform})",
+  "update.error.serveNoAnswer": "gbrain-dock serve did not answer in time; refusing to update while its state is unknown",
+  "update.hint.retrySoon": "retry in a minute, or stop gbrain-dock serve first",
+  "update.error.serveStatus": "gbrain-dock serve answered {status} for the queue; refusing to update while its state is unknown",
+  "update.hint.retryHealthy": "stop gbrain-dock serve, or retry once it is healthy",
+  "update.error.isLink": "refusing to replace a link: {path}",
+  "update.hint.removeLink": "remove the link and install gbrain-dock.exe into the folder itself",
+  "update.error.oldInUse": "cannot remove {path} (still running?): {error}",
+  "update.hint.stopOld": "stop the old gbrain-dock process and retry",
+  "update.error.moveNew": "cannot move the new gbrain-dock.exe into place: {error}",
+  "update.error.noSelfRollback": "this app cannot go back by itself; download the earlier version and replace it",
+  "update.error.downgrade": "latest.json offers {version}, older than the running {current}; not downgrading",
+  "update.error.manual": "version {version} is available; download it from {url}",
+  "update.error.restoreOld": "cannot restore {path}: {error}",
+  "update.error.helperExe": "the update helper could not be started ({error}); gbrain-dock.exe was put back",
+  "update.error.helperApp": "the update helper could not be started ({error}); the previous app was put back",
+  "update.error.helperRestore": "the update helper failed and the old gbrain-dock.exe could not be restored: {error}"
 }

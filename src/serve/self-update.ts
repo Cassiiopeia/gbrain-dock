@@ -134,13 +134,13 @@ export class SelfUpdater {
     const running = this.deps.runningExe ?? process.execPath;
     if (opts.rollback && plan.action === "no_previous") {
       const missing = platform.isMac ? (platform.appBundle(running) ? macPreviousApp(platform.appBundle(running)!) : "a previous app") : join(plan.installDir, "gbrain-dock.old.exe");
-      throw new DockError("no_previous_version", `${missing} does not exist; nothing to roll back to`);
+      throw new DockError("no_previous_version", m("update.error.noPrevious", { path: missing }));
     }
     if (!opts.rollback && plan.action === "up_to_date") return ok("update", "up_to_date", { ...plan, applied: false, installedVersion: plan.current });
     // No in-place replacement here (macOS): nothing is started; the caller shows where to download the new version.
     if (!opts.rollback && plan.action === "update" && !plan.selfUpdate.supported) return ok("update", "manual", { ...plan, applied: false, installedVersion: null }, { next: `download ${plan.selfUpdate.manualUrl}` });
     if (!opts.rollback && plan.action === "downgrade_refused") {
-      throw new DockError("downgrade_refused", `latest.json offers ${plan.latest!.version}, older than the running ${plan.current}; not downgrading`, "use gbrain-dock update --rollback --apply to go back one version");
+      throw new DockError("downgrade_refused", m("update.error.downgrade", { version: plan.latest!.version, current: plan.current }), "use gbrain-dock update --rollback --apply to go back one version");
     }
     const macApp = platform.isMac ? await replaceableMacApp(running) : null;
     if (macApp) {
@@ -240,7 +240,7 @@ export class SelfUpdater {
     } catch (e) {
       // Nothing was stopped yet: put the old gbrain-dock.exe back and report, gbrain-dock keeps running.
       this.undoSwap(ctx, layout, job);
-      throw new DockError("update_helper_failed", `the update helper could not be started (${errorMessage(e)}); gbrain-dock.exe was put back`);
+      throw new DockError("update_helper_failed", m("update.error.helperExe", { error: errorMessage(e) }));
     }
     this.set("stopping", m("update.step.restartingNew", { product: DISPLAY_NAME }));
     await this.deps.stop(`self update ${plan.current} -> ${target}`);
@@ -283,7 +283,7 @@ export class SelfUpdater {
       // Nothing was stopped yet: the previous app goes back and this gbrain-dock keeps running.
       swapMacApps(app.appPath, previousPath);
       removeMacStaging(app.appPath);
-      throw new DockError("update_helper_failed", `the update helper could not be started (${errorMessage(e)}); the previous app was put back`);
+      throw new DockError("update_helper_failed", m("update.error.helperApp", { error: errorMessage(e) }));
     }
     this.set("stopping", m("update.step.restartingNew", { product: DISPLAY_NAME }));
     await this.deps.stop(`self update ${plan.current} -> ${target}`);
@@ -333,7 +333,7 @@ export class SelfUpdater {
       if (job.markerBefore) writeMarker(layout, job.markerBefore);
     } catch (e) {
       // gbrain-dock.exe is guaranteed to exist after swapBack; if even that failed the error below tells the user.
-      throw new DockError("replace_failed", `the update helper failed and the old gbrain-dock.exe could not be restored: ${errorMessage(e)}`);
+      throw new DockError("replace_failed", m("update.error.helperRestore", { error: errorMessage(e) }));
     }
   }
 

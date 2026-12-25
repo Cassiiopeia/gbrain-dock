@@ -880,5 +880,21 @@
   "update.error.exchange": "无法用新版本替换 {path}（磁盘可能不支持）；没有替换任何内容",
   "update.error.notInstalled": "未安装更新：{why}。当前版本保持不变；可以从 {page} 手动下载新版本",
   "update.error.signatureMissing": "{version}（{platform}）没有发布签名",
-  "update.error.signatureMismatch": "下载的文件与 {version}（{platform}）的发布签名不一致"
+  "update.error.signatureMismatch": "下载的文件与 {version}（{platform}）的发布签名不一致",
+  "update.error.serveNoAnswer": "gbrain-dock 未及时响应；状态未知，因此没有更新",
+  "update.hint.retrySoon": "请一分钟后重试，或先退出 gbrain-dock",
+  "update.error.serveStatus": "gbrain-dock 对队列查询返回 {status}；状态未知，因此没有更新",
+  "update.hint.retryHealthy": "请退出 gbrain-dock，或在它恢复正常后重试",
+  "update.error.isLink": "不会替换链接：{path}",
+  "update.hint.removeLink": "请删除链接，并把 gbrain-dock.exe 直接安装到该文件夹中",
+  "update.error.oldInUse": "无法删除 {path}（可能仍在运行）：{error}",
+  "update.hint.stopOld": "请结束旧的 gbrain-dock 进程后重试",
+  "update.error.moveNew": "无法将新的 gbrain-dock.exe 放到目标位置：{error}",
+  "update.error.noSelfRollback": "此应用无法自行退回旧版本；请下载旧版本并替换",
+  "update.error.downgrade": "可用版本 {version} 比当前运行的 {current} 旧，因此不降级",
+  "update.error.manual": "有新版本 {version}；请从 {url} 下载",
+  "update.error.restoreOld": "无法恢复 {path}：{error}",
+  "update.error.helperExe": "无法启动更新助手（{error}），已把 gbrain-dock.exe 放回原处。请重试",
+  "update.error.helperApp": "无法启动更新助手（{error}），已恢复之前的应用。请重试",
+  "update.error.helperRestore": "更新助手失败，且无法恢复旧的 gbrain-dock.exe：{error}"
 }

@@ -34,6 +34,7 @@
   "folder-read.permission": "no permission",
   "folder-read.busy": "another program is using it",
   "folder-read.other": "error {code}",
+  "folder-read.emptied": "Nothing is in this folder now. Its disk may be disconnected, or it was emptied. What was imported before stays in the brain. If you emptied it on purpose, remove it from the list.",
   "ingest.01": ": run failed - ",
   "ingest.02": ": stopped after {timeoutMs} min",
   "ingest.03": ": stopped with an error (see the logs)",

@@ -34,6 +34,7 @@
   "folder-read.permission": "没有读取权限",
   "folder-read.busy": "正被其他程序使用",
   "folder-read.other": "错误 {code}",
+  "folder-read.emptied": "此目录现在是空的。可能是磁盘已断开，或目录已被清空。之前导入的内容仍保留在大脑中。如果是你有意清空的，请将它从列表中移除。",
   "ingest.01": "：运行失败 - ",
   "ingest.02": "：超过 {timeoutMs} 分钟已中止",
   "ingest.03": ": 因错误停止（请查看日志）",

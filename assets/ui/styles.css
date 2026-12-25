@@ -1365,7 +1365,7 @@ body.first-setup-open .content > .card-error { margin: 22px 24px; }
 /* SEOULIT look: black sidebar with a white active pill, flat lined cards, black primary buttons, pink only as emphasis. */
 body { font-weight: 500; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
 /* Japanese has no spaces: break between phrases, and never start a line with a small kana. */
-:lang(ja) { line-break: strict; word-break: auto-phrase; text-wrap-style: pretty; }
+html:lang(ja) body { line-break: strict; word-break: auto-phrase; text-wrap-style: pretty; }
 
 .sidebar {
   --surface: #111111;

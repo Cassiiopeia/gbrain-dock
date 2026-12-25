@@ -1,6 +1,6 @@
 // ---- a stored page only grows; what was said while saving was off stays out ----
 
-type StoredTurn = { heading: string; headingOrdinal: number; user: string; assistant: string };
+type StoredTurn = { heading: string; answerHeading: string; headingOrdinal: number; user: string; assistant: string };
 type OffPeriod = { from: string; to: string | null };
 
 const TURN_HEADING = new RegExp(`^## (?:${anyWord("user")})(?: \\([^)\\n]*\\))?$`, "gm");
@@ -18,7 +18,7 @@ function pageTurns(content: string): StoredTurn[] | null {
 	headings.forEach((found, ordinal) => {
 		const part = body.slice(found.index! + found[0].length, headings[ordinal + 1]?.index ?? body.length);
 		const answer = ANSWER_HEADING.exec(part);
-		if (answer) turns.push({ heading: found[0], headingOrdinal: ordinal, user: part.slice(0, answer.index).trim(), assistant: part.slice(answer.index + answer[0].length).trim() });
+		if (answer) turns.push({ heading: found[0], answerHeading: answer[0], headingOrdinal: ordinal, user: part.slice(0, answer.index).trim(), assistant: part.slice(answer.index + answer[0].length).trim() });
 		// A heading quoted inside an answer
 		else if (turns.length) turns[turns.length - 1].assistant += `\n\n${found[0]}${part.trimEnd()}`;
 	});
@@ -27,11 +27,35 @@ function pageTurns(content: string): StoredTurn[] | null {
 	return turns.length === counts[0] - (counts[1] ?? 0) ? turns : null;
 }
 
-/** Same question, and the answer the same or grown since. */
-const holdsTurn = (turn: { user: string; assistant: string }, stored: StoredTurn): boolean => turn.user === stored.user && turn.assistant.startsWith(stored.assistant);
+/** Long texts are cut at a fixed length, so masking shifts what is at the end: that much is not compared. */
+const CUT_SLACK_CHARS = 200;
+const CUT_MARKS: string[] = Object.values(TEXT).map(text => text.clipped);
 
 /**
- * `page` as it may replace the stored one: every stored turn still there, under its stored heading.
+ * Whether `text` starts with `old`. Both sides are masked whatever the setting: a page saved with other rules, or with
+ * masking off, still matches, and masking a masked text changes nothing.
+ */
+function startsWithStored(text: string, old: string): boolean {
+	const cut = CUT_MARKS.find(mark => old.endsWith(mark));
+	if (!cut) return maskSecrets(text).startsWith(maskSecrets(old));
+	const kept = maskSecrets(old.slice(0, -cut.length).trimEnd());
+	return maskSecrets(text).startsWith(kept.slice(0, Math.max(0, kept.length - CUT_SLACK_CHARS)));
+}
+
+/** Same question, and the answer the same or grown since. */
+const holdsTurn = (turn: { user: string; assistant: string }, stored: StoredTurn): boolean =>
+	startsWithStored(turn.user, stored.user) && (CUT_MARKS.some(mark => stored.user.endsWith(mark)) || startsWithStored(stored.user, turn.user)) && startsWithStored(turn.assistant, stored.assistant);
+
+/** The stored turn as it stands; only what the answer gained since is added, as it is written now. */
+function storedBlock(old: StoredTurn, now: StoredTurn): string {
+	const isSame = startsWithStored(old.assistant, now.assistant) || CUT_MARKS.some(mark => old.assistant.endsWith(mark));
+	const storedLength = now.assistant.startsWith(old.assistant) ? old.assistant.length : maskSecrets(old.assistant).length;
+	const gained = isSame ? "" : (now.assistant.startsWith(old.assistant) ? now.assistant : maskSecrets(now.assistant)).slice(storedLength);
+	return `${old.heading}\n\n${old.user}\n\n${old.answerHeading}\n\n${old.assistant}${gained}\n\n`;
+}
+
+/**
+ * `page` as it may replace the stored one: every stored turn still there, as it was stored.
  * null: something would be lost (or cannot be told), so the stored page is left as it is.
  */
 function grownPage(page: { content: string; dropped: number }, storedContent: string): string | null {
@@ -41,16 +65,17 @@ function grownPage(page: { content: string; dropped: number }, storedContent: st
 	// Only the size limit may leave turns out, and only the oldest
 	const first = page.dropped > 0 ? stored.findIndex(old => next.some(turn => holdsTurn(turn, old))) : 0;
 	if (first < 0) return null;
-	const headings = new Map<number, string>();
+	const blocks = new Map<number, string>();
 	let from = 0;
 	for (const old of stored.slice(first)) {
 		const found = next.findIndex((turn, index) => index >= from && holdsTurn(turn, old));
 		if (found < 0) return null;
-		headings.set(next[found].headingOrdinal, old.heading);
+		blocks.set(next[found].headingOrdinal, storedBlock(old, next[found]));
 		from = found + 1;
 	}
-	let ordinal = 0;
-	return page.content.replace(TURN_HEADING, heading => headings.get(ordinal++) ?? heading);
+	const starts = [...page.content.matchAll(TURN_HEADING)].map(found => found.index!);
+	const parts = starts.map((start, ordinal) => blocks.get(ordinal) ?? page.content.slice(start, starts[ordinal + 1] ?? page.content.length));
+	return `${page.content.slice(0, starts[0] ?? page.content.length)}${parts.join("").trimEnd()}\n`;
 }
 
 const isWithin = (periods: readonly OffPeriod[], at: string): boolean => periods.some(period => Date.parse(at) >= Date.parse(period.from) && (!period.to || Date.parse(at) < Date.parse(period.to)));
@@ -89,7 +114,7 @@ function savableEntries(entries: readonly unknown[], isAllowed: (at: string) => 
 		const isStored = !!old && holdsTurn(shownTurn(turn.user, answers.map(a => a.text)), old);
 		if (isStored) next++;
 		else if (!isAllowed(turn.at)) return [];
-		const kept = answers.filter((answer, index) => isAllowed(answer.at) || (isStored && old.assistant.startsWith(shownTurn(turn.user, answers.slice(0, index + 1).map(a => a.text)).assistant)));
+		const kept = answers.filter((answer, index) => isAllowed(answer.at) || (isStored && startsWithStored(old.assistant, shownTurn(turn.user, answers.slice(0, index + 1).map(a => a.text)).assistant)));
 		return [question, ...kept].map(item => item.entry);
 	});
 }

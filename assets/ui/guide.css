@@ -27,6 +27,15 @@ body.guide-open .content { max-width: 760px; margin: 0 auto; }
 .guide-mode:hover:not(:disabled), .guide-mode:focus-visible { border-color: var(--text); outline: none; }
 .guide-mode:disabled { cursor: not-allowed; opacity: 0.55; }
 .fs-art.guide-mode-art { width: 112px; height: 86px; }
+/* Drawing, title and buttons of the last step share one centre line. */
+.guide-card:has(.guide-finish) { align-items: center; text-align: center; }
+.guide-card:has(.guide-finish) .guide-results { list-style: none; padding: 0; }
+.guide-card:has(.guide-finish) [data-step-body] { align-self: stretch; }
+.guide-finish { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.guide-finish h3 { margin: 0; font-size: 17px; }
+.guide-finish .guide-form, .guide-finish .guide-offer { width: 100%; max-width: 440px; }
+.guide-finish .guide-hits { text-align: left; }
+.guide-finish .guide-actions { justify-content: center; }
 .fs-art.guide-done { width: 160px; height: 122px; margin-inline: auto; animation: art-pop 0.6s var(--ease-spring) both; }
 @keyframes art-pop { from { transform: scale(0.8); opacity: 0; } }
 .guide-mode-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }

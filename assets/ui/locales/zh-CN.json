@@ -1540,6 +1540,7 @@
   "guide.alsoLocalHelp": "用于单独保存你的文档和对话。也可以之后在“设置”中添加。",
   "guide.alsoLocalYes": "好，现在设置",
   "guide.alsoLocalNo": "不用，完成",
+  "guide.doneTitle": "设置完成",
   "guide.toDashboard": "打开仪表盘",
   "guide.settingsTitle": "设置向导",
   "guide.settingsLabel": "添加其他使用方式",

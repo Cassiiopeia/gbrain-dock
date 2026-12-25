@@ -2,7 +2,7 @@
 // A folder being written ends in ".partial" and is never listed.
 
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { basename, join, relative, resolve, sep } from "node:path";
 import { brainConfigPath } from "../core/brain.ts";
 import { readJsonObject } from "../core/fsutil.ts";
 import type { FolderMark } from "../database/move-back-sources.ts";
@@ -11,6 +11,8 @@ import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { isLink, removeKeepingLinkTargets } from "../core/links.ts";
 
 export const BACKUP_PREFIX = "brain-";
+/** Throwaway copies made to count a brain before a restore: never pages saved in the wrong place. */
+export const COUNT_PREFIX = `${BACKUP_PREFIX}count-`;
 export const PARTIAL_SUFFIX = ".partial";
 export const INFO_FILE = "backup.json";
 /** Inside a backup: the brain folder, the database dump and attachments kept outside the brain folder */
@@ -90,6 +92,8 @@ export function isStrayCheckCopy(partial: string, pointed: string): boolean {
   // A link here is a check that was cut off: what it leads to is the real brain
   if (!isRealFolder(copy) || !existsSync(join(copy, "brain.pglite"))) return false;
   if (pointed && resolve(pointed).startsWith(resolve(partial) + sep)) return true;
+  // A count cut off while copying: settings may be missing, but nothing was ever saved there
+  if (basename(partial).startsWith(COUNT_PREFIX)) return false;
   return !existsSync(join(copy, "config.json")) && !isRealFolder(join(partial, BRAIN_PART));
 }
 

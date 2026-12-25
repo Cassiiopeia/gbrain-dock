@@ -1,6 +1,7 @@
 // Putting a backup back when something goes wrong: a delete or a move fails, the live brain is missing, the backup
 // cannot be read. Whatever fails, a whole copy of the brain stays.
 
+import { writeDatabaseFiles } from "./gbrain-update-fixtures.ts";
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,6 +19,7 @@ async function backedUp() {
   const brain = join(home, ".gbrain");
   mkdirSync(join(brain, "brain.pglite"), { recursive: true });
   writeFileSync(join(brain, "config.json"), JSON.stringify({ engine: "pglite" }));
+  writeDatabaseFiles(join(brain, "brain.pglite"));
   const data = join(brain, "brain.pglite", "data");
   writeFileSync(data, "backed-up");
   const ctx: Ctx = makeCtx({ home, env: { ...process.env, BUN_INSTALL: join(home, ".bun") } });

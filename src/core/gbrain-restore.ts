@@ -4,6 +4,8 @@
 // Any failure before the read check puts the set-aside copy back. The backup folder is removed by the caller
 // (discardBackup) once the whole job is done.
 
+import { countCopyPages, countPagesInPlace } from "../backup/open-copy.ts";
+import { databaseOutside, missingDatabaseFile } from "./brain-database.ts";
 import { m } from "./i18n.ts";
 import { cpSync, existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
@@ -20,6 +22,8 @@ import { isLink } from "./links.ts";
 
 export interface RestoreOptions {
   gbrain?: GbrainRunner;
+  /** A runner for another brain folder: how the copy is counted before anything moves. */
+  runnerFor?: (ctx: Ctx) => GbrainRunner;
   move?: (from: string, to: string) => Promise<void>;
   copy?: (from: string, to: string) => void;
   remove?: (path: string) => void;
@@ -124,7 +128,7 @@ async function undoSwaps(swaps: Swap[], move: (from: string, to: string) => Prom
 
 /**
  * Put a backup back: package and brain together or neither. The server must be stopped. The backup is only copied from
- * and stays. Throws with the earlier folders back in place when the copy or the read check fails.
+ * and stays. Throws with the earlier folders back in place when the copy, the read check or the page count fails; a copy with an incomplete database is refused before anything moves.
  */
 export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: RestoreOptions = {}): Promise<string | null> {
   const { manifest, dir } = backup;
@@ -138,6 +142,15 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
   // Resolved before anything moves: a linked brain is replaced where it really is, or nothing is
   const replaced = isBrainIncluded ? folderToReplace(manifest.brainDir) : null;
   if (replaced?.problem) throw new LinkedBrainError(replaced.problem, replaced.link, replaced.target);
+  // Refused before anything moves: gbrain would make an empty database over an incomplete copy
+  const brainCopy = join(dir, "brain");
+  const copyConfig = readJsonObject(join(brainCopy, "config.json"));
+  // A database kept outside the brain folder is not part of the copy: nothing to check or count in the folder
+  // (a linked brain's settings may name the folder by the link or by where it really is)
+  const isBuiltInCopy = copyConfig.state === "ok" && copyConfig.value.engine === "pglite" && existsSync(join(brainCopy, "brain.pglite")) && !(databaseOutside(manifest.brainDir, copyConfig.value) && databaseOutside(replaced?.folder ?? manifest.brainDir, copyConfig.value));
+  const missing = isBuiltInCopy ? missingDatabaseFile(brainCopy) : null;
+  if (missing) throw new Error(m("brain.restore.databaseIncomplete", { from: brainCopy, missing }));
+  const expected = isBuiltInCopy ? await countCopyPages(ctx, brainCopy, opts.runnerFor ?? makeGbrainRunner) : null;
   const brainLive = replaced?.folder ?? manifest.brainDir;
   const parts = [
     ...(isPackageIncluded ? [{ source: join(dir, "package"), live: manifest.globalDir }] : []),
@@ -163,6 +176,10 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
     }
     // Read check
     if (isBrainIncluded && !(await canReadBrain(ctx, gbrain))) throw new Error(m("rare.restoredUnreadable"));
+    const found = expected === null ? null : await countPagesInPlace(gbrain);
+    // The two counts come from two gbrain versions: they may differ or the older one may not answer. Only pages that
+    // were there and are all gone refuse the way back
+    if (expected !== null && expected > 0 && found === 0) throw new Error(m("brain.restore.countMismatch", { expected: String(expected), found: "0" }));
   } catch (e) {
     // Back to the folders as they were; the reason is rethrown with what could not be undone
     const left = await undoSwaps(swaps, move, remove);

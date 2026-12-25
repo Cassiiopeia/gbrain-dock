@@ -1,10 +1,10 @@
 // "Back up now" for both engines. The brain folder is copied (and the database dumped) while the server is
 // stopped; the copy is opened and counted afterwards, and only a matching one gets its final name.
 
+import { withOpenedCopy } from "./open-copy.ts";
 import { m } from "../core/i18n.ts";
 import type { Action } from "../core/action-log.ts";
-import { keepingBrainSettings } from "./brain-settings-guard.ts";
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { brainDir, inspectBrain } from "../core/brain.ts";
 import type { Ctx } from "../core/context.ts";
@@ -86,19 +86,7 @@ async function outsideSourceFolders(runner: GbrainRunner, brain: string): Promis
 
 /** Opens a throwaway copy of the copied brain and counts it: opening changes files, the backup must not. */
 async function openedCounts(ctx: Ctx, deps: BackupDeps, partial: string, countsFactRows: boolean): Promise<Record<string, number>> {
-  const home = join(partial, "verify");
-  const folder = join(home, ".gbrain");
-  copyBrainFolder(join(partial, BRAIN_PART), folder, () => true);
-  const configPath = join(folder, "config.json");
-  const config = JSON.parse(readFileSync(configPath, "utf8")) as Record<string, unknown>;
-  // A new file in the copy, never written through a link to the settings in use
-  rmSync(configPath);
-  writeFileSync(configPath, JSON.stringify({ ...config, database_path: join(folder, "brain.pglite") }), { mode: 0o600 });
-  try {
-    return await keepingBrainSettings(ctx, async () => (await flatCounts(deps.runner({ ...ctx, gbrainHome: home }), { countsFactRows })).counts);
-  } finally {
-    removeUnlessHoldingPages(ctx, partial, home);
-  }
+  return withOpenedCopy(ctx, join(partial, BRAIN_PART), partial, async (copyCtx) => (await flatCounts(deps.runner(copyCtx), { countsFactRows })).counts);
 }
 
 export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> {

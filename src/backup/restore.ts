@@ -2,6 +2,7 @@
 // into an empty database. A failure or a cut-off puts the old folder back (the journal of the move back).
 // A damaged database of Dock's own is built beside and switched instead (database/private-server-restore.ts).
 
+import { missingDatabaseFile } from "../core/brain-database.ts";
 import { m } from "../core/i18n.ts";
 import { cpSync, existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
@@ -133,6 +134,8 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
   const brain = replaced.folder;
   const folder = backupFolder(ctx, backup.name);
   if (!existsSync(join(folder, BRAIN_PART, "config.json"))) throw new DockError("internal", m("rare.noBrainFolder"));
+  const missing = backup.engine === "pglite" ? missingDatabaseFile(join(folder, BRAIN_PART)) : null;
+  if (missing) throw new BackupRefusal("incomplete", m("brain.restore.databaseIncomplete", { from: join(folder, BRAIN_PART), missing }));
 
   deps.record?.note("expected", backup.counts);
   return deps.runJob("restore a backup", async () => {

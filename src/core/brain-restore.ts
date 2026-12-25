@@ -9,6 +9,7 @@ import { type FolderMark, restoreFolderMarks } from "../database/move-back-sourc
 import { REPLACED_MARK } from "../database/aside-folder.ts";
 import { isBrainMadeByDock, recordSetAside } from "../uninstall/manifest.ts";
 import { brainDir } from "./brain.ts";
+import { refuseIncompleteDatabase } from "./brain-database.ts";
 import { brainFolderToReplace, linkedBrainMessage } from "./linked-brain.ts";
 import { isSameFile } from "./same-file.ts";
 import { describeRebind, rebindRelocatedSources } from "./brain-rebind.ts";
@@ -42,6 +43,7 @@ export function planBrainRestore(ctx: Ctx, from: string): BrainRestorePlan {
   if (!existsSync(join(source, "config.json")) || !existsSync(join(source, "brain.pglite"))) {
     throw new DockError("bad_arguments", `${source} is not a gbrain brain folder (config.json and brain.pglite are missing)`, "point --from at the .gbrain folder");
   }
+  refuseIncompleteDatabase(source, [target]);
   if (isSameFile(source, target)) throw new DockError("bad_arguments", `${source} is already the brain gbrain-dock uses`);
   return { from: source, target, setAside: existsSync(target) ? planReplacedFolder(ctx, target) : null };
 }

@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.42.0",
+    "date": "2026-12-25",
+    "noCardReason": "the new source shows in the list of past conversations to import",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "The first-run guide no longer stops after a step (it did in 0.41.0 and 0.41.1).",
+          "ko": "첫 실행 안내가 단계를 마친 뒤 멈추지 않습니다. 0.41.0과 0.41.1에서 있던 문제입니다.",
+          "zh-CN": "首次使用引导不再在完成一个步骤后停住（0.41.0 和 0.41.1 中存在此问题）。",
+          "ja": "初回ガイドがステップ完了後に止まらなくなりました（0.41.0 と 0.41.1 の不具合）。"
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "en": "Past Antigravity CLI conversations can be imported. Nothing is selected until you choose it.",
+          "ko": "Antigravity CLI의 지난 대화를 가져올 수 있습니다. 직접 고르기 전에는 아무것도 가져오지 않습니다.",
+          "zh-CN": "可以导入 Antigravity CLI 的历史对话。在您选择之前不会导入任何内容。",
+          "ja": "Antigravity CLI の過去の会話を取り込めます。選ぶまで何も取り込みません。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "The memory instructions written into AI tools appear in Japanese and Chinese too.",
+          "ko": "AI 도구에 적어 두는 기억 안내문이 일본어와 중국어에서도 해당 언어로 나옵니다.",
+          "zh-CN": "写入 AI 工具的记忆说明现在也会以日语和中文显示。",
+          "ja": "AI ツールに書き込む記憶の案内文が日本語と中国語でも表示されます。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.41.1",
     "date": "2026-12-25",
     "entries": [

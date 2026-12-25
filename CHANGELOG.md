@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 0.40.2  
-**Last updated:** 2026-12-25T02:32:20Z  
+**Current version:** 0.40.3  
+**Last updated:** 2026-12-25T02:54:21Z  
+
+---
+
+## [0.40.3] - 2026-12-25
+
+**PR:** #650  
+
+**Bug Fixes**
+- A database file that only could not be read (locked or protected) is no longer treated as damaged, so it is not replaced by an older backup.
+- A database folder made by another PostgreSQL version is left as it is.
+- A control file with a bad checksum is now recognized as damaged.
 
 ---
 

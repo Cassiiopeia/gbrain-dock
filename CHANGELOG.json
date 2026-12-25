@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T02:32:20Z",
-    "currentVersion": "0.40.2",
+    "lastUpdated": "2026-12-25T02:54:21Z",
+    "currentVersion": "0.40.3",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 87
+    "totalReleases": 88
   },
   "releases": [
+    {
+      "version": "0.40.3",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 650,
+      "raw_summary": "## Summary by CodeRabbit\n\n* **Bug Fixes**\n  * A database file that only could not be read (locked or protected) is no longer treated as damaged, so it is not replaced by an older backup.\n  * A database folder made by another PostgreSQL version is left as it is.\n  * A control file with a bad checksum is now recognized as damaged.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "A database file that only could not be read (locked or protected) is no longer treated as damaged, so it is not replaced by an older backup.",
+            "A database folder made by another PostgreSQL version is left as it is.",
+            "A control file with a bad checksum is now recognized as damaged."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.40.2",
       "project_type": "node",

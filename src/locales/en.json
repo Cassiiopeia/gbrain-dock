@@ -9,6 +9,7 @@
   "embedding.error.stopped": "Stopped. Previous data and settings restored.",
   "embedding.error.restore": "Recovery failed. Check the backup before retrying.",
   "embedding.error.owner": "Manage the search model in your existing gbrain.",
+  "setup.attachFailed": "Connecting to the brain on the server stopped. The pages on the server were not changed. Check that the server is on, then press Try again.",
   "setup.privateServerGone": "PostgreSQL on this PC was chosen, but its database folder is not there, so no brain was made. Choose again where to store it.",
   "setup.targetChanged": "The selected brain changed or its settings are unavailable. Check the selection and retry setup.",
   "setup.authListFailed": "Could not read the token list. No token was changed.",

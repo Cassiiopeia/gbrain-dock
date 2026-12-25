@@ -1,12 +1,29 @@
 // The preview of a past-conversation import: what each profile holds and what an import would bring in.
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { BackfillPreview } from "../core/contract-backfill.ts";
 import type { Ctx } from "../core/context.ts";
+import { DockError } from "../core/contract.ts";
 import { hasSecret } from "../core/secrets.ts";
-import { inRange, rangeOf, type PreviewRequest } from "./backfill-support.ts";
+import { inRange, ingestedSlugs, rangeOf, type PreviewRequest } from "./backfill-support.ts";
 import { discoverBackfillProfiles, listProfileSessions, type ProfileSource } from "./backfill-profiles.ts";
 import type { SessionRef } from "./backfill-sources/index.ts";
 import { loadSessionRows } from "./captures.ts";
+import { countOffTimeSessions } from "./off-time.ts";
+import { readAutoSaveState } from "./auto-save-state.ts";
+import { contentRoot } from "./worklog-files.ts";
+
+/** Where gbrain keeps pages on disk; null while it has written none. */
+function storedPagesRoot(ctx: Ctx): string | null {
+  try {
+    return contentRoot(ctx);
+  } catch (error) {
+    // No content folder yet: nothing is stored, so nothing is there to skip.
+    if (error instanceof DockError && error.code === "worklog_no_content") return null;
+    throw error;
+  }
+}
 
 export async function buildPreview(ctx: Ctx, request: PreviewRequest, emptyStamps: Record<string, string>): Promise<BackfillPreview> {
   const { range, retention } = rangeOf(ctx, request.from, request.to);
@@ -20,10 +37,21 @@ export async function buildPreview(ctx: Ctx, request: PreviewRequest, emptyStamp
     if (!selected.has(profile.id)) continue;
     for (const ref of refs) if (inRange(ref, range) && (unique.get(ref.sessionId)?.size ?? -1) < ref.size) unique.set(ref.sessionId, ref);
   }
+  // gbrain's own capture stores under other names: those count as already there too
+  const root = storedPagesRoot(ctx);
+  if (root) {
+    for (const ref of scanned.flatMap((scan) => scan.refs)) {
+      if (ingestedSlugs(ref.tool, ref.sessionId, ref.startedAt).some((slug) => existsSync(join(root, `${slug}.md`)))) existingIds.add(ref.sessionId);
+    }
+  }
+  // Pages that leave turns out still have something to bring in
+  for (const id of readAutoSaveState(ctx).partialIds) existingIds.delete(id);
   const existing = [...unique.keys()].filter((id) => existingIds.has(id)).length;
   const empty = [...unique.values()].filter((ref) => !existingIds.has(ref.sessionId) && emptyStamps[ref.sessionId] === ref.changeStamp).length;
+  const offTimeSessions = await countOffTimeSessions(ctx, [...unique.values()].filter((ref) => !existingIds.has(ref.sessionId)));
   return {
     range,
+    offTimeSessions,
     retentionFrom: retention,
     isReady: hasSecret(ctx, "mcp-token"),
     isCaptureOn: ctx.config.capture.sessions,

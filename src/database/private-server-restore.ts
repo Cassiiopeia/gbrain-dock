@@ -4,10 +4,12 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { brainDir } from "../core/brain.ts";
+import { brainFolderToReplace } from "../core/linked-brain.ts";
 import { planReplacedFolder } from "../core/brain-restore.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { detectIndent, readJsonObject, readText, writeJsonAtomic } from "../core/fsutil.ts";
+import { isBrainMadeByDock, recordSetAside } from "../uninstall/manifest.ts";
 import { copyBrainFolder } from "../core/gbrain-backup.ts";
 import { assertSameCounts } from "../backup/create.ts";
 import { restoreDatabase, tableCounts } from "../backup/postgres.ts";
@@ -82,7 +84,7 @@ function buildBrainFolder(ctx: Ctx, backup: Backup, stage: string, databaseUrl: 
 /** Returns where the brain folder in use went. A failure before the switch leaves everything as it was. */
 export async function restoreBesideAndSwitch(ctx: Ctx, backup: Backup, databaseUrl: string): Promise<string> {
   const layout = serverLayout(ctx);
-  const brain = brainDir(ctx);
+  const brain = brainFolderToReplace(ctx).folder;
   const side: ServerLayout = { ...layout, data: `${layout.data}.restoring`, log: join(layout.dataRoot, "restore-server.log") };
   const brainStage = `${brain}.restoring`;
   const databaseName = readDatabaseUrl(databaseUrl)?.database;
@@ -100,6 +102,8 @@ export async function restoreBesideAndSwitch(ctx: Ctx, backup: Backup, databaseU
       throw error;
     }
     const kept = `${layout.dataRoot}-broken-${Date.now()}`;
+    // Whose brain the folder holds, asked and written before it moves, as any restore does
+    recordSetAside(ctx, brain, aside, isBrainMadeByDock(ctx, brain));
     switchFolders(ctx, { data: layout.data, dataStage: side.data, dataKept: kept, brain, brainStage, brainAside: aside });
     return aside;
   });

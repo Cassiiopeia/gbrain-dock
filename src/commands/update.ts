@@ -1,6 +1,6 @@
 // gbrain-dock update [--rollback] [--source <url>] [--apply]
 // Without --apply: compare the running version with latest.json and print the plan.
-// With --apply and no gbrain-dock serve running: download, verify sha256 and swap <installDir>\gbrain-dock.exe (previous kept as gbrain-dock.old.exe).
+// With --apply and no gbrain-dock serve running: download, verify sha256 and release signature, and swap <installDir>\gbrain-dock.exe (previous kept as gbrain-dock.old.exe).
 // With --apply and gbrain-dock serve running: serve does it (waits for the maintenance queue, stops everything, swaps, starts the
 // new version like the old one was started, rolls back when it is not healthy) and this command waits for the outcome.
 
@@ -76,8 +76,10 @@ export async function updateCommand(ctx: Ctx, args: Args, extra: UpdateOptions &
 
   const client = args.flags.local === true ? null : await (extra.connect ?? ((c: Ctx) => connectEngine(c)))(ctx);
   if (client) {
+    // serve takes the address from its own config, never from this request.
+    if (opts.source) throw new DockError("source_needs_stopped_serve", "--source cannot be used while gbrain-dock serve runs", "set it with gbrain-dock config --set update.source=<https url> --apply, or stop serve first");
     const startedAt = ctx.now().toISOString();
-    const started = await client.call<UpdateResult>("POST", "/update/apply", { rollback, source: opts.source });
+    const started = await client.call<UpdateResult>("POST", "/update/apply", { rollback });
     if (!started.ok || started.code !== "updating") return started;
     const result = await waitForOutcome(ctx, client, startedAt, extra);
     const logHint = `check the log: ${join(ctx.stateDir, "logs", "gbrain-server.log")}`;

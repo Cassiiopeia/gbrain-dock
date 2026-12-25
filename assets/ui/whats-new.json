@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.42.1",
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Cleaning up sessions keeps the whole text of a large conversation in the copy. If an earlier version cleaned up a large conversation, Restore brings the original back within 72 hours.",
+          "ko": "세션 정리가 큰 대화의 전체 내용을 사본에 남깁니다. 이전 버전에서 큰 대화를 정리했다면 72시간 안에는 되돌리기로 원본이 살아납니다.",
+          "zh-CN": "清理会话时，大型对话的副本现在保留全部内容。如果旧版本清理过大型对话，可在 72 小时内用“恢复”找回原文。",
+          "ja": "セッションの整理で、大きな会話の全文がコピーに残るようになりました。以前のバージョンで大きな会話を整理した場合は、72時間以内なら「元に戻す」で原文を復元できます。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.42.0",
     "date": "2026-12-25",
     "noCardReason": "the new source shows in the list of past conversations to import",

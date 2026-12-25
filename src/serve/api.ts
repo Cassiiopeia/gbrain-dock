@@ -175,7 +175,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),
     ...metricsRoutes({ requestCtx }),
     ...storeRoutes({ requestCtx, fetch: deps.fetch, exclusive, isFlowRunning: () => deps.onboarding?.flow.isRunning === true }),
-    ...backfillRoutes(needBackfill), ...liveBrainImportRoutes(requestCtx, () => (void queue.restart(), deps.applyJobPolicy?.()), (label, run) => queue.submit({ kind: "gbrain_cli", label, stopServer: false, run }).result),
+    ...backfillRoutes(needBackfill), ...liveBrainImportRoutes(requestCtx, () => (void queue.restart(), deps.applyJobPolicy?.()), (label, run) => queue.submit({ kind: "gbrain_cli", label, stopServer: false, run }).result, (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result),
     ...existingGbrainRoutes({ requestCtx, applyJobPolicy: deps.applyJobPolicy, restartServer: () => void queue.restart() }),
     ...activityRoutes({ maintenance: deps.maintenance, backfill: deps.backfill, queue, gbrainUpdate: deps.gbrainUpdate, selfUpdate: deps.selfUpdate }),
     ...storageRoutes({ requestCtx, openFolder: (path) => (deps.openFolder ?? openFolderInExplorer)(path) }),

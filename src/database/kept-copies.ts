@@ -96,7 +96,7 @@ export function lastAddress(ctx: Ctx): PostgresAddress | null {
 }
 
 /** What a restore over Dock's damaged database set aside: <database folder>-broken-<time>. */
-function damagedDatabaseFolders(ctx: Ctx): { path: string; date: Date }[] {
+export function damagedDatabaseFolders(ctx: Ctx): { path: string; date: Date }[] {
   const root = serverLayout(ctx).dataRoot;
   const prefix = `${basename(root)}-broken-`;
   if (!existsSync(dirname(root))) return [];

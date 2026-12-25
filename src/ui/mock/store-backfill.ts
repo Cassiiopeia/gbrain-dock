@@ -80,7 +80,7 @@ export function mockBackfillMethods(now: () => number = Date.now): BackfillViewM
       const chosen = profiles.filter((profile) => selected.has(profile.id));
       const sessions = chosen.reduce((sum, profile) => sum + profile.sessions, 0);
       const existing = chosen.reduce((sum, profile) => sum + profile.existing, 0);
-      return { range, profiles, retentionFrom: null, isReady: true, isCaptureOn: true, totals: { sessions, existing, pending: sessions - existing, empty: 0 } } satisfies BackfillPreview;
+      return { range, profiles, retentionFrom: null, isReady: true, isCaptureOn: true, offTimeSessions: 0, totals: { sessions, existing, pending: sessions - existing, empty: 0 } } satisfies BackfillPreview;
     },
     async startBackfill(request) {
       const preview = await this.getBackfillPreview({ profiles: request.profileIds, from: request.from ?? undefined, to: request.to ?? undefined });

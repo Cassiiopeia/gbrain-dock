@@ -4,7 +4,6 @@
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
-import type { McpClient } from "./mcp-client.ts";
 
 /** A period saving was on; an open one has no end. Only messages inside such a period are saved. */
 export interface OnPeriod {
@@ -38,9 +37,7 @@ export function updateAutoSaveState(ctx: Pick<Ctx, "stateDir">, change: (state: 
   return state;
 }
 
-/** The import writes the whole conversation over a partial page; it is no longer a partial one then. */
-export async function replacePartialPage(ctx: Pick<Ctx, "stateDir">, mcp: Pick<McpClient, "putPage">, page: { slug: string; content: string }, sessionId: string): Promise<"imported"> {
-  await mcp.putPage(page.slug, page.content);
-  updateAutoSaveState(ctx, (state) => void (state.partialIds = state.partialIds.filter((id) => id !== sessionId)));
-  return "imported";
+/** A partial page leaves turns out: an import that includes them still has something to add. */
+export function markPartial(ctx: Pick<Ctx, "stateDir">, sessionId: string, isPartial: boolean): void {
+  updateAutoSaveState(ctx, (state) => void (state.partialIds = [...state.partialIds.filter((id) => id !== sessionId), ...(isPartial ? [sessionId] : [])]));
 }

@@ -33,10 +33,12 @@ const REASONS: [NonNullable<PrivateServerRun["error"]>, RegExp][] = [
   ["gone", /program is gone/],
   ["password", /secret store/],
   ["library", /may not be loaded/],
+  ["runtime", /Visual C\+\+ runtime/],
+  ["folder", /letters outside the Windows system language/],
   ["space", /not enough free space/],
   ["changed", /sha256/],
   ["busy", /another GBrain-Dock command/],
-  ["network", /download|fetch|ENOTFOUND|ECONN|ETIMEDOUT|Unable to connect|timed out/i],
+  ["network", /download|cannot reach|fetch|ENOTFOUND|ECONN|ETIMEDOUT|Unable to connect|timed out/i],
   ["unreadable", CANNOT_BE_READ],
 ];
 
@@ -108,6 +110,9 @@ export function privateServerRoutes(deps: PrivateRouteDeps): Record<string, Rout
     "POST /database/private/setup": async () => {
       if (!isPrivateServerOffered()) throw new DockError("bad_request", "Dock cannot set up PostgreSQL on this system yet");
       if (run.phase === "installing") throw new DockError("bad_request", "it is already being set up");
+      // A built-in brain cannot be moved on Windows: installing a server beside it would lead nowhere
+      const brain = inspectBrain(deps.requestCtx(false));
+      if (process.platform === "win32" && brain.initialized && brain.engine === "pglite") throw new DockError("bad_request", "moving to PostgreSQL is not available on Windows yet");
       cancel = new AbortController();
       const { signal } = cancel;
       run = { ...IDLE, phase: "installing", step: "download" };

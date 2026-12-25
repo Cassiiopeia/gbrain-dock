@@ -7,6 +7,8 @@ import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { writeTextAtomic } from "../core/fsutil.ts";
 import type { GbrainRun, GbrainRunner } from "../core/gbrain.ts";
+import { errorMessage } from "../core/errors.ts";
+import { makeAppLog } from "../core/app-log.ts";
 
 const URL_VARIABLE = "GBRAIN_DOCK_TARGET_URL";
 const MOVE_TIMEOUT_MS = 6 * 60 * 60 * 1000;
@@ -144,7 +146,13 @@ async function runAndCompare(ctx: Ctx, runner: GbrainRunner, args: string[], env
   if (run.exitCode !== 0 || !receipt) throw failure(run);
   const record = readMoveRecord(ctx);
   const after = countsOf(receipt.tables);
-  const samples = record ? await takeSamples(runner, record.samples.map((sample) => sample.query)) : [];
+  // The move is done at this point: a search that fails now only leaves nothing to compare
+  const samples = record
+    ? await takeSamples(runner, record.samples.map((sample) => sample.query)).catch((error: unknown) => {
+        makeAppLog(ctx).info("database", `moved, but the sample search failed: ${errorMessage(error)}`);
+        return [];
+      })
+    : [];
   const samplesMatching = samples.filter((sample, index) => sameSlugs(sample.slugs, record!.samples[index]!.slugs)).length;
   const result: MoveResult = { before: record?.before ?? after, after, samplesMatching, samplesTotal: samples.length };
   if (record) writeMoveRecord(ctx, { ...record, result, finishedAt: ctx.now().toISOString() });

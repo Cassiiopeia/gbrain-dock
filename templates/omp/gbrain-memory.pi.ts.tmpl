@@ -3,11 +3,11 @@
 // pi reaches gbrain's tools (think, query, get_page, ...) through its built-in MCP client (mcp.json, mcp__gbrain__*).
 // This extension adds what MCP cannot:
 //   before_agent_start: searches gbrain and attaches the results as a hidden context message.
-//   agent_settled: saves the session transcript as one gbrain page.
+//   agent_settled (agent_end before pi 0.80.4): saves the session transcript as one gbrain page.
 // The connection (url + bearer token) is read from the mcpServers.gbrain entry of the mcp.json next to extensions/.
 // No failure ever blocks the session.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -18,6 +18,22 @@ const SETTINGS = @@SETTINGS@@;
 @@CORE@@
 
 // ---- pi binding ----
+
+/** The first pi with agent_settled; an older one has agent_end only. */
+const PI_SETTLED_VERSION = [0, 80, 4];
+
+/** True when this pi has agent_settled. A version that cannot be read counts as older: saving twice adds nothing. */
+async function hasSettledEvent(): Promise<boolean> {
+	try {
+		// Looked up at run time: a pi that does not export it still loads the extension
+		const found: unknown = (await import("@earendil-works/pi-coding-agent") as Record<string, unknown>).VERSION;
+		const parts = String(found).split(".").map(part => Number.parseInt(part, 10));
+		const difference = PI_SETTLED_VERSION.map((floor, index) => parts[index] - floor).find(gap => gap !== 0) ?? 0;
+		return difference >= 0;
+	} catch {
+		return false;
+	}
+}
 
 /** gbrain connection from the mcp.json of the agent folder this extension sits in (~/.pi/agent). */
 function loadConn(): Conn | null {
@@ -61,24 +77,37 @@ export default function gbrainMemory(pi: ExtensionAPI) {
 	}
 
 	if (SETTINGS.capture.sessions) {
-		// Capture: one page per session, rewritten when pi has nothing left to run. Sending is not awaited.
-		pi.on("agent_settled", (_event, ctx) => {
+		let pending: Promise<void> = Promise.resolve();
+		const isSettledSupported = hasSettledEvent();
+		// A one-shot run exits right after the answer: the exit waits for the save still under way
+		pi.on("session_shutdown", () => waitForSaveAtExit(pending));
+
+		const saveSession = (ctx: ExtensionContext) => {
 			try {
 				conn ??= loadConn();
 				if (!conn) return;
 				const sm = ctx.sessionManager;
-				const page = sessionPage(conn.tool, {
+				const offPeriods = readOffPeriods();
+				// Saving is off now (a session started while it was on)
+				if (offPeriods.some(period => !period.to)) return;
+				const session = {
 					sessionId: sm.getSessionId(),
 					startedAt: sm.getHeader()?.timestamp ?? new Date().toISOString(),
 					cwd: sm.getCwd(),
 					name: sm.getSessionName() ?? "",
 					entries: sm.getBranch(),
-				});
-				if (!page) return;
-				writePage(conn, page.slug, page.content, msg => warnOnce(ctx, msg));
+				};
+				pending = writePage(conn, session, offPeriods, msg => warnOnce(ctx, msg));
 			} catch {
 				/* a capture failure never blocks the session */
 			}
+		};
+
+		// Capture: one page per session, rewritten when pi has nothing left to run. Sending is not awaited.
+		pi.on("agent_settled", (_event, ctx) => saveSession(ctx));
+		// An older pi never settles: the end of a run is its only signal
+		pi.on("agent_end", async (_event, ctx) => {
+			if (!(await isSettledSupported)) saveSession(ctx);
 		});
 	}
 }

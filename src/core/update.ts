@@ -10,7 +10,8 @@ import { engineApiUrl, RELEASES_PAGE } from "./endpoints.ts";
 import { hostPlatform, type Platform } from "./platform.ts";
 import { isSameFile } from "./same-file.ts";
 import { assertKeptApp, keptMacApp, replaceableMacApp, swapMacApps } from "./mac-update.ts";
-import { fetchFeed, fetchSetup, fileSha256Stream, httpGet, type ReleaseFeed } from "./feed.ts";
+import { fetchFeed, fetchSetup, fileSha256Stream, httpGet, type ReleaseFeed, type UpdateTrust } from "./feed.ts";
+import { assertHasSignature, assertSignedFile, type SignedRelease } from "./update-signature.ts";
 import { readJsonObject, readText, writeJsonAtomic } from "./fsutil.ts";
 import { compareSemver } from "./semver.ts";
 import { VERSION } from "../version.ts";
@@ -73,6 +74,7 @@ export interface UpdateOptions {
   timeoutMs?: number;
   /** Label written into gbrain-dock.release.json. */
   by?: string;
+  trust?: UpdateTrust;
 }
 
 /** Ask a running `gbrain-dock serve` (if any) for its maintenance queue. No answer means no supervisor. */
@@ -188,10 +190,25 @@ export function writeMarker(layout: Layout, marker: ReleaseMarker): void {
   writeJsonAtomic(layout.marker, marker);
 }
 
-/** Downloads the release next to gbrain-dock.exe as gbrain-dock.new.exe and verifies its sha256; a mismatch deletes the file. */
-export async function downloadRelease(ctx: Ctx, plan: UpdatePlan, layout: Layout): Promise<void> {
+/** The signed statement of the Windows exe: the only Windows build, whatever the host CPU. */
+const windowsRelease = (feed: ReleaseFeed): SignedRelease => ({ version: feed.version, platform: "win32-x64", signature: feed.signature });
+
+/** The downloaded gbrain-dock.new.exe must carry the release signature; otherwise it is deleted. Asked again right before a delayed swap. */
+export async function assertDownloaded(plan: UpdatePlan, layout: Layout, trust?: UpdateTrust): Promise<void> {
+  try {
+    await assertSignedFile(layout.next, windowsRelease(plan.latest!), trust?.keys);
+  } catch (e) {
+    // A file that did not pass is never left where a later swap could take it.
+    rmSync(layout.next, { force: true });
+    throw e;
+  }
+}
+
+/** Downloads the release next to gbrain-dock.exe as gbrain-dock.new.exe and verifies sha256 and signature; a failure deletes the file. */
+export async function downloadRelease(ctx: Ctx, plan: UpdatePlan, layout: Layout, trust?: UpdateTrust): Promise<void> {
   const feed = plan.latest!;
-  const setup = await fetchSetup(ctx, plan.feedUrl!);
+  assertHasSignature(windowsRelease(feed));
+  const setup = await fetchSetup(ctx, plan.feedUrl!, trust);
   rmSync(layout.next, { force: true });
   const response = await httpGet(feed.url, setup, 10 * 60 * 1000);
   if (!response.ok || !response.body) throw new DockError("download_failed", `GET ${feed.url} answered ${response.status}`);
@@ -201,6 +218,7 @@ export async function downloadRelease(ctx: Ctx, plan: UpdatePlan, layout: Layout
     rmSync(layout.next, { force: true });
     throw new DockError("sha256_mismatch", `downloaded gbrain-dock.exe has sha256 ${actual}, latest.json says ${feed.sha256}; nothing was replaced`);
   }
+  await assertDownloaded(plan, layout, trust);
 }
 
 /** gbrain-dock.exe -> gbrain-dock.old.exe (dropping the older one), gbrain-dock.new.exe -> gbrain-dock.exe; restores gbrain-dock.exe if the last rename fails. */
@@ -259,7 +277,7 @@ export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: b
   if (!platform.canSelfUpdate) {
     throw new DockError("manual_update", `version ${plan.latest!.version} is available; download it from ${platform.manualDownloadUrl(plan.latest!)}`, RELEASES_PAGE);
   }
-  await downloadRelease(ctx, plan, layout);
+  await downloadRelease(ctx, plan, layout, opts.trust);
   swapIn(layout);
   writeMarker(layout, updateMarker(plan, opts.by ?? "gbrain-dock update", now));
   return { ...plan, applied: true, installedVersion: plan.latest!.version };

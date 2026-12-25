@@ -51,6 +51,7 @@ function selectionHtml(state, disabled) {
   const totals = preview.totals;
   const retention = preview.retentionFrom ? ` ${t("backfill.retentionNote", { date: preview.retentionFrom })}` : "";
   rows.push(rangeRowHtml(range, disabled, preview.retentionFrom));
+  if (preview.offTimeSessions) rows.push(rowHtml({ label: t("backfill.offTimeLabel"), help: t("backfill.offTimeHelp", { count: num(preview.offTimeSessions) }), forId: "bf-off-time", control: `<input id="bf-off-time" class="first-run-check" type="checkbox" ${state.isOffTimeIncluded ? "checked" : ""} ${disabled ? "disabled" : ""}>` }));
   rows.push(rowHtml({ label: t("backfill.pendingLabel"), help: `${t("backfill.pendingHelp", { sessions: num(totals.sessions), existing: num(totals.existing) })}${totals.empty ? t("backfill.pendingEmpty", { empty: num(totals.empty) }) : ""}${t("backfill.pendingSkip")}${retention}`, control: `<span class="set-value" id="bf-pending">${t("backfill.pendingValue", { count: num(selected.size ? totals.pending : 0) })}</span>` }));
   const canStart = preview.isReady && preview.isCaptureOn && selected.size > 0 && totals.pending > 0 && !disabled;
   const why = !preview.isReady ? t("backfill.whyNotReady", { product: productName() }) : !preview.isCaptureOn ? "" : !selected.size ? t("backfill.whyNoneSelected") : totals.pending === 0 ? t("backfill.whyNothingNew") : "";
@@ -111,7 +112,7 @@ function progressCardHtml(progress, labels, hasNoAi) {
 
 /** Renders into `host`. Stops itself when `host` is detached or `signal` aborts. */
 export async function mountBackfill(host, { signal, variant = "manage", isTitleShown = true } = {}) {
-  const state = { variant, isTitleShown, hasNoAi: false, preview: null, progress: null, selected: new Set(), range: { mode: "all", from: "", to: "" }, labels: new Map(), later: false };
+  const state = { variant, isTitleShown, hasNoAi: false, preview: null, progress: null, selected: new Set(), range: { mode: "all", from: "", to: "" }, labels: new Map(), later: false, isOffTimeIncluded: true };
   state.hasNoAi = await isAiMissing(signal);
   let pollTimer = null;
   let previewTimer = null;
@@ -190,7 +191,7 @@ export async function mountBackfill(host, { signal, variant = "manage", isTitleS
       const from = state.range.mode === "custom" ? state.range.from || null : null;
       const to = state.range.mode === "custom" ? state.range.to || null : null;
       try {
-        state.progress = await apiFetch("/api/backfill/start", { method: "POST", body: JSON.stringify({ profileIds: [...state.selected], from, to }) });
+        state.progress = await apiFetch("/api/backfill/start", { method: "POST", body: JSON.stringify({ profileIds: [...state.selected], from, to, isOffTimeSkipped: !state.isOffTimeIncluded }) });
       } catch (error) {
         showToast(error.message, "err");
         return;
@@ -232,6 +233,8 @@ export async function mountBackfill(host, { signal, variant = "manage", isTitleS
       if (target.checked) state.selected.add(target.dataset.profile);
       else state.selected.delete(target.dataset.profile);
       schedulePreview();
+    } else if (target.id === "bf-off-time") {
+      state.isOffTimeIncluded = target.checked;
     } else if (target.name === "bf-range") {
       state.range.mode = target.value;
       render();

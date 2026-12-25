@@ -12,8 +12,11 @@ export default {
     if (typeof window === "undefined") return;
     const before = router.onBeforeRouteChange;
     router.onBeforeRouteChange = (to) => {
-      if (LANDING.includes(new URL(to, window.location.href).pathname)) {
-        window.location.assign(to);
+      const path = new URL(to, window.location.href).pathname;
+      if (LANDING.includes(path)) {
+        // Only the language menu leads from the English tour to /ko/ or /zh/, and the tour is translated
+        const isFromTour = window.location.pathname === "/gbrain-dock/tour" && path !== "/gbrain-dock/";
+        window.location.assign(isFromTour ? `${path}tour` : to);
         return false;
       }
       return before?.(to);

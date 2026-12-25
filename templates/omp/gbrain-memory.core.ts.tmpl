@@ -12,6 +12,10 @@ const RECALL_SLOW_SHARE = 0.5;
 const CAPTURE_TIMEOUT_MS = 15000;
 /** A save that did not finish is sent once more, with the same request_id, after this wait. */
 const CAPTURE_RETRY_DELAY_MS = 1500;
+/** Quitting waits for a save under way no longer than this; what is cut off is added by the next save of the session. */
+const CAPTURE_EXIT_WAIT_MS = 10_000;
+/** Cuts the saves asked for so far at the exit limit: an open request would keep the process alive past it. */
+let exitAbort = new AbortController();
 const RECALL_QUERY_CHARS = 600;
 /** Per cycle (one user message and its answer): longer text is clipped. */
 const CAPTURE_USER_MAX_CHARS = 8_000;
@@ -49,7 +53,7 @@ function readConnFile(file: string, tool: string): Conn | null {
 }
 
 /** MCP tools/call over HTTP. A JSON tool result text is parsed. */
-async function callTool(conn: Conn, name: string, args: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
+async function callTool(conn: Conn, name: string, args: Record<string, unknown>, timeoutMs: number, cut?: AbortSignal): Promise<unknown> {
 	const res = await fetch(conn.url, {
 		method: "POST",
 		headers: {
@@ -58,7 +62,7 @@ async function callTool(conn: Conn, name: string, args: Record<string, unknown>,
 			Accept: "application/json, text/event-stream",
 		},
 		body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name, arguments: args } }),
-		signal: AbortSignal.timeout(timeoutMs),
+		signal: cut ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cut]) : AbortSignal.timeout(timeoutMs),
 	});
 	if (!res.ok) throw new Error(`gbrain ${name} HTTP ${res.status}`);
 	const raw = await res.text();
@@ -199,7 +203,8 @@ async function recallFor(conn: Conn, rawPrompt: string): Promise<{ text: string 
 	if (SETTINGS.recall.mode === "when_needed" && !EARLIER_WORK_HINTS.test(prompt)) return null;
 	// Resting after a timeout: the prompt goes on without a search and without a second warning
 	if (Date.now() < recallPausedUntilMs) return null;
-	const query = prompt.slice(0, RECALL_QUERY_CHARS);
+	// Masked like the saved page, before the cut: a clipped key would not match its shape
+	const query = (SETTINGS.capture.maskSecrets ? maskSecrets(prompt) : prompt).slice(0, RECALL_QUERY_CHARS);
 	// recall gets the prompt as `question` so facts are ranked by relevance; passing `query` would repeat
 	// the document search and return facts newest-first.
 	const startedAtMs = Date.now();
@@ -281,6 +286,26 @@ function storedPageUserTexts(body: string): string[] | null {
 	return STORED_HEADER_ONLY.test(body) ? [] : null;
 }
 
+// ---- what was said while saving was off stays out ----
+
+type OffPeriod = { from: string; to: string | null };
+
+const isWithin = (periods: readonly OffPeriod[], at: unknown): boolean =>
+	periods.some(period => Date.parse(String(at)) >= Date.parse(period.from) && (!period.to || Date.parse(String(at)) < Date.parse(period.to)));
+
+/** When saving was off, as GBrain-Dock recorded it; read at every save, so a running session follows the switch. */
+function readOffPeriods(): OffPeriod[] {
+	try {
+		const file = SETTINGS.capture.offPeriodsFile;
+		if (!file || !existsSync(file)) return [];
+		const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+		return isRecord(parsed) && Array.isArray(parsed.periods) ? (parsed.periods as OffPeriod[]) : [];
+	} catch {
+		// Unreadable: nothing is known about off times
+		return [];
+	}
+}
+
 // ---- session capture ----
 
 interface SessionInfo {
@@ -291,30 +316,41 @@ interface SessionInfo {
 	entries: readonly unknown[];
 }
 
+/** Slugs allow lower-case letters, digits and hyphens: <tool>/<start date>/<first 12 of the session id>. */
+function pageSlug(tool: string, s: SessionInfo): string {
+	const sid = s.sessionId.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 12) || "unknown";
+	return `${SESSIONS_SLUG_PREFIX}/${tool}/${s.startedAt.slice(0, 10)}/${sid}`;
+}
+
+/** One "## User" / "### Assistant" block of a page, masked and clipped. */
+function turnBlock(at: string, user: string, assistant: string): string {
+	const mask = SETTINGS.capture.maskSecrets ? maskSecrets : (t: string) => t;
+	return [
+		`## ${T.user}${at ? ` (${new Date(at).toLocaleString("sv-SE").slice(0, 16)})` : ""}`,
+		"",
+		clip(mask(user), CAPTURE_USER_MAX_CHARS),
+		"",
+		`### ${T.assistant}`,
+		"",
+		clip(mask(assistant), CAPTURE_ASSISTANT_MAX_CHARS),
+		"",
+	].join("\n");
+}
+
 /** One page per session (sessions/<tool>/<start date>/<session id>), rewritten whole after every cycle. */
-function sessionPage(tool: string, s: SessionInfo): { slug: string; content: string } | null {
+function sessionPage(tool: string, s: SessionInfo, isPart = false): { slug: string; content: string } | null {
 	const exchanges = sessionExchanges(s.entries);
 	if (!exchanges.length) return null;
-	if (SETTINGS.capture.shouldSkipNonConversations && sessionSkipReason(s.cwd, exchanges.map(e => e.user))) return null;
+	// A later part of a conversation is not judged on its own
+	if (!isPart && SETTINGS.capture.shouldSkipNonConversations && sessionSkipReason(s.cwd, exchanges.map(e => e.user))) return null;
 	const mask = SETTINGS.capture.maskSecrets ? maskSecrets : (t: string) => t;
-	// Slugs allow lower-case letters, digits and hyphens: <tool>/<start date>/<first 12 of the session id>
-	const sid = s.sessionId.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 12) || "unknown";
-	const slug = `${SESSIONS_SLUG_PREFIX}/${tool}/${s.startedAt.slice(0, 10)}/${sid}`;
+	const slug = pageSlug(tool, s);
 	const repo = basename(s.cwd.replace(/[\\/]+$/, "")) || "unknown";
 	const firstLine = mask(exchanges[0].user).replace(/\s+/g, " ").trim();
 	const heading = mask(s.name).replace(/\s+/g, " ").trim()
 		|| (firstLine.length <= 60 ? firstLine : `${firstLine.slice(0, 60)}…`);
 
-	const blocks = exchanges.map(e => [
-		`## ${T.user}${e.at ? ` (${new Date(e.at).toLocaleString("sv-SE").slice(0, 16)})` : ""}`,
-		"",
-		clip(mask(e.user), CAPTURE_USER_MAX_CHARS),
-		"",
-		`### ${T.assistant}`,
-		"",
-		clip(mask(e.assistant), CAPTURE_ASSISTANT_MAX_CHARS),
-		"",
-	].join("\n"));
+	const blocks = exchanges.map(e => turnBlock(e.at, e.user, e.assistant));
 	let total = blocks.reduce((n, b) => n + b.length, 0);
 	const trim = Math.ceil(Math.max(0, total - CAPTURE_SESSION_MAX_CHARS) / CAPTURE_SESSION_TRIM_CHARS) * CAPTURE_SESSION_TRIM_CHARS;
 	for (let dropped = 0; blocks.length > 1 && dropped < trim; ) dropped += blocks.shift()!.length;
@@ -345,50 +381,69 @@ function isSaveMaybeInProgress(err: unknown): boolean {
 	return isTimeout(err) || /HTTP 5\d\d/.test(errorText(err)) || errorText(err).includes("write_pending");
 }
 
+/** The save, or the exit limit, whichever comes first; the timer never outlives the save. */
+function waitForSaveAtExit(save: Promise<void>): Promise<void> {
+	return new Promise(resolve => {
+		const timer = setTimeout(() => {
+			exitAbort.abort();
+			// A host that stays up (session switch) keeps saving
+			exitAbort = new AbortController();
+			resolve();
+		}, CAPTURE_EXIT_WAIT_MS);
+		void save.finally(() => {
+			clearTimeout(timer);
+			resolve();
+		});
+	});
+}
+
 /**
  * Serialized session page writes. An existing page needs its revision (revision_required): the last one this
  * process wrote is used, and when unknown (resumed session, reloaded extension) it is read once with get_page.
  * A save that timed out is sent again once with the same request_id: gbrain replays the write it already has instead of starting a second one.
  */
 function makePageWriter() {
-	const written = new Map<string, { revision?: string; content: string }>();
 	let chain: Promise<void> = Promise.resolve();
 
-	async function upsert(c: Conn, slug: string, content: string): Promise<void> {
-		const last = written.get(slug);
-		if (last?.content === content) return;
-		const put = async (revision?: string) => {
+	async function upsert(c: Conn, session: SessionInfo, periods: readonly OffPeriod[], cut: AbortSignal): Promise<void> {
+		const revisions = new Map<string, string>();
+		const read = async (slug: string): Promise<string | null> => {
+			const page = await callTool(c, "get_page", { slug, include_content: true }, CAPTURE_TIMEOUT_MS, cut).catch((err: unknown) => {
+				if (errorText(err).includes("not_found")) return null;
+				throw err;
+			});
+			if (page === null) return null;
+			// A page that cannot be read whole is not written
+			if (!isRecord(page) || typeof page.content !== "string") throw new Error(`gbrain get_page: no content for ${slug}`);
+			if (typeof page.revision === "string") revisions.set(slug, page.revision);
+			return page.content;
+		};
+		const write = async (slug: string, content: string): Promise<void> => {
+			const revision = revisions.get(slug);
 			const args = {
 				slug, content, ingested_via: `${c.tool}-extension`, request_id: crypto.randomUUID(),
 				...(revision ? { expected_revision: revision } : {}),
 			};
+			const put = () => callTool(c, "put_page", args, CAPTURE_TIMEOUT_MS, cut);
 			try {
-				return await callTool(c, "put_page", args, CAPTURE_TIMEOUT_MS);
+				try {
+					await put();
+				} catch (err) {
+					if (cut.aborted || !isSaveMaybeInProgress(err)) throw err;
+					await new Promise(resolve => setTimeout(resolve, CAPTURE_RETRY_DELAY_MS));
+					await put();
+				}
 			} catch (err) {
-				if (!isSaveMaybeInProgress(err)) throw err;
-				await new Promise(resolve => setTimeout(resolve, CAPTURE_RETRY_DELAY_MS));
-				return callTool(c, "put_page", args, CAPTURE_TIMEOUT_MS);
+				// Accepted and still committing: not a failure
+				if (!errorText(err).includes("write_pending")) throw err;
 			}
 		};
-		let result: unknown;
-		try {
-			try {
-				result = await put(last?.revision);
-			} catch (err) {
-				if (errorText(err).includes("write_pending") || !errorText(err).includes("revision")) throw err;
-				const page = await callTool(c, "get_page", { slug }, CAPTURE_TIMEOUT_MS);
-				result = await put(isRecord(page) && typeof page.revision === "string" ? page.revision : undefined);
-			}
-		} catch (err) {
-			// Accepted and still committing: not a failure; the revision is read again with the next save
-			if (!errorText(err).includes("write_pending")) throw err;
-			written.set(slug, { content });
-			return;
-		}
-		written.set(slug, { revision: isRecord(result) && typeof result.revision === "string" ? result.revision : undefined, content });
+		await saveTurns(c.tool, session, periods, false, SETTINGS.capture.savedTurnsDir, SETTINGS.capture.brain, { read, write });
 	}
 
-	return (c: Conn, slug: string, content: string, onError: (msg: string) => void) => {
-		chain = chain.then(() => upsert(c, slug, content)).catch(err => onError(fill(T.captureFailed, { reason: errorText(err) })));
+	return (c: Conn, session: SessionInfo, periods: readonly OffPeriod[], onError: (msg: string) => void): Promise<void> => {
+		const cut = exitAbort.signal;
+		chain = chain.then(() => upsert(c, session, periods, cut)).catch(err => onError(fill(T.captureFailed, { reason: errorText(err) })));
+		return chain;
 	};
 }

@@ -9,7 +9,7 @@ import { isDefaultDocsFolder } from "../core/docs-default.ts";
 import { expandDocsPath, isWildcard, pathKey } from "../core/docs-folders.ts";
 import { readIngestState, targetKey, type IngestStateEntry } from "./ingest.ts";
 import { m } from "../core/i18n.ts";
-import { errorCode, isGone, scanFolder, unreadableText, type UnreadablePart } from "./folder-read.ts";
+import { EMPTIED_CODE, errorCode, isGone, scanFolder, unreadableText, type UnreadablePart } from "./folder-read.ts";
 
 const INGEST_STEPS = new Set(["import", "embed"]);
 
@@ -77,6 +77,7 @@ function targetStatus(state: IngestStateEntry | undefined, source: string, folde
   // Same comparison the next run makes: a folder whose fingerprint differs from the last import has changes waiting.
   const now = scanFolder(folder, scan);
   if (now?.unreadable) return showUnreadable(row, now.unreadable);
+  if (now?.isEmpty && state?.docCount) return showUnreadable(row, { code: EMPTIED_CODE, path: "", count: 1 });
   row.changed = now !== null && state?.fingerprint !== now.fingerprint;
   return row;
 }

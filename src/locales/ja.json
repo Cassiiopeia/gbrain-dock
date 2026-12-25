@@ -680,6 +680,7 @@
   "uninstall.reason.dropYourself": "{product} はデータベースを削除しません。ご自身で削除するには、次を実行してください: {statement}",
   "uninstall.keep.setAside": "{label}: {dir} ({reason})",
   "uninstall.plan.privateDatabase": "このパソコンのブレインのデータベース（{product} が実行する PostgreSQL）",
+  "uninstall.plan.damagedDatabase": "復元時に退避した破損データベース ({date})",
   "uninstall.reason.ownBrainInDatabase": "ご自身のブレインのページが入っているため、削除しません。開くためのパスワードも一緒に残します",
   "uninstall.reason.privateKeptWithPassword": "開くためのパスワードと一緒に残します。{product} を再インストールして設定すると、ページが戻ります",
   "uninstall.plan.ollama": "gbrain-dock がインストールした Ollama と意味検索モデル",

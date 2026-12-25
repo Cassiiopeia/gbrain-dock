@@ -38,7 +38,7 @@ const REASONS: [NonNullable<PrivateServerRun["error"]>, RegExp][] = [
   ["space", /not enough free space/],
   ["changed", /sha256/],
   ["busy", /another GBrain-Dock command/],
-  ["network", /download|fetch|ENOTFOUND|ECONN|ETIMEDOUT|Unable to connect|timed out/i],
+  ["network", /download|cannot reach|fetch|ENOTFOUND|ECONN|ETIMEDOUT|Unable to connect|timed out/i],
 ];
 
 export const reasonCode = (message: string): NonNullable<PrivateServerRun["error"]> => REASONS.find(([code, pattern]) => (code === "damaged" ? isDamagedDatabase(message) : pattern.test(message)))?.[0] ?? "other";

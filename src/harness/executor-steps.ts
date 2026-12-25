@@ -1,6 +1,7 @@
 // One handler per step kind; each checks the receipt and the file before it writes anything.
 
 import { isRecordedValue, jsonDigest } from "./receipts.ts";
+import { ITEM_MCP } from "./shared.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { findBlock, normalizeBody, removeBlock, upsertBlock } from "../core/blocks.ts";
 import {
@@ -102,7 +103,7 @@ function jsonSet(step: StepOf<"json_set">, run: StepRun): StepResult {
   } else return stepResult(step, "skipped_foreign", "entry exists and was not written by gbrain-dock; left as is");
   if (read.state === "ok") run.backup(step.path);
   setPointer(doc, step.pointer, step.value);
-  writeJsonAtomic(step.path, doc, { indent: detectIndent(text), hasFinalNewline: text === null || text.endsWith("\n") });
+  writeJsonAtomic(step.path, doc, { indent: detectIndent(text), hasFinalNewline: text === null || text.endsWith("\n"), private: read.state === "missing" && step.item === ITEM_MCP });
   run.upsertItem({
     kind: "json",
     item: step.item,
@@ -155,7 +156,7 @@ function blockUpsert(step: StepOf<"block_upsert">, run: StepRun): StepResult {
     return stepResult(step, "updated");
   }
   if (text !== null) run.backup(step.path);
-  writeTextAtomic(step.path, upsertBlock(text ?? "", step.id, step.style, step.body));
+  writeTextAtomic(step.path, upsertBlock(text ?? "", step.id, step.style, step.body), { private: text === null && step.item === ITEM_MCP });
   run.upsertItem({ kind: "block", item: step.item, path: step.path, id: step.id, style: step.style, sha256: nextSha, createdFile: text === null });
   return stepResult(step, "written");
 }

@@ -7,7 +7,7 @@ import { join, sep } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { quoteName } from "../database/checks.ts";
 import { listAsideFolders } from "../database/aside-folder.ts";
-import { currentDatabaseName, knownDatabases } from "../database/kept-copies.ts";
+import { currentDatabaseName, damagedDatabaseFolders, knownDatabases } from "../database/kept-copies.ts";
 import { isOwnServerUrl } from "../database/private-server.ts";
 import { holdsOwnBrain, privateDatabaseFolder } from "../database/private-server-uninstall.ts";
 import { defaultDocsFolderPath } from "../core/docs-default.ts";
@@ -26,7 +26,7 @@ import { planBackup, type BackupPlan } from "./backup.ts";
 import { isOwnTarget, isSetAsideMadeByDock, readInstallManifest, type ManifestFacts, type ManifestItem, type ManifestKind } from "./manifest.ts";
 
 export interface PlanItemView {
-  /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, shell-path, tool-connections, settings, brain, ollama, documents, your-gbrain, dock-gbrain, your-ollama, set-aside, your-set-aside, database, private-database. */
+  /** Stable name for the screen and tests: app, program-folder, autostart, bun-path, shell-path, tool-connections, settings, brain, ollama, documents, your-gbrain, dock-gbrain, your-ollama, set-aside, your-set-aside, database, private-database, damaged-database. */
   id: string;
   label: string;
   /** Folder or file; null for an entry that is not a path (tool connections, registry). */
@@ -133,9 +133,18 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   const isOwnBrain = !brain && !isUsedBrainInHome && exists(brainDir);
   // Dock's own database is a folder here, always Dock's, holding the person's pages: it goes only with the data
   const ownDatabase = privateDatabaseFolder(ctx);
-  const hasOwnPages = !!ownDatabase && holdsOwnBrain(ctx);
+  const damaged = damagedDatabaseFolders(ctx);
+  const hasOwnPages = (!!ownDatabase || damaged.length > 0) && holdsOwnBrain(ctx);
   if (ownDatabase && choices.brain && !hasOwnPages) await add("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase);
   else if (ownDatabase) await keep("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase, hasOwnPages ? "uninstall.reason.ownBrainInDatabase" : "uninstall.reason.privateKeptWithPassword");
+  // What a restore over that database set aside holds the same pages: it follows the same rule, copied before it goes
+  for (const folder of damaged) {
+    const label = m("uninstall.plan.damagedDatabase", { date: shortTime(folder.date) });
+    if (choices.brain && !hasOwnPages) {
+      await add("damaged-database", label, folder.path);
+      brainDeleteDirs.push(folder.path);
+    } else await keep("damaged-database", label, folder.path, hasOwnPages ? "uninstall.reason.ownBrainInDatabase" : "uninstall.reason.dataChoice");
+  }
   // Deleting this folder takes away the right to write into the database the brain is in now; the backup keeps it
   const writerDatabase = brainDeleteDirs.some((dir) => brainDir === dir || brainDir.startsWith(dir + sep)) ? currentDatabaseName(brainDir) : null;
   for (const known of knownDatabases(ctx, brainDir)) {

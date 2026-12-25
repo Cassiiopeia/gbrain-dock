@@ -3,10 +3,8 @@
 import type { RecommendedItem, RecommendedKey } from "../core/recommended.ts";
 
 export interface RecommendedView {
-  /** Values that differ from what this version recommends. */
+  /** Recommendations that changed since this installation last saw them. */
   items: RecommendedItem[];
-  /** "Later" was pressed for this set of recommendations. */
-  isDismissed: boolean;
   /** Something was applied and can be put back. */
   canUndo: boolean;
 }
@@ -16,4 +14,6 @@ export interface RecommendedViewMethods {
   applyRecommended(keys: RecommendedKey[]): Promise<RecommendedView>;
   undoRecommended(): Promise<RecommendedView>;
   dismissRecommended(): Promise<RecommendedView>;
+  /** Closes the applied card: there is no way back afterwards. */
+  forgetRecommendedUndo(): Promise<RecommendedView>;
 }

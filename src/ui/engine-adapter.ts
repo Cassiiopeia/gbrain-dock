@@ -329,7 +329,6 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
 export function createEngineAdapter(deps: EngineAdapterDeps): EngineAdapter {
   const calls = makeEngineCalls(deps.ctx, deps.client);
   const apiKey = makeApiKeyAccess(deps.ctx);
-  const llm = llmMethods(deps.ctx, calls, apiKey, deps.llm);
   return {
     ...serverMethods(calls),
     ...systemMethods(calls),
@@ -342,8 +341,8 @@ export function createEngineAdapter(deps: EngineAdapterDeps): EngineAdapter {
     ...updateMethods(deps.ctx, calls),
     ...gbrainUpdateMethods(calls),
     ...settingsMethods(deps, calls, apiKey),
-    ...llm,
-    ...recommendedMethods(deps.ctx.stateDir, calls, llm.saveLlm),
+    ...llmMethods(deps.ctx, calls, apiKey, deps.llm),
+    ...recommendedMethods(deps.ctx, calls),
     ...storageMethods(calls),
     ...settingsResetMethods(calls),
     ...databaseMethods(calls),

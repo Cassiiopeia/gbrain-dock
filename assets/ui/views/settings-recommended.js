@@ -13,13 +13,15 @@ const rowHtml = (item) => `<tr><td>${esc(labelOf(item.key))}</td><td>${esc(shown
   <td><button class="btn btn-sm" type="button" data-apply="${esc(item.key)}">${t("recommended.apply")}</button></td></tr>`;
 
 function cardHtml(view) {
-  const isOffering = view.items.length > 0 && !view.isDismissed;
+  const isOffering = view.items.length > 0;
   if (!isOffering && !view.canUndo) return "";
   const title = isOffering ? t("recommended.title", { count: view.items.length }) : t("recommended.applied");
   const names = isOffering ? view.items.map((item) => labelOf(item.key)).join(", ") : "";
   const undo = view.canUndo ? `<button class="btn btn-sm btn-ghost" type="button" data-undo>${t("recommended.undo")}</button>` : "";
+  // Without an offer the card only holds the way back; closing it gives that up
+  const closing = isOffering ? "" : `<button class="btn btn-sm btn-ghost" type="button" data-forget>${t("recommended.close")}</button>`;
   const offer = isOffering ? `<button class="btn btn-sm btn-ghost" type="button" data-later>${t("recommended.later")}</button><button class="btn btn-sm btn-primary" type="button" data-show>${t("recommended.show")}</button>` : "";
-  return `<div class="card rec-card"><div class="rec-text"><b>${esc(title)}</b><small>${esc(names)}</small></div>${undo}${offer}</div>`;
+  return `<div class="card rec-card"><div class="rec-text"><b>${esc(title)}</b><small>${esc(names)}</small></div>${undo}${offer}${closing}</div>`;
 }
 
 export async function mountRecommended(container) {
@@ -55,5 +57,6 @@ export async function mountRecommended(container) {
 
   container.querySelector("[data-show]")?.addEventListener("click", showDialog);
   container.querySelector("[data-later]")?.addEventListener("click", (event) => void change(event.currentTarget, "/api/recommended/dismiss", {}));
+  container.querySelector("[data-forget]")?.addEventListener("click", (event) => void change(event.currentTarget, "/api/recommended/forget", {}));
   container.querySelector("[data-undo]")?.addEventListener("click", (event) => void change(event.currentTarget, "/api/recommended/undo", {}, t("recommended.undone")));
 }

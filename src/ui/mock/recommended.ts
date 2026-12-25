@@ -11,20 +11,26 @@ const SAMPLE: RecommendedItem[] = [
 
 export function mockRecommendedMethods(): RecommendedViewMethods {
   let items = [...SAMPLE];
-  let isDismissed = false;
-  const view = async () => ({ items, isDismissed, canUndo: items.length < SAMPLE.length });
+  let canUndo = false;
+  const view = async () => ({ items, canUndo });
   return {
     getRecommended: view,
     async applyRecommended(keys) {
+      canUndo = canUndo || items.some((item) => keys.includes(item.key));
       items = items.filter((item) => !keys.includes(item.key));
       return view();
     },
     async undoRecommended() {
       items = [...SAMPLE];
+      canUndo = false;
+      return view();
+    },
+    async forgetRecommendedUndo() {
+      canUndo = false;
       return view();
     },
     async dismissRecommended() {
-      isDismissed = true;
+      items = [];
       return view();
     },
   };

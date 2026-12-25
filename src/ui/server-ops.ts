@@ -86,6 +86,9 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
     case "POST /api/recommended/dismiss":
       await readBody<Record<string, never>>();
       return { data: await api.dismissRecommended() };
+    case "POST /api/recommended/forget":
+      await readBody<Record<string, never>>();
+      return { data: await api.forgetRecommendedUndo() };
     case "GET /api/backup":
       return { data: await api.getBackups() };
     case "POST /api/backup/create":

@@ -17,6 +17,7 @@ import { noteUserStop } from "../database/private-server-with-dock.ts";
 import { isPrivateServerOffered, NEEDED_BYTES, POSTGRES } from "../database/private-server-release.ts";
 import { parseAddress, passwordlessUrl } from "../database/address.ts";
 import { readDatabaseUrl } from "../database/kept-copies.ts";
+import { DAMAGED_DATABASE, isDamagedDatabase } from "../database/private-server-swap.ts";
 import type { PrivateServerRun, PrivateServerView } from "../ui/types-database.ts";
 import type { RouteHandler } from "./api-system.ts";
 
@@ -28,6 +29,7 @@ export interface PrivateRouteDeps {
 
 /** What the screen has a sentence for; the message itself goes to the log. */
 const REASONS: [NonNullable<PrivateServerRun["error"]>, RegExp][] = [
+  ["damaged", DAMAGED_DATABASE],
   ["gone", /program is gone/],
   ["password", /secret store/],
   ["library", /may not be loaded/],
@@ -37,7 +39,7 @@ const REASONS: [NonNullable<PrivateServerRun["error"]>, RegExp][] = [
   ["network", /download|fetch|ENOTFOUND|ECONN|ETIMEDOUT|Unable to connect|timed out/i],
 ];
 
-export const reasonCode = (message: string): NonNullable<PrivateServerRun["error"]> => REASONS.find(([, pattern]) => pattern.test(message))?.[0] ?? "other";
+export const reasonCode = (message: string): NonNullable<PrivateServerRun["error"]> => REASONS.find(([code, pattern]) => (code === "damaged" ? isDamagedDatabase(message) : pattern.test(message)))?.[0] ?? "other";
 
 const IDLE: PrivateServerRun = { phase: "idle", step: null, percent: null, error: null, plan: null };
 

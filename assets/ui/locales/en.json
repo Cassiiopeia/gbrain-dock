@@ -182,6 +182,8 @@
   "backfill.noticeNoAi": "Conversations on this PC are saved into your {product} (the gbrain on this PC). Nothing is sent out.",
   "backfill.pendingEmpty": " and {empty} empty (skipped)",
   "backfill.pendingHelp": "Of {sessions} conversations in the selection, {existing} already stored",
+  "backfill.offTimeHelp": "{count} conversations have turns from while saving was off. Untick to import without them.",
+  "backfill.offTimeLabel": "Include what was said while saving was off",
   "backfill.pendingLabel": "New conversations to import",
   "backfill.pendingSkip": " are skipped.",
   "backfill.pendingValue": "{count}",

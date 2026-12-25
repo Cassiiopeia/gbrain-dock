@@ -182,6 +182,8 @@
   "backfill.noticeNoAi": "本机的对话内容会保存到你的 {product}（本机中的 gbrain）。不会发送到外部。",
   "backfill.pendingEmpty": ",以及 {empty} 个空对话(跳过)",
   "backfill.pendingHelp": "所选项目共 {sessions} 个对话,其中已有 {existing} 个",
+  "backfill.offTimeHelp": "{count} 个对话含有关闭保存期间的内容。取消勾选后将不导入这部分。",
+  "backfill.offTimeLabel": "包含关闭保存期间的对话",
   "backfill.pendingLabel": "待导入的新对话",
   "backfill.pendingSkip": "将被跳过。",
   "backfill.pendingValue": "{count} 个",

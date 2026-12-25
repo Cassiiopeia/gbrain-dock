@@ -8,6 +8,7 @@ import type { Ctx } from "../core/context.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { connectEngine, type EngineClient } from "../serve/client.ts";
 import type { FetchLike } from "../serve/probes.ts";
+import { unreadableText } from "../maintenance/folder-read.ts";
 import { changedTargets, ingestTargets } from "../maintenance/ingest.ts";
 
 export interface MaintenanceCommandDeps {
@@ -40,7 +41,7 @@ export async function ingestCommand(ctx: Ctx, args: ParsedArgs, deps: Maintenanc
     return ok(
       "ingest",
       "plan",
-      { changed: view(plan.changed), unchanged: view(plan.unchanged), missing: view(plan.missing) },
+      { changed: view(plan.changed), unchanged: view(plan.unchanged), missing: view(plan.missing), unreadable: plan.unreadable.map((t) => ({ source: t.source, folder: t.folder, reason: unreadableText(t.unreadable) })) },
       { next: `gbrain-dock ingest${source ? ` --source ${source}` : ""}${folder ? ` --folder "${folder}"` : ""} --apply` },
     );
   }

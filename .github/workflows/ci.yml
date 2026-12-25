@@ -4,18 +4,22 @@ on:
   push:
     branches: [main, develop]
   pull_request:
+  # "closed" runs no job: it only cancels what the closed pull request left in the queue
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# One run per pull request or branch; a newer one cancels the older, except on main
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
     name: test (${{ matrix.os }})
+    if: github.event.action != 'closed'
     strategy:
       fail-fast: false
       matrix:
@@ -93,9 +97,11 @@ jobs:
         env:
           OUT: ${{ matrix.out }}
 
+  # Pull requests already compile and start the macOS binary in "build"; packaging is checked once merged
   package-macos:
     name: package (macos-${{ matrix.arch }})
     needs: test
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:

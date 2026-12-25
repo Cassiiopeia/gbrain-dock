@@ -16,7 +16,7 @@ import { moveBack, type BrainCounts } from "../database/move-back.ts";
 import { readInventory } from "../database/move-back-inventory.ts";
 import { MoveRefusal } from "../database/move-refusal.ts";
 import { connectMovedBrain, keepOwedConnection } from "../database/move-back-connection.ts";
-import { owedConnection } from "../database/move-back-journal.ts";
+import { hasUnfinishedMoveBack, owedConnection, recoverMoveBack } from "../database/move-back-journal.ts";
 import * as move from "../database/move.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
 import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
@@ -270,6 +270,9 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     "POST /database/move-back": async (req) => {
       requireFree();
       const { confirmation } = await body<{ confirmation?: string | null }>(req);
+      // Undone first: the check below would read a half-made brain
+      const jobCtx = deps.requestCtx(true);
+      if (hasUnfinishedMoveBack(jobCtx)) await deps.runJob("undo an unfinished restore or move", () => recoverMoveBack(jobCtx));
       const isOnPostgres = inspectBrain(deps.requestCtx(false)).engine === "postgres";
       if (!isOnPostgres) throw new DockError("bad_request", "the brain is not on PostgreSQL");
       return startInBackground("movingBack", "move-back", "move the brain back to the built-in database", async (ctx, runner, action) => {

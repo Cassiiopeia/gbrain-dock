@@ -57,7 +57,8 @@ export interface ServerDeps {
   /** Who has the brain database open (default: gbrain's lock file); ownPids are gbrain-dock's own server processes. Tests pass a stub. */
   brainHolder?: (ownPids: number[]) => BrainHolder | null | Promise<BrainHolder | null>;
   /** Why the server must not start now (null: it may start). A held server stays stopped, so nothing touches the brain. */
-  startHold?: () => string | null;
+  /** A string: held on purpose. An Error: something is broken, and the screen shows it. */
+  startHold?: () => string | Error | null;
   /** Harness context for the rewiring after a move (tests pass a stub). */
   harnessCtx?: PortAssignDeps["harnessCtx"];
   log?: RedactedLog;

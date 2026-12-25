@@ -13,7 +13,7 @@ import { errorMessage } from "../core/errors.ts";
 import { stamp } from "../core/fsutil.ts";
 import { MIGRATE_ARGS } from "../core/gbrain-install.ts";
 import { connectMovedBrain, type ConnectionSteps } from "../database/move-back-connection.ts";
-import { markSwitched, recoverMoveBack, writeJournal } from "../database/move-back-journal.ts";
+import { hasUnfinishedMoveBack, markSwitched, recoverMoveBack, writeJournal } from "../database/move-back-journal.ts";
 import { readFolderMarks, restoreFolderMarks } from "../database/move-back-sources.ts";
 import { noteDatabase } from "../database/kept-copies.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
@@ -107,6 +107,8 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
   if (compareGbrainVersions(backup.gbrainVersion, installed) > 0) {
     throw new BackupRefusal("olderGbrain", `this backup was made with gbrain ${backup.gbrainVersion}; the installed ${installed} is older`, { backup: backup.gbrainVersion, installed });
   }
+  // Undone first: the checks below would read a half-made brain
+  if (hasUnfinishedMoveBack(ctx)) await deps.runJob("undo an unfinished restore or move", () => recoverMoveBack(ctx));
   // A damaged config.json of the brain in use has nothing to carry over: the backup's settings apply
   const current = inspectBrain(ctx);
   const isConfigDamaged = current.configFile.state === "invalid";

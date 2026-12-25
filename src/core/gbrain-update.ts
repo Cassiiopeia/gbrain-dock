@@ -19,6 +19,7 @@ import { compareGbrainVersions, isSameBuild, isSameCommit, readInstalledGbrain, 
 import { brainDir, inspectBrain } from "./brain.ts";
 import { findRollbackTarget, isBrainBackupPath, listBackups, type GbrainBackup } from "./gbrain-backup.ts";
 import { discardCopy, restoreBackup } from "./gbrain-restore.ts";
+import { fileHolders } from "./file-holders.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { withTlsFallback } from "./tls.ts";
 
@@ -54,6 +55,8 @@ export interface GbrainUpdateResult {
   failedPhase?: string | null;
   /** Where the brain an automatic recovery replaced is kept; nothing deletes it. */
   replacedBrainDir?: string | null;
+  /** A program holds files the recovery has to move: the server stays off and the next start tries again. */
+  isWaitingForHolder?: boolean;
   /** The brain was used after an interrupted job of an earlier version: nothing was restored, the person decides. */
   isRestoreChoiceNeeded?: boolean;
 }
@@ -269,6 +272,17 @@ export function clearInProgressMarker(ctx: Ctx): void {
   rmSync(gbrainUpdateMarkerPath(ctx), { force: true });
 }
 
+/** A recovery stopped because a program held a file: the marker stays, so the next start tries again and no server starts before that. */
+export function heldRecoveryReason(ctx: Pick<Ctx, "stateDir">): string | null {
+  const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
+  return read.state === "ok" && read.value.isWaitingForHolder === true ? "an interrupted update could not be undone because a program holds its files; close it, then start GBrain-Dock again" : null;
+}
+
+const isHeldFile = (error: unknown) => {
+  const cause = (error as Error).cause as NodeJS.ErrnoException | undefined;
+  return ["gbrain_files_in_use", "EBUSY", "EPERM", "EACCES", "ENOTEMPTY"].includes(cause?.code ?? "");
+};
+
 /** After a backup that failed and was removed; one that still holds the package keeps its marker. */
 export function clearMarkerOfRemovedBackup(ctx: Ctx): void {
   const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
@@ -288,7 +302,8 @@ function isBrainWrittenSince(ctx: Ctx, time: number): boolean {
 
 /**
  * At supervisor start, under the serve lock (no other job of this home can be running, whatever has the marker's pid now): an update or rollback that was cut off (gbrain-dock killed, power loss)
- * leaves the marker; its backup holds the state from before the job, so it is put back. Returns what happened.
+ * leaves the marker; its backup holds the state from before the job, so it is put back. A program holding a file keeps the
+ * marker for the next start. Returns what happened.
  */
 export async function recoverInterruptedUpdate(ctx: Ctx): Promise<string | null> {
   const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
@@ -312,9 +327,14 @@ export async function recoverInterruptedUpdate(ctx: Ctx): Promise<string | null>
     rebind = await restoreBackup(ctx, backup, { onReplacedBrainKept: (path) => (replacedBrainDir = path) });
   } catch (e) {
     // Recorded, so the screen says it and offers the rollback; the backup stays.
-    clearInProgressMarker(ctx);
+    let held = "";
+    if (isHeldFile(e)) {
+      writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { ...marker, isWaitingForHolder: true });
+      const holders = await fileHolders([backup.manifest.globalDir, backup.manifest.brainDir]);
+      held = `; ${holders.length ? `held by ${holders.join(", ")}` : "a program holds its files"}: close it, then start GBrain-Dock again`;
+    } else clearInProgressMarker(ctx);
     writeUpdateState(ctx, {
-      lastResult: { action, state: "failed", from: null, to: null, at: ctx.now().toISOString(), error: `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}`, steps: [`restore failed: ${errorMessage(e)}`] },
+      lastResult: { action, state: "failed", isWaitingForHolder: !!held, from: null, to: null, at: ctx.now().toISOString(), error: `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}${held}`, steps: [`restore failed: ${errorMessage(e)}`] },
     });
     throw e;
   }

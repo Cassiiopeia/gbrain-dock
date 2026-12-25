@@ -1385,6 +1385,7 @@
   "update.rollbackResult.kept": "上一版本无法运行，已保持回滚前的状态。可继续使用。",
   "update.rollbackResult.notRestored": "回滚失败，且无法自动恢复之前的状态。备份仍然保留。请先点“回滚到上一版本”。如果仍然无效，请发送反馈。",
   "update.rollbackResult.notRestoredNoRollback": "回滚失败，且无法自动恢复之前的状态。备份仍然保留。请用下面的按钮告诉我们。",
+  "update.result.waitingForHolder": "另一个程序正在使用 gbrain 的文件，因此尚未撤销中断的更新。在撤销之前搜索处于关闭状态。请关闭该程序后重新启动 GBrain-Dock。",
   "update.result.chooseAfterInterrupt": "上次更新被中断，但此后大脑已有变化，因此没有自动恢复。可以继续照常使用，或点击回滚返回更新前的版本和数据。在您选择之前，自动更新会等待。",
   "update.result.replacedBrainKept": "恢复前使用的大脑保留在这里：",
   "update.resultDetails": "详情",

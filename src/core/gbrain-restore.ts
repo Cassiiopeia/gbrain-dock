@@ -94,17 +94,35 @@ function freeAsideName(ctx: Ctx, path: string): string {
   return name;
 }
 
-/** The folder a linked brain points at: a restore replaces what is in it and the link stays. */
-function linkedTarget(path: string): string {
+/** Where a backup is copied before it takes the live path; a copy left by a cut restore is made again. */
+const incomingPath = (live: string) => `${live}.gbrain-dock-incoming`;
+
+/** A linked brain whose folder is not there. An unplugged disk cannot be told from a deleted folder, so nothing is written. */
+export class MissingLinkTargetError extends Error {
+  constructor(link: string, target: string) {
+    super(`${link} links to ${target}, which is not there; connect that disk or put the folder back, then start GBrain-Dock again (nothing was changed)`);
+  }
+}
+
+const isLink = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+
+/** Where a link leads (a link to a link too; bounded so a loop ends). */
+function followLinks(path: string): string {
   let target = path;
-  // A link to a link; bounded so a loop ends
-  for (let hop = 0; hop < 8 && lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink(); hop++) target = resolve(dirname(target), readlinkSync(target));
-  if (target !== path && !existsSync(dirname(target))) throw new Error(`${path} links to ${target}, which is not there; connect that disk and try again (nothing was changed)`);
+  for (let hop = 0; hop < 8 && isLink(target); hop++) target = resolve(dirname(target), readlinkSync(target));
   return target;
 }
 
-/** Where a backup is copied before it takes the live path; a copy left by a cut restore is made again. */
-const incomingPath = (live: string) => `${live}.gbrain-dock-incoming`;
+/** The folder a linked brain points at: a restore replaces what is in it and the link stays. */
+export function linkedTarget(path: string): string {
+  // A link above the brain folder that leads nowhere
+  for (let parent = dirname(path); parent !== dirname(parent); parent = dirname(parent))
+    if (isLink(parent) && !existsSync(parent)) throw new MissingLinkTargetError(parent, followLinks(parent));
+  const target = followLinks(path);
+  // Also missing when a restore was cut between its two moves: then the copy it was bringing in is beside it
+  if (target !== path && !existsSync(target) && !existsSync(incomingPath(target))) throw new MissingLinkTargetError(path, target);
+  return target;
+}
 
 interface Swap {
   live: string;

@@ -7,7 +7,7 @@ import { errorMessage } from "../core/errors.ts";
 import { writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import {
-  canReadBrain, clearInProgressMarker, createBackup, discardCopy, isUsableBrain, locateGbrainPackage, pruneBackups,
+  canReadBrain, clearInProgressMarker, createBackup, discardCopy, heldRecoveryReason, isUsableBrain, linkedTarget, locateGbrainPackage, pruneBackups,
   readInstalledGbrain, restoreBackup, writeInProgressMarker, writeVersionRecord, KEEP_BACKUPS,
   type GbrainBackup, type GbrainBuild, type GbrainPackageLocation, type GbrainUpdateResult,
 } from "../core/gbrain-update.ts";
@@ -38,6 +38,12 @@ export async function runRollback(
   run.setPhase("backup", steps);
   let current: GbrainBackup;
   let isCurrentReadable = false;
+  // Before the journal is rewritten: with the linked brain folder gone, the recovery that waits for it stays as it is
+  try {
+    linkedTarget(job.target.manifest.brainDir);
+  } catch (e) {
+    return { ...result("aborted", errorMessage(e)), isWaitingForLinkTarget: !!heldRecoveryReason(ctx) };
+  }
   try {
     // The current state becomes a backup too, so the rollback itself can be undone (and no data is lost).
     current = await createBackup(ctx, location, "rollback");

@@ -19,7 +19,7 @@ import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 import { compareGbrainVersions, isSameBuild, isSameCommit, readInstalledGbrain, type GbrainBuild } from "./gbrain-build.ts";
 import { brainDir, inspectBrain } from "./brain.ts";
 import { findRollbackTarget, isBrainBackupPath, listBackups, type GbrainBackup } from "./gbrain-backup.ts";
-import { discardCopy, restoreBackup } from "./gbrain-restore.ts";
+import { discardCopy, restoreBackup, MissingLinkTargetError } from "./gbrain-restore.ts";
 import { fileHolders } from "./file-holders.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { withTlsFallback } from "./tls.ts";
@@ -60,6 +60,8 @@ export interface GbrainUpdateResult {
   replacedBrainDir?: string | null;
   /** A program holds files the recovery has to move: the server stays off and the next start tries again. */
   isWaitingForHolder?: boolean;
+  /** The brain folder is a link whose target is not there: the server stays off and the next start tries again. */
+  isWaitingForLinkTarget?: boolean;
   /** The brain was used after an interrupted job of an earlier version: nothing was restored, the person decides. */
   isRestoreChoiceNeeded?: boolean;
   /** A failed or cut update left the PostgreSQL database as the new version made it; this backup holds it from before. */
@@ -277,10 +279,12 @@ export function clearInProgressMarker(ctx: Ctx): void {
   rmSync(gbrainUpdateMarkerPath(ctx), { force: true });
 }
 
-/** A recovery stopped because a program held a file: the marker stays, so the next start tries again and no server starts before that. */
+/** A recovery that could not run (a held file, a missing link target): the marker stays, so the next start tries again and no server starts before that. */
 export function heldRecoveryReason(ctx: Pick<Ctx, "stateDir">): string | null {
   const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
-  return read.state === "ok" && read.value.isWaitingForHolder === true ? "an interrupted update could not be undone because a program holds its files; close it, then start GBrain-Dock again" : null;
+  if (read.state !== "ok") return null;
+  if (typeof read.value.missingLinkTarget === "string") return `an interrupted update could not be undone: ${read.value.missingLinkTarget}`;
+  return read.value.isWaitingForHolder === true ? "an interrupted update could not be undone because a program holds its files; close it, then start GBrain-Dock again" : null;
 }
 
 const isHeldFile = (error: unknown) => {
@@ -322,13 +326,17 @@ export async function recoverInterruptedUpdate(ctx: Ctx): Promise<string | null>
   } catch (e) {
     // Recorded, so the screen says it and offers the rollback; the backup stays.
     let held = "";
+    const isLinkTargetMissing = e instanceof MissingLinkTargetError;
+    // Why the last try stopped is not carried over to this one
+    const kept = { ...marker, isWaitingForHolder: undefined, missingLinkTarget: undefined };
     if (isHeldFile(e)) {
-      writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { ...marker, isWaitingForHolder: true });
+      writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { ...kept, isWaitingForHolder: true });
       const holders = await fileHolders([backup.manifest.globalDir, backup.manifest.brainDir]);
       held = `; ${holders.length ? `held by ${holders.join(", ")}` : "a program holds its files"}: close it, then start GBrain-Dock again`;
-    } else clearInProgressMarker(ctx);
+    } else if (isLinkTargetMissing) writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { ...kept, missingLinkTarget: errorMessage(e) });
+    else clearInProgressMarker(ctx);
     writeUpdateState(ctx, {
-      lastResult: { action, state: "failed", isWaitingForHolder: !!held, from: null, to: null, at: ctx.now().toISOString(), error: `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}${held}`, steps: [`restore failed: ${errorMessage(e)}`] },
+      lastResult: { action, state: "failed", isWaitingForHolder: !!held, isWaitingForLinkTarget: isLinkTargetMissing, from: null, to: null, at: ctx.now().toISOString(), error: `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}${held}`, steps: [`restore failed: ${errorMessage(e)}`] },
     });
     throw e;
   }

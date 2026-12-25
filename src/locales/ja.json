@@ -851,5 +851,19 @@
   "server.failed.notFound": "対象が見つかりません。",
   "server.failed.busy": "今はほかで使用中です。しばらくして再試行してください。",
   "server.failed.noSpace": "空き容量が足りません。",
-  "server.failed.other": "この操作を実行できませんでした。"
+  "server.failed.other": "この操作を実行できませんでした。",
+  "update.error.addExit": "gbrain のインストール（bun add -g {spec}）が {code} で終了しました: {output}",
+  "update.error.addMissing": "bun add -g {spec} は完了しましたが、ファイルがありません: {file}",
+  "update.error.noVersion": "{dir} にインストールされた gbrain のバージョンが分かりません",
+  "update.error.bunSlow": "bun が {minutes} 分以内に完了しませんでした。ネットワークが遅いか遮断されています",
+  "update.error.bunPackages": "bun がパッケージ {count} 件を取得できませんでした（{names}）。レジストリやミラーにないか、ネットワークが遮断されています",
+  "update.error.bunExit": "bun が {code} で終了しました: {output}",
+  "update.error.migrateTimeout": "{command} が {minutes} 分以内に完了しませんでした",
+  "update.error.migrateExit": "{command} が {code} で終了しました: {output}",
+  "update.error.gbrainRead": "GitHub から {ref} を読み取れません: {error}。ネットワークを確認して再試行してください",
+  "update.error.notUndone": "{at} に中断した gbrain の処理は、その後ブレインが変わったため元に戻していません。バックアップ: {dir}",
+  "update.error.restoreFailed": "復元できませんでした（バックアップは {dir} に残っています）: {error}",
+  "update.error.restoredAtStart": "処理中に gbrain-dock が停止したため、次の起動時にバックアップを復元しました",
+  "update.error.toolsStatusUpdate": "更新前に AI ツールの接続状態を読み取れません: {error}",
+  "update.error.toolsStatusRollback": "ロールバック前に AI ツールの接続状態を読み取れません: {error}"
 }

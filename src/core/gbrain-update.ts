@@ -6,6 +6,7 @@
 // Files: <stateDir>/gbrain-update.json (check and last result), <stateDir>/gbrain-version.json (what gbrain-dock installed),
 // <stateDir>/backups/gbrain-<stamp>/ { manifest.json, package/ (bun's install/global folder), brain/ (.gbrain copy) }.
 
+import { m } from "./i18n.ts";
 import { isBrainWrittenSince } from "./brain-written-since.ts";
 import { PRODUCT_NAME } from "./product.ts";
 import { existsSync } from "node:fs";
@@ -147,9 +148,9 @@ export async function fetchLatestGbrain(repo: string, ref: string, opts: { fetch
     if (typeof pkg.version === "string" && pkg.version.trim()) version = pkg.version.trim();
   } catch (e) {
     // Both lookups failed: nothing is known about the ref.
-    if (!commit) throw new DockError("gbrain_check_failed", `cannot read ${repo}#${ref} from GitHub: ${apiError ?? "no commit"}; package.json: ${errorMessage(e)}`);
+    if (!commit) throw new DockError("gbrain_check_failed", m("update.error.gbrainRead", { ref: `${repo}#${ref}`, error: `${apiError ?? "no commit"}; package.json: ${errorMessage(e)}` }));
   }
-  if (!commit && !version) throw new DockError("gbrain_check_failed", `cannot read ${repo}#${ref} from GitHub: ${apiError ?? "no answer"}`);
+  if (!commit && !version) throw new DockError("gbrain_check_failed", m("update.error.gbrainRead", { ref: `${repo}#${ref}`, error: apiError ?? "no answer" }));
   return { ref, commit, version };
 }
 
@@ -287,7 +288,7 @@ export async function recoverInterruptedUpdate(ctx: Ctx): Promise<string | null>
   // Left by an earlier version and the brain was used since: restoring now would put old pages over new ones
   if (marker.format !== MARKER_FORMAT && isBrainWrittenSince(ctx, Date.parse(marker.at ?? ""))) {
     writeUpdateState(ctx, {
-      lastResult: { action, state: "aborted", from: null, to: null, at: ctx.now().toISOString(), error: `an interrupted ${action} from ${marker.at ?? "earlier"} was not undone because the brain changed since; its backup is ${backup.dir}`, steps: [], isRestoreChoiceNeeded: true, unrestoredDatabaseBackup: marker.databaseBackupName },
+      lastResult: { action, state: "aborted", from: null, to: null, at: ctx.now().toISOString(), error: m("update.error.notUndone", { at: marker.at ?? "?", dir: backup.dir }), steps: [], isRestoreChoiceNeeded: true, unrestoredDatabaseBackup: marker.databaseBackupName },
     });
     clearInProgressMarker(ctx);
     return `an interrupted ${action} was not undone: the brain changed since; backup kept at ${backup.dir}`;
@@ -301,7 +302,7 @@ export async function recoverInterruptedUpdate(ctx: Ctx): Promise<string | null>
     const held = await keepMarkerWaiting(ctx, backup, e);
     if (held === null) clearInProgressMarker(ctx);
     writeUpdateState(ctx, {
-      lastResult: { action, state: "failed", ...waitingFields(ctx), from: null, to: null, at: ctx.now().toISOString(), error: `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}${held ?? ""}`, steps: [`restore failed: ${errorMessage(e)}`] },
+      lastResult: { action, state: "failed", ...waitingFields(ctx), from: null, to: null, at: ctx.now().toISOString(), error: `${m("update.error.restoreFailed", { dir: backup.dir, error: errorMessage(e) })}${held ?? ""}`, steps: [`restore failed: ${errorMessage(e)}`] },
     });
     throw e;
   }
@@ -309,7 +310,7 @@ export async function recoverInterruptedUpdate(ctx: Ctx): Promise<string | null>
   clearInProgressMarker(ctx);
   // The backup and the replaced brain both stay: nothing tells which one the person wants
   writeUpdateState(ctx, {
-    lastResult: { action, state: "rolled_back", replacedBrainDir, unrestoredDatabaseBackup: marker.databaseBackupName, from: null, to: null, at: ctx.now().toISOString(), error: "gbrain-dock stopped during the job; the backup was restored at the next start", steps: [`restored ${backup.manifest.build.version ?? "previous"} from ${backup.dir}${rebind ? ` (${rebind})` : ""}`] },
+    lastResult: { action, state: "rolled_back", replacedBrainDir, unrestoredDatabaseBackup: marker.databaseBackupName, from: null, to: null, at: ctx.now().toISOString(), error: m("update.error.restoredAtStart"), steps: [`restored ${backup.manifest.build.version ?? "previous"} from ${backup.dir}${rebind ? ` (${rebind})` : ""}`] },
   });
   return `restored gbrain ${backup.manifest.build.version ?? ""} from ${backup.dir} after an interrupted ${marker.action ?? "update"}`;
 }

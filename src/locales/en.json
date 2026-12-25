@@ -851,5 +851,19 @@
   "server.failed.notFound": "It was not found.",
   "server.failed.busy": "It is in use right now. Try again in a moment.",
   "server.failed.noSpace": "There is not enough free space.",
-  "server.failed.other": "This could not be done."
+  "server.failed.other": "This could not be done.",
+  "update.error.addExit": "bun add -g {spec} exited {code}: {output}",
+  "update.error.addMissing": "bun add -g {spec} finished but {file} is missing",
+  "update.error.noVersion": "the installed gbrain under {dir} has no version",
+  "update.error.bunSlow": "bun did not finish within {minutes} min: the network is slow or blocked",
+  "update.error.bunPackages": "bun could not get {count} package(s) ({names}): the registry or mirror lacks them, or the network is blocked",
+  "update.error.bunExit": "bun exited {code}: {output}",
+  "update.error.migrateTimeout": "{command} timed out after {minutes} min",
+  "update.error.migrateExit": "{command} exited {code}: {output}",
+  "update.error.gbrainRead": "cannot read {ref} from GitHub: {error}",
+  "update.error.notUndone": "an interrupted gbrain job from {at} was not undone because the brain changed since; its backup is {dir}",
+  "update.error.restoreFailed": "restore failed (backup kept at {dir}): {error}",
+  "update.error.restoredAtStart": "gbrain-dock stopped during the job; the backup was restored at the next start",
+  "update.error.toolsStatusUpdate": "cannot read the harness status before the update: {error}",
+  "update.error.toolsStatusRollback": "cannot read the harness status before the rollback: {error}"
 }

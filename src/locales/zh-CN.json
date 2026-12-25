@@ -851,5 +851,19 @@
   "server.failed.notFound": "没有找到要找的内容。",
   "server.failed.busy": "当前正在被使用，请稍后重试。",
   "server.failed.noSpace": "可用空间不足。",
-  "server.failed.other": "无法完成此操作。"
+  "server.failed.other": "无法完成此操作。",
+  "update.error.addExit": "gbrain 安装命令（bun add -g {spec}）以 {code} 退出：{output}",
+  "update.error.addMissing": "bun add -g {spec} 已完成，但缺少文件：{file}",
+  "update.error.noVersion": "{dir} 中安装的 gbrain 没有版本号",
+  "update.error.bunSlow": "bun 未在 {minutes} 分钟内完成：网络过慢或被阻止",
+  "update.error.bunPackages": "bun 无法获取 {count} 个软件包（{names}）：源或镜像中没有，或网络被阻止",
+  "update.error.bunExit": "bun 以 {code} 退出：{output}",
+  "update.error.migrateTimeout": "{command} 在 {minutes} 分钟后超时",
+  "update.error.migrateExit": "{command} 以 {code} 退出：{output}",
+  "update.error.gbrainRead": "无法从 GitHub 读取 {ref}：{error}。请检查网络后重试",
+  "update.error.notUndone": "{at} 中断的 gbrain 任务未撤销，因为之后 brain 已发生变化；备份位于 {dir}",
+  "update.error.restoreFailed": "恢复失败（备份保留在 {dir}）：{error}",
+  "update.error.restoredAtStart": "任务执行中 gbrain-dock 停止，已在下次启动时恢复备份",
+  "update.error.toolsStatusUpdate": "更新前无法读取 AI 工具的连接状态：{error}",
+  "update.error.toolsStatusRollback": "回退前无法读取 AI 工具的连接状态：{error}"
 }

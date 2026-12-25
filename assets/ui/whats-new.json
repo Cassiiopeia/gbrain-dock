@@ -1,5 +1,48 @@
 [
   {
+    "version": "0.43.0",
+    "date": "2026-12-26",
+    "noCardReason": "the changes show only when an update, restore or import runs",
+    "entries": [
+      {
+        "kind": "new",
+        "text": {
+          "en": "From this version on, GBrain-Dock installs an update only when it carries our release signature.",
+          "ko": "이 버전부터는 배포 서명이 맞는 업데이트만 설치합니다.",
+          "zh-CN": "从此版本起，GBrain-Dock 只安装带有我们发布签名的更新。",
+          "ja": "このバージョンから、GBrain-Dock は公式の署名があるアップデートだけをインストールします。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A power cut or a full disk during an update, restore or uninstall no longer leaves your brain half done.",
+          "ko": "업데이트·복원·제거 중에 전원이 꺼지거나 디스크가 가득 차도 브레인이 반쯤 된 상태로 남지 않습니다.",
+          "zh-CN": "在更新、恢复或卸载过程中断电或磁盘已满时，大脑不会再停留在未完成状态。",
+          "ja": "更新・復元・アンインストール中に電源が切れたりディスクがいっぱいになっても、ブレインが中途半端な状態で残りません。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Restoring from a damaged copy puts your brain back instead of leaving an empty one.",
+          "ko": "손상된 사본으로 복원해도 빈 브레인이 남지 않고 원래 브레인으로 되돌립니다.",
+          "zh-CN": "使用损坏的副本恢复时，会还原原来的大脑，而不是留下一个空的大脑。",
+          "ja": "壊れたコピーから復元しても、空のブレインは残らず元のブレインに戻ります。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Importing the same conversation again adds only the new turns.",
+          "ko": "같은 대화를 다시 가져오면 새로 늘어난 부분만 이어서 더합니다.",
+          "zh-CN": "再次导入同一对话时，只添加新增的部分。",
+          "ja": "同じ会話をもう一度取り込むと、新しく増えた部分だけが追加されます。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.42.3",
     "date": "2026-12-25",
     "entries": [

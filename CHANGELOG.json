@@ -1,14 +1,69 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T07:02:45Z",
-    "currentVersion": "0.42.0",
+    "lastUpdated": "2026-12-25T18:21:20Z",
+    "currentVersion": "0.43.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 91
+    "totalReleases": 92
   },
   "releases": [
+    {
+      "version": "0.43.0",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 752,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Please update.** This release is mostly about not losing data.\n\n* **New features**\n  * Updates are now checked for a release signature. GBrain-Dock installs an update only when it was signed by us. This protects updates that come after this one.\n  * Windows: the first setup can install PostgreSQL for you, and says so when the download server cannot be reached. A PostgreSQL you already have is checked first.\n* **Safer updates, restores and uninstall**\n  * A power cut or a full disk in the middle of an update, restore or uninstall no longer leaves the brain half done. GBrain-Dock finishes or undoes the step, and keeps the server off with a reason until it is safe.\n  * Restoring from a damaged brain copy with `gbrain-dock brain restore` now puts your brain back, instead of leaving an empty one in its place.\n  * A PostgreSQL brain is backed up before an update. If it cannot be backed up, the update does not start and tells you why. The newest three update backups are kept.\n  * Restoring a brain that is a link to another folder or disk keeps the link. If the disk is not there, nothing is written.\n  * Uninstall removes the brain completely or not at all, names the program that is holding it, and also lists damaged database folders that restores kept.\n  * Rolling gbrain back asks first and says what goes back in time.\n* **Saving and importing conversations**\n  * Importing the same conversation again adds only the new turns.\n  * What was said while saving was off stays out, and more kinds of secrets are masked.\n  * A page is never overwritten with fewer turns than it has.\n  * Long conversations are kept whole.\n  * omp and pi: the conversation is saved when the program quits, also with older pi versions.\n* **Other fixes**\n  * A damaged settings file no longer stops GBrain-Dock from starting.\n  * Changing AI tool settings files keeps their permissions and links.\n  * When the server is off, attaching a brain says what happened and what to do.\n  * \"Start empty\" is no longer offered when a gbrain is already in your home folder.\n  * An emptied documents folder says why it shows nothing.\n  * When an import fails with semantic search off, the reason is named.\n  * Windows: importing from a network folder again works, gbrain is found behind bun's own shim, and the text about removing the app is correct.\n  * `doctor` works behind a proxy.\n  * The language menu on the documentation site no longer leads to a missing page.",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Updates are now checked for a release signature. GBrain-Dock installs an update only when it was signed by us. This protects updates that come after this one.",
+            "Windows: the first setup can install PostgreSQL for you, and says so when the download server cannot be reached. A PostgreSQL you already have is checked first."
+          ]
+        },
+        "safer_updates__restores_and_uninstall": {
+          "title": "Safer updates, restores and uninstall",
+          "items": [
+            "A power cut or a full disk in the middle of an update, restore or uninstall no longer leaves the brain half done. GBrain-Dock finishes or undoes the step, and keeps the server off with a reason until it is safe.",
+            "Restoring from a damaged brain copy with `gbrain-dock brain restore` now puts your brain back, instead of leaving an empty one in its place.",
+            "A PostgreSQL brain is backed up before an update. If it cannot be backed up, the update does not start and tells you why. The newest three update backups are kept.",
+            "Restoring a brain that is a link to another folder or disk keeps the link. If the disk is not there, nothing is written.",
+            "Uninstall removes the brain completely or not at all, names the program that is holding it, and also lists damaged database folders that restores kept.",
+            "Rolling gbrain back asks first and says what goes back in time."
+          ]
+        },
+        "saving_and_importing_conversations": {
+          "title": "Saving and importing conversations",
+          "items": [
+            "Importing the same conversation again adds only the new turns.",
+            "What was said while saving was off stays out, and more kinds of secrets are masked.",
+            "A page is never overwritten with fewer turns than it has.",
+            "Long conversations are kept whole.",
+            "omp and pi: the conversation is saved when the program quits, also with older pi versions."
+          ]
+        },
+        "other_fixes": {
+          "title": "Other fixes",
+          "items": [
+            "A damaged settings file no longer stops GBrain-Dock from starting.",
+            "Changing AI tool settings files keeps their permissions and links.",
+            "When the server is off, attaching a brain says what happened and what to do.",
+            "\"Start empty\" is no longer offered when a gbrain is already in your home folder.",
+            "An emptied documents folder says why it shows nothing.",
+            "When an import fails with semantic search off, the reason is named.",
+            "Windows: importing from a network folder again works, gbrain is found behind bun's own shim, and the text about removing the app is correct.",
+            "`doctor` works behind a proxy.",
+            "The language menu on the documentation site no longer leads to a missing page."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.42.0",
       "project_type": "node",

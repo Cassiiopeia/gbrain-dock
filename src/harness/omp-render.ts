@@ -32,7 +32,7 @@ export function renderExtension(kind: Kind, config: AppConfig, stateDir: string)
       limit: config.recall.limit,
       snippetChars: config.recall.snippetChars,
     },
-    capture: { sessions: config.capture.sessions, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations, offPeriodsFile: captureOffPeriodsPath(stateDir), savedTurnsDir: savedTurnsDir(stateDir) },
+    capture: { sessions: config.capture.sessions, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations, offPeriodsFile: captureOffPeriodsPath(stateDir), savedTurnsDir: savedTurnsDir(stateDir), brain: config.paths.gbrainHome ?? "" },
     skipRules,
     secretRules,
     languages: captureLanguageSettings(),

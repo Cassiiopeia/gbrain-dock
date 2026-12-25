@@ -1,8 +1,9 @@
 // When saving conversations was switched off, in <stateDir>/capture-off-periods.json. The omp and pi extensions read it
 // at every save, and the past-conversation import counts what falls inside.
 
+import { renameSync } from "node:fs";
 import { join } from "node:path";
-import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
+import { readJsonObject, stamp, writeJsonAtomic } from "./fsutil.ts";
 
 /** An open period (to: null) means saving is off now. */
 export interface OffPeriod {
@@ -22,10 +23,13 @@ export function readCaptureOffPeriods(stateDir: string): OffPeriod[] {
 
 /** Opens or closes a period when the switch differs from what is recorded. */
 export function recordCaptureSwitch(stateDir: string, isOn: boolean, now: Date = new Date()): void {
+  const path = captureOffPeriodsPath(stateDir);
+  // A file that cannot be read is put beside, never written over: it may hold earlier off times
+  if (readJsonObject(path).state === "invalid") renameSync(path, `${path}.damaged-${stamp(now)}`);
   const periods = readCaptureOffPeriods(stateDir);
   const open = periods.find((period) => !period.to);
   if (isOn !== Boolean(open)) return;
   if (open) open.to = now.toISOString();
   else periods.push({ from: now.toISOString(), to: null });
-  writeJsonAtomic(captureOffPeriodsPath(stateDir), { periods }, { indent: 0 });
+  writeJsonAtomic(path, { periods }, { indent: 0 });
 }

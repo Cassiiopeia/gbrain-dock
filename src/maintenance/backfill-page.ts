@@ -24,14 +24,15 @@ export interface SessionInfo {
   skippedLines?: number;
 }
 
-/** The record of a session's saved turns (templates/omp/gbrain-memory.saved-turns.ts.tmpl). */
-export interface SavedTurns {
-  slug: string;
-  saved: unknown[];
-  skipped: string[];
+export interface PageIo {
+  /** Content of a page, null when there is none; throws when it cannot be read whole. */
+  read(slug: string): Promise<string | null>;
+  write(slug: string, content: string): Promise<void>;
 }
 
-export type RenderPage = (tool: string, session: SessionInfo) => { slug: string; content: string; dropped: number } | null;
+export type SaveOutcome = { slug: string; isWritten: boolean; hasSkipped: boolean } | null;
+
+export type RenderPage = (tool: string, session: SessionInfo) => { slug: string; content: string } | null;
 
 /** What the shared core template offers besides the page itself. */
 export interface SessionCore {
@@ -40,11 +41,10 @@ export interface SessionCore {
   sessionSkipReason(cwd: string, userTexts: readonly string[] | null): SessionSkipReason | null;
   /** User messages of a stored page body (after the front matter); [] when only the header is there, null when the layout is unknown. */
   storedPageUserTexts(body: string): string[] | null;
-  withoutOffTurns(entries: readonly unknown[], periods: readonly { from: string; to: string | null }[]): unknown[];
   pageSlug(tool: string, session: SessionInfo): string;
-  planSave(tool: string, session: SessionInfo, record: SavedTurns | null, stored: string | null, periods: readonly { from: string; to: string | null }[], isOffIncluded: boolean): { slug: string; content: string | null; record: SavedTurns } | null;
-  readSavedTurns(dir: string, tool: string, sessionId: string): SavedTurns | null;
-  writeSavedTurns(dir: string, tool: string, sessionId: string, record: SavedTurns): void;
+  readSavedTurns(dir: string, tool: string, sessionId: string): { slug: string } | null;
+  /** templates/omp/gbrain-memory.saved-turns.ts.tmpl, shared with the omp/pi extensions. */
+  saveTurns(tool: string, session: SessionInfo, periods: readonly { from: string; to: string | null }[], isOffIncluded: boolean, dir: string, brain: string, io: PageIo): Promise<SaveOutcome>;
 }
 
 let transpiled: string | null = null;
@@ -66,7 +66,7 @@ export function sessionCore(config: AppConfig): SessionCore {
     secretRules,
     languages: captureLanguageSettings(),
   };
-  const build = new Function("SETTINGS", "existsSync", "readFileSync", "basename", "mkdirSync", "writeFileSync", `${transpiled}\nreturn { sessionPage, sessionSkipReason, storedPageUserTexts, withoutOffTurns, pageSlug, planSave, readSavedTurns, writeSavedTurns };`);
+  const build = new Function("SETTINGS", "existsSync", "readFileSync", "basename", "mkdirSync", "writeFileSync", `${transpiled}\nreturn { sessionPage, sessionSkipReason, storedPageUserTexts, pageSlug, readSavedTurns, saveTurns };`);
   const core = build(settings, existsSync, readFileSync, basename, mkdirSync, writeFileSync) as SessionCore;
   cores.set(key, core);
   return core;

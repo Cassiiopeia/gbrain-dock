@@ -41,13 +41,13 @@
 # - The version is always synced automatically to the highest one
 # ===================================================================
 
-version: "0.41.1"
-version_code: 101 # app build number
+version: "0.42.0"
+version_code: 102 # app build number
 project_types: ["node"]   # array of types, first entry is primary, safe to edit by hand
 project_paths:                # project folder per type (relative to the repo root)
   node: "."   # package.json
 metadata:
-  last_updated: "2026-12-25 06:30:11"
+  last_updated: "2026-12-25 07:02:45"
   last_updated_by: "Cassiiopeia"
   default_branch: "main"
   integrated_from: "projectops"
@@ -59,6 +59,9 @@ metadata:
     integrated_date: "2026-12-11"
     last_update_date: "2026-12-11"
     options:
+      # merge-pr refuses a code PR with no code-consult record
+      merge_gate:
+        code_consult: true
       # finish-issue refuses to close an issue without result evidence (projectops #1774)
       evidence:
         level: block

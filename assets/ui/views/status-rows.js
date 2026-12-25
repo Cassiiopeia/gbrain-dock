@@ -146,8 +146,12 @@ let openMenuId = null;
 let problemRowIds = new Set();
 
 document.addEventListener("click", (event) => {
-  const inside = event.target.closest?.(".row-menu");
+  // A picked action closes its menu; a press elsewhere closes the others
+  const picked = event.target.closest?.(".row-menu-list button");
+  const inside = picked ? null : event.target.closest?.(".row-menu");
   for (const menu of document.querySelectorAll(".row-menu[open]")) if (menu !== inside) menu.open = false;
+  // Forgotten at once: the refresh may redraw the row before the toggle event arrives
+  if (picked) openMenuId = null;
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") for (const menu of document.querySelectorAll(".row-menu[open]")) menu.open = false;

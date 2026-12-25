@@ -30,7 +30,7 @@ English | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 | Use it on my own computer | Install below, then choose **Use it alone on this PC** |
 | Join my team's knowledge store | Install below, choose **Join a team store** and open the invite file your manager sent |
 | Invite a teammate | **Brains → Invite a teammate** on a team brain you manage |
-| Try it without touching anything | Run the management page with mock data: `bun src/ui/server.ts --mock` |
+| Try it without touching anything | Run the management page with mock data: in a clone of this repository, `bun install`, then `bun src/ui/server.ts --mock` (add `--port 3199` if GBrain-Dock is already running) |
 
 ### Windows 10/11 (x64)
 
@@ -80,7 +80,7 @@ On first start GBrain-Dock asks which LLM to use, then runs these steps on its o
 | Brain | Creates your brain and points gbrain at the LLM you chose |
 | Ollama, embedding model | Installs a local embedding model for search (about 2.3 GB) |
 | Server | Starts the gbrain server on `127.0.0.1` |
-| AI tools | Connects only the Claude Code, Codex, Cursor, omp and pi profiles you tick |
+| AI tools | Connects only the Claude Code, Codex, Antigravity, Cursor, omp and pi profiles you tick |
 | Documents folder | Creates `~/gbrain` and indexes what you put there |
 | Autostart | Starts GBrain-Dock at sign-in (Windows Run key, macOS LaunchAgent) |
 
@@ -112,9 +112,9 @@ It is built for the AI tools on one computer to share a local memory, with optio
 | **Memory** | Search everything the brain holds by meaning or by exact words, choose how many results, open a page and delete it. |
 | **Documents** | Index folders on a schedule. **Find recommended folders** scans the PC for document folders and groups them for you; only folder paths, counts and file names are looked at, never file contents. |
 | **Sessions** | Conversations from your AI tools are saved; with an AI model connected they are summarized in the background (several at once, with a fallback model). Failed summaries are listed with the reason; old raw sessions are cleaned up. |
-| **Import past conversations** | Bring earlier omp, pi, Claude Code and Codex sessions into the brain as pages. There is no file size limit; a single line over 2 million characters is skipped. |
+| **Import past conversations** | Bring earlier omp, pi, Claude Code, Codex and Antigravity CLI sessions into the brain as pages. There is no file size limit; a single line over 2 million characters is skipped. |
 | **Brains** | Connect one or more team brains (a gbrain HTTP server) and search them together with your own; if you manage one, issue, change and revoke each member's key per project. Team brains are only searched: summarizing and indexing stay on your PC. |
-| **AI tools** | Finds the Claude Code, Codex, Cursor, omp and pi profiles on the PC, connects them with a preview first, and disconnects them again. |
+| **AI tools** | Finds the Claude Code, Codex, Antigravity, Cursor, omp and pi profiles on the PC, connects them with a preview first, and disconnects them again. |
 | **Updates** | On Windows GBrain-Dock updates itself from GitHub Releases (automatic, or on demand with a rollback); on macOS the signed app replaces itself too (otherwise download the new dmg); gbrain itself is updated with a backup and rollback. |
 | **Logs, tray** | One merged log view you can export with secrets masked; a tray icon with status, open, feedback and quit. |
 | **Feedback** | **Send feedback** opens a GitHub issue with your system details and screenshots filled in. |
@@ -126,9 +126,9 @@ It is built for the AI tools on one computer to share a local memory, with optio
 
 First setup asks for no model and no key. gbrain's keyword and graph search work without one, and your own Claude Code, Codex, omp or pi does the thinking through the MCP connection. A model is used only by the background features GBrain-Dock runs itself (worklog summaries, automatic fact extraction); they stay off until you choose a provider below, and where one is empty the screen says why and links to this setting.
 
-### The four AI tools
+### AI tools
 
-Setup finds each tool (default folder, every `~/.claude-*` / `~/.codex-*` profile, `CLAUDE_CONFIG_DIR` / `CODEX_HOME`), lists the ones it found with a tick each, and connects them with one yes. A tool that is not installed is listed as not installed, not as an error. Connecting twice changes nothing; disconnecting restores the files gbrain-dock wrote to, keeping your own MCP entries and comments, and removes a file only when gbrain-dock created it and nothing else is in it.
+Setup finds each tool (default folder, every `~/.claude-*` / `~/.codex-*` / `~/.gemini-*` profile, `CLAUDE_CONFIG_DIR` / `CODEX_HOME`), lists the ones it found with a tick each, and connects them with one yes. A tool that is not installed is listed as not installed, not as an error. Connecting twice changes nothing; disconnecting restores the files gbrain-dock wrote to, keeping your own MCP entries and comments, and removes a file only when gbrain-dock created it and nothing else is in it.
 
 | Tool | MCP connection | Recall and capture | Notes |
 |---|---|---|---|
@@ -136,8 +136,10 @@ Setup finds each tool (default folder, every `~/.claude-*` / `~/.codex-*` profil
 | Codex | marked block in `config.toml` | brain-first instructions; conversations saved by GBrain-Dock from the session files | needs `codex login` before a question can be asked |
 | omp | `mcp.json` in the profile | recall extension and instructions block | needs `bun` on `PATH` (macOS, Linux): setup shows the line to add. Your shell profile changes only if you add it from the AI tools page (macOS, undoable) |
 | pi | `mcp.json` in the profile | recall extension and instructions block | pi versions without `pi mcp add` have no MCP client: only the recall extension works |
+| Antigravity | `mcpServers.gbrain` in `~/.gemini/config/mcp_config.json` | brain-first block in `GEMINI.md`; conversations are not saved automatically | not yet checked against a real install |
+| Cursor | `mcpServers.gbrain` in `~/.cursor/mcp.json` | MCP only; no global rules file | run `gbrain setup cursor` in a project for its rules |
 
-**Saving conversations** is switched on at the end of first setup (after an update, on the dashboard). GBrain-Dock then saves what you and the tool wrote within a few minutes after a conversation pauses; Cursor conversations are not saved.
+**Saving conversations** is switched on at the end of first setup (after an update, on the dashboard). GBrain-Dock then saves what you and the tool wrote within a few minutes after a conversation pauses; Cursor and Antigravity conversations are not saved automatically (past Antigravity CLI conversations can be imported).
 
 `bun scripts/e2e-tools.ts --brain` repeats this check in a throwaway home without touching your real profiles.
 
@@ -273,6 +275,6 @@ Full site: **https://cassiiopeia.github.io/gbrain-dock/**
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v0.41.0 (2026-12-25)
+## Latest version : v0.41.1 (2026-12-25)
 
 [View the full version history](CHANGELOG.md)

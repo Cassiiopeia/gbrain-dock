@@ -2,7 +2,7 @@
   "lang": "ko",
   "page": "ko.html",
   "title": "GBrain-Dock: AI 코딩 도구들이 하나의 기억을 함께 씁니다",
-  "description": "내려받아 실행하면 gbrain이 설치되고 Claude Code, Codex, Cursor, omp, pi가 같은 기억을 씁니다. Windows와 macOS용 무료 오픈소스.",
+  "description": "내려받아 실행하면 gbrain이 설치되고 Claude Code, Codex, Antigravity, Cursor, omp, pi가 같은 기억을 씁니다. Windows와 macOS용 무료 오픈소스.",
   "skip": "본문으로 건너뛰기",
   "nav_label": "페이지 안 이동",
   "links_label": "언어와 소스",
@@ -64,7 +64,7 @@
       },
       {
         "h": "연결할 AI 도구를 고르세요",
-        "p": "브라우저에 설정 화면이 열리고, 컴퓨터에 있는 Claude Code, Codex, Cursor, omp, pi를 찾아 줍니다. 쓸 도구만 체크하면 됩니다."
+        "p": "브라우저에 설정 화면이 열리고, 컴퓨터에 있는 Claude Code, Codex, Antigravity, Cursor, omp, pi를 찾아 줍니다. 쓸 도구만 체크하면 됩니다."
       },
       {
         "h": "도구를 다시 켜고 물어보세요",
@@ -87,7 +87,7 @@
       },
       {
         "h": "대화가 기록으로",
-        "p": "Claude Code, Codex, omp, pi 대화를 몇 분 안에 저장해 검색합니다. AI 모델을 연결하면 작업 기록으로 요약도 합니다. Cursor 대화는 저장되지 않습니다."
+        "p": "Claude Code, Codex, omp, pi 대화를 몇 분 안에 저장해 검색합니다. AI 모델을 연결하면 작업 기록으로 요약도 합니다. Cursor와 Antigravity 대화는 자동 저장되지 않습니다."
       },
       {
         "h": "쓰던 설정은 그대로",

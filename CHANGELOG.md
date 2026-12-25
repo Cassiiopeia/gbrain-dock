@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 0.41.1  
-**Last updated:** 2026-12-25T06:30:12Z  
+**Current version:** 0.42.0  
+**Last updated:** 2026-12-25T07:02:45Z  
+
+---
+
+## [0.42.0] - 2026-12-25
+
+**PR:** #671  
+
+**New features**
+- Past Antigravity CLI conversations can be imported. Nothing is selected until you choose it.
+
+**Bug fixes**
+- The first-run guide no longer stops after a step (it did in 0.41.0 and 0.41.1).
+- The memory instructions written into AI tools appear in Japanese and Chinese too.
 
 ---
 

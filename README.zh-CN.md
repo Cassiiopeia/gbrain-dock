@@ -30,7 +30,7 @@
 | 在自己的电脑上单独使用 | 按下面步骤安装，然后选择**在这台电脑上单独使用** |
 | 加入团队知识库 | 安装后选择**加入团队知识库**，打开管理员发来的邀请文件 |
 | 邀请团队成员 | 在你管理的团队 brain 上使用 **Brain → 邀请组员** |
-| 什么都不改，先看看 | 用模拟数据运行管理页面：`bun src/ui/server.ts --mock` |
+| 什么都不改，先看看 | 在本仓库的 clone 中执行 `bun install`，然后运行 `bun src/ui/server.ts --mock`（GBrain-Dock 已在运行时加 `--port 3199`） |
 
 ### Windows 10/11（x64）
 
@@ -80,7 +80,7 @@
 | Brain | 创建 brain，并让 gbrain 使用所选 LLM |
 | Ollama、嵌入模型 | 安装用于搜索的本地嵌入模型（约 2.3 GB） |
 | 服务 | 在 `127.0.0.1` 启动 gbrain 服务 |
-| AI 工具 | 只连接您勾选的 Claude Code、Codex、Cursor、omp、pi 配置 |
+| AI 工具 | 只连接您勾选的 Claude Code、Codex、Antigravity、Cursor、omp、pi 配置 |
 | 文档目录 | 创建 `~/gbrain` 并索引放入的文档 |
 | 开机启动 | 登录时启动（Windows Run 键、macOS LaunchAgent） |
 
@@ -112,9 +112,9 @@
 | **记忆** | 按语义或精确词语搜索 brain 中的内容，可选择结果数量，打开并删除页面。 |
 | **文档目录** | 按计划索引目录。**查找推荐目录**会扫描电脑中的文档目录并自动归类，只查看目录路径、数量和文件名，不读取文件内容。 |
 | **会话** | 保存 AI 工具的对话，连接 AI 模型后在后台生成摘要（可并行，支持备用模型）。失败的摘要会连同原因列出，旧的原始会话会被清理。 |
-| **导入过往对话** | 把以前的 omp、pi、Claude Code、Codex 会话导入 brain 作为页面。 没有文件大小限制；超过 200 万个字符的单行会被跳过。 |
+| **导入过往对话** | 把以前的 omp、pi、Claude Code、Codex、Antigravity CLI 会话导入 brain 作为页面。 没有文件大小限制；超过 200 万个字符的单行会被跳过。 |
 | **Brain** | 连接一个或多个团队 brain（gbrain HTTP 服务器），与自己的 brain 一起搜索；若你是管理员，可按人员和项目签发、修改、吊销密钥。团队 brain 只做查询，摘要和索引仍在本机进行。 |
-| **AI 工具** | 找出电脑上的 Claude Code、Codex、Cursor、omp、pi 配置，先预览再连接，也可再断开。 |
+| **AI 工具** | 找出电脑上的 Claude Code、Codex、Antigravity、Cursor、omp、pi 配置，先预览再连接，也可再断开。 |
 | **更新** | 在 Windows 上 GBrain-Dock 从 GitHub Releases 自动更新（自动或手动，可回滚），macOS 上已签名的应用也会自行替换（否则请下载新的 dmg）；gbrain 更新前会备份，失败则回滚。 |
 | **日志、托盘** | 合并的日志视图，可遮盖密钥后导出；托盘图标提供状态、打开、反馈和退出。 |
 | **反馈** | 打开已填好系统信息和截图的 GitHub issue。 |
@@ -126,9 +126,9 @@
 
 首次设置不会询问模型或密钥。gbrain 的关键词和图谱搜索无需模型即可使用，思考由你自己的 Claude Code、Codex、omp 或 pi 通过 MCP 连接完成。模型只用于 GBrain-Dock 自己运行的后台功能（工作摘要、自动提取事实），在你于下方选择提供方之前保持关闭；因没有模型而不可用的页面会说明原因，并链接到此设置。
 
-### 四种 AI 工具
+### AI 工具
 
-设置会查找每个工具（默认文件夹、所有 `~/.claude-*` / `~/.codex-*` 配置文件夹，以及 `CLAUDE_CONFIG_DIR` / `CODEX_HOME`），为找到的工具逐个打勾列出，一次确认即可全部连接。未安装的工具显示为"未安装"，而不是错误。重复连接不会改变任何内容；断开时会还原 gbrain-dock 写入的文件，保留你自己的 MCP 条目和注释，只有当文件由 gbrain-dock 创建且其中没有其他内容时才会删除。
+设置会查找每个工具（默认文件夹、所有 `~/.claude-*` / `~/.codex-*` / `~/.gemini-*` 配置文件夹，以及 `CLAUDE_CONFIG_DIR` / `CODEX_HOME`），为找到的工具逐个打勾列出，一次确认即可全部连接。未安装的工具显示为"未安装"，而不是错误。重复连接不会改变任何内容；断开时会还原 gbrain-dock 写入的文件，保留你自己的 MCP 条目和注释，只有当文件由 gbrain-dock 创建且其中没有其他内容时才会删除。
 
 | 工具 | MCP 连接 | 回忆与记录 | 说明 |
 |---|---|---|---|
@@ -136,8 +136,10 @@
 | Codex | `config.toml` 中带标记的块 | 记忆优先指引；对话由 GBrain-Dock 从会话文件保存 | 提问前需要先执行 `codex login` |
 | omp | 配置文件夹中的 `mcp.json` | 回忆扩展和说明块 | `PATH` 中需要有 `bun`（macOS、Linux）：设置会显示要添加的那一行。只有在 AI 工具页面中选择添加时才会修改 shell 配置（macOS，可撤销） |
 | pi | 配置文件夹中的 `mcp.json` | 回忆扩展和说明块 | 没有 `pi mcp add` 的 pi 版本没有 MCP 客户端：只有回忆扩展可用 |
+| Antigravity | `~/.gemini/config/mcp_config.json` 中的 `mcpServers.gbrain` | 在 `GEMINI.md` 中加入先查记忆的说明；对话不会自动保存 | 尚未在实际安装上验证 |
+| Cursor | `~/.cursor/mcp.json` 中的 `mcpServers.gbrain` | 仅 MCP；没有全局规则文件 | 项目规则请在项目中运行 `gbrain setup cursor` |
 
-**保存对话**在首次设置的最后开启（更新后的用户在仪表板开启）。开启后，对话停下几分钟内保存；Cursor 的对话不会保存。
+**保存对话**在首次设置的最后开启（更新后的用户在仪表板开启）。开启后，对话停下几分钟内保存；Cursor 和 Antigravity 的对话不会自动保存（以前的 Antigravity CLI 对话可以导入）。
 
 `bun scripts/e2e-tools.ts --brain` 会在临时目录中重复这项检查，不会触及你真实的配置文件夹。
 

@@ -896,5 +896,11 @@
   "update.error.restoreOld": "cannot restore {path}: {error}",
   "update.error.helperExe": "the update helper could not be started ({error}); gbrain-dock.exe was put back",
   "update.error.helperApp": "the update helper could not be started ({error}); the previous app was put back",
-  "update.error.helperRestore": "the update helper failed and the old gbrain-dock.exe could not be restored: {error}"
+  "update.error.helperRestore": "the update helper failed and the old gbrain-dock.exe could not be restored: {error}",
+  "refused.maintenanceRunning": "a maintenance run is going; try again when it has finished",
+  "refused.noToken": "no MCP token is stored, so gbrain cannot be reached",
+  "refused.embeddingRunning": "an embedding change is still running",
+  "refused.noImport": "no import is recorded",
+  "refused.importSourceGone": "{source} is gone; the copy is kept",
+  "refused.changedSinceCheck": "something changed since the check; check again"
 }

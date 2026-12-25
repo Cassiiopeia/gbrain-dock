@@ -1,6 +1,7 @@
 // Moving the brain from PGlite to PostgreSQL with gbrain's own "migrate" command, and the way back.
 // Dock copies no data itself: it plans, runs, compares and recovers.
 
+import { m } from "../core/i18n.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -161,7 +162,7 @@ async function runAndCompare(ctx: Ctx, runner: GbrainRunner, args: string[], env
 
 export async function startMove(ctx: Ctx, runner: GbrainRunner, url: string, planHash: string, onStep: (step: MoveStep) => void): Promise<MoveResult> {
   const plan = await planMove(runner, url);
-  if (plan.planHash !== planHash) throw new DockError("bad_request", "something changed since the check; check again");
+  if (plan.planHash !== planHash) throw new DockError("bad_request", m("refused.changedSinceCheck"));
   writeMoveRecord(ctx, { startedAt: ctx.now().toISOString(), url, before: plan.counts, samples: await takeSamples(runner), result: null });
   return runAndCompare(ctx, runner, ["migrate", "--to", "postgres", "--url-env", URL_VARIABLE, "--yes", "--expect", planHash], { [URL_VARIABLE]: url }, onStep);
 }

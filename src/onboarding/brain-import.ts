@@ -114,9 +114,9 @@ export function putBackCutImport(ledgerFolder: string, isSwitched: (target: stri
 /** The record of the copy to undo. Throws before anything changes when there is none, or the original brain is gone. */
 export function readImportToUndo(ledgerFolder: string): BrainImportLedger {
   const read = readJsonObject(join(ledgerFolder, LEDGER_FILE_NAME));
-  if (read.state !== "ok") throw new DockError("nothing_to_undo", "no import is recorded");
+  if (read.state !== "ok") throw new DockError("nothing_to_undo", m("refused.noImport"));
   const ledger = read.value as unknown as BrainImportLedger;
-  if (!existsSync(ledger.source)) throw new DockError("source_missing", `${ledger.source} is gone; the copy is kept`);
+  if (!existsSync(ledger.source)) throw new DockError("source_missing", m("refused.importSourceGone", { source: ledger.source }));
   return ledger;
 }
 

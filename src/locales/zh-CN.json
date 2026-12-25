@@ -896,5 +896,11 @@
   "update.error.restoreOld": "无法恢复 {path}：{error}",
   "update.error.helperExe": "无法启动更新助手（{error}），已把 gbrain-dock.exe 放回原处。请重试",
   "update.error.helperApp": "无法启动更新助手（{error}），已恢复之前的应用。请重试",
-  "update.error.helperRestore": "更新助手失败，且无法恢复旧的 gbrain-dock.exe：{error}"
+  "update.error.helperRestore": "更新助手失败，且无法恢复旧的 gbrain-dock.exe：{error}",
+  "refused.maintenanceRunning": "维护任务正在运行，请在结束后重试",
+  "refused.noToken": "没有保存 MCP 令牌，无法连接 gbrain。请重新运行设置",
+  "refused.embeddingRunning": "嵌入变更仍在进行中，请在结束后重试",
+  "refused.noImport": "没有可撤销的导入记录",
+  "refused.importSourceGone": "原文件夹 {source} 已不存在；副本予以保留",
+  "refused.changedSinceCheck": "检查之后内容发生了变化，请重新检查"
 }

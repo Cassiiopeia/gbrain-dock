@@ -896,5 +896,11 @@
   "update.error.restoreOld": "{path} を元に戻せません: {error}",
   "update.error.helperExe": "更新ヘルパーを起動できなかったため、gbrain-dock.exe を元に戻しました（{error}）。再試行してください",
   "update.error.helperApp": "更新ヘルパーを起動できなかったため、前のアプリを元に戻しました（{error}）。再試行してください",
-  "update.error.helperRestore": "更新ヘルパーが失敗し、古い gbrain-dock.exe を復元できませんでした: {error}"
+  "update.error.helperRestore": "更新ヘルパーが失敗し、古い gbrain-dock.exe を復元できませんでした: {error}",
+  "refused.maintenanceRunning": "メンテナンスを実行中です。終わってから再試行してください",
+  "refused.noToken": "MCP トークンが保存されていないため gbrain に接続できません。セットアップをもう一度実行してください",
+  "refused.embeddingRunning": "埋め込みの変更がまだ実行中です。終わってから再試行してください",
+  "refused.noImport": "元に戻せるインポートの記録がありません",
+  "refused.importSourceGone": "元のフォルダー {source} がありません。コピーは残します",
+  "refused.changedSinceCheck": "確認した後に変更がありました。もう一度確認してください"
 }

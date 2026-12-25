@@ -31,6 +31,7 @@ const ICONS = {
   toolClaudeCode: '<path d="M12 3v18"/><path d="M4.2 7.5l15.6 9"/><path d="M4.2 16.5l15.6-9"/>',
   toolCodex: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 10l3 2-3 2"/><path d="M13 15h3"/>',
   toolOmp: '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 9v6"/>',
+  toolAntigravity: '<path d="M4 20c2-10 4-16 8-16s6 6 8 16"/><path d="M8 15c2.5-2 5.5-2 8 0"/>',
   toolPi: '<path d="M4 7h16"/><path d="M8 7v12"/><path d="M16 7v8a3 3 0 0 0 3 3"/>',
   gbrain: '<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1"/><circle cx="7" cy="17" r="1"/>',
   ollama: '<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',

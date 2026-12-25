@@ -6,6 +6,7 @@ import type { BackfillCounts, BackfillFailure, BackfillProgress, BackfillRange }
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import type { SessionRef } from "./backfill-sources/index.ts";
+import type { SessionInfo } from "./backfill-page.ts";
 
 export interface BackfillCheckpoint {
   version: 1;
@@ -103,4 +104,19 @@ export function countOutcome(progress: BackfillProgress, doneIds: Set<string>, e
   const sinceRun = Date.now() - runMark.at;
   const doneInRun = progress.done - runMark.done;
   progress.etaAt = doneInRun >= 10 && sinceRun > 30_000 ? new Date(Date.now() + (sinceRun / doneInRun) * (progress.total - progress.done)).toISOString() : null;
+}
+
+/** Sessions whose skipped lines an import already added (a session is read again after a temporary failure). */
+const countedSkips = new WeakMap<BackfillProgress, Set<string>>();
+
+/** Adds the lines a session file left out as unknown format to the import's count, once per session; returns the session. */
+export function countSkippedLines(progress: BackfillProgress, ref: SessionRef, session: SessionInfo, log: (line: string) => void): SessionInfo {
+  const counted = countedSkips.get(progress) ?? new Set<string>();
+  countedSkips.set(progress, counted);
+  if (session.skippedLines && !counted.has(ref.sessionId)) {
+    counted.add(ref.sessionId);
+    progress.skippedLines = (progress.skippedLines ?? 0) + session.skippedLines;
+    log(`backfill: ${ref.path}: ${session.skippedLines} line(s) in an unknown format skipped`);
+  }
+  return session;
 }

@@ -18,6 +18,8 @@ export interface BackfillSource {
   label: string;
   /** The harness (src/harness/registry.ts) whose detected profile roots are this tool's profiles. */
   harnessId: string;
+  /** Past conversations can be imported, but automatic saving never reads this tool. */
+  isImportOnly?: boolean;
   /** Location of the profile a harness root stands for. */
   profile(root: string): ProfileLocation;
   /** Further profile folders the harness detection does not report. */
@@ -28,8 +30,8 @@ export interface BackfillSource {
   scanHead(lines: string[]): { sessionId: string; startedAt: string };
   /** Whether the head must show the session id too before reading stops. */
   headNeedsSessionId: boolean;
-  /** The session id from what the head said (may be empty) and the file name without ".jsonl". */
-  sessionId(fromHead: string, fileName: string): string;
+  /** The session id from what the head said (may be empty), the file name without ".jsonl" and the file path. */
+  sessionId(fromHead: string, fileName: string, path: string): string;
   /** The conversation of one session file in the shape the page renderer takes. */
   parse(ref: SessionRef): Promise<SessionInfo>;
 }

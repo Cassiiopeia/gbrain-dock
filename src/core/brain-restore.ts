@@ -34,7 +34,7 @@ export const planReplacedFolder = (ctx: Pick<Ctx, "now">, brain: string) => `${b
 export function planBrainRestore(ctx: Ctx, from: string): BrainRestorePlan {
   const source = resolve(from);
   const replaced = brainFolderToReplace(ctx);
-  if (replaced.problem) throw new DockError("bad_arguments", linkedBrainMessage(replaced.folder, replaced.problem, replaced.target));
+  if (replaced.problem) throw new DockError("bad_arguments", linkedBrainMessage(replaced.link, replaced.problem, replaced.target));
   const target = replaced.folder;
   if (!existsSync(source) || !statSync(source).isDirectory()) throw new DockError("bad_arguments", `${source} is not a folder`, "gbrain-dock brain restore --from <brain folder (.gbrain)>");
   if (!existsSync(join(source, "config.json")) || !existsSync(join(source, "brain.pglite"))) {

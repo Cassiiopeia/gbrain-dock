@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { BackfillCounts, BackfillFailure, BackfillProgress, BackfillRange } from "../core/contract-backfill.ts";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
-import type { SessionRef } from "./backfill-sources/index.ts";
+import { backfillSource, type SessionRef } from "./backfill-sources/index.ts";
 import type { SessionInfo } from "./backfill-page.ts";
 
 export interface BackfillCheckpoint {
@@ -13,9 +13,30 @@ export interface BackfillCheckpoint {
   progress: BackfillProgress;
   /** Ids of the sessions this import has gone through. */
   doneIds: string[];
-  /** Sessions found without conversation: id to the file's change stamp at that time. Kept across imports. */
-  emptyStamps: Record<string, string>;
+  /** Change stamps of session files, by session id. Kept across imports. */
+  stamps: SessionStamps;
 }
+
+export interface SessionStamps {
+  /** Sessions found without conversation. */
+  empty: Record<string, string>;
+  /** Sessions of an import-only tool as last brought in: a changed file has something new for the next import. */
+  imported: Record<string, string>;
+}
+
+/** True for a session of an import-only tool whose file is not the one last brought in; automatic saving covers the others. */
+export function hasGrownSinceImport(ref: SessionRef, imported: Record<string, string>): boolean {
+  return Boolean(backfillSource(ref.tool).isImportOnly) && imported[ref.sessionId] !== ref.changeStamp;
+}
+
+/** Remembers how a finished session's file looked. */
+function recordStamp(stamps: SessionStamps, ref: SessionRef, kind: "imported" | "existing" | "empty" | "failed"): void {
+  if (kind === "empty") stamps.empty[ref.sessionId] = ref.changeStamp;
+  else delete stamps.empty[ref.sessionId];
+  if (kind !== "failed" && backfillSource(ref.tool).isImportOnly) stamps.imported[ref.sessionId] = ref.changeStamp;
+}
+
+const stringValues = (value: unknown) => Object.fromEntries(Object.entries((value as Record<string, unknown> | undefined) ?? {}).filter(([, stamp]) => typeof stamp === "string")) as Record<string, string>;
 
 export const MAX_FAILURES = 200;
 
@@ -45,12 +66,12 @@ export function readCheckpoint(ctx: Ctx): BackfillCheckpoint | null {
   if (read.state !== "ok" || read.value.version !== 1) return null;
   const progress = read.value.progress as BackfillProgress | undefined;
   if (!progress || typeof progress.state !== "string" || !Array.isArray(read.value.doneIds)) return null;
-  const emptyStamps = Object.fromEntries(Object.entries((read.value.emptyStamps as Record<string, unknown> | undefined) ?? {}).filter(([, stamp]) => typeof stamp === "string")) as Record<string, string>;
-  return { version: 1, progress: { ...idleProgress(), ...progress }, doneIds: (read.value.doneIds as unknown[]).filter((id): id is string => typeof id === "string"), emptyStamps };
+  const stamps = { empty: stringValues(read.value.emptyStamps), imported: stringValues(read.value.importedStamps) };
+  return { version: 1, progress: { ...idleProgress(), ...progress }, doneIds: (read.value.doneIds as unknown[]).filter((id): id is string => typeof id === "string"), stamps };
 }
 
-export function writeCheckpoint(ctx: Ctx, progress: BackfillProgress, doneIds: Iterable<string>, emptyStamps: Record<string, string>): void {
-  writeJsonAtomic(statePath(ctx), { version: 1, progress, doneIds: [...doneIds], emptyStamps }, { indent: 0 });
+export function writeCheckpoint(ctx: Ctx, progress: BackfillProgress, doneIds: Iterable<string>, stamps: SessionStamps): void {
+  writeJsonAtomic(statePath(ctx), { version: 1, progress, doneIds: [...doneIds], emptyStamps: stamps.empty, importedStamps: stamps.imported }, { indent: 0 });
 }
 
 export function recordFailure(progress: BackfillProgress, ref: SessionRef, reason: string, log: (line: string) => void): void {
@@ -64,14 +85,14 @@ function removeFailure(progress: BackfillProgress, failure: BackfillFailure): vo
 }
 
 /** A failed session that turned out fine: it moves from "failed" to what it is (the number gone through stays). */
-export function resolveFailure(progress: BackfillProgress, emptyStamps: Record<string, string>, ref: SessionRef, failure: BackfillFailure, kind: "imported" | "existing" | "empty"): void {
+export function resolveFailure(progress: BackfillProgress, stamps: SessionStamps, ref: SessionRef, failure: BackfillFailure, kind: "imported" | "existing" | "empty"): void {
   removeFailure(progress, failure);
   const row = (progress.perProfile[ref.profileId] ??= emptyCounts());
   for (const counts of [progress, row]) {
     counts.failed = Math.max(0, counts.failed - 1);
     counts[kind]++;
   }
-  if (kind === "empty") emptyStamps[ref.sessionId] = ref.changeStamp;
+  recordStamp(stamps, ref, kind);
 }
 
 /** A failed session whose file is missing is removed from the counts of the import. */
@@ -87,7 +108,7 @@ export function dropFailure(progress: BackfillProgress, failure: BackfillFailure
 }
 
 /** Counts one finished session in the totals and its profile's row, remembers it, and updates the estimated finish. */
-export function countOutcome(progress: BackfillProgress, doneIds: Set<string>, emptyStamps: Record<string, string>, runMark: { at: number; done: number }, ref: SessionRef, kind: "imported" | "existing" | "empty" | "failed", log: (line: string) => void): void {
+export function countOutcome(progress: BackfillProgress, doneIds: Set<string>, stamps: SessionStamps, runMark: { at: number; done: number }, ref: SessionRef, kind: "imported" | "existing" | "empty" | "failed", log: (line: string) => void): void {
   const row = (progress.perProfile[ref.profileId] ??= emptyCounts());
   for (const counts of [progress, row]) {
     counts[kind]++;
@@ -99,8 +120,7 @@ export function countOutcome(progress: BackfillProgress, doneIds: Set<string>, e
     }
   }
   doneIds.add(ref.sessionId);
-  if (kind === "empty") emptyStamps[ref.sessionId] = ref.changeStamp;
-  else delete emptyStamps[ref.sessionId];
+  recordStamp(stamps, ref, kind);
   const sinceRun = Date.now() - runMark.at;
   const doneInRun = progress.done - runMark.done;
   progress.etaAt = doneInRun >= 10 && sinceRun > 30_000 ? new Date(Date.now() + (sinceRun / doneInRun) * (progress.total - progress.done)).toISOString() : null;

@@ -19,10 +19,11 @@ import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 import { compareGbrainVersions, isSameBuild, isSameCommit, readInstalledGbrain, type GbrainBuild } from "./gbrain-build.ts";
 import { brainDir, inspectBrain } from "./brain.ts";
 import { findRollbackTarget, isBrainBackupPath, listBackups, type GbrainBackup } from "./gbrain-backup.ts";
-import { discardCopy, restoreBackup, MissingLinkTargetError } from "./gbrain-restore.ts";
+import { discardCopy, restoreBackup } from "./gbrain-restore.ts";
 import { fileHolders } from "./file-holders.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { withTlsFallback } from "./tls.ts";
+import { LinkedBrainError, type LinkedBrainProblem } from "./linked-brain.ts";
 
 export * from "./gbrain-build.ts";
 export * from "./gbrain-backup.ts";
@@ -60,8 +61,8 @@ export interface GbrainUpdateResult {
   replacedBrainDir?: string | null;
   /** A program holds files the recovery has to move: the server stays off and the next start tries again. */
   isWaitingForHolder?: boolean;
-  /** The brain folder is a link whose target is not there: the server stays off and the next start tries again. */
-  isWaitingForLinkTarget?: boolean;
+  /** The linked brain cannot be replaced yet: the server stays off and the next start tries again. */
+  linkedBrainProblem?: LinkedBrainProblem;
   /** The brain was used after an interrupted job of an earlier version: nothing was restored, the person decides. */
   isRestoreChoiceNeeded?: boolean;
   /** A failed or cut update left the PostgreSQL database as the new version made it; this backup holds it from before. */
@@ -279,11 +280,12 @@ export function clearInProgressMarker(ctx: Ctx): void {
   rmSync(gbrainUpdateMarkerPath(ctx), { force: true });
 }
 
-/** A recovery that could not run (a held file, a missing link target): the marker stays, so the next start tries again and no server starts before that. */
+/** A recovery that could not run (a held file, a linked brain out of reach): the marker stays, so the next start tries again and no server starts before that. */
 export function heldRecoveryReason(ctx: Pick<Ctx, "stateDir">): string | null {
   const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
   if (read.state !== "ok") return null;
-  if (typeof read.value.missingLinkTarget === "string") return `an interrupted update could not be undone: ${read.value.missingLinkTarget}`;
+  const linked = read.value.linkedBrain as { reason?: string } | undefined;
+  if (linked) return `an interrupted update could not be undone: ${linked.reason}`;
   return read.value.isWaitingForHolder === true ? "an interrupted update could not be undone because a program holds its files; close it, then start GBrain-Dock again" : null;
 }
 
@@ -291,6 +293,46 @@ const isHeldFile = (error: unknown) => {
   const cause = (error as Error).cause as NodeJS.ErrnoException | undefined;
   return ["gbrain_files_in_use", "EBUSY", "EPERM", "EACCES", "ENOTEMPTY"].includes(cause?.code ?? "");
 };
+
+/**
+ * After a restore that failed: when what stopped it is the person's to clear (a held file, a linked brain), the marker
+ * stays waiting and the answer is what to add to the error. null for any other failure; the caller decides then.
+ */
+export async function keepMarkerWaiting(ctx: Ctx, backup: GbrainBackup, error: unknown): Promise<string | null> {
+  const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
+  if (read.state !== "ok") return null;
+  // Why an earlier try stopped is not carried over to this one
+  const marker = { ...read.value, isWaitingForHolder: undefined, linkedBrain: undefined };
+  if (error instanceof LinkedBrainError) {
+    writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { ...marker, linkedBrain: { problem: error.problem, reason: error.message } });
+    return "";
+  }
+  if (!isHeldFile(error)) return null;
+  writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { ...marker, isWaitingForHolder: true });
+  const holders = await fileHolders([backup.manifest.globalDir, backup.manifest.brainDir]);
+  return `; ${holders.length ? `held by ${holders.join(", ")}` : "a program holds its files"}: close it, then start GBrain-Dock again`;
+}
+
+/** A new update would write its own journal over the one a recovery is waiting on. */
+export function refuseWhileRecoveryWaits(ctx: Pick<Ctx, "stateDir">): void {
+  const held = heldRecoveryReason(ctx);
+  if (held) throw new DockError("restore_needed", held, "clear what it names, then start gbrain-dock again");
+}
+
+/** After a job: its journal goes, unless one still waits (that is what the next start recovers from). */
+export function settleMarker(ctx: Pick<Ctx, "stateDir">, outcome: GbrainUpdateResult): GbrainUpdateResult {
+  if (heldRecoveryReason(ctx)) return { ...outcome, ...waitingFields(ctx) };
+  rmSync(gbrainUpdateMarkerPath(ctx), { force: true });
+  return outcome;
+}
+
+/** What the screen says about a waiting marker; nothing when none waits. */
+function waitingFields(ctx: Pick<Ctx, "stateDir">): Pick<GbrainUpdateResult, "isWaitingForHolder" | "linkedBrainProblem"> {
+  const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
+  if (read.state !== "ok") return {};
+  const linked = read.value.linkedBrain as { problem?: LinkedBrainProblem } | undefined;
+  return { ...(read.value.isWaitingForHolder === true && { isWaitingForHolder: true }), ...(linked && { linkedBrainProblem: linked.problem }) };
+}
 
 /** After a backup that failed and was removed; one that still holds the package keeps its marker. */
 export function clearMarkerOfRemovedBackup(ctx: Ctx): void {
@@ -325,18 +367,10 @@ export async function recoverInterruptedUpdate(ctx: Ctx): Promise<string | null>
     rebind = await restoreBackup(ctx, backup, { onReplacedBrainKept: (path) => (replacedBrainDir = path) });
   } catch (e) {
     // Recorded, so the screen says it and offers the rollback; the backup stays.
-    let held = "";
-    const isLinkTargetMissing = e instanceof MissingLinkTargetError;
-    // Why the last try stopped is not carried over to this one
-    const kept = { ...marker, isWaitingForHolder: undefined, missingLinkTarget: undefined };
-    if (isHeldFile(e)) {
-      writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { ...kept, isWaitingForHolder: true });
-      const holders = await fileHolders([backup.manifest.globalDir, backup.manifest.brainDir]);
-      held = `; ${holders.length ? `held by ${holders.join(", ")}` : "a program holds its files"}: close it, then start GBrain-Dock again`;
-    } else if (isLinkTargetMissing) writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { ...kept, missingLinkTarget: errorMessage(e) });
-    else clearInProgressMarker(ctx);
+    const held = await keepMarkerWaiting(ctx, backup, e);
+    if (held === null) clearInProgressMarker(ctx);
     writeUpdateState(ctx, {
-      lastResult: { action, state: "failed", isWaitingForHolder: !!held, isWaitingForLinkTarget: isLinkTargetMissing, from: null, to: null, at: ctx.now().toISOString(), error: `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}${held}`, steps: [`restore failed: ${errorMessage(e)}`] },
+      lastResult: { action, state: "failed", ...waitingFields(ctx), from: null, to: null, at: ctx.now().toISOString(), error: `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}${held ?? ""}`, steps: [`restore failed: ${errorMessage(e)}`] },
     });
     throw e;
   }

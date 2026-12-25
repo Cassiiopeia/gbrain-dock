@@ -104,6 +104,7 @@ async function restoreOverDamaged(ctx: Ctx, deps: BackupDeps, backup: Backup, ur
 export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: RestoreRequest, connection: ConnectionSteps): Promise<{ setAside: string | null; keptDamagedConfig: string | null }> {
   const backup = listBrainBackups(ctx).find((known) => known.name === request.name);
   if (!backup) throw new BackupRefusal("incomplete", "this backup is not there or was not finished");
+  if (backup.hasNoBrain) throw new BackupRefusal("noContent", "this backup holds only a link to the brain folder, not a copy of it");
   const installed = await gbrainVersion(deps.runner(ctx));
   if (compareGbrainVersions(backup.gbrainVersion, installed) > 0) {
     throw new BackupRefusal("olderGbrain", `this backup was made with gbrain ${backup.gbrainVersion}; the installed ${installed} is older`, { backup: backup.gbrainVersion, installed });
@@ -112,7 +113,7 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
   const replaced = brainFolderToReplace(ctx);
   if (replaced.problem) {
     const reason = replaced.problem === "missing" ? "linkedBrainMissing" : "linkedBrainNotWritable";
-    throw new BackupRefusal(reason, linkedBrainMessage(replaced.folder, replaced.problem, replaced.target), { target: replaced.target });
+    throw new BackupRefusal(reason, linkedBrainMessage(replaced.link, replaced.problem, replaced.target), { target: replaced.target });
   }
   // A damaged config.json of the brain in use has nothing to carry over: the backup's settings apply
   const current = inspectBrain(ctx);

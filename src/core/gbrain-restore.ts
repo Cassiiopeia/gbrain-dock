@@ -4,15 +4,16 @@
 // Any failure before the read check puts the set-aside copy back. The backup folder is removed by the caller
 // (discardBackup) once the whole job is done.
 
-import { cpSync, existsSync, lstatSync, readlinkSync, rmSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { cpSync, existsSync, rmSync } from "node:fs";
+import { join, resolve, sep } from "node:path";
 import { inspectBrain } from "./brain.ts";
 import { describeRebind, rebindRelocatedSources } from "./brain-rebind.ts";
 import type { Ctx } from "./context.ts";
 import { errorMessage } from "./errors.ts";
 import { readJsonObject, stamp, writeJsonAtomic } from "./fsutil.ts";
-import { moveDir, type GbrainBackup } from "./gbrain-backup.ts";
+import { hasBrainCopy, moveDir, type GbrainBackup } from "./gbrain-backup.ts";
 import { makeGbrainRunner, type GbrainRunner } from "./gbrain.ts";
+import { folderToReplace, incomingPath, LinkedBrainError } from "./linked-brain.ts";
 
 export interface RestoreOptions {
   gbrain?: GbrainRunner;
@@ -94,36 +95,6 @@ function freeAsideName(ctx: Ctx, path: string): string {
   return name;
 }
 
-/** Where a backup is copied before it takes the live path; a copy left by a cut restore is made again. */
-const incomingPath = (live: string) => `${live}.gbrain-dock-incoming`;
-
-/** A linked brain whose folder is not there. An unplugged disk cannot be told from a deleted folder, so nothing is written. */
-export class MissingLinkTargetError extends Error {
-  constructor(link: string, target: string) {
-    super(`${link} links to ${target}, which is not there; connect that disk or put the folder back, then start GBrain-Dock again (nothing was changed)`);
-  }
-}
-
-const isLink = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
-
-/** Where a link leads (a link to a link too; bounded so a loop ends). */
-function followLinks(path: string): string {
-  let target = path;
-  for (let hop = 0; hop < 8 && isLink(target); hop++) target = resolve(dirname(target), readlinkSync(target));
-  return target;
-}
-
-/** The folder a linked brain points at: a restore replaces what is in it and the link stays. */
-export function linkedTarget(path: string): string {
-  // A link above the brain folder that leads nowhere
-  for (let parent = dirname(path); parent !== dirname(parent); parent = dirname(parent))
-    if (isLink(parent) && !existsSync(parent)) throw new MissingLinkTargetError(parent, followLinks(parent));
-  const target = followLinks(path);
-  // Also missing when a restore was cut between its two moves: then the copy it was bringing in is beside it
-  if (target !== path && !existsSync(target) && !existsSync(incomingPath(target))) throw new MissingLinkTargetError(path, target);
-  return target;
-}
-
 interface Swap {
   live: string;
   /** Where the live folder went; null when there was none. */
@@ -158,9 +129,11 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
   const gbrain = opts.gbrain ?? makeGbrainRunner(ctx);
   // A backup of 0.16.2 may have lost its package folder to a half-done restore: the installed one stays then.
   const isPackageIncluded = existsSync(join(dir, "package"));
-  const isBrainIncluded = isUsableBrain(join(dir, "brain"));
-  // Resolved before anything moves
-  const brainLive = isBrainIncluded ? linkedTarget(manifest.brainDir) : manifest.brainDir;
+  const isBrainIncluded = hasBrainCopy(join(dir, "brain"));
+  // Resolved before anything moves: a linked brain is replaced where it really is, or nothing is
+  const replaced = isBrainIncluded ? folderToReplace(manifest.brainDir) : null;
+  if (replaced?.problem) throw new LinkedBrainError(replaced.problem, replaced.link, replaced.target);
+  const brainLive = replaced?.folder ?? manifest.brainDir;
   const parts = [
     ...(isPackageIncluded ? [{ source: join(dir, "package"), live: manifest.globalDir }] : []),
     ...(isBrainIncluded ? [{ source: join(dir, "brain"), live: brainLive }] : []),

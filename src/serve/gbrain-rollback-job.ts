@@ -7,10 +7,11 @@ import { errorMessage } from "../core/errors.ts";
 import { writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import {
-  canReadBrain, clearInProgressMarker, createBackup, discardCopy, heldRecoveryReason, isUsableBrain, linkedTarget, locateGbrainPackage, pruneBackups,
+  canReadBrain, clearInProgressMarker, createBackup, discardCopy, isUsableBrain, keepMarkerWaiting, locateGbrainPackage, pruneBackups,
   readInstalledGbrain, restoreBackup, writeInProgressMarker, writeVersionRecord, KEEP_BACKUPS,
   type GbrainBackup, type GbrainBuild, type GbrainPackageLocation, type GbrainUpdateResult,
 } from "../core/gbrain-update.ts";
+import { folderToReplace, linkedBrainMessage } from "../core/linked-brain.ts";
 import type { VerifyInput } from "./gbrain-verify.ts";
 import type { Phase } from "./gbrain-updater.ts";
 
@@ -38,12 +39,9 @@ export async function runRollback(
   run.setPhase("backup", steps);
   let current: GbrainBackup;
   let isCurrentReadable = false;
-  // Before the journal is rewritten: with the linked brain folder gone, the recovery that waits for it stays as it is
-  try {
-    linkedTarget(job.target.manifest.brainDir);
-  } catch (e) {
-    return { ...result("aborted", errorMessage(e)), isWaitingForLinkTarget: !!heldRecoveryReason(ctx) };
-  }
+  // Before the journal is rewritten: with the linked brain out of reach, a recovery that waits for it stays as it is
+  const replaced = folderToReplace(job.target.manifest.brainDir);
+  if (replaced.problem) return result("aborted", linkedBrainMessage(replaced.link, replaced.problem, replaced.target));
   try {
     // The current state becomes a backup too, so the rollback itself can be undone (and no data is lost).
     current = await createBackup(ctx, location, "rollback");
@@ -77,7 +75,8 @@ export async function runRollback(
     if (!isCurrentReadable) {
       // Still not restored: said as such, so the screen keeps asking for the rollback
       if (!isTargetInPlace) steps.push(`restore failed: ${reason}`);
-      return result("failed", reason);
+      const held = await keepMarkerWaiting(ctx, job.target, e);
+      return result("failed", `${reason}${held ?? ""}`);
     }
     const restoreError = await run.restoreAfterFailure(ctx, current, steps, job.harnessBefore);
     return result("failed", restoreError ? `${reason}; ${restoreError}` : `${reason}; the state before the rollback was restored`);

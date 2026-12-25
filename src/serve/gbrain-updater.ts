@@ -19,7 +19,7 @@ import { SingleFlight } from "../core/single-flight.ts";
 import { isInside } from "../maintenance/doc-discover-paths.ts";
 import { getSecret } from "../core/secrets.ts";
 import {
-  checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, clearMarkerOfRemovedBackup, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
+  checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, clearMarkerOfRemovedBackup, gbrainTarget, keepMarkerWaiting, refuseWhileRecoveryWaits, settleMarker, installGbrainRef, isUpdateWanted, listBackups,
   isGbrainInstalledByDock, locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, restoreBackup,
   runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
@@ -123,6 +123,7 @@ export class GbrainUpdater {
   /** forRollback: a missing brain or package is what the rollback repairs. */
   private async preflight(ctx: Ctx, forRollback = false): Promise<{ token: string; bun: string }> {
     refuseWhileBrainHalfMade(ctx);
+    if (!forRollback) refuseWhileRecoveryWaits(ctx);
     if (this.progress) throw new DockError("already_running", `a gbrain ${this.progress.action} is already ${this.progress.phase === "queued" ? "queued" : "running"}`, "gbrain-dock gbrain-update  (progress)");
     if (!forRollback && !locateGbrainPackage(ctx)) throw new DockError("gbrain_not_installed", "gbrain is not installed as a bun global package; gbrain-dock updates only that install", "gbrain-dock setup --apply");
     if (!forRollback && !inspectBrain(ctx).initialized) throw new DockError("brain_not_initialized", "the brain is not initialized; the update verifies a running brain", "gbrain-dock setup --apply");
@@ -227,7 +228,7 @@ export class GbrainUpdater {
       const health = await probeHealth(ctx.config.port, { fetch: this.deps.fetch, host: ctx.config.bind, timeoutMs: 5000 });
       outcome.steps.push(health.ok ? `server healthy after restore (${health.version})` : "server not healthy after restore");
     }
-    clearInProgressMarker(ctx);
+    outcome = settleMarker(ctx, outcome);
     writeUpdateState(ctx, { lastResult: outcome });
     this.progress = null;
     this.log(`gbrain ${outcome.action} ${outcome.state}${outcome.error ? `: ${outcome.error}` : ""}${outcome.serverDownMs != null ? ` (server stopped ${(outcome.serverDownMs / 1000).toFixed(1)} s)` : ""}`);
@@ -276,7 +277,7 @@ export class GbrainUpdater {
     } catch (e) {
       // The restore itself failed: the backup folder stays for a manual restore and the result says so.
       steps.push(`restore failed: ${errorMessage(e)}`);
-      return `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}`;
+      return `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}${(await keepMarkerWaiting(ctx, backup, e)) ?? ""}`;
     }
   }
 
@@ -289,9 +290,7 @@ export class GbrainUpdater {
     };
   }
 
-  private runner(ctx: Ctx): GbrainRunner {
-    return (this.deps.gbrain ?? makeGbrainRunner)(ctx);
-  }
+  private runner = (ctx: Ctx): GbrainRunner => (this.deps.gbrain ?? makeGbrainRunner)(ctx);
 
   private async runUpdate(ctx: Ctx, job: UpdateJob): Promise<GbrainUpdateResult> {
     const steps: string[] = [];

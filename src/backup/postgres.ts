@@ -1,6 +1,7 @@
 // The PostgreSQL half of a backup: dump, read the dump back, restore into an empty database.
 // The password goes through a password file that is removed afterwards, never a command line.
 
+import { m } from "../core/i18n.ts";
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -17,7 +18,7 @@ const escapeField = (text: string) => text.replace(/[\\:]/g, (found) => `\\${fou
 
 export function parsedUrl(databaseUrl: string) {
   const read = readDatabaseUrl(databaseUrl);
-  if (!read) throw new DockError("bad_request", "the database address cannot be read");
+  if (!read) throw new DockError("bad_request", m("rare.badAddress"));
   return read;
 }
 
@@ -49,7 +50,7 @@ async function run(ctx: Ctx, databaseUrl: string, password: string, argv: string
         for (const line of lines) onLine(line.replace(/\r$/, ""));
       }
     }
-    if ((await child.exited) !== 0) throw new DockError("internal", (await errors).trim().split("\n").filter(Boolean).slice(0, 2).join(" ") || "PostgreSQL program failed");
+    if ((await child.exited) !== 0) throw new DockError("internal", (await errors).trim().split("\n").filter(Boolean).slice(0, 2).join(" ") || m("rare.postgresFailed"));
     return output;
   } finally {
     rmSync(passwordFile, { force: true });

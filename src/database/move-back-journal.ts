@@ -1,6 +1,7 @@
 // What a move back leaves on disk while it runs, and how the next start undoes or finishes it.
 // Plain file moves only, so it works without gbrain or PostgreSQL.
 
+import { m } from "../core/i18n.ts";
 import { existsSync, lstatSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -51,14 +52,15 @@ export function unfinishedMoveBackHold(ctx: Ctx): Error | null {
   const read = readJsonObject(journalPath(ctx));
   if (read.state !== "ok") return new Error(unreadableJournalMessage(ctx));
   const { asideDir, failure } = read.value as Partial<Journal>;
-  return new Error(`a restore or move could not be undone${failure ? ` (${failure})` : ""}. Fix that, then quit GBrain-Dock and start it again${asideDir ? `; the previous brain is in ${asideDir}` : ""}`);
+  const said = failure ? m("rare.notUndoneWhy", { failure }) : m("rare.notUndone");
+  return new Error(asideDir ? `${said}. ${m("rare.previousBrain", { dir: asideDir })}` : said);
 }
 
 /** The record named the previous brain's folder: without it the person has to look, so the folders and the steps are said. */
 function unreadableJournalMessage(ctx: Ctx): string {
   const asides = listAsideFolders(brainDir(ctx)).map((folder) => folder.path);
-  const found = asides.length ? `Folders set aside beside it, newest first: ${asides.join(", ")}` : "No set-aside folder was found beside it";
-  return `a restore or move could not be undone: its record ${journalPath(ctx)} cannot be read. Check that the brain in ${brainDir(ctx)} is the one you want. ${found}. Then remove the record and start GBrain-Dock again`;
+  const where = { record: journalPath(ctx), brain: brainDir(ctx) };
+  return asides.length ? m("rare.journalUnreadable", { ...where, folders: asides.join(", ") }) : m("rare.journalUnreadableNoAside", where);
 }
 
 /** The queue jobs that write into the brain by themselves; a restore or move (gbrain_cli) still runs, it is the way out. */
@@ -85,7 +87,7 @@ export async function recoverMoveBack(ctx: Ctx, proc: ProcessOps = realProcessOp
   const journal = read.state === "ok" ? (read.value as unknown as Journal) : null;
   // A pid can belong to another program after a restart: only a live Dock keeps the folders
   if (journal && journal.pid !== process.pid && proc.isAlive(journal.pid) && isDockCommand(await proc.commandLine(journal.pid))) {
-    throw new DockError("already_running", `a move to the built-in database is still running in gbrain-dock (pid ${journal.pid}); end it and start again`);
+    throw new DockError("already_running", m("rare.moveRunning", { pid: journal.pid }));
   }
   rmSync(exportFolder(ctx), { recursive: true, force: true });
   if (!journal) return false;
@@ -105,7 +107,7 @@ export async function recoverMoveBack(ctx: Ctx, proc: ProcessOps = realProcessOp
 function putOldBrainBack(journal: Journal): void {
   // A disk that is out looks like a rename that never happened: the journal has to stay until the folders can be seen
   for (const folder of [journal.asideDir, journal.brainDir]) {
-    if (folder && !existsSync(dirname(folder))) throw new Error(`${dirname(folder)} is not there; connect that disk (nothing was changed)`);
+    if (folder && !existsSync(dirname(folder))) throw new Error(m("rare.diskGone", { dir: dirname(folder) }));
   }
   if (journal.isNewFolder) {
     restoreFolderMarks(journal.marks);

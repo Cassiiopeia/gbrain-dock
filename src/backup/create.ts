@@ -1,6 +1,7 @@
 // "Back up now" for both engines. The brain folder is copied (and the database dumped) while the server is
 // stopped; the copy is opened and counted afterwards, and only a matching one gets its final name.
 
+import { m } from "../core/i18n.ts";
 import type { Action } from "../core/action-log.ts";
 import { keepingBrainSettings } from "./brain-settings-guard.ts";
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -78,7 +79,7 @@ export function assertSameCounts(expected: Record<string, number>, found: Record
 /** Source folders of this brain that lie outside its own folder. */
 async function outsideSourceFolders(runner: GbrainRunner, brain: string): Promise<string[]> {
   const run = await runner.run(["sources", "list", "--json"]);
-  if (run.exitCode !== 0) throw new DockError("internal", "gbrain could not list the sources");
+  if (run.exitCode !== 0) throw new DockError("internal", m("rare.listSources"));
   const { sources } = run.json as { sources: { local_path: string | null }[] };
   return sources.flatMap((source) => (source.local_path && !isInsideFolder(brain, source.local_path) && existsSync(source.local_path) ? [source.local_path] : []));
 }

@@ -1,6 +1,7 @@
 // The copy kept before gbrain-dock's own data is deleted: settings and tool-connection records, and the brain when it goes too.
 // Size and free disk space are checked first; with too little room nothing is deleted.
 
+import { m } from "../core/i18n.ts";
 import { damagedDatabaseFolders } from "../database/kept-copies.ts";
 import { SESSION_COPY_DIRECTORY } from "../maintenance/session-copies.ts";
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, statfsSync, statSync } from "node:fs";
@@ -113,7 +114,7 @@ export function assertCopied(from: string, to: string): void {
     const copy = join(to, name);
     const sourceStat = lstatSync(source);
     if (sourceStat.isDirectory()) assertCopied(source, copy);
-    else if (sourceStat.isFile() && (!existsSync(copy) || statSync(copy).size !== sourceStat.size)) throw new DockError("internal", `the backup copy is not complete: ${copy}; nothing was deleted`);
+    else if (sourceStat.isFile() && (!existsSync(copy) || statSync(copy).size !== sourceStat.size)) throw new DockError("internal", m("rare.copyIncomplete", { file: copy }));
   }
 }
 

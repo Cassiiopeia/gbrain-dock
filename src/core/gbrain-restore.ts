@@ -4,6 +4,7 @@
 // Any failure before the read check puts the set-aside copy back. The backup folder is removed by the caller
 // (discardBackup) once the whole job is done.
 
+import { m } from "./i18n.ts";
 import { cpSync, existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { inspectBrain } from "./brain.ts";
@@ -142,7 +143,7 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
     ...(isPackageIncluded ? [{ source: join(dir, "package"), live: manifest.globalDir }] : []),
     ...(isBrainIncluded ? [{ source: join(dir, "brain"), live: brainLive }] : []),
   ];
-  if (!parts.length) throw new Error(`${dir} holds neither a brain nor the gbrain package`);
+  if (!parts.length) throw new Error(m("rare.emptyBackup", { dir }));
   const swaps: Swap[] = [];
   // A linked brain without its folder was cut off by an earlier restore (folderToReplace refuses every other missing
   // one); an empty folder is what a failed retry of it, or the person, left there
@@ -161,7 +162,7 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
       await move(incoming, live);
     }
     // Read check
-    if (isBrainIncluded && !(await canReadBrain(ctx, gbrain))) throw new Error("the restored brain cannot be read");
+    if (isBrainIncluded && !(await canReadBrain(ctx, gbrain))) throw new Error(m("rare.restoredUnreadable"));
   } catch (e) {
     // Back to the folders as they were; the reason is rethrown with what could not be undone
     const left = await undoSwaps(swaps, move, remove);

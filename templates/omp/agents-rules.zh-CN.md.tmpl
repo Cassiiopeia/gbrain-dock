@@ -1,0 +1,14 @@
+## GBrain（{{TOOLS}} 共用知识库）
+[omp]- MCP 服务器 `gbrain`（{{MCP_URL}}），由 {{SERVER}} 持续运行。管理页面：{{UI_URL}}
+[pi]- gbrain 服务器（{{MCP_URL}}）由 {{SERVER}} 持续运行。管理页面：{{UI_URL}}。pi 使用内置的 MCP 客户端调用 gbrain 工具（`mcp__gbrain__*`）：常用工具直接可见，其余用 tool_search 查找。如果看不到工具，用 `pi mcp list` 检查连接（认证失败 = {{SERVER}} 的令牌已更换），并自行运行 `{{CLI}} harness apply --apply`。gbrain-memory 扩展只负责自动检索和保存对话。
+[recall]- **先检索**：处理故障、排错、以前的工作、任务编号（#123456）和“之前做过”之类的请求时，动手前先用 {{QUERY}} 检索 gbrain。gbrain-memory 扩展会在每条消息后附上靠前的结果；不够时自行使用 {{QUERY}}/{{GET_PAGE}}。
+[norecall]- **先检索**：处理故障、排错、以前的工作、任务编号（#123456）和“之前做过”之类的请求时，动手前先用 {{QUERY}} 检索 gbrain，需要时用 {{GET_PAGE}} 读原文。
+  - source：`common` = 排错和工作文档{{DOCS}}，`default` = 记忆（facts）和过去的 {{SESSION_TOOLS}} 对话（slug `sessions/<工具>/<日期>/...`）。
+- **复杂问题用 {{THINK}}**：跨多篇文档或记忆的问题（追查原因、梳理决定经过、检查文档间的冲突和缺漏）用 {{THINK}} 获得带引用的回答（它会调用聊天模型，需要 30–120 秒）。简单的事实或文档查找用 {{QUERY}}；某一对象的卡片、经过或冲突用 {{ENTITY_TOOLS}}。
+- **记住**：以下内容无需要求，直接用 {{REMEMBER}} 保存。每次调用只记一条事实，`entity` 为仓库或任务的 slug（例如 `<仓库名>`、`issue-<编号>`）。
+  - 已确认的故障原因和解决方法
+  - 用户的决定、偏好和纠正（“以后不要做 ~”“按 ~ 方式进行”）
+  - 任务进度的变化（做了什么、做到哪里、下一步是什么）
+- **修改设置**：用户要求修改 {{SERVER}} 设置时，自行运行 `{{CLI}} config --set 键=值` 查看将要发生的变化，然后加 `--apply` 执行。如果 `{{CLI}}` 不在 PATH 中，使用 `%LOCALAPPDATA%\gbrain-dock\gbrain-dock.exe`（Windows）或 `/Applications/GBrain-Dock.app/Contents/MacOS/gbrain-dock`（macOS）。不要让用户编辑 config.json 或输入命令。不要在对话中接收密钥或密码，请引导用户到管理页面（{{UI_URL}}）填写。
+- 不要保存：猜测（未确认的原因）、密码、令牌、API 密钥和个人信息。
+  brain 只在本机（仅 {{BIND}}），但笔记很容易被复制和分享。{{REMEMBER}}（fact）会把疑似秘密的值替换为 `<REDACTED:...>`。较长的笔记请写成页面（{{PAGE_TOOLS}}）。

@@ -7,6 +7,7 @@ import { ok, type CommandResult, type EngineStatus, type QueueSnapshot } from ".
 import type { Ctx } from "../core/context.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { hasSecret } from "../core/secrets.ts";
+import { isBrainConfigDamaged } from "../onboarding/set-up-state.ts";
 import { llmReady, providerNeedsKey } from "../core/llm.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { connectEngine, type EngineClient } from "../serve/client.ts";
@@ -58,6 +59,7 @@ export async function buildEngineStatus(
     apiKey: { stored: hasSecret(ctx, "api-key"), ...(aiKeyRejected() ? { rejected: true } : {}) },
     llm: { ready: llmReady(ctx), needsKey: providerNeedsKey(loadConfig(ctx.stateDir)) },
     isBrainReady: inspectBrain(ctx).initialized,
+    ...(isBrainConfigDamaged(ctx) ? { isBrainConfigDamaged: true } : {}),
     ...(readUpdateState(ctx).isRestoreNeeded ? { isRestoreNeeded: true } : {}),
     queue,
     update: { auto: ctx.config.update.auto, current: VERSION, latest: null },

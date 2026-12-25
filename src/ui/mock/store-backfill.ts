@@ -21,6 +21,7 @@ const SEEDS: Seed[] = [
   { profile: { id: "claude-code|c:/users/me/.claude", tool: "claude-code", label: "Claude Code (.claude)", path: "C:\\Users\\me\\.claude", total: 903, oldest: "2026-03-02", newest: "2026-12-09" }, days: days("2026-12-09", 903, 0.3), existing: 0 },
   { profile: { id: "claude-code|c:/users/me/.claude-work", tool: "claude-code", label: "Claude Code (.claude-work)", path: "C:\\Users\\me\\.claude-work", total: 13, oldest: "2026-11-06", newest: "2026-12-09" }, days: days("2026-12-09", 13, 3), existing: 0 },
   { profile: { id: "codex|c:/users/me/.codex", tool: "codex", label: "Codex (.codex)", path: "C:\\Users\\me\\.codex", total: 28, oldest: "2026-03-19", newest: "2026-12-08" }, days: days("2026-12-08", 28, 8), existing: 0 },
+  { profile: { id: "antigravity|c:/users/me/.gemini", tool: "antigravity", label: "Antigravity (.gemini)", path: "C:\\Users\\me\\.gemini", total: 98, oldest: "2026-08-28", newest: "2026-12-09" }, days: days("2026-12-09", 98, 1), existing: 0 },
 ];
 
 const inRange = (day: string, range: BackfillRange) => (!range.from || day >= range.from) && (!range.to || day <= range.to);

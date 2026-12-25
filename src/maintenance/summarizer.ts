@@ -25,15 +25,12 @@ export function summaryStamp(transcript: string): string {
 
 /** Section titles of a summary, in order, per language; a model that drifts to other titles gets one more try. */
 import { toLanguage } from "../core/i18n.ts";
-import { SUMMARY_LANGUAGES as prompts } from "../core/summary-languages.ts";
-function promptFor(language: Language) {
-  return prompts[toLanguage(language) as keyof typeof prompts] ?? prompts.en;
-}
+import { languageRow, SUMMARY_LANGUAGES as prompts } from "../core/summary-languages.ts";
 export const HEADINGS = Object.fromEntries(Object.entries(prompts).map(([id, row]) => [id, row.HEADINGS]));
 
 /** The summary prompt in the configured language; the transcript follows it directly. */
 export function worklogPrompt(language: Language): string {
-  return promptFor(language).PROMPTS;
+  return languageRow(language).PROMPTS;
 }
 
 /** Scripts that mark a slip when the summary language does not write with them; Latin is in code and names everywhere. */
@@ -43,7 +40,7 @@ const count = (text: string, script: string) => (text.match(new RegExp(`\\p{Scri
 
 /** Letters of a script the language does not use, and the letters of the language's own scripts. */
 function scriptCounts(text: string, language: Language): { foreign: number; native: number } {
-  const own: string[] = promptFor(language).SCRIPTS;
+  const own: string[] = languageRow(language).SCRIPTS;
   const total = (scripts: string[]) => scripts.reduce((sum, script) => sum + count(text, script), 0);
   return { foreign: total(MARKED_SCRIPTS.filter((script) => !own.includes(script))), native: total(own) };
 }
@@ -57,7 +54,7 @@ export function foreignScriptRatio(text: string, language: Language): number {
 /** Problems of one answer: missing headings, plus one when foreign-script text slipped in (more than 3% of the letters and at least 6 of them). */
 function defects(text: string, language: Language): number {
   const isMixed = scriptCounts(text, toLanguage(language)).foreign >= 6 && foreignScriptRatio(text, language) > 0.03;
-  return promptFor(language).HEADINGS.filter((heading) => !text.includes(heading)).length + (isMixed ? 1 : 0);
+  return languageRow(language).HEADINGS.filter((heading) => !text.includes(heading)).length + (isMixed ? 1 : 0);
 }
 
 /** Wraps a summarizer: when the answer lacks the required headings or mixes in a foreign script it asks once more and keeps the better of the two. */
@@ -71,7 +68,7 @@ export function withFormatCheck(summarize: Summarizer, language: Language): Summ
       return first;
     }
     const isMixed = foreignScriptRatio(first, language) > 0.03;
-    const second = await summarize(input + promptFor(language).REPAIR_NOTES + promptFor(language).HEADINGS.join(", ") + (isMixed ? promptFor(language).FOREIGN_NOTES : ""), (model) => (secondModel = model));
+    const second = await summarize(input + languageRow(language).REPAIR_NOTES + languageRow(language).HEADINGS.join(", ") + (isMixed ? languageRow(language).FOREIGN_NOTES : ""), (model) => (secondModel = model));
     const better = defects(second, language) < defects(first, language);
     const model = better ? secondModel : firstModel;
     if (model) onModel?.(model);

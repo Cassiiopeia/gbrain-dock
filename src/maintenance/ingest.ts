@@ -1,7 +1,7 @@
 // Document import pieces of maintenance: which folders go to which source, which changed, and running one gbrain CLI step.
 
-import { readdirSync, statSync, realpathSync } from "node:fs";
-import { extname, join, relative, resolve } from "node:path";
+import { realpathSync } from "node:fs";
+import { join, resolve } from "node:path";
 import type { AppConfig } from "../core/config.ts";
 import { expandDocsPath, pathKey } from "../core/docs-folders.ts";
 import type { Ctx } from "../core/context.ts";
@@ -10,9 +10,10 @@ import type { ImportCounts, MaintenanceStep } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
 import { explainFailure } from "../core/failure-reason.ts";
 import { appendRotating, rotateLogFile } from "../core/log-rotate.ts";
-import { readJsonObject, sha256, writeJsonAtomic } from "../core/fsutil.ts";
+import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
+import { scanFolder, type FolderScan, type UnreadablePart } from "./folder-read.ts";
 
 export interface IngestTarget {
   source: string;
@@ -37,6 +38,10 @@ export interface IngestStateEntry {
   /** Last failed attempt (import failed, folder missing); cleared by the next success. */
   error?: string;
   errorAt?: string;
+  /** The last failure was a folder that could not be read, whole or in part; it is over as soon as a scan reads it all. */
+  isUnreadable?: boolean;
+  /** Fingerprint of what could be read when only part of the folder was imported; while it stays the same there is nothing new to import. */
+  partFingerprint?: string;
 }
 
 export const EMBED_ARGS = ["embed", "--stale"];
@@ -81,60 +86,6 @@ export function ingestTargets(config: AppConfig, filter: TargetFilter = {}): Ing
   return out;
 }
 
-/** Skipped while fingerprinting: dot folders (.git, .obsidian ...) and node_modules. */
-function isSkippedDir(name: string): boolean {
-  return name.startsWith(".") || name === "node_modules";
-}
-
-export interface FolderScan {
-  fingerprint: string;
-  /** Files with one of the extensions. */
-  docCount: number;
-}
-
-/**
- * sha256 over the sorted "relativePath|size|mtimeMs" of the documents under the folder, and how many there are;
- * null when the folder is missing. Without extensions every file counts; excluded subfolders are left out.
- */
-export function scanFolder(folder: string, opts: { extensions?: string[]; exclude?: string[] } = {}): FolderScan | null {
-  try {
-    if (!statSync(folder).isDirectory()) return null;
-  } catch {
-    // Missing folder: no fingerprint.
-    return null;
-  }
-  const extensions = opts.extensions?.length ? opts.extensions.map((ext) => ext.toLowerCase()) : null;
-  const excluded = new Set((opts.exclude ?? []).map(pathKey));
-  const lines: string[] = [];
-  const walk = (dir: string) => {
-    let entries;
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      // Unreadable subfolder: left out, gbrain import would not read it either.
-      return;
-    }
-    for (const entry of entries) {
-      const path = join(dir, entry.name);
-      const rel = relative(folder, path).replace(/\\/g, "/");
-      if (entry.isDirectory()) {
-        if (!isSkippedDir(entry.name) && !excluded.has(pathKey(rel))) walk(path);
-      } else if (entry.isFile()) {
-        if (extensions && !extensions.includes(extname(entry.name).toLowerCase())) continue;
-        try {
-          const stat = statSync(path);
-          lines.push(`${rel}|${stat.size}|${Math.trunc(stat.mtimeMs)}`);
-        } catch {
-          // Removed between listing and stat: it is simply not part of the folder now.
-        }
-      }
-    }
-  };
-  walk(folder);
-  lines.sort();
-  return { fingerprint: sha256(lines.join("\n")), docCount: lines.length };
-}
-
 /** scanFolder's fingerprint alone, over every file. */
 export function folderFingerprint(folder: string): string | null {
   return scanFolder(folder)?.fingerprint ?? null;
@@ -159,20 +110,36 @@ function updateState(ctx: Ctx, change: (targets: Record<string, IngestStateEntry
 
 export type ChangedTarget = IngestTarget & FolderScan;
 export type UnchangedTarget = IngestTarget & { docCount: number };
+export type UnreadableTarget = IngestTarget & { unreadable: UnreadablePart; partFingerprint?: string };
+
+export interface TargetPlan {
+  changed: ChangedTarget[];
+  unchanged: UnchangedTarget[];
+  missing: IngestTarget[];
+  /** Nothing to import: the folder itself cannot be read, or the part that can be read is imported already. */
+  unreadable: UnreadableTarget[];
+}
 
 /** Split targets by whether their documents changed since the last successful import. */
-export function changedTargets(ctx: Ctx, targets: IngestTarget[]): { changed: ChangedTarget[]; unchanged: UnchangedTarget[]; missing: IngestTarget[] } {
+export function changedTargets(ctx: Ctx, targets: IngestTarget[]): TargetPlan {
   const state = readIngestState(ctx);
   const changed: ChangedTarget[] = [];
   const unchanged: UnchangedTarget[] = [];
   const missing: IngestTarget[] = [];
+  const unreadable: UnreadableTarget[] = [];
   for (const target of targets) {
     const scan = scanFolder(target.folder, { extensions: target.extensions, exclude: target.exclude });
+    const last = state[targetKey(target)];
     if (scan === null) missing.push(target);
-    else if (state[targetKey(target)]?.fingerprint === scan.fingerprint) unchanged.push({ ...target, docCount: scan.docCount });
+    // The folder itself: nothing was read, so what is known about its readable part stays
+    else if (scan.unreadable?.path === "") unreadable.push({ ...target, unreadable: scan.unreadable, partFingerprint: last?.partFingerprint });
+    else if (scan.unreadable && last?.partFingerprint === scan.fingerprint) unreadable.push({ ...target, unreadable: scan.unreadable, partFingerprint: scan.fingerprint });
+    // Partly read: the last full count stays
+    else if (scan.unreadable) changed.push({ ...target, ...scan, docCount: last?.docCount ?? scan.docCount });
+    else if (last?.fingerprint === scan.fingerprint) unchanged.push({ ...target, docCount: scan.docCount });
     else changed.push({ ...target, ...scan });
   }
-  return { changed, unchanged, missing };
+  return { changed, unchanged, missing, unreadable };
 }
 
 /** Record a successful import of the target with the scan taken before it ran. */
@@ -198,12 +165,23 @@ export function markUnchanged(ctx: Ctx, list: UnchangedTarget[]): void {
       entry.counts = { imported: 0, unchanged: target.docCount, failed: 0, skipped: 0 };
       delete entry.error;
       delete entry.errorAt;
+      delete entry.isUnreadable;
+      delete entry.partFingerprint;
     }
   });
 }
 
 /** Record a failed attempt; the last successful import (fingerprint, time) stays. */
 export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string, counts?: ImportCounts, docCount?: number): void {
+  recordFailure(ctx, target, error, { counts, docCount });
+}
+
+/** Record a folder that could not be read, whole or in part; partFingerprint only when everything readable is imported. */
+export function markUnreadable(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string, part: { counts?: ImportCounts; docCount?: number; partFingerprint?: string }): void {
+  recordFailure(ctx, target, error, { ...part, isUnreadable: true });
+}
+
+function recordFailure(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string, { counts, docCount, isUnreadable, partFingerprint }: Pick<IngestStateEntry, "counts" | "docCount" | "isUnreadable" | "partFingerprint">): void {
   updateState(ctx, (targets) => {
     const key = targetKey(target);
     const entry = targets[key] ?? { source: target.source, folder: target.folder, fingerprint: "", importedAt: "" };
@@ -211,6 +189,10 @@ export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "fold
     entry.counts = counts;
     entry.error = error;
     entry.errorAt = ctx.now().toISOString();
+    if (isUnreadable) entry.isUnreadable = true;
+    else delete entry.isUnreadable;
+    if (partFingerprint) entry.partFingerprint = partFingerprint;
+    else delete entry.partFingerprint;
     targets[key] = entry;
   });
 }

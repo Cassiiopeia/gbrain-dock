@@ -1,5 +1,6 @@
 // "Restore" never overwrites: the brain in use is set aside, the backup takes its place, a PostgreSQL dump goes
 // into an empty database. A failure or a cut-off puts the old folder back (the journal of the move back).
+// A damaged database of Dock's own is built beside and switched instead (database/private-server-restore.ts).
 
 import { cpSync, existsSync, renameSync } from "node:fs";
 import { join } from "node:path";

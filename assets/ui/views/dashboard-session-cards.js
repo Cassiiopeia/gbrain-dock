@@ -1,17 +1,17 @@
-// Dashboard concept cards: document index, session storage, session summary. Each card shows its own state.
+// Dashboard concept rows: document index, session storage, session summary. Each row shows its own state.
 
 import { isFeatureOn } from "../features.js";
 import { explainIssue, isOnlyResumable } from "./run-advice.js";
 import { summaryIssueTest } from "./summarize-progress.js";
 import { LOCALE, t } from "../i18n.js";
 import { apiFetch, esc, relativeTimeHtml, renderCurrentView, showToast } from "../core.js";
-import { actionButton, componentCardHtml } from "./status-rows.js";
+import { dashboardRowHtml } from "./status-rows.js";
 
-const navButton = (view, label, problem) => actionButton({ iconName: problem ? "wrench" : "arrowRight", ariaLabel: label, cls: problem ? "btn-primary" : "", attrs: `data-nav-view="${view}"` });
+const navAction = (view, label) => ({ label, attrs: `data-nav-view="${view}"` });
 
 function failedRow(id, concept, name, message, view, label) {
   const row = { id, concept, name, health: "degraded", state: t("dashboardSessionCards.checkFailed"), note: message, fix: null, stop: false };
-  return { row, html: componentCardHtml(row, { extraActions: navButton(view, label, false) }) };
+  return { row, html: dashboardRowHtml(row, { extraActions: [navAction(view, label)] }) };
 }
 
 /** Short text for the index part of the last run (import and search preparation). */
@@ -27,7 +27,7 @@ function indexRunText(run) {
   return parts.join(" · ");
 }
 
-/** Document index card: registered folders and the last import and search preparation result. */
+/** Document index row: registered folders and the last import and search preparation result. */
 export function indexCard(folders, progress, errorMessage) {
   if (errorMessage) return failedRow("index", "index", t("dashboardSessionCards.indexName"), errorMessage, "folders", t("dashboardSessionCards.openIndex"));
   const list = Array.isArray(folders) ? folders : [];
@@ -43,21 +43,21 @@ export function indexCard(folders, progress, errorMessage) {
   const lines = [esc(folderText), last ? t("dashboardSessionCards.recent", { time: relativeTimeHtml(run.finishedAt ?? run.startedAt), text: esc(last) }) : ""];
   const status = indexingCount > 0 && health === "running" ? "progress" : undefined;
   const row = { id: "index", concept: "index", name: t("dashboardSessionCards.indexName"), health, state, status, lines, note: [folderText, last].filter(Boolean).join(" · "), fix: null, stop: false };
-  return { row, html: componentCardHtml(row, { extraActions: navButton("folders", health !== "running" ? t("dashboardSessionCards.fixIndex") : t("dashboardSessionCards.openIndex"), health !== "running") }) };
+  return { row, html: dashboardRowHtml(row, { extraActions: [navAction("folders", health !== "running" ? t("dashboardSessionCards.fixIndex") : t("dashboardSessionCards.openIndex"))] }) };
 }
 
-/** Session storage card: whether conversations are saved, how many sessions gbrain holds, when the last one was saved. */
+/** Session storage row: whether conversations are saved, how many sessions gbrain holds, when the last one was saved. */
 export function sessionStoreCard(capture, sessions, errorMessage) {
   if (errorMessage) return failedRow("store", "store", t("dashboardSessionCards.storeName"), errorMessage, "sessions", t("dashboardSessionCards.openSessions"));
   const totals = sessions?.totals;
-  // While the feature panel previews saving, the card shows how it will look; nothing is stored yet
+  // While the feature panel previews saving, the row shows how it will look; nothing is stored yet
   const isPreview = isFeatureOn("conversationSaving");
   const auto = isPreview ? { ...capture?.autoSave, isOn: true } : capture?.autoSave;
   const isOff = capture?.sessions === false;
   // Claude Code or Codex is connected but their conversations are not being saved: said here with the button that turns it on
   const isUnsaved = !isOff && auto?.isOn === false && auto.tools.length > 0;
   const isEmpty = totals && totals.sessions === 0;
-  // No tool to save from: nothing is promised, the card says so and whether saving is on
+  // No tool to save from: nothing is promised, the row says so and whether saving is on
   const hasNoTool = !isOff && auto?.hasConnectedTool === false;
   // Every connected tool is left to gbrain's own hooks: the line below says that, and no save of ours is promised
   const isLeftToHooks = auto?.toolsWithOwnHooks.length > 0 && auto.tools.length === 0;
@@ -69,8 +69,8 @@ export function sessionStoreCard(capture, sessions, errorMessage) {
   if (isPreview) lines.unshift(esc(t("features.panel.previewNote")));
   if (auto?.toolsWithOwnHooks.length) lines.push(esc(t("dashboardSessionCards.ownHooksNote", { tools: auto.toolsWithOwnHooks.join(", ") })));
   const row = { id: "store", concept: "store", name: t("dashboardSessionCards.storeName"), health, state, status: isOff ? "off" : undefined, lines, note, soft: true, fix: null, stop: false };
-  const turnOn = isUnsaved ? `<button class="btn btn-primary btn-xs" type="button" data-autosave-on>${esc(t("dashboardSessionCards.turnOn"))}</button>` : "";
-  return { row, html: componentCardHtml(row, { extraActions: turnOn + (hasNoTool ? navButton("harnesses", t("dashboardSessionCards.connectTool"), true) : navButton("sessions", t("dashboardSessionCards.openSessions"), health !== "running" || isEmpty)) }) };
+  const turnOn = isUnsaved ? [{ label: t("dashboardSessionCards.turnOn"), attrs: "data-autosave-on" }] : [];
+  return { row, html: dashboardRowHtml(row, { extraActions: [...turnOn, hasNoTool ? navAction("harnesses", t("dashboardSessionCards.connectTool")) : navAction("sessions", t("dashboardSessionCards.openSessions"))] }) };
 }
 
 document.addEventListener("click", (event) => {
@@ -111,7 +111,7 @@ function friendlyIssue(issue) {
   return explainIssue(issue).text;
 }
 
-/** Session summary card: summarized and pending counts, progress, schedule and last result. */
+/** Session summary row: summarized and pending counts, progress, schedule and last result. */
 export function sessionSummaryCard(capture, progress, sessions, errorMessage) {
   if (errorMessage) return failedRow("summary", "summary", t("dashboardSessionCards.summaryName"), errorMessage, "sessions", t("dashboardSessionCards.openSessions"));
   const run = progress?.run;
@@ -119,7 +119,7 @@ export function sessionSummaryCard(capture, progress, sessions, errorMessage) {
   const failedCount = summary?.failed ?? 0;
   const totals = sessions?.totals;
   const isWorking = Boolean(progress?.isRunning && summary && (summary.phase === "reading" || summary.phase === "summarizing"));
-  // Only the summary's own problems; import and embed problems belong to the index card
+  // Only the summary's own problems; import and embed problems belong to the index row
   const issues = run ? run.issues.filter(summaryIssueTest(run)) : [];
   const hasIssues = Boolean(run && !progress.isRunning && ((issues.length > 0 && !isOnlyResumable(issues)) || failedCount > 0));
   const stop = summary?.stoppedBy;
@@ -136,5 +136,5 @@ export function sessionSummaryCard(capture, progress, sessions, errorMessage) {
   const status = isQueued ? "waiting" : stop && !isWorking ? "onHold" : undefined;
   const isProblem = hasIssues;
   const row = { id: "summary", concept: "summary", name: t("dashboardSessionCards.summaryName"), health, state, status, lines, note, soft: !hasIssues && !stop, fix: null, stop: false };
-  return { row, html: componentCardHtml(row, { extraActions: navButton("sessions", isProblem ? t("dashboardSessionCards.fixSessions") : t("dashboardSessionCards.openSessions"), isProblem) }) };
+  return { row, html: dashboardRowHtml(row, { extraActions: [navAction("sessions", isProblem ? t("dashboardSessionCards.fixSessions") : t("dashboardSessionCards.openSessions"))] }) };
 }

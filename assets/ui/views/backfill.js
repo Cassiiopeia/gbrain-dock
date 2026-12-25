@@ -12,7 +12,7 @@ import { isAiMissing } from "./ai-connection.js";
 
 const POLL_MS = 1500;
 const PREVIEW_DELAY_MS = 350;
-const BADGE = { omp: "omp", pi: "pi", "claude-code": "CC", codex: "CX" };
+const BADGE = { omp: "omp", pi: "pi", "claude-code": "CC", codex: "CX", antigravity: "AG" };
 const ACTIVE = new Set(["running", "stopping", "paused"]);
 const num = (value) => Number(value ?? 0).toLocaleString(LOCALE);
 
@@ -99,6 +99,7 @@ function progressCardHtml(progress, labels, hasNoAi) {
       ${bar}
       ${countsHtml(progress)}
       ${retrying}
+      ${progress.skippedLines ? `<div class="muted">${t("backfill.skippedLines", { count: num(progress.skippedLines) })}</div>` : ""}
       ${progress.message ? `<div class="sum-banner" role="status">${esc(progress.message)}</div>` : ""}
       ${active && progress.current ? `<div class="muted bf-current">${t("backfill.currentPrefix")} <span class="mono">[${esc(progress.current.tool)}]</span> ${esc(progress.current.title)}</div>` : ""}
       ${profileProgressHtml(progress, labels)}

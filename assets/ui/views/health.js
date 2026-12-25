@@ -7,7 +7,7 @@ import { icon } from "../icons.js";
 import { heroCardHtml } from "./dashboard-cards.js";
 import { evaluateDashboard } from "./dashboard-state.js";
 import { SEMANTIC_OFF_TEXT, pollFlow } from "./flow.js";
-import { componentCardHtml, componentIcon, handleRowClick, rowHtml } from "./status-rows.js";
+import { componentIcon, dashboardRowHtml, handleRowClick, rowHtml } from "./status-rows.js";
 import { showFailedBody, skelBars, skelBody } from "../loader.js";
 
 const HEALTH_REFRESH_MS = 30_000;
@@ -88,19 +88,19 @@ function installCardHtml(extra, extraProblems) {
 }
 
 function heroHtml(state, { status, health, flow }) {
-  return heroCardHtml({ status, health, flow, problemNames: state.problemNames, maintenance: state.maintenance, isDatabaseOff: state.isDatabaseOff, isKeyMissing: state.setup.kind === "setup", isWaiting: state.isWaiting });
+  return heroCardHtml({ status, health, flow, problemNames: state.problemNames, problemRowIds: state.problemRowIds, maintenance: state.maintenance, isDatabaseOff: state.isDatabaseOff, isKeyMissing: state.setup.kind === "setup", isWaiting: state.isWaiting });
 }
 
-/** Cards under three headings; a group without cards is left out. */
+/** Rows under three headings; a group without rows is left out. */
 function cardGroupsHtml(state) {
   const groups = [
-    ["health.groupEngine", state.core.filter((row) => row.id !== "harness").map((row) => componentCardHtml(row))],
+    ["health.groupEngine", state.core.filter((row) => row.id !== "harness").map((row) => dashboardRowHtml(row))],
     ["health.groupKnowledge", state.cards.map((card) => card.html)],
-    ["health.groupConnections", state.core.filter((row) => row.id === "harness").map((row) => componentCardHtml(row))],
+    ["health.groupConnections", state.core.filter((row) => row.id === "harness").map((row) => dashboardRowHtml(row))],
   ];
   return groups
     .filter(([, cards]) => cards.length)
-    .map(([key, cards]) => `<h2 class="dash-group-title">${t(key)}</h2><section class="dash-grid" aria-label="${t(key)}">${cards.join("")}</section>`)
+    .map(([key, cards]) => `<h2 class="dash-group-title">${t(key)}</h2><ul class="card dash-list" aria-label="${t(key)}">${cards.join("")}</ul>`)
     .join("");
 }
 
@@ -274,7 +274,9 @@ export async function mountHealthCard(signal, hooks = {}, attempt = 0) {
     card.addEventListener("click", (event) => {
       const navButton = event.target.closest("[data-nav-view]");
       if (navButton) return void navigateTo(navButton.dataset.navView);
-      const rowButton = event.target.closest("[data-row-check], [data-row-stop], [data-row-fix]");
+      const rowButton = event.target.closest("[data-row-check], [data-row-stop], [data-row-fix], [data-row-restart]");
+      const gotoButton = event.target.closest("[data-goto-row]");
+      if (gotoButton) return void card.querySelector(`[data-card="${gotoButton.dataset.gotoRow}"]`)?.focus();
       if (rowButton) return void withBusy(rowButton, () => handleRowClick(rowButton));
       const repairButton = event.target.closest('[data-health-action="repair"]');
       if (repairButton) void startRepair(card, hooks, repairButton);

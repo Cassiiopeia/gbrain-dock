@@ -25,7 +25,7 @@ function failedBannerText(flow, step) {
 /**
  * Whether setup is really still pending: { pending, kind, text }. Pending only when the brain does not exist yet, an install
  * step is missing, or the install is running or stalled. Repairing an install that is already complete, or a finished
- * flow, is not pending (the hero shows that progress).
+ * flow, is not pending (the hero shows that progress). A damaged brain settings file is a problem, not a missing install.
  */
 export function setupState({ flow, health, status, maintenance = null } = {}) {
   if (status?.isJoinOnly || status?.keptAsIs) return NO_SETUP;
@@ -35,7 +35,8 @@ export function setupState({ flow, health, status, maintenance = null } = {}) {
   }
   const items = new Map((health?.items ?? []).map((item) => [item.id, item]));
   // No health result yet: unknown.
-  const installMissing = items.size ? INSTALL_STEP_IDS.some((id) => items.get(id)?.ok === false) : null;
+  // A damaged settings file is not a missing install: running setup again is not the way out
+  const installMissing = items.size ? INSTALL_STEP_IDS.some((id) => items.get(id)?.ok === false && !items.get(id).isConfigDamaged) : null;
   if (flow?.status === "running") {
     const isSetup = installMissing === null ? flow.trigger !== "repair" : installMissing;
     return isSetup ? { pending: true, kind: "running", text: t("dashboardState.setupRunning", { pct: flow.pct }) } : NO_SETUP;
@@ -51,7 +52,7 @@ export function setupState({ flow, health, status, maintenance = null } = {}) {
   return installMissing ? { pending: true, kind: "install", text: t("dashboardState.setupIncomplete") } : NO_SETUP;
 }
 
-/** The gbrain server card while an automatic run has it stopped: shown as waiting, not as broken. */
+/** The gbrain server row while an automatic run has it stopped: shown as waiting, not as broken. */
 function maintenanceRow(row, maintenance) {
   return { ...row, health: "maintenance", state: t("dashboardState.autoRunning"), note: t("dashboardState.serverPaused"), tooltip: maintenanceSentence(maintenance), fix: null, stop: false };
 }
@@ -88,9 +89,10 @@ export function evaluateDashboard({ health, flow, status, progressResult, extras
     ];
   }
   const extraProblems = built.extra.filter((row) => row.health !== "running" && !row.soft).length;
-  const problemNames = [...core, ...cards.map((card) => card.row)]
-    .filter((row) => row && row.health !== "running" && row.health !== "maintenance" && !row.soft && !(status?.serverStarting && row.id === "gbrain"))
-    .map((row) => row.name);
+  const problemRows = [...core, ...cards.map((card) => card.row)]
+    .filter((row) => row && row.health !== "running" && row.health !== "maintenance" && !row.soft && !(status?.serverStarting && row.id === "gbrain"));
+  const problemNames = problemRows.map((row) => row.name);
+  const problemRowIds = problemRows.map((row) => row.id);
   if (extraProblems) problemNames.push(t("dashboardState.installAndConnections"));
-  return { maintenance, isDatabaseOff, core, cards, extra: built.extra, extraProblems, problemNames, isWaiting: !extras, setup: setupState({ flow, health, status, maintenance }) };
+  return { maintenance, isDatabaseOff, core, cards, extra: built.extra, extraProblems, problemNames, problemRowIds, isWaiting: !extras, setup: setupState({ flow, health, status, maintenance }) };
 }

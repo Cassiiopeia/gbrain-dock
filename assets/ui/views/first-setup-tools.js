@@ -6,9 +6,9 @@ import { artSlotHtml } from "./first-setup-art.js";
 import { t } from "../i18n.js";
 
 /** Real product names by harness id (the picture is a neutral asset icon, vendor logos are not used). */
-export const TOOL_NAMES = { "claude-code": "Claude Code", codex: "Codex", omp: "omp", pi: "pi" };
+export const TOOL_NAMES = { "claude-code": "Claude Code", codex: "Codex", omp: "omp", pi: "pi", antigravity: "Antigravity" };
 /** Mark of each tool: asset id (drawing slot) > line icon until it is drawn. */
-export const TOOL_ICONS = { "claude-code": "toolClaudeCode", codex: "toolCodex", omp: "toolOmp", pi: "toolPi" };
+export const TOOL_ICONS = { "claude-code": "toolClaudeCode", codex: "toolCodex", omp: "toolOmp", pi: "toolPi", antigravity: "toolAntigravity" };
 const TOOL_ORDER = Object.keys(TOOL_NAMES);
 /** Connection states that mean the tool already has a gbrain entry of its own, which a plain connect leaves as it is. */
 const OWN_ENTRY_STATES = new Set(["user", "official", "modified", "mixed"]);

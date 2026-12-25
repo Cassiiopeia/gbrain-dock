@@ -26,6 +26,7 @@ export function mapFolderEntries(statuses: DocsFolderStatus[]): DocsFolderEntry[
       status: target.status,
       ...(target.changed ? { changed: true } : {}),
       ...(target.error ? { error: redactText(target.error) } : {}),
+      ...(target.isUnreadable ? { isUnreadable: true } : {}),
     }));
     const counts = folders.map((folder) => folder.docCount).filter((count): count is number => count !== null);
     const times = folders.map((folder) => folder.lastIndexedAt).filter((time): time is string => !!time).sort();
@@ -44,6 +45,7 @@ export function mapFolderEntries(statuses: DocsFolderStatus[]): DocsFolderEntry[
     };
     if (failed?.error) row.error = folders.length > 1 ? `${failed.path}: ${failed.error}` : failed.error;
     else if (row.status === "missing") row.error = folders[0].error;
+    if (failed?.isUnreadable) row.isUnreadable = true;
     if (entry.wildcard && !folders.length) {
       row.status = "missing";
       row.error = m("engine-maintenance.01");

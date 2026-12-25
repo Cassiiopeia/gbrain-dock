@@ -1,7 +1,40 @@
 # Changelog
 
-**Current version:** 0.40.3  
-**Last updated:** 2026-12-25T02:54:21Z  
+**Current version:** 0.41.1  
+**Last updated:** 2026-12-25T06:30:12Z  
+
+---
+
+## [0.41.1] - 2026-12-25
+
+**PR:** #663  
+
+**Bug Fixes**
+- When a documents folder without permissions stops the search server, the screen names the folder and how to fix it.
+- Automatic memory notices in omp and pi appear in Japanese and Chinese too.
+- The remaining "embedding" wording now says semantic search.
+- A dashboard row no longer prints the same reason twice.
+
+**Chores**
+- Cleanup of stale comments and CI runs.
+
+---
+
+## [0.41.0] - 2026-12-25
+
+**PR:** #656  
+
+**New Features**
+- Settings shows changed recommended values next to the current ones; only what you press changes, and it can be undone.
+
+**Improvements**
+- The dashboard is a short list; only items that need attention open with their fix.
+- New drawings for the first run, the guide and empty screens.
+- The backup section says to keep a copy elsewhere and shows the folder.
+
+**Bug Fixes**
+- A document folder that cannot be read shows the reason and the last count instead of 0 documents.
+- A damaged brain settings file shows as a problem with a way to the backups instead of the first setup.
 
 ---
 

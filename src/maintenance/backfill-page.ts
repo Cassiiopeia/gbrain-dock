@@ -19,6 +19,8 @@ export interface SessionInfo {
   cwd: string;
   name: string;
   entries: readonly unknown[];
+  /** Lines of the session file in a format this version does not know. */
+  skippedLines?: number;
 }
 
 export type RenderPage = (tool: string, session: SessionInfo) => { slug: string; content: string } | null;

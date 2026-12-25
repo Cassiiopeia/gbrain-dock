@@ -1,4 +1,4 @@
-// Data mapping, HTML rendering and button actions for the dashboard component cards and the install/connection check list.
+// Data mapping, HTML rendering and button actions for the dashboard component rows and the install/connection check list.
 
 import { icon, statusIcon } from "../icons.js";
 import { apiFetch, esc, features, navigateTo, relativeTimeHtml, renderCurrentView, showToast } from "../core.js";
@@ -11,7 +11,7 @@ const OPTIONAL_ITEMS = new Set(["ollama", "ollama-model"]);
 /** Pairs engine components with always-on check items (the same target is never shown twice). */
 const PAIRED_ITEM = { gbrain: "serve", ollama: "ollama", embedding: "ollama-model", llm: "api-key" };
 
-// The only status words a card can show; everything more specific is the value line under it
+// The only status words a row can show; everything more specific is the value line under it
 const HEALTH_STATUS = { running: "healthy", degraded: "attention", error: "problem", stopped: "off", maintenance: "progress" };
 const STATUS_PILL = { healthy: "pill-ok", attention: "pill-warn", problem: "pill-err", progress: "pill-info", waiting: "pill-info", onHold: "pill-warn", off: "pill-muted" };
 const MAX_CARD_LINES = 2;
@@ -30,12 +30,6 @@ export function componentIcon(id) {
 /** Square icon-only button. The name is always provided via aria-label and tooltip (title). */
 export function actionButton({ iconName, ariaLabel, cls = "", attrs = "" }) {
   return `<button class="btn btn-icon btn-xs ${cls}" type="button" ${attrs} aria-label="${esc(ariaLabel)}" title="${esc(ariaLabel)}">${icon(iconName, { size: 15 })}</button>`;
-}
-
-/** The only per-card check button is the AI connection (it sends a real request to the model). Other states follow the top refresh and auto-refresh. */
-function checkButton(row) {
-  if (row.id !== "llm") return "";
-  return actionButton({ iconName: "shieldOk", ariaLabel: t("statusRows.testAiConnection"), cls: "btn-ghost", attrs: `data-row-check="${esc(row.id)}"` });
 }
 
 /** Keeps the last AI connection test result when leaving and returning to the dashboard. */
@@ -82,7 +76,9 @@ function componentRow(rawComponent, item) {
   const component = rawComponent.id === "llm" ? effectiveLlm(rawComponent) : rawComponent;
   const itemProblem = item && !item.ok ? cleanDetail(item.detail) : "";
   const metric = componentMetric(component);
-  const note = [metric, itemProblem && !metric.includes(itemProblem) ? itemProblem : ""].filter(Boolean).join(" · ");
+  // The check item often repeats the row's own reason behind a prefix: say it once
+  const isRepeated = metric.includes(itemProblem) || (metric !== "" && itemProblem.includes(metric));
+  const note = [metric, isRepeated ? "" : itemProblem].filter(Boolean).join(" · ");
   const health = itemProblem && component.health === "running" ? "degraded" : component.health;
   return {
     id: component.id,
@@ -109,7 +105,7 @@ function itemRow(healthItem) {
     state: healthItem.ok ? t("statusRows.stateOk") : optional ? t("statusRows.stateInactive") : t("statusRows.stateNeedsCheck"),
     note: cleanDetail(healthItem.detail),
     tooltip: cleanDetail(healthItem.detail),
-    fix: healthItem.ok ? null : (ITEM_FIX[healthItem.id] ?? null),
+    fix: healthItem.ok ? null : healthItem.isConfigDamaged ? "backups" : (ITEM_FIX[healthItem.id] ?? null),
     stop: false,
   };
 }
@@ -120,7 +116,7 @@ export function offRow(row) {
   return { ...row, health: "stopped", soft: true, isOffByUser: true, state: t("database.private.offByUser"), note, lines: [esc(note)], tooltip: note, fix: "database-on", stop: false };
 }
 
-/** `core`: components shown as grid cards, `extra`: check items grouped into the install/connection card. */
+/** `core`: components listed as dashboard rows, `extra`: check items grouped into the install/connection card. */
 export function buildRows(status, health) {
   const items = new Map((health?.items ?? []).map((item) => [item.id, item]));
   const used = new Set();
@@ -144,38 +140,70 @@ function fixButton(row) {
   return actionButton({ iconName: FIX_ICON[row.fix] ?? "wrench", ariaLabel: t("statusRows.fixItem", { name: row.name }), cls: "btn-primary", attrs: `data-row-fix="${esc(row.fix)}"` });
 }
 
-/** One card structure: name and status word, one main value, at most two lines, then the action buttons. */
-export function componentCardHtml(row, { extraActions = "" } = {}) {
+/** The menu a person opened: kept while the status is read again every few seconds. */
+let openMenuId = null;
+/** Rows that were problems in the last paint: only a newly broken row opens with motion. */
+let problemRowIds = new Set();
+
+document.addEventListener("click", (event) => {
+  const inside = event.target.closest?.(".row-menu");
+  for (const menu of document.querySelectorAll(".row-menu[open]")) if (menu !== inside) menu.open = false;
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") for (const menu of document.querySelectorAll(".row-menu[open]")) menu.open = false;
+});
+document.addEventListener("toggle", (event) => {
+  const menu = event.target;
+  if (!menu.matches?.(".row-menu")) return;
+  if (menu.open) openMenuId = menu.dataset.menu;
+  else if (openMenuId === menu.dataset.menu && menu.isConnected) openMenuId = null;
+}, true);
+
+const actionText = (action, cls) => `<button class="btn btn-sm ${cls}" type="button" ${action.attrs}>${esc(action.label)}</button>`;
+
+/** The ways out of a row: its fix, its own page, stop, restart and the logs. */
+function rowActions(row, extraActions, isProblem) {
+  const fix = row.fix ? [{ label: t(`statusRows.fix_${row.fix}`), attrs: `data-row-fix="${esc(row.fix)}"` }] : [];
+  const restart = isProblem && row.id === "gbrain" && !row.fix ? [{ label: t("statusRows.restart"), attrs: `data-row-restart="${row.health === "stopped" ? "start" : "restart"}"` }] : [];
+  const stop = row.stop ? [{ label: t("statusRows.stopItem", { name: row.name }), attrs: `data-row-stop="${esc(row.id)}"` }] : [];
+  const check = row.id === "llm" ? [{ label: t("statusRows.testAiConnection"), attrs: `data-row-check="${esc(row.id)}"` }] : [];
+  const logs = { label: t("statusRows.viewLogs"), attrs: 'data-nav-view="logs"' };
+  return { outside: isProblem ? [...fix, ...restart, ...extraActions, logs] : [], menu: isProblem ? [...stop, ...check] : [...extraActions, ...fix, ...stop, ...check, logs] };
+}
+
+/** One row: name, main value, status word, one menu. A row that needs attention is open, with its way out outside the menu. */
+export function dashboardRowHtml(row, { extraActions = [] } = {}) {
   const toneCls = row.isOffByUser ? "" : (CARD_TONE[row.health] ?? "");
-  const stopButton = row.stop ? actionButton({ iconName: "stop", ariaLabel: t("statusRows.stopItem", { name: row.name }), attrs: `data-row-stop="${esc(row.id)}"` }) : "";
-  const actions = [extraActions, stopButton, row.fix ? fixButton(row) : ""].filter(Boolean).join("");
+  const isProblem = toneCls !== "";
   const concept = row.concept ? CONCEPTS[row.concept] : null;
   const iconHtml = concept ? icon(concept.icon, { size: 18 }) : componentIcon(row.id);
-  const iconCls = concept ? "concept-icon" : row.health !== "running" && !row.isOffByUser ? "comp-icon-warn" : "";
   const status = row.status ?? HEALTH_STATUS[row.health] ?? "off";
   const statusText = t(`status.${status}`);
   const value = row.state && row.state !== statusText ? row.state : "";
   const lines = (row.lines ?? [esc(row.note)]).filter(Boolean).slice(0, MAX_CARD_LINES);
+  const summary = value ? esc(value) : (lines[0] ?? "");
+  const details = value ? lines : lines.slice(1);
+  const { outside, menu } = rowActions(row, extraActions, isProblem);
+  const isNewProblem = isProblem && !problemRowIds.has(row.id);
+  if (isProblem) problemRowIds.add(row.id);
+  else problemRowIds.delete(row.id);
   return `
-    <article class="card comp-card ${toneCls}${concept ? ` concept-${row.concept}` : ""}" data-card="${esc(row.id)}">
-      <div class="comp-card-top">
-        <div class="comp-card-head">
-          <span class="comp-icon ${iconCls}" aria-hidden="true">${iconHtml}</span>
-          <div>
-            <h3 class="comp-title"${concept ? ` title="${esc(concept.about)}"` : ""}>${esc(row.name)}</h3>
-          </div>
-        </div>
-        <span class="pill ${STATUS_PILL[status]}">
-          ${statusIcon(row.health)}
-          <span>${esc(statusText)}</span>
-        </span>
+    <li class="dash-row ${toneCls}${concept ? ` concept-${row.concept}` : ""}" data-card="${esc(row.id)}" tabindex="-1">
+      <div class="dash-row-line">
+        <span class="comp-icon ${concept ? "concept-icon" : ""}" aria-hidden="true">${iconHtml}</span>
+        <h3 class="comp-title"${concept ? ` title="${esc(concept.about)}"` : ""}>${esc(row.name)}</h3>
+        <div class="dash-row-value" title="${esc(row.tooltip || row.note)}">${summary}</div>
+        <span class="pill ${STATUS_PILL[status]}">${statusIcon(row.health)}<span>${esc(statusText)}</span></span>
+        ${menu.length ? `<details class="row-menu" data-menu="${esc(row.id)}" ${openMenuId === row.id ? "open" : ""}>
+          <summary class="btn btn-icon btn-xs btn-ghost" aria-label="${esc(t("statusRows.more", { name: row.name }))}" title="${esc(t("statusRows.more", { name: row.name }))}">${icon("more", { size: 16 })}</summary>
+          <div class="row-menu-list">${menu.map((action) => actionText(action, "btn-ghost")).join("")}</div>
+        </details>` : "<span></span>"}
       </div>
-      <div class="comp-metric" title="${esc(row.tooltip || row.note)}">
-        ${value ? `<div class="comp-value">${esc(value)}</div>` : ""}
-        ${lines.map((line) => `<div>${line}</div>`).join("")}
-      </div>
-      <div class="comp-card-tools">${actions}${checkButton(row)}</div>
-    </article>`;
+      ${isProblem ? `<div class="dash-row-detail ${isNewProblem ? "is-new" : ""}">
+        ${details.map((line) => `<div class="muted">${line}</div>`).join("")}
+        <div class="dash-row-actions">${outside.map((action, index) => actionText(action, index === 0 ? "btn-primary" : "")).join("")}</div>
+      </div>` : ""}
+    </li>`;
 }
 
 /** Builds the HTML of a small check row inside the collapsible install/connection card. */
@@ -219,14 +247,17 @@ async function control(path, action, done) {
   await renderCurrentView();
 }
 
-/** Handles button clicks in the cards and the check list. */
+/** Handles button clicks in the dashboard rows and the check list. */
 export async function handleRowClick(button) {
   if (button.dataset.rowCheck) return checkLlm();
+  const restart = button.dataset.rowRestart;
+  if (restart) return control("/api/server/control", restart, t("dashboard.serverActionDone", { action: t(restart === "start" ? "dashboard.actionStart" : "dashboard.actionRestart") }));
   if (button.dataset.rowStop === "ollama") return control("/api/ollama/control", "stop", t("statusRows.ollamaStopped"));
   const fix = button.dataset.rowFix;
   if (fix === "key") return navigateTo("settings", { focusId: "llm-form" });
   if (fix === "harness") return navigateTo("harnesses");
   if (fix === "autostart") return navigateTo("settings", { focusId: "set-autostart" });
+  if (fix === "backups") return navigateTo("settings", { focusId: "set-nav-backup" });
   // The reason and "Try again" are on the database card
   if (fix === "database") return navigateTo("settings", { focusId: "set-sec-database" });
   if (fix === "database-on") {

@@ -1,4 +1,4 @@
-import { toLanguage } from "../core/i18n.ts";
+import { languageRow } from "../core/summary-languages.ts";
 // Claude Code harness, one target per profile: user-scope mcpServers.gbrain in the profile's .claude.json, and the
 // brain-first block in CLAUDE.md (gbrain setup --instructions-only when gbrain is installed, else gbrain-dock's own block).
 // Hooks are only reported: gbrain's as official, Orca's and the user's as other; none are touched.
@@ -128,26 +128,7 @@ function officialArgv(launcher: string, isRemove: boolean): string[] {
 }
 
 export function blockBody(ctx: HarnessCtx): string {
-  if (toLanguage(ctx.config.language) === "ko") {
-    return [
-      "## 메모리: GBrain 먼저 확인",
-      "",
-      "GBrain(`gbrain` MCP 서버)에 이 사용자의 노트, 사람, 프로젝트, 결정 사항이 있다.",
-      "",
-      "- 답하기 전에 GBrain을 먼저 찾는다: 이름·문구는 `search`, 질문은 `query`, 가장 맞는 결과는 `get_page`로 읽는다.",
-      "- 부족한 부분은 다른 도구로 채운다. 결과가 없거나 얕으면 동의어나 정식 명칭으로 다시 찾는다.",
-      "- GBrain 결과는 사용자가 말한 내용을 보탤 뿐 대신하지 않는다. 조회는 한 단계이고, 요청한 일은 끝까지 한다.",
-    ].join("\n");
-  }
-  return [
-    "## Memory: check GBrain first",
-    "",
-    "GBrain (the `gbrain` MCP server) holds this user's notes, people, projects and decisions.",
-    "",
-    "- Before answering, search GBrain first: `search` for names and phrases, `query` for questions, then read the best hit with `get_page`.",
-    "- Fill gaps with your other tools. On an empty or thin result, retry with synonyms or the formal name.",
-    "- Brain results add to what the user told you; they never replace it. A lookup is one step: finish the whole task.",
-  ].join("\n");
+  return languageRow(ctx.config.language).MEMORY_BLOCK.claude;
 }
 
 function otherFindings(profile: ClaudeProfile, userConfig: Record<string, unknown> | null, settings: Record<string, unknown> | null): Finding[] {

@@ -1,14 +1,15 @@
 // Per-folder state of config.docsFolders for the engine API: what the runs recorded in ingest-state.json
 // (document count, last import, last error) plus the run in progress.
 
-import { statSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import type { AppConfig } from "../core/config.ts";
 import type { Ctx } from "../core/context.ts";
 import type { DocsFolderStatus, DocsTargetStatus, MaintenanceRun } from "../core/contract.ts";
 import { isDefaultDocsFolder } from "../core/docs-default.ts";
 import { expandDocsPath, isWildcard, pathKey } from "../core/docs-folders.ts";
-import { readIngestState, scanFolder, targetKey, type IngestStateEntry } from "./ingest.ts";
+import { readIngestState, targetKey, type IngestStateEntry } from "./ingest.ts";
 import { m } from "../core/i18n.ts";
+import { errorCode, isGone, scanFolder, unreadableText, type UnreadablePart } from "./folder-read.ts";
 
 const INGEST_STEPS = new Set(["import", "embed"]);
 
@@ -25,13 +26,18 @@ function isStepOf(detail: string | null, source: string, folder: string): boolea
   return text === prefix || text.startsWith(`${prefix} (`);
 }
 
-function isFolderPresent(folder: string): boolean {
+/** Whether the folder itself can be listed now: "gone", what is unreadable, or null when all is well. */
+function folderProblem(folder: string): "gone" | UnreadablePart | null {
   try {
-    return statSync(folder).isDirectory();
-  } catch {
-    // Missing or unreadable: reported as not found.
-    return false;
+    readdirSync(folder);
+    return null;
+  } catch (error) {
+    return isGone(error) ? "gone" : { code: errorCode(error), path: "", count: 1 };
   }
+}
+
+function showUnreadable(row: DocsTargetStatus, part: UnreadablePart): DocsTargetStatus {
+  return { ...row, status: "error", error: unreadableText(part), isUnreadable: true };
 }
 
 function latest(...times: (string | undefined)[]): string | null {
@@ -55,19 +61,22 @@ function targetStatus(state: IngestStateEntry | undefined, source: string, folde
     row.status = "indexing";
     return row;
   }
-  if (!isFolderPresent(folder)) {
+  const problem = folderProblem(folder);
+  if (problem === "gone") {
     // A folder that is gone is not a failure: the entry stays registered, shown muted with a hint to remove it.
     row.status = "missing";
     row.error = m("docs-status.01");
     return row;
   }
-  if (state?.error && (!lastIndexedAt || (state.errorAt ?? "") >= lastIndexedAt)) {
+  if (problem) return showUnreadable(row, problem);
+  if (state?.error && !state.isUnreadable && (!lastIndexedAt || (state.errorAt ?? "") >= lastIndexedAt)) {
     row.status = "error";
     row.error = state.error;
     return row;
   }
   // Same comparison the next run makes: a folder whose fingerprint differs from the last import has changes waiting.
   const now = scanFolder(folder, scan);
+  if (now?.unreadable) return showUnreadable(row, now.unreadable);
   row.changed = now !== null && state?.fingerprint !== now.fingerprint;
   return row;
 }

@@ -1,5 +1,5 @@
 // The profiles automatic saving watches: connected Claude Code and Codex profiles that no gbrain capture hook covers.
-// omp and pi save through the extension gbrain-dock installs; Cursor conversations are not saved.
+// omp and pi save through the extension gbrain-dock installs; Cursor and Antigravity conversations are not saved.
 
 import { join } from "node:path";
 import type { AutoSaveStatus } from "../core/contract-backfill.ts";
@@ -40,7 +40,7 @@ export async function autoSaveProfiles(ctx: Ctx): Promise<{ watched: ProfileSour
 async function connectedProfiles(ctx: Ctx): Promise<{ tool: string; path: string; label: string }[]> {
   const hctx = await makeHarnessCtx(ctx);
   const choices = readHarnessChoices(ctx.stateDir);
-  const savable = new Set(BACKFILL_SOURCES.map((source) => source.harnessId));
+  const savable = new Set(BACKFILL_SOURCES.filter((source) => !source.isImportOnly).map((source) => source.harnessId));
   return HARNESSES.filter((harness) => savable.has(harness.id)).flatMap((harness) =>
     harness.detect(hctx).filter((target) => isHarnessConnected(ctx.stateDir, target, choices)).map((target) => ({ tool: harness.id, path: target.root, label: target.label })));
 }

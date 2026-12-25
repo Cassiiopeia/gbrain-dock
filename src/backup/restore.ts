@@ -2,6 +2,7 @@
 // into an empty database. A failure or a cut-off puts the old folder back (the journal of the move back).
 // A damaged database of Dock's own is built beside and switched instead (database/private-server-restore.ts).
 
+import { m } from "../core/i18n.ts";
 import { cpSync, existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { planReplacedFolder, restoreBrain } from "../core/brain-restore.ts";
@@ -97,7 +98,7 @@ async function restoreOverDamaged(ctx: Ctx, deps: BackupDeps, backup: Backup, ur
   await rebindAfterRestore(runner);
   const installed = await gbrainVersion(runner);
   if (compareGbrainVersions(installed, backup.gbrainVersion) > 0 && (await runner.run(MIGRATE_ARGS, { timeoutMs: MIGRATE_TIMEOUT_MS })).exitCode !== 0) {
-    throw new DockError("gbrain_migrate_failed", "gbrain could not upgrade the restored brain");
+    throw new DockError("gbrain_migrate_failed", m("rare.upgradeFailed"));
   }
   const keptDamagedConfig = isConfigDamaged ? keepDamagedConfig(ctx, deps, setAside) : null;
   deps.record?.step("connect");
@@ -131,7 +132,7 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
 
   const brain = replaced.folder;
   const folder = backupFolder(ctx, backup.name);
-  if (!existsSync(join(folder, BRAIN_PART, "config.json"))) throw new DockError("internal", "the backup has no brain folder");
+  if (!existsSync(join(folder, BRAIN_PART, "config.json"))) throw new DockError("internal", m("rare.noBrainFolder"));
 
   deps.record?.note("expected", backup.counts);
   return deps.runJob("restore a backup", async () => {
@@ -165,7 +166,7 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
       await restoreBrain(ctx, { from: join(folder, BRAIN_PART), target: brain, setAside, databaseUrl, marks }, runner, async () => {});
       // A newer gbrain upgrades the restored brain before it is counted
       if (compareGbrainVersions(installed, backup.gbrainVersion) > 0 && (await runner.run(MIGRATE_ARGS, { timeoutMs: MIGRATE_TIMEOUT_MS })).exitCode !== 0) {
-        throw new DockError("gbrain_migrate_failed", "gbrain could not upgrade the restored brain; the brain in use was not changed");
+        throw new DockError("gbrain_migrate_failed", m("rare.upgradeFailedKept"));
       }
       deps.record?.step("check");
       if (backup.engine === "pglite") {

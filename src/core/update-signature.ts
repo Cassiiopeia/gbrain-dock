@@ -1,6 +1,7 @@
 // Release signatures: the updater installs only a file signed by a release key that is built into the app.
 // No config value, flag or request changes which keys are trusted.
 
+import { m } from "./i18n.ts";
 import { createPublicKey, verify } from "node:crypto";
 import { DockError } from "./contract.ts";
 import { RELEASES_PAGE } from "./endpoints.ts";
@@ -24,11 +25,11 @@ export interface SignedRelease {
 export const signedText = (version: string, platform: string, sha256: string): Buffer => Buffer.from(`gbrain-dock\n${version}\n${platform}\n${sha256}`);
 
 const refusal = (code: "signature_missing" | "signature_invalid", why: string) =>
-  new DockError(code, `the update was not installed: ${why}. The installed version stays; you can download the new one by hand from ${RELEASES_PAGE}`, RELEASES_PAGE);
+  new DockError(code, m("update.error.notInstalled", { why, page: RELEASES_PAGE }), RELEASES_PAGE);
 
 /** Refused before anything is downloaded. */
 export function assertHasSignature(release: SignedRelease): string {
-  if (!release.signature) throw refusal("signature_missing", `latest.json has no signature for ${release.version} (${release.platform})`);
+  if (!release.signature) throw refusal("signature_missing", m("update.error.signatureMissing", { version: release.version, platform: release.platform }));
   return release.signature;
 }
 
@@ -37,5 +38,5 @@ export async function assertSignedFile(path: string, release: SignedRelease, key
   const signature = Buffer.from(assertHasSignature(release), "base64");
   const text = signedText(release.version, release.platform, await fileSha256Stream(path));
   const isSigned = keys.some((key) => verify(null, text, createPublicKey({ key: Buffer.from(key, "base64"), format: "der", type: "spki" }), signature));
-  if (!isSigned) throw refusal("signature_invalid", `the downloaded file does not match the release signature for ${release.version} (${release.platform})`);
+  if (!isSigned) throw refusal("signature_invalid", m("update.error.signatureMismatch", { version: release.version, platform: release.platform }));
 }

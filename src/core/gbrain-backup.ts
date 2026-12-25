@@ -1,5 +1,6 @@
 // Backups of the brain and the bun global gbrain folder taken before an update or rollback, and their restore.
 
+import { m } from "./i18n.ts";
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { DockError } from "./contract.ts";
@@ -56,7 +57,7 @@ export async function moveDir(from: string, to: string, opts: { retries?: number
       }
       // EBUSY/EPERM/EACCES: a process (an agent's gbrain hook, an editor) holds a file; wait and retry.
       if (attempt >= retries || !["EBUSY", "EPERM", "EACCES", "ENOTEMPTY"].includes(code ?? "")) {
-        throw new DockError("gbrain_files_in_use", `cannot move ${from} to ${to}: ${errorMessage(e)}`, "close programs that run gbrain (agent sessions), then try again");
+        throw new DockError("gbrain_files_in_use", m("rare.filesInUse", { from, to, error: errorMessage(e) }), "close programs that run gbrain (agent sessions), then try again");
       }
       await Bun.sleep(opts.delayMs ?? 500);
     }

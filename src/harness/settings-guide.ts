@@ -21,8 +21,8 @@ function settingsGuideBody(ctx: HarnessCtx): string {
 /** Write the block when the option is on; take back the one gbrain-dock wrote when it is off; otherwise nothing. */
 export function settingsGuideSteps(ctx: HarnessCtx, target: Target, path: string): Step[] {
   if (ctx.config.agentGuide.settings) {
-    return [{ op: "block_upsert", path, id: SETTINGS_BLOCK_ID, style: "html", body: settingsGuideBody(ctx), item: ITEM, summary: "how to change gbrain-dock settings" }];
+    return [{ op: "block_upsert", path, id: SETTINGS_BLOCK_ID, style: "html", body: settingsGuideBody(ctx), item: ITEM, summary: m("harness-step.settingsHowTo") }];
   }
   const isWritten = !!findBlockItem(readReceipt(ctx.stateDir, target.harness, target.root), path, SETTINGS_BLOCK_ID) && findBlock(readText(path) ?? "", SETTINGS_BLOCK_ID, "html") !== null;
-  return isWritten ? [{ op: "block_remove", path, id: SETTINGS_BLOCK_ID, style: "html", item: ITEM, summary: "remove the settings section" }] : [];
+  return isWritten ? [{ op: "block_remove", path, id: SETTINGS_BLOCK_ID, style: "html", item: ITEM, summary: m("harness-step.removeSettings") }] : [];
 }

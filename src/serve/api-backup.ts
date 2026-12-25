@@ -39,7 +39,7 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
   const isBusy = () => run.phase === "backingUp" || run.phase === "restoring";
 
   const start = (action: "backup" | "restore", values: { backup?: string }, task: (ctx: Ctx, backupDeps: BackupDeps) => Promise<Partial<Pick<BackupRun, "keptFolder" | "keptDamagedConfig">>>) => {
-    if (isBusy()) throw new DockError("bad_request", "a backup or restore is already running");
+    if (isBusy()) throw new DockError("bad_request", m("rare.backupBusy"));
     if (isBrainDatabaseOff(deps.requestCtx(false))) throw new DockError("gbrain_unreachable", m("database.offByUser"));
     run = { ...IDLE, phase: action === "backup" ? "backingUp" : "restoring", action };
     const ctx = deps.requestCtx(true);

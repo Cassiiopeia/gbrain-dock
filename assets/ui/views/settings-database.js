@@ -137,7 +137,7 @@ function bodyRows(view, ui) {
   rows.push(...ownRows);
   if (view.owedConnection) rows.push(...owedRows(view.owedConnection));
   // gbrain's own words stay one press away: the sentence is in the person's language
-  const said = run.refusal ? `<div class="set-help">${esc(t(`database.back.reason.${run.refusal.reason}`, run.refusal.values))}</div>` : `<div class="set-help">${esc(t("database.failedOther"))}</div><details class="set-more"><summary class="muted">${esc(t("database.lossDetails"))}</summary><div class="muted">${esc(run.error ?? "")}</div></details>`;
+  const said = run.refusal ? `<div class="set-help">${esc(t(`database.back.reason.${run.refusal.reason}`, run.refusal.values))}</div>` : `<div class="set-help">${esc(t("database.failedOther"))}</div><details class="set-more"><summary class="muted">${esc(t("update.resultDetails"))}</summary><div class="muted">${esc(run.error ?? "")}</div></details>`;
   if (run.phase === "failed") rows.push(note(`<div class="set-label">${esc(t("database.failedTitle"))}</div>${said}`));
   // Without a status the move buttons cannot be offered; everything already known stays, with a way to ask again
   if (view.statusError) rows.push(note(`<div class="set-label">${esc(t("database.statusFailed"))}</div><div class="set-help">${esc(view.statusError)}</div>`), actions(button("db-retry", t("database.retryStatus"))));

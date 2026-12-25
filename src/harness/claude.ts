@@ -3,6 +3,7 @@ import { languageRow } from "../core/summary-languages.ts";
 // brain-first block in CLAUDE.md (gbrain setup --instructions-only when gbrain is installed, else gbrain-dock's own block).
 // Hooks are only reported: gbrain's as official, Orca's and the user's as other; none are touched.
 
+import { m } from "../core/i18n.ts";
 import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { findBlock, normalizeBody } from "../core/blocks.ts";
@@ -229,12 +230,12 @@ function connectionOf(findings: Finding[]): TargetStatus["connection"] {
 async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   const ins = inspect(ctx, target);
   const notes = [
-    `${ins.profile.userConfig} is rewritten by Claude Code while it runs: gbrain-dock changes only mcpServers.gbrain, keeps the file's indentation, and a session saving at the same moment can undo the change (re-run install after closing Claude Code if status still shows it missing).`,
-    "Lifecycle hooks (session-start, stop, session-end, compact) come from gbrain's bootstrap harness lane and are reported, not written, by gbrain-dock; the per-turn rule hook comes with gbrain's brain-first setup.",
+    m("harness-plan.claudeRewrites", { path: ins.profile.userConfig }),
+    m("harness-plan.claudeHooks"),
   ];
-  if (ins.block.hasOfficial && ins.block.dock && ins.block.dock !== "absent") notes.push("both gbrain's and gbrain-dock's brain-first blocks are present: `gbrain-dock harness remove` drops gbrain-dock's copy.");
-  if (ins.hooks.state === "invalid") notes.push(`${ins.profile.settings} is not valid JSON; hooks could not be read.`);
-  if (!ctx.mcp.token) notes.push("no MCP token stored yet: install skips the MCP entry until `gbrain-dock setup` issues one.");
+  if (ins.block.hasOfficial && ins.block.dock && ins.block.dock !== "absent") notes.push(m("harness-plan.bothBlocks"));
+  if (ins.hooks.state === "invalid") notes.push(m("harness-plan.hooksUnread", { path: ins.profile.settings }));
+  if (!ctx.mcp.token) notes.push(m("harness-plan.noTokenNote"));
   return { target, connection: connectionOf(ins.findings), findings: ins.findings, verification: "verified", notes };
 }
 
@@ -246,25 +247,25 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
 
   // MCP entry
   const want = desiredEntry(ctx);
-  if (!want) steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: "no MCP token yet (run gbrain-dock setup first)", summary: "MCP entry not written" });
-  else if (ins.mcp.readState === "invalid") steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: "user config is not valid JSON; fix it by hand", summary: "MCP entry not written" });
-  else if (ins.mcp.state === "modified") steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: "entry edited by hand since gbrain-dock wrote it", summary: "MCP entry left as is" });
-  else if (ins.mcp.state === "managed" && jsonEqual(ins.mcp.current, want)) steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: "already up to date", summary: "MCP entry unchanged" });
+  if (!want) steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.noToken"), summary: m("harness-step.mcpNotWritten") });
+  else if (ins.mcp.readState === "invalid") steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.userConfigInvalid"), summary: m("harness-step.mcpNotWritten") });
+  else if (ins.mcp.state === "modified") steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.entryEdited"), summary: m("harness-step.mcpLeft") });
+  else if (ins.mcp.state === "managed" && jsonEqual(ins.mcp.current, want)) steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.upToDate"), summary: m("harness-step.mcpUnchanged") });
   else if (ins.mcp.state === "foreign") {
     // Only the replace operation (the user pressed the button for this profile) takes over the user's own entry
-    steps.push(op === "replace" ? replaceOwnEntryStep(profile.userConfig, want) : { op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: "a gbrain entry gbrain-dock did not write is present; left as is", summary: "MCP entry left as is" });
+    steps.push(op === "replace" ? replaceOwnEntryStep(profile.userConfig, want) : { op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.foreignPresent"), summary: m("harness-step.mcpLeft") });
   }
-  else steps.push({ op: "json_set", path: profile.userConfig, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.mcp.state === "absent" ? "add mcpServers.gbrain (HTTP)" : "update mcpServers.gbrain" });
+  else steps.push({ op: "json_set", path: profile.userConfig, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.mcp.state === "absent" ? m("harness-step.add", { entry: "mcpServers.gbrain (HTTP)" }) : m("harness-step.update", { entry: "mcpServers.gbrain" }) });
 
   // brain-first instructions
   const body = blockBody(ctx);
   if (ins.block.dock && ins.block.dock !== "absent") {
     const currentBlock = findBlock(readText(profile.claudeMd) ?? "", BRAIN_FIRST_BLOCK_ID, "html");
-    if (ins.block.dock === "modified") steps.push({ op: "skip", item: ITEM_INSTRUCTIONS, path: profile.claudeMd, reason: "gbrain-dock block edited by hand", summary: "brain-first block left as is" });
-    else if (currentBlock && normalizeBody(currentBlock.body) === normalizeBody(body)) steps.push({ op: "skip", item: ITEM_INSTRUCTIONS, path: profile.claudeMd, reason: "already up to date", summary: "brain-first block unchanged" });
-    else steps.push({ op: "block_upsert", path: profile.claudeMd, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: "refresh gbrain-dock's brain-first block" });
+    if (ins.block.dock === "modified") steps.push({ op: "skip", item: ITEM_INSTRUCTIONS, path: profile.claudeMd, reason: m("harness-plan.blockEdited"), summary: m("harness-step.blockLeft") });
+    else if (currentBlock && normalizeBody(currentBlock.body) === normalizeBody(body)) steps.push({ op: "skip", item: ITEM_INSTRUCTIONS, path: profile.claudeMd, reason: m("harness-plan.upToDate"), summary: m("harness-step.blockUnchanged") });
+    else steps.push({ op: "block_upsert", path: profile.claudeMd, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: m("harness-step.blockRefresh") });
   } else if (ins.block.hasOfficial && !(ctx.refreshOfficial && ins.block.officialByDock)) {
-    steps.push({ op: "skip", item: ITEM_INSTRUCTIONS, path: profile.claudeMd, reason: "gbrain's own brain-first block is present", summary: "official block kept" });
+    steps.push({ op: "skip", item: ITEM_INSTRUCTIONS, path: profile.claudeMd, reason: m("harness-plan.officialBlock"), summary: m("harness-step.officialBlockKept") });
   } else {
     const launcher = gbrainLauncher(ctx);
     if (launcher && ctx.gbrain.locate()) {
@@ -275,10 +276,10 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
         env: officialEnv(ctx, profile),
         item: ITEM_INSTRUCTIONS,
         undoArgv: officialArgv(launcher, true),
-        summary: "gbrain setup claude-code --instructions-only: gbrain's brain-first block and per-turn rule hook (MCP entry unchanged)",
+        summary: m("harness-step.officialClaude"),
       });
     } else {
-      steps.push({ op: "block_upsert", path: profile.claudeMd, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: "add gbrain-dock's brain-first block (gbrain is not installed)" });
+      steps.push({ op: "block_upsert", path: profile.claudeMd, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: m("harness-step.blockAddNoGbrain") });
     }
   }
   steps.push(...settingsGuideSteps(ctx, target, profile.claudeMd));

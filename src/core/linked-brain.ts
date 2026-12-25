@@ -1,6 +1,7 @@
 // A brain folder that is a link (~/.gbrain pointing at another folder or disk): a restore replaces what is in the
 // folder it points at and the link stays. Also finds a brain an earlier restore split between the two places.
 
+import { m } from "./i18n.ts";
 import { accessSync, constants, existsSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { listAsideFolders, REPLACED_MARK } from "../database/aside-folder.ts";
@@ -53,9 +54,7 @@ export function linkTargetOf(link: string): string {
 }
 
 export const linkedBrainMessage = (brain: string, problem: LinkedBrainProblem, target: string): string =>
-  problem === "missing"
-    ? `${brain} links to ${target}, which is not there; connect that disk, or make an empty folder there if it was deleted for good, then try again (nothing was changed)`
-    : `${brain} links to ${target}, which cannot be replaced (no write permission, or it is the top folder of a disk); nothing was changed`;
+  problem === "missing" ? m("rare.linkMissing", { brain, target }) : m("rare.linkNotWritable", { brain, target });
 
 export interface SplitBrain {
   /** Holds the database: what is searched */

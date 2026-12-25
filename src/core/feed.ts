@@ -41,7 +41,7 @@ export interface UpdateTrust {
 
 function assertHttps(url: string, isHttpAllowed: boolean | undefined): void {
   if (/^https:\/\//i.test(url) || (isHttpAllowed && /^http:\/\//i.test(url))) return;
-  throw new DockError("bad_source", `updates are downloaded over https only, not from ${url}`, "gbrain-dock config --set update.source=<https url> --apply");
+  throw new DockError("bad_source", m("update.error.badSource", { url }), "gbrain-dock config --set update.source=<https url> --apply");
 }
 
 export function feedUrl(ctx: Ctx, opts: { source?: string; trust?: UpdateTrust } = {}): string {
@@ -94,7 +94,7 @@ export async function httpGet(url: string, setup: FetchSetup, timeoutMs: number)
       // fetch rejects only before an HTTP answer (DNS, connect, TLS, timeout), so every case is "unreachable".
       throw new DockError(
         "feed_unreachable",
-        `cannot reach ${new URL(current).origin}: ${errorMessage(e)}`,
+        m("update.error.unreachable", { url: new URL(current).origin, error: errorMessage(e) }),
         "check the network; behind TLS interception set config.paths.caFile to the network's CA (PEM)",
       );
     }
@@ -104,7 +104,7 @@ export async function httpGet(url: string, setup: FetchSetup, timeoutMs: number)
     }
     return response;
   }
-  throw new DockError("feed_unreachable", `too many redirects from ${url}`);
+  throw new DockError("feed_unreachable", m("update.error.redirects", { url }));
 }
 
 /** The valid entries of the optional platforms table; an entry without an http(s) url or a sha256 is ignored. */
@@ -120,7 +120,7 @@ function parsePlatforms(value: unknown): ReleaseFeed["platforms"] {
 
 export function validateFeed(value: unknown): ReleaseFeed {
   const feed = value as Record<string, unknown> | null;
-  const bad = (why: string) => new DockError("feed_invalid", `latest.json is invalid: ${why}`);
+  const bad = (why: string) => new DockError("feed_invalid", m("update.error.feedInvalid", { why }));
   if (!feed || typeof feed !== "object" || Array.isArray(feed)) throw bad("not a JSON object");
   for (const key of ["version", "url", "sha256"]) if (typeof feed[key] !== "string" || !(feed[key] as string)) throw bad(`missing ${key}`);
   const version = (feed.version as string).replace(/^v/, "");
@@ -145,7 +145,7 @@ export async function fetchFeed(ctx: Ctx, opts: { source?: string; timeoutMs?: n
   if (!response.ok) {
     throw new DockError(
       "feed_unreachable",
-      `GET ${url} answered ${response.status}`,
+      m("setup.error.downloadFailed", { url, status: response.status }),
       response.status === 401 || response.status === 403 || response.status === 404
         ? "no release published yet, or the project is not public (store a read token as secret update-token)"
         : undefined,
@@ -156,7 +156,7 @@ export async function fetchFeed(ctx: Ctx, opts: { source?: string; timeoutMs?: n
     body = await response.json();
   } catch {
     // Any parse failure means the same thing to the user: the feed is not JSON.
-    throw new DockError("feed_invalid", "latest.json is not JSON");
+    throw new DockError("feed_invalid", m("update.error.feedNotJson"));
   }
   return { url, feed: validateFeed(body) };
 }

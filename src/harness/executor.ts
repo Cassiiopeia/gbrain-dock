@@ -1,6 +1,7 @@
 // Applies harness plans: each existing file is backed up before its first change; gbrain-dock overwrites or removes only what
 // its receipt records and still matches; anything gbrain-dock did not write is left as is; invalid JSON is never rewritten.
 
+import { m } from "../core/i18n.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { backupFile, sha256, stamp } from "../core/fsutil.ts";
@@ -38,7 +39,7 @@ export function describePlan(plan: Plan) {
       if (step.op === "json_remove") base.pointer = step.pointer;
       if (step.op === "block_upsert") Object.assign(base, { id: step.id, lines: step.body.split("\n").length });
       if (step.op === "run") Object.assign(base, { argv: step.argv, maintenance: step.maintenance, env: step.env });
-      if (step.op === "skip") base.reason = step.reason;
+      if (step.op === "skip") Object.assign(base, { reason: step.reason, isAlreadyInPlace: step.isAlreadyInPlace, isRefused: "isRefused" in step ? step.isRefused : undefined });
       return base;
     }),
   };
@@ -54,10 +55,10 @@ export function planRemoveFromReceipt(ctx: HarnessCtx, target: Target): Plan {
   const receipt = readReceipt(ctx.stateDir, target.harness, target.root);
   const steps: Step[] = [];
   for (const record of receipt?.items ?? []) {
-    if (record.kind === "file") steps.push({ op: "file_remove", path: record.path, item: record.item, summary: record.adopted ? "restore the original file from backup" : "delete the file gbrain-dock wrote" });
-    else if (record.kind === "json") steps.push({ op: "json_remove", path: record.path, pointer: record.pointer, jsonc: record.jsonc, item: record.item, summary: record.replaced ? "put your own entry back from its backup" : record.previous !== undefined ? "restore the previous entry" : "remove the entry gbrain-dock added" });
-    else if (record.kind === "block") steps.push({ op: "block_remove", path: record.path, id: record.id, style: record.style, item: record.item, summary: record.adopted ? "restore the original section" : "remove the gbrain-dock block" });
-    else if (record.kind === "official" && record.undoArgv) steps.push({ op: "run", argv: record.undoArgv, maintenance: false, env: record.env, item: record.item, summary: "undo with gbrain's own --remove" });
+    if (record.kind === "file") steps.push({ op: "file_remove", path: record.path, item: record.item, summary: record.adopted ? m("harness-step.restoreFile") : m("harness-step.deleteFile") });
+    else if (record.kind === "json") steps.push({ op: "json_remove", path: record.path, pointer: record.pointer, jsonc: record.jsonc, item: record.item, summary: record.replaced ? m("harness-step.putBack") : record.previous !== undefined ? m("harness-step.restorePrevious") : m("harness-step.removeAdded") });
+    else if (record.kind === "block") steps.push({ op: "block_remove", path: record.path, id: record.id, style: record.style, item: record.item, summary: record.adopted ? m("harness-step.restoreSection") : m("harness-step.removeBlock") });
+    else if (record.kind === "official" && record.undoArgv) steps.push({ op: "run", argv: record.undoArgv, maintenance: false, env: record.env, item: record.item, summary: m("harness-step.undoOfficial") });
   }
   return { harness: target.harness, target, operation: "remove", steps, warnings: receipt ? [] : ["no receipt: gbrain-dock has not written anything here"] };
 }

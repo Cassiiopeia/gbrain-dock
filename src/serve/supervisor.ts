@@ -173,7 +173,7 @@ function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, qu
   const onEmbeddingRestored = () => queueStaleEmbed(maintenance);
   const needsApiKey = () => providerNeedsKey(loadConfig(ctx.stateDir));
   const isSetUp = () => inspectBrain(ctx).initialized;
-  const watch = new HealthWatch({ tasks, flow, isSetUp, hasApiKey, needsApiKey, tickMs: watchTickMs, onEmbeddingRestored, steady: new Steady((line) => server.log.write("health", line)), now: ctx.now, log });
+  const watch = new HealthWatch({ tasks, flow, isSetUp, hasApiKey, needsApiKey, tickMs: watchTickMs, onEmbeddingRestored, steady: new Steady((line, level) => server.log.write("health", line, level)), now: ctx.now, log });
   return { flow, watch };
 }
 
@@ -210,7 +210,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
     gate: deps.gbrainUpdate?.gate ?? (() => installGate({ ctx, queue, lastActivityAt: () => server.lastActivityAt() })),
     lastToolCallAt: deps.gbrainUpdate?.lastToolCallAt ?? (() => server.activity.lastExternalToolCallAt()),
     sessionsHold: deps.gbrainUpdate?.sessionsHold ?? (() => globalFolderSessionsHold(ctx, () => [process.pid, ...(server.pid ? [server.pid] : [])])),
-    log: deps.gbrainUpdate?.log ?? ((line) => server.log.write("gbrain-update", line)),
+    log: deps.gbrainUpdate?.log ?? ((line, level) => server.log.write("gbrain-update", line, level)),
   });
   const background = new BackgroundSummaries({
     settings: () => loadConfig(ctx.stateDir).summarize,
@@ -246,7 +246,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
       // Managed omp/pi files follow the running app: a new version brings new extension and MCP entry renders.
       // The server follows the switch only after the first start (that one waits for Ollama); switching off stops it
       toolServer: { start: () => void (jobs.hasApplied && server.start()), stop: () => void server.stop() },
-      toolFileSync: { start: () => void (shouldSyncHarnesses(deps) && syncManagedHarnessesInOrder(ctx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) })) },
+      toolFileSync: { start: () => void (shouldSyncHarnesses(deps) && syncManagedHarnessesInOrder(ctx, { ...deps.harnessSync, log: (line, level) => server.log.write("harness", line, level) })) },
     },
     (line) => server.log.write("existing-gbrain", line),
   );
@@ -290,7 +290,7 @@ async function openEngineApi(ctx: Ctx, deps: SupervisorDeps, token: string, serv
   try {
     const log = makeAppLog(ctx, () => [token]);
     const ui = deps.ui === undefined ? serveUiMount(ctx, token, log) : (deps.ui ?? undefined);
-    return startEngineApi({ ctx, log, token, queue, server, ollama, maintenance, backfill: services.backfill, gbrainUpdate, onboarding: { flow, watch }, syncHarnesses: shouldSyncHarnesses(deps) ? (savedCtx) => syncManagedHarnessesInOrder(savedCtx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) }) : undefined, fetch: deps.fetch, reg: deps.reg, shutdown, loadUpdate: deps.loadUpdate, selfUpdate, ui, applyJobPolicy: () => services.jobs.apply() }, ctx.config.uiPort);
+    return startEngineApi({ ctx, log, token, queue, server, ollama, maintenance, backfill: services.backfill, gbrainUpdate, onboarding: { flow, watch }, syncHarnesses: shouldSyncHarnesses(deps) ? (savedCtx) => syncManagedHarnessesInOrder(savedCtx, { ...deps.harnessSync, log: (line, level) => server.log.write("harness", line, level) }) : undefined, fetch: deps.fetch, reg: deps.reg, shutdown, loadUpdate: deps.loadUpdate, selfUpdate, ui, applyJobPolicy: () => services.jobs.apply() }, ctx.config.uiPort);
   } catch (e) {
     // Bun.serve fails here only when it cannot bind the port; the message carries the OS detail.
     rmSync(uiTokenPath(ctx), { force: true });

@@ -13,7 +13,7 @@ How a GBrain-Dock release is cut, what it contains, and how the updater uses it.
    - `workflow_dispatch` with an existing tag, to rebuild by hand
 
    A tag whose release already carries `gbrain-dock.exe` is skipped, so two triggers never publish twice (a manual dispatch always rebuilds).
-4. Jobs: `resolve` (finds the tag) → `windows` and `macos` (arm64, x64) build in parallel → `publish` collects the artifacts, writes `latest.json` and the notes, and creates or updates the GitHub Release.
+4. Jobs: `resolve` (finds the tag) → `windows` and `macos` (arm64, x64) build in parallel → `publish` collects the artifacts, writes `latest.json` and the notes, and creates or updates the GitHub Release. `publish` signs the files and stops when the signature cannot be made or does not verify ([Release signatures](#release-signatures)).
 
 ## Release assets
 
@@ -44,12 +44,13 @@ The build stops with an error when the runtime's icon slot is not found (a new b
   "version": "1.2.3",
   "url": "https://github.com/Cassiiopeia/gbrain-dock/releases/download/v1.2.3/gbrain-dock.exe",
   "sha256": "<64 hex>",
+  "signature": "<base64>",
   "channel": "stable",
   "publishedAt": "2026-01-02T03:04:05.000Z",
   "platforms": {
-    "win32-x64": { "url": "…/gbrain-dock.exe", "sha256": "<64 hex>" },
-    "darwin-arm64": { "url": "…/GBrain-Dock-1.2.3-macos-arm64.dmg", "sha256": "<64 hex>" },
-    "darwin-x64": { "url": "…/GBrain-Dock-1.2.3-macos-x64.dmg", "sha256": "<64 hex>" }
+    "win32-x64": { "url": "…/gbrain-dock.exe", "sha256": "<64 hex>", "signature": "<base64>" },
+    "darwin-arm64": { "url": "…/GBrain-Dock-1.2.3-macos-arm64.dmg", "sha256": "<64 hex>", "signature": "<base64>" },
+    "darwin-x64": { "url": "…/GBrain-Dock-1.2.3-macos-x64.dmg", "sha256": "<64 hex>", "signature": "<base64>" }
   }
 }
 ```
@@ -59,12 +60,31 @@ The build stops with an error when the runtime's icon slot is not found (a new b
 - URLs point at the immutable tag (`releases/download/vX.Y.Z/…`), never at `latest`.
 - `scripts/release-feed.ts` reads the `<file>.sha256` files next to the binaries, fails when the Windows exe is missing, and runs the result through `validateFeed` so a feed the updater would reject is never published.
 
-The default update source is `https://github.com/Cassiiopeia/gbrain-dock/releases/latest/download/latest.json` (`src/core/endpoints.ts`). `config.update.source` replaces it with any http(s) URL, for example a mirror that serves the same `latest.json` and files; a private mirror can require a token stored as the secret `update-token`.
+The default update source is `https://github.com/Cassiiopeia/gbrain-dock/releases/latest/download/latest.json` (`src/core/endpoints.ts`). `config.update.source` replaces it with any https URL (redirects must stay on https), for example a mirror that serves the same `latest.json` and files; a private mirror can require a token stored as the secret `update-token`.
+
+## Release signatures
+
+The updater installs a file only when it is signed by a release key that is built into the app (`src/core/update-signature.ts`). No config value, flag or request changes which keys are trusted or switches the check off.
+
+- **What is signed** (Ed25519): the four lines `gbrain-dock`, version, platform (`win32-x64`, `darwin-arm64`, `darwin-x64`) and the sha256 of the file. The app builds them from the version it is about to install, its own platform and the sha256 of the file it downloaded. An automatic or manual update never installs a version that is not newer than the running one; rollback goes back to the version already on the computer.
+- **Where the private key is:** the repository secret `UPDATE_SIGNING_KEY` (PKCS8 PEM) holds the current key. Only the signing step of `release.yml` reads it, and no workflow that runs for pull requests does. The next key stays offline.
+- **Publishing:** `scripts/release-feed.ts` signs every file and verifies the signature with the built-in public keys. A missing secret or a key the app does not know fails the release before anything is uploaded.
+- **Older versions** ignore the new fields and update as before. From the first signed version on, the check applies.
+- **When the check fails** the installed version keeps running, the downloaded file is removed, and the CLI and the Updates page say why (`signature_missing`, `signature_invalid`) with the releases page. The next check tries again.
+
+### Changing the key
+
+The app trusts two public keys: the current one and the next one.
+
+1. Put the private half of the next key into `UPDATE_SIGNING_KEY`. Every app that has both public keys accepts it.
+2. Make a new next key offline and, in the same release or a later one, replace the retired public key in `UPDATE_PUBLIC_KEYS` with the new one.
+
+An app that was not updated between two key changes refuses newer releases and has to be downloaded by hand. **If both private keys are lost or leaked, no installed app can be given a new key by an update: ship a release with new keys and tell people to download it from the releases page.**
 
 ## How the updater picks the asset
 
-- Windows: the updater downloads the top-level `url` as `gbrain-dock.new.exe` in the install folder, checks its sha256 against the feed, and swaps it in (`gbrain-dock.exe` → `gbrain-dock.old.exe` for rollback).
-- macOS: a Developer ID signed app in a folder the user can write replaces itself from the `platforms["darwin-<arch>"]` dmg (`src/core/mac-update.ts`): sha256, signature, same team and bundle id, Gatekeeper and version are checked, then the two app bundles trade places in one step. Any other app (ad-hoc build, translocated, read-only folder) offers the dmg for download. There is no rollback button on macOS; a new version that does not answer is rolled back by the update itself.
+- Windows: the updater downloads the top-level `url` as `gbrain-dock.new.exe` in the install folder, checks its sha256 against the feed and its release signature, and swaps it in (`gbrain-dock.exe` → `gbrain-dock.old.exe` for rollback).
+- macOS: a Developer ID signed app in a folder the user can write replaces itself from the `platforms["darwin-<arch>"]` dmg (`src/core/mac-update.ts`): sha256, release signature, code signature, same team and bundle id, Gatekeeper and version are checked, then the two app bundles trade places in one step. Any other app (ad-hoc build, translocated, read-only folder) offers the dmg for download. There is no rollback button on macOS; a new version that does not answer is rolled back by the update itself.
 
 ## Testing a release locally
 
@@ -77,15 +97,9 @@ bun scripts/release-feed.ts 1.2.3 --dry-run  # print latest.json without writing
 
 `--dist <dir>` reads the assets from another folder; `--dry-run` prints without writing `dist/latest.json`; the third argument sets the channel.
 
-To run the updater against a local feed, write the feed, replace the GitHub origin with a local server, and serve `dist`:
+`bun scripts/release-feed.ts 1.2.3 --dry-run` without `UPDATE_SIGNING_KEY` prints an unsigned feed.
 
-```bash
-bun scripts/release-feed.ts 1.2.3
-sed -i 's#https://github.com/Cassiiopeia/gbrain-dock/releases/download/v1.2.3#http://127.0.0.1:8099#g' dist/latest.json
-bun x serve dist -l 8099 &               # or: python -m http.server 8099 --directory dist
-gbrain-dock update --source http://127.0.0.1:8099/latest.json            # plan
-gbrain-dock update --source http://127.0.0.1:8099/latest.json --apply    # install (needs a newer version than the running one)
-```
+The built program does not install from a local http feed. To try the whole path, make your own key pair, build with your public key in `UPDATE_PUBLIC_KEYS` (a developer build only, never committed), write the feed with your private key in `UPDATE_SIGNING_KEY` and your public key in place, serve `dist` over https, and point `update.source` at it with the server's CA in `paths.caFile`.
 
 Use a throwaway home (`--home ./.tmp/release-test`) so nothing in your real install changes.
 
@@ -100,6 +114,8 @@ Use a throwaway home (`--home ./.tmp/release-test`) so nothing in your real inst
 | `APPLE_NOTARY_KEY_P8_BASE64` | an App Store Connect API key (.p8), base64 |
 | `APPLE_NOTARY_KEY_ID` | the key id of that API key |
 | `APPLE_NOTARY_ISSUER_ID` | the issuer id of the Apple developer team |
+
+Publishing also needs `UPDATE_SIGNING_KEY` ([Release signatures](#release-signatures)); unlike the macOS secrets it has no fallback.
 
 Try it without a release: run the "Release builds" workflow by hand with `dry_run` on. It builds, signs and notarizes the current commit and keeps the files as artifacts; no tag and no release is created.
 

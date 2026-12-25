@@ -5,7 +5,8 @@
 import { cpSync, existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { planReplacedFolder, restoreBrain } from "../core/brain-restore.ts";
-import { brainDir, inspectBrain } from "../core/brain.ts";
+import { inspectBrain } from "../core/brain.ts";
+import { brainFolderToReplace, linkedBrainMessage } from "../core/linked-brain.ts";
 import type { Ctx } from "../core/context.ts";
 import { databasePassword } from "../core/database-secret.ts";
 import { DockError } from "../core/contract.ts";
@@ -109,12 +110,18 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
   }
   // Undone first: the checks below would read a half-made brain
   if (hasUnfinishedMoveBack(ctx)) await deps.runJob("undo an unfinished restore or move", () => recoverMoveBack(ctx));
+  // A linked brain is restored where it really is; when that cannot be done nothing is changed
+  const replaced = brainFolderToReplace(ctx);
+  if (replaced.problem) {
+    const reason = replaced.problem === "missing" ? "linkedBrainMissing" : "linkedBrainNotWritable";
+    throw new BackupRefusal(reason, linkedBrainMessage(replaced.folder, replaced.problem, replaced.target), { target: replaced.target });
+  }
   // A damaged config.json of the brain in use has nothing to carry over: the backup's settings apply
   const current = inspectBrain(ctx);
   const isConfigDamaged = current.configFile.state === "invalid";
   if (backup.engine === "postgres" && !isConfigDamaged && current.engine !== "postgres") throw new BackupRefusal("notOnPostgres", "move the brain to PostgreSQL first, then restore this backup");
 
-  const brain = brainDir(ctx);
+  const brain = replaced.folder;
   const folder = backupFolder(ctx, backup.name);
   if (!existsSync(join(folder, BRAIN_PART, "config.json"))) throw new DockError("internal", "the backup has no brain folder");
 

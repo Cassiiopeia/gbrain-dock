@@ -22,7 +22,7 @@ export async function updateRoute(api: EngineAdapter, method: string, pathname: 
     case "POST /api/gbrain/update/settings":
       return { data: await api.updateGbrainSettings(await readBody<{ autoUpdate?: boolean; channel?: string; checkIntervalHours?: number }>()) };
     case "POST /api/gbrain/update/apply":
-      return { data: await api.applyGbrainUpdate(await readBody<{ isBusyConfirmed?: boolean }>()) };
+      return { data: await api.applyGbrainUpdate(await readBody<{ isBusyConfirmed?: boolean; isDatabaseBackupSkipped?: boolean }>()) };
     case "POST /api/gbrain/update/rollback":
       await readBody<Record<string, never>>();
       return { data: await api.rollbackGbrainUpdate() };

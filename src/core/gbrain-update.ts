@@ -6,8 +6,9 @@
 // Files: <stateDir>/gbrain-update.json (check and last result), <stateDir>/gbrain-version.json (what gbrain-dock installed),
 // <stateDir>/backups/gbrain-<stamp>/ { manifest.json, package/ (bun's install/global folder), brain/ (.gbrain copy) }.
 
+import { isBrainWrittenSince } from "./brain-written-since.ts";
 import { PRODUCT_NAME } from "./product.ts";
-import { rmSync, existsSync } from "node:fs";
+import { rmSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DockError } from "./contract.ts";
 import { tlsFetch, type FetchFn } from "./download.ts";
@@ -16,8 +17,8 @@ import type { Ctx } from "./context.ts";
 import { errorMessage } from "./errors.ts";
 import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 import { compareGbrainVersions, isSameBuild, isSameCommit, readInstalledGbrain, type GbrainBuild } from "./gbrain-build.ts";
-import { inspectBrain } from "./brain.ts";
-import { findRollbackTarget, listBackups, type GbrainBackup } from "./gbrain-backup.ts";
+import { brainDir, inspectBrain } from "./brain.ts";
+import { findRollbackTarget, isBrainBackupPath, listBackups, type GbrainBackup } from "./gbrain-backup.ts";
 import { discardCopy, restoreBackup } from "./gbrain-restore.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { withTlsFallback } from "./tls.ts";
@@ -52,6 +53,14 @@ export interface GbrainUpdateResult {
   serverDownMs?: number | null;
   /** The phase that failed (install, migrate, start, verify, harness), set when a failed update was rolled back. */
   failedPhase?: string | null;
+  /** Set when the update stopped because the PostgreSQL database could not be backed up; reason as in BackupRefusal, null otherwise. */
+  databaseBackup?: { reason: string | null; values: Record<string, string | number> };
+  /** Where the brain an automatic recovery replaced is kept; nothing deletes it. */
+  replacedBrainDir?: string | null;
+  /** The brain was used after an interrupted job of an earlier version: nothing was restored, the person decides. */
+  isRestoreChoiceNeeded?: boolean;
+  /** A failed or cut update left the PostgreSQL database as the new version made it; this backup holds it from before. */
+  unrestoredDatabaseBackup?: string | null;
 }
 
 export interface GbrainUpdateState {
@@ -205,10 +214,12 @@ export function autoHoldReason(lastResult: GbrainUpdateResult | null, latest: Gb
   if (!lastResult || !latest) return null;
   // The engine could not be put back: installing any build on top of it could make it worse.
   if (isRestoreBroken(lastResult)) return "the last update could not be undone; automatic updates are paused";
+  // Another update would prune or replace what the person still has to choose between
+  if (lastResult.isRestoreChoiceNeeded) return "an interrupted update is waiting for your choice";
   // Could not start (nothing changed) or was rolled back (old version restored): the same build is tried again after a day, not never
   if (lastResult.action === "update" && (lastResult.state === "aborted" || lastResult.state === "rolled_back") && isSameBuild(lastResult.to, latest)) {
     const retryAt = new Date(Date.parse(lastResult.at) + RETRY_AFTER_FAILED_UPDATE_HOURS * 3_600_000);
-    const outcome = lastResult.state === "aborted" ? "could not start and nothing was changed" : "failed and the previous version was put back";
+    const outcome = lastResult.databaseBackup ? "was skipped because the database could not be backed up" : lastResult.state === "aborted" ? "could not start and nothing was changed" : "failed and the previous version was put back";
     return retryAt > now ? `the update to ${latest.version ?? latest.commit} ${outcome}; trying again after ${retryAt.toISOString()}` : null;
   }
   if (lastResult.action === "update" && lastResult.state !== "updated" && isSameBuild(lastResult.to, latest)) {
@@ -251,41 +262,61 @@ export function gbrainUpdateMarkerPath(ctx: Pick<Ctx, "stateDir">): string {
   return join(ctx.stateDir, "run", "gbrain-update.inprogress.json");
 }
 
-/** Written once the backup exists and removed when the job ends; a marker left behind means gbrain-dock died mid-update. */
+/** From this format on the server never runs while a marker is there; earlier versions could leave one and go on. */
+const MARKER_FORMAT = 2;
+
+/** Written before anything moves and removed once the brain is settled; a marker left behind means gbrain-dock died mid-update. */
 export function writeInProgressMarker(ctx: Ctx, backup: GbrainBackup, action: "update" | "rollback"): void {
-  writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { pid: process.pid, action, backupDir: backup.dir, at: ctx.now().toISOString() });
+  writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { format: MARKER_FORMAT, pid: process.pid, action, backupDir: backup.dir, databaseBackupName: backup.databaseBackupName, at: ctx.now().toISOString() });
 }
 
 export function clearInProgressMarker(ctx: Ctx): void {
   rmSync(gbrainUpdateMarkerPath(ctx), { force: true });
 }
 
+/** After a backup that failed and was removed; one that still holds the package keeps its marker. */
+export function clearMarkerOfRemovedBackup(ctx: Ctx): void {
+  const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
+  if (read.state === "ok" && !existsSync(String(read.value.backupDir))) clearInProgressMarker(ctx);
+}
+
 /**
- * At supervisor start (server not running yet): an update or rollback that was cut off (gbrain-dock killed, power loss)
+ * At supervisor start, under the serve lock (no other job of this home can be running, whatever has the marker's pid now): an update or rollback that was cut off (gbrain-dock killed, power loss)
  * leaves the marker; its backup holds the state from before the job, so it is put back. Returns what happened.
  */
-export async function recoverInterruptedUpdate(ctx: Ctx, isAlive: (pid: number) => boolean): Promise<string | null> {
+export async function recoverInterruptedUpdate(ctx: Ctx): Promise<string | null> {
   const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
   if (read.state === "missing") return null;
-  const marker = read.state === "ok" ? (read.value as { pid?: number; backupDir?: string; action?: string }) : {};
-  if (typeof marker.pid === "number" && marker.pid !== process.pid && isAlive(marker.pid)) return null;
+  const marker = read.state === "ok" ? (read.value as { backupDir?: string; action?: string; format?: number; at?: string; databaseBackupName?: string }) : {};
   const backup = listBackups(ctx).find((b) => b.dir === marker.backupDir);
-  clearInProgressMarker(ctx);
+  if (!backup) clearInProgressMarker(ctx);
   if (!backup) return `an interrupted gbrain ${marker.action ?? "update"} left no backup to restore`;
   const action = marker.action === "rollback" ? "rollback" : "update";
+  // Left by an earlier version and the brain was used since: restoring now would put old pages over new ones
+  if (marker.format !== MARKER_FORMAT && isBrainWrittenSince(ctx, Date.parse(marker.at ?? ""))) {
+    writeUpdateState(ctx, {
+      lastResult: { action, state: "aborted", from: null, to: null, at: ctx.now().toISOString(), error: `an interrupted ${action} from ${marker.at ?? "earlier"} was not undone because the brain changed since; its backup is ${backup.dir}`, steps: [], isRestoreChoiceNeeded: true, unrestoredDatabaseBackup: marker.databaseBackupName },
+    });
+    clearInProgressMarker(ctx);
+    return `an interrupted ${action} was not undone: the brain changed since; backup kept at ${backup.dir}`;
+  }
   let rebind: string | null;
+  let replacedBrainDir: string | null = null;
   try {
-    rebind = await restoreBackup(ctx, backup);
+    rebind = await restoreBackup(ctx, backup, { onReplacedBrainKept: (path) => (replacedBrainDir = path) });
   } catch (e) {
     // Recorded, so the screen says it and offers the rollback; the backup stays.
+    clearInProgressMarker(ctx);
     writeUpdateState(ctx, {
       lastResult: { action, state: "failed", from: null, to: null, at: ctx.now().toISOString(), error: `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}`, steps: [`restore failed: ${errorMessage(e)}`] },
     });
     throw e;
   }
-  discardCopy(ctx, backup.dir);
+  // Only now: a second cut during the restore leaves the marker, and the next start restores again
+  clearInProgressMarker(ctx);
+  // The backup and the replaced brain both stay: nothing tells which one the person wants
   writeUpdateState(ctx, {
-    lastResult: { action, state: "rolled_back", from: null, to: null, at: ctx.now().toISOString(), error: "gbrain-dock stopped during the job; the backup was restored at the next start", steps: [`restored ${backup.manifest.build.version ?? "previous"} from ${backup.dir}${rebind ? ` (${rebind})` : ""}`] },
+    lastResult: { action, state: "rolled_back", replacedBrainDir, unrestoredDatabaseBackup: marker.databaseBackupName, from: null, to: null, at: ctx.now().toISOString(), error: "gbrain-dock stopped during the job; the backup was restored at the next start", steps: [`restored ${backup.manifest.build.version ?? "previous"} from ${backup.dir}${rebind ? ` (${rebind})` : ""}`] },
   });
   return `restored gbrain ${backup.manifest.build.version ?? ""} from ${backup.dir} after an interrupted ${marker.action ?? "update"}`;
 }

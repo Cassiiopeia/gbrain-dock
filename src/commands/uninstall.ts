@@ -268,7 +268,10 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   if (choices.ollama) await attempt("ollama", async () => (deps.removeDir ? undefined : await stopOllama(ctx, ollamaDirs, platform, stopProcesses)));
   if (choices.ollama) for (const dir of ollamaDirs) await attempt(`ollama ${dir}`, async () => removeDir(dir));
   // Only a brain gbrain-dock created goes; the plan keeps any other, whatever was asked
-  for (const dir of view.brainDeleteDirs) await attempt(`brain ${dir}`, async () => removeDir(dir));
+  // A Dock that did not stop may still hold it open: the copy may be half a brain, so the brain stays
+  const brainDeleteDirs = isServeStopped ? view.brainDeleteDirs : [];
+  if (!isServeStopped) for (const dir of view.brainDeleteDirs) problems.push(`brain: kept, ${dir}: Dock could not be stopped; run the uninstall again`);
+  for (const dir of brainDeleteDirs) await attempt(`brain ${dir}`, async () => removeDir(dir));
   // Settings go without the backups folder unless it was chosen too, and without the brain folder kept inside the state folder
   // unless the plan lists it for deletion (both can hold the only copy)
   // Dock's own database goes only with the data, after its server has stopped
@@ -287,7 +290,7 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
     await attempt("stored keys", () => (deps.deleteSecrets ?? deleteAllSecrets)(ctx, isDatabaseKept ? ["private-server-password"] : []));
     await attempt("settings", async () => {
       const brainHome = dockBrainHome(ctx);
-      const kept = [...(choices.backups ? [] : [backupsDir]), ...(view.brainDeleteDirs.includes(brainHome) ? [] : [brainHome]), ...(isDatabaseKept ? [join(ctx.stateDir, "secrets")] : [])].filter((dir) => existsSync(dir));
+      const kept = [...(choices.backups ? [] : [backupsDir]), ...(brainDeleteDirs.includes(brainHome) ? [] : [brainHome]), ...(isDatabaseKept ? [join(ctx.stateDir, "secrets")] : [])].filter((dir) => existsSync(dir));
       if (!kept.length) return removeDir(ctx.stateDir);
       for (const name of readdirSync(ctx.stateDir)) if (!kept.includes(join(ctx.stateDir, name))) removeDir(join(ctx.stateDir, name));
     });

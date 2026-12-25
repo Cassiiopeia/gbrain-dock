@@ -29,6 +29,8 @@ export interface BackupView {
   backups: BackupListItem[];
   /** Where the backups are on this computer: a broken computer takes them with it, so the screen says to copy them elsewhere */
   folder: string;
+  /** Set when an earlier restore turned a linked brain into a plain folder */
+  splitBrain?: { databaseFolder: string; pagesFolder: string } | null;
 }
 
 export interface BackupViewMethods {

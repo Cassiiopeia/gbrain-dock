@@ -1,7 +1,30 @@
 # Changelog
 
-**Current version:** 0.40.1  
-**Last updated:** 2026-12-25T00:55:01Z  
+**Current version:** 0.40.3  
+**Last updated:** 2026-12-25T02:54:21Z  
+
+---
+
+## [0.40.3] - 2026-12-25
+
+**PR:** #650  
+
+**Bug Fixes**
+- A database file that only could not be read (locked or protected) is no longer treated as damaged, so it is not replaced by an older backup.
+- A database folder made by another PostgreSQL version is left as it is.
+- A control file with a bad checksum is now recognized as damaged.
+
+---
+
+## [0.40.2] - 2026-12-25
+
+**PR:** #646  
+
+**Bug Fixes**
+- A second computer can now use a brain that is already on a PostgreSQL server.
+- More kinds of damaged databases can be restored, and the kept folders are listed.
+- The uninstall no-space message names the size needed.
+- Japanese line breaks and cut-off lines.
 
 ---
 

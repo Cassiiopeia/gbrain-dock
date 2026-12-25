@@ -2,6 +2,7 @@
 
 import { apiFetch, esc } from "../core.js";
 import { t } from "../i18n.js";
+import { artSlotHtml, mountArt } from "./first-setup-art.js";
 
 /** The local gbrain server must be up to answer a search; a freshly created store may not have it running yet. */
 async function wakeLocalStore() {
@@ -21,7 +22,9 @@ function resultHtml(found) {
  * own as well. actions: { alsoLocal(), close(view) }.
  */
 export function mountFinish(body, { target, offerLocal, actions }) {
-  body.innerHTML = `
+  body.innerHTML = `<div class="guide-finish">
+    ${artSlotHtml("done", "statusOk", { className: "fs-art guide-done" })}
+    <h3>${t("guide.doneTitle")}</h3>
     ${target ? `<form class="guide-form" role="search">
       <p class="muted">${t(target === "local" ? "guide.testLocal" : "guide.testTeam")}</p>
       <div class="mem-search-row"><input class="input" type="search" data-q aria-label="${t("guide.testLabel")}" placeholder="${t("guide.testLabel")}"><button class="btn" type="submit">${t("guide.testButton")}</button></div>
@@ -32,7 +35,8 @@ export function mountFinish(body, { target, offerLocal, actions }) {
       ${offerLocal
         ? `<button class="btn" type="button" data-also>${t("guide.alsoLocalYes")}</button><button class="btn btn-primary" type="button" data-close="brains">${t("guide.alsoLocalNo")}</button>`
         : `<button class="btn btn-primary" type="button" data-close="dashboard">${t("guide.toDashboard")}</button>`}
-    </div>`;
+    </div></div>`;
+  mountArt(body);
   body.onclick = (event) => {
     if (event.target.closest("[data-also]")) return actions.alsoLocal();
     const close = event.target.closest("[data-close]");

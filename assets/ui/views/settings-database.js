@@ -60,7 +60,7 @@ function keptHtml({ databases, folders }) {
   const rows = [
     note(`<div class="set-help">${esc(t("database.kept.help"))}</div>`),
     ...databases.map((item) => row(SETTING_ICONS.database, item.name || t("database.kept.unreadable"), [t("database.kept.database"), item.usedAt ? fmtTime(item.usedAt) : "", item.bytes === null ? t("database.kept.sizeUnknown") : fmtBytes(item.bytes)])),
-    ...folders.map((item) => row(SETTING_ICONS.folder, item.path, [t("database.kept.folder"), fmtTime(item.date), fmtBytes(item.bytes), item.isGoBackCopy ? t("database.kept.goBackCopy") : ""])),
+    ...folders.map((item) => row(SETTING_ICONS.folder, item.path, [t(item.isDamagedDatabase ? "database.kept.damaged" : "database.kept.folder"), fmtTime(item.date), fmtBytes(item.bytes), item.isGoBackCopy ? t("database.kept.goBackCopy") : ""])),
   ];
   return sectionHtml({ title: t("database.kept.title"), id: "set-sec-database-kept" }, rows);
 }

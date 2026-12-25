@@ -8,10 +8,13 @@ const label = (x, y, key) => `<text class="gs-label" x="${x}" y="${y}" text-anch
 
 const box = (x, y, w, h, cls = "") => `<rect class="gs-box ${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>`;
 
-/** A stack of lines standing for a store of knowledge. */
-const store = (x, y) => `${box(x, y, 104, 96, "gs-main")}${[0, 1, 2].map((i) => `<rect class="gs-row gs-row-${i}" x="${x + 18}" y="${y + 22 + i * 22}" width="68" height="10" rx="5"/>`).join("")}`;
+/** Print offset under an object: a small dot screen. */
+const halftone = (x, y) => `<path class="gs-halftone" d="${[0, 1].flatMap((row) => Array.from({ length: 15 }, (_, column) => `M${x + column * 7 + row * 3.5} ${y + row * 6}h0`)).join("")}"/>`;
 
-const page = (x, y) => `${box(x, y, 52, 62)}<path class="gs-line" d="M${x + 12} ${y + 20}h28M${x + 12} ${y + 31}h28M${x + 12} ${y + 42}h18"/>`;
+/** The store of knowledge: a sheet of lines standing in a wide pink tray. */
+const store = (x, y) => `${halftone(x + 2, y + 102)}<path class="gs-inside" d="M${x + 10} ${y + 58}h84l10 16H${x}z"/>${box(x + 18, y, 68, 82, "gs-main")}${[0, 1, 2].map((i) => `<rect class="gs-row gs-row-${i}" x="${x + 30}" y="${y + 14 + i * 16}" width="44" height="8" rx="4"/>`).join("")}<path class="gs-tray" d="M${x - 2} ${y + 72}h38c2 14 30 14 32 0h38l-7 24H${x + 5}z"/>`;
+
+const page = (x, y) => `${box(x, y, 52, 62)}<path class="gs-fold" d="M${x + 36} ${y}v16h16z"/><path class="gs-line" d="M${x + 12} ${y + 24}h28M${x + 12} ${y + 31}h28M${x + 12} ${y + 42}h18"/>`;
 
 const talk = (x, y) => `<path class="gs-box" d="M${x} ${y}h56a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8h-34l-14 12v-12h-8a8 8 0 0 1-8-8v-26a8 8 0 0 1 8-8z"/><path class="gs-line" d="M${x + 8} ${y + 15}h40M${x + 8} ${y + 27}h26"/>`;
 
@@ -29,7 +32,7 @@ const storeArt = () =>
     <path class="gs-wire" d="M94 53C130 53 130 100 168 100M100 148C130 148 130 116 168 116M272 108H338"/>
     ${store(168, 60)}${screen(340, 82)}
     ${dot("gs-in-a", 133, 75)}${dot("gs-in-b", 133, 134)}${dot("gs-out", 305, 108)}
-    ${label(62, 104, "guide.art.documents")}${label(62, 202, "guide.art.talks")}${label(220, 180, "guide.art.yourStore")}${label(372, 160, "guide.art.aiTool")}`,
+    ${label(62, 104, "guide.art.documents")}${label(62, 202, "guide.art.talks")}${label(220, 190, "guide.art.yourStore")}${label(372, 160, "guide.art.aiTool")}`,
     "guide.slide1.title",
   );
 
@@ -47,7 +50,7 @@ const inviteArt = () =>
   svg(
     `<path class="gs-wire" d="M104 100H336"/>
     ${person(68, 76)}${person(372, 76)}
-    <g class="gs-letter">${box(192, 66, 56, 68, "gs-main")}<circle class="gs-key" cx="212" cy="94" r="8"/><path class="gs-key-stem" d="M220 94h16M232 94v8"/><path class="gs-line" d="M204 116h32"/></g>
+    <g class="gs-letter">${box(192, 66, 56, 68, "gs-main gs-invite")}<circle class="gs-key" cx="212" cy="94" r="8"/><path class="gs-key-stem" d="M220 94h16M232 94v8"/><path class="gs-line" d="M204 116h32"/></g>
     ${label(68, 164, "guide.art.manager")}${label(220, 164, "guide.art.inviteFile")}${label(372, 164, "guide.art.teammate")}`,
     "guide.slide3.title",
   );

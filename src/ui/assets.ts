@@ -109,6 +109,7 @@ import viewsSessionsListJs from "../../assets/ui/views/sessions-list.js" with { 
 import viewsSessionsJs from "../../assets/ui/views/sessions.js" with { type: "text" };
 import viewsSetRowsJs from "../../assets/ui/views/set-rows.js" with { type: "text" };
 import viewsCustomSetupLockJs from "../../assets/ui/views/custom-setup-lock.js" with { type: "text" };
+import viewsSettingsRecommendedJs from "../../assets/ui/views/settings-recommended.js" with { type: "text" };
 import viewsSettingsBackupJs from "../../assets/ui/views/settings-backup.js" with { type: "text" };
 import viewsFirstSetupStorageJs from "../../assets/ui/views/first-setup-storage.js" with { type: "text" };
 import viewsSettingsDatabaseReturnJs from "../../assets/ui/views/settings-database-return.js" with { type: "text" };
@@ -256,6 +257,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/sessions.js": { body: text(viewsSessionsJs), contentType: JS },
   "/views/set-rows.js": { body: text(viewsSetRowsJs), contentType: JS },
   "/views/custom-setup-lock.js": { body: text(viewsCustomSetupLockJs), contentType: JS },
+  "/views/settings-recommended.js": { body: text(viewsSettingsRecommendedJs), contentType: JS },
   "/views/settings-backup.js": { body: text(viewsSettingsBackupJs), contentType: JS },
   "/views/first-setup-storage.js": { body: text(viewsFirstSetupStorageJs), contentType: JS },
   "/views/settings-database-return.js": { body: text(viewsSettingsDatabaseReturnJs), contentType: JS },

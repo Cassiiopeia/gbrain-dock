@@ -9,6 +9,7 @@ import type { SessionSkipReason } from "../core/sessions-overview.ts";
 import skipRules from "../../templates/omp/session-rules.json";
 import secretRules from "../../templates/omp/secret-rules.json";
 import { toLanguage } from "../core/i18n.ts";
+import { captureLanguageSettings } from "../core/summary-languages.ts";
 import coreTemplate from "../../templates/omp/gbrain-memory.core.ts.tmpl" with { type: "text" };
 
 /** A session in the shape the live capture hands over: omp-style entries ({ type: "message", timestamp, message: { role, content } }). */
@@ -48,6 +49,7 @@ export function sessionCore(config: AppConfig): SessionCore {
     capture: { sessions: true, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations },
     skipRules,
     secretRules,
+    languages: captureLanguageSettings(),
   };
   const build = new Function("SETTINGS", "existsSync", "readFileSync", "basename", `${transpiled}\nreturn { sessionPage, sessionSkipReason, storedPageUserTexts };`);
   const core = build(settings, existsSync, readFileSync, basename) as SessionCore;

@@ -2,7 +2,7 @@
 // port, with a password that lives in the OS secret store. No other PostgreSQL on the PC is read or changed.
 
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SQL } from "bun";
 import { makeAppLog } from "../core/app-log.ts";
@@ -256,7 +256,7 @@ export async function setUpPrivateServer(ctx: Ctx, onProgress?: ProgressFn, deps
     deps.signal?.throwIfAborted();
     await installProgram(ctx, onProgress, { fetch: deps.fetch });
     deps.signal?.throwIfAborted();
-    if (!existsSync(join(layout.data, "PG_VERSION"))) {
+    if (!hasVersionFile(layout)) {
       // Stored first: a database folder whose password was never saved could not be opened again
       let secret = await getSecret(ctx, SECRET);
       if (!secret) await setSecret(ctx, SECRET, (secret = randomBytes(32).toString("base64url")));
@@ -289,7 +289,25 @@ export function ownServerToolFolders(ctx: Ctx, databaseUrl: string): string[] | 
   return isThisPc(hostname) && Number(port) === record.port ? [layout.bin] : undefined;
 }
 
-export const isPrivateServerSetUp = (ctx: Ctx) => existsSync(join(serverLayout(ctx).data, "PG_VERSION"));
+/** False only when the file is not there. Not being allowed to look (which existsSync also answers false to) throws. */
+function hasVersionFile(layout: ServerLayout): boolean {
+  try {
+    statSync(join(layout.data, "PG_VERSION"));
+    return true;
+  } catch (error) {
+    // missing and unreadable lead to opposite actions: only ENOENT means missing
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT") return false;
+    throw new DockError("internal", `Dock's database folder cannot be read (${code}): ${layout.data}`);
+  }
+}
+
+/** Set up once: the database is there, or it was (its record stayed) and its files are broken now. */
+export const isPrivateServerSetUp = (ctx: Ctx) => {
+  const layout = serverLayout(ctx);
+  // the record first: a folder that cannot be looked into still belongs to a database that was set up
+  return readRecord(layout) !== null || hasVersionFile(layout);
+};
 
 /** Whether the person turned the database off: it stays off until they turn it on or Dock starts again. */
 export const isStoppedByUser = (ctx: Ctx) => existsSync(serverLayout(ctx).userStop);
@@ -304,6 +322,8 @@ export async function startServer(ctx: Ctx, isAskedFor: boolean, maxLockWaitMs?:
   if (!isPrivateServerSetUp(ctx)) return null;
   const layout = serverLayout(ctx);
   if (!isProgramInstalled(layout)) throw new DockError("internal", "the PostgreSQL program is gone; run: gbrain-dock private-server setup --apply");
+  // initdb writes PG_VERSION first: without it the folder a set-up once ran in is damaged, not new
+  if (!hasVersionFile(layout)) throw new DockError("internal", `Dock's database is damaged: PG_VERSION is missing in ${layout.data}`);
   return exclusive(layout, async () => {
     // Read inside the lock: a stop that came while this start waited its turn wins
     if (!isAskedFor && isStoppedByUser(ctx)) return null;

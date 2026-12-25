@@ -1625,3 +1625,15 @@ body:not(.first-setup-open) .content { container: content / inline-size; }
 @container content (min-width: 960px) {
   :is(.brain-grid, .perf-grid):has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Drawings (assets/ui/art): one per theme. */
+.art-picture img { width: 160px; height: auto; }
+.art-dark, [data-theme="dark"] .art-light { display: none; }
+[data-theme="dark"] .art-dark { display: inline; }
+.art-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+
+/* Recommended values card on Settings. */
+.rec-card { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-color: var(--accent); background: var(--accent-soft); }
+.rec-text { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
+.rec-text small { color: var(--text-muted); }
+.rec-table .rec-new { color: var(--accent); font-weight: 700; }

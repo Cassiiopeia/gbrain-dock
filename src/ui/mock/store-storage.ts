@@ -1,6 +1,6 @@
 // Mock storage locations for the settings view (dev server --mock).
 
-import { isBackupSpaceEnough } from "../../uninstall/backup.ts";
+import { isBackupSpaceEnough, neededBackupBytes } from "../../uninstall/backup.ts";
 import { m } from "../../core/i18n.ts";
 import { DISPLAY_NAME } from "../../core/product.ts";
 import { UNINSTALL_OPTIONS } from "../../core/uninstall-dialog.ts";
@@ -13,7 +13,7 @@ const MOCK_FREE_BYTES = 300 * MB;
 
 function mockBackup(choices: { settings: boolean; brain: boolean }) {
   const bytes = (choices.settings ? 3 * MB : 0) + (choices.brain ? 480 * MB : 0);
-  return { dir: "/Users/me/gbrain-dock-uninstall-backup-20261219-120000", sources: [], bytes, freeBytes: MOCK_FREE_BYTES, isNeeded: bytes > 0, isEnoughSpace: isBackupSpaceEnough(bytes, MOCK_FREE_BYTES) };
+  return { dir: "/Users/me/gbrain-dock-uninstall-backup-20261219-120000", sources: [], bytes, neededBytes: neededBackupBytes(bytes), freeBytes: MOCK_FREE_BYTES, isNeeded: bytes > 0, isEnoughSpace: isBackupSpaceEnough(bytes, MOCK_FREE_BYTES) };
 }
 
 export function mockStorageMethods(): Pick<EngineAdapter, "getStorage" | "openStorage" | "cleanupStorage" | "getUninstallOptions" | "getUninstallPlan" | "runUninstall"> {

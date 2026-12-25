@@ -2,7 +2,7 @@
 
 import { DockError } from "../core/contract.ts";
 
-export type BackupRefusalReason = "noTools" | "space" | "olderGbrain" | "notOnPostgres" | "notEmpty" | "needsDatabase" | "counts" | "incomplete";
+export type BackupRefusalReason = "noTools" | "space" | "olderGbrain" | "notOnPostgres" | "notEmpty" | "needsDatabase" | "counts" | "incomplete" | "linkedBrainMissing" | "linkedBrainNotWritable";
 
 export class BackupRefusal extends DockError {
   readonly reason: BackupRefusalReason;

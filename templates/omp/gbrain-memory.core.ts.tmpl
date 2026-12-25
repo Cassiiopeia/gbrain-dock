@@ -14,6 +14,8 @@ const CAPTURE_TIMEOUT_MS = 15000;
 const CAPTURE_RETRY_DELAY_MS = 1500;
 /** Quitting waits for a save under way no longer than this; what is cut off is added by the next save of the session. */
 const CAPTURE_EXIT_WAIT_MS = 10_000;
+/** Cuts the saves asked for so far at the exit limit: an open request would keep the process alive past it. */
+let exitAbort = new AbortController();
 const RECALL_QUERY_CHARS = 600;
 /** Per cycle (one user message and its answer): longer text is clipped. */
 const CAPTURE_USER_MAX_CHARS = 8_000;
@@ -51,7 +53,7 @@ function readConnFile(file: string, tool: string): Conn | null {
 }
 
 /** MCP tools/call over HTTP. A JSON tool result text is parsed. */
-async function callTool(conn: Conn, name: string, args: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
+async function callTool(conn: Conn, name: string, args: Record<string, unknown>, timeoutMs: number, cut?: AbortSignal): Promise<unknown> {
 	const res = await fetch(conn.url, {
 		method: "POST",
 		headers: {
@@ -60,7 +62,7 @@ async function callTool(conn: Conn, name: string, args: Record<string, unknown>,
 			Accept: "application/json, text/event-stream",
 		},
 		body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name, arguments: args } }),
-		signal: AbortSignal.timeout(timeoutMs),
+		signal: cut ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cut]) : AbortSignal.timeout(timeoutMs),
 	});
 	if (!res.ok) throw new Error(`gbrain ${name} HTTP ${res.status}`);
 	const raw = await res.text();
@@ -382,7 +384,12 @@ function isSaveMaybeInProgress(err: unknown): boolean {
 /** The save, or the exit limit, whichever comes first; the timer never outlives the save. */
 function waitForSaveAtExit(save: Promise<void>): Promise<void> {
 	return new Promise(resolve => {
-		const timer = setTimeout(resolve, CAPTURE_EXIT_WAIT_MS);
+		const timer = setTimeout(() => {
+			exitAbort.abort();
+			// A host that stays up (session switch) keeps saving
+			exitAbort = new AbortController();
+			resolve();
+		}, CAPTURE_EXIT_WAIT_MS);
 		void save.finally(() => {
 			clearTimeout(timer);
 			resolve();
@@ -398,10 +405,10 @@ function waitForSaveAtExit(save: Promise<void>): Promise<void> {
 function makePageWriter() {
 	let chain: Promise<void> = Promise.resolve();
 
-	async function upsert(c: Conn, session: SessionInfo, periods: readonly OffPeriod[]): Promise<void> {
+	async function upsert(c: Conn, session: SessionInfo, periods: readonly OffPeriod[], cut: AbortSignal): Promise<void> {
 		const revisions = new Map<string, string>();
 		const read = async (slug: string): Promise<string | null> => {
-			const page = await callTool(c, "get_page", { slug, include_content: true }, CAPTURE_TIMEOUT_MS).catch((err: unknown) => {
+			const page = await callTool(c, "get_page", { slug, include_content: true }, CAPTURE_TIMEOUT_MS, cut).catch((err: unknown) => {
 				if (errorText(err).includes("not_found")) return null;
 				throw err;
 			});
@@ -417,12 +424,12 @@ function makePageWriter() {
 				slug, content, ingested_via: `${c.tool}-extension`, request_id: crypto.randomUUID(),
 				...(revision ? { expected_revision: revision } : {}),
 			};
-			const put = () => callTool(c, "put_page", args, CAPTURE_TIMEOUT_MS);
+			const put = () => callTool(c, "put_page", args, CAPTURE_TIMEOUT_MS, cut);
 			try {
 				try {
 					await put();
 				} catch (err) {
-					if (!isSaveMaybeInProgress(err)) throw err;
+					if (cut.aborted || !isSaveMaybeInProgress(err)) throw err;
 					await new Promise(resolve => setTimeout(resolve, CAPTURE_RETRY_DELAY_MS));
 					await put();
 				}
@@ -435,7 +442,8 @@ function makePageWriter() {
 	}
 
 	return (c: Conn, session: SessionInfo, periods: readonly OffPeriod[], onError: (msg: string) => void): Promise<void> => {
-		chain = chain.then(() => upsert(c, session, periods)).catch(err => onError(fill(T.captureFailed, { reason: errorText(err) })));
+		const cut = exitAbort.signal;
+		chain = chain.then(() => upsert(c, session, periods, cut)).catch(err => onError(fill(T.captureFailed, { reason: errorText(err) })));
 		return chain;
 	};
 }

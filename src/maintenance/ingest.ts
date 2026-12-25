@@ -13,7 +13,7 @@ import { appendRotating, rotateLogFile } from "../core/log-rotate.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
-import { scanFolder, type FolderScan, type UnreadablePart } from "./folder-read.ts";
+import { EMPTIED_CODE, scanFolder, type FolderScan, type UnreadablePart } from "./folder-read.ts";
 
 export interface IngestTarget {
   source: string;
@@ -131,6 +131,8 @@ export function changedTargets(ctx: Ctx, targets: IngestTarget[]): TargetPlan {
     const scan = scanFolder(target.folder, { extensions: target.extensions, exclude: target.exclude });
     const last = state[targetKey(target)];
     if (scan === null) missing.push(target);
+    // Not counted as zero documents: what was imported stays, and so does the last count
+    else if (scan.isEmpty && last?.docCount) unreadable.push({ ...target, unreadable: { code: EMPTIED_CODE, path: "", count: 1 } });
     // The folder itself: nothing was read, so what is known about its readable part stays
     else if (scan.unreadable?.path === "") unreadable.push({ ...target, unreadable: scan.unreadable, partFingerprint: last?.partFingerprint });
     else if (scan.unreadable && last?.partFingerprint === scan.fingerprint) unreadable.push({ ...target, unreadable: scan.unreadable, partFingerprint: scan.fingerprint });

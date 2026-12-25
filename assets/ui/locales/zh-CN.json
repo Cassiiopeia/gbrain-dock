@@ -2221,6 +2221,8 @@
   "database.private.reason.stopped": "准备工作未完成，或数据库文件夹已不存在。请重试，或使用内置数据库继续。",
   "database.private.reason.password": "无法读取保存的密码。请重试（在 Mac 上请先解锁钥匙串）。",
   "database.private.reason.library": "此 GBrain-Dock 的某个文件无法加载。请从下载页面重新安装。",
+  "database.private.reason.runtime": "缺少 Microsoft Visual C++ 运行库（x64）。请从 Microsoft 安装（链接见日志页面），然后重试。",
+  "database.private.reason.folder": "PostgreSQL 无法打开此处的文件夹：文件夹名称包含 Windows 系统语言之外的字符。请改用内置数据库继续。",
   "database.private.reason.space": "可用空间不足。请腾出空间后重试。",
   "database.private.reason.changed": "下载的文件与原始文件不一致。请重试。",
   "database.private.reason.damaged": "数据库文件已损坏。从备份恢复后即可继续使用。",

@@ -2221,6 +2221,8 @@
   "database.private.reason.stopped": "The setup did not finish, or the database folder is gone. Try again, or go on with the built-in database.",
   "database.private.reason.password": "The stored password could not be read. Try again (on a Mac, unlock the keychain first).",
   "database.private.reason.library": "A file of this GBrain-Dock copy may not be loaded. Install GBrain-Dock again from the download page.",
+  "database.private.reason.runtime": "Windows is missing the Microsoft Visual C++ runtime (x64). Install it from Microsoft (the log screen has the link), then try again.",
+  "database.private.reason.folder": "PostgreSQL cannot open a folder here: its name has letters outside the Windows system language. Go on with the built-in database.",
   "database.private.reason.space": "There is not enough free space. Free some and try again.",
   "database.private.reason.changed": "The download did not arrive as expected. Try again.",
   "database.private.reason.damaged": "The database files are damaged. Restore from a backup to make it work again.",

@@ -36,8 +36,10 @@ function splitRows(split) {
 /** A backup of an earlier version moved a linked brain to an empty database: say what was done and where pages are. */
 function strayRows(stray) {
   if (!stray) return [];
-  const kept = stray.kept.map((entry) => `${help(entry.pages === null ? t("backup.stray.keptUnread") : t("backup.stray.kept", { count: entry.pages }))}<div class="set-help mono">${esc(entry.folder)}</div>`).join("");
-  return [note(`<div class="set-label">${esc(t("backup.stray.title"))}</div>${help(t(stray.isRestored ? "backup.stray.restored" : "backup.stray.notRestored"))}<div class="set-help mono">${esc(stray.database)}</div>${kept}`)];
+  const path = (value) => `<div class="set-help mono">${esc(value)}</div>`;
+  const candidates = stray.candidates?.length ? `${help(t("backup.stray.candidates"))}${stray.candidates.map(path).join("")}` : "";
+  const kept = stray.kept.map((entry) => `${help(entry.pages === null ? t("backup.stray.keptUnread") : t("backup.stray.kept", { count: entry.pages }))}${path(entry.folder)}`).join("");
+  return [note(`<div class="set-label">${esc(t("backup.stray.title"))}</div>${help(t(stray.isRestored ? "backup.stray.restored" : "backup.stray.notRestored"))}${path(stray.database)}${candidates}${kept}`)];
 }
 
 /** A user who may not create databases makes one by hand and names it here. */

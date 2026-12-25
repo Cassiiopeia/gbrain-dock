@@ -56,7 +56,7 @@ export interface GbrainUpdaterDeps {
   mcpToken?: (ctx: Ctx) => Promise<string | null>;
   /** bun executable; defaults to findBun. */
   bun?: (ctx: Ctx) => string | null;
-  log?: (line: string) => void;
+  log?: (line: string, level?: "ERROR") => void;
   /** Automatic check tick; 0 turns the timer off. */
   tickMs?: number;
   /** Delay before the first automatic check after start. */
@@ -86,7 +86,7 @@ export class GbrainUpdater {
   /** The deferral already logged, so each tick does not repeat it. */
   private deferNote = "";
   private deferReason: string | null = null;
-  private readonly log: (line: string) => void;
+  private readonly log: (line: string, level?: "ERROR") => void;
 
   constructor(private readonly ctx: Ctx, private readonly deps: GbrainUpdaterDeps) {
     this.log = deps.log ?? (() => {});
@@ -232,7 +232,7 @@ export class GbrainUpdater {
     outcome = settleMarker(ctx, outcome);
     writeUpdateState(ctx, { lastResult: outcome });
     this.progress = null;
-    this.log(`gbrain ${outcome.action} ${outcome.state}${outcome.error ? `: ${outcome.error}` : ""}${outcome.serverDownMs != null ? ` (server stopped ${(outcome.serverDownMs / 1000).toFixed(1)} s)` : ""}`);
+    this.log(`gbrain ${outcome.action} ${outcome.state}${outcome.error ? `: ${outcome.error}` : ""}${outcome.serverDownMs != null ? ` (server stopped ${(outcome.serverDownMs / 1000).toFixed(1)} s)` : ""}`, outcome.state === "failed" || outcome.state === "rolled_back" ? "ERROR" : undefined); // the reason is translated, so its words cannot give the level
     return outcome;
   }
 

@@ -201,6 +201,12 @@ function recordFailure(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">
 
 /** gbrain refuses a symlinked root, so it gets the resolved folder; config and ingest state keep the configured path. */
 function importRoot(folder: string): string {
+  // gbrain stores each file as a file URL, which drops the name "localhost" and then cannot be read back, so every
+  // later import of those pages fails. The same share under 127.0.0.1 keeps its host
+  return resolvedRoot(folder).replace(/^\\\\localhost\\/i, "\\\\127.0.0.1\\");
+}
+
+function resolvedRoot(folder: string): string {
   try {
     const real = realpathSync.native(folder);
     // Same path but for letter case or slashes: not a link, passed as configured.

@@ -2,7 +2,7 @@
 // (the one rollback target), gbrain-dock.new.exe (download in progress) and gbrain-dock.release.json (written by gbrain-dock and the npx installer).
 // Nothing outside ctx.installDir is replaced; the running bun.exe or a dist/gbrain-dock.exe is never touched.
 
-import { existsSync, lstatSync, renameSync, rmSync, mkdirSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { ENGINE_TOKEN_HEADER, DockError, type CommandResult, type QueueSnapshot } from "./contract.ts";
 import type { Ctx } from "./context.ts";
@@ -170,7 +170,7 @@ export async function planUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: bo
     installDir: layout.dir,
     target: layout.exe,
     installed: { exists: existsSync(layout.exe), marker },
-    previous: platform.isMac ? { exists: !!keptApp, version: keptApp?.version ?? null } : { exists: existsSync(layout.old), version: marker?.previous?.version ?? null },
+    previous: platform.isMac ? { exists: !!keptApp, version: keptApp?.version ?? null } : { exists: hasPreviousExe(layout), version: marker?.previous?.version ?? null },
     runningExe,
     runningInstalled: isSameFile(runningExe, layout.exe),
   };
@@ -221,7 +221,36 @@ export async function downloadRelease(ctx: Ctx, plan: UpdatePlan, layout: Layout
   await assertDownloaded(plan, layout, trust);
 }
 
-/** gbrain-dock.exe -> gbrain-dock.old.exe (dropping the older one), gbrain-dock.new.exe -> gbrain-dock.exe; restores gbrain-dock.exe if the last rename fails. */
+/** `next` takes the name `exe`, the program that was there stays as `keep` (which must not exist), and a failure leaves `exe` as it was.
+ *  `keep` is made a hard link first: `exe` then names a whole program at every moment, and Windows lets a running program be renamed over. */
+export function replaceKeeping(exe: string, next: string, keep: string): void {
+  let isLinked = true;
+  try {
+    linkSync(exe, keep);
+  } catch {
+    // No hard links on this file system: rename it away instead, and the name is empty until the next rename.
+    isLinked = false;
+    renameSync(exe, keep);
+  }
+  try {
+    renameSync(next, exe);
+  } catch (e) {
+    // Undone before the error goes on, so `exe` is left as it was.
+    if (isLinked) rmSync(keep, { force: true });
+    else renameSync(keep, exe);
+    throw e;
+  }
+}
+
+/** A gbrain-dock.old.exe to go back to. An update cut off before the new exe took its place leaves it as a second name of the current one: that is not one. */
+export function hasPreviousExe(layout: Layout): boolean {
+  if (!existsSync(layout.old)) return false;
+  if (!existsSync(layout.exe)) return true;
+  const [old, current] = [layout.old, layout.exe].map((path) => statSync(path, { bigint: true }));
+  return old!.ino !== current!.ino || old!.dev !== current!.dev;
+}
+
+/** gbrain-dock.new.exe -> gbrain-dock.exe, the replaced one kept as gbrain-dock.old.exe (dropping the older one). */
 export function swapIn(layout: Layout): void {
   const hadExe = existsSync(layout.exe);
   if (hadExe) {
@@ -232,13 +261,11 @@ export function swapIn(layout: Layout): void {
       rmSync(layout.next, { force: true });
       throw new DockError("old_in_use", `cannot remove ${layout.old} (still running?): ${(e as Error).message}`, "stop the old gbrain-dock process and retry");
     }
-    renameSync(layout.exe, layout.old);
   }
   try {
-    renameSync(layout.next, layout.exe);
+    if (hadExe) replaceKeeping(layout.exe, layout.next, layout.old);
+    else renameSync(layout.next, layout.exe);
   } catch (e) {
-    // Put the previous gbrain-dock.exe back before reporting so the install dir always has one.
-    if (hadExe) renameSync(layout.old, layout.exe);
     throw new DockError("replace_failed", `cannot move the new gbrain-dock.exe into place: ${(e as Error).message}`);
   }
 }
@@ -283,19 +310,15 @@ export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: b
   return { ...plan, applied: true, installedVersion: plan.latest!.version };
 }
 
-/**
- * Reverses swapIn (keepBoth false: the newer exe is dropped and gbrain-dock.old.exe becomes gbrain-dock.exe) or performs the
- * rollback itself (keepBoth true: gbrain-dock.exe and gbrain-dock.old.exe trade places). The exe exists afterwards in every case.
- */
+/** Reverses swapIn (keepBoth false: the newer exe is dropped and gbrain-dock.old.exe becomes gbrain-dock.exe) or performs the
+ *  rollback itself (keepBoth true: the two trade places). gbrain-dock.exe names a whole program throughout. */
 export function swapBack(layout: Layout, keepBoth: boolean): void {
   const swap = join(layout.dir, SWAP_EXE_NAME);
   rmSync(swap, { force: true });
-  if (existsSync(layout.exe)) renameSync(layout.exe, swap);
   try {
-    renameSync(layout.old, layout.exe);
+    if (existsSync(layout.exe)) replaceKeeping(layout.exe, layout.old, swap);
+    else renameSync(layout.old, layout.exe);
   } catch (e) {
-    // Put the current exe back before reporting so the install dir always has one.
-    if (existsSync(swap)) renameSync(swap, layout.exe);
     throw new DockError("replace_failed", `cannot restore ${layout.old}: ${(e as Error).message}`);
   }
   if (!existsSync(swap)) return;

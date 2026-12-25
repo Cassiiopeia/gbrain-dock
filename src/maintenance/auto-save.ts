@@ -2,7 +2,6 @@
 // changed is read once it has been quiet for a minute (at least every five minutes while it keeps growing), and becomes
 // the same session page a past-conversation import writes. No model is called here.
 
-import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -12,7 +11,7 @@ import { parseSession } from "./backfill-parse.ts";
 import { pageRenderer, type SessionInfo } from "./backfill-page.ts";
 import { readSessionMeta, type ProfileSource } from "./backfill-profiles.ts";
 import { backfillSource, type SessionRef } from "./backfill-sources/index.ts";
-import { isSameSession, PUT_TIMEOUT_MS } from "./backfill-support.ts";
+import { isHeldByGbrainCapture, isSameSession, PUT_TIMEOUT_MS } from "./backfill-support.ts";
 import { autoSaveProfiles } from "./auto-save-targets.ts";
 import { readAutoSaveState, updateAutoSaveState, type OnPeriod } from "./auto-save-state.ts";
 import type { McpClient } from "./mcp-client.ts";
@@ -36,11 +35,22 @@ const isSavingOn = (ctx: Ctx) => ctx.config.capture.sessions && ctx.config.captu
 
 const isInside = (periods: readonly OnPeriod[], time: number) => periods.some((period) => time >= Date.parse(period.from) && (!period.to || time < Date.parse(period.to)));
 
-/** The page slug `gbrain transcripts ingest` gives a conversation: a session saved that way is not saved again. */
-function ingestedSlugs(tool: string, sessionId: string, startedAt: string): string[] {
-  const hash = createHash("sha256").update(sessionId).digest("hex").slice(0, 12);
-  const slug = `conversations/sessions/${new Date(startedAt).toISOString().slice(0, 10)}-${tool}-${hash}`;
-  return [slug, `${slug}-p1`];
+/** How the page writer prints a message time (the "## User (...)" line of the shared template). */
+const pageTime = (timestamp: string) => new Date(timestamp).toLocaleString("sv-SE").slice(0, 16);
+
+/** The times of the turns a stored page already holds (an import or an earlier save put them there). */
+function storedTurnTimes(page: unknown): Set<string> {
+  return new Set([...JSON.stringify(page).matchAll(/## [^\\"#(]*\((\d{4}-\d{2}-\d{2} \d{2}:\d{2})\)/g)].map((match) => match[1]));
+}
+
+/** What may be written: messages from while saving was on, and the turns the page holds already. Never what was said while it was off. */
+function savableEntries(entries: readonly unknown[], periods: readonly OnPeriod[], stored: ReadonlySet<string>): unknown[] {
+  let isStoredTurn = false;
+  return entries.filter((entry) => {
+    const { timestamp = "", message } = entry as { timestamp?: string; message?: { role?: string } };
+    if (message?.role === "user") isStoredTurn = !!timestamp && stored.has(pageTime(timestamp));
+    return isStoredTurn || isInside(periods, Date.parse(timestamp));
+  });
 }
 
 export class AutoSaveService {
@@ -156,19 +166,16 @@ export class AutoSaveService {
   private async writePage(ctx: Ctx, mcp: McpClient, profile: ProfileSource, ref: SessionRef, periods: OnPeriod[]): Promise<{ sessionId: string; isPartial: boolean } | null> {
     const session = await parseSession(ref);
     const render = (info: SessionInfo) => pageRenderer(ctx.config)(ref.slugTool, info);
-    const entries = session.entries.filter((entry) => isInside(periods, Date.parse((entry as { timestamp?: string }).timestamp ?? "")));
-    let page = render({ ...session, entries });
+    const whole = render(session);
+    if (!whole) return null;
+    const existing = await mcp.getPage(whole.slug);
+    if (existing && !(await isSameSession(mcp, whole.slug, ref.sessionId))) return null;
+    if (!existing && (await isHeldByGbrainCapture(mcp, ref.tool, ref.sessionId, session.startedAt))) return null;
+    const stored = existing ? storedTurnTimes(await mcp.callTool("get_page", { slug: whole.slug, include_content: true }, { missingOk: true })) : new Set<string>();
+    const entries = savableEntries(session.entries, periods, stored);
+    const page = render({ ...session, entries });
     if (!page) return null;
-    const existing = await mcp.getPage(page.slug);
-    const isOwnPartial = readAutoSaveState(ctx).partialIds.includes(ref.sessionId);
-    if (existing && !(await isSameSession(mcp, page.slug, ref.sessionId))) return null;
-    if (!existing) {
-      for (const slug of ingestedSlugs(ref.tool, ref.sessionId, session.startedAt)) if (await mcp.getPage(slug)) return null;
-    }
-    // A page someone else wrote (an import) holds the whole conversation: it stays whole
-    const isWhole = (existing !== null && !isOwnPartial) || entries.length === session.entries.length;
-    if (isWhole) page = render(session) ?? page;
     await mcp.putPage(page.slug, page.content);
-    return { sessionId: ref.sessionId, isPartial: !isWhole };
+    return { sessionId: ref.sessionId, isPartial: entries.length < session.entries.length };
   }
 }

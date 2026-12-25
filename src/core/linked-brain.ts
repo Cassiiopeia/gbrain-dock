@@ -85,3 +85,9 @@ export class LinkedBrainError extends Error {
     this.problem = problem;
   }
 }
+
+/** Why the linked brain cannot be replaced right now; null when it can. */
+export function linkedBrainTrouble(brain: string): LinkedBrainError | null {
+  const replaced = folderToReplace(brain);
+  return replaced.problem ? new LinkedBrainError(replaced.problem, replaced.link, replaced.target) : null;
+}

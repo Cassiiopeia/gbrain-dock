@@ -23,7 +23,7 @@ import { discardCopy, restoreBackup } from "./gbrain-restore.ts";
 import { fileHolders } from "./file-holders.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { withTlsFallback } from "./tls.ts";
-import { LinkedBrainError, type LinkedBrainProblem } from "./linked-brain.ts";
+import { LinkedBrainError, linkedBrainTrouble, type LinkedBrainProblem } from "./linked-brain.ts";
 
 export * from "./gbrain-build.ts";
 export * from "./gbrain-backup.ts";
@@ -303,8 +303,10 @@ export async function keepMarkerWaiting(ctx: Ctx, backup: GbrainBackup, error: u
   if (read.state !== "ok") return null;
   // Why an earlier try stopped is not carried over to this one
   const marker = { ...read.value, isWaitingForHolder: undefined, linkedBrain: undefined };
-  if (error instanceof LinkedBrainError) {
-    writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { ...marker, linkedBrain: { problem: error.problem, reason: error.message } });
+  // Asked again: a disk that goes out while the restore runs ends in a plain file error
+  const linked = error instanceof LinkedBrainError ? error : linkedBrainTrouble(backup.manifest.brainDir);
+  if (linked) {
+    writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { ...marker, linkedBrain: { problem: linked.problem, reason: linked.message } });
     return "";
   }
   if (!isHeldFile(error)) return null;

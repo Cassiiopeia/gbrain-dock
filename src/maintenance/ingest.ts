@@ -1,7 +1,7 @@
 // Document import pieces of maintenance: which folders go to which source, which changed, and running one gbrain CLI step.
 
-import { readdirSync, statSync, realpathSync } from "node:fs";
-import { extname, join, relative, resolve } from "node:path";
+import { realpathSync } from "node:fs";
+import { join, resolve } from "node:path";
 import type { AppConfig } from "../core/config.ts";
 import { expandDocsPath, pathKey } from "../core/docs-folders.ts";
 import type { Ctx } from "../core/context.ts";
@@ -10,10 +10,10 @@ import type { ImportCounts, MaintenanceStep } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
 import { explainFailure } from "../core/failure-reason.ts";
 import { appendRotating, rotateLogFile } from "../core/log-rotate.ts";
-import { readJsonObject, sha256, writeJsonAtomic } from "../core/fsutil.ts";
+import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
-import { errorCode, isGone, type UnreadablePart } from "./folder-read.ts";
+import { scanFolder, type FolderScan, type UnreadablePart } from "./folder-read.ts";
 
 export interface IngestTarget {
   source: string;
@@ -84,75 +84,6 @@ export function ingestTargets(config: AppConfig, filter: TargetFilter = {}): Ing
     }
   }
   return out;
-}
-
-/** Skipped while fingerprinting: dot folders (.git, .obsidian ...) and node_modules. */
-function isSkippedDir(name: string): boolean {
-  return name.startsWith(".") || name === "node_modules";
-}
-
-export interface FolderScan {
-  fingerprint: string;
-  /** Files with one of the extensions. */
-  docCount: number;
-  /** Set when the folder or something in it could not be read: docCount is then not the whole folder. */
-  unreadable?: UnreadablePart;
-}
-
-/**
- * sha256 over the sorted "relativePath|size|mtimeMs" of the documents under the folder, and how many there are;
- * null when the folder is missing. What could not be read is named, never taken for an empty folder.
- * Without extensions every file counts; excluded subfolders are left out.
- */
-export function scanFolder(folder: string, opts: { extensions?: string[]; exclude?: string[] } = {}): FolderScan | null {
-  let unreadable: UnreadablePart | undefined;
-  const noteUnreadable = (path: string, error: unknown) => {
-    if (unreadable) unreadable.count++;
-    else unreadable = { code: errorCode(error), path: relative(folder, path).replace(/\\/g, "/"), count: 1 };
-  };
-  if (isFolderGone(folder)) return null;
-  const extensions = opts.extensions?.length ? opts.extensions.map((ext) => ext.toLowerCase()) : null;
-  const excluded = new Set((opts.exclude ?? []).map(pathKey));
-  const lines: string[] = [];
-  const walk = (dir: string) => {
-    let entries;
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch (error) {
-      if (!isGone(error)) noteUnreadable(dir, error);
-      return;
-    }
-    for (const entry of entries) {
-      const path = join(dir, entry.name);
-      const rel = relative(folder, path).replace(/\\/g, "/");
-      if (entry.isDirectory()) {
-        if (!isSkippedDir(entry.name) && !excluded.has(pathKey(rel))) walk(path);
-      } else if (entry.isFile()) {
-        if (extensions && !extensions.includes(extname(entry.name).toLowerCase())) continue;
-        try {
-          const stat = statSync(path);
-          lines.push(`${rel}|${stat.size}|${Math.trunc(stat.mtimeMs)}`);
-        } catch (error) {
-          // Removed between listing and stat: it is simply not part of the folder now.
-          if (!isGone(error)) noteUnreadable(path, error);
-        }
-      }
-    }
-  };
-  walk(folder);
-  // A drive that went away during the walk looks like a folder with fewer documents
-  if (isFolderGone(folder)) return null;
-  lines.sort();
-  return { fingerprint: sha256(lines.join("\n")), docCount: lines.length, ...(unreadable ? { unreadable } : {}) };
-}
-
-/** True when nothing is at the path (or no folder); a folder that only refuses to be read is not gone. */
-function isFolderGone(folder: string): boolean {
-  try {
-    return !statSync(folder).isDirectory();
-  } catch (error) {
-    return isGone(error);
-  }
 }
 
 /** scanFolder's fingerprint alone, over every file. */

@@ -7,9 +7,9 @@ import type { Ctx } from "../core/context.ts";
 import type { DocsFolderStatus, DocsTargetStatus, MaintenanceRun } from "../core/contract.ts";
 import { isDefaultDocsFolder } from "../core/docs-default.ts";
 import { expandDocsPath, isWildcard, pathKey } from "../core/docs-folders.ts";
-import { readIngestState, scanFolder, targetKey, type IngestStateEntry } from "./ingest.ts";
+import { readIngestState, targetKey, type IngestStateEntry } from "./ingest.ts";
 import { m } from "../core/i18n.ts";
-import { errorCode, isGone, unreadableText, type UnreadablePart } from "./folder-read.ts";
+import { errorCode, isGone, scanFolder, unreadableText, type UnreadablePart } from "./folder-read.ts";
 
 const INGEST_STEPS = new Set(["import", "embed"]);
 

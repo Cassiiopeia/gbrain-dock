@@ -11,10 +11,11 @@ import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 export const CANNOT_BE_READ =
   /cannot be read|operation not permitted|permission denied|access is denied|input\/output error|I\/O error|resource busy|resource temporarily unavailable|sharing violation|used by another process|too many open files|read-only file system|\b(EPERM|EACCES|EBUSY|EIO|EMFILE|ENFILE|EAGAIN)\b/i;
 /** Other reasons that leave the data as it is, whatever else the log says. */
-const NOT_DAMAGE = /invalid permissions|no space left|address already in use|lock file|another server|another GBrain-Dock command|program is gone|secret store/i;
+// "incompatible": the folder is whole and made by another PostgreSQL version
+const NOT_DAMAGE = /database files are incompatible|initialized by PostgreSQL version|invalid permissions|no space left|address already in use|lock file|another server|another GBrain-Dock command|program is gone|secret store/i;
 /** Only what shows the content itself is broken or a file is not there. Anything not listed is not damage. */
 export const DAMAGED_DATABASE =
-  /pg_control\\?"?: No such file or directory|could not locate a valid checkpoint|invalid (primary |secondary )?checkpoint|incorrect checksum in control file|control file contains invalid|PG_VERSION is missing|PG_VERSION\\?"? (is missing|does not contain valid data)|database files are incompatible|read (only )?\d+ of \d+|invalid page (in block|header)/i;
+  /pg_control\\?"?: No such file or directory|could not locate a valid checkpoint|invalid (primary |secondary )?checkpoint|incorrect checksum in control file|control file contains invalid|PG_VERSION is missing|PG_VERSION\\?"? (is missing|does not contain valid data)|read (only )?\d+ of \d+|invalid page (in block|header)/i;
 
 export const isDamagedDatabase = (message: string): boolean => DAMAGED_DATABASE.test(message) && !CANNOT_BE_READ.test(message) && !NOT_DAMAGE.test(message);
 

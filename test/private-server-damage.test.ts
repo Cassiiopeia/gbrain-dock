@@ -20,6 +20,8 @@ const CASES: [message: string, isDamaged: boolean][] = [
   ["FATAL:  incorrect checksum in control file", true],
   ["Dock's database is damaged: PG_VERSION is missing in /x/data", true],
   ["Dock's database folder cannot be read (EPERM): /x/data", false],
+  ["FATAL:  database files are incompatible with server\nDETAIL:  The data directory was initialized by PostgreSQL version 17, which is not compatible with this version 18.", false],
+  ["FATAL:  database files are incompatible with server\nDETAIL:  The database cluster was initialized with PG_CONTROL_VERSION 1300, but the server was compiled with PG_CONTROL_VERSION 1700.", false],
   ["PANIC:  something new", false],
 ];
 

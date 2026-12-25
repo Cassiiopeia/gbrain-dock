@@ -1,7 +1,43 @@
 # Changelog
 
-**Current version:** 0.42.0  
-**Last updated:** 2026-12-25T07:02:45Z  
+**Current version:** 0.43.0  
+**Last updated:** 2026-12-25T18:21:20Z  
+
+---
+
+## [0.43.0] - 2026-12-25
+
+**PR:** #752  
+
+**New features**
+- Updates are now checked for a release signature. GBrain-Dock installs an update only when it was signed by us. This protects updates that come after this one.
+- Windows: the first setup can install PostgreSQL for you, and says so when the download server cannot be reached. A PostgreSQL you already have is checked first.
+
+**Safer updates, restores and uninstall**
+- A power cut or a full disk in the middle of an update, restore or uninstall no longer leaves the brain half done. GBrain-Dock finishes or undoes the step, and keeps the server off with a reason until it is safe.
+- Restoring from a damaged brain copy with `gbrain-dock brain restore` now puts your brain back, instead of leaving an empty one in its place.
+- A PostgreSQL brain is backed up before an update. If it cannot be backed up, the update does not start and tells you why. The newest three update backups are kept.
+- Restoring a brain that is a link to another folder or disk keeps the link. If the disk is not there, nothing is written.
+- Uninstall removes the brain completely or not at all, names the program that is holding it, and also lists damaged database folders that restores kept.
+- Rolling gbrain back asks first and says what goes back in time.
+
+**Saving and importing conversations**
+- Importing the same conversation again adds only the new turns.
+- What was said while saving was off stays out, and more kinds of secrets are masked.
+- A page is never overwritten with fewer turns than it has.
+- Long conversations are kept whole.
+- omp and pi: the conversation is saved when the program quits, also with older pi versions.
+
+**Other fixes**
+- A damaged settings file no longer stops GBrain-Dock from starting.
+- Changing AI tool settings files keeps their permissions and links.
+- When the server is off, attaching a brain says what happened and what to do.
+- "Start empty" is no longer offered when a gbrain is already in your home folder.
+- An emptied documents folder says why it shows nothing.
+- When an import fails with semantic search off, the reason is named.
+- Windows: importing from a network folder again works, gbrain is found behind bun's own shim, and the text about removing the app is correct.
+- `doctor` works behind a proxy.
+- The language menu on the documentation site no longer leads to a missing page.
 
 ---
 

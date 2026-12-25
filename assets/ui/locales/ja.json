@@ -2133,6 +2133,7 @@
   "database.kept.title": "保存してあるコピー",
   "database.kept.help": "移行すると以前のコピーが残ります。GBrain-Dock は削除しないため、不要なものはご自身で削除してください。使用中のブレインは一覧に表示しません。",
   "database.kept.database": "データベース",
+  "database.kept.damaged": "破損したデータベース",
   "database.kept.folder": "フォルダー",
   "database.kept.sizeUnknown": "サイズ不明",
   "database.kept.unreadable": "アドレスを読み取れません",

@@ -31,7 +31,7 @@ button.fs-row-head { cursor: pointer; transition: transform var(--quick); }
 button.fs-row-head:active { transform: scale(0.99); }
 button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fs-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.fs-row-text small { color: var(--text-muted); font-size: 12.5px; max-height: 20px; overflow: hidden; transition: max-height var(--fs-duration) var(--fs-ease), opacity var(--fs-duration) var(--fs-ease); }
+.fs-row-text small { color: var(--text-muted); font-size: 12.5px; max-height: 40px; overflow: hidden; transition: max-height var(--fs-duration) var(--fs-ease), opacity var(--fs-duration) var(--fs-ease); }
 /* The opened brain row repeats its subtitle in the chosen card */
 .fs-row.is-open[data-fs-row="brain"] .fs-row-text small { max-height: 0; opacity: 0; }
 .fs-row-go { font-size: 13px; font-weight: 600; color: var(--text-muted); }

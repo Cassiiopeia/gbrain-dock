@@ -218,8 +218,8 @@ function formatRecall(docs: Record<string, unknown>[], facts: Record<string, unk
 	return [T.recallHeader, T.recallHint, ...lines].join("\n");
 }
 
-/** Words and marks that point back to earlier work (en, ko, zh-CN, ja): what the when_needed mode searches for. */
-const EARLIER_WORK_HINTS = /\b(?:earlier|previous(?:ly)?|last (?:time|week|session)|remember|we (?:discussed|decided|talked|agreed)|as (?:i|we) (?:said|mentioned)|yesterday|did we|have we)\b|#\d+|이전|아까|저번|지난|전에|기억|했던|말했|어제|之前|上次|刚才|刚刚|记得|以前|昨天|前回|さっき|先ほど|昨日|先週|覚えて/i;
+/** Words and marks of every language that point back to earlier work (summary-prompts.json): what the when_needed mode searches for. */
+const EARLIER_WORK_HINTS = new RegExp(SETTINGS.languages.earlierWork, "i");
 
 /** Automatic search rests until this time (ms) after a search that timed out or was slow. */
 let recallPausedUntilMs = 0;
@@ -269,8 +269,8 @@ const TOOL_SCRATCH_FOLDER = /^[a-z][a-z0-9._-]*-cwd-\d+$/i;
 const TEMP_FOLDER = /^(?:\/private)?\/(?:tmp|var\/tmp|var\/folders)\/|^[a-z]:[\\/]+(?:Users[\\/]+[^\\/]+[\\/]+AppData[\\/]+Local[\\/]+|Windows[\\/]+)Temp[\\/]/i;
 /** How instructions a tool writes for its own run in a temp folder begin: fact extraction, a title for a conversation. */
 const TOOL_INSTRUCTION_OPENERS = [/^extract\b[^\n]{0,80}?\bfacts?\b/i, /^(?:generate|write|create|suggest)\b[^\n]{0,60}?\btitle\b/i];
-/** Start of the work-summary prompts gbrain-dock sends through claude --print (summarizer.ts: en, ko, zh-CN, ja); Claude Code stores those runs as sessions. */
-const SUMMARY_PROMPT_OPENERS = ["You read the transcript of one session between a developer and an AI coding tool", "너는 개발자가 AI 코딩 도구", "你要阅读开发者与 AI 编程工具", "あなたは、開発者と AI コーディングツール"];
+/** Start of the work-summary prompts gbrain-dock sends through claude --print (summary-prompts.json); Claude Code stores those runs as sessions. */
+const SUMMARY_PROMPT_OPENERS: string[] = SETTINGS.languages.summaryPromptOpeners;
 /** Whole messages that carry no work: greetings and "who are you" questions, very short ones, and bare slash commands (session-rules.json). */
 const RULES = SETTINGS.skipRules;
 const SMALL_TALK = new Set([...RULES.greetings, ...RULES.identityQuestions]);

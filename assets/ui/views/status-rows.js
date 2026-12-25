@@ -161,7 +161,7 @@ const actionText = (action, cls) => `<button class="btn btn-sm ${cls}" type="but
 
 /** The ways out of a row: its fix, its own page, stop, restart and the logs. */
 function rowActions(row, extraActions, isProblem) {
-  const fix = row.fix ? [{ label: t("statusRows.fix"), attrs: `data-row-fix="${esc(row.fix)}"` }] : [];
+  const fix = row.fix ? [{ label: t(`statusRows.fix_${row.fix}`), attrs: `data-row-fix="${esc(row.fix)}"` }] : [];
   const restart = isProblem && row.id === "gbrain" && !row.fix ? [{ label: t("statusRows.restart"), attrs: `data-row-restart="${row.health === "stopped" ? "start" : "restart"}"` }] : [];
   const stop = row.stop ? [{ label: t("statusRows.stopItem", { name: row.name }), attrs: `data-row-stop="${esc(row.id)}"` }] : [];
   const check = row.id === "llm" ? [{ label: t("statusRows.testAiConnection"), attrs: `data-row-check="${esc(row.id)}"` }] : [];

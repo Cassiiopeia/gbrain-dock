@@ -27,18 +27,21 @@ const RULES: Rule[] = [
   { code: "retention", pattern: /^(?:retention cleanup|original cleanup):/i, kind: "other" },
   { code: "write_pending", pattern: /write_pending/, kind: "other" },
   { code: "mcp_auth", pattern: /gbrain [\w-]+ HTTP (?:401|403)\b/, kind: "other" },
+  { code: "dimension", pattern: /dim(?:ension)? mismatch/i, kind: "other" },
   { code: "model_missing", pattern: /model ['"]?[\w./:-]+['"]? not found/i, kind: "other" },
   { code: "key", pattern: /API key|HTTP (?:401|403)\b/i, kind: "key" },
   { code: "timeout", pattern: /timed? ?out|did not answer within|abort/i, kind: "timeout" },
   { code: "empty", pattern: /empty (?:summary|answer)|no content/i, kind: "empty" },
   { code: "too_large", pattern: /HTTP 413|(?:payload|content|request|body) too large|too large|exceeds? (?:the )?(?:size|limit)/i, kind: "other" },
-  { code: "server", pattern: /HTTP (?:5\d\d|429)\b/, kind: "server" },
+  { code: "server", pattern: /HTTP (?:5\d\d|429)\b|Internal Server Error|Bad Gateway|Service Unavailable|Too Many Requests/i, kind: "server" },
   { code: "connection", pattern: /fetch failed|ECONN|ConnectionRefused|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|socket|network|certificate|CERT_|unable to (?:connect|verify)/i, kind: "connection" },
   { code: "slug_taken", pattern: /another session already uses (?:the )?(?:page )?name|same name \(/i, kind: "other" },
   // File work outside summaries (backup, restore) is explained here too: access and space are not "could not read".
   { code: "permission", pattern: /EACCES|EPERM|permission denied|operation not permitted/i, kind: "other" },
   { code: "disk_full", pattern: /ENOSPC|EDQUOT|no space left/i, kind: "other" },
   { code: "unreadable", pattern: /ENOENT|EBUSY|EISDIR|no such file|JSON Parse|Unexpected (?:token|end|EOF)|SyntaxError/i, kind: "other" },
+  // The model server answered an embedding request with something no rule above names
+  { code: "embed_refused", pattern: /\[embed\([^\]]*\)\]/, kind: "other" },
 ];
 
 const UNKNOWN_CODE = "unknown";

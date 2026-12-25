@@ -3,6 +3,8 @@
 import type { BackupRefusalReason } from "../backup/refusal.ts";
 import type { Backup } from "../backup/store.ts";
 
+import type { StrayDatabaseReport } from "../backup/stray-database.ts";
+
 export interface BackupRun {
   phase: "idle" | "backingUp" | "restoring" | "done" | "failed";
   step: "copy" | "check" | null;
@@ -29,6 +31,10 @@ export interface BackupView {
   backups: BackupListItem[];
   /** Where the backups are on this computer: a broken computer takes them with it, so the screen says to copy them elsewhere */
   folder: string;
+  /** Set when an earlier restore turned a linked brain into a plain folder */
+  splitBrain?: { databaseFolder: string; pagesFolder: string } | null;
+  /** Set when a backup of an earlier version moved a linked brain to an empty database */
+  strayDatabase?: StrayDatabaseReport | null;
 }
 
 export interface BackupViewMethods {

@@ -24,7 +24,7 @@ export function browseHtml() {
   const filters = FILTERS.map(([value, label]) => `<button type="button" class="chip-filter ${browse.filter === value ? "is-active" : ""}" data-browse-filter="${value}" aria-pressed="${browse.filter === value}">${t(label)}</button>`).join("");
   const head = `<div class="row brain-browse-head"><span class="brain-name">${esc(browse.name)}</span><div class="chip-row" role="group">${filters}</div><button type="button" class="btn btn-sm btn-ghost" data-browse-close>${t("brains.close")}</button></div>`;
   if (browse.error) return `${head}${errorCard(browse.error, { title: browse.name })}`;
-  if (!browse.items.length) return `${head}${browse.isLoading ? skelCard(3) : emptyCard(t("brains.browseEmpty"))}`;
+  if (!browse.items.length) return `${head}${browse.isLoading ? skelCard(3) : emptyCard(t("brains.browseEmpty"), "empty-store")}`;
   const rows = browse.items
     .map(
       (item, index) => `

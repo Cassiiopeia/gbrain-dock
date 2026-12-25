@@ -1540,6 +1540,7 @@
   "guide.alsoLocalHelp": "내 문서와 대화를 따로 보관합니다. 나중에 설정에서 해도 됩니다.",
   "guide.alsoLocalYes": "네, 설정할게요",
   "guide.alsoLocalNo": "아니요, 마치기",
+  "guide.doneTitle": "준비를 마쳤어요",
   "guide.toDashboard": "대시보드 열기",
   "guide.settingsTitle": "설정 안내",
   "guide.settingsLabel": "다른 사용 방식 더하기",

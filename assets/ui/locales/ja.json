@@ -1540,6 +1540,7 @@
   "guide.alsoLocalHelp": "自分のドキュメントと会話を保管します。後で「設定」から作ることもできます。",
   "guide.alsoLocalYes": "作成する",
   "guide.alsoLocalNo": "作成せずに完了",
+  "guide.doneTitle": "準備ができました",
   "guide.toDashboard": "ダッシュボードを開く",
   "guide.settingsTitle": "セットアップガイド",
   "guide.settingsLabel": "別の使い方を追加",

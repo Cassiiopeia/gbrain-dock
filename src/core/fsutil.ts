@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, writeSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { errorMessage } from "./errors.ts";
 
 export function sha256(text: string | Buffer | Uint8Array): string {
@@ -94,31 +94,77 @@ function renameWithRetry(from: string, to: string): void {
   }
 }
 
-/** Write through a temp file (flushed to disk) and rename, so a crash or power loss never leaves a half-written config. */
-export function writeTextAtomic(path: string, text: string, opts: { private?: boolean } = {}): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const tempPath = `${path}.gbrain-dock-tmp-${process.pid}`;
-  try {
-    const fd = openSync(tempPath, "w");
+const OWNER_ONLY_MODE = 0o600;
+const NEW_FILE_MODE = 0o666;
+const PERMISSION_BITS = 0o777;
+const MAXIMUM_LINK_HOPS = 40;
+
+/** The file a write must land in: a symlink is followed, also one whose target does not exist yet. */
+function writeTargetOf(path: string): string {
+  let target = path;
+  for (let hop = 0; hop < MAXIMUM_LINK_HOPS; hop++) {
     try {
-      writeSync(fd, text, null, "utf8");
+      if (!lstatSync(target).isSymbolicLink()) return target;
+    } catch {
+      // Nothing there yet: this is the path to create.
+      return target;
+    }
+    try {
+      return realpathSync(target);
+    } catch {
+      // The link points at nothing yet: follow it by hand and create the file there.
+      target = resolve(dirname(target), readlinkSync(target));
+    }
+  }
+  throw new Error(`too many links at ${path}`);
+}
+
+/** Permission bits of an existing file; undefined for a new one and on Windows, where the profile folder protects it. */
+function modeOf(path: string): number | undefined {
+  if (process.platform === "win32") return undefined;
+  try {
+    return statSync(path).mode & PERMISSION_BITS;
+  } catch {
+    // Not there yet: a new file takes the default for its kind.
+    return undefined;
+  }
+}
+
+/** Temp file next to the target (flushed to disk) and rename, so a crash never leaves a half-written file.
+ *  The target keeps its permissions and a link stays a link; `private` makes the file owner-only. */
+function writeAtomic(path: string, bytes: Uint8Array, opts: { private?: boolean }): void {
+  const target = writeTargetOf(path);
+  mkdirSync(dirname(target), { recursive: true });
+  const temporaryPath = `${target}.gbrain-dock-tmp-${process.pid}`;
+  const mode = opts.private ? OWNER_ONLY_MODE : modeOf(target);
+  try {
+    // Opened narrow from the start: the content is never readable by others, not even for a moment
+    rmSync(temporaryPath, { force: true });
+    const fd = openSync(temporaryPath, "wx", mode ?? NEW_FILE_MODE);
+    try {
+      writeSync(fd, bytes);
       fsyncSync(fd);
     } finally {
       closeSync(fd);
     }
-    if (opts.private) {
+    if (mode !== undefined) {
       try {
-        chmodSync(tempPath, 0o600);
+        // The umask may have removed bits the file had
+        chmodSync(temporaryPath, mode);
       } catch {
-        // chmod is advisory on Windows; the file lives under the user profile
+        // chmod is advisory on Windows
       }
     }
-    renameWithRetry(tempPath, path);
+    renameWithRetry(temporaryPath, target);
   } catch (e) {
     // A failed write or rename must not leave the temp file behind.
-    rmSync(tempPath, { force: true });
+    rmSync(temporaryPath, { force: true });
     throw e;
   }
+}
+
+export function writeTextAtomic(path: string, text: string, opts: { private?: boolean } = {}): void {
+  writeAtomic(path, Buffer.from(text, "utf8"), opts);
 }
 
 /** Detect the indentation a JSON file already uses so a rewrite keeps its look. */
@@ -129,10 +175,7 @@ export function detectIndent(text: string | null): string | number {
 }
 
 export function writeBytesAtomic(path: string, bytes: Uint8Array): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const tempPath = `${path}.gbrain-dock-tmp-${process.pid}`;
-  writeFileSync(tempPath, bytes);
-  renameSync(tempPath, path);
+  writeAtomic(path, bytes, {});
 }
 
 export function writeJsonAtomic(path: string, value: unknown, opts: { private?: boolean; indent?: string | number; hasFinalNewline?: boolean } = {}): void {

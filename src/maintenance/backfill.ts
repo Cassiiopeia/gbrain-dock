@@ -20,7 +20,7 @@ import { buildPreview } from "./backfill-preview.ts";
 import { loadSessionRows } from "./captures.ts";
 import { callWrite, type McpClient } from "./mcp-client.ts";
 import { localMcp } from "./mcp-local.ts";
-import { PUT_TIMEOUT_MS, MIN_PAUSE_MS, MAX_PAUSE_MS, WAIT_MS, MAX_REFUSED_IN_A_ROW, MAX_TRIES, SessionReadError, SAVE_EVERY_MS, DAY, BackfillDeps, PreviewRequest, checkDay, minusDays, retentionFrom, rangeOf, inRange, isTemporary, isSameSession, pageHoldsSession, Attempt, Outcome, titleOf } from "./backfill-support.ts";
+import { isHeldByGbrainCapture, PUT_TIMEOUT_MS, MIN_PAUSE_MS, MAX_PAUSE_MS, WAIT_MS, MAX_REFUSED_IN_A_ROW, MAX_TRIES, SessionReadError, SAVE_EVERY_MS, DAY, BackfillDeps, PreviewRequest, checkDay, minusDays, retentionFrom, rangeOf, inRange, isTemporary, isSameSession, pageHoldsSession, Attempt, Outcome, titleOf } from "./backfill-support.ts";
 
 export class BackfillService {
   private progress: BackfillProgress;
@@ -232,7 +232,6 @@ export class BackfillService {
     signal.addEventListener("abort", done, { once: true });
     await promise;
   }
-
   /** Waits until the gbrain server answers (a maintenance step may have stopped it for a while). */
   private async waitForServer(signal: AbortSignal): Promise<void> {
     if (!this.deps.isServerUp || this.deps.isServerUp()) return;
@@ -266,6 +265,7 @@ export class BackfillService {
     if (!page) return "empty";
     // A session that failed before may have been saved after all (gbrain answered late): its page is not written again.
     if (isRecheck && (await pageHoldsSession(mcp, page.slug, ref.sessionId))) return "existing";
+    if (!isPartial && (await isHeldByGbrainCapture(mcp, ref.tool, ref.sessionId, ref.startedAt))) return "existing";
     this.progress.current = { tool: ref.slugTool, title: titleOf(page.content) };
     if (isPartial) return replacePartialPage(ctx, mcp, page, ref.sessionId);
     try {

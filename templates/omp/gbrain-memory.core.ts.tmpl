@@ -199,7 +199,8 @@ async function recallFor(conn: Conn, rawPrompt: string): Promise<{ text: string 
 	if (SETTINGS.recall.mode === "when_needed" && !EARLIER_WORK_HINTS.test(prompt)) return null;
 	// Resting after a timeout: the prompt goes on without a search and without a second warning
 	if (Date.now() < recallPausedUntilMs) return null;
-	const query = prompt.slice(0, RECALL_QUERY_CHARS);
+	// Masked like the saved page, before the cut: a clipped key would not match its shape
+	const query = (SETTINGS.capture.maskSecrets ? maskSecrets(prompt) : prompt).slice(0, RECALL_QUERY_CHARS);
 	// recall gets the prompt as `question` so facts are ranked by relevance; passing `query` would repeat
 	// the document search and return facts newest-first.
 	const startedAtMs = Date.now();

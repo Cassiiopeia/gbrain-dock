@@ -90,7 +90,7 @@ export function aiDiff(ctx: Ctx): { change: Record<string, string>; sizing: stri
 export function writeBrainAi(ctx: Ctx, change: Record<string, string>): string | null {
   const path = brainConfigPath(ctx);
   const read = readJsonObject(path);
-  if (read.state !== "ok") throw new DockError("brain_config_unreadable", `${path} is ${read.state === "missing" ? "missing" : `invalid: ${read.error}`}`);
+  if (read.state !== "ok") throw new DockError("brain_config_unreadable", read.state === "missing" ? m("setup.error.brainConfigMissing", { path }) : m("setup.error.brainConfigInvalid", { path, error: read.error }));
   const backup = backupFile(path, join(ctx.stateDir, "backups", stamp(ctx.now())));
   const brainConfig = read.value;
   for (const [key, wanted] of Object.entries(change)) setPointer(brainConfig, key.split("."), wanted);
@@ -108,7 +108,7 @@ function isOnlyWriterFolderMissing(ctx: Ctx, run: { stdout: string; stderr: stri
 
 export async function initBrain(ctx: Ctx, gbrain: GbrainRunner, url?: string, isAttaching = false): Promise<void> {
   // An empty brain over a restorable one would hide it
-  if (readUpdateState(ctx).isRestoreNeeded) throw new DockError("restore_needed", "the brain could not be put back after an update; a backup holds it", "gbrain-dock gbrain-update --rollback --apply");
+  if (readUpdateState(ctx).isRestoreNeeded) throw new DockError("restore_needed", m("setup.error.restoreNeeded"), "gbrain-dock gbrain-update --rollback --apply");
   const isBrainNew = !inspectBrain(ctx).initialized;
   const run = await gbrain.run(brainInitArgs(ctx.config, url, isAttaching), { timeoutMs: 600_000 });
   if (run.exitCode !== 0 && !(isAttaching && isOnlyWriterFolderMissing(ctx, run))) {
@@ -156,7 +156,7 @@ export async function initChosenBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<v
 function turnEmbeddingOffHere(ctx: Ctx): void {
   const path = brainConfigPath(ctx);
   const read = readJsonObject(path);
-  if (read.state !== "ok") throw new DockError("brain_config_unreadable", `${path} could not be read`);
+  if (read.state !== "ok") throw new DockError("brain_config_unreadable", m("setup.error.brainConfigUnread", { path }));
   writeJsonAtomic(path, { ...read.value, embedding_disabled: true }, { indent: detectIndent(readText(path)) });
 }
 

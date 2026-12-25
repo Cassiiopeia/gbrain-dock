@@ -1,6 +1,7 @@
 // Bring an existing brain over by COPY: plan (checks) > copy > verify against the source > undo ledger.
 // The source is never written or locked; it is only read, and a source in use blocks the run.
 
+import { m } from "../core/i18n.ts";
 import { cpSync, existsSync, readdirSync, renameSync, rmSync, statfsSync, lstatSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DockError } from "../core/contract.ts";
@@ -53,10 +54,10 @@ export async function planBrainImport(ctx: Ctx, source: string, target: string, 
   const to = resolve(target);
   if (!existsSync(join(from, "config.json")) || !existsSync(join(from, "brain.pglite"))) throw new DockError("bad_arguments", `${from} is not a gbrain brain folder (config.json and brain.pglite are missing)`);
   if (from.toLowerCase() === to.toLowerCase() || to.toLowerCase().startsWith(`${from.toLowerCase()}/`) || to.toLowerCase().startsWith(`${from.toLowerCase()}\\`)) throw new DockError("bad_arguments", "the copy cannot go into the brain it is taken from");
-  if (existsSync(to)) throw new DockError("target_exists", `${to} already exists; the copy never replaces anything`);
+  if (existsSync(to)) throw new DockError("target_exists", m("brain-import.error.targetExists", { folder: to }));
   const lock = await probe(from);
   // "Unknown" counts as in use: nothing is copied while it cannot be told that the brain is closed
-  if (lock.isInUse !== false) throw new DockError("source_in_use", lock.isInUse ? `the brain is open in another program (pid ${lock.holder?.pid ?? "unknown"}, ${lock.holder?.subcommand ?? "unknown"}); close it and try again` : "it cannot be told whether the brain is open in another program; close the AI tools that use it and try again");
+  if (lock.isInUse !== false) throw new DockError("source_in_use", lock.isInUse ? m("brain-import.error.inUseBy", { pid: lock.holder?.pid ?? "unknown", program: lock.holder?.subcommand ?? "unknown" }) : m("brain-import.error.inUseUnknown"));
   const sourceSizeBytes = measureFolder(from).sizeBytes;
   let freeBytes: number | null = null;
   try {
@@ -65,7 +66,8 @@ export async function planBrainImport(ctx: Ctx, source: string, target: string, 
   } catch {
     // free space cannot be read here: the check is skipped, not failed
   }
-  if (freeBytes !== null && freeBytes < sourceSizeBytes * (1 + FREE_SPACE_MARGIN_RATIO)) throw new DockError("not_enough_space", `the copy needs ${sourceSizeBytes} bytes and ${freeBytes} are free`);
+  const neededBytes = sourceSizeBytes * (1 + FREE_SPACE_MARGIN_RATIO);
+  if (freeBytes !== null && freeBytes < neededBytes) throw new DockError("not_enough_space", m("brain-import.error.noSpace", { needed: Math.ceil(neededBytes / 1e6), free: Math.floor(freeBytes / 1e6) }));
   return { source: from, target: to, sourceSizeBytes, freeBytes };
 }
 
@@ -85,7 +87,7 @@ export function applyBrainImport(ctx: Ctx, plan: BrainImportPlan, ledgerFolder: 
   const isSame = copied.length === before.length && before.every((path) => path.endsWith("config.json") || sizeOf(join(plan.target, path.slice(plan.source.length + 1))) === sizeOf(path));
   if (!isSame) {
     rmSync(plan.target, { recursive: true, force: true });
-    throw new DockError("copy_mismatch", "the copy does not match the brain it was taken from; it was removed and the original is untouched");
+    throw new DockError("copy_mismatch", m("brain-import.error.mismatch"));
   }
   const ledger: BrainImportLedger = { source: plan.source, target: plan.target, copiedAt: stamp(ctx.now()), fileCount: copied.length, sizeBytes: measureFolder(plan.target).sizeBytes };
   writeJsonAtomic(join(ledgerFolder, LEDGER_FILE_NAME), ledger);

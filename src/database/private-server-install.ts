@@ -1,5 +1,6 @@
 // Getting the server program: what this PC must have first, the download from EDB, and unpacking only what is needed.
 
+import { m } from "../core/i18n.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { dirname, join, parse } from "node:path";
 import { DockError } from "../core/contract.ts";
@@ -64,7 +65,7 @@ export async function checkThisComputer(ctx: Ctx, deps: InstallDeps = {}): Promi
   else throw new DockError("bad_request", "Dock can set up PostgreSQL itself only on Windows and macOS; use a PostgreSQL server you already have");
   if (isProgramInstalled(layout)) return;
   const free = (deps.freeBytes ?? freeBytes)(ctx.installDir);
-  if (free < NEEDED_BYTES) throw new DockError("not_enough_disk_space", `not enough free space: ${Math.ceil(NEEDED_BYTES / 1e6)} MB needed, ${Math.floor(free / 1e6)} MB free on the drive of ${ctx.installDir}`);
+  if (free < NEEDED_BYTES) throw new DockError("not_enough_disk_space", m("setup.error.databaseSpace", { needed: Math.ceil(NEEDED_BYTES / 1e6), free: Math.floor(free / 1e6), dir: ctx.installDir }));
 }
 
 /** The files this exe carries are written out only when they are the ones that were built. */

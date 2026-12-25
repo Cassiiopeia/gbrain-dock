@@ -24,7 +24,7 @@ import { body, type RouteHandler } from "./api-system.ts";
 import { newBrainRoutes } from "./api-new-brain.ts";
 import { privateServerRoutes, reasonCode } from "./api-private-server.ts";
 import { isBrainDatabaseOff, isOwnServerUrl, isStoppedByUser, privateServerState } from "../database/private-server.ts";
-import { lastServerError } from "../database/private-server-with-dock.ts";
+import { lastServerFailure } from "../database/private-server-with-dock.ts";
 import { WRITER_IS_HERE, writerOwner } from "../database/writer-owner.ts";
 import { refuseWhileRecoveryWaits } from "../core/gbrain-update-marker.ts";
 
@@ -111,7 +111,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     const state = name ? await privateServerState(ctx) : null;
     if (!state?.url || !isOwnServerUrl(ctx, `postgresql://x@${name}`)) return { isOwnServer: false, ownServerProblem: null, isOffByUser: false };
     const isOffByUser = !state.isRunning && isStoppedByUser(ctx);
-    return { isOwnServer: true, isOffByUser, ownServerProblem: state.isRunning || isOffByUser ? null : reasonCode(lastServerError() ?? (state.isProgramThere ? "" : "program is gone")) };
+    return { isOwnServer: true, isOffByUser, ownServerProblem: state.isRunning || isOffByUser ? null : reasonCode(lastServerFailure() ?? (state.isProgramThere ? "" : "program is gone")) };
   };
 
   /** gbrain's own record of the move; asked only when there is one, it needs no database lock. */

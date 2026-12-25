@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { setLanguage } from "../src/core/i18n.ts";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, lstatSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,6 +39,8 @@ describe("bring an existing brain over by copy", () => {
     expect(ledger.fileCount).toBe(2);
     expect(JSON.parse(readFileSync(join(target, "config.json"), "utf8")).database_path).toBe(join(target, "brain.pglite"));
     expect(folderHash(source)).toBe(sourceBefore);
+    // The sentence follows the language; this PC's own may not be English
+    setLanguage("en");
     // A second import into the same place never replaces it
     await expect(planBrainImport(ctx, source, target, idle)).rejects.toThrow(/already exists/);
     undoBrainImport(ledgerFolder);

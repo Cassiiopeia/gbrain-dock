@@ -5,6 +5,7 @@
 // --silent is --install for software distribution (commands below).
 // --install also installs what is missing, in order: bun, gbrain, Ollama, the embedding model.
 
+import { m } from "../core/i18n.ts";
 import { runRecordedStep, startAction } from "../core/action-log.ts";
 import { writeDockConfig } from "../core/config-write.ts";
 import { existsSync, readFileSync } from "node:fs";
@@ -89,7 +90,7 @@ function planConfig(ctx: Ctx, request: SetupRequest): ConfigPlan {
   const read = readJsonObject(file);
   if (read.state === "invalid") throw new DockError("config_invalid", `${file} is invalid: ${read.error}`, `fix or delete ${file}`);
   if (request.caFile !== undefined) assertSettable(ctx.stateDir, ["paths", "caFile"], request.caFile);
-  if (request.caFile && !existsSync(request.caFile)) throw new DockError("ca_file_missing", `CA file not found: ${request.caFile}`);
+  if (request.caFile && !existsSync(request.caFile)) throw new DockError("ca_file_missing", m("setup.error.caFileMissing", { file: request.caFile }));
   const changes: string[] = [];
   if (read.state === "missing") changes.push("create with defaults");
   const requested = request.docsFolders ? requestedDocsFolders(ctx, request.docsFolders) : null;

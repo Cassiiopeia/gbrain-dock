@@ -1,6 +1,7 @@
 // The journal of a gbrain update or rollback: written before anything moves, removed once the brain is settled. While
 // one waits (a held file, a linked brain, an unfinished restore) the server stays off and nothing writes over it.
 
+import { m } from "./i18n.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "./context.ts";
@@ -31,10 +32,10 @@ export function clearInProgressMarker(ctx: Ctx): void {
 export function heldRecoveryReason(ctx: Pick<Ctx, "stateDir">): string | null {
   const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
   if (read.state !== "ok") return null;
-  if (read.value.isWaitingForMoveBack === true) return "an interrupted update is undone at the next start, after the unfinished restore or move; quit GBrain-Dock and start it again";
+  if (read.value.isWaitingForMoveBack === true) return m("setup.error.recoveryAfterMove");
   const linked = read.value.linkedBrain as { reason?: string } | undefined;
-  if (linked) return `an interrupted update could not be undone: ${linked.reason}`;
-  return read.value.isWaitingForHolder === true ? "an interrupted update could not be undone because a program holds its files; close it, then start GBrain-Dock again" : null;
+  if (linked) return m("setup.error.recoveryLinked", { reason: linked.reason });
+  return read.value.isWaitingForHolder === true ? m("setup.error.recoveryHeld") : null;
 }
 
 /** The same as an error: the server status then shows it (lastError). */
@@ -72,7 +73,7 @@ export async function keepMarkerWaiting(ctx: Ctx, backup: GbrainBackup, error: u
 /** A new update would write its own journal over the one a recovery is waiting on; a move would be undone by it. */
 export function refuseWhileRecoveryWaits(ctx: Pick<Ctx, "stateDir">): void {
   const held = heldRecoveryReason(ctx);
-  if (held) throw new DockError("restore_needed", held, "clear what it names, then start gbrain-dock again; or restore a backup in the settings, which gives that recovery up");
+  if (held) throw new DockError("restore_needed", held, m("setup.hint.recovery"));
 }
 
 /** The half-made brain of an unfinished restore or move comes first: the update's journal waits, and holds the server. */

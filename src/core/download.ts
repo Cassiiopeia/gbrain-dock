@@ -1,6 +1,7 @@
 // Resumable HTTP downloads for the installers (bun, Ollama, Ollama model blobs) and the small helpers they share:
 // TLS options from the update settings, sha256 sums files, zip extraction and config.json patches.
 
+import { m } from "./i18n.ts";
 import { writeDockConfig } from "./config-write.ts";
 import { fixedSetting } from "./custom-setup.ts";
 import { createHash } from "node:crypto";
@@ -156,13 +157,13 @@ async function downloadOnce(url: string, dest: string, opts: DownloadOptions): P
     response = await opts.fetch(url, { headers, redirect: "follow" });
   } catch (e) {
     // fetch rejects only before an HTTP answer (DNS, connect, TLS).
-    throw new DockError("download_unreachable", redactText(`cannot reach ${url}: ${errorMessage(e)}`), "check the network; behind a TLS-inspecting proxy set the network's CA with paths.caFile");
+    throw new DockError("download_unreachable", redactText(m("setup.error.downloadUnreachable", { url, error: errorMessage(e) })), m("setup.hint.network"));
   }
   if (response.status === 416 && offset > 0) {
     // The .part already holds the whole file.
     await response.body?.cancel();
   } else {
-    if (!response.ok || !response.body) throw new DockError("download_failed", redactText(`GET ${url} answered ${response.status}`));
+    if (!response.ok || !response.body) throw new DockError("download_failed", redactText(m("setup.error.downloadFailed", { url, status: response.status })));
     if (response.status !== 206) offset = 0;
     const length = Number(response.headers.get("content-length") ?? NaN);
     const total = Number.isFinite(length) ? offset + length : null;
@@ -185,12 +186,12 @@ async function downloadOnce(url: string, dest: string, opts: DownloadOptions): P
       }
     } catch (e) {
       // The .part stays for a resumed attempt.
-      throw new DockError("download_interrupted", redactText(`download of ${url} stopped at ${bytes} bytes: ${errorMessage(e)}`), "run the install again to resume");
+      throw new DockError("download_interrupted", redactText(m("setup.error.downloadStopped", { url, bytes, error: errorMessage(e) })), m("setup.hint.resume"));
     } finally {
       closeSync(fd);
     }
     report();
-    if (total !== null && bytes !== total) throw new DockError("download_interrupted", redactText(`download of ${url} ended at ${bytes} of ${total} bytes`), "run the install again to resume");
+    if (total !== null && bytes !== total) throw new DockError("download_interrupted", redactText(m("setup.error.downloadShort", { url, bytes, total })), m("setup.hint.resume"));
   }
   const size = statSync(part).size;
   if (opts.sha256) {

@@ -1,4 +1,5 @@
 {
+  "blocked-docs-folder": "The search server cannot start because a documents folder is not accessible: {folder}. Give read and write permission back and it starts again",
   "mcp.connected": "Connected. MCP replied.",
   "mcp.missing": "Not connected. Enable MCP for this tool.",
   "mcp.broken": "Broken. Check the server and credentials, then retry.",

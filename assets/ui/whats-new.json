@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.40.3",
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A database file that only could not be read is no longer treated as damaged, so your data is not replaced by an older backup.",
+          "ko": "데이터베이스 파일을 잠시 읽지 못한 경우를 손상으로 보지 않아, 데이터가 옛 백업으로 바뀌지 않습니다.",
+          "zh-CN": "数据库文件仅仅无法读取时，不再被当作损坏，数据不会被旧备份替换。",
+          "ja": "データベースのファイルを読めなかっただけの場合は破損と判断しないため、データが古いバックアップに置き換わりません。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.40.2",
     "date": "2026-12-25",
     "entries": [

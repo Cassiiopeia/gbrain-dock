@@ -2,9 +2,10 @@
 // Size and free disk space are checked first; with too little room nothing is deleted.
 
 import { SESSION_COPY_DIRECTORY } from "../maintenance/session-copies.ts";
-import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, realpathSync, statfsSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, statfsSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { Ctx } from "../core/context.ts";
+import { DockError } from "../core/contract.ts";
 import { listAsideFolders } from "../database/aside-folder.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { stamp } from "../core/fsutil.ts";
@@ -103,6 +104,18 @@ export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDirs
 // they are (brain.pglite, the copies moves leave, run/)
 const copyOptions = { recursive: true, filter: (src: string) => !src.endsWith(".sock") };
 
+/** Every file of `from` is in `to` with the same size; throws otherwise, so that nothing is deleted. */
+export function assertCopied(from: string, to: string): void {
+  for (const name of readdirSync(from)) {
+    if (!copyOptions.filter(name)) continue;
+    const source = join(from, name);
+    const copy = join(to, name);
+    const sourceStat = lstatSync(source);
+    if (sourceStat.isDirectory()) assertCopied(source, copy);
+    else if (sourceStat.isFile() && (!existsSync(copy) || statSync(copy).size !== sourceStat.size)) throw new DockError("internal", `the backup copy is not complete: ${copy}; nothing was deleted`);
+  }
+}
+
 /** Copies every source into the backup folder (readable by the user only). */
 export function runBackup(plan: BackupPlan): void {
   mkdirSync(plan.dir, { recursive: true, mode: 0o700 });
@@ -117,5 +130,7 @@ export function runBackup(plan: BackupPlan): void {
     // a linked brain folder: what it points at is copied, not the link
     if (source.only === null) cpSync(realpathSync(source.from), target, copyOptions);
     else for (const name of source.only) cpSync(join(source.from, name), join(target, name), copyOptions);
+    // A brain is deleted on the strength of this copy
+    if (source.only === null) assertCopied(source.from, target);
   }
 }

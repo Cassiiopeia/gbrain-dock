@@ -50,6 +50,7 @@ export function mockFirstSetupMethods(): FirstSetupViewMethods & FeatureViewMeth
       blockedBy: null,
       toolsOnOldBrain: { repointable: [{ tool: "claude-code", file: "~/.claude.json", serverName: "gbrain" }, { tool: "codex", file: "~/.codex/config.toml", serverName: "gbrain" }], isUndetectedToolPossible: true },
       searchByMeaning: { isAvailable: true },
+      canStartEmpty: true,
     }),
     applyFirstSetupImport: async (request) => {
       startedAt = Date.now();

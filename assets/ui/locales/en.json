@@ -1761,6 +1761,7 @@
   "firstSetup.originalStays": "Copy, the original stays",
   "firstSetup.show": "Show",
   "firstSetup.emptyHelp": "Start with a new, empty brain.",
+  "firstSetup.emptyUnavailable": "A gbrain is already here, so you can't start with an empty brain. Start with a copy.",
   "firstSetup.tools": "AI tools",
   "firstSetup.toolsNone": "None connected",
   "firstSetup.toolUsesCopy": "Uses the copy",

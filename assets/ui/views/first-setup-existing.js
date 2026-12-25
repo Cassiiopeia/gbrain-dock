@@ -19,7 +19,9 @@ const choiceHtml = (id, isOn, title, help) => `<button type="button" class="fs-c
 /** The body of the brain row. */
 export function existingHtml({ plan, isSkipped }) {
   if (!plan) return `<p class="fs-line">${t("firstSetup.scanning")}</p>`;
-  const choices = choiceHtml("copy", !isSkipped, t("firstSetup.copyTitle"), t("firstSetup.copyHelp")) + choiceHtml("empty", isSkipped, t("firstSetup.startEmpty"), t("firstSetup.emptyHelp"));
+  const choices = choiceHtml("copy", !isSkipped, t("firstSetup.copyTitle"), t("firstSetup.copyHelp")) + (plan.canStartEmpty === false
+    ? `<p class="fs-line">${t("firstSetup.emptyUnavailable")}</p>`
+    : choiceHtml("empty", isSkipped, t("firstSetup.startEmpty"), t("firstSetup.emptyHelp")));
   if (isSkipped) return choices;
   const blocked = plan.blockedBy ? `<p class="fs-line is-warn">${esc(plan.blockedBy.message)} <button class="btn btn-sm" type="button" data-fs="recheck">${t("firstSetup.checkAgain")}</button></p>` : "";
   return choices + blocked + (plan.blockedBy ? "" : searchLineHtml(plan.searchByMeaning));

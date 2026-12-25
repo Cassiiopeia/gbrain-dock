@@ -1761,6 +1761,7 @@
   "firstSetup.originalStays": "复制，原件保持不变",
   "firstSetup.show": "查看",
   "firstSetup.emptyHelp": "从一个新的空 brain 开始",
+  "firstSetup.emptyUnavailable": "这里已经有一个 gbrain，无法从空的 brain 开始。请复制后开始。",
   "firstSetup.tools": "AI 工具",
   "firstSetup.toolsNone": "不连接",
   "firstSetup.toolUsesCopy": "使用复制版本",

@@ -13,6 +13,8 @@ export interface FirstSetupPlan {
   sizeBytes: number;
   /** A failed check is an answer shown on screen: source_in_use, target_exists, not_enough_space, bad_arguments. */
   blockedBy: { code: string; message: string } | null;
+  /** False when a brain Dock does not own sits where an empty one would go. */
+  canStartEmpty: boolean;
   toolsOnOldBrain: RepointPlan;
   searchByMeaning: SearchByMeaning;
 }

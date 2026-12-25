@@ -1761,6 +1761,7 @@
   "firstSetup.originalStays": "コピーします。元データは残ります",
   "firstSetup.show": "表示",
   "firstSetup.emptyHelp": "新しい空のブレインで始めます。",
+  "firstSetup.emptyUnavailable": "ここにはすでに gbrain があるため、空のブレインでは始められません。コピーして始めてください。",
   "firstSetup.tools": "AIツール",
   "firstSetup.toolsNone": "接続しない",
   "firstSetup.toolUsesCopy": "コピーを使用",

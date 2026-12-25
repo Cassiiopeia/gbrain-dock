@@ -2,10 +2,11 @@
 // over a folder that lacks these, and the restore would then end "successfully" with no pages.
 
 import { existsSync, readdirSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { DockError } from "./contract.ts";
 import { readJsonObject } from "./fsutil.ts";
 import { m } from "./i18n.ts";
+import { isSameFile } from "./same-file.ts";
 
 /** The first of the needed parts the database folder of `brainFolder` lacks; null when all are there. */
 export function missingDatabaseFile(brainFolder: string): string | null {
@@ -15,7 +16,12 @@ export function missingDatabaseFile(brainFolder: string): string | null {
   return existsSync(base) && readdirSync(base).length > 0 ? null : "brain.pglite/base";
 }
 
-const isInside = (folder: string, path: string) => resolve(path).startsWith(resolve(folder) + sep);
+/** Also when the path spells the folder differently (a link higher up, letter case on Windows). */
+function isInside(folder: string, path: string): boolean {
+  if (resolve(path).startsWith(resolve(folder) + sep)) return true;
+  for (let parent = dirname(resolve(path)); parent !== dirname(parent); parent = dirname(parent)) if (isSameFile(parent, folder)) return true;
+  return false;
+}
 
 /** The `database_path` of a built-in brain's settings when it leads outside `brainFolder`; null otherwise. */
 export function databaseOutside(brainFolder: string, config: Record<string, unknown>): string | null {

@@ -3,6 +3,7 @@
 // user did not turn off. The files and backups go through the same executor as the connection itself, so disconnecting a
 // tool removes these entries too and a hand-edited entry is never overwritten.
 
+import { m } from "../core/i18n.ts";
 import { makeHarnessCtx } from "../commands/harness.ts";
 import { findBlock, normalizeBody, upsertBlock } from "../core/blocks.ts";
 import { loadConfig, type TeamBrain } from "../core/config.ts";
@@ -86,7 +87,7 @@ function profileSteps({ target, file, receipt }: Profile, wanted: Wanted[]): { s
         change.problem = `mcpServers.${name} is already there and was not written by gbrain-dock`;
         continue;
       }
-      steps.push({ op: "json_set", path, pointer: ["mcpServers", name], value, jsonc: file.jsonc, item, summary: `set mcpServers.${name}` });
+      steps.push({ op: "json_set", path, pointer: ["mcpServers", name], value, jsonc: file.jsonc, item, summary: m("harness-step.set", { entry: `mcpServers.${name}` }) });
     } else {
       const body = codexBody(one);
       if (record?.kind === "block" && record.sha256 === sha256(normalizeBody(body))) continue;
@@ -97,15 +98,15 @@ function profileSteps({ target, file, receipt }: Profile, wanted: Wanted[]): { s
         change.problem = next ? next.error : `[mcp_servers.${name}] is already there and was not written by gbrain-dock`;
         continue;
       }
-      steps.push({ op: "block_upsert", path, id: `team-${id}`, style: "hash", body, item, summary: `add [mcp_servers.${name}]` });
+      steps.push({ op: "block_upsert", path, id: `team-${id}`, style: "hash", body, item, summary: m("harness-step.add", { entry: `[mcp_servers.${name}]` }) });
     }
     change.add.push(name);
   }
 
   for (const [id, record] of written) {
     if (wanted.some((one) => one.brain.id === id)) continue;
-    if (record.kind === "json") steps.push({ op: "json_remove", path: record.path, pointer: record.pointer, jsonc: record.jsonc, item: record.item, summary: `remove mcpServers.${teamEntryName(id)}` });
-    else if (record.kind === "block") steps.push({ op: "block_remove", path: record.path, id: record.id, style: record.style, item: record.item, summary: `remove [mcp_servers.${teamEntryName(id)}]` });
+    if (record.kind === "json") steps.push({ op: "json_remove", path: record.path, pointer: record.pointer, jsonc: record.jsonc, item: record.item, summary: m("harness-step.remove", { entry: `mcpServers.${teamEntryName(id)}` }) });
+    else if (record.kind === "block") steps.push({ op: "block_remove", path: record.path, id: record.id, style: record.style, item: record.item, summary: m("harness-step.remove", { entry: `[mcp_servers.${teamEntryName(id)}]` }) });
     else continue;
     change.remove.push(teamEntryName(id));
   }

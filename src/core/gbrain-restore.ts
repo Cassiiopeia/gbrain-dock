@@ -156,7 +156,7 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
     ...(isPackageIncluded ? [{ source: join(dir, "package"), live: manifest.globalDir }] : []),
     ...(isBrainIncluded ? [{ source: join(dir, "brain"), live: brainLive }] : []),
   ];
-  if (!parts.length) throw new Error(`${dir} holds neither a brain nor the gbrain package`);
+  if (!parts.length) throw new Error(m("rare.emptyBackup", { dir }));
   const swaps: Swap[] = [];
   // A linked brain without its folder was cut off by an earlier restore (folderToReplace refuses every other missing
   // one); an empty folder is what a failed retry of it, or the person, left there
@@ -175,7 +175,7 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
       await move(incoming, live);
     }
     // Read check
-    if (isBrainIncluded && !(await canReadBrain(ctx, gbrain))) throw new Error("the restored brain cannot be read");
+    if (isBrainIncluded && !(await canReadBrain(ctx, gbrain))) throw new Error(m("rare.restoredUnreadable"));
     const found = expected === null ? null : await countPagesInPlace(gbrain);
     // The two counts come from two gbrain versions: they may differ or the older one may not answer. Only pages that
     // were there and are all gone refuse the way back

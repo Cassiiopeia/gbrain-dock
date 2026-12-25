@@ -2,6 +2,7 @@
 // way as omp: one mcpServers.gbrain entry. Extras over omp's entry: a description for the system prompt, a request
 // timeout long enough for `think`, and tool exposure so the 185 gbrain tools (183 KB of schemas) do not all land in the model's context.
 
+import { m } from "../core/i18n.ts";
 import { bearerHeaders } from "./shared.ts";
 import { spawnHidden } from "../core/hidden-process.ts";
 
@@ -60,4 +61,4 @@ export async function probePiMcp(deps: { run?: PiHelpRunner; now?: () => number 
   return value;
 }
 
-export const PI_MCP_UPDATE_HINT = "installed pi has no MCP client: update pi (npm i -g @earendil-works/pi-coding-agent); until then only the recall/session extension works and the gbrain_* tools are missing";
+export const piMcpUpdateHint = (): string => m("harness-plan.piUpdate");

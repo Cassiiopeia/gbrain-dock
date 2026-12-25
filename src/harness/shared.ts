@@ -17,8 +17,6 @@ export const TEAM_ENTRY_PREFIX = "gbrain-team-";
 /** Finding/receipt item names. */
 export const ITEM_MCP = "mcp_entry";
 export const ITEM_INSTRUCTIONS = "instructions_block";
-/** Skip reason of a managed item identical to what gbrain-dock would write: nothing to do, so the profile counts as connected. */
-export const UP_TO_DATE = "already in place";
 
 /** Id of gbrain-dock's brain-first marker block in CLAUDE.md / AGENTS.md. */
 export const BRAIN_FIRST_BLOCK_ID = "brain-first";

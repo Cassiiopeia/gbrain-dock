@@ -1,5 +1,6 @@
 // Work on a copy of the brain must leave the settings in use alone: where the database is, is checked afterwards.
 
+import { m } from "../core/i18n.ts";
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { brainDir } from "../core/brain.ts";
@@ -22,10 +23,10 @@ export async function keepingBrainSettings<Result>(ctx: Pick<Ctx, "gbrainHome" |
     if (DATABASE_KEYS.some((key) => after[key] !== before[key])) {
       // Only what our own check did is undone; a change somebody else made stays, and the backup fails
       if (typeof after.database_path !== "string" || !isCheckCopyDatabase(ctx, after.database_path)) {
-        throw new DockError("internal", "the brain's database setting changed while the backup was checked; back up again");
+        throw new DockError("internal", m("rare.settingChanged"));
       }
       writeJsonAtomic(realpathSync(path), { ...after, ...Object.fromEntries(DATABASE_KEYS.map((key) => [key, before[key]])) }, { private: true });
-      throw new DockError("internal", "checking the copy changed where the brain's database is; the setting was put back");
+      throw new DockError("internal", m("rare.settingPutBack"));
     }
   }
 }

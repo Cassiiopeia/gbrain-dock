@@ -3,6 +3,7 @@ import { languageRow } from "../core/summary-languages.ts";
 // codex-cli 0.172.0 reads as streamable_http), plus the brain-first block in AGENTS.md. Each config change is simulated
 // first and refused unless the result parses with exactly one gbrain table. Hooks are only read (Codex on Windows cannot run gbrain's).
 
+import { m } from "../core/i18n.ts";
 import { gbrainLauncher } from "./claude-profile.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -250,12 +251,12 @@ function connectionOf(findings: Finding[]): TargetStatus["connection"] {
 async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   const ins = inspect(ctx, target);
   const notes = [
-    "MCP entry format checked against codex-cli 0.172.0 (`codex mcp get --json`: streamable_http with an inline Authorization header).",
-    "Hooks are not installed: gbrain's Codex hook launcher needs a POSIX shell, which Codex on Windows does not use. hooks.json is only read.",
+    m("harness-plan.codexFormat"),
+    m("harness-plan.codexHooks"),
   ];
-  if (ins.config.state === "invalid") notes.push(`${ins.paths.config} is not valid TOML: nothing is written until it is fixed by hand.`);
-  if (ins.hasOfficialInstructions && ins.dockInstructions !== "absent") notes.push("both gbrain's and gbrain-dock's brain-first blocks are present: `gbrain-dock harness remove` drops gbrain-dock's copy.");
-  if (!ctx.mcp.token) notes.push("no MCP token stored yet: install skips the MCP entry until `gbrain-dock setup` issues one.");
+  if (ins.config.state === "invalid") notes.push(m("harness-plan.tomlBlocked", { path: ins.paths.config }));
+  if (ins.hasOfficialInstructions && ins.dockInstructions !== "absent") notes.push(m("harness-plan.bothBlocks"));
+  if (!ctx.mcp.token) notes.push(m("harness-plan.noTokenNote"));
   return { target, connection: connectionOf(ins.findings), findings: ins.findings, verification: "verified", notes };
 }
 
@@ -269,23 +270,23 @@ export function instructionsBody(ctx: HarnessCtx): string {
 
 function mcpSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
   const path = ins.paths.config;
-  const skip = (reason: string, summary = "MCP entry not written"): Step[] => [{ op: "skip", item: ITEM_MCP, path, reason, summary }];
-  if (!ctx.mcp.token) return skip("no MCP token yet (run gbrain-dock setup first)");
-  if (ins.config.state === "invalid") return skip("config.toml is not valid TOML; fix it by hand");
-  if (ins.dockBlock === "modified") return skip("gbrain-dock block edited by hand since gbrain-dock wrote it", "MCP entry left as is");
-  if (ins.mcp === "official") return skip("[mcp_servers.gbrain] is gbrain setup's own entry; remove it with gbrain setup codex --remove before gbrain-dock can wire Codex", "official entry kept");
+  const skip = (reason: string, summary = m("harness-step.mcpNotWritten")): Step[] => [{ op: "skip", item: ITEM_MCP, path, reason, summary }];
+  if (!ctx.mcp.token) return skip(m("harness-plan.noToken"));
+  if (ins.config.state === "invalid") return skip(m("harness-plan.fileInvalid", { file: "config.toml", format: "TOML" }));
+  if (ins.dockBlock === "modified") return skip(m("harness-plan.blockEditedSince"), m("harness-step.mcpLeft"));
+  if (ins.mcp === "official") return skip(m("harness-plan.officialEntry"), m("harness-step.officialEntryKept"));
 
   const body = mcpBlockBody(ctx.mcp.url, ctx.mcp.token);
   const text = ins.config.state === "ok" ? ins.config.text : "";
   const current = findBlock(text, MCP_BLOCK_ID, "hash");
   const isForeign = ins.findings.some((f) => f.item === ITEM_MCP && f.state === "foreign");
 
-  if (isForeign) return skip("a [mcp_servers.gbrain] table gbrain-dock did not write is present; left as is", "MCP entry left as is");
-  if (current && normalizeBody(current.body) === normalizeBody(body)) return skip("already up to date", "MCP entry unchanged");
+  if (isForeign) return skip(m("harness-plan.foreignTable"), m("harness-step.mcpLeft"));
+  if (current && normalizeBody(current.body) === normalizeBody(body)) return skip(m("harness-plan.upToDate"), m("harness-step.mcpUnchanged"));
   const next = simulateUpsert(text, body);
   const problem = checkResult(next, ctx.mcp.url);
-  if (problem) return skip(`refused: ${problem}`);
-  return [{ op: "block_upsert", path, id: MCP_BLOCK_ID, style: "hash", body, item: ITEM_MCP, summary: current ? "update the [mcp_servers.gbrain] block (HTTP)" : "add [mcp_servers.gbrain] (streamable HTTP, inline bearer header)" }];
+  if (problem) return skip(m("harness-plan.refused", { problem })).map((step) => ({ ...step, isRefused: true }));
+  return [{ op: "block_upsert", path, id: MCP_BLOCK_ID, style: "hash", body, item: ITEM_MCP, summary: current ? m("harness-step.update", { entry: "[mcp_servers.gbrain] (HTTP)" }) : m("harness-step.add", { entry: "[mcp_servers.gbrain] (streamable HTTP, inline bearer header)" }) }];
 }
 
 function instructionSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
@@ -293,11 +294,11 @@ function instructionSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
   const body = instructionsBody(ctx);
   if (ins.dockInstructions !== "absent") {
     const currentBlock = findBlock(readText(path) ?? "", BRAIN_FIRST_BLOCK_ID, "html");
-    if (ins.dockInstructions === "modified") return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: "gbrain-dock block edited by hand", summary: "brain-first block left as is" }];
-    if (currentBlock && normalizeBody(currentBlock.body) === normalizeBody(body)) return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: "already up to date", summary: "brain-first block unchanged" }];
-    return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: "refresh gbrain-dock's brain-first block" }];
+    if (ins.dockInstructions === "modified") return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: m("harness-plan.blockEdited"), summary: m("harness-step.blockLeft") }];
+    if (currentBlock && normalizeBody(currentBlock.body) === normalizeBody(body)) return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: m("harness-plan.upToDate"), summary: m("harness-step.blockUnchanged") }];
+    return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: m("harness-step.blockRefresh") }];
   }
-  if (ins.hasOfficialInstructions && !(ctx.refreshOfficial && ins.hasOfficialRunInReceipt)) return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: "gbrain's own brain-first block is present", summary: "official block kept" }];
+  if (ins.hasOfficialInstructions && !(ctx.refreshOfficial && ins.hasOfficialRunInReceipt)) return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: m("harness-plan.officialBlock"), summary: m("harness-step.officialBlockKept") }];
   // Without --gbrain-bin gbrain writes the gbrain on PATH into the hook, which in an isolated run is the account's own.
   // Not on Windows: Codex there cannot run gbrain's hook, so none is asked for.
   const launcher = process.platform === "win32" ? null : gbrainLauncher(ctx);
@@ -310,11 +311,11 @@ function instructionSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
         item: ITEM_INSTRUCTIONS,
         undoArgv: officialArgv(launcher, true),
         env: { CODEX_HOME: ins.paths.root },
-        summary: "gbrain setup codex --instructions-only: gbrain's brain-first block in AGENTS.md (MCP entry and hooks unchanged)",
+        summary: m("harness-step.officialCodex"),
       },
     ];
   }
-  return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: "add gbrain-dock's brain-first block (gbrain is not installed)" }];
+  return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: m("harness-step.blockAddNoGbrain") }];
 }
 
 async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Plan> {

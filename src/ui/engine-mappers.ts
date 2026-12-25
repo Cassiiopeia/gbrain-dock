@@ -44,10 +44,10 @@ const SERVER_HEALTH: Record<EngineStatus["server"]["state"], ServiceHealth> = {
 };
 
 export function parseLogLine(line: string): LogEntry {
-  const parts = line.match(/^(\S+) \[([^\]]+)\] (.*)$/);
-  const message = redactText(parts ? parts[3] : line);
-  const level: LogEntry["level"] = /\b(error|failed|fatal|exception)\b/i.test(message) ? "error" : /\bwarn(ing)?\b/i.test(message) ? "warn" : "info";
-  return { ts: parts ? parts[1] : "", level, source: parts ? parts[2] : "gbrain-dock", message };
+  const parts = line.match(/^(\S+) (?:(ERROR) )?\[([^\]]+)\] (.*)$/);
+  const message = redactText(parts ? parts[4] : line);
+  const level: LogEntry["level"] = parts?.[2] ? "error" : /\b(error|failed|fatal|exception)\b/i.test(message) ? "error" : /\bwarn(ing)?\b/i.test(message) ? "warn" : "info";
+  return { ts: parts ? parts[1] : "", level, source: parts ? parts[3] : "gbrain-dock", message };
 }
 
 /** Dashboard alert shown only when the app could not move itself to the installed location (it retries at the next start). */

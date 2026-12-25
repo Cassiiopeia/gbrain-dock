@@ -2,6 +2,7 @@
 // The app path never stops existing, so an interrupted update or a restart still finds an app to open.
 // The replaced app is kept, hidden, for "go back".
 
+import { m } from "./i18n.ts";
 import { accessSync, constants, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dlopen, FFIType, ptr } from "bun:ffi";
 import { basename, dirname, join } from "node:path";
@@ -84,7 +85,7 @@ export async function replaceableMacApp(execPath: string): Promise<MacApp | null
 
 /** Every check before the running app is touched: a failure leaves it exactly as it was. */
 async function assertGoodApp(staged: string, app: MacApp, version: string): Promise<void> {
-  const refuse = (why: string) => new DockError("update_rejected", `the downloaded app was not installed: ${why}`);
+  const refuse = (why: string) => new DockError("update_rejected", m("update.error.appRejected", { why }));
   const verified = await runTool(["/usr/bin/codesign", "--verify", "--deep", "--strict", staged]);
   if (verified.code !== 0) throw refuse(`its signature is not valid (${verified.output})`);
   const signature = await signatureOf(staged);
@@ -100,7 +101,7 @@ async function assertGoodApp(staged: string, app: MacApp, version: string): Prom
 /** The same checks for the kept previous app before it trades places with the running one. */
 export async function assertKeptApp(app: MacApp, current: string): Promise<{ path: string; version: string }> {
   const kept = keptMacApp(join(app.appPath, app.program), current);
-  if (!kept) throw new DockError("no_previous_version", `${macPreviousApp(app.appPath)} does not exist; nothing to roll back to`);
+  if (!kept) throw new DockError("no_previous_version", m("update.error.noPrevious", { path: macPreviousApp(app.appPath) }));
   await assertGoodApp(kept.path, app, kept.version);
   return kept;
 }
@@ -132,23 +133,23 @@ export async function stageMacApp(ctx: Ctx, app: MacApp, release: SignedRelease 
   const bundleName = basename(app.appPath);
   const staged = join(staging, bundleName);
   const leftover = removeMacStaging(app.appPath);
-  if (leftover) throw new DockError("update_rejected", `an earlier update left files that cannot be removed (${leftover}); nothing was replaced`);
+  if (leftover) throw new DockError("update_rejected", m("update.error.leftover", { files: leftover }));
   mkdirSync(staging, { recursive: true });
   try {
     const response = await httpGet(release.url, await fetchSetup(ctx, release.feedUrl, trust), DOWNLOAD_TIMEOUT_MS);
-    if (!response.ok || !response.body) throw new DockError("download_failed", `GET ${release.url} answered ${response.status}`);
+    if (!response.ok || !response.body) throw new DockError("download_failed", m("setup.error.downloadFailed", { url: release.url, status: response.status }));
     await Bun.write(dmg, response);
     const actual = await fileSha256Stream(dmg);
-    if (actual !== release.sha256) throw new DockError("sha256_mismatch", `downloaded dmg has sha256 ${actual}, latest.json says ${release.sha256}; nothing was replaced`);
+    if (actual !== release.sha256) throw new DockError("sha256_mismatch", m("update.error.hash", { file: "dmg", actual, expected: release.sha256 }));
     // A refusal leaves through the catch below, which removes the staging folder with the dmg.
     await assertSignedFile(dmg, release, trust?.keys);
     mkdirSync(mount);
     const attached = await runTool(["/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mount, dmg]);
-    if (attached.code !== 0) throw new DockError("update_rejected", `the dmg cannot be opened: ${attached.output}`);
+    if (attached.code !== 0) throw new DockError("update_rejected", m("update.error.dmgOpen", { output: attached.output }));
     try {
       // In the dmg the app has its release name; here it keeps the name the person gave it.
       const copied = await runTool(["/usr/bin/ditto", join(mount, `${DISPLAY_NAME}.app`), staged]);
-      if (copied.code !== 0 || !existsSync(staged)) throw new DockError("update_rejected", `the app could not be copied out of the dmg: ${copied.output}`);
+      if (copied.code !== 0 || !existsSync(staged)) throw new DockError("update_rejected", m("update.error.dmgCopy", { output: copied.output }));
     } finally {
       await runTool(["/usr/bin/hdiutil", "detach", mount, "-force"]);
     }
@@ -170,7 +171,7 @@ export function swapMacApps(appPath: string, otherPath: string): void {
   const second = Buffer.from(`${otherPath}\0`);
   const swapStatus = libc.symbols.renamex_np(ptr(first), ptr(second), RENAME_SWAP);
   libc.close();
-  if (swapStatus !== 0) throw new DockError("replace_failed", `cannot exchange ${appPath} with the new version (the disk may not support it); nothing was replaced`);
+  if (swapStatus !== 0) throw new DockError("replace_failed", m("update.error.exchange", { path: appPath }));
 }
 
 /**

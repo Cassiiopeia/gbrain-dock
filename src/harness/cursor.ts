@@ -2,6 +2,7 @@
 // Cursor has no global rules file gbrain-dock can write (gbrain itself writes only project rules, .cursor/rules/*.mdc),
 // so the brain-first instructions are left to `gbrain setup cursor` inside each project: verification "mcp_only".
 
+import { m } from "../core/i18n.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { getPointer, jsonEqual, readJsonObject } from "../core/fsutil.ts";
@@ -87,11 +88,11 @@ function connectionOf(state: Inspection["state"]): TargetStatus["connection"] {
 async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   const ins = inspect(ctx, target);
   const notes = [
-    "Only the global MCP entry is managed (~/.cursor/mcp.json, `mcpServers.gbrain = { url, headers: { Authorization } }`, Cursor's documented remote-server shape).",
-    "No brain-first instructions: Cursor has no global rules file gbrain-dock can write; run `gbrain setup cursor --instructions-only` inside a project for its .cursor/rules/gbrain-brain-first.mdc.",
+    m("harness-plan.cursorScope"),
+    m("harness-plan.cursorNoRules"),
   ];
-  if (ins.readState === "invalid") notes.push(`${ins.path} is not valid JSON: nothing is written until it is fixed by hand.`);
-  if (!ctx.mcp.token) notes.push("no MCP token stored yet: install skips the MCP entry until `gbrain-dock setup` issues one.");
+  if (ins.readState === "invalid") notes.push(m("harness-plan.jsonBlocked", { path: ins.path }));
+  if (!ctx.mcp.token) notes.push(m("harness-plan.noTokenNote"));
   return { target, connection: ins.readState === "invalid" ? "not_connected" : connectionOf(ins.state), findings: ins.findings, verification: "mcp_only", notes };
 }
 
@@ -100,16 +101,16 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
   const ins = inspect(ctx, target);
   const want = desiredEntry(ctx);
   const steps: Step[] = [];
-  const skip = (reason: string, summary = "MCP entry not written") => steps.push({ op: "skip", item: ITEM_MCP, path: ins.path, reason, summary });
+  const skip = (reason: string, summary = m("harness-step.mcpNotWritten")) => steps.push({ op: "skip", item: ITEM_MCP, path: ins.path, reason, summary });
 
-  if (!want) skip("no MCP token yet (run gbrain-dock setup first)");
-  else if (ins.readState === "invalid") skip("mcp.json is not valid JSON; fix it by hand");
-  else if (ins.state === "modified") skip("entry edited by hand since gbrain-dock wrote it", "MCP entry left as is");
-  else if (ins.state === "managed" && jsonEqual(ins.current, want)) skip("already up to date", "MCP entry unchanged");
+  if (!want) skip(m("harness-plan.noToken"));
+  else if (ins.readState === "invalid") skip(m("harness-plan.fileInvalid", { file: "mcp.json", format: "JSON" }));
+  else if (ins.state === "modified") skip(m("harness-plan.entryEdited"), m("harness-step.mcpLeft"));
+  else if (ins.state === "managed" && jsonEqual(ins.current, want)) skip(m("harness-plan.upToDate"), m("harness-step.mcpUnchanged"));
   else if (ins.state === "foreign" && op === "replace") steps.push(replaceOwnEntryStep(ins.path, want));
-  else if (ins.state === "foreign") skip("a gbrain entry gbrain-dock did not write is present; left as is", "MCP entry left as is");
+  else if (ins.state === "foreign") skip(m("harness-plan.foreignPresent"), m("harness-step.mcpLeft"));
   else
-    steps.push({ op: "json_set", path: ins.path, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.state === "absent" ? "add mcpServers.gbrain (HTTP)" : "update mcpServers.gbrain" });
+    steps.push({ op: "json_set", path: ins.path, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.state === "absent" ? m("harness-step.add", { entry: "mcpServers.gbrain (HTTP)" }) : m("harness-step.update", { entry: "mcpServers.gbrain" }) });
 
   return { harness: "cursor", target, operation: op, steps, warnings: [] };
 }

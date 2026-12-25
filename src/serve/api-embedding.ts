@@ -43,7 +43,7 @@ export function embeddingRoutes(deps: EmbeddingRouteDeps): Record<string, RouteH
         active?.abort();
         return ok("embedding", "cancelled", { change }, { apply: true });
       }
-      if (active) throw new DockError("already_running", "an embedding change is still running");
+      if (active) throw new DockError("already_running", m("refused.embeddingRunning"));
       const waiting = findCutEmbeddingChanges(deps.requestCtx(false)).filter((cut) => cut.isWaiting);
       if (input.cutChange === "keep") {
         for (const cut of waiting) keepCurrentBrain(cut.root);

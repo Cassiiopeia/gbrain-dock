@@ -69,8 +69,10 @@ export const parseLeveled: LineParser = (line) => {
   return Number.isNaN(ts) ? null : { ts, level: match[2] as LogLevel, tag: match[3], message: match[4] };
 };
 
-/** `<ISO> [<tag>] <message>` (gbrain-server.log, ollama.log, ui-window.log): the level is read from the text. */
+/** `<ISO> [<tag>] <message>` (gbrain-server.log, ollama.log, ui-window.log): the level is read from the text unless the line names it. */
 export const parseTagged: LineParser = (line) => {
+  const leveled = parseLeveled(line);
+  if (leveled) return leveled;
   const match = WITH_TAG.exec(line);
   if (!match) return null;
   const ts = isoToEpoch(match[1]);

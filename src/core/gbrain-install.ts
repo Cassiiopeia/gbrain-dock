@@ -1,5 +1,6 @@
 // Installing a gbrain ref with `bun add -g` and running gbrain's own migrations afterwards.
 
+import { m } from "./i18n.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DockError } from "./contract.ts";
@@ -36,10 +37,10 @@ export async function installGbrainRef(
   }
   const env = { ...opts.env, BUN_INSTALL: location.bunInstall, GBRAIN_UPGRADE_OWNS_MIGRATIONS: "1", GBRAIN_NO_AUTOPILOT_INSTALL: "1" };
   const { run } = await execWithTlsFallback(opts.exec, [opts.bun, ...BUN_ADD_ARGS, spec], { env, timeoutMs: opts.timeoutMs ?? 20 * 60_000 }, `bun add -g ${spec}`);
-  if (run.exitCode !== 0) throw new DockError("gbrain_install_failed", `bun add -g ${spec} exited ${run.exitCode}: ${outputTail(run)}`);
-  if (!existsSync(join(location.packageDir, "src", "cli.ts"))) throw new DockError("gbrain_install_failed", `bun add -g ${spec} finished but ${join(location.packageDir, "src", "cli.ts")} is missing`);
+  if (run.exitCode !== 0) throw new DockError("gbrain_install_failed", m("update.error.addExit", { spec, code: run.exitCode, output: outputTail(run) }));
+  if (!existsSync(join(location.packageDir, "src", "cli.ts"))) throw new DockError("gbrain_install_failed", m("update.error.addMissing", { spec, file: join(location.packageDir, "src", "cli.ts") }));
   const version = readVersionFile(location.packageDir);
-  if (!version) throw new DockError("gbrain_install_failed", `the installed gbrain under ${location.packageDir} has no version`);
+  if (!version) throw new DockError("gbrain_install_failed", m("update.error.noVersion", { dir: location.packageDir }));
   return version;
 }
 
@@ -56,13 +57,13 @@ export function unresolvedPackages(run: { stdout: string; stderr: string }): str
 
 /** Why a check failed, in plain words (the raw bun lines come last). */
 export function installCheckReason(run: { exitCode: number; stdout: string; stderr: string }): string {
-  if (run.exitCode === 124) return `bun did not finish within ${Math.round(INSTALL_CHECK_TIMEOUT_MS / 60_000)} min: the network is slow or blocked`;
+  if (run.exitCode === 124) return m("update.error.bunSlow", { minutes: Math.round(INSTALL_CHECK_TIMEOUT_MS / 60_000) });
   const missing = unresolvedPackages(run);
   if (missing.length) {
     const rest = missing.length - LISTED_PACKAGES;
-    return `bun could not get ${missing.length} package(s) (${missing.slice(0, LISTED_PACKAGES).join(", ")}${rest > 0 ? ` and ${rest} more` : ""}): the registry or mirror lacks them, or the network is blocked`;
+    return m("update.error.bunPackages", { count: missing.length, names: `${missing.slice(0, LISTED_PACKAGES).join(", ")}${rest > 0 ? ` +${rest}` : ""}` });
   }
-  return `bun exited ${run.exitCode}: ${outputTail(run)}`;
+  return m("update.error.bunExit", { code: run.exitCode, output: outputTail(run) });
 }
 
 /**
@@ -91,8 +92,8 @@ export function otherGlobalDependencies(backupPackageDir: string): Record<string
 /** gbrain's own migrations (the mechanical part of `gbrain post-upgrade`); throws on a non-zero exit. */
 export async function runGbrainMigrations(gbrain: GbrainRunner, timeoutMs = 30 * 60_000): Promise<string> {
   const run = await gbrain.run(MIGRATE_ARGS, { timeoutMs, env: { GBRAIN_NO_AUTOPILOT_INSTALL: "1" } });
-  if (run.timedOut) throw new DockError("gbrain_migrate_failed", `gbrain ${MIGRATE_ARGS.join(" ")} timed out after ${Math.round(timeoutMs / 60_000)} min`);
-  if (run.exitCode !== 0) throw new DockError("gbrain_migrate_failed", `gbrain ${MIGRATE_ARGS.join(" ")} exited ${run.exitCode}: ${outputTail(run)}`);
+  if (run.timedOut) throw new DockError("gbrain_migrate_failed", m("update.error.migrateTimeout", { command: `gbrain ${MIGRATE_ARGS.join(" ")}`, minutes: Math.round(timeoutMs / 60_000) }));
+  if (run.exitCode !== 0) throw new DockError("gbrain_migrate_failed", m("update.error.migrateExit", { command: `gbrain ${MIGRATE_ARGS.join(" ")}`, code: run.exitCode, output: outputTail(run) }));
   return outputTail(run, 1);
 }
 

@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.43.1",
+    "date": "2026-12-26",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Restoring from an empty or incomplete copy is refused and your brain stays as it was.",
+          "ko": "비었거나 덜 된 사본으로는 복원하지 않고, 쓰던 브레인을 그대로 둡니다.",
+          "zh-CN": "空的或不完整的副本不会被恢复，正在使用的大脑保持原样。",
+          "ja": "空または不完全なコピーからは復元せず、使用中のブレインはそのまま残ります。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Messages from the server are shown in your language on Korean, Japanese and Chinese screens.",
+          "ko": "한국어·일본어·중국어 화면에서 서버가 알려 주는 말도 그 언어로 나옵니다.",
+          "zh-CN": "韩语、日语和中文界面上，服务器给出的提示也以该语言显示。",
+          "ja": "韓国語・日本語・中国語の画面では、サーバーからの案内もその言語で表示されます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Uninstall says which folder stays when your brain folder is a link.",
+          "ko": "브레인 폴더가 링크면, 제거 화면이 어떤 폴더가 남는지 알려 줍니다.",
+          "zh-CN": "如果大脑文件夹是链接，卸载界面会说明哪个文件夹会保留。",
+          "ja": "ブレインフォルダーがリンクの場合、アンインストール画面で残るフォルダーを示します。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.43.0",
     "date": "2026-12-26",
     "noCardReason": "the changes show only when an update, restore or import runs",

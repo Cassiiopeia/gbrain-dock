@@ -48,6 +48,8 @@ export const EMBED_ARGS = ["embed", "--stale"];
 
 /** Issue line of an embed step that a rerun cannot fix (the screens match this text, run-advice.js). */
 export const EMBED_BLOCKED_PREFIX = "embed-blocked: ";
+/** Issue line of an import that ran out of time: the screens know it by this mark, whatever language the rest is in. */
+export const IMPORT_TIMEOUT_PREFIX = "import-timeout: ";
 
 const isWindows = process.platform === "win32";
 
@@ -321,7 +323,7 @@ export async function runCliStep(
   if (run.cancelled) return { name, result: "cancelled", seconds: seconds(), detail: m("ingest.cancelled"), ok: false, issue: null };
   if (run.timedOut) {
     const reason = run.stalled ? m("ingest.stalled", { minutes: minutesText(idleMs ?? timeoutMs) }) : m("ingest.02", { timeoutMs: minutesText(timeoutMs) });
-    return { name, result: "timeout", seconds: seconds(), detail: null, ok: false, issue: `${name}${reason}` };
+    return { name, result: "timeout", seconds: seconds(), detail: null, ok: false, issue: `${name === "import" ? IMPORT_TIMEOUT_PREFIX : ""}${name}${reason}` };
   }
   // The engine includes unchanged and malformed inputs in skipped. Report disjoint counts.
   const report = name === "import" ? run.json as Record<string, unknown> | null : null;

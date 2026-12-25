@@ -7,6 +7,7 @@
 // A timer checks GitHub every gbrain.checkIntervalHours while gbrain.autoUpdate is on and installs what the channel names.
 // The checks on the started server live in gbrain-verify.ts.
 
+import { m } from "../core/i18n.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig } from "../core/config.ts";
@@ -55,7 +56,7 @@ export interface GbrainUpdaterDeps {
   mcpToken?: (ctx: Ctx) => Promise<string | null>;
   /** bun executable; defaults to findBun. */
   bun?: (ctx: Ctx) => string | null;
-  log?: (line: string) => void;
+  log?: (line: string, level?: "ERROR") => void;
   /** Automatic check tick; 0 turns the timer off. */
   tickMs?: number;
   /** Delay before the first automatic check after start. */
@@ -85,7 +86,7 @@ export class GbrainUpdater {
   /** The deferral already logged, so each tick does not repeat it. */
   private deferNote = "";
   private deferReason: string | null = null;
-  private readonly log: (line: string) => void;
+  private readonly log: (line: string, level?: "ERROR") => void;
 
   constructor(private readonly ctx: Ctx, private readonly deps: GbrainUpdaterDeps) {
     this.log = deps.log ?? (() => {});
@@ -160,7 +161,7 @@ export class GbrainUpdater {
     } catch (e) {
       // Without the "before" view the comparison cannot run: refuse rather than update unverified.
       this.progress = null;
-      throw new DockError("harness_status_failed", `cannot read the harness status before the update: ${errorMessage(e)}`);
+      throw new DockError("harness_status_failed", m("update.error.toolsStatusUpdate", { error: errorMessage(e) }));
     }
     const job = { token, bun, latest, spec, from: installed, harnessBefore, isUserRequested: opts.trigger === "manual", isDatabaseBackupSkipped: opts.trigger === "manual" && opts.isDatabaseBackupSkipped === true };
     this.log(`gbrain update starting (${opts.trigger}): ${installed?.version ?? "?"} -> ${latest.version ?? latest.commit} (${channel})`);
@@ -205,7 +206,7 @@ export class GbrainUpdater {
       harnessBefore = await (this.deps.harnessSnapshot ?? defaultHarnessSnapshot)(ctx);
     } catch (e) {
       // Same rule as the update: the comparison needs the "before" view.
-      throw new DockError("harness_status_failed", `cannot read the harness status before the rollback: ${errorMessage(e)}`);
+      throw new DockError("harness_status_failed", m("update.error.toolsStatusRollback", { error: errorMessage(e) }));
     }
     this.progress = { action: "rollback", phase: "queued", startedAt: ctx.now().toISOString() };
     const from = readInstalledGbrain(ctx);
@@ -231,7 +232,7 @@ export class GbrainUpdater {
     outcome = settleMarker(ctx, outcome);
     writeUpdateState(ctx, { lastResult: outcome });
     this.progress = null;
-    this.log(`gbrain ${outcome.action} ${outcome.state}${outcome.error ? `: ${outcome.error}` : ""}${outcome.serverDownMs != null ? ` (server stopped ${(outcome.serverDownMs / 1000).toFixed(1)} s)` : ""}`);
+    this.log(`gbrain ${outcome.action} ${outcome.state}${outcome.error ? `: ${outcome.error}` : ""}${outcome.serverDownMs != null ? ` (server stopped ${(outcome.serverDownMs / 1000).toFixed(1)} s)` : ""}`, outcome.state === "failed" || outcome.state === "rolled_back" ? "ERROR" : undefined); // the reason is translated, so its words cannot give the level
     return outcome;
   }
 
@@ -277,7 +278,7 @@ export class GbrainUpdater {
     } catch (e) {
       // The restore itself failed: the backup folder stays for a manual restore and the result says so.
       steps.push(`restore failed: ${errorMessage(e)}`);
-      return `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}${(await keepMarkerWaiting(ctx, backup, e)) ?? ""}`;
+      return `${m("update.error.restoreFailed", { dir: backup.dir, error: errorMessage(e) })}${(await keepMarkerWaiting(ctx, backup, e)) ?? ""}`;
     }
   }
 

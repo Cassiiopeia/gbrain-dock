@@ -3,6 +3,7 @@
 // capture), and the brain-first rules block in AGENTS.md.
 // Anything else in the folder (Orca extensions, user files) is reported and never touched.
 
+import { m } from "../core/i18n.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { planBunPath } from "../core/bun-path.ts";
@@ -11,10 +12,10 @@ import { getPointer, jsonEqual, readJsonObject, readText, sha256 } from "../core
 import { blockState, fileState, findFileItem, jsonState, planRemoveFromReceipt } from "./executor.ts";
 import { findForeignRulesSection, type ForeignSection } from "./omp-foreign.ts";
 import { mcpEntry, renderExtension, rulesBody, type Kind, type RulesEnv } from "./omp-render.ts";
-import { PI_MCP_UPDATE_HINT, piMcpEntry, probePiMcp } from "./pi-mcp.ts";
+import { piMcpEntry, piMcpUpdateHint, probePiMcp } from "./pi-mcp.ts";
 import { readReceipt, type Receipt } from "./receipts.ts";
 import { replaceOwnEntryStep } from "./replaced-entry.ts";
-import { BRAIN_FIRST_BLOCK_ID, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_POINTER, UP_TO_DATE, isDir, withMcpAddress } from "./shared.ts";
+import { BRAIN_FIRST_BLOCK_ID, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_POINTER, isDir, withMcpAddress } from "./shared.ts";
 import type { Finding, HarnessCtx, HarnessId, HarnessModule, ItemState, Operation, Plan, Step, Target, TargetStatus } from "./types.ts";
 
 export { findForeignRulesSection, type ForeignSection } from "./omp-foreign.ts";
@@ -267,28 +268,26 @@ async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
     const record = inspection.receipt?.items.find((item) => item.kind === "block" && item.id === BRAIN_FIRST_BLOCK_ID);
     if (inspection.rules.state === "managed" && record && record.kind === "block" && record.sha256 !== sha256(normalizeBody(inspection.desiredRules))) detail = "update available: run harness install";
     if (inspection.rules.state === "modified") detail = record ? "edited by hand since gbrain-dock wrote it: left alone" : "gbrain-dock markers without a receipt";
-    if (inspection.rules.foreign && inspection.rules.state !== "absent") notes.push(`AGENTS.md also has a gbrain section outside gbrain-dock markers ("${inspection.rules.foreign.heading}")`);
+    if (inspection.rules.foreign && inspection.rules.state !== "absent") notes.push(m("harness-plan.outsideSection", { heading: inspection.rules.foreign.heading }));
     findings.push({ item: ITEM.rules, path: inspection.agentsPath, owner: inspection.rules.state === "absent" ? "unknown" : "gbrain-dock", state: inspection.rules.state, detail });
   }
 
   const gbrainStates = findings.filter((finding) => finding.item !== ITEM.other).map((finding) => finding.state);
-  if (ctx.mcp.token === null) notes.push("no MCP token stored yet: run gbrain-dock setup --apply first");
-  if (inspection.foreignExtensions.length > 1) notes.push(`${inspection.foreignExtensions.length} gbrain extensions not written by gbrain-dock: recall may run more than once per prompt`);
+  if (ctx.mcp.token === null) notes.push(m("harness-plan.noTokenRun"));
+  if (inspection.foreignExtensions.length > 1) notes.push(m("harness-plan.otherExtensions", { count: inspection.foreignExtensions.length }));
   if (inspection.kind === "omp") {
-    notes.push("format checked against the installed @oh-my-pi/pi-coding-agent extension API (before_agent_start reason/agent.kind, session_stop, setLabel) and user-level mcp.json discovery");
+    notes.push(m("harness-plan.ompChecked"));
   } else {
     const support = await probePiMcp();
-    if (support === "unsupported") notes.push(PI_MCP_UPDATE_HINT);
-    notes.push("pi connects to gbrain through its built-in MCP client (mcp.json, tools mcp__gbrain__*; ~10 tools direct, the rest via tool_search); the extension only adds recall and session capture and reads the connection from the same mcp.json");
-    notes.push("pi extension API differs from omp (no session_stop, no before_agent_start reason, no subagents, setLabel labels entries): a pi-specific template uses before_agent_start + agent_settled, checked against the installed @earendil-works/pi-coding-agent types");
+    if (support === "unsupported") notes.push(piMcpUpdateHint());
+    notes.push(m("harness-plan.piConnects"));
+    notes.push(m("harness-plan.piTemplate"));
   }
   return { target, connection: connectionOf(gbrainStates), findings, verification: VERIFICATION[inspection.kind], notes };
 }
 
 const VERIFICATION: Record<Kind, TargetStatus["verification"]> = { omp: "verified", pi: "verified" };
 
-const FOREIGN_HINT = "not written by gbrain-dock; left alone";
-const NO_TOKEN = "no MCP token yet: run gbrain-dock setup --apply first";
 
 function entryFor(kind: Kind, url: string, token: string): unknown {
   return kind === "pi" ? piMcpEntry(url, token) : mcpEntry(url, token);
@@ -297,13 +296,13 @@ function entryFor(kind: Kind, url: string, token: string): unknown {
 function mcpStep(ctx: HarnessCtx, inspection: Inspection, op: Operation): Step {
   const token = ctx.mcp.token;
   const path = inspection.mcpPath;
-  if (token === null) return { op: "skip", item: ITEM.mcp, path, reason: NO_TOKEN, summary: "gbrain MCP entry not written" };
+  if (token === null) return { op: "skip", item: ITEM.mcp, path, reason: m("harness-plan.noTokenOmp"), summary: m("harness-step.gbrainMcpNotWritten") };
   if (inspection.mcp.state === "foreign" && op === "replace") return replaceOwnEntryStep(path, entryFor(inspection.kind, ctx.mcp.url, token));
-  if (inspection.mcp.state === "foreign") return { op: "skip", item: ITEM.mcp, path, reason: `existing mcpServers.gbrain ${FOREIGN_HINT}`, summary: "existing gbrain MCP entry left alone" };
-  if (inspection.mcp.state === "modified") return { op: "skip", item: ITEM.mcp, path, reason: "edited by hand since gbrain-dock wrote it", summary: "gbrain MCP entry left alone" };
+  if (inspection.mcp.state === "foreign") return { op: "skip", item: ITEM.mcp, path, reason: m("harness-plan.foreignEntry"), summary: m("harness-step.existingMcpLeft") };
+  if (inspection.mcp.state === "modified") return { op: "skip", item: ITEM.mcp, path, reason: m("harness-plan.editedSince"), summary: m("harness-step.gbrainMcpLeft") };
   const entry = entryFor(inspection.kind, ctx.mcp.url, token);
-  if (inspection.mcp.state === "managed" && jsonEqual(inspection.mcp.current, entry)) return { op: "skip", item: ITEM.mcp, path, reason: UP_TO_DATE, summary: "gbrain MCP entry already in place" };
-  return { op: "json_set", path, pointer: MCP_POINTER, value: entry, item: ITEM.mcp, summary: "set mcpServers.gbrain to the local gbrain HTTP server" };
+  if (inspection.mcp.state === "managed" && jsonEqual(inspection.mcp.current, entry)) return { op: "skip", item: ITEM.mcp, path, isAlreadyInPlace: true, reason: m("harness-plan.alreadyInPlace"), summary: m("harness-step.gbrainMcpInPlace") };
+  return { op: "json_set", path, pointer: MCP_POINTER, value: entry, item: ITEM.mcp, summary: m("harness-step.setLocalServer") };
 }
 
 function extensionStep(inspection: Inspection): Step {
@@ -312,37 +311,37 @@ function extensionStep(inspection: Inspection): Step {
       op: "skip",
       item: ITEM.extension,
       path: inspection.foreignExtensions[0].path,
-      reason: `gbrain extension ${inspection.foreignExtensions.map((file) => file.name).join(", ")} ${FOREIGN_HINT}`,
-      summary: "managed extension not added (it would recall twice per prompt)",
+      reason: m("harness-plan.foreignExtension", { names: inspection.foreignExtensions.map((file) => file.name).join(", ") }),
+      summary: m("harness-step.extensionNotAdded"),
     };
   }
   const extensionState = fileState(inspection.receipt, inspection.extensionPath);
   if (extensionState === "modified") {
-    return { op: "skip", item: ITEM.extension, path: inspection.extensionPath, reason: "edited by hand since gbrain-dock wrote it", summary: "managed extension left alone" };
+    return { op: "skip", item: ITEM.extension, path: inspection.extensionPath, reason: m("harness-plan.editedSince"), summary: m("harness-step.extensionLeft") };
   }
   if (extensionState === "managed" && readText(inspection.extensionPath) === inspection.desiredExtension) {
-    return { op: "skip", item: ITEM.extension, path: inspection.extensionPath, reason: UP_TO_DATE, summary: "managed extension already in place" };
+    return { op: "skip", item: ITEM.extension, path: inspection.extensionPath, isAlreadyInPlace: true, reason: m("harness-plan.alreadyInPlace"), summary: m("harness-step.extensionInPlace") };
   }
-  const summary = "write the gbrain extension (recall + session capture)";
+  const summary = m("harness-step.writeExtension");
   return { op: "file_write", path: inspection.extensionPath, content: inspection.desiredExtension, item: ITEM.extension, summary };
 }
 
 function rulesStep(inspection: Inspection): Step {
   const path = inspection.agentsPath;
-  if (inspection.rules.state === "modified") return { op: "skip", item: ITEM.rules, path, reason: "gbrain-dock block edited by hand", summary: "rules block left alone" };
+  if (inspection.rules.state === "modified") return { op: "skip", item: ITEM.rules, path, reason: m("harness-plan.blockEdited"), summary: m("harness-step.rulesLeft") };
   const record = inspection.receipt?.items.find((item) => item.kind === "block" && item.id === BRAIN_FIRST_BLOCK_ID);
-  if (inspection.rules.state === "managed" && record?.kind === "block" && record.sha256 === sha256(normalizeBody(inspection.desiredRules))) return { op: "skip", item: ITEM.rules, path, reason: UP_TO_DATE, summary: "rules block already in place" };
+  if (inspection.rules.state === "managed" && record?.kind === "block" && record.sha256 === sha256(normalizeBody(inspection.desiredRules))) return { op: "skip", item: ITEM.rules, path, isAlreadyInPlace: true, reason: m("harness-plan.alreadyInPlace"), summary: m("harness-step.rulesInPlace") };
   if (inspection.rules.state === "absent" && inspection.rules.foreign) {
-    return { op: "skip", item: ITEM.rules, path, reason: `gbrain section "${inspection.rules.foreign.heading}" ${FOREIGN_HINT}`, summary: "existing gbrain rules left alone" };
+    return { op: "skip", item: ITEM.rules, path, reason: m("harness-plan.foreignSection", { heading: inspection.rules.foreign.heading }), summary: m("harness-step.existingRulesLeft") };
   }
-  return { op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body: inspection.desiredRules, item: ITEM.rules, summary: "add the brain-first rules block to AGENTS.md" };
+  return { op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body: inspection.desiredRules, item: ITEM.rules, summary: m("harness-step.addRules") };
 }
 
 function planInstall(ctx: HarnessCtx, target: Target, op: Operation): Plan {
   const inspection = inspect(ctx, target);
   const steps = [mcpStep(ctx, inspection, op), extensionStep(inspection), rulesStep(inspection)];
   // The connection file of older gbrain-dock versions goes away (an unchanged one) now that the extension reads mcp.json.
-  if (inspection.connection.state !== "absent") steps.push({ op: "file_remove", path: inspection.connectionPath, item: ITEM.connection, summary: "remove the old pi connection file (the extension reads mcp.json now)" });
+  if (inspection.connection.state !== "absent") steps.push({ op: "file_remove", path: inspection.connectionPath, item: ITEM.connection, summary: m("harness-step.removePiFile") });
   return { harness: target.harness, target, operation: op, steps, warnings: [] };
 }
 
@@ -357,10 +356,10 @@ function makeModule(id: "omp" | "pi", label: string, detect: (ctx: HarnessCtx) =
     plan: async (ctx, target, op) => {
       if (op === "remove") return planRemoveFromReceipt(ctx, target);
       const plan = planInstall(ctx, target, op);
-      if (id === "pi" && (await probePiMcp()) === "unsupported") plan.warnings.push(PI_MCP_UPDATE_HINT);
+      if (id === "pi" && (await probePiMcp()) === "unsupported") plan.warnings.push(piMcpUpdateHint());
       // omp starts through a `#!/usr/bin/env bun` shim (pi's is `env node`): without bun on PATH it cannot launch (macOS, Linux).
       const bunPlan = id === "omp" ? await planBunPath(ctx) : null;
-      if (bunPlan?.reason === "not_supported" && bunPlan.manual) plan.warnings.push(`${label} needs bun on PATH: ${bunPlan.manual}`);
+      if (bunPlan?.reason === "not_supported" && bunPlan.manual) plan.warnings.push(m("harness-plan.needsBun", { label, manual: bunPlan.manual }));
       return plan;
     },
   };

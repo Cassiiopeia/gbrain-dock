@@ -1,5 +1,47 @@
 [
   {
+    "version": "0.40.2",
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A second computer can now use a brain that is already on a PostgreSQL server.",
+          "ko": "PostgreSQL 서버에 이미 있는 브레인을 다른 컴퓨터에서도 쓸 수 있습니다.",
+          "zh-CN": "现在另一台电脑也可以使用 PostgreSQL 服务器上已有的大脑。",
+          "ja": "PostgreSQL サーバーにあるブレインを、2台目のパソコンでも使えるようになりました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "More kinds of damaged databases can be restored, and the kept folders are listed.",
+          "ko": "더 많은 경우의 깨진 데이터베이스를 백업에서 되살리고, 남겨 둔 폴더가 목록에 보입니다.",
+          "zh-CN": "更多种损坏的数据库现在可以从备份中恢复，保留的文件夹会列出来。",
+          "ja": "壊れたデータベースをより多くの場合に元に戻せます。残したフォルダーも一覧に出ます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When space runs out while uninstalling, the message says how much is needed.",
+          "ko": "제거 중 저장 공간이 모자라면 필요한 크기를 알려 줍니다.",
+          "zh-CN": "卸载时空间不足，提示会写明需要多少空间。",
+          "ja": "アンインストール中に空き容量が足りない場合、必要な容量を表示します。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Japanese line breaks and cut-off lines are fixed.",
+          "ko": "일본어 화면의 줄바꿈과 잘린 글을 바로잡았습니다.",
+          "zh-CN": "修正了日语界面的换行和文字被截断的问题。",
+          "ja": "日本語の画面の改行と、切れていた文を直しました。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.40.1",
     "date": "2026-12-25",
     "entries": [

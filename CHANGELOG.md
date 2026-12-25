@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 0.40.0  
-**Last updated:** 2026-12-24T21:44:59Z  
+**Current version:** 0.40.1  
+**Last updated:** 2026-12-25T00:55:01Z  
+
+---
+
+## [0.40.1] - 2026-12-25
+
+**PR:** #636  
+
+**Bug Fixes**
+- A damaged database can be brought back from a backup. The damaged copy is kept.
+- Setup now names the storage you picked.
+- Text alignment and card spacing on the first-run screens.
 
 ---
 

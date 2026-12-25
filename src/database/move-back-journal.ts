@@ -36,6 +36,9 @@ export const writeJournal = (ctx: Ctx, journal: Journal) => writeTextAtomic(jour
 /** From here the new brain is the brain and already holds Dock's token. */
 export const finishJournal = (ctx: Ctx) => rmSync(journalPath(ctx), { force: true });
 
+/** A journal left on disk: the brain folder may be half made, so the server must not serve it and nothing new may start over it. */
+export const hasUnfinishedMoveBack = (ctx: Ctx): boolean => existsSync(journalPath(ctx));
+
 /** From here the new brain is the brain; a token is still owed to it. */
 export function markSwitched(ctx: Ctx): void {
   writeTextAtomic(tokenPendingPath(ctx), "");

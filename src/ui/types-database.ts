@@ -32,7 +32,7 @@ export interface DatabaseRun {
 }
 
 /** Why Dock's own server could not be set up or started. */
-export type ServerReason = "gone" | "password" | "library" | "space" | "changed" | "busy" | "network" | "stopped" | "damaged" | "other";
+export type ServerReason = "gone" | "password" | "library" | "space" | "changed" | "busy" | "network" | "stopped" | "damaged" | "unreadable" | "other";
 
 export interface PrivateServerRun {
   phase: "idle" | "installing" | "ready" | "failed";

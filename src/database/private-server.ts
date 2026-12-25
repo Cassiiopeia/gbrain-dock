@@ -2,7 +2,7 @@
 // port, with a password that lives in the OS secret store. No other PostgreSQL on the PC is read or changed.
 
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SQL } from "bun";
 import { makeAppLog } from "../core/app-log.ts";
@@ -256,7 +256,7 @@ export async function setUpPrivateServer(ctx: Ctx, onProgress?: ProgressFn, deps
     deps.signal?.throwIfAborted();
     await installProgram(ctx, onProgress, { fetch: deps.fetch });
     deps.signal?.throwIfAborted();
-    if (!existsSync(join(layout.data, "PG_VERSION"))) {
+    if (!hasVersionFile(layout)) {
       // Stored first: a database folder whose password was never saved could not be opened again
       let secret = await getSecret(ctx, SECRET);
       if (!secret) await setSecret(ctx, SECRET, (secret = randomBytes(32).toString("base64url")));
@@ -289,12 +289,24 @@ export function ownServerToolFolders(ctx: Ctx, databaseUrl: string): string[] | 
   return isThisPc(hostname) && Number(port) === record.port ? [layout.bin] : undefined;
 }
 
-const hasVersionFile = (layout: ServerLayout) => existsSync(join(layout.data, "PG_VERSION"));
+/** False only when the file is not there. Not being allowed to look (which existsSync also answers false to) throws. */
+function hasVersionFile(layout: ServerLayout): boolean {
+  try {
+    statSync(join(layout.data, "PG_VERSION"));
+    return true;
+  } catch (error) {
+    // missing and unreadable lead to opposite actions: only ENOENT means missing
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT") return false;
+    throw new DockError("internal", `Dock's database folder cannot be read (${code}): ${layout.data}`);
+  }
+}
 
 /** Set up once: the database is there, or it was (its record stayed) and its files are broken now. */
 export const isPrivateServerSetUp = (ctx: Ctx) => {
   const layout = serverLayout(ctx);
-  return hasVersionFile(layout) || readRecord(layout) !== null;
+  // the record first: a folder that cannot be looked into still belongs to a database that was set up
+  return readRecord(layout) !== null || hasVersionFile(layout);
 };
 
 /** Whether the person turned the database off: it stays off until they turn it on or Dock starts again. */

@@ -17,7 +17,7 @@ import { noteUserStop } from "../database/private-server-with-dock.ts";
 import { isPrivateServerOffered, NEEDED_BYTES, POSTGRES } from "../database/private-server-release.ts";
 import { parseAddress, passwordlessUrl } from "../database/address.ts";
 import { readDatabaseUrl } from "../database/kept-copies.ts";
-import { DAMAGED_DATABASE, isDamagedDatabase } from "../database/private-server-swap.ts";
+import { CANNOT_BE_READ, DAMAGED_DATABASE, isDamagedDatabase } from "../database/private-server-swap.ts";
 import type { PrivateServerRun, PrivateServerView } from "../ui/types-database.ts";
 import type { RouteHandler } from "./api-system.ts";
 
@@ -37,6 +37,7 @@ const REASONS: [NonNullable<PrivateServerRun["error"]>, RegExp][] = [
   ["changed", /sha256/],
   ["busy", /another GBrain-Dock command/],
   ["network", /download|fetch|ENOTFOUND|ECONN|ETIMEDOUT|Unable to connect|timed out/i],
+  ["unreadable", CANNOT_BE_READ],
 ];
 
 export const reasonCode = (message: string): NonNullable<PrivateServerRun["error"]> => REASONS.find(([code, pattern]) => (code === "damaged" ? isDamagedDatabase(message) : pattern.test(message)))?.[0] ?? "other";

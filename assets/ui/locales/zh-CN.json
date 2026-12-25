@@ -2225,6 +2225,7 @@
   "database.private.reason.space": "可用空间不足。请腾出空间后重试。",
   "database.private.reason.changed": "下载的文件与原始文件不一致。请重试。",
   "database.private.reason.damaged": "数据库文件已损坏。从备份恢复后即可继续使用。",
+  "database.private.reason.unreadable": "无法读取数据库文件，因此未做任何更改。请检查安全软件或文件夹保护是否阻止了访问，然后重试。",
   "database.private.reason.busy": "另一个 GBrain-Dock 命令正在使用数据库，稍后会重试。",
   "database.private.reason.network": "下载失败。请检查网络后重试，将从中断处继续。",
   "database.private.reason.other": "数据库未能启动。详情见日志页面。",

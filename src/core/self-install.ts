@@ -9,7 +9,7 @@ import type { Ctx } from "./context.ts";
 import { errorMessage } from "./errors.ts";
 import { compareSemver } from "./semver.ts";
 import { isSameFile } from "./same-file.ts";
-import { installLayout, readMarker, writeMarker } from "./update.ts";
+import { installLayout, readMarker, replaceKeeping, writeMarker } from "./update.ts";
 import { VERSION } from "../version.ts";
 
 export interface SelfInstallResult {
@@ -59,14 +59,7 @@ export function ensureInstalled(ctx: Ctx, opts: { platform?: string; execPath?: 
       // Locked: keep it under another name; the next install clears it.
       renameSync(layout.old, join(layout.dir, `gbrain-dock.old.${Date.now()}.exe`));
     }
-    renameSync(layout.exe, layout.old);
-    try {
-      renameSync(layout.next, layout.exe);
-    } catch (e) {
-      // Put the previous gbrain-dock.exe back before reporting the failure.
-      renameSync(layout.old, layout.exe);
-      throw e;
-    }
+    replaceKeeping(layout.exe, layout.next, layout.old);
     writeMarker(layout, { version, sha256: sha256File(layout.exe), previous: { version: marker!.version, sha256: marker!.sha256 }, installedAt: now, by: "launch" });
     return { action: "replaced", exe: layout.exe, note: `installed ${marker!.version} replaced by ${version}` };
   } catch (e) {

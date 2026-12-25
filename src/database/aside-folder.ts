@@ -14,6 +14,14 @@ const timeIn = (text: string) =>
 /** The time goes into the name with ":" and "." written as "-". */
 export const asideFolderPath = (brainDir: string, now: Date) => `${brainDir}${ASIDE_MARK}${now.toISOString().replace(/[:.]/g, "-")}`;
 
+/** A free name under the "replaced" mark, so a folder set aside is listed with the other kept ones. */
+export function replacedFolderPath(dir: string, now: Date): string {
+  const base = `${dir}${REPLACED_MARK}${now.toISOString().replace(/[:.]/g, "-")}`;
+  let path = base;
+  for (let i = 2; existsSync(path); i++) path = `${base}-${i}`;
+  return path;
+}
+
 /** A linked brain is set aside beside the folder the link points at, so both places are looked in. */
 export function listAsideFolders(brainDir: string): { path: string; movedAt: Date }[] {
   const isLinked = lstatSync(brainDir, { throwIfNoEntry: false })?.isSymbolicLink() === true && existsSync(brainDir);

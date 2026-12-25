@@ -7,7 +7,7 @@ import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
 import { realPathOf } from "./move-back-sources.ts";
-import { writeTextAtomic } from "../core/fsutil.ts";
+import { readJsonObject, writeTextAtomic } from "../core/fsutil.ts";
 import { isDockCommand, realProcessOps, type ProcessOps } from "../serve/proc.ts";
 import { type FolderMark, restoreFolderMarks } from "./move-back-sources.ts";
 
@@ -45,7 +45,9 @@ export const hasUnfinishedMoveBack = (ctx: Ctx): boolean => existsSync(journalPa
 /** Why the server stays off, for the screen; null when nothing is half done. */
 export function unfinishedMoveBackHold(ctx: Ctx): Error | null {
   if (!hasUnfinishedMoveBack(ctx)) return null;
-  const { asideDir, failure } = JSON.parse(readFileSync(journalPath(ctx), "utf8")) as Journal;
+  // Read while Dock starts: a journal that cannot be read must still give a message, not stop the start
+  const read = readJsonObject(journalPath(ctx));
+  const { asideDir, failure } = (read.state === "ok" ? read.value : { failure: `its record ${journalPath(ctx)} cannot be read` }) as Partial<Journal>;
   return new Error(`a restore or move could not be undone${failure ? ` (${failure})` : ""}. Fix that, then quit GBrain-Dock and start it again${asideDir ? `; the previous brain is in ${asideDir}` : ""}`);
 }
 

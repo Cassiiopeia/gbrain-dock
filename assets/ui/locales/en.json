@@ -1385,6 +1385,7 @@
   "update.rollbackResult.kept": "The previous version did not run, so everything is as it was before the rollback. You can keep using it.",
   "update.rollbackResult.notRestored": "The rollback failed and the earlier state could not be put back automatically. The backup is kept. First press \"Roll back to previous version\". If that does not help, send feedback.",
   "update.rollbackResult.notRestoredNoRollback": "The rollback failed and the earlier state could not be put back automatically. The backup is kept. Please tell us with the button below.",
+  "update.result.waitingForHolder": "Another program is using gbrain's files, so the cut update could not be undone yet. Search is off until it is. Close that program, then start GBrain-Dock again.",
   "update.result.noDatabaseBackup": "The update did not start and nothing was changed: the PostgreSQL database could not be backed up.",
   "update.result.databaseBackupFailed": "The database backup failed. Details has the reason.",
   "update.result.installTools": "Install: on macOS “brew install postgresql@{needed}”, on Windows the installer from postgresql.org.",

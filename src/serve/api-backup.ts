@@ -16,6 +16,7 @@ import { DockError, ok } from "../core/contract.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import type { BackupRun, BackupView } from "../ui/types-backup.ts";
 import { body, type RouteHandler } from "./api-system.ts";
+import { heldRecoveryReason } from "../core/gbrain-update-marker.ts";
 
 interface BackupRouteDeps {
   requestCtx: (apply: boolean) => Ctx;
@@ -73,15 +74,15 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
       const ctx = deps.requestCtx(false);
       const listed = listBrainBackups(ctx);
       const installed = listed.length && !isBusy() ? await gbrainVersion(makeGbrainRunner(ctx)) : "";
-      const view: BackupView = { run, folder: gbrainBackupRoot(ctx), backups: listed.map((backup) => ({ ...backup, isUpgradedOnRestore: !!installed && compareGbrainVersions(installed, backup.gbrainVersion) > 0 })), splitBrain: findSplitBrain(ctx), strayDatabase: readStrayDatabaseReport(ctx) };
+      const view: BackupView = { run, folder: gbrainBackupRoot(ctx), backups: listed.map((backup) => ({ ...backup, isUpgradedOnRestore: !!installed && compareGbrainVersions(installed, backup.gbrainVersion) > 0 })), splitBrain: findSplitBrain(ctx), strayDatabase: readStrayDatabaseReport(ctx), isUpdateRecoveryWaiting: heldRecoveryReason(ctx) !== null };
       return ok("backup", "status", view);
     },
     "POST /backup/create": async () => start("backup", {}, async (ctx, backupDeps) => (await createBackup(ctx, backupDeps), {})),
     "POST /backup/restore": async (req) => {
-      const request = await body<{ name: string; database?: string }>(req);
+      const request = await body<{ name: string; database?: string; isGivingUpUpdateRecovery?: boolean }>(req);
       return start("restore", { backup: String(request.name) }, async (ctx, backupDeps) => {
         const connection = { issueToken: () => deps.issueToken(ctx, makeGbrainRunner(ctx)), reconnectTools: () => deps.reconnectTools(ctx) };
-        const { setAside, keptDamagedConfig } = await restoreBackup(ctx, backupDeps, { name: String(request.name), database: request.database?.trim() || undefined }, connection);
+        const { setAside, keptDamagedConfig } = await restoreBackup(ctx, backupDeps, { name: String(request.name), database: request.database?.trim() || undefined, isGivingUpUpdateRecovery: request.isGivingUpUpdateRecovery === true }, connection);
         return { keptFolder: setAside, keptDamagedConfig };
       });
     },

@@ -27,6 +27,7 @@ import { finishSwap } from "../database/private-server-swap.ts";
 import { findPostgresTools } from "./postgres-tools.ts";
 import { BackupRefusal } from "./refusal.ts";
 import { backupFolder, BRAIN_PART, DUMP_PART, listBrainBackups, type Backup, STORAGE_PART } from "./store.ts";
+import { clearInProgressMarker, heldRecoveryReason } from "../core/gbrain-update-marker.ts";
 
 const MIGRATE_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -34,6 +35,8 @@ export interface RestoreRequest {
   name: string;
   /** PostgreSQL: an empty database the person made; without it Dock makes one. */
   database?: string;
+  /** The person chose this backup over an interrupted update that still waits to be undone: that journal goes. */
+  isGivingUpUpdateRecovery?: boolean;
 }
 
 /** The new database holding the dump, counted; the current one is not touched. `configFolder` names the server to use. */
@@ -109,6 +112,9 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
   if (compareGbrainVersions(backup.gbrainVersion, installed) > 0) {
     throw new BackupRefusal("olderGbrain", `this backup was made with gbrain ${backup.gbrainVersion}; the installed ${installed} is older`, { backup: backup.gbrainVersion, installed });
   }
+  // The next start would put the backup from before the update over the one restored here
+  const waiting = request.isGivingUpUpdateRecovery ? null : heldRecoveryReason(ctx);
+  if (waiting) throw new BackupRefusal("updateRecoveryWaiting", `${waiting}; restoring a backup instead gives that recovery up`);
   // Undone first: the checks below would read a half-made brain
   if (hasUnfinishedMoveBack(ctx)) await deps.runJob("undo an unfinished restore or move", () => recoverMoveBack(ctx));
   // A linked brain is restored where it really is; when that cannot be done nothing is changed
@@ -135,7 +141,11 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
       finishSwap(ctx);
       // With a damaged config the backup's brain folder names the server
       const url = readBrainConfig(isConfigDamaged ? join(folder, BRAIN_PART) : brain).database_url;
-      if (typeof url === "string" && (await isOwnDatabaseDamaged(ctx, currentServerUrl(ctx, url)))) return restoreOverDamaged(ctx, deps, backup, url, connection, isConfigDamaged);
+      if (typeof url === "string" && (await isOwnDatabaseDamaged(ctx, currentServerUrl(ctx, url)))) {
+        const restored = await restoreOverDamaged(ctx, deps, backup, url, connection, isConfigDamaged);
+        if (request.isGivingUpUpdateRecovery) clearInProgressMarker(ctx);
+        return restored;
+      }
     }
     const databaseUrl = backup.engine === "postgres" ? await restoreIntoDatabase(ctx, deps, backup, request, isConfigDamaged ? join(folder, BRAIN_PART) : brain) : undefined;
     const previousUrl = !isConfigDamaged && existsSync(join(brain, "config.json")) ? readBrainConfig(brain).database_url : undefined;
@@ -166,6 +176,8 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
       // Attachments kept outside the brain folder: only the missing files come back
       if (backup.storagePath) cpSync(join(folder, STORAGE_PART), backup.storagePath, { recursive: true, force: false });
       markSwitched(ctx);
+      // Only now: a restore that failed leaves the recovery waiting
+      if (request.isGivingUpUpdateRecovery) clearInProgressMarker(ctx);
     } catch (error) {
       // The old folder goes back before the error is passed on
       await recoverMoveBack(ctx);

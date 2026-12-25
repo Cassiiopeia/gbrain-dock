@@ -17,6 +17,7 @@ import type { Ctx } from "./context.ts";
 import { copyBrainFolder, moveDir } from "./gbrain-backup.ts";
 import type { GbrainRunner } from "./gbrain.ts";
 import { detectIndent, readJsonObject, readText, stamp, writeJsonAtomic } from "./fsutil.ts";
+import { refuseWhileRecoveryWaits } from "./gbrain-update-marker.ts";
 
 export interface BrainRestorePlan {
   from: string;
@@ -33,6 +34,7 @@ export const planReplacedFolder = (ctx: Pick<Ctx, "now">, brain: string) => `${b
 
 export function planBrainRestore(ctx: Ctx, from: string): BrainRestorePlan {
   const source = resolve(from);
+  refuseWhileRecoveryWaits(ctx);
   const replaced = brainFolderToReplace(ctx);
   if (replaced.problem) throw new DockError("bad_arguments", linkedBrainMessage(replaced.link, replaced.problem, replaced.target));
   const target = replaced.folder;

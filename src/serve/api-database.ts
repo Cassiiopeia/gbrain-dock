@@ -26,6 +26,7 @@ import { privateServerRoutes, reasonCode } from "./api-private-server.ts";
 import { isBrainDatabaseOff, isOwnServerUrl, isStoppedByUser, privateServerState } from "../database/private-server.ts";
 import { lastServerError } from "../database/private-server-with-dock.ts";
 import { WRITER_IS_HERE, writerOwner } from "../database/writer-owner.ts";
+import { refuseWhileRecoveryWaits } from "../core/gbrain-update-marker.ts";
 
 interface DatabaseDeps {
   requestCtx: (apply: boolean) => Ctx;
@@ -273,6 +274,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       const { confirmation } = await body<{ confirmation?: string | null }>(req);
       // Undone first: the check below would read a half-made brain
       const jobCtx = deps.requestCtx(true);
+      refuseWhileRecoveryWaits(jobCtx);
       if (hasUnfinishedMoveBack(jobCtx)) await deps.runJob("undo an unfinished restore or move", () => recoverMoveBack(jobCtx));
       const isOnPostgres = inspectBrain(deps.requestCtx(false)).engine === "postgres";
       if (!isOnPostgres) throw new DockError("bad_request", "the brain is not on PostgreSQL");

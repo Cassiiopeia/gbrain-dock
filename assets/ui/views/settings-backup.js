@@ -51,12 +51,12 @@ function databaseRows(run, name) {
   ];
 }
 
-function backupRow(backup, isBusy, isAsked) {
+function backupRow(backup, isBusy, isAsked, isRecoveryWaiting) {
   const facts = [t(`database.${backup.engine === "postgres" ? "postgres" : "builtIn"}`), t("backup.pages", { count: backup.counts.pages }), fmtBytes(backup.bytes)];
   const notes = [backup.hasNoBrain ? t("backup.noContent") : "", backup.excludedStorage ? t("backup.excluded", { backend: backup.excludedStorage }) : "", backup.isUpgradedOnRestore ? t("backup.upgrades") : "", backup.madeBy === "update" ? t("backup.madeByUpdate") : ""].filter(Boolean);
   const row = rowHtml({ icon: SETTING_ICONS.backup, label: fmtTime(backup.createdAt), help: [facts.join(" · "), ...notes].join(" · "), control: isBusy || isAsked || backup.hasNoBrain ? "" : button(`data-ask="${esc(backup.name)}"`, t("backup.restore")) });
   if (!isAsked) return [row];
-  return [row, note(help(t("backup.confirm"))), `<div class="set-row set-row-end">${button("data-cancel", t("backup.cancel"))}${button(`data-restore="${esc(backup.name)}"`, t("backup.restoreNow"), true)}</div>`];
+  return [row, note(`${help(t("backup.confirm"))}${isRecoveryWaiting ? help(t("backup.confirmGivesUpRecovery")) : ""}`), `<div class="set-row set-row-end">${button("data-cancel", t("backup.cancel"))}${button(`data-restore="${esc(backup.name)}"`, t("backup.restoreNow"), true)}</div>`];
 }
 
 export function bindBackupSection(container) {
@@ -73,7 +73,7 @@ export function bindBackupSection(container) {
       ...splitRows(view.splitBrain),
       ...statusRows(view.run),
       ...(view.run.refusal?.reason === "needsDatabase" && ui.last ? databaseRows(view.run, ui.last) : []),
-      ...view.backups.flatMap((backup) => backupRow(backup, isBusy, ui.asked === backup.name)),
+      ...view.backups.flatMap((backup) => backupRow(backup, isBusy, ui.asked === backup.name, view.isUpdateRecoveryWaiting)),
     ];
     container.innerHTML = sectionHtml({ title: t("backup.title"), id: "set-sec-backup" }, rows);
     bind();
@@ -117,9 +117,10 @@ export function bindBackupSection(container) {
     });
     act("[data-restore]", (target) => {
       ui.last = target.dataset.restore;
-      return start("/api/backup/restore", { name: ui.last });
+      // The confirmation above said what a waiting recovery loses
+      return start("/api/backup/restore", { name: ui.last, isGivingUpUpdateRecovery: view.isUpdateRecoveryWaiting });
     });
-    act("[data-restore-into]", (target) => start("/api/backup/restore", { name: target.dataset.restoreInto, database: container.querySelector("#backup-database").value }));
+    act("[data-restore-into]", (target) => start("/api/backup/restore", { name: target.dataset.restoreInto, database: container.querySelector("#backup-database").value, isGivingUpUpdateRecovery: view.isUpdateRecoveryWaiting }));
   }
 
   document.addEventListener(BACKUP_STARTED, () => void refresh());

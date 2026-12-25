@@ -251,12 +251,12 @@ function connectionOf(findings: Finding[]): TargetStatus["connection"] {
 async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   const ins = inspect(ctx, target);
   const notes = [
-    "MCP entry format checked against codex-cli 0.172.0 (`codex mcp get --json`: streamable_http with an inline Authorization header).",
-    "Hooks are not installed: gbrain's Codex hook launcher needs a POSIX shell, which Codex on Windows does not use. hooks.json is only read.",
+    m("harness-plan.codexFormat"),
+    m("harness-plan.codexHooks"),
   ];
-  if (ins.config.state === "invalid") notes.push(`${ins.paths.config} is not valid TOML: nothing is written until it is fixed by hand.`);
-  if (ins.hasOfficialInstructions && ins.dockInstructions !== "absent") notes.push("both gbrain's and gbrain-dock's brain-first blocks are present: `gbrain-dock harness remove` drops gbrain-dock's copy.");
-  if (!ctx.mcp.token) notes.push("no MCP token stored yet: install skips the MCP entry until `gbrain-dock setup` issues one.");
+  if (ins.config.state === "invalid") notes.push(m("harness-plan.tomlBlocked", { path: ins.paths.config }));
+  if (ins.hasOfficialInstructions && ins.dockInstructions !== "absent") notes.push(m("harness-plan.bothBlocks"));
+  if (!ctx.mcp.token) notes.push(m("harness-plan.noTokenNote"));
   return { target, connection: connectionOf(ins.findings), findings: ins.findings, verification: "verified", notes };
 }
 

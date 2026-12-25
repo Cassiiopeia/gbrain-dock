@@ -88,11 +88,11 @@ function connectionOf(state: Inspection["state"]): TargetStatus["connection"] {
 async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   const ins = inspect(ctx, target);
   const notes = [
-    "Only the global MCP entry is managed (~/.cursor/mcp.json, `mcpServers.gbrain = { url, headers: { Authorization } }`, Cursor's documented remote-server shape).",
-    "No brain-first instructions: Cursor has no global rules file gbrain-dock can write; run `gbrain setup cursor --instructions-only` inside a project for its .cursor/rules/gbrain-brain-first.mdc.",
+    m("harness-plan.cursorScope"),
+    m("harness-plan.cursorNoRules"),
   ];
-  if (ins.readState === "invalid") notes.push(`${ins.path} is not valid JSON: nothing is written until it is fixed by hand.`);
-  if (!ctx.mcp.token) notes.push("no MCP token stored yet: install skips the MCP entry until `gbrain-dock setup` issues one.");
+  if (ins.readState === "invalid") notes.push(m("harness-plan.jsonBlocked", { path: ins.path }));
+  if (!ctx.mcp.token) notes.push(m("harness-plan.noTokenNote"));
   return { target, connection: ins.readState === "invalid" ? "not_connected" : connectionOf(ins.state), findings: ins.findings, verification: "mcp_only", notes };
 }
 

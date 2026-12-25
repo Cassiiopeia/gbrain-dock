@@ -12,7 +12,7 @@ import { getPointer, jsonEqual, readJsonObject, readText, sha256 } from "../core
 import { blockState, fileState, findFileItem, jsonState, planRemoveFromReceipt } from "./executor.ts";
 import { findForeignRulesSection, type ForeignSection } from "./omp-foreign.ts";
 import { mcpEntry, renderExtension, rulesBody, type Kind, type RulesEnv } from "./omp-render.ts";
-import { PI_MCP_UPDATE_HINT, piMcpEntry, probePiMcp } from "./pi-mcp.ts";
+import { piMcpEntry, piMcpUpdateHint, probePiMcp } from "./pi-mcp.ts";
 import { readReceipt, type Receipt } from "./receipts.ts";
 import { replaceOwnEntryStep } from "./replaced-entry.ts";
 import { BRAIN_FIRST_BLOCK_ID, ITEM_INSTRUCTIONS, ITEM_MCP, MCP_POINTER, isDir, withMcpAddress } from "./shared.ts";
@@ -268,20 +268,20 @@ async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
     const record = inspection.receipt?.items.find((item) => item.kind === "block" && item.id === BRAIN_FIRST_BLOCK_ID);
     if (inspection.rules.state === "managed" && record && record.kind === "block" && record.sha256 !== sha256(normalizeBody(inspection.desiredRules))) detail = "update available: run harness install";
     if (inspection.rules.state === "modified") detail = record ? "edited by hand since gbrain-dock wrote it: left alone" : "gbrain-dock markers without a receipt";
-    if (inspection.rules.foreign && inspection.rules.state !== "absent") notes.push(`AGENTS.md also has a gbrain section outside gbrain-dock markers ("${inspection.rules.foreign.heading}")`);
+    if (inspection.rules.foreign && inspection.rules.state !== "absent") notes.push(m("harness-plan.outsideSection", { heading: inspection.rules.foreign.heading }));
     findings.push({ item: ITEM.rules, path: inspection.agentsPath, owner: inspection.rules.state === "absent" ? "unknown" : "gbrain-dock", state: inspection.rules.state, detail });
   }
 
   const gbrainStates = findings.filter((finding) => finding.item !== ITEM.other).map((finding) => finding.state);
-  if (ctx.mcp.token === null) notes.push("no MCP token stored yet: run gbrain-dock setup --apply first");
-  if (inspection.foreignExtensions.length > 1) notes.push(`${inspection.foreignExtensions.length} gbrain extensions not written by gbrain-dock: recall may run more than once per prompt`);
+  if (ctx.mcp.token === null) notes.push(m("harness-plan.noTokenRun"));
+  if (inspection.foreignExtensions.length > 1) notes.push(m("harness-plan.otherExtensions", { count: inspection.foreignExtensions.length }));
   if (inspection.kind === "omp") {
-    notes.push("format checked against the installed @oh-my-pi/pi-coding-agent extension API (before_agent_start reason/agent.kind, session_stop, setLabel) and user-level mcp.json discovery");
+    notes.push(m("harness-plan.ompChecked"));
   } else {
     const support = await probePiMcp();
-    if (support === "unsupported") notes.push(PI_MCP_UPDATE_HINT);
-    notes.push("pi connects to gbrain through its built-in MCP client (mcp.json, tools mcp__gbrain__*; ~10 tools direct, the rest via tool_search); the extension only adds recall and session capture and reads the connection from the same mcp.json");
-    notes.push("pi extension API differs from omp (no session_stop, no before_agent_start reason, no subagents, setLabel labels entries): a pi-specific template uses before_agent_start + agent_settled, checked against the installed @earendil-works/pi-coding-agent types");
+    if (support === "unsupported") notes.push(piMcpUpdateHint());
+    notes.push(m("harness-plan.piConnects"));
+    notes.push(m("harness-plan.piTemplate"));
   }
   return { target, connection: connectionOf(gbrainStates), findings, verification: VERIFICATION[inspection.kind], notes };
 }
@@ -356,10 +356,10 @@ function makeModule(id: "omp" | "pi", label: string, detect: (ctx: HarnessCtx) =
     plan: async (ctx, target, op) => {
       if (op === "remove") return planRemoveFromReceipt(ctx, target);
       const plan = planInstall(ctx, target, op);
-      if (id === "pi" && (await probePiMcp()) === "unsupported") plan.warnings.push(PI_MCP_UPDATE_HINT);
+      if (id === "pi" && (await probePiMcp()) === "unsupported") plan.warnings.push(piMcpUpdateHint());
       // omp starts through a `#!/usr/bin/env bun` shim (pi's is `env node`): without bun on PATH it cannot launch (macOS, Linux).
       const bunPlan = id === "omp" ? await planBunPath(ctx) : null;
-      if (bunPlan?.reason === "not_supported" && bunPlan.manual) plan.warnings.push(`${label} needs bun on PATH: ${bunPlan.manual}`);
+      if (bunPlan?.reason === "not_supported" && bunPlan.manual) plan.warnings.push(m("harness-plan.needsBun", { label, manual: bunPlan.manual }));
       return plan;
     },
   };

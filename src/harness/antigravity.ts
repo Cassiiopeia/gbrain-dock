@@ -153,12 +153,12 @@ function connectionOf(ins: Inspection): TargetStatus["connection"] {
 async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   const ins = inspect(ctx, target);
   const notes = [
-    "MCP entry shape (`mcpServers.gbrain = { serverUrl, headers: { Authorization } }`) follows Antigravity's MCP documentation; it was not checked against a running Antigravity.",
-    "Rules go to the global GEMINI.md of the profile folder (the file the IDE's Customizations > Global creates).",
+    m("harness-plan.antigravityShape"),
+    m("harness-plan.antigravityRules"),
   ];
-  if (ins.paths.mcp !== join(target.root, ...MCP_CONFIG_PATHS[0])) notes.push("an older antigravity/mcp_config.json is in use because config/mcp_config.json does not exist.");
-  if (ins.readState === "invalid") notes.push(`${ins.paths.mcp} is not valid JSON: nothing is written until it is fixed by hand.`);
-  if (!ctx.mcp.token) notes.push("no MCP token stored yet: install skips the MCP entry until `gbrain-dock setup` issues one.");
+  if (ins.paths.mcp !== join(target.root, ...MCP_CONFIG_PATHS[0])) notes.push(m("harness-plan.olderAntigravity"));
+  if (ins.readState === "invalid") notes.push(m("harness-plan.jsonBlocked", { path: ins.paths.mcp }));
+  if (!ctx.mcp.token) notes.push(m("harness-plan.noTokenNote"));
   return { target, connection: connectionOf(ins), findings: ins.findings, verification: "unverified", notes };
 }
 

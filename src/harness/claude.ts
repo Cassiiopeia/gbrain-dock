@@ -230,12 +230,12 @@ function connectionOf(findings: Finding[]): TargetStatus["connection"] {
 async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   const ins = inspect(ctx, target);
   const notes = [
-    `${ins.profile.userConfig} is rewritten by Claude Code while it runs: gbrain-dock changes only mcpServers.gbrain, keeps the file's indentation, and a session saving at the same moment can undo the change (re-run install after closing Claude Code if status still shows it missing).`,
-    "Lifecycle hooks (session-start, stop, session-end, compact) come from gbrain's bootstrap harness lane and are reported, not written, by gbrain-dock; the per-turn rule hook comes with gbrain's brain-first setup.",
+    m("harness-plan.claudeRewrites", { path: ins.profile.userConfig }),
+    m("harness-plan.claudeHooks"),
   ];
-  if (ins.block.hasOfficial && ins.block.dock && ins.block.dock !== "absent") notes.push("both gbrain's and gbrain-dock's brain-first blocks are present: `gbrain-dock harness remove` drops gbrain-dock's copy.");
-  if (ins.hooks.state === "invalid") notes.push(`${ins.profile.settings} is not valid JSON; hooks could not be read.`);
-  if (!ctx.mcp.token) notes.push("no MCP token stored yet: install skips the MCP entry until `gbrain-dock setup` issues one.");
+  if (ins.block.hasOfficial && ins.block.dock && ins.block.dock !== "absent") notes.push(m("harness-plan.bothBlocks"));
+  if (ins.hooks.state === "invalid") notes.push(m("harness-plan.hooksUnread", { path: ins.profile.settings }));
+  if (!ctx.mcp.token) notes.push(m("harness-plan.noTokenNote"));
   return { target, connection: connectionOf(ins.findings), findings: ins.findings, verification: "verified", notes };
 }
 

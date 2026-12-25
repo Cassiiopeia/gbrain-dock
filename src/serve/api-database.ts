@@ -228,8 +228,8 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
           const moved = await move.startMove(ctx, runner, url, planHash, onStep(action));
           action.note("after", { ...moved.after, samplesMatching: moved.samplesMatching, samplesTotal: moved.samplesTotal });
         } catch (error) {
-          // Kept only when the move can still be continued
-          if (!move.isInterrupted(await move.moveStatus(runner))) forgetDatabasePassword(ctx);
+          // Kept while the brain is on PostgreSQL already, or the move can still be continued
+          if (inspectBrain(ctx).engine !== "postgres" && !move.isInterrupted(await move.moveStatus(runner))) forgetDatabasePassword(ctx);
           throw error;
         }
         noteDatabase(ctx, url, await databaseBytes(url, password).catch(() => null)); // only the listed size is lost

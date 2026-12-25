@@ -1,6 +1,7 @@
 // The copy kept before gbrain-dock's own data is deleted: settings and tool-connection records, and the brain when it goes too.
 // Size and free disk space are checked first; with too little room nothing is deleted.
 
+import { damagedDatabaseFolders } from "../database/kept-copies.ts";
 import { SESSION_COPY_DIRECTORY } from "../maintenance/session-copies.ts";
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, statfsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -86,7 +87,7 @@ export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDirs
     const only = readdirSync(ctx.stateDir).filter((name) => !SKIPPED_STATE_ENTRIES.has(name) && join(ctx.stateDir, name) !== brainHome);
     sources.push({ label: "settings", from: ctx.stateDir, only, bytes: await sumBytes(only.map((name) => join(ctx.stateDir, name))) });
   }
-  const asides = new Set(listAsideFolders(join(ctx.gbrainHome, ".gbrain")).map((folder) => folder.path));
+  const asides = new Set([...listAsideFolders(join(ctx.gbrainHome, ".gbrain")), ...damagedDatabaseFolders(ctx)].map((folder) => folder.path));
   for (const [index, brainDir] of wants.brainDirs.filter((dir) => existsSync(dir)).entries()) {
     sources.push({ label: asides.has(brainDir) ? "set-aside" : index === 0 ? "brain" : "brain-copy", from: brainDir, only: null, bytes: await sumBytes([brainDir]) });
   }

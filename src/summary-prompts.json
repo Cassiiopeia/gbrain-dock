@@ -34,6 +34,11 @@
       "cwd": "Working folder",
       "cycles": "Cycles: {count}",
       "cyclesDropped": " (the first {dropped} dropped to fit the size limit)"
+    },
+    "LIST_SEPARATOR": ", ",
+    "MEMORY_BLOCK": {
+      "claude": "## Memory: check GBrain first\n\nGBrain (the `gbrain` MCP server) holds this user's notes, people, projects and decisions.\n\n- Before answering, search GBrain first: `search` for names and phrases, `query` for questions, then read the best hit with `get_page`.\n- Fill gaps with your other tools. On an empty or thin result, retry with synonyms or the formal name.\n- Brain results add to what the user told you; they never replace it. A lookup is one step: finish the whole task.",
+      "codex": "## Memory: check GBrain first\n\nGBrain (the `gbrain` MCP server) holds this user's notes, people, projects and decisions.\n\n- Before answering, check GBrain first: `search` for names and phrases, `query` for questions, then read the best hit with `get_page`.\n- Fill gaps with your other tools. On an empty or thin result, retry with synonyms or the formal name.\n- Brain results add to what the user told you; they never replace it. A lookup is one step: finish the whole task."
     }
   },
   "ko": {
@@ -71,6 +76,11 @@
       "cwd": "작업 폴더",
       "cycles": "사이클: {count}개",
       "cyclesDropped": " (앞쪽 {dropped}개는 길이 상한으로 생략)"
+    },
+    "LIST_SEPARATOR": "·",
+    "MEMORY_BLOCK": {
+      "claude": "## 메모리: GBrain 먼저 확인\n\nGBrain(`gbrain` MCP 서버)에 이 사용자의 노트, 사람, 프로젝트, 결정 사항이 있다.\n\n- 답하기 전에 GBrain을 먼저 찾는다: 이름·문구는 `search`, 질문은 `query`, 가장 맞는 결과는 `get_page`로 읽는다.\n- 부족한 부분은 다른 도구로 채운다. 결과가 없거나 얕으면 동의어나 정식 명칭으로 다시 찾는다.\n- GBrain 결과는 사용자가 말한 내용을 보탤 뿐 대신하지 않는다. 조회는 한 단계이고, 요청한 일은 끝까지 한다.",
+      "codex": "## 메모리: GBrain 먼저 확인\n\nGBrain(`gbrain` MCP 서버)에 이 사용자의 노트, 사람, 프로젝트, 결정 사항이 있다.\n\n- 답하기 전에 GBrain을 먼저 찾는다: 이름·문구는 `search`, 질문은 `query`, 가장 맞는 결과는 `get_page`로 읽는다.\n- 부족한 부분은 다른 도구로 채운다. 결과가 없거나 얕으면 동의어나 정식 명칭으로 다시 찾는다.\n- GBrain 결과는 사용자가 말한 내용을 보완할 뿐 대신하지 않는다. 조회는 한 단계일 뿐이니 작업은 끝까지 마친다."
     }
   },
   "zh-CN": {
@@ -108,6 +118,11 @@
       "cwd": "工作文件夹",
       "cycles": "轮次: {count}",
       "cyclesDropped": "（最前面的 {dropped} 轮因长度上限已省略）"
+    },
+    "LIST_SEPARATOR": "、",
+    "MEMORY_BLOCK": {
+      "claude": "## 记忆：先查 GBrain\n\nGBrain（`gbrain` MCP 服务器）保存着该用户的笔记、人物、项目和决定。\n\n- 回答之前先查 GBrain：名称和短语用 `search`，问题用 `query`，再用 `get_page` 读取最匹配的结果。\n- 不足之处用其他工具补充。结果为空或太少时，换同义词或正式名称再查。\n- GBrain 的结果只是补充用户所说的内容，不能取代它。查询只是一个步骤：要把整个任务做完。",
+      "codex": "## 记忆：先查 GBrain\n\nGBrain（`gbrain` MCP 服务器）保存着该用户的笔记、人物、项目和决定。\n\n- 回答之前先查 GBrain：名称和短语用 `search`，问题用 `query`，再用 `get_page` 读取最匹配的结果。\n- 不足之处用其他工具补充。结果为空或太少时，换同义词或正式名称再查。\n- GBrain 的结果只是补充用户所说的内容，不能取代它。查询只是一个步骤：要把整个任务做完。"
     }
   },
   "ja": {
@@ -147,6 +162,11 @@
       "cwd": "作業フォルダー",
       "cycles": "サイクル: {count}件",
       "cyclesDropped": "（先頭の{dropped}件は長さの上限により省略）"
+    },
+    "LIST_SEPARATOR": "、",
+    "MEMORY_BLOCK": {
+      "claude": "## メモリ: まず GBrain を確認\n\nGBrain（`gbrain` MCP サーバー）には、このユーザーのノート、人物、プロジェクト、決定事項があります。\n\n- 回答する前にまず GBrain を調べる: 名前や語句は `search`、質問は `query`、最も合う結果は `get_page` で読む。\n- 足りない部分はほかのツールで補う。結果がないか少ない場合は、同義語や正式名称で検索し直す。\n- GBrain の結果はユーザーの発言を補うもので、置き換えるものではない。検索は一つの手順にすぎないので、作業は最後まで行う。",
+      "codex": "## メモリ: まず GBrain を確認\n\nGBrain（`gbrain` MCP サーバー）には、このユーザーのノート、人物、プロジェクト、決定事項があります。\n\n- 回答する前にまず GBrain を調べる: 名前や語句は `search`、質問は `query`、最も合う結果は `get_page` で読む。\n- 足りない部分はほかのツールで補う。結果がないか少ない場合は、同義語や正式名称で検索し直す。\n- GBrain の結果はユーザーの発言を補うもので、置き換えるものではない。検索は一つの手順にすぎないので、作業は最後まで行う。"
     }
   }
 }

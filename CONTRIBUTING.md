@@ -124,7 +124,8 @@ The interface speaks English, Korean, Simplified Chinese and Japanese. Strings l
 |---|---|
 | Management page and onboarding | `assets/ui/locales/<lang>.json` |
 | Tray menu, CLI messages, notifications | `src/locales/<lang>.json` |
-| Text written into AI-tool profiles | `templates/omp/*.<lang>.md.tmpl` |
+| Summaries, capture-hook words and the memory block in AI-tool profiles | the `<lang>` row of `src/summary-prompts.json` |
+| omp and pi rules block (optional, English without it) | `templates/omp/agents-rules.<lang>.md.tmpl` |
 | README | `README.<lang>.md`, linked from the language line at the top of every README |
 
 To add a language (use a BCP 47 tag such as `ja` or `pt-BR`):

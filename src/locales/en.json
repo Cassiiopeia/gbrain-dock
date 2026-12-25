@@ -846,5 +846,10 @@
   "setup.error.recoveryAfterMove": "an interrupted update is undone at the next start, after the unfinished restore or move; quit GBrain-Dock and start it again",
   "setup.error.recoveryLinked": "an interrupted update could not be undone: {reason}",
   "setup.error.recoveryHeld": "an interrupted update could not be undone because a program holds its files; close it, then start GBrain-Dock again",
-  "setup.hint.recovery": "clear what it names, then start gbrain-dock again; or restore a backup in the settings, which gives that recovery up"
+  "setup.hint.recovery": "clear what it names, then start gbrain-dock again; or restore a backup in the settings, which gives that recovery up",
+  "server.failed.download": "The download did not finish.",
+  "server.failed.notFound": "It was not found.",
+  "server.failed.busy": "It is in use right now. Try again in a moment.",
+  "server.failed.noSpace": "There is not enough free space.",
+  "server.failed.other": "This could not be done."
 }

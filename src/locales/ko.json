@@ -846,5 +846,10 @@
   "setup.error.recoveryAfterMove": "중단된 업데이트는 끝나지 않은 복원이나 이동을 마친 뒤 다음에 시작할 때 되돌려요. GBrain-Dock을 끝내고 다시 시작해 주세요",
   "setup.error.recoveryLinked": "중단된 업데이트를 되돌리지 못했어요: {reason}",
   "setup.error.recoveryHeld": "다른 프로그램이 파일을 잡고 있어 중단된 업데이트를 되돌리지 못했어요. 그 프로그램을 닫고 GBrain-Dock을 다시 시작해 주세요",
-  "setup.hint.recovery": "안내한 문제를 해결한 뒤 gbrain-dock을 다시 시작하거나, 설정에서 백업을 복원해 주세요 (복원하면 되돌리기는 그만둬요)"
+  "setup.hint.recovery": "안내한 문제를 해결한 뒤 gbrain-dock을 다시 시작하거나, 설정에서 백업을 복원해 주세요 (복원하면 되돌리기는 그만둬요)",
+  "server.failed.download": "내려받지 못했어요.",
+  "server.failed.notFound": "찾는 것이 없어요.",
+  "server.failed.busy": "지금 다른 곳에서 쓰는 중이에요. 잠시 뒤 다시 시도해 주세요.",
+  "server.failed.noSpace": "빈 공간이 모자라요.",
+  "server.failed.other": "이 작업을 할 수 없었어요."
 }

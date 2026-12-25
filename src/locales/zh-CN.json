@@ -846,5 +846,10 @@
   "setup.error.recoveryAfterMove": "被中断的更新会在未完成的恢复或移动之后、下次启动时撤销。请退出 GBrain-Dock 后重新启动",
   "setup.error.recoveryLinked": "无法撤销被中断的更新：{reason}",
   "setup.error.recoveryHeld": "有程序占用文件，无法撤销被中断的更新。请关闭该程序后重新启动 GBrain-Dock",
-  "setup.hint.recovery": "请先解决所指出的问题，再重新启动 gbrain-dock；或在设置中恢复备份（恢复后将放弃该撤销操作）"
+  "setup.hint.recovery": "请先解决所指出的问题，再重新启动 gbrain-dock；或在设置中恢复备份（恢复后将放弃该撤销操作）",
+  "server.failed.download": "下载未能完成。",
+  "server.failed.notFound": "没有找到要找的内容。",
+  "server.failed.busy": "当前正在被使用，请稍后重试。",
+  "server.failed.noSpace": "可用空间不足。",
+  "server.failed.other": "无法完成此操作。"
 }

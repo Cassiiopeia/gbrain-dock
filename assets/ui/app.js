@@ -269,9 +269,8 @@ async function followViewRequest() {
     // A newer program replaced the server: this page's scripts and token belong to the old one
     if (pageVersion && dockVersion && dockVersion !== pageVersion) return reloadPageOnce();
     if (view) void navigate(view);
-  } catch (error) {
-    // After a restart the old token is refused; a reload brings the new page with its token
-    if (error.code === "unauthorized") reloadPageOnce();
+  } catch {
+    // Nothing to follow: after a restart apiFetch has said how to open the page, and it stays with what was typed
   }
 }
 

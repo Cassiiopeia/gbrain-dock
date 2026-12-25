@@ -23,6 +23,7 @@ import { WINDOW_EXIT } from "./host.ts";
 import { webviewRuntime, type WebviewRuntime } from "./runtime.ts";
 import { hostPlatform, type Platform } from "../../core/platform.ts";
 import { m } from "../../core/i18n.ts";
+import { withSessionCode } from "../session.ts";
 import {
   clearWindowFallback,
   isDuplicateOpen,
@@ -271,7 +272,7 @@ export async function openUiWindow(ctx: Ctx, url: string, deps: OpenDeps = {}): 
   // Without a native window (macOS) the launcher opens the default browser; a dashboard click asks for the app window only, so no extra tab opens for it.
   const platform = deps.platform ?? hostPlatform;
   if (!platform.nativeWindow && (!deps.start || deps.platform)) {
-    const argv = platform.openUrlCommand(url);
+    const argv = platform.openUrlCommand(await withSessionCode(ctx, url));
     if (deps.webviewOnly) return { mode: "none", fallbacks: [`native window: not available on ${platform.id}`] };
     if (!argv) return { mode: "none", fallbacks: [] };
     const child = (deps.start ?? startDetached)(argv);
@@ -282,7 +283,8 @@ export async function openUiWindow(ctx: Ctx, url: string, deps: OpenDeps = {}): 
       const reason = isStarted ? `open exited with code ${exitCode}` : "open could not be started";
       write(`default browser not opened: ${reason}; the page is at ${url}`);
       // No page on screen: the address goes to the terminal and the result, not only to the log
-      const message = m("window.01", { url });
+      // A code of its own: the one in the command above may be spent
+      const message = m("window.01", { url: await withSessionCode(ctx, url) });
       (deps.notify ?? ((line) => void process.stderr.write(`${line}\n`)))(message);
       return { mode: "none", pid: child.pid, message, fallbacks: [`default browser: ${reason}`] };
     }
@@ -340,7 +342,7 @@ export async function openUiWindow(ctx: Ctx, url: string, deps: OpenDeps = {}): 
   if (first !== "browser") {
     const edge = (deps.edgePath ?? (() => findEdge(ctx.env)))();
     if (edge) {
-      const child = start([edge, `--app=${url}`, "--window-size=1180,820"]);
+      const child = start([edge, `--app=${await withSessionCode(ctx, url)}`, "--window-size=1180,820"]);
       if (await child.started) {
         write(`opened by: Edge app window (${edge})`);
         rememberOpen(ctx, url, "edge-app");
@@ -352,7 +354,7 @@ export async function openUiWindow(ctx: Ctx, url: string, deps: OpenDeps = {}): 
     write(`Edge app window not available: ${fallbacks.at(-1)}; opening the default browser`);
   }
 
-  const child = start(["rundll32.exe", "url.dll,FileProtocolHandler", url]);
+  const child = start(["rundll32.exe", "url.dll,FileProtocolHandler", await withSessionCode(ctx, url)]);
   const isStarted = await child.started;
   write(isStarted ? "opened by: default browser (rundll32 url.dll)" : "default browser could not be started (rundll32)");
   if (isStarted) rememberOpen(ctx, url, "browser");

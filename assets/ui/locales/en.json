@@ -1317,6 +1317,8 @@
   "update.pinned": "gbrain pinned to {channel}.",
   "update.retry": "Retry",
   "update.rollbackBtn": "Roll back to previous version",
+  "session.title": "Open this page from the app",
+  "session.body": "This page has no session. Close this tab or window, then open it again from the {product} tray icon, or by running {product}. What you typed is still here to copy.",
   "update.rollbackStarted": "Rollback to the previous version started.",
   "update.rollingBack": "Rolling back",
   "update.phase.precheck": "Checking the new version",

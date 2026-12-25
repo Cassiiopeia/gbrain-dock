@@ -1317,6 +1317,8 @@
   "update.pinned": "gbrain 버전을 {channel}(으)로 고정했습니다.",
   "update.retry": "다시 시도",
   "update.rollbackBtn": "이전 버전으로 되돌리기",
+  "session.title": "앱에서 다시 여세요",
+  "session.body": "이 화면은 연결이 끊겼습니다. 이 탭이나 창을 닫고 {product} 트레이 아이콘을 누르거나 {product}를 실행해서 다시 여세요. 입력하던 내용은 남아 있어 복사할 수 있습니다.",
   "update.rollbackStarted": "이전 버전으로 되돌리기를 시작했습니다.",
   "update.rollingBack": "되돌리는 중",
   "update.phase.precheck": "새 버전 확인 중",

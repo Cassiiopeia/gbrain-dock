@@ -28,7 +28,9 @@ export function cleanupRecordPath(ctx: Pick<Ctx, "stateDir">): string {
 async function readPages(mcp: McpClient, slugs: string[]): Promise<{ slug: string; page: unknown }[]> {
   const pages: { slug: string; page: unknown }[] = [];
   for (const slug of slugs) {
-    const page = await mcp.callTool("get_page", { slug }, { missingOk: true });
+    // Without include_content a large page comes back as its first window only
+    const page = await mcp.callTool("get_page", { slug, include_content: true }, { missingOk: true });
+    if ((page as { truncated?: unknown } | null)?.truncated) throw new Error(`only part of ${slug} could be read, so it was not copied`);
     if (page !== null) pages.push({ slug, page });
   }
   return pages;

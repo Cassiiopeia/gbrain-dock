@@ -24,8 +24,8 @@ export function summaryStamp(transcript: string): string {
 }
 
 /** Section titles of a summary, in order, per language; a model that drifts to other titles gets one more try. */
-import prompts from "../summary-prompts.json";
 import { toLanguage } from "../core/i18n.ts";
+import { SUMMARY_LANGUAGES as prompts } from "../core/summary-languages.ts";
 function promptFor(language: Language) {
   return prompts[toLanguage(language) as keyof typeof prompts] ?? prompts.en;
 }
@@ -36,23 +36,16 @@ export function worklogPrompt(language: Language): string {
   return promptFor(language).PROMPTS;
 }
 
-const HAN = /\p{Script=Han}/gu;
-const HANGUL = /\p{Script=Hangul}/gu;
-const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/gu;
-const LATIN = /\p{Script=Latin}/gu;
+/** Scripts that mark a slip when the summary language does not write with them; Latin is in code and names everywhere. */
+const MARKED_SCRIPTS = ["Han", "Hangul", "Hiragana", "Katakana"];
 
-const count = (text: string, pattern: RegExp) => (text.match(pattern) ?? []).length;
+const count = (text: string, script: string) => (text.match(new RegExp(`\\p{Script=${script}}`, "gu")) ?? []).length;
 
-/** Letters of a script the language does not use, and the letters of the language's own script. */
+/** Letters of a script the language does not use, and the letters of the language's own scripts. */
 function scriptCounts(text: string, language: Language): { foreign: number; native: number } {
-  const han = count(text, HAN);
-  const hangul = count(text, HANGUL);
-  const kana = count(text, KANA);
-  if (language === "ko") return { foreign: han + kana, native: hangul };
-  if (language === "zh-CN") return { foreign: hangul + kana, native: han };
-  // Japanese writes with both han characters and kana
-  if (language === "ja") return { foreign: hangul, native: han + kana };
-  return { foreign: han + hangul + kana, native: count(text, LATIN) };
+  const own: string[] = promptFor(language).SCRIPTS;
+  const total = (scripts: string[]) => scripts.reduce((sum, script) => sum + count(text, script), 0);
+  return { foreign: total(MARKED_SCRIPTS.filter((script) => !own.includes(script))), native: total(own) };
 }
 
 /** Share of letters in a script foreign to the summary language (Chinese in a Korean summary, Korean in a Chinese one); a model that slips has many. */

@@ -131,7 +131,7 @@ To add a language (use a BCP 47 tag such as `ja` or `pt-BR`):
 
 1. Copy `en.json` to `<lang>.json` in both locale folders and translate the values. Keep the keys and the `{placeholders}` unchanged.
 2. Add the tag and native name to `src/language-names.json`. Bun embeds both dictionaries on the next build.
-3. Add the headings, prompt and retry instructions to `src/summary-prompts.json`. English is the fallback.
+3. Add one row to `src/summary-prompts.json`: headings, prompt, retry instructions, the scripts the language writes with (`SCRIPTS`), the first words of the prompt (`OPENER`) and words that point back to earlier work (`EARLIER_WORK`). English is the fallback. No code changes. `bun test` also asks for the new language in every entry of `assets/ui/whats-new.json`.
 4. Take the words for the main terms from [docs/glossary.md](docs/glossary.md) and add a column for the new language.
 5. Run `bun test`: the translation check in the architecture test fails if a key is missing, extra, or has different placeholders, and the architecture rules fail if Korean or Chinese text is written outside the locale files.
 6. Optionally add `README.<lang>.md` and link it from every README's language line.

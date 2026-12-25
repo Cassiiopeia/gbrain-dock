@@ -54,7 +54,7 @@ The proxy and the extra CA apply to every call above that GBrain-Dock or its chi
 
 ## Updates
 
-GBrain-Dock reads `latest.json` from `update.source` (default: the newest GitHub Release), downloads the exe the feed names and checks its sha256 before replacing anything. To serve updates yourself, copy `latest.json` and the exe from a release to an internal web server, make the feed's `url` point there, and set `update.source` to the feed URL. If the server needs a token, store it with `gbrain-dock secret set update-token --stdin --apply`; it is sent only to the feed's own host. Automatic updates are switched on with `update.auto` (Settings → Updates). The feed format is in [release.md](release.md).
+GBrain-Dock reads `latest.json` from `update.source` (default: the newest GitHub Release), downloads the exe the feed names and checks its sha256 and its [release signature](release.md#release-signatures) before replacing anything. To serve updates yourself, copy `latest.json` and the exe from a release to an internal web server, make the feed's `url` point there (leave `sha256` and `signature` as they are), and set `update.source` to the feed URL. The server must speak https; for a certificate from your own CA set `paths.caFile`. If the server needs a token, store it with `gbrain-dock secret set update-token --stdin --apply`; it is sent only to the feed's own host. Automatic updates are switched on with `update.auto` (Settings → Updates). The feed format is in [release.md](release.md).
 
 ## TLS
 

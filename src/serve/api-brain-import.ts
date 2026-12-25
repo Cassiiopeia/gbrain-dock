@@ -1,6 +1,7 @@
 // Engine API routes of "bring an existing brain over": find brains, plan one copy, apply (copy > verify > repoint tools after a yes), undo (the copy is set aside).
 // The source is only read; nothing is applied without POST /brain-import/apply.
 
+import { canChangeEmbedding } from "../onboarding/embedding-backup.ts";
 import { existsSync } from "node:fs";
 import { applyConfigPatch } from "../commands/config.ts";
 import { harnessCommand } from "../commands/harness.ts";
@@ -82,6 +83,8 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
         target: join(dockBrainHome(ctx), ".gbrain"),
         sizeBytes: found.sizeBytes,
         blockedBy,
+        // Without a copy Dock would use the brain already in its own folder, which it may not change: empty is not possible there
+        canStartEmpty: canChangeEmbedding(ctx),
         toolsOnOldBrain: findToolsOnOldBrain(ctx, found.folder),
         searchByMeaning: describeSearchByMeaning(found, ctx.config.ai.embeddingDimensions),
       });

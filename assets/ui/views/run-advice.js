@@ -22,7 +22,8 @@ export function explainIssue(issue) {
   const missing = /^import: folder not found: (.+?)(?: \([^)]*\))?$/.exec(issue);
   if (missing) return { kind: "folder", text: t("runAdvice.folderMissing", { path: missing[1] }) };
   if (issue.startsWith("summary:")) return { kind: "retry", text: t("runAdvice.summaryFailed", { detail: issue.slice("summary:".length).trim() }) };
-  return { kind: "log", text: issue };
+  // Several lines are the engine's own output: say it in words, the output stays in the log
+  return { kind: "log", text: issue.includes("\n") ? t("folders.importProblem") : issue };
 }
 
 /** True when every given issue is resumable. The run then shows as interrupted, not failed. */

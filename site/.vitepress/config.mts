@@ -65,6 +65,9 @@ export default withMermaid(
         label: "English",
         lang: "en",
         themeConfig: {
+          // The documents exist in English only, so the language menu goes to each language's front page
+          // instead of the same path under /ko/ or /zh/ (theme/index.ts keeps the translated tour).
+          i18nRouting: false,
           nav: [
             { text: "Docs", link: "/docs/providers" },
             { text: "Download", link: `${repo}/releases/latest` },

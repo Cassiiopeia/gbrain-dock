@@ -25,6 +25,17 @@ export function readText(path: string): string | null {
   }
 }
 
+/** readText for a file about to be written over: only "not there" is null, any other read error stops the write. */
+export function readTextToRewrite(path: string): string | null {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (e) {
+    // Not there is the one answer that lets a writer create the file
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw e;
+  }
+}
+
 /** Strip // and /* *\/ comments and trailing commas outside strings (JSONC as Cursor/VS Code write it). */
 export function stripJsonc(text: string): string {
   let out = "";
@@ -59,7 +70,13 @@ export type JsonRead = { state: "missing" } | { state: "invalid"; error: string 
 
 /** Read a JSON object file. Missing and invalid are reported separately: an invalid file is never overwritten. */
 export function readJsonObject(path: string, opts: { jsonc?: boolean } = {}): JsonRead {
-  const text = readText(path);
+  let text: string | null;
+  try {
+    text = readTextToRewrite(path);
+  } catch (e) {
+    // There but unreadable: never "missing", or a writer would replace it
+    return { state: "invalid", error: errorMessage(e) };
+  }
   if (text === null) return { state: "missing" };
   try {
     const parsed = JSON.parse(opts.jsonc ? stripJsonc(text.replace(/^﻿/, "")) : text.replace(/^﻿/, ""));

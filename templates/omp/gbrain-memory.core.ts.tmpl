@@ -14,6 +14,8 @@ const CAPTURE_TIMEOUT_MS = 15000;
 const CAPTURE_RETRY_DELAY_MS = 1500;
 /** Quitting waits for a save under way no longer than this; what is cut off is added by the next save of the session. */
 const CAPTURE_EXIT_WAIT_MS = 10_000;
+/** Cuts the requests still under way at the exit limit: an open request would keep the process alive past it. */
+let exitAbort = new AbortController();
 const RECALL_QUERY_CHARS = 600;
 /** Per cycle (one user message and its answer): longer text is clipped. */
 const CAPTURE_USER_MAX_CHARS = 8_000;
@@ -60,7 +62,7 @@ async function callTool(conn: Conn, name: string, args: Record<string, unknown>,
 			Accept: "application/json, text/event-stream",
 		},
 		body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name, arguments: args } }),
-		signal: AbortSignal.timeout(timeoutMs),
+		signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), exitAbort.signal]),
 	});
 	if (!res.ok) throw new Error(`gbrain ${name} HTTP ${res.status}`);
 	const raw = await res.text();
@@ -382,7 +384,12 @@ function isSaveMaybeInProgress(err: unknown): boolean {
 /** The save, or the exit limit, whichever comes first; the timer never outlives the save. */
 function waitForSaveAtExit(save: Promise<void>): Promise<void> {
 	return new Promise(resolve => {
-		const timer = setTimeout(resolve, CAPTURE_EXIT_WAIT_MS);
+		const timer = setTimeout(() => {
+			exitAbort.abort();
+			// A host that stays up (session switch) keeps saving
+			exitAbort = new AbortController();
+			resolve();
+		}, CAPTURE_EXIT_WAIT_MS);
 		void save.finally(() => {
 			clearTimeout(timer);
 			resolve();

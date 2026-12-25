@@ -100,7 +100,12 @@ function damagedDatabaseFolders(ctx: Ctx): { path: string; date: Date }[] {
   const root = serverLayout(ctx).dataRoot;
   const prefix = `${basename(root)}-broken-`;
   if (!existsSync(dirname(root))) return [];
-  return readdirSync(dirname(root)).filter((name) => name.startsWith(prefix)).map((name) => ({ path: join(dirname(root), name), date: new Date(Number(name.slice(prefix.length))) }));
+  return readdirSync(dirname(root)).filter((name) => name.startsWith(prefix)).map((name) => {
+    const path = join(dirname(root), name);
+    // A folder the person renamed or copied carries no time in its name
+    const time = Number(name.slice(prefix.length));
+    return { path, date: Number.isFinite(time) ? new Date(time) : statSync(path).mtime };
+  });
 }
 
 /** Folders moving back set aside, and the built-in copies gbrain leaves when it moves to PostgreSQL. */

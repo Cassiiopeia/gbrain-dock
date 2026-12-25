@@ -5,6 +5,7 @@
 import { gbrainEnv, type Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
+import { unfinishedMoveBackReason } from "../database/move-back-journal.ts";
 import { QUIET_MS } from "./quiet.ts";
 import { checkGbrainInstallable, locateGbrainPackage, realExec, type ExecFn, type GbrainBuild, type GbrainUpdateResult, type LatestGbrain } from "../core/gbrain-update.ts";
 
@@ -51,6 +52,12 @@ export async function abortedIfNotInstallable(ctx: Ctx, job: UpdateJob, deps: { 
       steps: [`install check failed: ${reason}`],
     };
   }
+}
+
+/** A half-undone restore or move: an update or rollback would work on a half-made brain and prune the good backups. */
+export function refuseWhileBrainHalfMade(ctx: Ctx): void {
+  const reason = unfinishedMoveBackReason(ctx);
+  if (reason) throw new DockError("recovery_required", reason);
 }
 
 /** A manual Update has no quiet gate; it asks once when an AI tool called gbrain in the last minutes (the install stops the server for a moment). */

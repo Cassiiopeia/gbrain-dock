@@ -25,7 +25,7 @@ import {
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
 } from "../core/gbrain-update.ts";
 import { runRollback, type RollbackSteps } from "./gbrain-rollback-job.ts";
-import { abortedIfNotInstallable, refuseUnconfirmedWhileToolInUse, type UpdateJob, type UpdateRequest } from "./gbrain-update-precheck.ts";
+import { abortedIfNotInstallable, refuseUnconfirmedWhileToolInUse, refuseWhileBrainHalfMade, type UpdateJob, type UpdateRequest } from "./gbrain-update-precheck.ts";
 import { defaultHarnessSnapshot, reapplyHarness, verifyGbrain, type VerifyInput } from "./gbrain-verify.ts";
 import { probeHealth, type FetchLike } from "./probes.ts";
 import type { InstallGate } from "./quiet.ts";
@@ -102,7 +102,6 @@ export class GbrainUpdater {
   get isBusy(): boolean {
     return this.progress !== null;
   }
-
   status(): GbrainUpdateState {
     const ctx = this.freshCtx();
     return this.withSchedule(ctx, withAvailability(readUpdateState(ctx), ctx.now()));
@@ -122,6 +121,7 @@ export class GbrainUpdater {
 
   /** forRollback: a missing brain or package is what the rollback repairs. */
   private async preflight(ctx: Ctx, forRollback = false): Promise<{ token: string; bun: string }> {
+    refuseWhileBrainHalfMade(ctx);
     if (this.progress) throw new DockError("already_running", `a gbrain ${this.progress.action} is already ${this.progress.phase === "queued" ? "queued" : "running"}`, "gbrain-dock gbrain-update  (progress)");
     if (!forRollback && !locateGbrainPackage(ctx)) throw new DockError("gbrain_not_installed", "gbrain is not installed as a bun global package; gbrain-dock updates only that install", "gbrain-dock setup --apply");
     if (!forRollback && !inspectBrain(ctx).initialized) throw new DockError("brain_not_initialized", "the brain is not initialized; the update verifies a running brain", "gbrain-dock setup --apply");

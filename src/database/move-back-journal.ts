@@ -36,6 +36,13 @@ export const writeJournal = (ctx: Ctx, journal: Journal) => writeTextAtomic(jour
 /** A journal left on disk: the brain folder may be half made, so the server must not serve it and nothing new may start over it. */
 export const hasUnfinishedMoveBack = (ctx: Ctx): boolean => existsSync(journalPath(ctx));
 
+/** Why gbrain work waits while a journal is left; null when none is. */
+export const unfinishedMoveBackReason = (ctx: Ctx): string | null => (hasUnfinishedMoveBack(ctx) ? "a restore or move could not be undone; quit GBrain-Dock and start it again" : null);
+
+/** The queue jobs that write into the brain by themselves; a restore or move (gbrain_cli) still runs, it is the way out. */
+const HELD_JOB_KINDS = new Set(["maintenance", "gbrain_upgrade"]);
+export const holdDuringUnfinishedMoveBack = (ctx: Ctx) => (kind: string): string | null => (HELD_JOB_KINDS.has(kind) ? unfinishedMoveBackReason(ctx) : null);
+
 /** From here the new brain is the brain; a token is still owed to it. */
 export function markSwitched(ctx: Ctx): void {
   writeTextAtomic(tokenPendingPath(ctx), "");

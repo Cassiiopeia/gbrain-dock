@@ -421,7 +421,8 @@ function makePageWriter() {
 		await saveTurns(c.tool, session, periods, false, SETTINGS.capture.savedTurnsDir, SETTINGS.capture.brain, { read, write });
 	}
 
-	return (c: Conn, session: SessionInfo, periods: readonly OffPeriod[], onError: (msg: string) => void) => {
+	return (c: Conn, session: SessionInfo, periods: readonly OffPeriod[], onError: (msg: string) => void): Promise<void> => {
 		chain = chain.then(() => upsert(c, session, periods)).catch(err => onError(fill(T.captureFailed, { reason: errorText(err) })));
+		return chain;
 	};
 }

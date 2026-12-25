@@ -27,6 +27,12 @@ function statusRows(run) {
   return [note(`${help(t("backup.restored"))}${run.keptFolder ? `<div class="set-help mono">${esc(run.keptFolder)}</div>` : ""}${damaged}`)];
 }
 
+/** An earlier restore left a linked brain in two places: say which holds what. */
+function splitRows(split) {
+  if (!split) return [];
+  return [note(`<div class="set-label">${esc(t("backup.split.title"))}</div>${help(t("backup.split.database"))}<div class="set-help mono">${esc(split.databaseFolder)}</div>${help(t("backup.split.pages"))}<div class="set-help mono">${esc(split.pagesFolder)}</div>${help(t("backup.split.keep"))}`)];
+}
+
 /** A user who may not create databases makes one by hand and names it here. */
 function databaseRows(run, name) {
   return [
@@ -54,6 +60,7 @@ export function bindBackupSection(container) {
     const rows = [
       rowHtml({ icon: SETTING_ICONS.backup, label: t("backup.label"), help: t("backup.private"), control: isBusy ? "" : button('data-create=""', t("backup.now"), true) }),
       note(`${help(t("backup.copyElsewhere"))}<div class="set-help mono">${esc(view.folder)}</div>`),
+      ...splitRows(view.splitBrain),
       ...statusRows(view.run),
       ...(view.run.refusal?.reason === "needsDatabase" && ui.last ? databaseRows(view.run, ui.last) : []),
       ...view.backups.flatMap((backup) => backupRow(backup, isBusy, ui.asked === backup.name)),

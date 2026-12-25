@@ -1382,6 +1382,8 @@
   "update.rollbackResult.kept": "The previous version did not run, so everything is as it was before the rollback. You can keep using it.",
   "update.rollbackResult.notRestored": "The rollback failed and the earlier state could not be put back automatically. The backup is kept. First press \"Roll back to previous version\". If that does not help, send feedback.",
   "update.rollbackResult.notRestoredNoRollback": "The rollback failed and the earlier state could not be put back automatically. The backup is kept. Please tell us with the button below.",
+  "update.result.chooseAfterInterrupt": "An update was interrupted and your brain has changed since, so nothing was restored. Keep using it as it is, or press “Roll back” to return to the version and data from before that update. Automatic updates wait until you choose by updating or rolling back.",
+  "update.result.replacedBrainKept": "The brain that was in use before the restore is kept here:",
   "update.resultDetails": "Details",
   "update.trackStable": "Now following the latest stable version (stable).",
   "update.tracking": "Tracking",

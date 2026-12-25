@@ -2,9 +2,8 @@
 
 import { icon } from "./icons.js";
 import { LOCALE, t } from "./i18n.js";
+import { session, showReopenNotice } from "./session.js";
 import { fetchRepeatedWhileRefused, limitedSignal, loadError, READ_TIMEOUT_MS } from "./read-limit.js";
-
-const dockToken = document.querySelector('meta[name="gbrain-dock-token"]')?.getAttribute("content") ?? "";
 
 const TOKEN_HEADER = document.querySelector('meta[name="gbrain-dock-token-header"]')?.getAttribute("content") || "X-GBRAIN-DOCK-Token";
 
@@ -118,7 +117,7 @@ export function productName() {
 export async function apiFetch(path, options = {}) {
   const { timeoutMs, ...fetchOptions } = options;
   const method = (fetchOptions.method ?? "GET").toUpperCase();
-  const headers = { ...(fetchOptions.headers ?? {}), [TOKEN_HEADER]: dockToken };
+  const headers = { ...(fetchOptions.headers ?? {}), [TOKEN_HEADER]: await session };
   const isRead = method === "GET" || method === "HEAD";
   if (!isRead) {
     headers["Content-Type"] = "application/json";
@@ -130,6 +129,7 @@ export async function apiFetch(path, options = {}) {
   try {
     const response = await fetchRepeatedWhileRefused(path, { ...fetchOptions, method, headers, signal }, { isRead, limitMs, startedAt, limit });
     const payload = await response.json();
+    if (payload.code === "unauthorized") showReopenNotice();
     if (!response.ok || !payload.ok) {
       throw loadError(payload.code, payload.code === "not_available" ? `${UNAVAILABLE_TEXT} (${payload.error})` : payload.error || `${t("core.06", { status: response.status })}`);
     }
@@ -154,7 +154,7 @@ export function fmtBytes(bytes) {
 
 /** Saves a file the engine streams (POST `path`): the browser's download, named by the answer's Content-Disposition. */
 export async function downloadFromApi(path) {
-  const response = await fetch(path, { method: "POST", headers: { [TOKEN_HEADER]: dockToken, "Content-Type": "application/json" }, body: "{}" });
+  const response = await fetch(path, { method: "POST", headers: { [TOKEN_HEADER]: await session, "Content-Type": "application/json" }, body: "{}" });
   if (!response.ok) {
     const failed = await response.json().catch(() => null);
     throw new Error(failed?.error || t("core.06", { status: response.status }));

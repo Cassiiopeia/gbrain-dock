@@ -3,6 +3,7 @@ import { ENGINE_TOKEN_HEADER } from "../core/contract.ts";
 import { engineApiUrl, localUrl, LOOPBACK_HOST } from "../core/endpoints.ts";
 import { makeCtx, type Ctx } from "../core/context.ts";
 import { isTokenMatch } from "../core/token.ts";
+import { addSessionCode, createSessionCodes, isAllowedLoopbackHost, isAllowedOrigin, jsonResponse, SESSION_CODE_PATH, sessionExchange } from "./session.ts";
 import type { AppLog } from "../core/app-log.ts";
 import { connectEngine, makeEngineClient } from "../serve/client.ts";
 import type { FetchLike } from "../serve/probes.ts";
@@ -33,7 +34,7 @@ import { VERSION } from "../version.ts";
 import { DISPLAY_NAME, PRODUCT_NAME } from "../core/product.ts";
 import { m } from "../core/i18n.ts";
 
-/** Placeholder in index.html replaced with the per-session token. */
+/** Placeholder in index.html: the token only for the made-up data of the mock screen, else empty. */
 const TOKEN_PLACEHOLDER = "__GBRAIN_DOCK_TOKEN__";
 const TOKEN_HEADER_PLACEHOLDER = "__GBRAIN_DOCK_TOKEN_HEADER__";
 const VERSION_PLACEHOLDER = "__GBRAIN_DOCK_VERSION__";
@@ -62,8 +63,10 @@ export function localizeIndex(html: string, preference: Language): string {
 
 export interface UiHandlerOptions {
   api: EngineAdapter;
-  /** Value every /api request must carry in ENGINE_TOKEN_HEADER; injected into the served page. */
+  /** Value every /api request must carry in ENGINE_TOKEN_HEADER; the page gets it for a one-time code. */
   token: string;
+  /** Put the token into the page itself: the mock screen only. */
+  isTokenInPage?: boolean;
   /** Port the handler is reached on (for Host and Origin checks). */
   port: () => number;
   /** log writer: failed UI requests are recorded with their path and code. */
@@ -74,34 +77,16 @@ export interface UiServerOptions {
   port?: number;
   adapter: EngineAdapter;
   token?: string;
+  isTokenInPage?: boolean;
 }
 
 export interface UiServerHandle {
   url: string;
   port: number;
   token: string;
+  /** The address with a one-time code, for whoever started this server. */
+  openUrl: () => string;
   stop: () => void;
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
-}
-
-function isAllowedLoopbackHost(host: string | null, port: number): boolean {
-  if (!host) return false;
-  return host === `${LOOPBACK_HOST}:${port}` || host === `localhost:${port}`;
-}
-
-function isAllowedOrigin(origin: string | null, port: number): boolean {
-  if (!origin) return true;
-  return origin === localUrl(port) || origin === `http://localhost:${port}`;
 }
 
 async function readJsonBody<T>(req: Request): Promise<T> {
@@ -121,11 +106,11 @@ function errorResponse(err: unknown): Response {
 
 /**
  * Request handler for the management UI: static pages plus /api/* routes over an EngineAdapter.
- * Every /api request needs ENGINE_TOKEN_HEADER; mutations additionally need a loopback Origin and a JSON body.
+ * Every /api request but the code exchange (session.ts) needs ENGINE_TOKEN_HEADER; mutations additionally need a loopback Origin and a JSON body.
  */
-export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promise<Response> {
+export function createUiHandler(opts: UiHandlerOptions, codes = createSessionCodes()): (req: Request) => Promise<Response> {
   const { api, token } = opts;
-  const renderedHtml = INDEX_HTML.replaceAll(PRODUCT_PLACEHOLDER, DISPLAY_NAME).replaceAll(TOKEN_PLACEHOLDER, token)
+  const renderedHtml = INDEX_HTML.replaceAll(PRODUCT_PLACEHOLDER, DISPLAY_NAME).replaceAll(TOKEN_PLACEHOLDER, opts.isTokenInPage ? token : "")
     .replaceAll(TOKEN_HEADER_PLACEHOLDER, ENGINE_TOKEN_HEADER)
     .replaceAll(VERSION_PLACEHOLDER, VERSION);
   const pages = new Map<Language, string>();
@@ -167,6 +152,8 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
     if (!pathname.startsWith("/api/")) {
       return jsonResponse({ ok: false, code: "not_found", error: "Not found" }, 404);
     }
+    const handed = await sessionExchange(req, pathname, { codes, token, port });
+    if (handed) return handed;
     if (!isTokenMatch(req.headers.get(ENGINE_TOKEN_HEADER), token)) {
       return jsonResponse({ ok: false, code: "unauthorized", error: `${ENGINE_TOKEN_HEADER} ${m("server.02")}` }, 401);
     }
@@ -174,6 +161,8 @@ export function createUiHandler(opts: UiHandlerOptions): (req: Request) => Promi
     if (isMutation && !isAllowedOrigin(req.headers.get("origin"), port)) {
       return jsonResponse({ ok: false, code: "forbidden_origin", error: m("server.03") }, 403);
     }
+
+    if (method === "POST" && pathname === SESSION_CODE_PATH) return jsonResponse({ ok: true, data: { code: codes.issue() } });
 
     try {
       if (method === "GET" && pathname === "/api/features") {
@@ -356,13 +345,15 @@ export function startUiServer(opts: UiServerOptions): UiServerHandle {
   const token = opts.token ?? randomBytes(32).toString("hex");
   const api = createUiApi(opts.adapter);
   let boundPort = opts.port ?? 3132;
-  const handler = createUiHandler({ api, token, port: () => boundPort });
+  const codes = createSessionCodes();
+  const handler = createUiHandler({ api, token, port: () => boundPort, isTokenInPage: opts.isTokenInPage }, codes);
   const server = Bun.serve({ hostname: LOOPBACK_HOST, port: boundPort, fetch: handler });
   boundPort = server.port ?? boundPort;
   return {
     url: localUrl(boundPort),
     port: boundPort,
     token,
+    openUrl: () => addSessionCode(localUrl(boundPort), codes.issue()),
     stop: () => server.stop(true),
   };
 }
@@ -394,6 +385,6 @@ if (import.meta.main) {
     }
     adapter = createEngineAdapter({ ctx, client });
   }
-  const handle = startUiServer({ port, adapter });
-  console.log(`${PRODUCT_NAME} UI (${isMock ? "mock" : "engine"}) listening on ${handle.url}`);
+  const handle = startUiServer({ port, adapter, isTokenInPage: isMock });
+  console.log(`${PRODUCT_NAME} UI (${isMock ? "mock" : "engine"}) listening on ${isMock ? handle.url : handle.openUrl()}`);
 }

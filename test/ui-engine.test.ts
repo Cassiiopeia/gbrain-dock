@@ -94,11 +94,14 @@ describe("UI API on the serve port", () => {
     expect((await ok.json()).data.mode).toBe("engine");
   });
 
-  test("the page carries the token and the header name; foreign Host is refused", async () => {
+  test("the page carries the header name but no token, which a one-time code buys; foreign Host is refused", async () => {
     const ctx = tempCtx();
     const { ui, handler } = makeServe(ctx);
     const page = await (await ui("GET", "/", { token: null })).text();
-    expect(page).toContain(`content="${TOKEN}"`);
+    expect(page).not.toContain(TOKEN);
+    const { code } = (await (await ui("POST", "/api/session/code", { body: {} })).json()).data;
+    const exchange = async () => (await ui("POST", "/api/session", { token: null, body: { code } })).status;
+    expect([await exchange(), await exchange()]).toEqual([200, 401]);
     expect(page).toContain(`content="${ENGINE_TOKEN_HEADER}"`);
     const evil = await handler(new Request(`http://evil.example/`, { headers: { host: "evil.example" } }));
     expect(evil.status).toBe(403);

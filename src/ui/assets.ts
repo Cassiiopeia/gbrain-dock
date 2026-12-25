@@ -11,6 +11,7 @@ import loaderJs from "../../assets/ui/loader.js" with { type: "text" };
 import motionJs from "../../assets/ui/motion.js" with { type: "text" };
 import motionPickerJs from "../../assets/ui/views/motion-picker.js" with { type: "text" };
 import readLimitJs from "../../assets/ui/read-limit.js" with { type: "text" };
+import sessionJs from "../../assets/ui/session.js" with { type: "text" };
 import favicon16 from "../../assets/ui/favicon-16.png" with { type: "file" };
 import favicon32 from "../../assets/ui/favicon-32.png" with { type: "file" };
 import whatsNewJson from "../../assets/ui/whats-new.json" with { type: "text" };
@@ -159,6 +160,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/icons.js": { body: text(iconsJs), contentType: JS },
   "/loader.js": { body: text(loaderJs), contentType: JS },
   "/read-limit.js": { body: text(readLimitJs), contentType: JS },
+  "/session.js": { body: text(sessionJs), contentType: JS },
   "/favicon-16.png": { body: Bun.file(favicon16), contentType: "image/png" },
   "/favicon-32.png": { body: Bun.file(favicon32), contentType: "image/png" },
   "/whats-new.json": { body: text(whatsNewJson), contentType: "application/json; charset=utf-8" },

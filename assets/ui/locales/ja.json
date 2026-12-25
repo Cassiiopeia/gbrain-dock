@@ -1317,6 +1317,8 @@
   "update.pinned": "gbrain を {channel} に固定しました。",
   "update.retry": "再試行",
   "update.rollbackBtn": "以前のバージョンに戻す",
+  "session.title": "アプリから開き直してください",
+  "session.body": "この画面にはセッションがありません。このタブかウィンドウを閉じ、{product} のトレイアイコンか {product} の実行で開き直してください。入力した内容は残っているのでコピーできます。",
   "update.rollbackStarted": "以前のバージョンへの復元を開始しました。",
   "update.rollingBack": "元に戻しています",
   "update.phase.precheck": "新しいバージョンを確認中",

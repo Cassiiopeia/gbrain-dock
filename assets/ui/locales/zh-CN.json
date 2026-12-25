@@ -1317,6 +1317,8 @@
   "update.pinned": "已将 gbrain 版本固定为 {channel}。",
   "update.retry": "重试",
   "update.rollbackBtn": "回滚到上一版本",
+  "session.title": "请从应用中重新打开",
+  "session.body": "此页面没有会话。请关闭此标签页或窗口，然后通过 {product} 托盘图标或运行 {product} 重新打开。已输入的内容仍在，可以复制。",
   "update.rollbackStarted": "已开始回滚到上一版本。",
   "update.rollingBack": "回滚中",
   "update.phase.precheck": "正在检查新版本",

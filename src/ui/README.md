@@ -20,7 +20,7 @@ When a maintenance job is already running the engine returns `409 already_runnin
 ## Security model
 
 1. **Loopback only**: the server binds `127.0.0.1`; a `Host` header other than `127.0.0.1:<port>` or `localhost:<port>` gets `403`.
-2. **Token**: every `/api/*` request (GET included) needs the `X-GBRAIN-DOCK-Token` header. The value equals `<stateDir>/run/ui-token` and is injected only into the `index.html` this server serves, so other sites cannot read it.
+2. **Token**: every `/api/*` request (GET included) needs the `X-GBRAIN-DOCK-Token` header. The value equals `<stateDir>/run/ui-token`. The served page does not contain it: whoever opens the page asks for a one-time code with that token, puts the code in the address, and the page trades it for the token at `POST /api/session` (`session.ts`). Only the mock screen writes the token into the page.
 3. **State changes**: `POST`, `PUT` and `DELETE` also need `Content-Type: application/json` and a loopback `Origin`.
 4. **Secrets**: API keys and the update token are write-only through the regular routes and never logged. The LLM form shows the stored key masked; revealing it is an explicit request from this page only.
 

@@ -76,7 +76,9 @@ function componentRow(rawComponent, item) {
   const component = rawComponent.id === "llm" ? effectiveLlm(rawComponent) : rawComponent;
   const itemProblem = item && !item.ok ? cleanDetail(item.detail) : "";
   const metric = componentMetric(component);
-  const note = [metric, itemProblem && !metric.includes(itemProblem) ? itemProblem : ""].filter(Boolean).join(" · ");
+  // The check item often repeats the card's own reason behind a prefix: say it once
+  const isRepeated = metric.includes(itemProblem) || (metric !== "" && itemProblem.includes(metric));
+  const note = [metric, isRepeated ? "" : itemProblem].filter(Boolean).join(" · ");
   const health = itemProblem && component.health === "running" ? "degraded" : component.health;
   return {
     id: component.id,

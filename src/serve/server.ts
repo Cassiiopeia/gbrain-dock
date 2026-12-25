@@ -19,6 +19,7 @@ import { ServerActivity } from "./server-activity.ts";
 import { realSpawn, withBunOnPath, type ChildHandle, type SpawnFn } from "./spawn.ts";
 import { StartWaiters } from "./start-waiters.ts";
 import { errorMessage } from "../core/errors.ts";
+import { blockedDocsFolder, blockedDocsFolderMessage } from "./blocked-docs-folder.ts";
 import { DEFAULT_TIMING, portConflictMessage, readAdminToken, readStoredApiKey, type ServerDeps, type ServerTiming } from "./server-options.ts";
 
 export { realSpawn, type ChildHandle, type SpawnFn } from "./spawn.ts";
@@ -33,6 +34,8 @@ export class GbrainServer {
   pid: number | null = null;
   version: string | null = null;
   lastError: string | null = null;
+  /** Documents folder the last server start could not write into. */
+  private blockedFolder: string | null = null;
   startedAt: Date | null = null;
   conflict: PortConflict | null = null;
   /** The server the user started that holds this brain (adopted or blocking); null when gbrain-dock runs its own. */
@@ -86,6 +89,7 @@ export class GbrainServer {
   private onOutput(source: string, text: string): void {
     this.activity.noteOutput(text, this.ctx.now().getTime());
     this.log.write(source, text);
+    this.blockedFolder = blockedDocsFolder(text) ?? this.blockedFolder;
   }
 
   lastActivityAt = (): number | null => this.activity.lastActivityAt(this.startedAt?.getTime() ?? null);
@@ -269,6 +273,7 @@ export class GbrainServer {
     const env = withBunOnPath(gbrainEnv(saved, extra), where.bun);
     const cmd = [where.bun, where.cli, "serve", "--http", "--port", String(this.port), "--bind", this.ctx.config.bind, "--suppress-bootstrap-token"];
     let child: ChildHandle;
+    this.blockedFolder = null;
     try {
       mkdirSync(saved.gbrainHome, { recursive: true });
       child = this.spawnFn(cmd, { env, cwd: saved.gbrainHome, onOutput: (source, text) => this.onOutput(source, text) });
@@ -294,7 +299,7 @@ export class GbrainServer {
       this.pid = null;
       clearServerPid(this.ctx);
       this.stopHealthLoop();
-      this.fail(launchGeneration, `gbrain server exited with code ${code}`);
+      this.fail(launchGeneration, this.blockedFolder ? blockedDocsFolderMessage(this.blockedFolder) : `gbrain server exited with code ${code}`);
     });
   }
 

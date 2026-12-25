@@ -46,7 +46,7 @@ export function hasHarnessRenderChanged(ctx: Ctx): boolean {
 }
 
 interface PlanReport {
-  plans?: { target: { id: string }; steps: { op: string; item: string; reason?: string }[] }[];
+  plans?: { target: { id: string }; steps: { op: string; item: string; reason?: string; isAlreadyInPlace?: boolean }[] }[];
 }
 
 interface ApplyReport {

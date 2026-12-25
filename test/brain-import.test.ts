@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { writeDatabaseFiles } from "./gbrain-update-fixtures.ts";
 import { setLanguage } from "../src/core/i18n.ts";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, lstatSync } from "node:fs";
@@ -24,7 +25,7 @@ function folderHash(folder: string): string {
 describe("bring an existing brain over by copy", () => {
   const root = mkdtempSync(join(tmpdir(), "brain-import-"));
   const source = join(root, "old", ".gbrain");
-  mkdirSync(join(source, "brain.pglite", "base"), { recursive: true });
+  writeDatabaseFiles(join(source, "brain.pglite"));
   writeFileSync(join(source, "brain.pglite", "base", "page"), "made-up page data");
   writeFileSync(join(source, "config.json"), JSON.stringify({ engine: "pglite", database_path: join(source, "brain.pglite") }));
   const ctx = makeCtx({ home: join(root, "home") });
@@ -36,7 +37,7 @@ describe("bring an existing brain over by copy", () => {
     const ledgerFolder = join(root, "ledger");
     mkdirSync(ledgerFolder);
     const ledger = applyBrainImport(ctx, await planBrainImport(ctx, source, target, idle), ledgerFolder);
-    expect(ledger.fileCount).toBe(2);
+    expect(ledger.fileCount).toBe(4);
     expect(JSON.parse(readFileSync(join(target, "config.json"), "utf8")).database_path).toBe(join(target, "brain.pglite"));
     expect(folderHash(source)).toBe(sourceBefore);
     // The sentence follows the language; this PC's own may not be English

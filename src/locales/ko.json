@@ -709,6 +709,7 @@
   "uninstall.reason.yourFiles": "내 파일은 지우지 않습니다",
   "uninstall.error.diskSpace": "백업할 디스크 공간이 부족합니다 (필요 {needed}바이트, {dir} 위치의 여유 {free}바이트). 아무것도 지우지 않았습니다.",
   "brain.restore.databaseIncomplete": "{from} 에 온전한 데이터베이스가 없어({missing} 없음) 아무것도 바꾸지 않았습니다",
+  "brain.restore.databaseElsewhere": "{from} 에 온전한 데이터베이스가 없습니다({missing} 없음). 설정은 데이터베이스를 폴더 밖 {path} 에 두고 있고 그것은 함께 가져오지 않으므로, 아무것도 바꾸지 않았습니다",
   "brain.restore.countMismatch": "복원한 brain 의 페이지가 {found}개인데 사본에는 {expected}개가 있어, 쓰던 brain 으로 되돌렸습니다",
   "brain.restore.emptyCopy": "주의: 이 사본에는 페이지가 없습니다",
   "storage.program": "프로그램 (실행 파일, 내장 bun, 다운로드 캐시)",

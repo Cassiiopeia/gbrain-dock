@@ -9,7 +9,7 @@ import { copyBrainFolder, gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { brainCounts } from "../database/move-back.ts";
 import { keepingBrainSettings } from "./brain-settings-guard.ts";
-import { BACKUP_PREFIX, PARTIAL_SUFFIX, removeUnlessHoldingPages } from "./store.ts";
+import { COUNT_PREFIX, PARTIAL_SUFFIX, removeUnlessHoldingPages } from "./store.ts";
 
 /** Runs `work` on a copy of `source` placed in `partial`/verify, then removes that copy. */
 export async function withOpenedCopy<Result>(ctx: Ctx, source: string, partial: string, work: (copyCtx: Ctx) => Promise<Result>): Promise<Result> {
@@ -32,7 +32,7 @@ export async function withOpenedCopy<Result>(ctx: Ctx, source: string, partial: 
 
 /** Pages a brain copy holds; null when it cannot be counted (the restore's own checks then decide). */
 export async function countCopyPages(ctx: Ctx, source: string, runnerFor: (ctx: Ctx) => GbrainRunner): Promise<number | null> {
-  const partial = join(gbrainBackupRoot(ctx), `${BACKUP_PREFIX}count-${stamp(ctx.now())}${PARTIAL_SUFFIX}`);
+  const partial = join(gbrainBackupRoot(ctx), `${COUNT_PREFIX}${stamp(ctx.now())}${PARTIAL_SUFFIX}`);
   mkdirSync(partial, { recursive: true, mode: 0o700 });
   try {
     return await withOpenedCopy(ctx, source, partial, async (copyCtx) => (await brainCounts(runnerFor(copyCtx))).pages);

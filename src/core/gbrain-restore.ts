@@ -5,7 +5,7 @@
 // (discardBackup) once the whole job is done.
 
 import { countCopyPages, countPagesInPlace } from "../backup/open-copy.ts";
-import { missingDatabaseFile } from "./brain-database.ts";
+import { databaseOutside, missingDatabaseFile } from "./brain-database.ts";
 import { m } from "./i18n.ts";
 import { cpSync, existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
@@ -145,7 +145,9 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
   // Refused before anything moves: gbrain would make an empty database over an incomplete copy
   const brainCopy = join(dir, "brain");
   const copyConfig = readJsonObject(join(brainCopy, "config.json"));
-  const isBuiltInCopy = copyConfig.state === "ok" && copyConfig.value.engine === "pglite" && existsSync(join(brainCopy, "brain.pglite"));
+  // A database kept outside the brain folder is not part of the copy: nothing to check or count in the folder
+  // (a linked brain's settings may name the folder by the link or by where it really is)
+  const isBuiltInCopy = copyConfig.state === "ok" && copyConfig.value.engine === "pglite" && existsSync(join(brainCopy, "brain.pglite")) && !(databaseOutside(manifest.brainDir, copyConfig.value) && databaseOutside(replaced?.folder ?? manifest.brainDir, copyConfig.value));
   const missing = isBuiltInCopy ? missingDatabaseFile(brainCopy) : null;
   if (missing) throw new Error(m("brain.restore.databaseIncomplete", { from: brainCopy, missing }));
   const expected = isBuiltInCopy ? await countCopyPages(ctx, brainCopy, opts.runnerFor ?? makeGbrainRunner) : null;
@@ -175,7 +177,9 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
     // Read check
     if (isBrainIncluded && !(await canReadBrain(ctx, gbrain))) throw new Error("the restored brain cannot be read");
     const found = expected === null ? null : await countPagesInPlace(gbrain);
-    if (expected !== null && found !== expected) throw new Error(m("brain.restore.countMismatch", { expected: String(expected), found: String(found ?? "?") }));
+    // The two counts come from two gbrain versions: they may differ or the older one may not answer. Only pages that
+    // were there and are all gone refuse the way back
+    if (expected !== null && expected > 0 && found === 0) throw new Error(m("brain.restore.countMismatch", { expected: String(expected), found: "0" }));
   } catch (e) {
     // Back to the folders as they were; the reason is rethrown with what could not be undone
     const left = await undoSwaps(swaps, move, remove);

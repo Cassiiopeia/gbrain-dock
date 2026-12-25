@@ -9,7 +9,7 @@ import { type FolderMark, restoreFolderMarks } from "../database/move-back-sourc
 import { REPLACED_MARK } from "../database/aside-folder.ts";
 import { isBrainMadeByDock, recordSetAside } from "../uninstall/manifest.ts";
 import { brainDir } from "./brain.ts";
-import { missingDatabaseFile } from "./brain-database.ts";
+import { refuseIncompleteDatabase } from "./brain-database.ts";
 import { brainFolderToReplace, linkedBrainMessage } from "./linked-brain.ts";
 import { isSameFile } from "./same-file.ts";
 import { describeRebind, rebindRelocatedSources } from "./brain-rebind.ts";
@@ -18,7 +18,6 @@ import type { Ctx } from "./context.ts";
 import { copyBrainFolder, moveDir } from "./gbrain-backup.ts";
 import type { GbrainRunner } from "./gbrain.ts";
 import { detectIndent, readJsonObject, readText, stamp, writeJsonAtomic } from "./fsutil.ts";
-import { m } from "./i18n.ts";
 import { refuseWhileRecoveryWaits } from "./gbrain-update-marker.ts";
 
 export interface BrainRestorePlan {
@@ -44,10 +43,7 @@ export function planBrainRestore(ctx: Ctx, from: string): BrainRestorePlan {
   if (!existsSync(join(source, "config.json")) || !existsSync(join(source, "brain.pglite"))) {
     throw new DockError("bad_arguments", `${source} is not a gbrain brain folder (config.json and brain.pglite are missing)`, "point --from at the .gbrain folder");
   }
-  // A brain on PostgreSQL keeps its pages in the server, not in this folder
-  const config = readJsonObject(join(source, "config.json"));
-  const missing = config.state === "ok" && config.value.engine === "postgres" ? null : missingDatabaseFile(source);
-  if (missing) throw new DockError("bad_arguments", m("brain.restore.databaseIncomplete", { from: source, missing }), "point --from at another copy");
+  refuseIncompleteDatabase(source, [target]);
   if (isSameFile(source, target)) throw new DockError("bad_arguments", `${source} is already the brain gbrain-dock uses`);
   return { from: source, target, setAside: existsSync(target) ? planReplacedFolder(ctx, target) : null };
 }

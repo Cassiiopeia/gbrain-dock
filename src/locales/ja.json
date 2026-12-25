@@ -709,6 +709,7 @@
   "uninstall.reason.yourFiles": "お使いのファイルは削除しません",
   "uninstall.error.diskSpace": "バックアップに必要な空き容量がありません（必要 {needed} バイト、{dir} の場所の空き {free}）。何も削除していません。",
   "brain.restore.databaseIncomplete": "{from} に完全なデータベースがないため（{missing} がありません）、何も変更しませんでした",
+  "brain.restore.databaseElsewhere": "{from} に完全なデータベースがありません（{missing} がありません）。設定ではデータベースがフォルダー外の {path} にあり、一緒には取り込まれないため、何も変更しませんでした",
   "brain.restore.countMismatch": "復元した brain のページは {found} 件ですが、コピーには {expected} 件あるため、使用中の brain に戻しました",
   "brain.restore.emptyCopy": "注意: このコピーにはページがありません",
   "storage.program": "プログラム（実行ファイル、同梱の bun、ダウンロードキャッシュ）",

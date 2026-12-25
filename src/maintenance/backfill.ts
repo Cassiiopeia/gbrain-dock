@@ -15,8 +15,8 @@ import { parseSession } from "./backfill-parse.ts";
 import { pageRenderer, type SessionInfo } from "./backfill-page.ts";
 import { offPeriodsOf } from "./off-time.ts";
 import { savedPageSlug, saveSession } from "./save-session.ts";
-import type { SessionRef } from "./backfill-sources/index.ts";
-import { countOutcome, countSkippedLines, dropFailure, emptyCounts, hasImpossibleNumbers, idleProgress, newProgress, readCheckpoint, recordFailure, resolveFailure, writeCheckpoint } from "./backfill-state.ts";
+import { backfillSource, type SessionRef } from "./backfill-sources/index.ts";
+import { countOutcome, countSkippedLines, dropFailure, emptyCounts, hasGrownSinceImport, hasImpossibleNumbers, idleProgress, newProgress, readCheckpoint, recordFailure, resolveFailure, writeCheckpoint, type SessionStamps } from "./backfill-state.ts";
 import { collectSessions, discoverBackfillProfiles } from "./backfill-profiles.ts";
 import { buildPreview } from "./backfill-preview.ts";
 import { loadSessionRows } from "./captures.ts";
@@ -27,8 +27,7 @@ import { isHeldByGbrainCapture, PUT_TIMEOUT_MS, MIN_PAUSE_MS, MAX_PAUSE_MS, WAIT
 export class BackfillService {
   private progress: BackfillProgress;
   private doneIds = new Set<string>();
-  /** Sessions found without conversation, by id: the file's change stamp then. */
-  private emptyStamps: Record<string, string> = {};
+  private stamps: SessionStamps = { empty: {}, imported: {} };
   /** What the screen showed before a retry of the failures began; it ends back in that state. */
   private restore: { state: BackfillState; message: string | null } = { state: "done", message: null };
   private active: Promise<void> | null = null;
@@ -48,7 +47,7 @@ export class BackfillService {
       this.progress = hasImpossibleNumbers(saved.progress) ? idleProgress() : saved.progress;
       if (this.progress !== saved.progress) this.log("backfill checkpoint repaired (numbers did not add up)");
       this.doneIds = new Set(saved.doneIds);
-      this.emptyStamps = saved.emptyStamps;
+      this.stamps = saved.stamps;
       this.progress.retry = null;
       // The previous run went away in the middle of an import: it continues by itself (the user asked for it), so it shows as waiting.
       if (this.progress.state === "running" || this.progress.state === "paused") Object.assign(this.progress, { state: "paused", message: m("backfill.resumeAfterRestart", { product: DISPLAY_NAME }) });
@@ -62,7 +61,7 @@ export class BackfillService {
 
   /** What an import would bring in: per profile and in total, for the range and the profiles asked for. */
   preview(request: PreviewRequest = {}): Promise<BackfillPreview> {
-    return buildPreview(this.deps.requestCtx(), request, this.emptyStamps);
+    return buildPreview(this.deps.requestCtx(), request, this.stamps);
   }
 
   getProgress(): BackfillProgress {
@@ -215,7 +214,7 @@ export class BackfillService {
     if (!force && now - this.lastSave < SAVE_EVERY_MS) return;
     this.lastSave = now;
     try {
-      writeCheckpoint(this.deps.requestCtx(), this.progress, this.doneIds, this.emptyStamps);
+      writeCheckpoint(this.deps.requestCtx(), this.progress, this.doneIds, this.stamps);
     } catch (error) {
       // The import goes on; a locked state folder only means a restart would redo the sessions it cannot remember (they are skipped as already imported).
       this.log(`backfill checkpoint not saved: ${errorMessage(error)}`);
@@ -249,7 +248,7 @@ export class BackfillService {
   }
 
   private count(ref: SessionRef, kind: "imported" | "existing" | "empty" | "failed"): void {
-    countOutcome(this.progress, this.doneIds, this.emptyStamps, this.runMark, ref, kind, (line) => this.log(line));
+    countOutcome(this.progress, this.doneIds, this.stamps, this.runMark, ref, kind, (line) => this.log(line));
     this.save();
   }
 
@@ -258,7 +257,7 @@ export class BackfillService {
     const isOffSkipped = this.progress.isOffTimeSkipped === true;
     // A page that leaves turns out still has something to add when they are asked for
     const hasMore = !isOffSkipped && readAutoSaveState(ctx).partialIds.includes(ref.sessionId);
-    if (existingIds.has(ref.sessionId) && !hasMore) return "existing";
+    if (existingIds.has(ref.sessionId) && !hasMore && !hasGrownSinceImport(ref, this.stamps.imported)) return "existing";
     let session: SessionInfo;
     try {
       session = countSkippedLines(this.progress, ref, await parseSession(ref), (line) => this.log(line));
@@ -269,7 +268,7 @@ export class BackfillService {
     if (!whole) return "empty";
     const slug = savedPageSlug(ctx, ref.slugTool, session);
     // A session that failed before may have been saved after all (gbrain answered late): its page is not written again.
-    if (isRecheck && (await pageHoldsSession(mcp, slug, ref.sessionId))) return "existing";
+    if (isRecheck && !backfillSource(ref.tool).isImportOnly && (await pageHoldsSession(mcp, slug, ref.sessionId))) return "existing";
     if (!hasMore && (await isHeldByGbrainCapture(mcp, ref.tool, ref.sessionId, ref.startedAt))) return "existing";
     // A page of another session under the same name is a failure, not "already there"
     if (!(await isSameSession(mcp, slug, ref.sessionId))) throw new SessionReadError(m("backfill.nameTaken", { slug }));
@@ -334,7 +333,7 @@ export class BackfillService {
         const started = Date.now();
         const ended = await this.attempt(ref, ctx, mcp, existingIds, signal, true);
         if (ended === null) break;
-        if ("kind" in ended) resolveFailure(this.progress, this.emptyStamps, ref, failure, ended.kind);
+        if ("kind" in ended) resolveFailure(this.progress, this.stamps, ref, failure, ended.kind);
         else Object.assign(failure, { reason: errorMessage(ended.error), sessionId: ref.sessionId, profileId: ref.profileId });
         await this.pace(started, "kind" in ended && ended.kind === "imported", signal);
       }

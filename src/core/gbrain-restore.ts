@@ -4,15 +4,16 @@
 // Any failure before the read check puts the set-aside copy back. The backup folder is removed by the caller
 // (discardBackup) once the whole job is done.
 
-import { cpSync, existsSync, lstatSync, readlinkSync, rmSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { cpSync, existsSync, rmSync } from "node:fs";
+import { join, resolve, sep } from "node:path";
 import { inspectBrain } from "./brain.ts";
 import { describeRebind, rebindRelocatedSources } from "./brain-rebind.ts";
 import type { Ctx } from "./context.ts";
 import { errorMessage } from "./errors.ts";
 import { readJsonObject, stamp, writeJsonAtomic } from "./fsutil.ts";
-import { moveDir, type GbrainBackup } from "./gbrain-backup.ts";
+import { hasBrainCopy, moveDir, type GbrainBackup } from "./gbrain-backup.ts";
 import { makeGbrainRunner, type GbrainRunner } from "./gbrain.ts";
+import { folderToReplace, incomingPath, linkedBrainMessage } from "./linked-brain.ts";
 
 export interface RestoreOptions {
   gbrain?: GbrainRunner;
@@ -94,18 +95,6 @@ function freeAsideName(ctx: Ctx, path: string): string {
   return name;
 }
 
-/** The folder a linked brain points at: a restore replaces what is in it and the link stays. */
-function linkedTarget(path: string): string {
-  let target = path;
-  // A link to a link; bounded so a loop ends
-  for (let hop = 0; hop < 8 && lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink(); hop++) target = resolve(dirname(target), readlinkSync(target));
-  if (target !== path && !existsSync(dirname(target))) throw new Error(`${path} links to ${target}, which is not there; connect that disk and try again (nothing was changed)`);
-  return target;
-}
-
-/** Where a backup is copied before it takes the live path; a copy left by a cut restore is made again. */
-const incomingPath = (live: string) => `${live}.gbrain-dock-incoming`;
-
 interface Swap {
   live: string;
   /** Where the live folder went; null when there was none. */
@@ -140,9 +129,11 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
   const gbrain = opts.gbrain ?? makeGbrainRunner(ctx);
   // A backup of 0.16.2 may have lost its package folder to a half-done restore: the installed one stays then.
   const isPackageIncluded = existsSync(join(dir, "package"));
-  const isBrainIncluded = isUsableBrain(join(dir, "brain"));
-  // Resolved before anything moves
-  const brainLive = isBrainIncluded ? linkedTarget(manifest.brainDir) : manifest.brainDir;
+  const isBrainIncluded = hasBrainCopy(join(dir, "brain"));
+  // Resolved before anything moves: a linked brain is replaced where it really is, or nothing is
+  const replaced = isBrainIncluded ? folderToReplace(manifest.brainDir) : null;
+  if (replaced?.problem) throw new Error(linkedBrainMessage(manifest.brainDir, replaced.problem, replaced.target));
+  const brainLive = replaced?.folder ?? manifest.brainDir;
   const parts = [
     ...(isPackageIncluded ? [{ source: join(dir, "package"), live: manifest.globalDir }] : []),
     ...(isBrainIncluded ? [{ source: join(dir, "brain"), live: brainLive }] : []),

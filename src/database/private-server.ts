@@ -17,7 +17,7 @@ import { detectIndent, readJsonObject, readText, writeJsonAtomic } from "../core
 import { getSecret, isSecretLost, type KeychainProbe, setSecret } from "../core/secrets.ts";
 import { isDockCommand, realProcessOps } from "../serve/proc.ts";
 import { findFreePort } from "../serve/ports.ts";
-import { passwordlessUrl } from "./address.ts";
+import { passwordlessUrl, isThisComputer } from "./address.ts";
 import { readDatabaseUrl } from "./kept-copies.ts";
 import { checkDatabase, openByUrl, type DatabaseCheck } from "./checks.ts";
 import { checkThisComputer, type InstallDeps, installProgram, isProgramInstalled } from "./private-server-install.ts";
@@ -375,5 +375,5 @@ export function isOwnServerUrl(ctx: Ctx, databaseUrl: string): boolean {
   if (!record) return false;
   const read = readDatabaseUrl(databaseUrl);
   // Any port it ever had: taking another server for Dock's keeps a folder, the opposite deletes pages
-  return !!read && isThisPc(read.host) && [record.port, ...(record.earlierPorts ?? [])].includes(Number(read.port));
+  return !!read && isThisComputer(read.host.toLowerCase()) && [record.port, ...(record.earlierPorts ?? [])].includes(Number(read.port));
 }

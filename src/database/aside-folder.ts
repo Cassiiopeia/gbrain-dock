@@ -1,8 +1,9 @@
 // The folders Dock sets an old brain aside as: moving back (<brain>.on-postgres-<time>) and restoring
 // (<brain>.gbrain-dock-replaced-<time>).
 
-import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { isLink } from "../core/links.ts";
 
 const ASIDE_MARK = ".on-postgres-";
 export const REPLACED_MARK = ".gbrain-dock-replaced-";
@@ -24,7 +25,7 @@ export function replacedFolderPath(dir: string, now: Date): string {
 
 /** A linked brain is set aside beside the folder the link points at, so both places are looked in. */
 export function listAsideFolders(brainDir: string): { path: string; movedAt: Date }[] {
-  const isLinked = lstatSync(brainDir, { throwIfNoEntry: false })?.isSymbolicLink() === true && existsSync(brainDir);
+  const isLinked = isLink(brainDir) && existsSync(brainDir);
   const places = isLinked ? [brainDir, realpathSync(brainDir)] : [brainDir];
   return places.flatMap(asideFoldersBeside).sort((a, b) => b.movedAt.getTime() - a.movedAt.getTime());
 }

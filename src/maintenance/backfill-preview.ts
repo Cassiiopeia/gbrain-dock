@@ -9,6 +9,7 @@ import { hasSecret } from "../core/secrets.ts";
 import { inRange, ingestedSlugs, rangeOf, type PreviewRequest } from "./backfill-support.ts";
 import { discoverBackfillProfiles, listProfileSessions, type ProfileSource } from "./backfill-profiles.ts";
 import type { SessionRef } from "./backfill-sources/index.ts";
+import { hasGrownSinceImport, type SessionStamps } from "./backfill-state.ts";
 import { loadSessionRows } from "./captures.ts";
 import { countOffTimeSessions } from "./off-time.ts";
 import { readAutoSaveState } from "./auto-save-state.ts";
@@ -25,7 +26,7 @@ function storedPagesRoot(ctx: Ctx): string | null {
   }
 }
 
-export async function buildPreview(ctx: Ctx, request: PreviewRequest, emptyStamps: Record<string, string>): Promise<BackfillPreview> {
+export async function buildPreview(ctx: Ctx, request: PreviewRequest, stamps: SessionStamps): Promise<BackfillPreview> {
   const { range, retention } = rangeOf(ctx, request.from, request.to);
   const profiles = await discoverBackfillProfiles(ctx);
   const existingIds = new Set(loadSessionRows(ctx)?.rows.map((row) => row.sessionId));
@@ -46,8 +47,10 @@ export async function buildPreview(ctx: Ctx, request: PreviewRequest, emptyStamp
   }
   // Pages that leave turns out still have something to bring in
   for (const id of readAutoSaveState(ctx).partialIds) existingIds.delete(id);
+  // So does a conversation that went on after it was imported
+  for (const ref of unique.values()) if (hasGrownSinceImport(ref, stamps.imported)) existingIds.delete(ref.sessionId);
   const existing = [...unique.keys()].filter((id) => existingIds.has(id)).length;
-  const empty = [...unique.values()].filter((ref) => !existingIds.has(ref.sessionId) && emptyStamps[ref.sessionId] === ref.changeStamp).length;
+  const empty = [...unique.values()].filter((ref) => !existingIds.has(ref.sessionId) && stamps.empty[ref.sessionId] === ref.changeStamp).length;
   const offTimeSessions = await countOffTimeSessions(ctx, [...unique.values()].filter((ref) => !existingIds.has(ref.sessionId)));
   return {
     range,

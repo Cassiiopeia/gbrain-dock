@@ -1,23 +1,31 @@
 // A brain folder that is a link (~/.gbrain pointing at another folder or disk): a restore replaces what is in the
 // folder it points at and the link stays. Also finds a brain an earlier restore split between the two places.
 
-import { accessSync, constants, existsSync, lstatSync, readlinkSync, realpathSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { accessSync, constants, existsSync, readlinkSync, realpathSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { listAsideFolders, REPLACED_MARK } from "../database/aside-folder.ts";
 import { brainDir } from "./brain.ts";
 import type { Ctx } from "./context.ts";
+import { followLinks, isLink } from "./links.ts";
 
 export type LinkedBrainProblem = "missing" | "notWritable";
 
 export type BrainFolderToReplace = { folder: string; problem: null } | { folder: string; problem: LinkedBrainProblem; target: string };
 
-const isLink = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+/** Where a backup is copied before it takes the live path; a copy left by a cut restore is made again. */
+export const incomingPath = (live: string) => `${live}.gbrain-dock-incoming`;
 
 /** The folder a restore renames and fills; `problem` says why it must change nothing. */
-export function brainFolderToReplace(ctx: Pick<Ctx, "gbrainHome">): BrainFolderToReplace {
-  const brain = brainDir(ctx);
+export const brainFolderToReplace = (ctx: Pick<Ctx, "gbrainHome">): BrainFolderToReplace => folderToReplace(brainDir(ctx));
+
+/** The same for a brain folder named by its path (the one a backup was taken from). */
+export function folderToReplace(brain: string): BrainFolderToReplace {
   if (!isLink(brain)) return { folder: brain, problem: null };
-  if (!existsSync(brain)) return { folder: brain, problem: "missing", target: resolve(dirname(brain), readlinkSync(brain)) };
+  if (!existsSync(brain)) {
+    const target = linkTargetOf(brain);
+    // Also missing when a restore was cut between its two moves: then the copy it was bringing in is beside it
+    return existsSync(incomingPath(target)) ? { folder: target, problem: null } : { folder: brain, problem: "missing", target };
+  }
   const target = realpathSync(brain);
   try {
     accessSync(target, constants.W_OK);
@@ -29,6 +37,15 @@ export function brainFolderToReplace(ctx: Pick<Ctx, "gbrainHome">): BrainFolderT
   // The top folder of a disk cannot be renamed
   if (statSync(target).dev !== statSync(dirname(target)).dev) return { folder: brain, problem: "notWritable", target };
   return { folder: target, problem: null };
+}
+
+/** Where a link leads, for one that may lead nowhere; a loop answers with what the link says. */
+function linkTargetOf(link: string): string {
+  try {
+    return followLinks(link);
+  } catch {
+    return readlinkSync(link);
+  }
 }
 
 export const linkedBrainMessage = (brain: string, problem: LinkedBrainProblem, target: string): string =>
@@ -49,7 +66,7 @@ export function findSplitBrain(ctx: Pick<Ctx, "gbrainHome">): SplitBrain | null 
   if (!existsSync(brain) || isLink(brain)) return null;
   const setAsideLink = listAsideFolders(brain).find((aside) => aside.path.startsWith(`${brain}${REPLACED_MARK}`) && isLink(aside.path));
   if (!setAsideLink) return null;
-  const target = resolve(dirname(brain), readlinkSync(setAsideLink.path));
+  const target = linkTargetOf(setAsideLink.path);
   const pagesFolder = join(target, "content");
   // A target that is there without any pages folder was never written to by gbrain
   if (existsSync(target) && !existsSync(pagesFolder)) return null;

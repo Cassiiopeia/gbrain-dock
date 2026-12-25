@@ -7,7 +7,7 @@ import { join, sep } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { quoteName } from "../database/checks.ts";
 import { listAsideFolders } from "../database/aside-folder.ts";
-import { currentDatabaseName, damagedDatabaseFolders, knownDatabases } from "../database/kept-copies.ts";
+import { currentDatabaseName, damagedDatabaseFolders, isSettingsUnreadable, knownDatabases, readCurrentDatabase } from "../database/kept-copies.ts";
 import { isOwnServerUrl } from "../database/private-server.ts";
 import { holdsOwnBrain, privateDatabaseFolder } from "../database/private-server-uninstall.ts";
 import { defaultDocsFolderPath } from "../core/docs-default.ts";
@@ -135,22 +135,27 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   const ownDatabase = privateDatabaseFolder(ctx);
   const damaged = damagedDatabaseFolders(ctx);
   const hasOwnPages = (!!ownDatabase || damaged.length > 0) && holdsOwnBrain(ctx);
-  if (ownDatabase && choices.brain && !hasOwnPages) await add("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase);
-  else if (ownDatabase) await keep("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase, hasOwnPages ? "uninstall.reason.ownBrainInDatabase" : "uninstall.reason.privateKeptWithPassword");
+  // Settings that cannot say where the brain is keep Dock's database too: it may be the one in use
+  const current = readCurrentDatabase(ctx, brainDir);
+  // With no brain, no setting and no database on record there is no brain to lose
+  const isBrainPlaceUnknown = !current.isKnown && (exists(brainDir) || knownDatabases(ctx, brainDir).length > 0 || isSettingsUnreadable(ctx, brainDir));
+  const keptReason = isBrainPlaceUnknown ? "uninstall.reason.settingsUnreadable" : hasOwnPages ? "uninstall.reason.ownBrainInDatabase" : null;
+  if (ownDatabase && choices.brain && !keptReason) await add("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase);
+  else if (ownDatabase) await keep("private-database", m("uninstall.plan.privateDatabase", { product: DISPLAY_NAME }), ownDatabase, keptReason ?? "uninstall.reason.privateKeptWithPassword");
   // What a restore over that database set aside holds the same pages: it follows the same rule, copied before it goes
   for (const folder of damaged) {
     const label = m("uninstall.plan.damagedDatabase", { date: shortTime(folder.date) });
-    if (choices.brain && !hasOwnPages) {
+    if (choices.brain && !keptReason) {
       await add("damaged-database", label, folder.path);
       brainDeleteDirs.push(folder.path);
-    } else await keep("damaged-database", label, folder.path, hasOwnPages ? "uninstall.reason.ownBrainInDatabase" : "uninstall.reason.dataChoice");
+    } else await keep("damaged-database", label, folder.path, keptReason ?? "uninstall.reason.dataChoice");
   }
   // Deleting this folder takes away the right to write into the database the brain is in now; the backup keeps it
   const writerDatabase = brainDeleteDirs.some((dir) => brainDir === dir || brainDir.startsWith(dir + sep)) ? currentDatabaseName(brainDir) : null;
   for (const known of knownDatabases(ctx, brainDir)) {
     if (ownDatabase && known && isOwnServerUrl(ctx, known.url)) continue;
     // An address that cannot be read is neither printed nor turned into a DROP line: the password may be inside
-    const reason = known && choices.brain && !isOwnBrain
+    const reason = known && choices.brain && !isOwnBrain && current.isKnown
       ? m("uninstall.reason.dropYourself", { product: DISPLAY_NAME, statement: `DROP DATABASE ${quoteName(known.database)};` })
       : m("uninstall.reason.onServer", { product: DISPLAY_NAME });
     const note = known && known.name === writerDatabase ? ` ${m("uninstall.reason.writerInBackup", { dir: brainDir })}` : "";
@@ -173,6 +178,6 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
     else await keep("your-gbrain", m("uninstall.plan.yourGbrain"), null, "uninstall.reason.notCreatedByDock");
   }
 
-  const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDirs: brainDeleteDirs, databaseDir: choices.brain && !hasOwnPages ? ownDatabase : null }, { freeBytes: deps.freeBytes, sizeOf: deps.sizeOf });
+  const backup = await planBackup(ctx, { settings: choices.settings && !!state, brainDirs: brainDeleteDirs, databaseDir: choices.brain && !keptReason ? ownDatabase : null }, { freeBytes: deps.freeBytes, sizeOf: deps.sizeOf });
   return { deletes, keeps, backup, brainDeleteDirs };
 }

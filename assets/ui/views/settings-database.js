@@ -54,7 +54,8 @@ function newDatabaseRows() {
 }
 
 /** Databases and folders the moves left behind, with where they are; Dock deletes none of them. */
-function keptHtml({ databases, folders }) {
+function keptHtml({ databases, folders, isCurrentUnknown }) {
+  if (isCurrentUnknown) return sectionHtml({ title: t("database.kept.title"), id: "set-sec-database-kept" }, [note(`<div class="set-help">${esc(t("database.kept.unknown"))}</div>`)]);
   if (!databases.length && !folders.length) return "";
   const row = (icon, name, parts) => rowHtml({ icon, label: name, help: parts.filter(Boolean).join(" · ") });
   const rows = [
@@ -116,6 +117,8 @@ function newestBackupText(newest) {
 
 function bodyRows(view, ui) {
   const { run } = view;
+  // Where the brain is cannot be read: neither "built-in" nor a way to move is offered
+  if (view.isSettingsUnreadable) return [rowHtml({ icon: SETTING_ICONS.database, label: t("database.where"), help: t("database.settingsUnreadable"), chip: { text: t("database.unknown"), cls: "pill-err" } })];
   const where = rowHtml({ icon: SETTING_ICONS.database, label: t("database.where"), help: view.currentDatabase ? (view.isOwnServer ? t(view.ownServerProblem === null && !view.isOffByUser ? "database.private.current" : "database.private.currentStopped") : view.currentDatabase) : "", control: view.isSupported && view.engine === "pglite" && !ui.isFormOpen && !view.isInterrupted && !BUSY.has(run.phase) ? button("db-open", t("database.openForm")) : "", chip: { text: t(view.engine === "postgres" ? "database.postgres" : "database.builtIn") } });
   // Turned off by the person is not an error; a failed start says why, and a damaged one also leads to the backups. Both are offered everywhere, Windows too
   const ownRows = view.isOffByUser ? [note(`<div class="set-label">${esc(t("database.private.offByUser"))}</div><div class="set-help">${esc(t("database.private.offByUserBody"))}</div>`), actions(button("db-private-on", t("database.private.turnOn"), true))]

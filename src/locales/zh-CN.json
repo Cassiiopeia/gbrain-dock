@@ -689,6 +689,7 @@
   "uninstall.plan.privateDatabase": "本机上的大脑数据库（由 {product} 运行的 PostgreSQL）",
   "uninstall.plan.damagedDatabase": "恢复时移开的损坏数据库（{date}）",
   "uninstall.reason.ownBrainInDatabase": "其中有你自己大脑的页面，不会删除；打开它所需的密码也一并保留",
+  "uninstall.reason.settingsUnreadable": "仅凭大脑的设置无法判断正在使用哪个数据库，可能就是此数据库，因此不会删除；打开它所需的密码也一并保留",
   "uninstall.reason.privateKeptWithPassword": "连同打开它所需的密码一起保留：重新安装 {product} 并完成设置即可找回页面",
   "uninstall.plan.ollama": "gbrain-dock 安装的 Ollama 和语义搜索模型",
   "uninstall.plan.yourOllama": "你自己安装的 Ollama",

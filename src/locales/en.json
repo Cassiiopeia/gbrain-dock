@@ -865,5 +865,20 @@
   "update.error.restoreFailed": "restore failed (backup kept at {dir}): {error}",
   "update.error.restoredAtStart": "gbrain-dock stopped during the job; the backup was restored at the next start",
   "update.error.toolsStatusUpdate": "cannot read the harness status before the update: {error}",
-  "update.error.toolsStatusRollback": "cannot read the harness status before the rollback: {error}"
+  "update.error.toolsStatusRollback": "cannot read the harness status before the rollback: {error}",
+  "update.error.badSource": "updates are downloaded over https only, not from {url}",
+  "update.error.unreachable": "cannot reach {url}: {error}",
+  "update.error.redirects": "too many redirects from {url}",
+  "update.error.feedInvalid": "latest.json is invalid: {why}",
+  "update.error.feedNotJson": "latest.json is not JSON",
+  "update.error.appRejected": "the downloaded app was not installed: {why}",
+  "update.error.noPrevious": "{path} does not exist; nothing to roll back to",
+  "update.error.leftover": "an earlier update left files that cannot be removed ({files}); nothing was replaced",
+  "update.error.hash": "downloaded {file} has sha256 {actual}, latest.json says {expected}; nothing was replaced",
+  "update.error.dmgOpen": "the dmg cannot be opened: {output}",
+  "update.error.dmgCopy": "the app could not be copied out of the dmg: {output}",
+  "update.error.exchange": "cannot exchange {path} with the new version (the disk may not support it); nothing was replaced",
+  "update.error.notInstalled": "the update was not installed: {why}. The installed version stays; you can download the new one by hand from {page}",
+  "update.error.signatureMissing": "latest.json has no signature for {version} ({platform})",
+  "update.error.signatureMismatch": "the downloaded file does not match the release signature for {version} ({platform})"
 }

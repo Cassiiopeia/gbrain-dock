@@ -865,5 +865,20 @@
   "update.error.restoreFailed": "復元できませんでした（バックアップは {dir} に残っています）: {error}",
   "update.error.restoredAtStart": "処理中に gbrain-dock が停止したため、次の起動時にバックアップを復元しました",
   "update.error.toolsStatusUpdate": "更新前に AI ツールの接続状態を読み取れません: {error}",
-  "update.error.toolsStatusRollback": "ロールバック前に AI ツールの接続状態を読み取れません: {error}"
+  "update.error.toolsStatusRollback": "ロールバック前に AI ツールの接続状態を読み取れません: {error}",
+  "update.error.badSource": "更新は https でのみダウンロードします。このアドレスは使えません: {url}。更新元の設定を確認してください。",
+  "update.error.unreachable": "更新サーバー {url} に接続できません: {error}",
+  "update.error.redirects": "{url} からのリダイレクトが多すぎます。更新元のアドレスを確認してください。",
+  "update.error.feedInvalid": "更新情報（latest.json）が正しくありません: {why}",
+  "update.error.feedNotJson": "更新情報（latest.json）を読み取れません。更新元のアドレスを確認してください。",
+  "update.error.appRejected": "ダウンロードしたアプリはインストールしませんでした: {why}",
+  "update.error.noPrevious": "戻せる前のバージョンがありません: {path} がありません",
+  "update.error.leftover": "以前の更新が残したファイルを削除できないため、何も置き換えていません（{files}）",
+  "update.error.hash": "ダウンロードした {file} の sha256 は {actual} ですが、latest.json では {expected} です。何も置き換えていません。再試行してください",
+  "update.error.dmgOpen": "dmg を開けません: {output}",
+  "update.error.dmgCopy": "dmg からアプリをコピーできませんでした: {output}",
+  "update.error.exchange": "{path} を新しいバージョンと入れ替えられません（ディスクが対応していない可能性があります）。何も置き換えていません",
+  "update.error.notInstalled": "更新はインストールしませんでした: {why}。今のバージョンはそのままです。新しいバージョンは {page} から手動でダウンロードできます",
+  "update.error.signatureMissing": "{version}（{platform}）のリリース署名がありません",
+  "update.error.signatureMismatch": "ダウンロードしたファイルが {version}（{platform}）のリリース署名と一致しません"
 }

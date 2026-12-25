@@ -865,5 +865,20 @@
   "update.error.restoreFailed": "恢复失败（备份保留在 {dir}）：{error}",
   "update.error.restoredAtStart": "任务执行中 gbrain-dock 停止，已在下次启动时恢复备份",
   "update.error.toolsStatusUpdate": "更新前无法读取 AI 工具的连接状态：{error}",
-  "update.error.toolsStatusRollback": "回退前无法读取 AI 工具的连接状态：{error}"
+  "update.error.toolsStatusRollback": "回退前无法读取 AI 工具的连接状态：{error}",
+  "update.error.badSource": "更新只通过 https 下载，不能使用此地址：{url}。请检查更新地址设置。",
+  "update.error.unreachable": "无法连接更新服务器 {url}：{error}",
+  "update.error.redirects": "{url} 的重定向次数过多。请检查更新地址。",
+  "update.error.feedInvalid": "更新信息（latest.json）无效：{why}",
+  "update.error.feedNotJson": "无法读取更新信息（latest.json）。请检查更新地址。",
+  "update.error.appRejected": "未安装下载的应用：{why}",
+  "update.error.noPrevious": "没有可退回的旧版本：{path} 不存在",
+  "update.error.leftover": "之前的更新留下了无法删除的文件（{files}）；没有替换任何内容",
+  "update.error.hash": "下载的 {file} 的 sha256 为 {actual}，而 latest.json 中是 {expected}；没有替换任何内容。请重试",
+  "update.error.dmgOpen": "无法打开 dmg：{output}",
+  "update.error.dmgCopy": "无法从 dmg 中复制应用：{output}",
+  "update.error.exchange": "无法用新版本替换 {path}（磁盘可能不支持）；没有替换任何内容",
+  "update.error.notInstalled": "未安装更新：{why}。当前版本保持不变；可以从 {page} 手动下载新版本",
+  "update.error.signatureMissing": "{version}（{platform}）没有发布签名",
+  "update.error.signatureMismatch": "下载的文件与 {version}（{platform}）的发布签名不一致"
 }

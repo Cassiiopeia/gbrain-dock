@@ -2,9 +2,10 @@
 // Listed so a person can delete them; nothing here deletes anything.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import type { Ctx } from "../core/context.ts";
-import { writeTextAtomic } from "../core/fsutil.ts";
+import { configPath } from "../core/config.ts";
+import { readJsonObject, writeTextAtomic } from "../core/fsutil.ts";
 import { measureFolder } from "../onboarding/brain-discovery.ts";
 import { listAsideFolders } from "./aside-folder.ts";
 import { isThisComputer, type PostgresAddress, TLS_MODES } from "./address.ts";
@@ -33,6 +34,8 @@ export interface KeptFolder {
 export interface KeptCopies {
   databases: KeptDatabase[];
   folders: KeptFolder[];
+  /** The brain's settings cannot tell which database is in use, so there was something to list and none of it is */
+  isCurrentUnknown?: boolean;
 }
 
 interface Use {
@@ -131,7 +134,35 @@ function knownUses(ctx: Ctx, folders: { path: string; date: Date }[]): Map<strin
   return new Map<string, Use>([...fromFolders.reverse(), ...readHistory(ctx)].map((use) => [nameOf(use.url) ?? "", use]));
 }
 
-/** The brain's current database and every earlier one, for the uninstall plan. */
+/** A settings file that is there and cannot be read or parsed; a missing one is not. */
+const isUnreadable = (file: string) => existsSync(file) && readJsonObject(file).state !== "ok";
+
+/** Whether the brain's or Dock's own settings are there and cannot be read. */
+export const isSettingsUnreadable = (ctx: Ctx, brainDir: string): boolean => isUnreadable(join(brainDir, "config.json")) || isUnreadable(configPath(ctx.stateDir));
+
+export interface CurrentDatabase {
+  /** false: the settings cannot tell, so no database may be called a copy and none may be deleted */
+  isKnown: boolean;
+  /** host:port/database; null while the brain is in a local file */
+  name: string | null;
+  /** The local brain folder the settings name */
+  localPath: string | null;
+}
+
+/** Where the brain is now. A damaged Dock config counts too: the brain folder then falls back to another one. */
+export function readCurrentDatabase(ctx: Ctx, brainDir: string): CurrentDatabase {
+  const unknown = { isKnown: false, name: null, localPath: null };
+  const read = readJsonObject(join(brainDir, "config.json"));
+  if (read.state !== "ok" || isUnreadable(configPath(ctx.stateDir))) return unknown;
+  const { engine, database_url: url, database_path: path } = read.value as { engine?: string; database_url?: string; database_path?: string };
+  // A PostgreSQL brain with no address that can be read: a remote one, or a URL written another way
+  if (engine === "postgres" || url) {
+    const name = nameOf(url ?? "");
+    return name ? { isKnown: true, name, localPath: null } : unknown;
+  }
+  return engine === "pglite" ? { isKnown: true, name: null, localPath: path ?? null } : unknown;
+}
+
 /** The database the brain is in now; null while it is in a local file. */
 export function currentDatabaseName(brainDir: string): string | null {
   const current = brainConfig(brainDir);
@@ -149,12 +180,16 @@ export function knownDatabases(ctx: Ctx, brainDir: string): ({ name: string; dat
 }
 
 export async function listKeptCopies(ctx: Ctx, brainDir: string, password: string): Promise<KeptCopies> {
-  const current = brainConfig(brainDir);
-  const isOnPostgres = current?.engine === "postgres" && !!current.database_url;
-  const folders = keptFolders(brainDir, isOnPostgres);
+  const current = readCurrentDatabase(ctx, brainDir);
+  const isOnPostgres = current.name !== null;
+  const livePath = current.localPath ? resolve(current.localPath) : null;
+  // A folder the settings point into is the brain itself, whatever its name says
+  const folders = keptFolders(brainDir, isOnPostgres).filter((folder) => !(livePath && (livePath === resolve(folder.path) || livePath.startsWith(resolve(folder.path) + sep))));
   const uses = knownUses(ctx, folders);
-  if (isOnPostgres) uses.delete(nameOf(current.database_url!) ?? "");
-  const lastUrl = isOnPostgres ? current.database_url! : readHistory(ctx).at(-1)?.url;
+  // Nothing is called a copy while the one in use cannot be told apart
+  if (!current.isKnown) return { databases: [], folders: [], isCurrentUnknown: uses.size > 0 || folders.length > 0 || damagedDatabaseFolders(ctx).length > 0 };
+  if (current.name) uses.delete(current.name);
+  const lastUrl = isOnPostgres ? brainConfig(brainDir)?.database_url : readHistory(ctx).at(-1)?.url;
   const lastLogin = readDatabaseUrl(lastUrl ?? "")?.login;
   const sizeOf = async (use: Use) => (lastLogin && readDatabaseUrl(use.url)?.login === lastLogin ? databaseBytes(use.url, password).catch(() => use.bytes ?? null) : (use.bytes ?? null));
   const databases = await Promise.all([...uses].map(async ([name, use]) => ({ name, usedAt: use.usedAt, bytes: await sizeOf(use) })));

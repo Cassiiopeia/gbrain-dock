@@ -5,6 +5,24 @@
     "noCardReason": "The recommended values card shows itself on Settings when a recommendation changes.",
     "entries": [
       {
+        "kind": "improved",
+        "text": {
+          "en": "The dashboard is a short list: one line per healthy item, and only what needs attention opens with its fix.",
+          "ko": "대시보드를 짧은 목록으로 바꿨습니다. 정상 항목은 한 줄이고, 확인이 필요한 항목만 고치는 버튼과 함께 펼쳐집니다.",
+          "zh-CN": "仪表板改为简短列表：正常项目各占一行，只有需要处理的项目会展开并显示修复按钮。",
+          "ja": "ダッシュボードを短い一覧にしました。正常な項目は1行で、対応が必要な項目だけが修正ボタン付きで開きます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A damaged brain settings file shows as a problem with a way to the backups, not as the first setup.",
+          "ko": "브레인 설정 파일이 깨지면 첫 설치 화면 대신 문제로 표시하고 백업으로 안내합니다.",
+          "zh-CN": "大脑设置文件损坏时，会显示为问题并引导到备份，而不是进入首次设置。",
+          "ja": "ブレインの設定ファイルが壊れた場合、初期設定ではなく問題として表示し、バックアップへ案内します。"
+        }
+      },
+      {
         "kind": "new",
         "text": {
           "en": "When a new version changes a recommended value, Settings shows it next to your current value. Only what you press changes, and you can put it back.",

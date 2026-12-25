@@ -25,12 +25,13 @@ export const UNINSTALL_OPTIONS = [
 ] as const satisfies readonly { key: keyof UninstallChoices; flag: string; labelKey: string; locations: string[] }[];
 
 /** The label of a data choice with the product name filled in (the texts hold a {product} placeholder). */
-export function uninstallOptionLabel(option: (typeof UNINSTALL_OPTIONS)[number]): string {
-  return m(option.labelKey, { product: DISPLAY_NAME });
+export function uninstallOptionLabel(option: (typeof UNINSTALL_OPTIONS)[number], isBrainLinked = false): string {
+  // A linked brain folder stays where it is: the choice must not say the brain is gone for good
+  return m(option.key === "brain" && isBrainLinked ? "uninstall.option.brainLinked" : option.labelKey, { product: DISPLAY_NAME });
 }
 
 /** The window texts in the current language. */
-export function uninstallLabels(): Record<string, string> {
+export function uninstallLabels(isBrainLinked = false): Record<string, string> {
   return {
     title: m("uninstall.dialog.title", { product: DISPLAY_NAME }),
     heading: m("uninstall.dialog.heading"),
@@ -39,7 +40,7 @@ export function uninstallLabels(): Record<string, string> {
     keepNote: m("uninstall.dialog.keepNote"),
     wipeTitle: m("uninstall.dialog.wipeTitle"),
     wipeNote: m("uninstall.dialog.wipeNote"),
-    ...Object.fromEntries(UNINSTALL_OPTIONS.map((option) => [option.key, uninstallOptionLabel(option)])),
+    ...Object.fromEntries(UNINSTALL_OPTIONS.map((option) => [option.key, uninstallOptionLabel(option, isBrainLinked)])),
     summaryCount: m("uninstall.dialog.summaryCount"),
     ok: m("uninstall.dialog.ok"),
     cancel: m("uninstall.dialog.cancel"),
@@ -144,7 +145,7 @@ const KEEP_ALL: UninstallChoices = { settings: false, backups: false, brain: fal
  * Shows the window; null when cancelled or not on Windows. A window that cannot be shown (PowerShell blocked) answers
  * "keep all data", so Uninstall on a locked-down PC still removes the program. `showOllama` is false for the user's own Ollama.
  */
-export async function askUninstallChoices(showOllama = true): Promise<UninstallChoices | null> {
+export async function askUninstallChoices(showOllama = true, isBrainLinked = false): Promise<UninstallChoices | null> {
   if (process.platform !== "win32") return null;
   const encoded = Buffer.from(SCRIPT, "utf16le").toString("base64");
   try {
@@ -154,7 +155,7 @@ export async function askUninstallChoices(showOllama = true): Promise<UninstallC
       stderr: "ignore",
       env: {
         ...process.env,
-        GBRAIN_DOCK_UNINSTALL_LABELS: JSON.stringify(uninstallLabels()),
+        GBRAIN_DOCK_UNINSTALL_LABELS: JSON.stringify(uninstallLabels(isBrainLinked)),
         GBRAIN_DOCK_UNINSTALL_KEYS: showOllama ? "settings,backups,brain,ollama" : "settings,backups,brain",
         GBRAIN_DOCK_UNINSTALL_ICON: BRAND_PNG_BASE64[64],
       },

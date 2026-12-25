@@ -44,7 +44,7 @@ export function folderToReplace(brain: string): BrainFolderToReplace {
 }
 
 /** Where a link leads, for one that may lead nowhere; a loop answers with what the link says. */
-function linkTargetOf(link: string): string {
+export function linkTargetOf(link: string): string {
   try {
     return followLinks(link);
   } catch {

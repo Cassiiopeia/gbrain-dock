@@ -19,7 +19,7 @@ import { SingleFlight } from "../core/single-flight.ts";
 import { isInside } from "../maintenance/doc-discover-paths.ts";
 import { getSecret } from "../core/secrets.ts";
 import {
-  checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, createBackup, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
+  checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, clearMarkerOfRemovedBackup, createBackup, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
   isGbrainInstalledByDock, locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, restoreBackup,
   runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, writeInProgressMarker, recordGbrainUpdate, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
@@ -237,7 +237,6 @@ export class GbrainUpdater {
     if (this.progress) this.progress.phase = phase;
     if (note) steps.push(note);
   }
-
   private async startAndVerify(ctx: Ctx, input: VerifyInput, steps: string[]): Promise<void> {
     this.setPhase("start", steps);
     await this.deps.server.start();
@@ -262,6 +261,7 @@ export class GbrainUpdater {
     try {
       await this.deps.server.stop({ maintenance: true });
       const rebind = await restoreBackup(ctx, backup, { gbrain: this.runner(ctx) });
+      clearInProgressMarker(ctx);
       discardCopy(ctx, backup.dir);
       steps.push(`restored ${backup.manifest.build.version ?? "previous"} from backup${rebind ? ` (${rebind})` : ""}`);
       // The new version may have rewritten gbrain's blocks and hooks already: run the restored version's setup again.
@@ -302,13 +302,13 @@ export class GbrainUpdater {
     this.setPhase("backup", steps);
     let backup: GbrainBackup;
     try {
-      backup = await createBackup(ctx, location, "update");
-      writeInProgressMarker(ctx, backup, "update");
+      backup = await createBackup(ctx, location, "update", (made) => writeInProgressMarker(ctx, made, "update"));
       steps.push(`backup ${backup.dir}`);
       const pruned = pruneBackups(ctx, KEEP_BACKUPS);
       if (pruned.length) steps.push(`pruned ${pruned.length} old backup(s)`);
     } catch (e) {
       // The backup moves nothing irreversibly: report that the install did not start.
+      clearMarkerOfRemovedBackup(ctx);
       return result("aborted", `backup failed, nothing was changed: ${errorMessage(e)}`);
     }
     try {

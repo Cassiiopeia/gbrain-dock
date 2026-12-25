@@ -1385,6 +1385,8 @@
   "update.rollbackResult.kept": "以前のバージョンが動作しなかったため、すべて復元前の状態のままです。そのまま使えます。",
   "update.rollbackResult.notRestored": "復元に失敗し、前の状態を自動では戻せませんでした。バックアップは残っています。まず「以前のバージョンに戻す」を押してください。解決しない場合は、フィードバックを送ってください。",
   "update.rollbackResult.notRestoredNoRollback": "復元に失敗し、前の状態を自動では戻せませんでした。バックアップは残っています。下のボタンからお知らせください。",
+  "update.result.chooseAfterInterrupt": "中断されたアップデートがありましたが、その後ブレインが変更されたため、自動では元に戻していません。このまま使うか、ロールバックを押してアップデート前のバージョンとデータに戻してください。どちらかを選ぶまで自動アップデートは待機します。",
+  "update.result.replacedBrainKept": "復元前に使っていたブレインはここに残しています:",
   "update.resultDetails": "詳細",
   "update.trackStable": "最新の安定版（stable）を追跡します。",
   "update.tracking": "追跡対象",

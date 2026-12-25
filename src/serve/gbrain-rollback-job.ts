@@ -7,7 +7,7 @@ import { errorMessage } from "../core/errors.ts";
 import { writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import {
-  canReadBrain, createBackup, discardCopy, isUsableBrain, locateGbrainPackage, pruneBackups,
+  canReadBrain, clearInProgressMarker, createBackup, discardCopy, isUsableBrain, locateGbrainPackage, pruneBackups,
   readInstalledGbrain, restoreBackup, writeInProgressMarker, writeVersionRecord, KEEP_BACKUPS,
   type GbrainBackup, type GbrainBuild, type GbrainPackageLocation, type GbrainUpdateResult,
 } from "../core/gbrain-update.ts";
@@ -59,7 +59,8 @@ export async function runRollback(
     steps.push(`restored ${back.version ?? "previous"} from ${job.target.dir}${rebind ? ` (${rebind})` : ""}`);
     await run.startAndVerify(ctx, { ctx, expectedVersion: back.version, token: job.token, harnessBefore: job.harnessBefore }, steps);
     writeVersionRecord(ctx, { ref: back.ref ?? "unknown", commit: back.commit, version: back.version, installedAt: ctx.now().toISOString() });
-    // The whole job passed: the used backup goes.
+    // The whole job passed: the used backup goes (marker first, so no start restores a half-deleted one).
+    clearInProgressMarker(ctx);
     discardCopy(ctx, job.target.dir);
     pruneBackups(ctx, KEEP_BACKUPS);
   } catch (e) {

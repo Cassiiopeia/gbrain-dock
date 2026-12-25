@@ -647,6 +647,8 @@
   "update.step.restartingInstalled": "インストール済みの {product} から再起動します。",
   "window.01": "ブラウザーが開きませんでした。このアドレスを手動で開いてください: {url}",
   "window.02": "ウィンドウは開きましたが、ほかのウィンドウの後ろにあります。タスクバーでクリックしてください。",
+  "uninstall.brainAppeared": "別のプログラムがブレインの場所に新しいフォルダーを作りました。削除せずここに残しました: {setAside}（ブレインは元の場所: {dir}）",
+  "uninstall.error.brainNotBack": "ブレインのフォルダーを元の名前に戻せませんでした。別のプログラムが {dir} を使用しています。ブレインは {at} にそのまま残っています",
   "uninstall.error.brainHeld": "何も削除していません。{dir} のブレインは使用中です。{who} 閉じてから、もう一度アンインストールしてください。",
   "uninstall.error.heldBy": "使用中のプログラム: {names}。",
   "uninstall.error.holderUnknown": "どのプログラムかは Windows から通知されませんでした。そのフォルダー内で開いたターミナルやプログラムがあるだけでも起こります。",

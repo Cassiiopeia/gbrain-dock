@@ -647,6 +647,8 @@
   "update.step.restartingInstalled": "설치된 {product}로 다시 시작합니다.",
   "window.01": "브라우저가 열리지 않았어요. 이 주소를 직접 열어 주세요: {url}",
   "window.02": "창은 열렸지만 다른 창 뒤에 있어요. 작업 표시줄에서 눌러 주세요.",
+  "uninstall.brainAppeared": "다른 프로그램이 브레인 자리에 새 폴더를 만들었습니다. 지우지 않고 여기에 남겼습니다: {setAside} (브레인은 원래 자리: {dir})",
+  "uninstall.error.brainNotBack": "브레인 폴더를 원래 이름으로 되돌리지 못했습니다. 다른 프로그램이 {dir} 를 쓰고 있습니다. 브레인은 {at} 에 그대로 있습니다",
   "uninstall.error.brainHeld": "아무것도 지우지 않았습니다. {dir} 의 브레인을 다른 프로그램이 사용하고 있습니다. {who} 그 프로그램을 닫고 다시 제거해 주세요.",
   "uninstall.error.heldBy": "사용 중인 프로그램: {names}.",
   "uninstall.error.holderUnknown": "어떤 프로그램인지 Windows가 알려 주지 않았습니다. 그 폴더 안에서 연 터미널이나 프로그램만 있어도 그렇습니다.",

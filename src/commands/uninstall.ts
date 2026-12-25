@@ -5,6 +5,7 @@
 // The data stays unless chosen: --remove-data (gbrain-dock settings, API key, logs), --remove-brain (saved pages and memories),
 // --remove-ollama (Ollama and models). --ask opens a window to choose them (what the Uninstall button of Apps & features runs).
 
+import { makeAppLog } from "../core/app-log.ts";
 import { sessionCopiesRoot } from "../maintenance/session-copies.ts";
 import { runRecordedStep, startAction, type Action } from "../core/action-log.ts";
 import { spawn } from "node:child_process";
@@ -232,7 +233,7 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   }
   choices = { ...choices, ollama: choices.ollama && ollamaOwned };
   // A cut uninstall may have left a brain under its copying name: it is planned for under its own
-  if (ctx.apply) putBackCopiedBrains([ctx.gbrainHome, dockBrainHome(ctx)]);
+  const earlierAppeared = ctx.apply ? putBackCopiedBrains([ctx.gbrainHome, dockBrainHome(ctx)]).flatMap(({ dir, setAside }) => (setAside ? [{ dir, setAside }] : [])) : [];
   // One plan for the command, the settings screen and the Apps & features window (delete list, keep list with reasons, backup)
   const view = await buildUninstallPlan(ctx, choices, planDeps);
   const plan = { ...describe(choices, view), plan: view };
@@ -262,7 +263,11 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   try {
     if (view.backup.isNeeded) await runRecordedStep(record, "backup", () => runBackup(view.backup, copying?.at));
   } finally {
-    copying?.putBack();
+    // Also logged: a backup that fails ends the command before the problems are shown
+    for (const appeared of [...earlierAppeared, ...(copying?.putBack() ?? [])]) {
+      makeAppLog(ctx).info("uninstall", `a folder a program made under the brain's name is kept at ${appeared.setAside} (brain: ${appeared.dir})`);
+      problems.push(m("uninstall.brainAppeared", { ...appeared }));
+    }
   }
   // The database is dumped, not copied: a running server's folder would not open again. Failing stops here, nothing deleted
   const databaseSource = view.backup.sources.find((source) => source.label === "database");

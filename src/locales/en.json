@@ -647,6 +647,8 @@
   "update.step.restartingInstalled": "Restarting from the installed {product}.",
   "window.01": "The browser did not open. Open this address yourself: {url}",
   "window.02": "The window is open but stayed behind other windows. Click it on the taskbar.",
+  "uninstall.brainAppeared": "A program made a new folder where the brain belongs. It was not deleted and is kept at {setAside} (the brain is back at {dir})",
+  "uninstall.error.brainNotBack": "The brain folder could not take its name back: a program is using {dir}. The brain is unchanged at {at}",
   "uninstall.error.brainHeld": "Nothing was removed: the brain in {dir} is in use. {who} Close it, then uninstall again.",
   "uninstall.error.heldBy": "Held by {names}.",
   "uninstall.error.holderUnknown": "Windows did not say which program holds it; a terminal or program opened inside the folder is enough.",

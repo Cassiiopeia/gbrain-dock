@@ -13,6 +13,9 @@ export function explainIssue(issue) {
   // A rerun does not fix it: the reason is shown with a way to the settings
   const blocked = /^embed-blocked: (.+)$/.exec(issue);
   if (blocked) return { kind: "settings", text: blocked[1] };
+  // What the engine printed for a failed import: several lines are said in words (the output stays in the log), one line is shown
+  const output = /^import output: ([\s\S]*)$/.exec(issue);
+  if (output) return { kind: "log", text: output[1].includes("\n") ? t("folders.importProblem") : output[1] };
   if (/^embed: /.test(issue)) {
     return { kind: "resume", text: t("runAdvice.embedInterrupted") };
   }

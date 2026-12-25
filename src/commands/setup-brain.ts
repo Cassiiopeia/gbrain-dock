@@ -11,6 +11,7 @@ import { brainConfigPath, brainValue, desiredBrainAi, inspectBrain, SCHEMA_SIZIN
 import { configPath, type AppConfig } from "../core/config.ts";
 import { m } from "../core/i18n.ts";
 import { DockError } from "../core/contract.ts";
+import { errorMessage } from "../core/errors.ts";
 import { gbrainHomeOf, type Ctx } from "../core/context.ts";
 import { readUpdateState } from "../core/gbrain-update.ts";
 import { backupFile, detectIndent, readJsonObject, readText, setPointer, stamp, writeJsonAtomic } from "../core/fsutil.ts";
@@ -141,7 +142,13 @@ export async function initChosenBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<v
     await shareWithBrain(ctx);
     return initBrain(ctx, gbrain, own);
   }
-  if (newBrain === "existing" && url) return initBrain(ctx, gbrain, url, (await brainPages(url, databasePassword(ctx) ?? "")) !== null);
+  if (newBrain === "existing" && url) {
+    // The server is asked before gbrain is: off already, it needs the same words as a stop during the attach
+    const pages = await brainPages(url, databasePassword(ctx) ?? "").catch((error) => {
+      throw new Error(`${m("setup.attachFailed")} ${errorMessage(error)}`, { cause: error });
+    });
+    return initBrain(ctx, gbrain, url, pages !== null);
+  }
   await initBrain(ctx, gbrain);
 }
 

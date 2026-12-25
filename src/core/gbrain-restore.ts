@@ -11,7 +11,7 @@ import { describeRebind, rebindRelocatedSources } from "./brain-rebind.ts";
 import type { Ctx } from "./context.ts";
 import { errorMessage } from "./errors.ts";
 import { readJsonObject, stamp, writeJsonAtomic } from "./fsutil.ts";
-import { moveDir, type GbrainBackup } from "./gbrain-backup.ts";
+import { hasBrainCopy, moveDir, type GbrainBackup } from "./gbrain-backup.ts";
 import { makeGbrainRunner, type GbrainRunner } from "./gbrain.ts";
 
 export interface RestoreOptions {
@@ -131,7 +131,7 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
   const gbrain = opts.gbrain ?? makeGbrainRunner(ctx);
   // A backup of 0.16.2 may have lost its package folder to a half-done restore: the installed one stays then.
   const isPackageIncluded = existsSync(join(dir, "package"));
-  const isBrainIncluded = isUsableBrain(join(dir, "brain"));
+  const isBrainIncluded = hasBrainCopy(join(dir, "brain"));
   const parts = [
     ...(isPackageIncluded ? [{ source: join(dir, "package"), live: manifest.globalDir }] : []),
     ...(isBrainIncluded ? [{ source: join(dir, "brain"), live: manifest.brainDir }] : []),

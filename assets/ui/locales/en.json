@@ -1317,6 +1317,7 @@
   "update.pinned": "gbrain pinned to {channel}.",
   "update.retry": "Retry",
   "update.rollbackBtn": "Roll back to previous version",
+  "update.rollbackConfirm": "gbrain goes back to the copy made on {date}. A brain in the built-in database goes back with it: what was saved after that will not be in it. What you have now is copied first, so you can go back to it the same way. Pages in PostgreSQL stay as they are.",
   "update.rollbackStarted": "Rollback to the previous version started.",
   "update.rollingBack": "Rolling back",
   "update.phase.precheck": "Checking the new version",

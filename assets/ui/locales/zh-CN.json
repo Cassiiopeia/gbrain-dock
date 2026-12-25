@@ -1317,6 +1317,7 @@
   "update.pinned": "已将 gbrain 版本固定为 {channel}。",
   "update.retry": "重试",
   "update.rollbackBtn": "回滚到上一版本",
+  "update.rollbackConfirm": "gbrain 将回到 {date} 制作的副本。内置数据库中的大脑会一起回退：之后保存的内容将不在大脑中。当前状态会先被复制，因此可以用同样的方法再回来。PostgreSQL 中的页面保持不变。",
   "update.rollbackStarted": "已开始回滚到上一版本。",
   "update.rollingBack": "回滚中",
   "update.phase.precheck": "正在检查新版本",

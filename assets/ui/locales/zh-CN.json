@@ -1391,6 +1391,7 @@
   "update.result.chooseAfterInterrupt": "上次更新被中断，但此后大脑已有变化，因此没有自动恢复。可以继续照常使用，或点击回滚返回更新前的版本和数据。在您选择之前，自动更新会等待。",
   "update.result.replacedBrainKept": "恢复前使用的大脑保留在这里：",
   "update.result.databaseNotRestored": "数据库没有恢复。如果新版本更改过它，请在设置的备份中恢复“{name}”。",
+  "update.result.restoredWithoutDatabase": "更新失败，已恢复之前的 gbrain 版本和大脑文件夹。",
   "update.resultDetails": "详情",
   "update.trackStable": "已改为跟踪最新稳定版(stable)。",
   "update.tracking": "跟踪目标",

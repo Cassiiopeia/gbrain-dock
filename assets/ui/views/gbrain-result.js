@@ -12,9 +12,11 @@ const FAILED_STEPS = new Set(["install", "migrate", "start", "verify", "harness"
 const REASON_MAX_CHARS = 200;
 
 /** Picks the sentence by what the engine guarantees for that state. */
-function resultMessageKey({ action, state, steps = [], failedPhase }, canRollback) {
+function resultMessageKey({ action, state, steps = [], failedPhase, unrestoredDatabaseBackup }, canRollback) {
   const prefix = action === "rollback" ? "update.rollbackResult" : "update.result";
   if (state === "aborted") return `${prefix}.aborted`;
+  // Not "your data is back": the database line under it says what is not
+  if (state === "rolled_back" && unrestoredDatabaseBackup) return "update.result.restoredWithoutDatabase";
   if (state === "rolled_back") return FAILED_STEPS.has(failedPhase) ? "update.result.restoredAt" : "update.result.restored";
   // "failed": either the earlier state was put back, or restoring it failed and only the backup folder is certain.
   if (isRestoreBroken({ state, steps })) return canRollback ? `${prefix}.notRestored` : `${prefix}.notRestoredNoRollback`;

@@ -1391,6 +1391,7 @@
   "update.result.chooseAfterInterrupt": "중단된 업데이트가 있었지만 그 뒤에 브레인이 바뀌어 자동으로 되돌리지 않았습니다. 지금 그대로 쓰거나, '이전 버전으로 되돌리기'를 눌러 그 업데이트 전의 버전과 데이터로 돌아가세요. 업데이트나 되돌리기로 정하기 전까지 자동 업데이트는 기다립니다.",
   "update.result.replacedBrainKept": "되돌리기 전에 쓰던 브레인은 여기에 남겨 두었습니다:",
   "update.result.databaseNotRestored": "데이터베이스는 되돌리지 않았습니다. 새 버전이 바꿨다면 설정의 백업에서 ‘{name}’ 백업을 복원하세요.",
+  "update.result.restoredWithoutDatabase": "업데이트에 실패해 이전 gbrain 버전과 브레인 폴더를 되돌렸습니다.",
   "update.resultDetails": "자세히",
   "update.trackStable": "최신 안정 버전(stable) 추적으로 변경했습니다.",
   "update.tracking": "추적 대상",

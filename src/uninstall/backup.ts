@@ -32,6 +32,8 @@ export interface BackupPlan {
   sources: BackupSource[];
   /** Bytes the copy takes (without margin). */
   bytes: number;
+  /** Free bytes the copy asks for (copy plus margin): the number a refusal names. */
+  neededBytes: number;
   /** Free bytes on the disk that holds the backup; null when the system does not tell. */
   freeBytes: number | null;
   /** True when something is deleted that is worth a copy. */
@@ -59,8 +61,10 @@ export function freeBytesAt(path: string): number | null {
   }
 }
 
+export const neededBackupBytes = (bytes: number): number => Math.ceil(bytes + Math.max(bytes * BACKUP_SPACE_MARGIN_RATIO, BACKUP_SPACE_MARGIN_BYTES));
+
 export function isBackupSpaceEnough(bytes: number, freeBytes: number | null): boolean {
-  return freeBytes === null || bytes + Math.max(bytes * BACKUP_SPACE_MARGIN_RATIO, BACKUP_SPACE_MARGIN_BYTES) <= freeBytes;
+  return freeBytes === null || neededBackupBytes(bytes) <= freeBytes;
 }
 
 const sumOf = (readings: SizeReading[]) => readings.reduce<number>((total, reading) => total + (reading.bytes ?? 0), 0);
@@ -92,7 +96,7 @@ export async function planBackup(ctx: Ctx, wants: { settings: boolean; brainDirs
   const freeBytes = (deps.freeBytes ?? freeBytesAt)(dir);
   const isSizePending = readings.some((reading) => reading.isPending);
   const isSizeFailed = !isSizePending && readings.some((reading) => reading.isFailed);
-  return { dir, sources, bytes, freeBytes, isNeeded: sources.length > 0, isEnoughSpace: isBackupSpaceEnough(bytes, freeBytes), ...(isSizePending && { isSizePending: true as const }), ...(isSizeFailed && { isSizeFailed: true as const }) };
+  return { dir, sources, bytes, neededBytes: neededBackupBytes(bytes), freeBytes, isNeeded: sources.length > 0, isEnoughSpace: isBackupSpaceEnough(bytes, freeBytes), ...(isSizePending && { isSizePending: true as const }), ...(isSizeFailed && { isSizeFailed: true as const }) };
 }
 
 // Sockets cannot be copied, and Windows refuses even lstat on the live PGlite one: left out by name, wherever

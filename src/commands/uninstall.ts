@@ -221,7 +221,7 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   if (!ctx.apply) return ok("uninstall", "plan", plan, { next: "gbrain-dock uninstall --apply" });
   if (ctx.isolated) throw new DockError("isolated_registry", "uninstall is not applied in an isolated (--home) run: the registry is shared with the real user", "run without --home");
   // Nothing is deleted when the copy of what goes does not fit; the copy is made first, while the connection records still exist
-  if (view.backup.isNeeded && !view.backup.isEnoughSpace) throw new DockError("not_enough_disk_space", m("uninstall.error.diskSpace", { needed: String(view.backup.bytes), free: String(view.backup.freeBytes ?? 0), dir: view.backup.dir }), "free disk space or run without deleting the data");
+  if (view.backup.isNeeded && !view.backup.isEnoughSpace) throw new DockError("not_enough_disk_space", m("uninstall.error.diskSpace", { needed: String(view.backup.neededBytes), free: String(view.backup.freeBytes ?? 0), dir: view.backup.dir }), "free disk space or run without deleting the data");
   const problems: string[] = [];
   let record: Action | null = startAction(ctx, "uninstall", { ...choices });
   const attempt = async (label: string, run: () => Promise<unknown>): Promise<boolean> => {

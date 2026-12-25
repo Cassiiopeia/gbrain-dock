@@ -11,6 +11,8 @@ export interface DocsSubfolder {
   lastIndexedAt: string | null;
   status: DocsFolderState;
   error?: string;
+  /** The error says in words that the folder, or a part of it, could not be read. */
+  isUnreadable?: boolean;
   /** Documents changed since the last import. */
   changed?: boolean;
 }
@@ -31,6 +33,8 @@ export interface DocsFolderEntry {
   /** indexing when any folder is, else error when any folder failed (or a pattern matches none), else idle. */
   status: DocsFolderState;
   error?: string;
+  /** The error says in words that the folder, or a part of it, could not be read. */
+  isUnreadable?: boolean;
   /** Folders with documents changed since their last import (waiting for the next run). */
   changedCount?: number;
   folders: DocsSubfolder[];

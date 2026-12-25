@@ -17,7 +17,8 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { MaintenanceQueue } from "../serve/queue.ts";
 import { embedProgress, progressText } from "./progress-eta.ts";
-import { changedTargets, EMBED_ARGS, ingestTargets, maintenanceLogPath, markFailed, markImported, markUnchanged, runCliStep, runImportStep } from "./ingest.ts";
+import { unreadableText } from "./folder-read.ts";
+import { changedTargets, EMBED_ARGS, ingestTargets, maintenanceLogPath, markFailed, markImported, markUnchanged, markUnreadable, runCliStep, runImportStep } from "./ingest.ts";
 import type { McpClient } from "./mcp-client.ts";
 import { nextRunAt } from "./schedule.ts";
 import { ensureSources } from "./sources.ts";
@@ -207,14 +208,22 @@ export class MaintenanceRunner {
 
   /** The part that needs the brain to itself: one queue job, so the server stops once for every import and the embed. */
   private async cliJob(ctx: Ctx, run: MaintenanceRun, steps: Set<MaintenanceStepName>, request: RunRequest, logPath: string): Promise<void> {
-    const plan = steps.has("import") ? changedTargets(ctx, ingestTargets(ctx.config, { source: request.source, folder: request.folder })) : { changed: [], unchanged: [], missing: [] };
+    const plan = steps.has("import") ? changedTargets(ctx, ingestTargets(ctx.config, { source: request.source, folder: request.folder })) : { changed: [], unchanged: [], missing: [], unreadable: [] };
     run.importing = plan.changed.map(({ source, folder }) => ({ source, folder }));
     markUnchanged(ctx, plan.unchanged);
     for (const target of plan.missing) {
       // The folder list shows it as missing; a folder that is gone is not a problem of this run.
       markFailed(ctx, target, m("runner.01"));
     }
-    if (steps.has("import") && !plan.changed.length) {
+    for (const target of plan.unreadable) {
+      const reason = unreadableText(target.unreadable);
+      markUnreadable(ctx, target, reason, { partFingerprint: target.partFingerprint });
+      const step = pushStep(run, "import");
+      step.result = "failed";
+      step.detail = `${target.source}: ${target.folder}`;
+      run.issues.push(`${target.folder}: ${reason}`);
+    }
+    if (steps.has("import") && !plan.changed.length && !plan.unreadable.length) {
       const step = pushStep(run, "import");
       step.result = "skipped";
       step.detail = plan.unchanged.length ? m("runner.noChanges", { count: plan.unchanged.length }) : m("runner.noFolders");
@@ -246,6 +255,16 @@ export class MaintenanceRunner {
           if (!outcome.ok && !outcome.counts && outcome.result !== "timeout" && outcome.result !== "cancelled") outcome = await importOnce();
           Object.assign(step, stepView(outcome), { detail: `${target.source}: ${target.folder}${outcome.detail ? ` (${outcome.detail})` : ""}` });
           importedFiles += (outcome.counts?.imported ?? 0) + (outcome.counts?.unchanged ?? 0);
+          // The report counts what was read; what was not is the reason to show, unless the import itself broke
+          if (target.unreadable && (outcome.ok || (outcome.counts && !outcome.isCapacityRefused))) {
+            const reason = unreadableText(target.unreadable);
+            // gbrain counts every path it could not read as failed; more than those means a document failed, which is tried again
+            const isPartImported = outcome.ok || (outcome.counts?.failed ?? 0) <= target.unreadable.count;
+            markUnreadable(ctx, target, reason, { counts: outcome.counts, docCount: target.docCount, partFingerprint: isPartImported ? target.fingerprint : undefined });
+            importFailures.push(reason);
+            run.issues.push(`${target.folder}: ${reason}`);
+            continue;
+          }
           if (outcome.ok) markImported(ctx, target, target.fingerprint, target.docCount, outcome.counts);
           else markFailed(ctx, target, outcome.issue ?? outcome.result, outcome.counts, target.docCount);
           if (!outcome.ok && outcome.result !== "cancelled") importFailures.push(outcome.issue ?? outcome.result);

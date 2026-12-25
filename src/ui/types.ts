@@ -1,4 +1,5 @@
 import type { FeatureViewMethods } from "./types-features.ts";
+import type { RecommendedViewMethods } from "./types-recommended.ts";
 import type { AutoSaveStatus } from "../core/contract-backfill.ts";
 export type { FeatureViewMethods };
 import type { BackupViewMethods } from "./types-backup.ts";
@@ -283,7 +284,7 @@ export interface LlmState {
 }
 
 /** Contract implemented by either the live engine or the in-memory mock store. */
-export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods, ShellPathViewMethods, SettingsResetMethods, DatabaseViewMethods, BackupViewMethods {
+export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, LogViewMethods, MemoryViewMethods, BrainViewMethods, FirstSetupViewMethods, SetupViewMethods, FeedbackViewMethods, BackfillViewMethods, ActivityViewMethods, WindowViewMethods, MetricsViewMethods, ShellPathViewMethods, SettingsResetMethods, DatabaseViewMethods, BackupViewMethods, RecommendedViewMethods {
   getFeatures(): Promise<UiFeatures>;
   getStatus(): Promise<SystemStatus>;
   controlServer(action: "start" | "restart"): Promise<SystemStatus>;

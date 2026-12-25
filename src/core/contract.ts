@@ -229,6 +229,8 @@ export interface DocsTargetStatus {
   /** Last successful import, or the last run that found it unchanged. */
   lastIndexedAt: string | null;
   error: string | null;
+  /** The error is a folder that could not be read, whole or in part; the text is ready to show. */
+  isUnreadable?: boolean;
   /** Documents changed since the last import (the next run will import them); false while indexing, on error or when missing. */
   changed: boolean;
 }

@@ -29,11 +29,11 @@ import { mockUpdateMethods } from "./store-update.ts";
 import { applyRecallPatch, applyScheduleSettings, SEED_API_KEY, SEED_LOGS, seedMockData } from "./store-fixtures.ts";
 import { mockGbrainUpdateMethods } from "./store-gbrain-update.ts";
 import { mockDatabaseMethods } from "./database.ts";
+import { mockRecommendedMethods } from "./recommended.ts";
 import { mockFirstSetupMethods, mockLegacyNoticeMethods } from "./first-setup.ts";
 import { mockFlowMethods } from "./store-flow.ts";
 import { buildMockPlan } from "./store-plan.ts";
 import { m, setLanguage } from "../../core/i18n.ts";
-
 /** Everything one mock adapter remembers between calls. */
 export interface MockState {
   serverState: ServiceHealth;
@@ -372,7 +372,7 @@ export function createMockAdapter(opts: { now?: () => number; firstRun?: boolean
   const setup = mockSetupAndBrains(!!opts.firstRun, harnessMethods(state).listHarnesses);
   const server = serverMethods(state, setup.listBrains);
   return {
-    ...setup, ...mockFirstSetupMethods(), ...mockDatabaseMethods(), ...mockLegacyNoticeMethods(state.harnesses, !!opts.firstRun), ...server,
+    ...setup, ...mockFirstSetupMethods(), ...mockDatabaseMethods(), ...mockRecommendedMethods(), ...mockLegacyNoticeMethods(state.harnesses, !!opts.firstRun), ...server,
     ...mockOpsMethods({
       serverLogs: () => [...state.logs],
       log: (level, source, message) => pushLog(state, level, source, message),

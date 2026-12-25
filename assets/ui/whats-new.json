@@ -1,5 +1,48 @@
 [
   {
+    "version": "0.40.4",
+    "date": "2026-12-25",
+    "noCardReason": "The recommended values card shows itself on Settings when a recommendation changes.",
+    "entries": [
+      {
+        "kind": "new",
+        "text": {
+          "en": "When a new version changes a recommended value, Settings shows it next to your current value. Only what you press changes, and you can put it back.",
+          "ko": "새 버전에서 권장값이 바뀌면 설정 화면에 지금 값과 함께 보여 줍니다. 누른 것만 바뀌고 되돌릴 수 있습니다.",
+          "zh-CN": "新版本更改推荐值时，设置页会将其与当前值一起显示。只更改你点击的项目，并且可以恢复。",
+          "ja": "新しいバージョンで推奨値が変わると、設定画面に現在の値と並べて表示します。押した項目だけが変わり、元に戻せます。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "New drawings for the first run, the guide and empty screens.",
+          "ko": "첫 실행, 안내, 빈 화면의 그림을 새로 그렸습니다.",
+          "zh-CN": "首次运行、引导和空白页面换上了新插图。",
+          "ja": "初回起動、ガイド、空の画面のイラストを新しくしました。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "The backup section says to keep a copy of your backups on another disk and shows where they are.",
+          "ko": "백업 화면에서 백업을 다른 곳에도 두라고 안내하고 폴더를 보여 줍니다.",
+          "zh-CN": "备份部分提示将备份另存一份，并显示所在文件夹。",
+          "ja": "バックアップ欄で別の場所にもコピーを残すよう案内し、フォルダーを表示します。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A document folder that cannot be read shows the reason and the last count instead of 0 documents.",
+          "ko": "읽지 못하는 문서 폴더는 0개 대신 이유와 마지막 문서 수를 보여 줍니다.",
+          "zh-CN": "无法读取的文档文件夹会显示原因和上次的数量，而不是 0 个。",
+          "ja": "読み取れない文書フォルダーは、0件ではなく理由と前回の件数を表示します。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.40.3",
     "date": "2026-12-25",
     "entries": [

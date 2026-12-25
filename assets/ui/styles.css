@@ -1656,3 +1656,9 @@ ul.dash-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .art-dark, [data-theme="dark"] .art-light { display: none; }
 [data-theme="dark"] .art-dark { display: inline; }
 .art-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+
+/* Recommended values card on Settings. */
+.rec-card { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-color: var(--accent); background: var(--accent-soft); }
+.rec-text { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
+.rec-text small { color: var(--text-muted); }
+.rec-table .rec-new { color: var(--accent); font-weight: 700; }

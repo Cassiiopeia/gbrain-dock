@@ -21,6 +21,7 @@ import { autostartChoicePath, setAutostart, type RegRunner } from "../core/autos
 import { bunPathRecordPath, removeBunPath, type BunPathDeps } from "../core/bun-path.ts";
 import { readShellPathRecord, removeShellPath } from "../core/shell-path.ts";
 import { isSameFile } from "../core/same-file.ts";
+import { isLink } from "../core/links.ts";
 import { installLayout } from "../core/update.ts";
 import { moveBrainsAside, putBackCopiedBrains } from "../uninstall/brain-aside.ts";
 import { headlessCommand } from "../core/headless.ts";
@@ -56,7 +57,7 @@ export interface UninstallDeps {
   removeHarness?: (ctx: Ctx) => Promise<void>;
   stopServe?: (ctx: Ctx) => Promise<void>;
   /** The choice window (tests pass an answer). */
-  askChoices?: (showOllama: boolean) => Promise<UninstallChoices | null>;
+  askChoices?: (showOllama: boolean, isBrainLinked: boolean) => Promise<UninstallChoices | null>;
   /** Whether the Ollama on this PC is the one gbrain-dock extracted (tests pass an answer). */
   ollamaOwned?: boolean;
   /** Deletes a data folder (tests pass a recorder); Ollama is stopped first. */
@@ -211,7 +212,7 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
       m("uninstall.step.files", { dir: platform.isMac ? [...bundles, layout.dir].join(", ") : layout.dir }),
       ...(c.settings ? [m("uninstall.step.settings", { product: DISPLAY_NAME, dir: ctx.stateDir })] : []),
       ...(c.backups ? [m("uninstall.step.backups", { dir: gbrainBackupRoot(ctx) })] : []),
-      ...view.brainDeleteDirs.map((dir) => m("uninstall.step.brain", { dir })),
+      ...view.brainDeleteDirs.map((dir) => m(isLink(dir) ? "uninstall.step.brainLink" : "uninstall.step.brain", { dir })),
       ...view.deletes.filter((item) => item.id === "private-database").map((item) => m("uninstall.step.brain", { dir: item.path ?? "" })),
       ...(c.ollama ? [m("uninstall.step.ollama", { dirs: ollamaDirs.join(", ") })] : []),
     ],
@@ -219,7 +220,7 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
       c.settings ? null : m("uninstall.keep.settings", { product: DISPLAY_NAME, dir: ctx.stateDir }),
       c.backups ? null : m("uninstall.keep.backups", { dir: gbrainBackupRoot(ctx) }),
       ...view.keeps.filter((item) => item.id === "brain" || item.id === "brain-copy").map((item) => m("uninstall.keep.brain", { dir: item.path ?? "" })),
-      ...view.keeps.filter((item) => item.id === "set-aside" || item.id === "your-set-aside").map((item) => m("uninstall.keep.setAside", { label: item.label, dir: item.path ?? "", reason: item.reason })),
+      ...view.keeps.filter((item) => item.id === "brain-target" || item.id === "set-aside" || item.id === "your-set-aside").map((item) => m("uninstall.keep.setAside", { label: item.label, dir: item.path ?? "", reason: item.reason })),
       ...view.keeps.filter((item) => item.id === "private-database").map((item) => m("uninstall.keep.setAside", { label: item.label, dir: item.path ?? "", reason: item.reason })),
       ...view.keeps.filter((item) => item.id === "database").map((item) => m("uninstall.keep.database", { database: item.label, reason: item.reason })),
       c.ollama ? null : ollamaOwned ? m("uninstall.keep.ollama") : m("uninstall.keep.ollamaOwn"),
@@ -227,7 +228,7 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
     files,
   });
   if (ctx.apply && args.flags.ask === true) {
-    const answer = await (deps.askChoices ?? askUninstallChoices)(ollamaOwned);
+    const answer = await (deps.askChoices ?? askUninstallChoices)(ollamaOwned, isLink(join(ctx.gbrainHome, ".gbrain")));
     if (!answer) return ok("uninstall", "cancelled", describe(choices, await buildUninstallPlan(ctx, choices, planDeps)), { apply: false });
     choices = answer;
   }

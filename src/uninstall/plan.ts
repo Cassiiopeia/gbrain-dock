@@ -14,6 +14,8 @@ import { defaultDocsFolderPath } from "../core/docs-default.ts";
 import { findGbrainCli } from "../core/gbrain.ts";
 import { isGbrainInstallRunByDock } from "../core/gbrain-install-record.ts";
 import { m } from "../core/i18n.ts";
+import { linkTargetOf } from "../core/linked-brain.ts";
+import { isLink } from "../core/links.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
@@ -112,10 +114,21 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
   const dockBrains: { id: string; label: string; path: string }[] = [];
   if (brain && !isUsedBrainInHome) dockBrains.push({ id: "brain", label: "uninstall.plan.brain", path: brain.ref });
   if (hasBrainHome) dockBrains.push(isUsedBrainInHome ? { id: "brain", label: "uninstall.plan.brain", path: brainHome } : { id: "brain-copy", label: "uninstall.plan.brainCopy", path: brainHome });
+  // The folder a linked brain points at is never deleted (another disk or folder): listed as kept, with where it is
+  const keepLinkTarget = async (link: string) => {
+    const target = linkTargetOf(link);
+    await keep("brain-target", m("uninstall.plan.brainTarget"), target, exists(target) ? "uninstall.reason.linkedBrain" : "uninstall.reason.linkedBrainAway");
+  };
   for (const item of dockBrains) {
-    if (choices.brain) await add(item.id, m(item.label), item.path);
-    else await keep(item.id, m(item.label), item.path, "uninstall.reason.dataChoice");
+    if (!choices.brain) await keep(item.id, m(item.label), item.path, "uninstall.reason.dataChoice");
+    else if (isLink(item.path)) {
+      // Only the link goes: no size is freed
+      deletes.push({ id: item.id, label: m("uninstall.plan.brainLink"), path: item.path, bytes: null });
+      await keepLinkTarget(item.path);
+    } else await add(item.id, m(item.label), item.path);
   }
+  // A link to a folder that is not there is left as it is, and the screen still says where the brain is
+  if (isLink(brainDir) && !exists(brainDir)) await keepLinkTarget(brainDir);
   const brainDeleteDirs = choices.brain ? dockBrains.map((item) => item.path) : [];
   // Folders moving back left beside the brain. A brain inside Dock's own folder takes them with that folder.
   for (const aside of isUsedBrainInHome ? [] : listAsideFolders(brainDir)) {
@@ -151,7 +164,7 @@ export async function buildUninstallPlan(ctx: Ctx, choices: UninstallChoices, de
     } else await keep("damaged-database", label, folder.path, keptReason ?? "uninstall.reason.dataChoice");
   }
   // Deleting this folder takes away the right to write into the database the brain is in now; the backup keeps it
-  const writerDatabase = brainDeleteDirs.some((dir) => brainDir === dir || brainDir.startsWith(dir + sep)) ? currentDatabaseName(brainDir) : null;
+  const writerDatabase = brainDeleteDirs.some((dir) => !isLink(dir) && (brainDir === dir || brainDir.startsWith(dir + sep))) ? currentDatabaseName(brainDir) : null;
   for (const known of knownDatabases(ctx, brainDir)) {
     if (ownDatabase && known && isOwnServerUrl(ctx, known.url)) continue;
     // An address that cannot be read is neither printed nor turned into a DROP line: the password may be inside

@@ -18,7 +18,7 @@ function statusRows(run) {
   if (BUSY.has(run.phase) && run.isWaitingServer) return [note(help(t("backup.waitingServer")))];
   if (BUSY.has(run.phase)) return [note(help(t(run.phase === "restoring" ? "backup.restoring" : run.step === "check" ? "backup.checking" : "backup.copying")))];
   if (run.phase === "failed") {
-    const reason = run.refusal ? help(t(`backup.reason.${run.refusal.reason}`, run.refusal.values)) : `${help(t("database.failedOther"))}<details class="set-more"><summary class="muted">${esc(t("database.lossDetails"))}</summary><div class="muted">${esc(run.error ?? "")}</div></details>`;
+    const reason = run.refusal ? help(t(`backup.reason.${run.refusal.reason}`, run.refusal.values)) : `${help(t("database.failedOther"))}<details class="set-more"><summary class="muted">${esc(t("update.resultDetails"))}</summary><div class="muted">${esc(run.error ?? "")}</div></details>`;
     return [note(`<div class="set-label">${esc(t(`backup.failed.${run.action}`))}</div>${reason}`)];
   }
   if (run.phase !== "done") return [];

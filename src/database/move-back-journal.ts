@@ -10,6 +10,8 @@ import { realPathOf } from "./move-back-sources.ts";
 import { readJsonObject, writeTextAtomic } from "../core/fsutil.ts";
 import { isDockCommand, realProcessOps, type ProcessOps } from "../serve/proc.ts";
 import { type FolderMark, restoreFolderMarks } from "./move-back-sources.ts";
+import { listAsideFolders } from "./aside-folder.ts";
+import { brainDir } from "../core/brain.ts";
 
 export interface Journal {
   /** The Dock process doing the move: while it lives, nobody else may touch the folders. */
@@ -47,8 +49,16 @@ export function unfinishedMoveBackHold(ctx: Ctx): Error | null {
   if (!hasUnfinishedMoveBack(ctx)) return null;
   // Read while Dock starts: a journal that cannot be read must still give a message, not stop the start
   const read = readJsonObject(journalPath(ctx));
-  const { asideDir, failure } = (read.state === "ok" ? read.value : { failure: `its record ${journalPath(ctx)} cannot be read` }) as Partial<Journal>;
+  if (read.state !== "ok") return new Error(unreadableJournalMessage(ctx));
+  const { asideDir, failure } = read.value as Partial<Journal>;
   return new Error(`a restore or move could not be undone${failure ? ` (${failure})` : ""}. Fix that, then quit GBrain-Dock and start it again${asideDir ? `; the previous brain is in ${asideDir}` : ""}`);
+}
+
+/** The record named the previous brain's folder: without it the person has to look, so the folders and the steps are said. */
+function unreadableJournalMessage(ctx: Ctx): string {
+  const asides = listAsideFolders(brainDir(ctx)).map((folder) => folder.path);
+  const found = asides.length ? `Folders set aside beside it, newest first: ${asides.join(", ")}` : "No set-aside folder was found beside it";
+  return `a restore or move could not be undone: its record ${journalPath(ctx)} cannot be read. Check that the brain in ${brainDir(ctx)} is the one you want. ${found}. Then remove the record and start GBrain-Dock again`;
 }
 
 /** The queue jobs that write into the brain by themselves; a restore or move (gbrain_cli) still runs, it is the way out. */
@@ -70,7 +80,9 @@ export const owedConnection = (ctx: Ctx) => (isTokenPending(ctx) ? { reason: rea
 
 /** Puts the old brain folder back when a move back did not finish; call it before the gbrain server starts. */
 export async function recoverMoveBack(ctx: Ctx, proc: ProcessOps = realProcessOps): Promise<boolean> {
-  const journal = existsSync(journalPath(ctx)) ? (JSON.parse(readFileSync(journalPath(ctx), "utf8")) as Journal) : null;
+  const read = readJsonObject(journalPath(ctx));
+  if (read.state !== "ok" && existsSync(journalPath(ctx))) throw new DockError("recovery_required", unreadableJournalMessage(ctx));
+  const journal = read.state === "ok" ? (read.value as unknown as Journal) : null;
   // A pid can belong to another program after a restart: only a live Dock keeps the folders
   if (journal && journal.pid !== process.pid && proc.isAlive(journal.pid) && isDockCommand(await proc.commandLine(journal.pid))) {
     throw new DockError("already_running", `a move to the built-in database is still running in gbrain-dock (pid ${journal.pid}); end it and start again`);

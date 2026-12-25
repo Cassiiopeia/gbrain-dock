@@ -252,6 +252,12 @@ export function writeUpdateState(ctx: Ctx, patch: Partial<Pick<GbrainUpdateState
   writeJsonAtomic(gbrainUpdateStatePath(ctx), { ...saved, ...patch, current: installed ? { version: installed.version, commit: installed.commit } : null });
 }
 
+/** The person restored a backup instead: the waiting journal goes, and with it the result that asks for that recovery. */
+export function giveUpUpdateRecovery(ctx: Ctx): void {
+  clearInProgressMarker(ctx);
+  writeUpdateState(ctx, { lastResult: null });
+}
+
 /** Ask GitHub for the channel's build; records the answer (or the error) in gbrain-update.json. */
 export async function checkGbrainUpdate(ctx: Ctx, opts: { fetch?: FetchLike } = {}): Promise<GbrainUpdateState> {
   const at = ctx.now().toISOString();

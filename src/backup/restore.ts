@@ -27,7 +27,8 @@ import { finishSwap } from "../database/private-server-swap.ts";
 import { findPostgresTools } from "./postgres-tools.ts";
 import { BackupRefusal } from "./refusal.ts";
 import { backupFolder, BRAIN_PART, DUMP_PART, listBrainBackups, type Backup, STORAGE_PART } from "./store.ts";
-import { clearInProgressMarker, heldRecoveryReason } from "../core/gbrain-update-marker.ts";
+import { giveUpUpdateRecovery } from "../core/gbrain-update.ts";
+import { heldRecoveryReason } from "../core/gbrain-update-marker.ts";
 
 const MIGRATE_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -143,7 +144,7 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
       const url = readBrainConfig(isConfigDamaged ? join(folder, BRAIN_PART) : brain).database_url;
       if (typeof url === "string" && (await isOwnDatabaseDamaged(ctx, currentServerUrl(ctx, url)))) {
         const restored = await restoreOverDamaged(ctx, deps, backup, url, connection, isConfigDamaged);
-        if (request.isGivingUpUpdateRecovery) clearInProgressMarker(ctx);
+        if (request.isGivingUpUpdateRecovery) giveUpUpdateRecovery(ctx);
         return restored;
       }
     }
@@ -177,7 +178,7 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
       if (backup.storagePath) cpSync(join(folder, STORAGE_PART), backup.storagePath, { recursive: true, force: false });
       markSwitched(ctx);
       // Only now: a restore that failed leaves the recovery waiting
-      if (request.isGivingUpUpdateRecovery) clearInProgressMarker(ctx);
+      if (request.isGivingUpUpdateRecovery) giveUpUpdateRecovery(ctx);
     } catch (error) {
       // The old folder goes back before the error is passed on
       await recoverMoveBack(ctx);

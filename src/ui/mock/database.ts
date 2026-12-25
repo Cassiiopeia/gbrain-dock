@@ -6,7 +6,7 @@ import type { DatabaseViewMethods } from "../types-database.ts";
 export function mockDatabaseMethods(): DatabaseViewMethods & BackupViewMethods {
   const started = async () => ({ started: true as const });
   return {
-    getBackups: async () => ({ run: { phase: "idle", step: null, action: null, error: null, refusal: null, keptFolder: null, keptDamagedConfig: null }, backups: [] }),
+    getBackups: async () => ({ run: { phase: "idle", step: null, action: null, error: null, refusal: null, keptFolder: null, keptDamagedConfig: null }, backups: [], folder: "~/.gbrain-dock/backups" }),
     createBackup: started,
     restoreBackup: started,
     getDatabase: async () => ({ isSupported: true, engine: "pglite", run: { phase: "idle", step: null, error: null, refusal: null, loss: null, canContinue: null, keptFolder: null, stopReason: null, isSearchLimited: false }, statusError: null, isInterrupted: false, canGoBack: false, result: null, owedConnection: null, currentDatabase: null, isOwnServer: false, ownServerProblem: null, isOffByUser: false, lastAddress: null }),

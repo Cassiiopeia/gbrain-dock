@@ -5,13 +5,13 @@ import { explainIssue, isOnlyResumable } from "./run-advice.js";
 import { summaryIssueTest } from "./summarize-progress.js";
 import { LOCALE, t } from "../i18n.js";
 import { apiFetch, esc, relativeTimeHtml, renderCurrentView, showToast } from "../core.js";
-import { actionButton, componentCardHtml } from "./status-rows.js";
+import { dashboardRowHtml } from "./status-rows.js";
 
-const navButton = (view, label, problem) => actionButton({ iconName: problem ? "wrench" : "arrowRight", ariaLabel: label, cls: problem ? "btn-primary" : "", attrs: `data-nav-view="${view}"` });
+const navAction = (view, label) => ({ label, attrs: `data-nav-view="${view}"` });
 
 function failedRow(id, concept, name, message, view, label) {
   const row = { id, concept, name, health: "degraded", state: t("dashboardSessionCards.checkFailed"), note: message, fix: null, stop: false };
-  return { row, html: componentCardHtml(row, { extraActions: navButton(view, label, false) }) };
+  return { row, html: dashboardRowHtml(row, { extraActions: [navAction(view, label)] }) };
 }
 
 /** Short text for the index part of the last run (import and search preparation). */
@@ -43,7 +43,7 @@ export function indexCard(folders, progress, errorMessage) {
   const lines = [esc(folderText), last ? t("dashboardSessionCards.recent", { time: relativeTimeHtml(run.finishedAt ?? run.startedAt), text: esc(last) }) : ""];
   const status = indexingCount > 0 && health === "running" ? "progress" : undefined;
   const row = { id: "index", concept: "index", name: t("dashboardSessionCards.indexName"), health, state, status, lines, note: [folderText, last].filter(Boolean).join(" · "), fix: null, stop: false };
-  return { row, html: componentCardHtml(row, { extraActions: navButton("folders", health !== "running" ? t("dashboardSessionCards.fixIndex") : t("dashboardSessionCards.openIndex"), health !== "running") }) };
+  return { row, html: dashboardRowHtml(row, { extraActions: [navAction("folders", health !== "running" ? t("dashboardSessionCards.fixIndex") : t("dashboardSessionCards.openIndex"))] }) };
 }
 
 /** Session storage card: whether conversations are saved, how many sessions gbrain holds, when the last one was saved. */
@@ -69,8 +69,8 @@ export function sessionStoreCard(capture, sessions, errorMessage) {
   if (isPreview) lines.unshift(esc(t("features.panel.previewNote")));
   if (auto?.toolsWithOwnHooks.length) lines.push(esc(t("dashboardSessionCards.ownHooksNote", { tools: auto.toolsWithOwnHooks.join(", ") })));
   const row = { id: "store", concept: "store", name: t("dashboardSessionCards.storeName"), health, state, status: isOff ? "off" : undefined, lines, note, soft: true, fix: null, stop: false };
-  const turnOn = isUnsaved ? `<button class="btn btn-primary btn-xs" type="button" data-autosave-on>${esc(t("dashboardSessionCards.turnOn"))}</button>` : "";
-  return { row, html: componentCardHtml(row, { extraActions: turnOn + (hasNoTool ? navButton("harnesses", t("dashboardSessionCards.connectTool"), true) : navButton("sessions", t("dashboardSessionCards.openSessions"), health !== "running" || isEmpty)) }) };
+  const turnOn = isUnsaved ? [{ label: t("dashboardSessionCards.turnOn"), attrs: "data-autosave-on" }] : [];
+  return { row, html: dashboardRowHtml(row, { extraActions: [...turnOn, hasNoTool ? navAction("harnesses", t("dashboardSessionCards.connectTool")) : navAction("sessions", t("dashboardSessionCards.openSessions"))] }) };
 }
 
 document.addEventListener("click", (event) => {
@@ -136,5 +136,5 @@ export function sessionSummaryCard(capture, progress, sessions, errorMessage) {
   const status = isQueued ? "waiting" : stop && !isWorking ? "onHold" : undefined;
   const isProblem = hasIssues;
   const row = { id: "summary", concept: "summary", name: t("dashboardSessionCards.summaryName"), health, state, status, lines, note, soft: !hasIssues && !stop, fix: null, stop: false };
-  return { row, html: componentCardHtml(row, { extraActions: navButton("sessions", isProblem ? t("dashboardSessionCards.fixSessions") : t("dashboardSessionCards.openSessions"), isProblem) }) };
+  return { row, html: dashboardRowHtml(row, { extraActions: [navAction("sessions", isProblem ? t("dashboardSessionCards.fixSessions") : t("dashboardSessionCards.openSessions"))] }) };
 }

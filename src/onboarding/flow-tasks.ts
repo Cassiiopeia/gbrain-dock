@@ -15,6 +15,7 @@ import type { CommandResult } from "../core/contract.ts";
 import { gbrainHomeOf, type Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { hasSecret } from "../core/secrets.ts";
+import { isBrainConfigDamaged } from "./set-up-state.ts";
 import { readShellPath, type ShellPathDeps } from "../core/shell-path.ts";
 import { harnessCommand } from "../commands/harness.ts";
 import { runSetup, type Exclusive } from "../commands/setup.ts";
@@ -180,6 +181,7 @@ function brainTask(svc: FlowServices): FlowTask {
     manual: "gbrain-dock setup --apply  (brain init, gbrain AI settings, MCP token)",
     async check() {
       const ctx = applyCtx(svc);
+      if (isBrainConfigDamaged(ctx)) return { ok: false, detail: m("flow-tasks.brainConfigDamaged"), isConfigDamaged: true };
       if (!inspectBrain(ctx).initialized) return { ok: false, detail: m("flow-tasks.22") };
       return hasSecret(ctx, "mcp-token") ? { ok: true, detail: m("flow-tasks.23") } : { ok: false, detail: m("flow-tasks.24") };
     },

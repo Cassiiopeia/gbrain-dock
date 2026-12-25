@@ -119,7 +119,7 @@ export class HealthWatch {
       let checked: HealthItem;
       try {
         const result = await task.check();
-        checked = { id: task.id, label: task.label, ok: result.ok, detail: result.detail, ...(result.isOffByUser ? { isOffByUser: true } : {}) };
+        checked = { id: task.id, label: task.label, ok: result.ok, detail: result.detail, ...(result.isOffByUser ? { isOffByUser: true } : {}), ...(result.isConfigDamaged ? { isConfigDamaged: true } : {}) };
       } catch (e) {
         // A check that throws counts as a failed check; the message says why.
         checked = { id: task.id, label: task.label, ok: false, detail: errorMessage(e) };

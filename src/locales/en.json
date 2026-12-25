@@ -159,6 +159,7 @@
   "flow-tasks.19": "MCP token",
   "flow-tasks.20": "server restart",
   "flow-tasks.21": "Brain and AI settings",
+  "flow-tasks.brainConfigDamaged": "The brain's settings file (config.json) cannot be read. Fix the file or restore a backup",
   "flow-tasks.22": "the brain has not been created yet",
   "flow-tasks.23": "brain and MCP token ready",
   "flow-tasks.24": "no MCP token",

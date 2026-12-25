@@ -35,7 +35,8 @@ export function setupState({ flow, health, status, maintenance = null } = {}) {
   }
   const items = new Map((health?.items ?? []).map((item) => [item.id, item]));
   // No health result yet: unknown.
-  const installMissing = items.size ? INSTALL_STEP_IDS.some((id) => items.get(id)?.ok === false) : null;
+  // A damaged settings file is not a missing install: running setup again is not the way out
+  const installMissing = items.size ? INSTALL_STEP_IDS.some((id) => items.get(id)?.ok === false && !items.get(id).isConfigDamaged) : null;
   if (flow?.status === "running") {
     const isSetup = installMissing === null ? flow.trigger !== "repair" : installMissing;
     return isSetup ? { pending: true, kind: "running", text: t("dashboardState.setupRunning", { pct: flow.pct }) } : NO_SETUP;
@@ -88,9 +89,10 @@ export function evaluateDashboard({ health, flow, status, progressResult, extras
     ];
   }
   const extraProblems = built.extra.filter((row) => row.health !== "running" && !row.soft).length;
-  const problemNames = [...core, ...cards.map((card) => card.row)]
-    .filter((row) => row && row.health !== "running" && row.health !== "maintenance" && !row.soft && !(status?.serverStarting && row.id === "gbrain"))
-    .map((row) => row.name);
+  const problemRows = [...core, ...cards.map((card) => card.row)]
+    .filter((row) => row && row.health !== "running" && row.health !== "maintenance" && !row.soft && !(status?.serverStarting && row.id === "gbrain"));
+  const problemNames = problemRows.map((row) => row.name);
+  const problemRowIds = problemRows.map((row) => row.id);
   if (extraProblems) problemNames.push(t("dashboardState.installAndConnections"));
-  return { maintenance, isDatabaseOff, core, cards, extra: built.extra, extraProblems, problemNames, isWaiting: !extras, setup: setupState({ flow, health, status, maintenance }) };
+  return { maintenance, isDatabaseOff, core, cards, extra: built.extra, extraProblems, problemNames, problemRowIds, isWaiting: !extras, setup: setupState({ flow, health, status, maintenance }) };
 }

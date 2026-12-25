@@ -159,6 +159,7 @@
   "flow-tasks.19": "MCP トークン",
   "flow-tasks.20": "サーバー再起動",
   "flow-tasks.21": "brain と AI の設定",
+  "flow-tasks.brainConfigDamaged": "ブレインの設定ファイル(config.json)を読み込めません。ファイルを直すかバックアップから復元してください",
   "flow-tasks.22": "brain はまだ作成されていません",
   "flow-tasks.23": "brain と MCP トークンの準備完了",
   "flow-tasks.24": "MCP トークンがありません",

@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import type { Ctx } from "../core/context.ts";
 import { isAbsolutePath } from "../core/gbrain-source.ts";
 import type { DoctorCheck } from "./doctor.ts";
-import { ollamaReleaseUrl, PUBLIC_NPM_REGISTRY } from "../core/endpoints.ts";
+import { GBRAIN_SOURCE_HOST, ollamaReleaseUrl, PUBLIC_NPM_REGISTRY } from "../core/endpoints.ts";
 import { errorMessage } from "../core/errors.ts";
 import { netFetch, type NetFetch } from "../core/network.ts";
 
@@ -43,6 +43,8 @@ export async function networkSettingChecks(ctx: Ctx, fetchImpl: NetFetch = netFe
   if (network.proxy) checks.push(reach(fetchImpl, "net-proxy", `proxy ${withoutLogin(network.proxy)}`, registry, "check network.proxy (login as http://user:password@host:port)"));
   const inheritedProxy = network.proxy ? null : environmentProxy(env);
   if (inheritedProxy) checks.push(reach(fetchImpl, "net-proxy", `proxy ${withoutLogin(inheritedProxy)} (environment)`, registry, "check the HTTPS_PROXY environment variable, or set network.proxy"));
+  // Behind a proxy the registry can answer while GitHub, which gbrain comes from, is refused.
+  if ((network.proxy || inheritedProxy) && !gbrain.installSource) checks.push(reach(fetchImpl, "net-github", "GitHub (gbrain download)", GBRAIN_SOURCE_HOST, "allow github.com on the proxy, or set gbrain.installSource"));
   if (network.npmRegistry) checks.push(reach(fetchImpl, "net-npm-mirror", "npm mirror", network.npmRegistry, "check network.npmRegistry"));
   if (ollama.releaseUrl !== ollamaReleaseUrl()) checks.push(reach(fetchImpl, "net-ollama-mirror", "Ollama download mirror", ollama.releaseUrl, "check ollama.releaseUrl"));
   if (update.source) checks.push(reach(fetchImpl, "net-update-feed", "update feed", update.source, "check update.source"));

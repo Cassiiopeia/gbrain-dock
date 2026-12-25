@@ -2225,6 +2225,7 @@
   "database.private.reason.space": "There is not enough free space. Free some and try again.",
   "database.private.reason.changed": "The download did not arrive as expected. Try again.",
   "database.private.reason.damaged": "The database files are damaged. Restore from a backup to make it work again.",
+  "database.private.reason.unreadable": "The database files could not be read, so nothing was changed. Check that security software or folder protection is not blocking them, then try again.",
   "database.private.reason.busy": "Another GBrain-Dock command is working on the database. It is tried again shortly.",
   "database.private.reason.network": "The download failed. Check the network and try again; it continues where it stopped.",
   "database.private.reason.other": "The database did not start. The log screen has the details.",

@@ -2225,6 +2225,7 @@
   "database.private.reason.space": "空き容量が足りません。空けてから再試行してください。",
   "database.private.reason.changed": "ダウンロードした内容が想定と異なります。再試行してください。",
   "database.private.reason.damaged": "データベースのファイルが壊れています。バックアップから復元すると再び使えます。",
+  "database.private.reason.unreadable": "データベースのファイルを読み込めなかったため、何も変更していません。セキュリティソフトやフォルダー保護でブロックされていないか確認してから、もう一度お試しください。",
   "database.private.reason.busy": "別の GBrain-Dock コマンドがデータベースを処理中です。まもなく再試行します。",
   "database.private.reason.network": "ダウンロードに失敗しました。ネットワークを確認して再試行してください。中断した位置から再開します。",
   "database.private.reason.other": "データベースが起動しませんでした。詳細はログ画面で確認できます。",

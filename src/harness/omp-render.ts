@@ -2,7 +2,7 @@
 
 import { CLI_NAME, DISPLAY_NAME } from "../core/product.ts";
 import type { AppConfig } from "../core/config.ts";
-import { captureOffPeriodsPath } from "../core/capture-off-periods.ts";
+import { captureOffPeriodsPath, savedTurnsDir } from "../core/capture-off-periods.ts";
 import { uiUrl } from "../core/endpoints.ts";
 import { toLanguage } from "../core/i18n.ts";
 import { captureLanguageSettings, languageRow } from "../core/summary-languages.ts";
@@ -12,6 +12,7 @@ import skipRules from "../../templates/omp/session-rules.json";
 import secretRules from "../../templates/omp/secret-rules.json";
 import coreTemplate from "../../templates/omp/gbrain-memory.core.ts.tmpl" with { type: "text" };
 import ompTemplate from "../../templates/omp/gbrain-memory.omp.ts.tmpl" with { type: "text" };
+import savedTurnsTemplate from "../../templates/omp/gbrain-memory.saved-turns.ts.tmpl" with { type: "text" };
 import piTemplate from "../../templates/omp/gbrain-memory.pi.ts.tmpl" with { type: "text" };
 
 export type Kind = "omp" | "pi";
@@ -31,7 +32,7 @@ export function renderExtension(kind: Kind, config: AppConfig, stateDir: string)
       limit: config.recall.limit,
       snippetChars: config.recall.snippetChars,
     },
-    capture: { sessions: config.capture.sessions, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations, offPeriodsFile: captureOffPeriodsPath(stateDir) },
+    capture: { sessions: config.capture.sessions, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations, offPeriodsFile: captureOffPeriodsPath(stateDir), savedTurnsDir: savedTurnsDir(stateDir) },
     skipRules,
     secretRules,
     languages: captureLanguageSettings(),
@@ -39,7 +40,7 @@ export function renderExtension(kind: Kind, config: AppConfig, stateDir: string)
   const entry = kind === "omp" ? ompTemplate : piTemplate;
   return entry
     .replace("@@SETTINGS@@", () => JSON.stringify(settings, null, "\t").replace(/\n/g, "\n"))
-    .replace("@@CORE@@", () => coreTemplate.trim())
+    .replace("@@CORE@@", () => `${coreTemplate.trim()}\n\n${savedTurnsTemplate.trim()}`)
     .replace(/\r\n/g, "\n");
 }
 

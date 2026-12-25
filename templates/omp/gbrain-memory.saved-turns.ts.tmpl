@@ -1,0 +1,137 @@
+// ---- which turns of a session are saved is kept by position, never found again in the page text ----
+
+/** key: when and what was asked; length and hash: the answer as it was saved, so only what it gained is added. */
+type SavedTurn = { key: string; length: number; hash: string };
+/** One per session. slug: the page that is written now; skipped: turns left out because saving was off. */
+type SavedTurns = { slug: string; saved: SavedTurn[]; skipped: string[] };
+/** content null: nothing to write, only the record changes. */
+type SavePlan = { slug: string; content: string | null; record: SavedTurns };
+
+type AnsweredTurn = { key: string; user: string; answer: string; isOff: boolean; entries: unknown[] };
+
+function fingerprint(text: string): string {
+	let first = 2166136261;
+	let second = 5381;
+	for (let index = 0; index < text.length; index++) {
+		first = Math.imul(first ^ text.charCodeAt(index), 16777619);
+		second = Math.imul(second, 33) ^ text.charCodeAt(index);
+	}
+	return `${(first >>> 0).toString(16)}-${(second >>> 0).toString(16)}`;
+}
+
+/** Turns that have an answer. Unless off time is asked for, turns asked then are marked and answers given then left out. */
+function answeredTurns(entries: readonly unknown[], periods: readonly OffPeriod[], isOffIncluded: boolean): AnsweredTurn[] {
+	const turns: { at: string; user: string; question: unknown; answers: { entry: unknown; at: string; text: string }[] }[] = [];
+	for (const entry of entries) {
+		if (!isRecord(entry) || entry.type !== "message" || !isRecord(entry.message)) continue;
+		const at = typeof entry.timestamp === "string" ? entry.timestamp : "";
+		const user = entry.message.role === "user" ? stripInjected(textOf(entry.message)) : "";
+		if (user) turns.push({ at, user, question: entry, answers: [] });
+		else if (entry.message.role === "assistant" && turns.length) turns[turns.length - 1].answers.push({ entry, at, text: textOf(entry.message).trim() });
+	}
+	return turns.flatMap(turn => {
+		const answers = turn.answers.filter(answer => answer.text && (isOffIncluded || !isWithin(periods, answer.at)));
+		if (!answers.length) return [];
+		return [{
+			key: fingerprint(`${turn.at}\n${turn.user}`),
+			user: turn.user,
+			answer: answers.map(answer => answer.text).join("\n\n"),
+			isOff: !isOffIncluded && isWithin(periods, turn.at),
+			entries: [turn.question, ...answers.map(answer => answer.entry)],
+		}];
+	});
+}
+
+const savedMark = (turn: AnsweredTurn): SavedTurn => ({ key: turn.key, length: turn.answer.length, hash: fingerprint(turn.answer) });
+const comparable = (text: string): string => maskSecrets(text.replace(/\r\n/g, "\n")).trim();
+
+/**
+ * A page saved before there was a record: its questions are looked up in the session once. All found, in order: the page
+ * is continued. Anything else: the page stays as it is and what it does not hold goes on a page of its own.
+ */
+function adoptPage(slug: string, turns: readonly AnsweredTurn[], stored: string): SavedTurns {
+	const questions = storedPageUserTexts(stored) ?? [];
+	const saved: SavedTurn[] = [];
+	const skipped: string[] = [];
+	let passed: string[] = [];
+	for (const turn of turns) {
+		if (saved.length < questions.length && comparable(clip(turn.user, CAPTURE_USER_MAX_CHARS)) === comparable(questions[saved.length])) {
+			saved.push(savedMark(turn));
+			// Turns between two stored ones were left out when it was saved
+			skipped.push(...passed);
+			passed = [];
+		} else passed.push(turn.key);
+	}
+	const isSure = questions.length > 0 && saved.length === questions.length;
+	return { slug: isSure ? slug : `${slug}-part2`, saved, skipped: isSure ? skipped : [] };
+}
+
+const nextPartSlug = (base: string, slug: string): string => `${base}-part${Number(/-part(\d+)$/.exec(slug)?.[1] ?? 1) + 1}`;
+
+/**
+ * What one save does: only turns the record does not know are added, at the end of the stored page, and nothing stored is
+ * rewritten. stored: content of the record's page (or of the session's first page without a record), null when there is none.
+ */
+function planSave(tool: string, session: SessionInfo, record: SavedTurns | null, stored: string | null, periods: readonly OffPeriod[], isOffIncluded: boolean): SavePlan | null {
+	const base = pageSlug(tool, session);
+	const turns = answeredTurns(session.entries, periods, isOffIncluded);
+	const allowed = turns.filter(turn => !turn.isOff);
+	const offKeys = turns.filter(turn => turn.isOff).map(turn => turn.key);
+	const pageOf = (chosen: readonly AnsweredTurn[]) => sessionPage(tool, { ...session, entries: chosen.flatMap(turn => turn.entries) });
+	if (!record && stored === null) {
+		const page = pageOf(allowed);
+		return page && { slug: page.slug, content: page.content, record: { slug: page.slug, saved: allowed.map(savedMark), skipped: offKeys } };
+	}
+	const known = record ?? adoptPage(base, turns, stored ?? "");
+	const savedKeys = new Set(known.saved.map(turn => turn.key));
+	const fresh = allowed.filter(turn => !savedKeys.has(turn.key) && (isOffIncluded || !known.skipped.includes(turn.key)));
+	// A page the record does not point at is not written over
+	const isSamePage = record !== null || known.slug === base;
+	const target = isSamePage ? stored : null;
+	const last = known.saved[known.saved.length - 1];
+	const lastTurn = turns.find(turn => turn.key === last?.key);
+	const isGrown = !!target && !!lastTurn && lastTurn.answer.length > last.length && lastTurn.answer.length <= CAPTURE_ASSISTANT_MAX_CHARS && fingerprint(lastTurn.answer.slice(0, last.length)) === last.hash;
+	const mask = SETTINGS.capture.maskSecrets ? maskSecrets : (t: string) => t;
+	const gained = isGrown ? mask(lastTurn.answer).slice(mask(lastTurn.answer.slice(0, last.length)).length) : "";
+	const blocks = fresh.map(turn => turnBlock(turn.isOff ? "" : String((turn.entries[0] as { timestamp?: string }).timestamp ?? ""), turn.user, turn.answer));
+	// A save cut before its record was written is not added twice
+	const added = blocks.filter(block => !target?.includes(block.trim()));
+	const next: SavedTurns = {
+		slug: known.slug,
+		saved: [...(isGrown ? [...known.saved.slice(0, -1), savedMark(lastTurn)] : known.saved), ...fresh.map(savedMark)],
+		skipped: [...new Set([...known.skipped, ...offKeys])].filter(key => !savedKeys.has(key) && !fresh.some(turn => turn.key === key)),
+	};
+	if (!added.length && !gained) return { slug: next.slug, content: null, record: next };
+	if (target === null) {
+		const page = pageOf(fresh);
+		return page && { slug: next.slug, content: page.content, record: next };
+	}
+	let content = `${target.trimEnd()}${gained}${added.length ? `\n\n${added.join("\n")}` : ""}\n`;
+	if (content.length > CAPTURE_SESSION_MAX_CHARS && added.length) {
+		const page = pageOf(fresh);
+		const slug = nextPartSlug(base, known.slug);
+		return page && { slug, content: page.content, record: { ...next, slug } };
+	}
+	const count = storedPageUserTexts(content)?.length;
+	if (count) content = content.replace(new RegExp(`^(- (?:${anyWord("cycles")}): )\\d+`, "m"), `$1${count}`);
+	return { slug: next.slug, content, record: next };
+}
+
+const savedTurnsFile = (dir: string, tool: string, sessionId: string): string => `${dir}/${tool}-${fingerprint(sessionId)}.json`;
+
+function readSavedTurns(dir: string, tool: string, sessionId: string): SavedTurns | null {
+	try {
+		const file = savedTurnsFile(dir, tool, sessionId);
+		if (!existsSync(file)) return null;
+		const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+		return isRecord(parsed) && typeof parsed.slug === "string" && Array.isArray(parsed.saved) && Array.isArray(parsed.skipped) ? (parsed as SavedTurns) : null;
+	} catch {
+		// Unreadable: the stored page is compared once, as for one saved before records
+		return null;
+	}
+}
+
+function writeSavedTurns(dir: string, tool: string, sessionId: string, record: SavedTurns): void {
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(savedTurnsFile(dir, tool, sessionId), JSON.stringify(record));
+}

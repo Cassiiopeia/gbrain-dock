@@ -9,8 +9,9 @@ import { errorMessage } from "../core/errors.ts";
 import { hasSecret } from "../core/secrets.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { offPeriodsOf } from "./off-time.ts";
+import { savedPageSlug, saveSession } from "./save-session.ts";
 import { parseSession } from "./backfill-parse.ts";
-import { pageRenderer, sessionCore, type SessionInfo } from "./backfill-page.ts";
+import { pageRenderer } from "./backfill-page.ts";
 import { readSessionMeta, type ProfileSource } from "./backfill-profiles.ts";
 import { backfillSource, type SessionRef } from "./backfill-sources/index.ts";
 import { isHeldByGbrainCapture, isSameSession, PUT_TIMEOUT_MS } from "./backfill-support.ts";
@@ -151,29 +152,15 @@ export class AutoSaveService {
 
   private async writePage(ctx: Ctx, mcp: McpClient, profile: ProfileSource, ref: SessionRef, periods: OnPeriod[]): Promise<{ sessionId: string; isPartial: boolean } | null> {
     const session = await parseSession(ref);
-    const render = (info: SessionInfo) => pageRenderer(ctx.config)(ref.slugTool, info);
-    const whole = render(session);
+    const whole = pageRenderer(ctx.config)(ref.slugTool, session);
     if (!whole) return null;
-    const existing = await mcp.getPage(whole.slug);
-    if (existing && !(await isSameSession(mcp, whole.slug, ref.sessionId))) return null;
+    const slug = savedPageSlug(ctx, ref.slugTool, session);
+    const existing = await mcp.getPage(slug);
+    if (existing && !(await isSameSession(mcp, slug, ref.sessionId))) return null;
     if (!existing && (await isHeldByGbrainCapture(mcp, ref.tool, ref.sessionId, session.startedAt))) return null;
-    const core = sessionCore(ctx.config);
-    // A page someone else wrote (an import) holds the whole conversation: it stays whole, off times aside
-    const isOwnPartial = readAutoSaveState(ctx).partialIds.includes(ref.sessionId);
-    const onEntries = session.entries.filter((entry) => isInside(periods, Date.parse((entry as { timestamp?: string }).timestamp ?? "")));
-    const isWhole = (existing !== null && !isOwnPartial) || onEntries.length === session.entries.length;
-    const entries = core.withoutOffTurns(isWhole ? session.entries : onEntries, offPeriodsOf(ctx, ref.tool));
-    const page = render({ ...session, entries });
-    if (!page) return null;
-    // Never written over a page that holds more turns than this would
-    if (existing) {
-      const stored = (await mcp.callTool("get_page", { slug: page.slug, include_content: true }, { missingOk: true })) as { content?: unknown } | null;
-      if (typeof stored?.content !== "string" || core.losesTurns(page, stored.content)) {
-        this.log(`automatic saving left one ${ref.slugTool} page as it is: writing it would drop stored turns (${page.slug})`);
-        return null;
-      }
-    }
-    await mcp.putPage(page.slug, page.content);
-    return { sessionId: ref.sessionId, isPartial: !isWhole };
+    // Saving by itself: nothing from before it was first on, or from while it was off
+    const offPeriods = [{ from: new Date(0).toISOString(), to: periods[0]?.from ?? null }, ...offPeriodsOf(ctx, ref.tool)];
+    const saved = await saveSession(ctx, mcp, ref.slugTool, session, offPeriods, false);
+    return saved && { sessionId: ref.sessionId, isPartial: saved.hasSkipped };
   }
 }

@@ -12,6 +12,9 @@ export interface OffPeriod {
 
 export const captureOffPeriodsPath = (stateDir: string) => join(stateDir, "capture-off-periods.json");
 
+/** Which turns of each session are saved (written by the app and by the omp/pi extensions). */
+export const savedTurnsDir = (stateDir: string) => join(stateDir, "saved-turns");
+
 export function readCaptureOffPeriods(stateDir: string): OffPeriod[] {
   const read = readJsonObject(captureOffPeriodsPath(stateDir));
   return read.state === "ok" && Array.isArray(read.value.periods) ? (read.value.periods as OffPeriod[]) : [];

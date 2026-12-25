@@ -4,7 +4,7 @@
 // session_stop (main session only): saves the session transcript as one gbrain page.
 // No failure ever blocks the session.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 
@@ -72,17 +72,14 @@ export default function gbrainMemory(pi: ExtensionAPI) {
 				const offPeriods = readOffPeriods();
 				// Saving is off now (a session started while it was on)
 				if (offPeriods.some(period => !period.to)) return;
-				const branch = sm.getBranch();
-				const kept = offPeriods.length ? withoutOffTurns(branch, offPeriods) : branch;
-				const page = sessionPage(conn.tool, {
+				const session = {
 					sessionId: event.session_id,
 					startedAt: sm.getHeader()?.timestamp ?? new Date().toISOString(),
 					cwd: sm.getCwd(),
 					name: sm.getSessionName() ?? "",
-					entries: kept,
-				});
-				if (!page) return;
-				writePage(conn, page.slug, page, kept.length < branch.length, msg => warnOnce(ctx, msg));
+					entries: sm.getBranch(),
+				};
+				writePage(conn, session, offPeriods, msg => warnOnce(ctx, msg));
 			} catch {
 				/* a capture failure never blocks the session */
 			}

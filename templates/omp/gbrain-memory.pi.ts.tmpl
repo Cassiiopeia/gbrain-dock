@@ -7,7 +7,7 @@
 // The connection (url + bearer token) is read from the mcpServers.gbrain entry of the mcp.json next to extensions/.
 // No failure ever blocks the session.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -70,17 +70,14 @@ export default function gbrainMemory(pi: ExtensionAPI) {
 				const offPeriods = readOffPeriods();
 				// Saving is off now (a session started while it was on)
 				if (offPeriods.some(period => !period.to)) return;
-				const branch = sm.getBranch();
-				const kept = offPeriods.length ? withoutOffTurns(branch, offPeriods) : branch;
-				const page = sessionPage(conn.tool, {
+				const session = {
 					sessionId: sm.getSessionId(),
 					startedAt: sm.getHeader()?.timestamp ?? new Date().toISOString(),
 					cwd: sm.getCwd(),
 					name: sm.getSessionName() ?? "",
-					entries: kept,
-				});
-				if (!page) return;
-				writePage(conn, page.slug, page, kept.length < branch.length, msg => warnOnce(ctx, msg));
+					entries: sm.getBranch(),
+				};
+				writePage(conn, session, offPeriods, msg => warnOnce(ctx, msg));
 			} catch {
 				/* a capture failure never blocks the session */
 			}

@@ -10,6 +10,8 @@ import { inRange, ingestedSlugs, rangeOf, type PreviewRequest } from "./backfill
 import { discoverBackfillProfiles, listProfileSessions, type ProfileSource } from "./backfill-profiles.ts";
 import type { SessionRef } from "./backfill-sources/index.ts";
 import { loadSessionRows } from "./captures.ts";
+import { countOffTimeSessions } from "./off-time.ts";
+import { readAutoSaveState } from "./auto-save-state.ts";
 import { contentRoot } from "./worklog-files.ts";
 
 /** Where gbrain keeps pages on disk; null while it has written none. */
@@ -42,10 +44,14 @@ export async function buildPreview(ctx: Ctx, request: PreviewRequest, emptyStamp
       if (ingestedSlugs(ref.tool, ref.sessionId, ref.startedAt).some((slug) => existsSync(join(root, `${slug}.md`)))) existingIds.add(ref.sessionId);
     }
   }
+  // Pages that leave turns out still have something to bring in
+  for (const id of readAutoSaveState(ctx).partialIds) existingIds.delete(id);
   const existing = [...unique.keys()].filter((id) => existingIds.has(id)).length;
   const empty = [...unique.values()].filter((ref) => !existingIds.has(ref.sessionId) && emptyStamps[ref.sessionId] === ref.changeStamp).length;
+  const offTimeSessions = await countOffTimeSessions(ctx, [...unique.values()].filter((ref) => !existingIds.has(ref.sessionId)));
   return {
     range,
+    offTimeSessions,
     retentionFrom: retention,
     isReady: hasSecret(ctx, "mcp-token"),
     isCaptureOn: ctx.config.capture.sessions,

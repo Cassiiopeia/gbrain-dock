@@ -10,15 +10,17 @@ import { errorMessage } from "../core/errors.ts";
 import { explainFailure } from "../core/failure-reason.ts";
 import { hasSecret } from "../core/secrets.ts";
 import type { FetchLike } from "../serve/probes.ts";
-import { readAutoSaveState, replacePartialPage } from "./auto-save-state.ts";
+import { markPartial, readAutoSaveState } from "./auto-save-state.ts";
 import { parseSession } from "./backfill-parse.ts";
-import { pageRenderer } from "./backfill-page.ts";
+import { pageRenderer, type SessionInfo } from "./backfill-page.ts";
+import { offPeriodsOf } from "./off-time.ts";
+import { savedPageSlug, saveSession } from "./save-session.ts";
 import type { SessionRef } from "./backfill-sources/index.ts";
 import { countOutcome, countSkippedLines, dropFailure, emptyCounts, hasImpossibleNumbers, idleProgress, newProgress, readCheckpoint, recordFailure, resolveFailure, writeCheckpoint } from "./backfill-state.ts";
 import { collectSessions, discoverBackfillProfiles } from "./backfill-profiles.ts";
 import { buildPreview } from "./backfill-preview.ts";
 import { loadSessionRows } from "./captures.ts";
-import { callWrite, type McpClient } from "./mcp-client.ts";
+import type { McpClient } from "./mcp-client.ts";
 import { localMcp } from "./mcp-local.ts";
 import { isHeldByGbrainCapture, PUT_TIMEOUT_MS, MIN_PAUSE_MS, MAX_PAUSE_MS, WAIT_MS, MAX_REFUSED_IN_A_ROW, MAX_TRIES, SessionReadError, SAVE_EVERY_MS, DAY, BackfillDeps, PreviewRequest, checkDay, minusDays, retentionFrom, rangeOf, inRange, isTemporary, isSameSession, pageHoldsSession, Attempt, Outcome, titleOf } from "./backfill-support.ts";
 
@@ -85,7 +87,7 @@ export class BackfillService {
       const unknown = request.profileIds.filter((id) => !known.has(id));
       if (unknown.length) throw new DockError("bad_request", m("backfill.unknownItems"));
       this.doneIds = new Set();
-      this.progress = newProgress([...new Set(request.profileIds)], range, ctx.now().toISOString());
+      this.progress = newProgress([...new Set(request.profileIds)], range, ctx.now().toISOString(), request.isOffTimeSkipped === true);
       this.launch();
       return this.getProgress();
     } catch (error) {
@@ -253,32 +255,29 @@ export class BackfillService {
 
   /** One session: written, or skipped as already there or empty. Throws SessionReadError when the file cannot be read, other errors when gbrain refuses or cannot be reached. */
   private async handle(ref: SessionRef, ctx: Ctx, mcp: McpClient, existingIds: Set<string>, isRecheck: boolean): Promise<Outcome> {
-    // A page automatic saving wrote may hold only the later part of the conversation: the import replaces it with the whole
-    const isPartial = readAutoSaveState(ctx).partialIds.includes(ref.sessionId);
-    if (existingIds.has(ref.sessionId) && !isPartial) return "existing";
-    let page: { slug: string; content: string } | null;
+    const isOffSkipped = this.progress.isOffTimeSkipped === true;
+    // A page that leaves turns out still has something to add when they are asked for
+    const hasMore = !isOffSkipped && readAutoSaveState(ctx).partialIds.includes(ref.sessionId);
+    if (existingIds.has(ref.sessionId) && !hasMore) return "existing";
+    let session: SessionInfo;
     try {
-      page = pageRenderer(ctx.config)(ref.slugTool, countSkippedLines(this.progress, ref, await parseSession(ref), (line) => this.log(line)));
+      session = countSkippedLines(this.progress, ref, await parseSession(ref), (line) => this.log(line));
     } catch (error) {
       throw new SessionReadError(errorMessage(error));
     }
-    if (!page) return "empty";
+    const whole = pageRenderer(ctx.config)(ref.slugTool, session);
+    if (!whole) return "empty";
+    const slug = savedPageSlug(ctx, ref.slugTool, session);
     // A session that failed before may have been saved after all (gbrain answered late): its page is not written again.
-    if (isRecheck && (await pageHoldsSession(mcp, page.slug, ref.sessionId))) return "existing";
-    if (!isPartial && (await isHeldByGbrainCapture(mcp, ref.tool, ref.sessionId, ref.startedAt))) return "existing";
-    this.progress.current = { tool: ref.slugTool, title: titleOf(page.content) };
-    if (isPartial) return replacePartialPage(ctx, mcp, page, ref.sessionId);
-    try {
-      await callWrite(mcp, "put_page", { slug: page.slug, content: page.content, ingested_via: `${PRODUCT_NAME}-backfill` });
-    } catch (error) {
-      // A page that exists already (a live save, or an earlier import) asks for its revision: it is not replaced. A page of another session under the same name is a failure, not "already there".
-      if (/revision/i.test(errorMessage(error))) {
-        if (await isSameSession(mcp, page.slug, ref.sessionId)) return "existing";
-        throw new SessionReadError(m("backfill.nameTaken", { slug: page.slug }));
-      }
-      throw error;
-    }
-    return "imported";
+    if (isRecheck && (await pageHoldsSession(mcp, slug, ref.sessionId))) return "existing";
+    if (!hasMore && (await isHeldByGbrainCapture(mcp, ref.tool, ref.sessionId, ref.startedAt))) return "existing";
+    // A page of another session under the same name is a failure, not "already there"
+    if (!(await isSameSession(mcp, slug, ref.sessionId))) throw new SessionReadError(m("backfill.nameTaken", { slug }));
+    this.progress.current = { tool: ref.slugTool, title: titleOf(whole.content) };
+    const saved = await saveSession(ctx, mcp, ref.slugTool, session, isOffSkipped ? offPeriodsOf(ctx, ref.tool) : [], !isOffSkipped, `${PRODUCT_NAME}-backfill`);
+    if (saved) markPartial(ctx, ref.sessionId, saved.hasSkipped);
+    // Nothing written because of the off time is not "empty": a later import with it still finds the conversation
+    return saved?.isWritten ? "imported" : "existing";
   }
 
   /** One session until it is settled: a stopped or slow gbrain is waited for, then how it ended is returned. */

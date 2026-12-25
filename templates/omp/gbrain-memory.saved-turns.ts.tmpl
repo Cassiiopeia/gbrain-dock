@@ -30,13 +30,15 @@ function answeredTurns(entries: readonly unknown[], periods: readonly OffPeriod[
 		else if (entry.message.role === "assistant" && turns.length) turns[turns.length - 1].answers.push({ entry, at, text: textOf(entry.message).trim() });
 	}
 	return turns.flatMap(turn => {
-		const answers = turn.answers.filter(answer => answer.text && (isOffIncluded || !isWithin(periods, answer.at)));
+		// A turn asked in an off time is kept whole and marked, so it can be recorded as skipped and brought in later
+		const isOff = !isOffIncluded && isWithin(periods, turn.at);
+		const answers = turn.answers.filter(answer => answer.text && (isOff || isOffIncluded || !isWithin(periods, answer.at)));
 		if (!answers.length) return [];
 		return [{
 			key: fingerprint(`${turn.at}\n${turn.user}`),
 			user: turn.user,
 			answer: answers.map(answer => answer.text).join("\n\n"),
-			isOff: !isOffIncluded && isWithin(periods, turn.at),
+			isOff,
 			entries: [turn.question, ...answers.map(answer => answer.entry)],
 		}];
 	});

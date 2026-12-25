@@ -27,8 +27,8 @@ export function idleProgress(): BackfillProgress {
   return { ...emptyCounts(), state: "idle", startedAt: null, finishedAt: null, range: { from: null, to: null }, profileIds: [], perProfile: {}, current: null, failures: [], retry: null, etaAt: null, message: null };
 }
 
-export function newProgress(profileIds: string[], range: BackfillRange, startedAt: string): BackfillProgress {
-  return { ...idleProgress(), state: "running", startedAt, profileIds, range };
+export function newProgress(profileIds: string[], range: BackfillRange, startedAt: string, isOffTimeSkipped = false): BackfillProgress {
+  return { ...idleProgress(), state: "running", startedAt, profileIds, range, isOffTimeSkipped };
 }
 
 /** True when the saved numbers cannot come from a real run (more done than total, or the categories do not add up to done). */

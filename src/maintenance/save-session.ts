@@ -15,7 +15,7 @@ export function savedPageSlug(ctx: Ctx, tool: string, session: SessionInfo): str
 }
 
 /** null: nothing to save, or the stored page cannot be read whole and is left alone. */
-export async function saveSession(ctx: Ctx, mcp: McpClient, tool: string, session: SessionInfo, periods: readonly OffPeriod[], isOffIncluded: boolean): Promise<SaveOutcome> {
+export async function saveSession(ctx: Ctx, mcp: McpClient, tool: string, session: SessionInfo, periods: readonly OffPeriod[], isOffIncluded: boolean, ingestedVia?: string): Promise<SaveOutcome> {
   const core = sessionCore(ctx.config);
   const dir = savedTurnsDir(ctx.stateDir);
   const target = savedPageSlug(ctx, tool, session);
@@ -27,7 +27,7 @@ export async function saveSession(ctx: Ctx, mcp: McpClient, tool: string, sessio
   }
   const plan = core.planSave(tool, session, core.readSavedTurns(dir, tool, session.sessionId), stored, periods, isOffIncluded);
   if (!plan) return null;
-  if (plan.content !== null) await mcp.putPage(plan.slug, plan.content);
+  if (plan.content !== null) await mcp.putPage(plan.slug, plan.content, ingestedVia);
   core.writeSavedTurns(dir, tool, session.sessionId, plan.record);
   return { slug: plan.slug, isWritten: plan.content !== null, hasSkipped: plan.record.skipped.length > 0 };
 }

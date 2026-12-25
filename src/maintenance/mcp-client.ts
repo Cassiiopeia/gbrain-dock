@@ -15,7 +15,7 @@ export interface McpClient {
   /** null = page_not_found. revision is the text form of the page's revision (null when it has none). */
   getPage(slug: string): Promise<{ revision: unknown } | null>;
   /** Writes the whole page, passing the current revision when the page exists. */
-  putPage(slug: string, content: string): Promise<void>;
+  putPage(slug: string, content: string, ingestedVia?: string): Promise<void>;
   /** Soft delete through gbrain; a missing page is left alone. */
   deletePage(slug: string): Promise<void>;
 }
@@ -156,8 +156,8 @@ export function makeMcpClient(opts: { url: string; token: string; fetch?: FetchL
       if (page === null) return null;
       return { revision: asTextOr(isObject(page) ? page.revision : undefined, null) };
     },
-    async putPage(slug, content) {
-      const args: Record<string, unknown> = { slug, content, ingested_via: PRODUCT_NAME };
+    async putPage(slug, content, ingestedVia = PRODUCT_NAME) {
+      const args: Record<string, unknown> = { slug, content, ingested_via: ingestedVia };
       const revision = await revisionOf(slug);
       if (revision !== null) args.expected_revision = revision;
       await callWrite({ callTool }, "put_page", args);

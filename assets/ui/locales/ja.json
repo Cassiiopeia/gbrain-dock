@@ -182,6 +182,8 @@
   "backfill.noticeNoAi": "このパソコンの会話を、ご自身の {product}（このパソコン内の gbrain）に保存します。外部には送信しません。",
   "backfill.pendingEmpty": "と内容のない{empty}件（スキップ）",
   "backfill.pendingHelp": "選択範囲の会話 {sessions}件のうち、保存済みの {existing}件",
+  "backfill.offTimeHelp": "{count} 件の会話に保存をオフにしていた間の内容があります。チェックを外すとその部分を除いて取り込みます。",
+  "backfill.offTimeLabel": "オフの間の会話も含める",
   "backfill.pendingLabel": "新しく取り込む会話",
   "backfill.pendingSkip": "はスキップします。",
   "backfill.pendingValue": "{count}件",

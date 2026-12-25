@@ -1,7 +1,25 @@
 # Changelog
 
-**Current version:** 0.40.3  
-**Last updated:** 2026-12-25T02:54:21Z  
+**Current version:** 0.41.0  
+**Last updated:** 2026-12-25T05:32:54Z  
+
+---
+
+## [0.41.0] - 2026-12-25
+
+**PR:** #656  
+
+**New Features**
+- Settings shows changed recommended values next to the current ones; only what you press changes, and it can be undone.
+
+**Improvements**
+- The dashboard is a short list; only items that need attention open with their fix.
+- New drawings for the first run, the guide and empty screens.
+- The backup section says to keep a copy elsewhere and shows the folder.
+
+**Bug Fixes**
+- A document folder that cannot be read shows the reason and the last count instead of 0 documents.
+- A damaged brain settings file shows as a problem with a way to the backups instead of the first setup.
 
 ---
 

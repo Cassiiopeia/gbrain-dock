@@ -172,6 +172,7 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
       try {
         mkdirSync(brainLive);
       } catch (again) {
+        // Added to what could not be undone, and the first error is the one thrown
         left.push(`${brainLive} could not be made again (${errorMessage(again)})`);
       }
     }

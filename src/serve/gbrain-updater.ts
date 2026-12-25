@@ -19,7 +19,7 @@ import { SingleFlight } from "../core/single-flight.ts";
 import { isInside } from "../maintenance/doc-discover-paths.ts";
 import { getSecret } from "../core/secrets.ts";
 import {
-  checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
+  checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, clearMarkerOfRemovedBackup, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
   isGbrainInstalledByDock, locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, restoreBackup,
   runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, recordGbrainUpdate, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
@@ -309,6 +309,7 @@ export class GbrainUpdater {
       if (pruned.length) steps.push(`pruned ${pruned.length} old backup(s)`);
     } catch (e) {
       // The backup moves nothing irreversibly: report that the install did not start.
+      clearMarkerOfRemovedBackup(ctx);
       return { ...result("aborted", `backup failed, nothing was changed: ${errorMessage(e)}`), ...databaseBackupFailure(e) };
     }
     try {

@@ -28,7 +28,8 @@ function restoredFactsHtml(result) {
   // Only a job that stopped the server has a number; an aborted update never did
   const seconds = Number.isFinite(result.serverDownMs) ? Math.max(1, Math.round(result.serverDownMs / 1000)) : null;
   const downtimeLine = seconds ? `<div class="muted" style="margin-top:4px;">${t("update.result.downtime", { seconds })}</div>` : "";
-  return `${reasonLine}${downtimeLine}`;
+  const keptLine = result.replacedBrainDir ? `<div class="muted" style="margin-top:4px;">${t("update.result.replacedBrainKept")} <span class="mono">${esc(result.replacedBrainDir)}</span></div>` : "";
+  return `${reasonLine}${downtimeLine}${keptLine}`;
 }
 
 /** The update stopped before changing anything: why, how to fix it, and the person's way past it. */
@@ -43,6 +44,10 @@ function databaseBackupHtml({ error, databaseBackup }) {
 export function gbrainResultHtml(lastResult, canRollback, isRestoreNeeded = isRestoreBroken(lastResult)) {
   if (!lastResult?.error) return "";
   if (lastResult.databaseBackup) return databaseBackupHtml(lastResult);
+  if (lastResult.isRestoreChoiceNeeded) {
+    return `<div class="result-note" style="margin-top:6px;">${t("update.result.chooseAfterInterrupt")}</div>
+    <details style="margin-top:4px;"><summary class="muted">${t("update.resultDetails")}</summary><div class="mono muted">${esc(lastResult.error)}</div></details>`;
+  }
   const broken = isRestoreNeeded
     ? `<div class="muted" style="margin-top:4px;">${t("update.autoPaused")}</div><button id="gb-report" class="btn btn-sm" type="button" style="margin-top:6px;">${t("update.sendFeedback")}</button>`
     : "";

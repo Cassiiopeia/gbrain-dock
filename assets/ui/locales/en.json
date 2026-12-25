@@ -1388,6 +1388,8 @@
   "update.noDatabaseBackupBtn": "Update without backup",
   "update.noDatabaseBackupTitle": "Update without a database backup?",
   "update.noDatabaseBackupText": "If the new version changes the database in a way you do not want, it cannot be put back. The brain folder and gbrain itself are still backed up.",
+  "update.result.chooseAfterInterrupt": "An update was interrupted and your brain has changed since, so nothing was restored. Keep using it as it is, or press “Roll back” to return to the version and data from before that update. Automatic updates wait until you choose by updating or rolling back.",
+  "update.result.replacedBrainKept": "The brain that was in use before the restore is kept here:",
   "update.resultDetails": "Details",
   "update.trackStable": "Now following the latest stable version (stable).",
   "update.tracking": "Tracking",

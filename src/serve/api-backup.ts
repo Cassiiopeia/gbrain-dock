@@ -7,6 +7,7 @@ import { BackupRefusal } from "../backup/refusal.ts";
 import { restoreBackup } from "../backup/restore.ts";
 import { listBrainBackups } from "../backup/store.ts";
 import type { Ctx } from "../core/context.ts";
+import { findSplitBrain } from "../core/linked-brain.ts";
 import { isBrainDatabaseOff } from "../database/private-server.ts";
 import { explainFailure } from "../core/failure-reason.ts";
 import { m } from "../core/i18n.ts";
@@ -71,7 +72,7 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
       const ctx = deps.requestCtx(false);
       const listed = listBrainBackups(ctx);
       const installed = listed.length && !isBusy() ? await gbrainVersion(makeGbrainRunner(ctx)) : "";
-      const view: BackupView = { run, folder: gbrainBackupRoot(ctx), backups: listed.map((backup) => ({ ...backup, isUpgradedOnRestore: !!installed && compareGbrainVersions(installed, backup.gbrainVersion) > 0 })) };
+      const view: BackupView = { run, folder: gbrainBackupRoot(ctx), backups: listed.map((backup) => ({ ...backup, isUpgradedOnRestore: !!installed && compareGbrainVersions(installed, backup.gbrainVersion) > 0 })), splitBrain: findSplitBrain(ctx) };
       return ok("backup", "status", view);
     },
     "POST /backup/create": async () => start("backup", {}, async (ctx, backupDeps) => (await createBackup(ctx, backupDeps), {})),

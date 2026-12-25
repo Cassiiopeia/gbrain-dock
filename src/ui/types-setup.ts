@@ -10,6 +10,8 @@ export type { EmbeddingChangeState, EmbeddingChoice, EmbeddingChoiceView, Embedd
 /** What the embedding card shows: this PC's recommendation, the saved choice and the change in progress. */
 export interface EmbeddingChoiceState extends EmbeddingChoiceView {
   change: EmbeddingChangeState;
+  /** A failed undo of a model change waits for the person: the brain was written to since */
+  isCutChoiceWaiting?: boolean;
 }
 
 export interface EmbeddingApplyResult {

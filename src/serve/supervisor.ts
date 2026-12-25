@@ -34,10 +34,10 @@ import { MaintenanceRunner, type MaintenanceDeps } from "../maintenance/runner.t
 import { MaintenanceScheduler } from "../maintenance/schedule.ts";
 import { installGate } from "./quiet.ts";
 import { GbrainUpdater, type GbrainUpdaterDeps } from "./gbrain-updater.ts";
-import { recoverGbrainUpdate } from "./gbrain-update-recovery.ts";
 import { putBackCopiedBrains } from "../uninstall/brain-aside.ts";
 import { heldRecoveryReason } from "../core/gbrain-update.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
+import { recoverCutWork } from "./cut-work-recovery.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
 import { hasUnfinishedMoveBack } from "../database/move-back-journal.ts";
 import { isBrainDatabaseOff } from "../database/private-server.ts";
@@ -368,7 +368,7 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   const orphan = await server.cleanupOrphan();
   if (orphan.note) server.log.write("gbrain-dock", orphan.note);
   for (const dir of putBackCopiedBrains([ctx.gbrainHome, dockBrainHome(ctx)])) server.log.write("gbrain-dock", `gave the brain folder its name back after a cut uninstall: ${dir}`);
-  await recoverGbrainUpdate(ctx, server);
+  await recoverCutWork(ctx, server);
 
   const services = makeServices(ctx, deps, server);
   const token = createUiToken(ctx);

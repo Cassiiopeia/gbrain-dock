@@ -1,5 +1,5 @@
 import { redactText } from "../core/redact.ts";
-import { prepareEmbeddingBackup } from "../onboarding/embedding-backup.ts";
+import { findCutEmbeddingChanges, keepCurrentBrain, prepareEmbeddingBackup, undoCutEmbeddingChange } from "../onboarding/embedding-backup.ts";
 import { estimateFinishAt } from "../maintenance/progress-eta.ts";
 import { m } from "../core/i18n.ts";
 // Engine API routes of the embedding choice: what this PC recommends, the saved choice, and bringing an existing brain to a new one.
@@ -32,14 +32,39 @@ export function embeddingRoutes(deps: EmbeddingRouteDeps): Record<string, RouteH
   let change: EmbeddingChangeState = IDLE_CHANGE;
   let active: AbortController | null = null;
   return {
-    "GET /setup/embedding": async () => ok("embedding", "status", { ...(await describeEmbeddingChoice(deps.requestCtx(false))), change }),
+    "GET /setup/embedding": async () => {
+      const ctx = deps.requestCtx(false);
+      const isCutChoiceWaiting = !active && findCutEmbeddingChanges(ctx).some((cut) => cut.isWaiting);
+      return ok("embedding", "status", { ...(await describeEmbeddingChoice(ctx)), change, isCutChoiceWaiting });
+    },
     "POST /setup/embedding": async (req) => {
-      const input = await body<{ source?: unknown; modelId?: unknown; ollamaUrl?: unknown; cancel?: boolean }>(req);
+      const input = await body<{ source?: unknown; modelId?: unknown; ollamaUrl?: unknown; cancel?: boolean; cutChange?: unknown }>(req);
       if (input.cancel === true) {
         active?.abort();
         return ok("embedding", "cancelled", { change }, { apply: true });
       }
       if (active) throw new DockError("already_running", "an embedding change is still running");
+      const waiting = findCutEmbeddingChanges(deps.requestCtx(false)).filter((cut) => cut.isWaiting);
+      if (input.cutChange === "keep") {
+        for (const cut of waiting) keepCurrentBrain(cut.root);
+        return ok("embedding", "applied", { change }, { apply: true });
+      }
+      if (input.cutChange === "restore") {
+        // Queued like a change: the server is stopped while the database is swapped
+        deps.queue.submit({
+          kind: "gbrain_cli",
+          label: "embedding: put the earlier database back",
+          run: async () => {
+            const ctx = deps.requestCtx(true);
+            for (const { root, previous } of waiting) undoCutEmbeddingChange(ctx, root, { afterSwap: () => restoreEmbeddingConfig(ctx, previous), isReplacedKept: true });
+            return "";
+          },
+          describe: () => "",
+        });
+        return ok("embedding", "queued", { change }, { apply: true });
+      }
+      // A new change would take another snapshot over an unanswered one
+      if (waiting.length) throw new DockError("bad_request", m("embedding.error.cutChoice"));
       const choice = choiceOf(input);
       const original = deps.requestCtx(false);
       const plan = planEmbeddingTransition(original, choice);
@@ -61,7 +86,7 @@ export function embeddingRoutes(deps: EmbeddingRouteDeps): Record<string, RouteH
           // The active brain may have changed while another task owned the queue.
           if (ctx.gbrainHome !== original.gbrainHome || planEmbeddingTransition(ctx, choice).transition !== plan.transition) throw new Error(m("embedding.error.owner"));
           const previous = embeddingConfigSnapshot(ctx.config);
-          const backup = prepareEmbeddingBackup(ctx);
+          const backup = prepareEmbeddingBackup(ctx, previous);
           let message: string;
           try {
             saveEmbeddingChoice(ctx, choice);
@@ -88,8 +113,7 @@ export function embeddingRoutes(deps: EmbeddingRouteDeps): Record<string, RouteH
           } catch (error) {
             // Restore the database before the queue lets the server open it again.
             try {
-              backup.rollback();
-              restoreEmbeddingConfig(ctx, previous);
+              backup.rollback(() => restoreEmbeddingConfig(ctx, previous));
             } catch (failure) {
               // A failed restore needs manual attention. Do not suggest an automatic retry.
               throw new Error(m("embedding.error.restore") + " " + errorMessage(failure));

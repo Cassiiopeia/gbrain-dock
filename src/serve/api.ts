@@ -331,10 +331,10 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     "GET /gbrain/update": async () => ok("gbrain-update", "status", withUpdateBlock(requestCtx(false), needGbrainUpdate().status())),
     "POST /gbrain/update/check": async () => ok("gbrain-update", "status", withUpdateBlock(requestCtx(false), await needGbrainUpdate().check())),
     "POST /gbrain/update/apply": async (req) => {
-      const request = await body<{ force?: unknown; isBusyConfirmed?: unknown }>(req);
+      const request = await body<{ force?: unknown; isBusyConfirmed?: unknown; isDatabaseBackupSkipped?: unknown }>(req);
       refuseUpdateOfUsersGbrain(requestCtx(false));
       try {
-        const { started } = await needGbrainUpdate().apply({ trigger: "manual", force: request.force === true, isBusyConfirmed: request.isBusyConfirmed === true });
+        const { started } = await needGbrainUpdate().apply({ trigger: "manual", force: request.force === true, isBusyConfirmed: request.isBusyConfirmed === true, isDatabaseBackupSkipped: request.isDatabaseBackupSkipped === true });
         return ok("gbrain-update", "started", started, { apply: true, next: "gbrain-dock gbrain-update  (progress)" });
       } catch (e) {
         // Nothing newer for the channel is an answer, not an error.

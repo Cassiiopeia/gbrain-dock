@@ -4,6 +4,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { brainDir } from "../core/brain.ts";
+import { brainFolderToReplace } from "../core/linked-brain.ts";
 import { planReplacedFolder } from "../core/brain-restore.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -83,7 +84,7 @@ function buildBrainFolder(ctx: Ctx, backup: Backup, stage: string, databaseUrl: 
 /** Returns where the brain folder in use went. A failure before the switch leaves everything as it was. */
 export async function restoreBesideAndSwitch(ctx: Ctx, backup: Backup, databaseUrl: string): Promise<string> {
   const layout = serverLayout(ctx);
-  const brain = brainDir(ctx);
+  const brain = brainFolderToReplace(ctx).folder;
   const side: ServerLayout = { ...layout, data: `${layout.data}.restoring`, log: join(layout.dataRoot, "restore-server.log") };
   const brainStage = `${brain}.restoring`;
   const databaseName = readDatabaseUrl(databaseUrl)?.database;

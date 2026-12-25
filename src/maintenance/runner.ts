@@ -249,7 +249,8 @@ export class MaintenanceRunner {
           if (outcome.ok) markImported(ctx, target, target.fingerprint, target.docCount, outcome.counts);
           else markFailed(ctx, target, outcome.issue ?? outcome.result, outcome.counts, target.docCount);
           if (!outcome.ok && outcome.result !== "cancelled") importFailures.push(outcome.issue ?? outcome.result);
-          if (outcome.issue) run.issues.push(outcome.issue);
+          // Only the engine's own output comes without the step name; the screen tells it apart from the other issue lines by this mark
+          if (outcome.issue) run.issues.push(outcome.issue.startsWith("import") ? outcome.issue : `import output: ${outcome.issue}`);
         }
         if (steps.has("embed") && !signal?.aborted) {
           const step = pushStep(run, "embed");

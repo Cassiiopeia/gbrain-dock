@@ -13,6 +13,9 @@ export function explainIssue(issue) {
   // A rerun does not fix it: the reason is shown with a way to the settings
   const blocked = /^embed-blocked: (.+)$/.exec(issue);
   if (blocked) return { kind: "settings", text: blocked[1] };
+  // What the engine printed for a failed import: several lines are said in words (the output stays in the log), one line is shown
+  const output = /^import output: ([\s\S]*)$/.exec(issue);
+  if (output) return { kind: "log", text: output[1].includes("\n") ? t("folders.importProblem") : output[1] };
   if (/^embed: /.test(issue)) {
     return { kind: "resume", text: t("runAdvice.embedInterrupted") };
   }
@@ -22,8 +25,7 @@ export function explainIssue(issue) {
   const missing = /^import: folder not found: (.+?)(?: \([^)]*\))?$/.exec(issue);
   if (missing) return { kind: "folder", text: t("runAdvice.folderMissing", { path: missing[1] }) };
   if (issue.startsWith("summary:")) return { kind: "retry", text: t("runAdvice.summaryFailed", { detail: issue.slice("summary:".length).trim() }) };
-  // Several lines are the engine's own output: say it in words, the output stays in the log
-  return { kind: "log", text: issue.includes("\n") ? t("folders.importProblem") : issue };
+  return { kind: "log", text: issue };
 }
 
 /** True when every given issue is resumable. The run then shows as interrupted, not failed. */

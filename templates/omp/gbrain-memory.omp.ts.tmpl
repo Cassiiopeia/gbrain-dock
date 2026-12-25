@@ -64,7 +64,7 @@ export default function gbrainMemory(pi: ExtensionAPI) {
 	if (SETTINGS.capture.sessions) {
 		let pending: Promise<void> = Promise.resolve();
 		// A one-shot run exits right after the answer: the exit waits for the save still under way
-		pi.on("session_shutdown", () => pending);
+		pi.on("session_shutdown", () => waitForSaveAtExit(pending));
 		// Capture: one page per session, rewritten when a cycle ends. Sending is not awaited so the answer is not held up.
 		pi.on("session_stop", (event, ctx) => {
 			try {

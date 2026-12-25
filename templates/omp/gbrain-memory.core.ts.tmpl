@@ -12,6 +12,8 @@ const RECALL_SLOW_SHARE = 0.5;
 const CAPTURE_TIMEOUT_MS = 15000;
 /** A save that did not finish is sent once more, with the same request_id, after this wait. */
 const CAPTURE_RETRY_DELAY_MS = 1500;
+/** Quitting waits for a save under way no longer than this; what is cut off is added by the next save of the session. */
+const CAPTURE_EXIT_WAIT_MS = 10_000;
 const RECALL_QUERY_CHARS = 600;
 /** Per cycle (one user message and its answer): longer text is clipped. */
 const CAPTURE_USER_MAX_CHARS = 8_000;
@@ -375,6 +377,17 @@ function sessionPage(tool: string, s: SessionInfo, isPart = false): { slug: stri
 /** A save the server may still finish: the client gave up, the server failed for a moment, or the write is accepted but not committed yet. */
 function isSaveMaybeInProgress(err: unknown): boolean {
 	return isTimeout(err) || /HTTP 5\d\d/.test(errorText(err)) || errorText(err).includes("write_pending");
+}
+
+/** The save, or the exit limit, whichever comes first; the timer never outlives the save. */
+function waitForSaveAtExit(save: Promise<void>): Promise<void> {
+	return new Promise(resolve => {
+		const timer = setTimeout(resolve, CAPTURE_EXIT_WAIT_MS);
+		void save.finally(() => {
+			clearTimeout(timer);
+			resolve();
+		});
+	});
 }
 
 /**

@@ -33,7 +33,7 @@ export class GbrainServer {
   state: ServerState = "stopped";
   pid: number | null = null;
   version: string | null = null;
-  lastError: string | null = null;
+  lastError: string | null = null; lastErrorSaid: string | null = null; // English for logs and thrown errors; the screen's wording
   /** Documents folder the last server start could not write into. */
   private blockedFolder: string | null = null;
   startedAt: Date | null = null;
@@ -102,7 +102,7 @@ export class GbrainServer {
   }
 
   snapshot(): ServerSnapshot {
-    return { state: this.state, pid: this.pid, port: this.port, version: this.version, lastError: this.lastError, conflict: this.conflict, external: this.external };
+    return { state: this.state, pid: this.pid, port: this.port, version: this.version, lastError: this.lastError, lastErrorSaid: this.lastErrorSaid, conflict: this.conflict, external: this.external };
   }
 
   /** The port conflict on the gbrain port, or null when the port is free. */
@@ -205,7 +205,7 @@ export class GbrainServer {
     // The user's own gbrain, not yet released for gbrain-dock's server: nothing is spawned, so nothing connects to the brain
     const holdReason = this.startHold();
     if (holdReason) {
-      [this.desired, this.state, this.lastError] = [false, "stopped", holdReason instanceof Error ? saidMessage(holdReason) : null];
+      [this.desired, this.state, this.lastError, this.lastErrorSaid] = [false, "stopped", holdReason instanceof Error ? holdReason.message : null, holdReason instanceof Error ? saidMessage(holdReason) : null];
       this.log.write("gbrain-dock", `gbrain server not started: ${holdReason instanceof Error ? holdReason.message : holdReason}`);
       return this.waiters.giveUp(this.lastError ?? String(holdReason));
     }
@@ -338,7 +338,7 @@ export class GbrainServer {
   private markHealthy(version: string | null): void {
     this.state = "running";
     this.version = version;
-    this.lastError = null;
+    this.lastError = this.lastErrorSaid = null;
     this.healthFails = 0;
     const stableGen = this.generation;
     setTimeout(() => {
@@ -382,7 +382,7 @@ export class GbrainServer {
   private fail(failedGeneration: number, message: string, opts: { retry?: boolean; asStopped?: boolean; said?: string } = {}): void {
     if (failedGeneration !== this.generation) return;
     this.state = opts.asStopped ? "stopped" : "failed";
-    this.lastError = opts.said ?? message;
+    [this.lastError, this.lastErrorSaid] = [message, opts.said ?? null];
     this.version = null;
     this.log.write("gbrain-dock", message);
     if (opts.retry === false) return this.waiters.giveUp(message);

@@ -7,7 +7,8 @@ import { dlopen, FFIType, ptr } from "bun:ffi";
 import { basename, dirname, join } from "node:path";
 import { DockError } from "./contract.ts";
 import type { Ctx } from "./context.ts";
-import { fetchSetup, fileSha256Stream, httpGet } from "./feed.ts";
+import { fetchSetup, fileSha256Stream, httpGet, type UpdateTrust } from "./feed.ts";
+import { assertHasSignature, assertSignedFile, type SignedRelease } from "./update-signature.ts";
 import { errorMessage } from "./errors.ts";
 import { spawnHidden, spawnHiddenSync } from "./hidden-process.ts";
 import { DISPLAY_NAME } from "./product.ts";
@@ -123,7 +124,8 @@ export function keepPreviousApp(appPath: string, replacedApp: string): string | 
 }
 
 /** Downloads and checks the release; returns the staged app, ready to trade places with the running one. */
-export async function stageMacApp(ctx: Ctx, app: MacApp, release: { url: string; sha256: string; version: string; feedUrl: string }): Promise<string> {
+export async function stageMacApp(ctx: Ctx, app: MacApp, release: SignedRelease & { url: string; sha256: string; feedUrl: string }, trust?: UpdateTrust): Promise<string> {
+  assertHasSignature(release);
   const staging = macStagingDir(app.appPath);
   const dmg = join(staging, "update.dmg");
   const mount = join(staging, "mount");
@@ -131,13 +133,16 @@ export async function stageMacApp(ctx: Ctx, app: MacApp, release: { url: string;
   const staged = join(staging, bundleName);
   const leftover = removeMacStaging(app.appPath);
   if (leftover) throw new DockError("update_rejected", `an earlier update left files that cannot be removed (${leftover}); nothing was replaced`);
-  mkdirSync(mount, { recursive: true });
+  mkdirSync(staging, { recursive: true });
   try {
-    const response = await httpGet(release.url, await fetchSetup(ctx, release.feedUrl), DOWNLOAD_TIMEOUT_MS);
+    const response = await httpGet(release.url, await fetchSetup(ctx, release.feedUrl, trust), DOWNLOAD_TIMEOUT_MS);
     if (!response.ok || !response.body) throw new DockError("download_failed", `GET ${release.url} answered ${response.status}`);
     await Bun.write(dmg, response);
     const actual = await fileSha256Stream(dmg);
     if (actual !== release.sha256) throw new DockError("sha256_mismatch", `downloaded dmg has sha256 ${actual}, latest.json says ${release.sha256}; nothing was replaced`);
+    // A refusal leaves through the catch below, which removes the staging folder with the dmg.
+    await assertSignedFile(dmg, release, trust?.keys);
+    mkdirSync(mount);
     const attached = await runTool(["/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mount, dmg]);
     if (attached.code !== 0) throw new DockError("update_rejected", `the dmg cannot be opened: ${attached.output}`);
     try {

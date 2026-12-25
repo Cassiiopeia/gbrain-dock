@@ -52,7 +52,7 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
 
 .fs-bar { position: fixed; inset-inline: 0; bottom: 0; display: flex; align-items: center; gap: 14px; justify-content: space-between; padding: 14px max(32px, calc((100vw - 880px) / 2 + 32px)); background: var(--bg); border-top: 1px solid var(--border); }
 .fs-main { padding-bottom: 140px; }
-@media (max-width: 760px) { .fs-hero { grid-template-columns: 1fr; gap: 20px; align-content: center; text-align: center; } .fs-hero .fs-art-hero { order: -1; width: min(100%, 300px); } .fs-lead { margin-inline: auto; } .fs-main, .fs-top, .fs-bar { padding-inline: 16px; } }
+@media (max-width: 760px) { .fs-hero { grid-template-columns: 1fr; gap: 20px; align-content: center; text-align: center; } .fs-hero .fs-art-hero { order: -1; width: min(100%, 300px); } .fs-hero .fs-lead { margin-inline: auto; } .fs-main, .fs-top, .fs-bar { padding-inline: 16px; } }
 
 /* One tool per line: icon, name, switch. */
 .fs-tool { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 6px 0; cursor: pointer; }

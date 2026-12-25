@@ -2,6 +2,8 @@
 body.install-open .sidebar, body.install-open .topbar, body.install-open .update-banner { display: none; }
 body.install-open .app-shell { grid-template-columns: minmax(0, 1fr); }
 body.install-open .content { max-width: 928px; margin: 0 auto; padding: 0 24px; }
+/* a wrapper only to hide its cards: they stay items of the page column, with its gap */
+.ip-hide { display: contents; }
 .ip-mode .ip-hide { display: none; }
 
 .ip { padding: 0 0 32px; max-width: 720px; }

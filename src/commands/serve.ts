@@ -1,7 +1,7 @@
 // gbrain-dock serve [--tray]: run the supervisor (plus a tray icon) until a signal or `gbrain-dock serve --stop`.
 // --status prints the running supervisor's snapshot, --stop shuts it down (or an orphaned server), --once is a health smoke test.
 
-import { scrubReceipts } from "../harness/receipts.ts";
+import { narrowMcpFiles, scrubReceipts } from "../harness/receipts.ts";
 import { pruneOldLogs } from "../logs/retention.ts";
 import { rememberRecommendations } from "../core/recommended-baseline.ts";
 import { pruneSessionCopies } from "../maintenance/session-copies.ts";
@@ -218,6 +218,7 @@ export async function serveCommand(ctx: Ctx, args: ParsedArgs, deps: ServeDeps =
   moveLegacyDefaultDocsFolder(ctx);
   // Receipts written before 0.7.1 kept access keys.
   scrubReceipts(ctx.stateDir);
+  narrowMcpFiles(ctx.stateDir);
   pruneOldLogs(ctx, ctx.now().getTime());
   rememberRecommendations(ctx);
   // Copies of removed conversations end after their days, also on a computer that stays on for weeks

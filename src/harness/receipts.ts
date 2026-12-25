@@ -2,7 +2,7 @@
 // <stateDir>/receipts/<harness>/<sha1 of lower-cased target root>.json
 
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import type { CommentStyle } from "../core/blocks.ts";
@@ -128,4 +128,31 @@ export function listReceipts(stateDir: string): Receipt[] {
     }
   }
   return out;
+}
+
+/** Files that hold the MCP entry Dock wrote are made owner-only; other files and users' own files are not touched.
+ *  Runs at every start. Returns how many files were narrowed. */
+export function narrowMcpFiles(stateDir: string, platform: NodeJS.Platform = process.platform): number {
+  if (platform === "win32") return 0;
+  const receiptsDir = join(stateDir, "receipts");
+  if (!existsSync(receiptsDir)) return 0;
+  let narrowed = 0;
+  for (const harness of readdirSync(receiptsDir, { withFileTypes: true })) {
+    if (!harness.isDirectory()) continue;
+    for (const name of readdirSync(join(receiptsDir, harness.name))) {
+      const read = readJsonObject(join(receiptsDir, harness.name, name));
+      if (read.state !== "ok") continue;
+      for (const item of (read.value as unknown as Receipt).items ?? []) {
+        if (item.kind === "official" || item.item !== ITEM_MCP) continue;
+        try {
+          if ((statSync(item.path).mode & 0o077) === 0) continue;
+          chmodSync(item.path, 0o600);
+          narrowed++;
+        } catch {
+          // Gone or not ours to change: leave it
+        }
+      }
+    }
+  }
+  return narrowed;
 }

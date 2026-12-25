@@ -2,6 +2,7 @@
 
 import { CLI_NAME, DISPLAY_NAME } from "../core/product.ts";
 import type { AppConfig } from "../core/config.ts";
+import { captureOffPeriodsPath } from "../core/capture-off-periods.ts";
 import { uiUrl } from "../core/endpoints.ts";
 import { toLanguage } from "../core/i18n.ts";
 import { captureLanguageSettings, languageRow } from "../core/summary-languages.ts";
@@ -18,7 +19,7 @@ export type Kind = "omp" | "pi";
 const RULES = agentRulesTemplates();
 
 /** The managed extension for one harness, with the recall/capture settings of the config baked in. */
-export function renderExtension(kind: Kind, config: AppConfig): string {
+export function renderExtension(kind: Kind, config: AppConfig, stateDir: string): string {
   const settings = {
     language: toLanguage(config.language),
     recall: {
@@ -30,7 +31,7 @@ export function renderExtension(kind: Kind, config: AppConfig): string {
       limit: config.recall.limit,
       snippetChars: config.recall.snippetChars,
     },
-    capture: { sessions: config.capture.sessions, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations },
+    capture: { sessions: config.capture.sessions, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations, offPeriodsFile: captureOffPeriodsPath(stateDir) },
     skipRules,
     secretRules,
     languages: captureLanguageSettings(),

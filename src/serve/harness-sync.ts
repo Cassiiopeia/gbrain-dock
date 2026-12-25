@@ -36,7 +36,7 @@ export function harnessSyncPath(ctx: Pick<Ctx, "stateDir">): string {
 }
 
 function renderHash(ctx: Ctx): string {
-  return sha256(renderExtension("omp", ctx.config) + renderExtension("pi", ctx.config)).slice(0, 16);
+  return sha256(renderExtension("omp", ctx.config, ctx.stateDir) + renderExtension("pi", ctx.config, ctx.stateDir)).slice(0, 16);
 }
 
 /** True when the omp and pi files rendered from this config differ from what the last sync wrote: a setting changed and the files still hold the old one. */

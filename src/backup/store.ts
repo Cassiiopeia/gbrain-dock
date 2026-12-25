@@ -31,6 +31,8 @@ export interface BackupInfo {
   /** Source folders outside the brain folder and their ownership marks, as they were for this brain */
   outsideFolders: string[];
   marks: FolderMark[];
+  /** "update": made before a gbrain update; only these are ever pruned. */
+  madeBy?: "update";
 }
 
 export interface Backup extends BackupInfo {
@@ -52,6 +54,16 @@ export function listBrainBackups(ctx: Pick<Ctx, "stateDir">): Backup[] {
       }
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Database backups updates made that stay; a backup the person made is never counted or removed. */
+export const KEEP_UPDATE_BACKUPS = 3;
+
+/** After an update that was verified: the older backups made by updates go. */
+export function pruneUpdateBackups(ctx: Pick<Ctx, "stateDir">, remove: (path: string) => void): string[] {
+  const old = listBrainBackups(ctx).filter((backup) => backup.madeBy === "update").slice(KEEP_UPDATE_BACKUPS);
+  for (const { name } of old) remove(backupFolder(ctx, name));
+  return old.map((backup) => backup.name);
 }
 
 /** Folders left by a backup that was cut off. */

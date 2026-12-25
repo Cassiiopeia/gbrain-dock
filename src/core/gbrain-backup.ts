@@ -27,6 +27,8 @@ export interface BackupManifest {
 export interface GbrainBackup {
   dir: string;
   manifest: BackupManifest;
+  /** The database backup made for the same update (PostgreSQL); putting this backup back does not restore it. */
+  databaseBackupName?: string;
 }
 
 export function gbrainBackupRoot(ctx: Pick<Ctx, "stateDir">): string {

@@ -38,7 +38,7 @@ function databaseRows(run, name) {
 
 function backupRow(backup, isBusy, isAsked) {
   const facts = [t(`database.${backup.engine === "postgres" ? "postgres" : "builtIn"}`), t("backup.pages", { count: backup.counts.pages }), fmtBytes(backup.bytes)];
-  const notes = [backup.excludedStorage ? t("backup.excluded", { backend: backup.excludedStorage }) : "", backup.isUpgradedOnRestore ? t("backup.upgrades") : ""].filter(Boolean);
+  const notes = [backup.excludedStorage ? t("backup.excluded", { backend: backup.excludedStorage }) : "", backup.isUpgradedOnRestore ? t("backup.upgrades") : "", backup.madeBy === "update" ? t("backup.madeByUpdate") : ""].filter(Boolean);
   const row = rowHtml({ icon: SETTING_ICONS.backup, label: fmtTime(backup.createdAt), help: [facts.join(" · "), ...notes].join(" · "), control: isBusy || isAsked ? "" : button(`data-ask="${esc(backup.name)}"`, t("backup.restore")) });
   if (!isAsked) return [row];
   return [row, note(help(t("backup.confirm"))), `<div class="set-row set-row-end">${button("data-cancel", t("backup.cancel"))}${button(`data-restore="${esc(backup.name)}"`, t("backup.restoreNow"), true)}</div>`];

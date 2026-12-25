@@ -21,6 +21,9 @@ function resultMessageKey({ action, state, steps = [], failedPhase }, canRollbac
   return action === "rollback" ? "update.rollbackResult.kept" : "update.result.restored";
 }
 
+/** The database is not put back with the rest: name the backup that holds it. */
+const databaseLine = ({ unrestoredDatabaseBackup }) => (unrestoredDatabaseBackup ? `<div class="result-note" style="margin-top:4px;">${t("update.result.databaseNotRestored", { name: esc(unrestoredDatabaseBackup) })}</div>` : "");
+
 /** What a person using gbrain felt: how long the server was stopped, and the reason in one line (the whole text stays under Details). */
 function restoredFactsHtml(result) {
   const reason = result.error.length > REASON_MAX_CHARS ? `${result.error.slice(0, REASON_MAX_CHARS)}...` : result.error;
@@ -29,7 +32,7 @@ function restoredFactsHtml(result) {
   const seconds = Number.isFinite(result.serverDownMs) ? Math.max(1, Math.round(result.serverDownMs / 1000)) : null;
   const downtimeLine = seconds ? `<div class="muted" style="margin-top:4px;">${t("update.result.downtime", { seconds })}</div>` : "";
   const keptLine = result.replacedBrainDir ? `<div class="muted" style="margin-top:4px;">${t("update.result.replacedBrainKept")} <span class="mono">${esc(result.replacedBrainDir)}</span></div>` : "";
-  return `${reasonLine}${downtimeLine}${keptLine}`;
+  return `${reasonLine}${downtimeLine}${keptLine}${databaseLine(result)}`;
 }
 
 /** The update stopped before changing anything: why, how to fix it, and the person's way past it. */
@@ -45,7 +48,7 @@ export function gbrainResultHtml(lastResult, canRollback, isRestoreNeeded = isRe
   if (!lastResult?.error) return "";
   if (lastResult.databaseBackup) return databaseBackupHtml(lastResult);
   if (lastResult.isRestoreChoiceNeeded) {
-    return `<div class="result-note" style="margin-top:6px;">${t("update.result.chooseAfterInterrupt")}</div>
+    return `<div class="result-note" style="margin-top:6px;">${t("update.result.chooseAfterInterrupt")}</div>${databaseLine(lastResult)}
     <details style="margin-top:4px;"><summary class="muted">${t("update.resultDetails")}</summary><div class="mono muted">${esc(lastResult.error)}</div></details>`;
   }
   const broken = isRestoreNeeded

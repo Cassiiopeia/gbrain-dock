@@ -21,10 +21,10 @@ import { getSecret } from "../core/secrets.ts";
 import {
   checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, clearMarkerOfRemovedBackup, gbrainTarget, installGbrainRef, isUpdateWanted, listBackups,
   isGbrainInstalledByDock, locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, restoreBackup,
-  runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, recordGbrainUpdate, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
+  runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
 } from "../core/gbrain-update.ts";
-import { backUpBeforeUpdate, databaseBackupFailure } from "./gbrain-update-backup.ts";
+import { backUpBeforeUpdate, databaseBackupFailure, finishUpdate } from "./gbrain-update-backup.ts";
 import { runRollback, type RollbackSteps } from "./gbrain-rollback-job.ts";
 import { abortedIfNotInstallable, refuseUnconfirmedWhileToolInUse, type UpdateJob, type UpdateRequest } from "./gbrain-update-precheck.ts";
 import { defaultHarnessSnapshot, reapplyHarness, verifyGbrain, type VerifyInput } from "./gbrain-verify.ts";
@@ -251,7 +251,6 @@ export class GbrainUpdater {
     this.setPhase("harness", steps);
     steps.push(await this.reapply(ctx, input.harnessBefore));
   }
-
   private reapply(ctx: Ctx, harnessBefore: string): Promise<string> {
     const snapshot = this.deps.harnessSnapshot ?? defaultHarnessSnapshot;
     return this.deps.reapplyHarness ? this.deps.reapplyHarness(ctx, harnessBefore) : reapplyHarness(ctx, harnessBefore, { harnessSnapshot: snapshot });
@@ -331,9 +330,9 @@ export class GbrainUpdater {
       const failedPhase = this.progress?.phase ?? null;
       steps.push(`failed: ${reason}`);
       const restoreError = await this.restoreAfterFailure(ctx, backup, steps, job.harnessBefore);
-      return { ...result(restoreError ? "failed" : "rolled_back", restoreError ? `${reason}; ${restoreError}` : reason), failedPhase };
+      return { ...result(restoreError ? "failed" : "rolled_back", restoreError ? `${reason}; ${restoreError}` : reason), failedPhase, unrestoredDatabaseBackup: backup.databaseBackupName };
     }
-    recordGbrainUpdate(ctx, { ref: job.latest.ref, commit: job.latest.commit, version: to.version, installedAt: ctx.now().toISOString() }, job.isUserRequested);
+    finishUpdate(ctx, { ref: job.latest.ref, commit: job.latest.commit, version: to.version, installedAt: ctx.now().toISOString() }, job.isUserRequested);
     this.setPhase("done", steps);
     return result("updated", null);
   }

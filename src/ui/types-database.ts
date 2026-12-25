@@ -60,6 +60,8 @@ export interface PrivateServerView {
 export interface DatabaseView {
   isSupported: boolean;
   engine: string | null;
+  /** The brain's or Dock's settings are there and cannot be read: where the brain is stays unsaid. */
+  isSettingsUnreadable?: boolean;
   run: DatabaseRun;
   /** gbrain could not say how the move stands. */
   statusError: string | null;

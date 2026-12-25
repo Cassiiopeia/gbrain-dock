@@ -1,10 +1,11 @@
 // What moving and restoring leave behind: databases on the server, brain and damaged database folders on this computer.
 // Listed so a person can delete them; nothing here deletes anything.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import type { Ctx } from "../core/context.ts";
-import { writeTextAtomic } from "../core/fsutil.ts";
+import { configPath } from "../core/config.ts";
+import { readJsonObject, writeTextAtomic } from "../core/fsutil.ts";
 import { measureFolder } from "../onboarding/brain-discovery.ts";
 import { listAsideFolders } from "./aside-folder.ts";
 import { isThisComputer, type PostgresAddress, TLS_MODES } from "./address.ts";
@@ -33,6 +34,8 @@ export interface KeptFolder {
 export interface KeptCopies {
   databases: KeptDatabase[];
   folders: KeptFolder[];
+  /** The brain's settings cannot tell which database is in use, so there was something to list and none of it is */
+  isCurrentUnknown?: boolean;
 }
 
 interface Use {
@@ -76,13 +79,48 @@ export function readDatabaseUrl(databaseUrl: string) {
 
 const nameOf = (databaseUrl: string) => readDatabaseUrl(databaseUrl)?.name ?? null;
 
+/** For comparing only (what is shown stays as written): one database written two ways gets one key; null when unreadable. */
+function databaseKey(ctx: Ctx, databaseUrl: string): string | null {
+  const read = readDatabaseUrl(databaseUrl);
+  if (!read) return null;
+  let host = read.host.toLowerCase();
+  try {
+    host = decodeURIComponent(host);
+  } catch {
+    // Compared as written
+  }
+  if (!isThisComputer(host)) return `${host}:${read.port}/${read.database}`;
+  // Dock's own server keeps its databases when its port changes
+  const server = readJson<{ port?: number; earlierPorts?: number[] }>(serverLayout(ctx).record);
+  const isDockPort = [server?.port, ...(server?.earlierPorts ?? [])].includes(Number(read.port));
+  return `this-computer:${isDockPort ? "dock" : read.port}/${read.database}`;
+}
+
+/** Whether `path` is `folder` or inside it, however each is spelled (letter case, links, junctions): same device and file number. */
+function isSameOrInside(path: string, folder: string): boolean {
+  const identity = (of: string) => {
+    try {
+      const { dev, ino } = statSync(of, { bigint: true });
+      return `${dev}:${ino}`;
+    } catch {
+      return null;
+    }
+  };
+  const wanted = identity(folder);
+  // A link's own parents are not its target's, so the real path is climbed
+  for (let current = existsSync(path) ? realpathSync(path) : resolve(path); ; current = dirname(current)) {
+    if (identity(current) === wanted) return wanted !== null;
+    if (current === dirname(current)) return false;
+  }
+}
+
 /** The newest use goes last; the URL never carries a password. */
 export function noteDatabase(ctx: Ctx, databaseUrl: string, bytes: number | null = null): void {
   const read = readDatabaseUrl(databaseUrl);
   if (!read) return; // nothing to list it by; the config still names it
   // A URL a person wrote may carry the password: the history never does
   read.url.password = "";
-  const others = readHistory(ctx).filter((use) => nameOf(use.url) !== read.name);
+  const others = readHistory(ctx).filter((use) => databaseKey(ctx, use.url) !== databaseKey(ctx, databaseUrl));
   writeTextAtomic(historyPath(ctx), JSON.stringify([...others, { url: read.url.href, usedAt: ctx.now().toISOString(), bytes }], null, 2), { private: true });
 }
 
@@ -121,17 +159,48 @@ function keptFolders(brainDir: string, isOnPostgres: boolean): { path: string; d
 
 const brainConfig = (folder: string) => readJson<{ engine?: string; database_url?: string }>(join(folder, "config.json"));
 
-/** Every database Dock knows of, by name: from its history and from folders set aside (moves made before it). */
+/** Every database Dock knows of, by key: from its history and from folders set aside (moves made before it). */
 function knownUses(ctx: Ctx, folders: { path: string; date: Date }[]): Map<string, Use> {
   const fromFolders = folders.flatMap((folder) => {
     const url = brainConfig(folder.path)?.database_url;
     return url ? [{ url, usedAt: folder.date.toISOString() }] : [];
   });
   // "" gathers the ones whose address cannot be read
-  return new Map<string, Use>([...fromFolders.reverse(), ...readHistory(ctx)].map((use) => [nameOf(use.url) ?? "", use]));
+  return new Map<string, Use>([...fromFolders.reverse(), ...readHistory(ctx)].map((use) => [databaseKey(ctx, use.url) ?? "", use]));
 }
 
-/** The brain's current database and every earlier one, for the uninstall plan. */
+/** A settings file that is there and cannot be read or parsed; a missing one is not. */
+const isUnreadable = (file: string) => existsSync(file) && readJsonObject(file).state !== "ok";
+
+/** Whether the brain's or Dock's own settings are there and cannot be read. */
+export const isSettingsUnreadable = (ctx: Ctx, brainDir: string): boolean => isUnreadable(join(brainDir, "config.json")) || isUnreadable(configPath(ctx.stateDir));
+
+export interface CurrentDatabase {
+  /** false: the settings cannot tell, so no database may be called a copy and none may be deleted */
+  isKnown: boolean;
+  /** The address as the settings write it; null while the brain is in a local file */
+  url: string | null;
+  /** The local brain folder the settings name */
+  localPath: string | null;
+}
+
+/** Where the brain is now. A damaged Dock config counts too: the brain folder then falls back to another one. */
+export function readCurrentDatabase(ctx: Ctx, brainDir: string): CurrentDatabase {
+  const unknown = { isKnown: false, url: null, localPath: null };
+  const read = readJsonObject(join(brainDir, "config.json"));
+  if (read.state !== "ok" || isUnreadable(configPath(ctx.stateDir))) return unknown;
+  // gbrain takes these over what the settings say
+  if (ctx.env.DATABASE_URL || ctx.env.GBRAIN_DATABASE_URL) return unknown;
+  const { engine, database_url: url, database_path: path } = read.value as { engine?: string; database_url?: string; database_path?: string };
+  // A PostgreSQL brain with no address that can be read: a remote one, or a URL written another way
+  if (engine === "postgres" || url) {
+    return url && readDatabaseUrl(url) ? { isKnown: true, url, localPath: null } : unknown;
+  }
+  // A brain that is not where the settings say may be in one of the folders: not known then
+  if (engine !== "pglite" || (path && !existsSync(path))) return unknown;
+  return { isKnown: true, url: null, localPath: path ?? null };
+}
+
 /** The database the brain is in now; null while it is in a local file. */
 export function currentDatabaseName(brainDir: string): string | null {
   const current = brainConfig(brainDir);
@@ -141,7 +210,7 @@ export function currentDatabaseName(brainDir: string): string | null {
 export function knownDatabases(ctx: Ctx, brainDir: string): ({ name: string; database: string; url: string } | null)[] {
   const uses = knownUses(ctx, keptFolders(brainDir, false));
   const current = brainConfig(brainDir);
-  if (current?.engine === "postgres" && current.database_url) uses.set(nameOf(current.database_url) ?? "", { url: current.database_url, usedAt: null });
+  if (current?.engine === "postgres" && current.database_url) uses.set(databaseKey(ctx, current.database_url) ?? "", { url: current.database_url, usedAt: null });
   return [...uses.values()].map((use) => {
     const read = readDatabaseUrl(use.url);
     return read ? { name: read.name, database: read.database, url: read.url.href } : null;
@@ -149,16 +218,24 @@ export function knownDatabases(ctx: Ctx, brainDir: string): ({ name: string; dat
 }
 
 export async function listKeptCopies(ctx: Ctx, brainDir: string, password: string): Promise<KeptCopies> {
-  const current = brainConfig(brainDir);
-  const isOnPostgres = current?.engine === "postgres" && !!current.database_url;
-  const folders = keptFolders(brainDir, isOnPostgres);
+  const current = readCurrentDatabase(ctx, brainDir);
+  const isOnPostgres = current.url !== null;
+  // A folder the settings point into (or that lies in the brain) is the brain itself, whatever its name says
+  const isInUse = (folder: { path: string }) => !!current.localPath && (isSameOrInside(current.localPath, folder.path) || isSameOrInside(folder.path, current.localPath));
+  const folders = keptFolders(brainDir, isOnPostgres).filter((folder) => !isInUse(folder));
   const uses = knownUses(ctx, folders);
-  if (isOnPostgres) uses.delete(nameOf(current.database_url!) ?? "");
-  const lastUrl = isOnPostgres ? current.database_url! : readHistory(ctx).at(-1)?.url;
+  // Nothing is called a copy while the one in use cannot be told apart
+  if (!current.isKnown) return { databases: [], folders: [], isCurrentUnknown: uses.size > 0 || folders.length > 0 || damagedDatabaseFolders(ctx).length > 0 };
+  if (current.url) {
+    uses.delete(databaseKey(ctx, current.url)!);
+    // An address that cannot be read may be the one in use written another way
+    uses.delete("");
+  }
+  const lastUrl = current.url ?? readHistory(ctx).at(-1)?.url;
   const lastLogin = readDatabaseUrl(lastUrl ?? "")?.login;
   const sizeOf = async (use: Use) => (lastLogin && readDatabaseUrl(use.url)?.login === lastLogin ? databaseBytes(use.url, password).catch(() => use.bytes ?? null) : (use.bytes ?? null));
-  const databases = await Promise.all([...uses].map(async ([name, use]) => ({ name, usedAt: use.usedAt, bytes: await sizeOf(use) })));
-  const damaged = damagedDatabaseFolders(ctx).map((folder) => ({ ...folder, isGoBackCopy: false, isDamagedDatabase: true }));
+  const databases = await Promise.all([...uses.values()].map(async (use) => ({ name: nameOf(use.url) ?? "", usedAt: use.usedAt, bytes: await sizeOf(use) })));
+  const damaged = damagedDatabaseFolders(ctx).filter((folder) => !isInUse(folder)).map((folder) => ({ ...folder, isGoBackCopy: false, isDamagedDatabase: true }));
   const listed = [...folders.map((folder) => ({ ...folder, isDamagedDatabase: false })), ...damaged].sort((a, b) => b.date.getTime() - a.date.getTime());
   return {
     databases: databases.sort((a, b) => (b.usedAt ?? "").localeCompare(a.usedAt ?? "")),

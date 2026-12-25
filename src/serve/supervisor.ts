@@ -173,7 +173,7 @@ function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, qu
   const onEmbeddingRestored = () => queueStaleEmbed(maintenance);
   const needsApiKey = () => providerNeedsKey(loadConfig(ctx.stateDir));
   const isSetUp = () => inspectBrain(ctx).initialized;
-  const watch = new HealthWatch({ tasks, flow, isSetUp, hasApiKey, needsApiKey, tickMs: watchTickMs, onEmbeddingRestored, steady: new Steady((line) => server.log.write("health", line)), now: ctx.now, log });
+  const watch = new HealthWatch({ tasks, flow, isSetUp, hasApiKey, needsApiKey, tickMs: watchTickMs, onEmbeddingRestored, steady: new Steady((line, level) => server.log.write("health", line, level)), now: ctx.now, log });
   return { flow, watch };
 }
 

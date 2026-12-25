@@ -96,11 +96,12 @@ export class RedactedLog {
     rotateLogFile(this.path);
   }
 
-  write(source: string, text: string): void {
+  /** `level` is written into the line for text whose words cannot give it (a translated sentence). */
+  write(source: string, text: string, level?: "ERROR"): void {
     const timestamp = new Date().toISOString();
     const lines = text.replace(/\r/g, "").split("\n").filter((line) => line.length > 0);
     if (!lines.length) return;
-    const out = lines.map((line) => `${timestamp} [${source}] ${redactText(line, this.known)}`).join("\n") + "\n";
+    const out = lines.map((line) => `${timestamp} ${level ? `${level} ` : ""}[${source}] ${redactText(line, this.known)}`).join("\n") + "\n";
     // Rotates at 5 MB (5 files kept); a failure only loses the line, logging must never take the supervisor down.
     appendRotating(this.path, out);
   }

@@ -2,7 +2,7 @@
 // Size and free disk space are checked first; with too little room nothing is deleted.
 
 import { SESSION_COPY_DIRECTORY } from "../maintenance/session-copies.ts";
-import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, statfsSync, statSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, statfsSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
@@ -127,7 +127,8 @@ export function runBackup(plan: BackupPlan): void {
   for (const source of plan.sources) {
     // Set-aside folders share a label: each keeps its own name
     const target = join(plan.dir, source.label === "set-aside" ? basename(source.from) : source.label);
-    if (source.only === null) cpSync(source.from, target, copyOptions);
+    // a linked brain folder: what it points at is copied, not the link
+    if (source.only === null) cpSync(realpathSync(source.from), target, copyOptions);
     else for (const name of source.only) cpSync(join(source.from, name), join(target, name), copyOptions);
     // A brain is deleted on the strength of this copy
     if (source.only === null) assertCopied(source.from, target);

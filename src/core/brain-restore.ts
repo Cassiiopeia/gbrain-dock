@@ -3,7 +3,7 @@
 // gbrain's relocated-root re-stamp runs for every source, and a new gbrain-dock MCP token is issued in that brain.
 // The server must be stopped while this runs (gbrain-dock serve runs it as a maintenance job).
 
-import { cpSync, existsSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type FolderMark, restoreFolderMarks } from "../database/move-back-sources.ts";
 import { REPLACED_MARK } from "../database/aside-folder.ts";
@@ -12,7 +12,7 @@ import { brainDir } from "./brain.ts";
 import { describeRebind, rebindRelocatedSources } from "./brain-rebind.ts";
 import { DockError } from "./contract.ts";
 import type { Ctx } from "./context.ts";
-import { isBrainBackupPath, moveDir } from "./gbrain-backup.ts";
+import { copyBrainFolder, moveDir } from "./gbrain-backup.ts";
 import type { GbrainRunner } from "./gbrain.ts";
 import { detectIndent, readJsonObject, readText, stamp, writeJsonAtomic } from "./fsutil.ts";
 
@@ -54,7 +54,7 @@ export async function restoreBrain(
     await moveDir(plan.target, plan.setAside);
     done.push(`current brain set aside at ${plan.setAside}`);
   }
-  cpSync(plan.from, plan.target, { recursive: true, filter: (src) => isBrainBackupPath(plan.from, src) });
+  copyBrainFolder(plan.from, plan.target);
   done.push(`copied ${plan.from}`);
   // Before any gbrain command: gbrain refuses a folder that carries another brain's marks
   if (plan.marks) restoreFolderMarks(plan.marks);

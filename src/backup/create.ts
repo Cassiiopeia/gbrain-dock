@@ -8,7 +8,7 @@ import { brainDir, inspectBrain } from "../core/brain.ts";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { databasePassword } from "../core/database-secret.ts";
-import { isBrainBackupPath, gbrainBackupRoot } from "../core/gbrain-backup.ts";
+import { copyBrainFolder, isBrainBackupPath, gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { stamp } from "../core/fsutil.ts";
 import { databaseBytes } from "../database/checks.ts";
@@ -129,7 +129,7 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
       // Tokens and keys are inside: this user only
       mkdirSync(partial, { recursive: true, mode: 0o700 });
       chmodSync(partial, 0o700);
-      cpSync(brain, join(partial, BRAIN_PART), { recursive: true, filter: (src) => isBrainBackupPath(brain, src) && !basename(src).startsWith(GRADUATED_PREFIX) });
+      copyBrainFolder(brain, join(partial, BRAIN_PART), (root, src) => isBrainBackupPath(root, src) && !basename(src).startsWith(GRADUATED_PREFIX));
       if (storagePath) cpSync(storagePath, join(partial, STORAGE_PART), { recursive: true });
       if (tools) await dumpDatabase(ctx, tools, url, password, join(partial, DUMP_PART));
       return { counts, factsRule, gbrain, schema, outsideFolders, marks };

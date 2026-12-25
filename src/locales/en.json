@@ -1054,5 +1054,6 @@
   "shown.pull.notOnRemote": "{model} is not on the remote Ollama at {url}",
   "shown.pull.notListed": "{model} was placed in {dir} but the running Ollama does not list it",
   "shown.update.queueBusy": "the maintenance queue is busy ({detail}); not replacing gbrain-dock.exe now",
-  "shown.update.queueStayedBusy": "the maintenance queue stayed busy ({detail}); the update was not applied"
+  "shown.update.queueStayedBusy": "the maintenance queue stayed busy ({detail}); the update was not applied",
+  "shown.pull.stalled": "no download progress for {seconds}s"
 }

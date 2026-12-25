@@ -1054,5 +1054,6 @@
   "shown.pull.notOnRemote": "{url} のリモート Ollama に {model} がありません",
   "shown.pull.notListed": "{model} を {dir} に配置しましたが、実行中の Ollama の一覧にありません",
   "shown.update.queueBusy": "メンテナンス処理の実行中のため（{detail}）、今は gbrain-dock.exe を置き換えません",
-  "shown.update.queueStayedBusy": "メンテナンス処理が終わらないため（{detail}）、更新は適用されませんでした"
+  "shown.update.queueStayedBusy": "メンテナンス処理が終わらないため（{detail}）、更新は適用されませんでした",
+  "shown.pull.stalled": "{seconds} 秒間ダウンロードが進んでいません"
 }

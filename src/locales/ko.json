@@ -1054,5 +1054,6 @@
   "shown.pull.notOnRemote": "{url}의 원격 Ollama에 {model} 모델이 없습니다",
   "shown.pull.notListed": "{model} 모델을 {dir}에 넣었지만 실행 중인 Ollama 목록에 나오지 않습니다",
   "shown.update.queueBusy": "유지보수 작업이 진행 중이라({detail}) 지금은 gbrain-dock.exe를 바꾸지 않습니다",
-  "shown.update.queueStayedBusy": "유지보수 작업이 계속 진행 중이어서({detail}) 업데이트를 적용하지 않았습니다"
+  "shown.update.queueStayedBusy": "유지보수 작업이 계속 진행 중이어서({detail}) 업데이트를 적용하지 않았습니다",
+  "shown.pull.stalled": "{seconds}초 동안 내려받기가 진행되지 않음"
 }

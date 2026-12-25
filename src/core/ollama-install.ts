@@ -204,7 +204,7 @@ async function pullViaApi(ctx: Ctx, fetchFn: FetchFn, model: string, onProgress?
     handle(pending);
   } catch (e) {
     // The stream broke or stalled: the pull did not finish, so the registry fallback takes over.
-    error = isStalled ? `no download progress for ${Math.round(stallMs / 1000)}s` : errorMessage(e);
+    error = isStalled ? m("shown.pull.stalled", { seconds: Math.round(stallMs / 1000) }) : errorMessage(e);
   } finally {
     if (stallTimer) clearTimeout(stallTimer);
   }

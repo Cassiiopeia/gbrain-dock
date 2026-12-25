@@ -1054,5 +1054,6 @@
   "shown.pull.notOnRemote": "{url} 上的远程 Ollama 没有 {model}",
   "shown.pull.notListed": "{model} 已放入 {dir}，但正在运行的 Ollama 未列出它",
   "shown.update.queueBusy": "维护任务正在运行（{detail}），暂时不替换 gbrain-dock.exe",
-  "shown.update.queueStayedBusy": "维护任务一直在运行（{detail}），更新未应用"
+  "shown.update.queueStayedBusy": "维护任务一直在运行（{detail}），更新未应用",
+  "shown.pull.stalled": "{seconds} 秒内下载没有进展"
 }

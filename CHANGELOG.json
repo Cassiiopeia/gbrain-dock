@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T18:21:20Z",
-    "currentVersion": "0.43.0",
+    "lastUpdated": "2026-12-25T20:51:45Z",
+    "currentVersion": "0.43.1",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 92
+    "totalReleases": 93
   },
   "releases": [
+    {
+      "version": "0.43.1",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 767,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Please update.** This release fixes a restore that could leave you with an empty brain.\n\n* **Bug fixes**\n  * Restoring from a copy whose database is empty or incomplete is now refused and your brain stays as it was. Before, it could report success and leave no pages. The same check applies to updates, rolling back and bringing over a brain during setup.\n  * Messages from the server are shown in your language on Korean, Japanese and Chinese screens instead of English.\n  * Uninstalling a brain that is a link to another folder now says that only the link is removed and where the folder stays.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Restoring from a copy whose database is empty or incomplete is now refused and your brain stays as it was. Before, it could report success and leave no pages. The same check applies to updates, rolling back and bringing over a brain during setup.",
+            "Messages from the server are shown in your language on Korean, Japanese and Chinese screens instead of English.",
+            "Uninstalling a brain that is a link to another folder now says that only the link is removed and where the folder stays."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.43.0",
       "project_type": "node",

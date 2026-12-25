@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 0.43.0  
-**Last updated:** 2026-12-25T18:21:20Z  
+**Current version:** 0.43.1  
+**Last updated:** 2026-12-25T20:51:45Z  
+
+---
+
+## [0.43.1] - 2026-12-25
+
+**PR:** #767  
+
+**Bug fixes**
+- Restoring from a copy whose database is empty or incomplete is now refused and your brain stays as it was. Before, it could report success and leave no pages. The same check applies to updates, rolling back and bringing over a brain during setup.
+- Messages from the server are shown in your language on Korean, Japanese and Chinese screens instead of English.
+- Uninstalling a brain that is a link to another folder now says that only the link is removed and where the folder stays.
 
 ---
 

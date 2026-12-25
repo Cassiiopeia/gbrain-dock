@@ -7,6 +7,7 @@
 import { startAction, withLogId, type Action } from "../core/action-log.ts";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import type { UpdateTrust } from "../core/feed.ts";
 import { assertKeptApp, macPreviousApp, removeMacStaging, replaceableMacApp, stageMacApp, swapMacApps, type MacApp } from "../core/mac-update.ts";
 import { DockError, ok, type CommandResult, type QueueSnapshot } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -17,7 +18,7 @@ import { DISPLAY_NAME } from "../core/product.ts";
 import { isCompiledDock } from "../core/runtime-install.ts";
 import { isSameFile } from "../core/same-file.ts";
 import { SingleFlight } from "../core/single-flight.ts";
-import { applyUpdate, assertPlainFiles, downloadRelease, installLayout, planUpdate, queueState, readMarker, rollbackMarker, swapBack, swapIn, updateMarker, writeMarker, type Layout, type UpdatePlan } from "../core/update.ts";
+import { applyUpdate, assertDownloaded, assertPlainFiles, downloadRelease, installLayout, planUpdate, queueState, readMarker, rollbackMarker, swapBack, swapIn, updateMarker, writeMarker, type Layout, type UpdatePlan } from "../core/update.ts";
 import { readWindowRecord } from "../ui/window/state.ts";
 import type { AutoUpdateView } from "./auto-update.ts";
 import { spawnDetached } from "./detached.ts";
@@ -65,11 +66,11 @@ export interface SelfUpdateDeps {
   queueWaitMs?: number;
   stopTimeoutMs?: number;
   startTimeoutMs?: number;
+  trust?: UpdateTrust;
 }
 
 export interface StartOptions {
   rollback?: boolean;
-  source?: string;
   /** The automatic check started it: nothing pops up (no progress indicator) and the management window is not opened again afterwards. */
   background?: boolean;
 }
@@ -119,7 +120,7 @@ export class SelfUpdater {
 
   /**
    * Checks the plan and starts the update in the background; the answer says "updating" (or why nothing happens).
-   * `ctx` is the request's view of config.json (update.source), apply on.
+   * `ctx` is a fresh view of config.json (update.source), apply on.
    */
   start(ctx: Ctx, opts: StartOptions = {}): Promise<CommandResult> {
     return this.starting.run(() => this.begin(ctx, opts), inProgress);
@@ -128,7 +129,7 @@ export class SelfUpdater {
   private async begin(ctx: Ctx, opts: StartOptions): Promise<CommandResult> {
     if (this.active || ((hasUpdateJob(this.ctx) || readUpdatingFlag(this.ctx)) && !clearStaleUpdateState(this.ctx))) throw inProgress();
     const mode: UpdateMode = opts.rollback ? "rollback" : "update";
-    const plan = await planUpdate(ctx, { rollback: opts.rollback, source: opts.source, queue: async () => this.queue.snapshot(), by: "gbrain-dock serve", platform: this.deps.platform, runningExe: this.deps.runningExe });
+    const plan = await planUpdate(ctx, { rollback: opts.rollback, trust: this.deps.trust, queue: async () => this.queue.snapshot(), by: "gbrain-dock serve", platform: this.deps.platform, runningExe: this.deps.runningExe });
     const platform = this.deps.platform ?? hostPlatform;
     const running = this.deps.runningExe ?? process.execPath;
     if (opts.rollback && plan.action === "no_previous") {
@@ -153,7 +154,7 @@ export class SelfUpdater {
     if (!isSameFile(running, installLayout(ctx).exe)) {
       if (opts.rollback || !isCompiledDock(running)) {
         // A checkout or dist build (or a rollback): only the installed copy is replaced, nothing is restarted.
-        const result = await applyUpdate(ctx, { rollback: opts.rollback, source: opts.source, queue: async () => this.queue.snapshot() });
+        const result = await applyUpdate(ctx, { rollback: opts.rollback, trust: this.deps.trust, queue: async () => this.queue.snapshot() });
         return ok("update", opts.rollback ? "rolled_back" : "applied", result, { apply: true, next: "this gbrain-dock does not run from the installed gbrain-dock.exe; start the installed one to use the new version" });
       }
       // A compiled gbrain-dock outside the install folder: install the release there and let the installed copy take over.
@@ -208,8 +209,10 @@ export class SelfUpdater {
     const layout = installLayout(ctx);
     assertPlainFiles(layout);
     mkdirSync(layout.dir, { recursive: true });
-    if (mode === "update") await downloadRelease(ctx, plan, layout);
+    if (mode === "update") await downloadRelease(ctx, plan, layout, this.deps.trust);
     await this.untilIdle();
+    // The wait can be long: the file that is swapped in is checked again.
+    if (mode === "update") await assertDownloaded(plan, layout, this.deps.trust);
 
     this.set("swapping", m("update.step.swapping"));
     const markerBefore = readMarker(layout);
@@ -250,8 +253,9 @@ export class SelfUpdater {
     if (mode === "rollback") {
       previousPath = (await assertKeptApp(app, plan.current)).path;
     } else {
-      const download = plan.latest!.platforms[(this.deps.platform ?? hostPlatform).feedKey()]!;
-      previousPath = await stageMacApp(ctx, app, { ...download, version: target, feedUrl: plan.feedUrl! });
+      const platform = (this.deps.platform ?? hostPlatform).feedKey();
+      const download = plan.latest!.platforms[platform]!;
+      previousPath = await stageMacApp(ctx, app, { ...download, platform, version: target, feedUrl: plan.feedUrl! }, this.deps.trust);
     }
     await this.untilIdle();
 
@@ -290,7 +294,7 @@ export class SelfUpdater {
     const layout = installLayout(ctx);
     // A failed start puts the previously installed copy back, so that copy's version and marker are what it restores.
     const installedBefore = readMarker(layout);
-    await applyUpdate(ctx, { queue: async () => this.queue.snapshot(), by: "gbrain-dock serve" });
+    await applyUpdate(ctx, { queue: async () => this.queue.snapshot(), by: "gbrain-dock serve", trust: this.deps.trust });
     this.set("restarting", m("update.step.restartingInstalled", { product: DISPLAY_NAME }));
     const job: UpdateJob = {
       mode: "update",

@@ -2256,6 +2256,8 @@
   "database.private.reason.stopped": "設定が完了していないか、データベースフォルダーがありません。再試行するか、内蔵データベースで続けてください。",
   "database.private.reason.password": "保存したパスワードを読み込めませんでした。再試行してください（Mac では先にキーチェーンのロックを解除してください）。",
   "database.private.reason.library": "この GBrain-Dock のファイルが読み込めない可能性があります。ダウンロードページから GBrain-Dock を再インストールしてください。",
+  "database.private.reason.runtime": "Microsoft Visual C++ ランタイム（x64）がありません。Microsoft からインストールして（リンクはログ画面にあります）、もう一度お試しください。",
+  "database.private.reason.folder": "PostgreSQL がこのフォルダーを開けません。フォルダー名に Windows のシステム言語にない文字が含まれています。内蔵データベースで続けてください。",
   "database.private.reason.space": "空き容量が足りません。空けてから再試行してください。",
   "database.private.reason.changed": "ダウンロードした内容が想定と異なります。再試行してください。",
   "database.private.reason.damaged": "データベースのファイルが壊れています。バックアップから復元すると再び使えます。",

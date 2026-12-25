@@ -12,8 +12,8 @@ const ZIPS = {
 } as const;
 
 export const PGVECTOR_VERSION = "1.0.0";
-/** Where the screens offer Dock's own server. Windows joins once it was tried on a real PC. */
-export const isPrivateServerOffered = (platform: string = process.platform) => platform === "darwin";
+/** Where the screens offer Dock's own server. On Windows the program exists for x64 only. */
+export const isPrivateServerOffered = (platform: string = process.platform, arch: string = process.arch) => platform === "darwin" || (platform === "win32" && arch === "x64");
 export const POSTGRES = { version: "17.12", major: "17", ...ZIPS[process.platform === "darwin" ? "darwin" : "win32"] } as const;
 export const ZIP_PARTS_MACOS = ["pgsql/bin/*", "pgsql/lib/*", "pgsql/share/*", "pgsql/server_license.txt", "pgsql/commandlinetools_3rd_party_licenses.txt"];
 

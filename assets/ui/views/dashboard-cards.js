@@ -20,7 +20,7 @@ function flowSectionHtml(flow) {
 }
 
 /** One-line overall status card: problem item names, last check, server control icon buttons. `isKeyMissing`: fresh install without a model key, `isWaiting`: slow cards have not arrived yet. */
-export function heroCardHtml({ status, health, flow, problemNames, maintenance = null, isDatabaseOff = false, isKeyMissing = false, isWaiting = false }) {
+export function heroCardHtml({ status, health, flow, problemNames, problemRowIds = [], maintenance = null, isDatabaseOff = false, isKeyMissing = false, isWaiting = false }) {
   const problemCount = problemNames.length;
   const serverStopped = status?.serverState === "stopped";
   const serverRunning = status?.serverState === "running";
@@ -38,7 +38,7 @@ export function heroCardHtml({ status, health, flow, problemNames, maintenance =
   const detail = status ? `${esc(productName())} ${esc(status.dockVersion)} · gbrain ${esc(status.gbrainRef)} · PID ${status.pid ?? "-"} · ${t("dashboardCards.uptime")} ${esc(fmtUptime(status.uptimeSec))}` : "";
   const checkedText = health?.checkedAt ? t("dashboardCards.lastCheck", { time: relativeTimeHtml(health.checkedAt) }) : t("dashboardCards.notChecked");
   const repairText = health?.lastRepairAt ? ` · ${t("dashboardCards.lastRepair", { time: relativeTimeHtml(health.lastRepairAt) })}` : "";
-  const subline = off ? esc(t("database.private.offByUserBody")) : maintenance ? `${esc(maintenanceSentence(maintenance))}${problemCount ? ` · ${t("dashboardCards.otherIssues", { names: problemNames.map(esc).join(" · ") })}` : ""}` : setup ? t("dashboardCards.setupHint") : starting ? t("dashboardCards.startingHint") : problemCount > 0 ? `${problemNames.map(esc).join(" · ")} · ${checkedText}` : `${checkedText}${repairText}`;
+  const subline = off ? esc(t("database.private.offByUserBody")) : maintenance ? `${esc(maintenanceSentence(maintenance))}${problemCount ? ` · ${t("dashboardCards.otherIssues", { names: problemNames.map(esc).join(" · ") })}` : ""}` : setup ? t("dashboardCards.setupHint") : starting ? t("dashboardCards.startingHint") : problemCount > 0 ? `${problemNames.map((name, index) => (problemRowIds[index] ? `<button class="link-button" type="button" data-goto-row="${esc(problemRowIds[index])}">${esc(name)}</button>` : esc(name))).join(" · ")} · ${checkedText}` : `${checkedText}${repairText}`;
 
   return `
     <section class="card dash-hero dash-hero-${tone}" aria-label="${t("dashboardCards.heroAria")}">

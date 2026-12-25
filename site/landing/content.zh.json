@@ -2,7 +2,7 @@
   "lang": "zh-CN",
   "page": "zh.html",
   "title": "GBrain-Dock：让 AI 编程工具共用一份记忆",
-  "description": "下载并运行，Claude Code、Codex、Cursor、omp 和 pi 就能共用一份 gbrain 记忆。适用于 Windows 和 macOS 的免费开源软件。",
+  "description": "下载并运行，Claude Code、Codex、Antigravity、Cursor、omp 和 pi 就能共用一份 gbrain 记忆。适用于 Windows 和 macOS 的免费开源软件。",
   "skip": "跳到正文",
   "nav_label": "本页导航",
   "links_label": "语言和源代码",
@@ -64,7 +64,7 @@
       },
       {
         "h": "勾选你的 AI 工具",
-        "p": "浏览器会打开设置页面，并找出电脑上的 Claude Code、Codex、Cursor、omp 和 pi。勾选要用的工具即可。"
+        "p": "浏览器会打开设置页面，并找出电脑上的 Claude Code、Codex、Antigravity、Cursor、omp 和 pi。勾选要用的工具即可。"
       },
       {
         "h": "重启工具，直接提问",
@@ -87,7 +87,7 @@
       },
       {
         "h": "会话可以搜索",
-        "p": "Claude Code、Codex、omp 和 pi 的对话会在几分钟内保存并可搜索。连接 AI 模型后，还会整理成工作记录。Cursor 的对话不会保存。"
+        "p": "Claude Code、Codex、omp 和 pi 的对话会在几分钟内保存并可搜索。连接 AI 模型后，还会整理成工作记录。Cursor 和 Antigravity 的对话不会自动保存。"
       },
       {
         "h": "保留你的设置",

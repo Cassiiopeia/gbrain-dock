@@ -91,7 +91,7 @@ function heroHtml(state, { status, health, flow }) {
   return heroCardHtml({ status, health, flow, problemNames: state.problemNames, problemRowIds: state.problemRowIds, maintenance: state.maintenance, isDatabaseOff: state.isDatabaseOff, isKeyMissing: state.setup.kind === "setup", isWaiting: state.isWaiting });
 }
 
-/** Cards under three headings; a group without cards is left out. */
+/** Rows under three headings; a group without rows is left out. */
 function cardGroupsHtml(state) {
   const groups = [
     ["health.groupEngine", state.core.filter((row) => row.id !== "harness").map((row) => dashboardRowHtml(row))],

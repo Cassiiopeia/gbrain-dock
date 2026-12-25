@@ -51,8 +51,8 @@ export function newRecommendations(config: AppConfig, stateDir: string, baseline
   const next = { ...baseline };
   for (const [tableKey, recommended] of Object.entries(recommendationTable())) {
     if (baseline[tableKey] === recommended) continue;
-    const item = offeredItem(config, stateDir, tableKey, recommended);
-    if (item) items.push(item);
+    const offered = offeredItem(config, stateDir, tableKey, recommended);
+    if (offered) items.push(offered);
     else next[tableKey] = recommended;
   }
   return { items, baseline: next };

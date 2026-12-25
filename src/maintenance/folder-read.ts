@@ -50,8 +50,7 @@ export interface FolderScan {
 }
 
 /**
- * sha256 over the sorted "relativePath|size|mtimeMs" of the documents under the folder, and how many there are;
- * null when the folder is missing. What could not be read is named, never taken for an empty folder.
+ * Folder > sha256 of the sorted "relativePath|size|mtimeMs" and document count; null when missing, unreadable parts named.
  * Without extensions every file counts; excluded subfolders are left out.
  */
 export function scanFolder(folder: string, opts: { extensions?: string[]; exclude?: string[] } = {}): FolderScan | null {

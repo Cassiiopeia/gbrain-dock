@@ -33,6 +33,9 @@ export const exportFolder = (ctx: Ctx) => join(realPathOf(ctx.stateDir), "databa
 
 export const writeJournal = (ctx: Ctx, journal: Journal) => writeTextAtomic(journalPath(ctx), JSON.stringify(journal), { private: true });
 
+/** From here the new brain is the brain and already holds Dock's token. */
+export const finishJournal = (ctx: Ctx) => rmSync(journalPath(ctx), { force: true });
+
 /** From here the new brain is the brain; a token is still owed to it. */
 export function markSwitched(ctx: Ctx): void {
   writeTextAtomic(tokenPendingPath(ctx), "");

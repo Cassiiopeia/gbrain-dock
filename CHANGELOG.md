@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 0.40.1  
-**Last updated:** 2026-12-25T00:55:01Z  
+**Current version:** 0.40.2  
+**Last updated:** 2026-12-25T02:32:20Z  
+
+---
+
+## [0.40.2] - 2026-12-25
+
+**PR:** #646  
+
+**Bug Fixes**
+- A second computer can now use a brain that is already on a PostgreSQL server.
+- More kinds of damaged databases can be restored, and the kept folders are listed.
+- The uninstall no-space message names the size needed.
+- Japanese line breaks and cut-off lines.
 
 ---
 

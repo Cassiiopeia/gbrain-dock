@@ -118,6 +118,8 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
 
   deps.record?.note("expected", backup.counts);
   return deps.runJob("restore a backup", async () => {
+    // A restore or move left unfinished is undone first: a new journal would forget where the old brain is
+    await recoverMoveBack(ctx);
     if (backup.engine === "postgres") {
       deps.record?.step("database");
       finishSwap(ctx);

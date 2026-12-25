@@ -73,7 +73,7 @@ export type Step =
   | { op: "block_remove"; path: string; id: string; style: CommentStyle; item: string; summary: string }
   /** Delegate to gbrain (official setup). maintenance: needs the gbrain server stopped first. */
   | { op: "run"; argv: string[]; maintenance: boolean; item: string; undoArgv?: string[]; env?: Record<string, string>; summary: string }
-  | { op: "skip"; item: string; path?: string; reason: string; summary: string };
+  | { op: "skip"; item: string; path?: string; reason: string; summary: string; isAlreadyInPlace?: boolean };
 
 /** replace: install that also takes over a gbrain entry gbrain-dock did not write (only for a profile the user named). */
 export type Operation = "install" | "remove" | "replace";

@@ -2,6 +2,7 @@
 // Cursor has no global rules file gbrain-dock can write (gbrain itself writes only project rules, .cursor/rules/*.mdc),
 // so the brain-first instructions are left to `gbrain setup cursor` inside each project: verification "mcp_only".
 
+import { m } from "../core/i18n.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { getPointer, jsonEqual, readJsonObject } from "../core/fsutil.ts";
@@ -102,12 +103,12 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
   const steps: Step[] = [];
   const skip = (reason: string, summary = "MCP entry not written") => steps.push({ op: "skip", item: ITEM_MCP, path: ins.path, reason, summary });
 
-  if (!want) skip("no MCP token yet (run gbrain-dock setup first)");
-  else if (ins.readState === "invalid") skip("mcp.json is not valid JSON; fix it by hand");
-  else if (ins.state === "modified") skip("entry edited by hand since gbrain-dock wrote it", "MCP entry left as is");
-  else if (ins.state === "managed" && jsonEqual(ins.current, want)) skip("already up to date", "MCP entry unchanged");
+  if (!want) skip(m("harness-plan.noToken"));
+  else if (ins.readState === "invalid") skip(m("harness-plan.fileInvalid", { file: "mcp.json", format: "JSON" }));
+  else if (ins.state === "modified") skip(m("harness-plan.entryEdited"), "MCP entry left as is");
+  else if (ins.state === "managed" && jsonEqual(ins.current, want)) skip(m("harness-plan.upToDate"), "MCP entry unchanged");
   else if (ins.state === "foreign" && op === "replace") steps.push(replaceOwnEntryStep(ins.path, want));
-  else if (ins.state === "foreign") skip("a gbrain entry gbrain-dock did not write is present; left as is", "MCP entry left as is");
+  else if (ins.state === "foreign") skip(m("harness-plan.foreignPresent"), "MCP entry left as is");
   else
     steps.push({ op: "json_set", path: ins.path, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.state === "absent" ? "add mcpServers.gbrain (HTTP)" : "update mcpServers.gbrain" });
 

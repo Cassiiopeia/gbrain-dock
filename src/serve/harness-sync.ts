@@ -11,7 +11,6 @@ import { errorMessage } from "../core/errors.ts";
 import { readJsonObject, sha256, writeJsonAtomic } from "../core/fsutil.ts";
 import { harnessCommand, type HarnessArgs } from "../commands/harness.ts";
 import { renderExtension } from "../harness/omp-render.ts";
-import { UP_TO_DATE } from "../harness/shared.ts";
 import { VERSION } from "../version.ts";
 
 const SYNCED_HARNESSES = ["omp", "pi"] as const;
@@ -81,7 +80,7 @@ export async function syncManagedHarnesses(ctx: Ctx, deps: HarnessSyncDeps): Pro
       // What the apply will leave alone (hand edits, foreign entries): said once per start so a stale file is not silent.
       const preview = await apply({ ...ctx, apply: false }, { action: "apply", harness, onlyConnected: true });
       for (const plan of (preview.data as PlanReport).plans ?? []) {
-        const kept = plan.steps.filter((step) => step.op === "skip" && step.reason && step.reason !== UP_TO_DATE).map((step) => `${step.item} kept (${step.reason})`);
+        const kept = plan.steps.filter((step) => step.op === "skip" && step.reason && !step.isAlreadyInPlace).map((step) => `${step.item} kept (${step.reason})`);
         if (!kept.length) continue;
         touched += 1;
         deps.log(`${harness}:${plan.target.id}: ${kept.join(", ")}`);

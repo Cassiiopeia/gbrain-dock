@@ -286,7 +286,7 @@ function mcpSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
   const next = simulateUpsert(text, body);
   const problem = checkResult(next, ctx.mcp.url);
   if (problem) return skip(m("harness-plan.refused", { problem }));
-  return [{ op: "block_upsert", path, id: MCP_BLOCK_ID, style: "hash", body, item: ITEM_MCP, summary: current ? "update the [mcp_servers.gbrain] block (HTTP)" : "add [mcp_servers.gbrain] (streamable HTTP, inline bearer header)" }];
+  return [{ op: "block_upsert", path, id: MCP_BLOCK_ID, style: "hash", body, item: ITEM_MCP, summary: current ? m("harness-step.update", { entry: "[mcp_servers.gbrain] (HTTP)" }) : m("harness-step.add", { entry: "[mcp_servers.gbrain] (streamable HTTP, inline bearer header)" }) }];
 }
 
 function instructionSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
@@ -296,7 +296,7 @@ function instructionSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
     const currentBlock = findBlock(readText(path) ?? "", BRAIN_FIRST_BLOCK_ID, "html");
     if (ins.dockInstructions === "modified") return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: m("harness-plan.blockEdited"), summary: m("harness-step.blockLeft") }];
     if (currentBlock && normalizeBody(currentBlock.body) === normalizeBody(body)) return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: m("harness-plan.upToDate"), summary: m("harness-step.blockUnchanged") }];
-    return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: "refresh gbrain-dock's brain-first block" }];
+    return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: m("harness-step.blockRefresh") }];
   }
   if (ins.hasOfficialInstructions && !(ctx.refreshOfficial && ins.hasOfficialRunInReceipt)) return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: m("harness-plan.officialBlock"), summary: m("harness-step.officialBlockKept") }];
   // Without --gbrain-bin gbrain writes the gbrain on PATH into the hook, which in an isolated run is the account's own.
@@ -311,11 +311,11 @@ function instructionSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
         item: ITEM_INSTRUCTIONS,
         undoArgv: officialArgv(launcher, true),
         env: { CODEX_HOME: ins.paths.root },
-        summary: "gbrain setup codex --instructions-only: gbrain's brain-first block in AGENTS.md (MCP entry and hooks unchanged)",
+        summary: m("harness-step.officialCodex"),
       },
     ];
   }
-  return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: "add gbrain-dock's brain-first block (gbrain is not installed)" }];
+  return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: m("harness-step.blockAddNoGbrain") }];
 }
 
 async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Plan> {

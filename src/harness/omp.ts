@@ -302,7 +302,7 @@ function mcpStep(ctx: HarnessCtx, inspection: Inspection, op: Operation): Step {
   if (inspection.mcp.state === "modified") return { op: "skip", item: ITEM.mcp, path, reason: m("harness-plan.editedSince"), summary: m("harness-step.gbrainMcpLeft") };
   const entry = entryFor(inspection.kind, ctx.mcp.url, token);
   if (inspection.mcp.state === "managed" && jsonEqual(inspection.mcp.current, entry)) return { op: "skip", item: ITEM.mcp, path, isAlreadyInPlace: true, reason: m("harness-plan.alreadyInPlace"), summary: m("harness-step.gbrainMcpInPlace") };
-  return { op: "json_set", path, pointer: MCP_POINTER, value: entry, item: ITEM.mcp, summary: "set mcpServers.gbrain to the local gbrain HTTP server" };
+  return { op: "json_set", path, pointer: MCP_POINTER, value: entry, item: ITEM.mcp, summary: m("harness-step.setLocalServer") };
 }
 
 function extensionStep(inspection: Inspection): Step {
@@ -322,7 +322,7 @@ function extensionStep(inspection: Inspection): Step {
   if (extensionState === "managed" && readText(inspection.extensionPath) === inspection.desiredExtension) {
     return { op: "skip", item: ITEM.extension, path: inspection.extensionPath, isAlreadyInPlace: true, reason: m("harness-plan.alreadyInPlace"), summary: m("harness-step.extensionInPlace") };
   }
-  const summary = "write the gbrain extension (recall + session capture)";
+  const summary = m("harness-step.writeExtension");
   return { op: "file_write", path: inspection.extensionPath, content: inspection.desiredExtension, item: ITEM.extension, summary };
 }
 
@@ -334,14 +334,14 @@ function rulesStep(inspection: Inspection): Step {
   if (inspection.rules.state === "absent" && inspection.rules.foreign) {
     return { op: "skip", item: ITEM.rules, path, reason: m("harness-plan.foreignSection", { heading: inspection.rules.foreign.heading }), summary: m("harness-step.existingRulesLeft") };
   }
-  return { op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body: inspection.desiredRules, item: ITEM.rules, summary: "add the brain-first rules block to AGENTS.md" };
+  return { op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body: inspection.desiredRules, item: ITEM.rules, summary: m("harness-step.addRules") };
 }
 
 function planInstall(ctx: HarnessCtx, target: Target, op: Operation): Plan {
   const inspection = inspect(ctx, target);
   const steps = [mcpStep(ctx, inspection, op), extensionStep(inspection), rulesStep(inspection)];
   // The connection file of older gbrain-dock versions goes away (an unchanged one) now that the extension reads mcp.json.
-  if (inspection.connection.state !== "absent") steps.push({ op: "file_remove", path: inspection.connectionPath, item: ITEM.connection, summary: "remove the old pi connection file (the extension reads mcp.json now)" });
+  if (inspection.connection.state !== "absent") steps.push({ op: "file_remove", path: inspection.connectionPath, item: ITEM.connection, summary: m("harness-step.removePiFile") });
   return { harness: target.harness, target, operation: op, steps, warnings: [] };
 }
 

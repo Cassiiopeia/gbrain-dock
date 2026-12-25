@@ -110,7 +110,7 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
   else if (ins.state === "foreign" && op === "replace") steps.push(replaceOwnEntryStep(ins.path, want));
   else if (ins.state === "foreign") skip(m("harness-plan.foreignPresent"), m("harness-step.mcpLeft"));
   else
-    steps.push({ op: "json_set", path: ins.path, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.state === "absent" ? "add mcpServers.gbrain (HTTP)" : "update mcpServers.gbrain" });
+    steps.push({ op: "json_set", path: ins.path, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.state === "absent" ? m("harness-step.add", { entry: "mcpServers.gbrain (HTTP)" }) : m("harness-step.update", { entry: "mcpServers.gbrain" }) });
 
   return { harness: "cursor", target, operation: op, steps, warnings: [] };
 }

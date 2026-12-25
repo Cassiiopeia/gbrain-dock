@@ -3,16 +3,18 @@
 // gbrain's relocated-root re-stamp runs for every source, and a new gbrain-dock MCP token is issued in that brain.
 // The server must be stopped while this runs (gbrain-dock serve runs it as a maintenance job).
 
-import { cpSync, existsSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type FolderMark, restoreFolderMarks } from "../database/move-back-sources.ts";
 import { REPLACED_MARK } from "../database/aside-folder.ts";
 import { isBrainMadeByDock, recordSetAside } from "../uninstall/manifest.ts";
 import { brainDir } from "./brain.ts";
+import { brainFolderToReplace, linkedBrainMessage } from "./linked-brain.ts";
+import { isSameFile } from "./same-file.ts";
 import { describeRebind, rebindRelocatedSources } from "./brain-rebind.ts";
 import { DockError } from "./contract.ts";
 import type { Ctx } from "./context.ts";
-import { isBrainBackupPath, moveDir } from "./gbrain-backup.ts";
+import { copyBrainFolder, moveDir } from "./gbrain-backup.ts";
 import type { GbrainRunner } from "./gbrain.ts";
 import { detectIndent, readJsonObject, readText, stamp, writeJsonAtomic } from "./fsutil.ts";
 
@@ -31,12 +33,14 @@ export const planReplacedFolder = (ctx: Pick<Ctx, "now">, brain: string) => `${b
 
 export function planBrainRestore(ctx: Ctx, from: string): BrainRestorePlan {
   const source = resolve(from);
-  const target = brainDir(ctx);
+  const replaced = brainFolderToReplace(ctx);
+  if (replaced.problem) throw new DockError("bad_arguments", linkedBrainMessage(replaced.folder, replaced.problem, replaced.target));
+  const target = replaced.folder;
   if (!existsSync(source) || !statSync(source).isDirectory()) throw new DockError("bad_arguments", `${source} is not a folder`, "gbrain-dock brain restore --from <brain folder (.gbrain)>");
   if (!existsSync(join(source, "config.json")) || !existsSync(join(source, "brain.pglite"))) {
     throw new DockError("bad_arguments", `${source} is not a gbrain brain folder (config.json and brain.pglite are missing)`, "point --from at the .gbrain folder");
   }
-  if (resolve(source).toLowerCase() === resolve(target).toLowerCase()) throw new DockError("bad_arguments", `${source} is already the brain gbrain-dock uses`);
+  if (isSameFile(source, target)) throw new DockError("bad_arguments", `${source} is already the brain gbrain-dock uses`);
   return { from: source, target, setAside: existsSync(target) ? planReplacedFolder(ctx, target) : null };
 }
 
@@ -50,11 +54,12 @@ export async function restoreBrain(
   const done: string[] = [];
   if (plan.setAside) {
     // Whose brain the folder holds, asked before it moves: the one put in its place is new
-    recordSetAside(ctx, plan.target, plan.setAside, isBrainMadeByDock(ctx, plan.target));
+    // Recorded under the path Dock knows the brain by, which may be a link
+    recordSetAside(ctx, brainDir(ctx), plan.setAside, isBrainMadeByDock(ctx, brainDir(ctx)));
     await moveDir(plan.target, plan.setAside);
     done.push(`current brain set aside at ${plan.setAside}`);
   }
-  cpSync(plan.from, plan.target, { recursive: true, filter: (src) => isBrainBackupPath(plan.from, src) });
+  copyBrainFolder(plan.from, plan.target);
   done.push(`copied ${plan.from}`);
   // Before any gbrain command: gbrain refuses a folder that carries another brain's marks
   if (plan.marks) restoreFolderMarks(plan.marks);
@@ -62,7 +67,7 @@ export async function restoreBrain(
   const configPath = join(plan.target, "config.json");
   const config = readJsonObject(configPath);
   const database = join(plan.target, "brain.pglite");
-  if (config.state === "ok" && typeof config.value.database_path === "string" && resolve(config.value.database_path).toLowerCase() !== database.toLowerCase()) {
+  if (config.state === "ok" && typeof config.value.database_path === "string" && !isSameFile(config.value.database_path, database)) {
     writeJsonAtomic(configPath, { ...config.value, database_path: database }, { indent: detectIndent(readText(configPath)) });
     done.push(`database_path set to ${database}`);
   }

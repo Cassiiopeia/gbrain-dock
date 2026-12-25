@@ -1,6 +1,6 @@
 // Backups of the brain and the bun global gbrain folder taken before an update or rollback, and their restore.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { DockError } from "./contract.ts";
 import type { Ctx } from "./context.ts";
@@ -68,6 +68,20 @@ export function isBrainBackupPath(brain: string, src: string): boolean {
   return !src.endsWith(".sock");
 }
 
+/** Copies what the brain folder holds. A linked folder (macOS link, Windows junction) is followed: copying the link alone is no copy. */
+export function copyBrainFolder(brain: string, target: string, accept: (root: string, src: string) => boolean = isBrainBackupPath): void {
+  const root = realpathSync(brain);
+  cpSync(root, target, { recursive: true, verbatimSymlinks: true, filter: (src) => accept(root, src) });
+  // A database folder that is itself a link: its content, not the link
+  const database = join(root, "brain.pglite");
+  if (!lstatSync(database, { throwIfNoEntry: false })?.isSymbolicLink()) return;
+  rmSync(join(target, "brain.pglite"), { force: true });
+  cpSync(realpathSync(database), join(target, "brain.pglite"), { recursive: true, verbatimSymlinks: true, filter: (src) => !src.endsWith(".sock") });
+}
+
+/** A backup's brain folder that holds a brain; a copied link (0.42.1 and older, linked brain) holds none. */
+export const hasBrainCopy = (folder: string): boolean => lstatSync(folder, { throwIfNoEntry: false })?.isDirectory() === true && isUsableBrain(folder);
+
 export function listBackups(ctx: Pick<Ctx, "stateDir">): GbrainBackup[] {
   const root = gbrainBackupRoot(ctx);
   if (!existsSync(root)) return [];
@@ -83,7 +97,7 @@ export function listBackups(ctx: Pick<Ctx, "stateDir">): GbrainBackup[] {
 
 /** The newest backup with a brain that can be put back. */
 export function findRollbackTarget(backups: GbrainBackup[]): GbrainBackup | null {
-  return backups.find((b) => b.manifest.isBrainReadable !== false && isUsableBrain(join(b.dir, "brain"))) ?? null;
+  return backups.find((b) => b.manifest.isBrainReadable !== false && hasBrainCopy(join(b.dir, "brain"))) ?? null;
 }
 
 /** Delete all but the newest `keep` gbrain backups; the newest one that can be rolled back to always stays. */
@@ -121,7 +135,7 @@ export async function createBackup(ctx: Ctx, location: GbrainPackageLocation, re
   };
   try {
     if (existsSync(brain)) {
-      cpSync(brain, join(dir, "brain"), { recursive: true, verbatimSymlinks: true, filter: (src) => isBrainBackupPath(brain, src) });
+      copyBrainFolder(brain, join(dir, "brain"));
       manifest.hasBrain = true;
     }
     if (existsSync(location.globalDir)) {

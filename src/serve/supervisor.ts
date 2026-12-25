@@ -1,5 +1,6 @@
 // `gbrain-dock serve` composition: one gbrain server, its maintenance queue and the engine API, plus clean shutdown.
 
+import { repairStrayDatabaseAtStart } from "../backup/stray-database.ts";
 import { startAction } from "../core/action-log.ts";
 import { macBundleOf, removeMacStaging } from "../core/mac-update.ts";
 import { existsSync, rmSync } from "node:fs";
@@ -363,6 +364,7 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx) ?? (isBrainDatabaseOff(ctx) ? "its database was turned off by the person" : null), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
   const orphan = await server.cleanupOrphan();
   if (orphan.note) server.log.write("gbrain-dock", orphan.note);
+  await repairStrayDatabaseAtStart(ctx, (line) => server.log.write("gbrain-dock", line));
   await recoverGbrainUpdate(ctx, server);
 
   const services = makeServices(ctx, deps, server);

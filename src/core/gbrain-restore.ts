@@ -4,13 +4,14 @@
 // (discardBackup) once the whole job is done.
 
 import { cpSync, existsSync, rmSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { inspectBrain } from "./brain.ts";
 import { describeRebind, rebindRelocatedSources } from "./brain-rebind.ts";
 import type { Ctx } from "./context.ts";
 import { errorMessage } from "./errors.ts";
+import { brainFolderToReplace, linkedBrainMessage } from "./linked-brain.ts";
 import { readJsonObject, stamp, writeJsonAtomic } from "./fsutil.ts";
-import { moveDir, type GbrainBackup } from "./gbrain-backup.ts";
+import { hasBrainCopy, moveDir, type GbrainBackup } from "./gbrain-backup.ts";
 import { makeGbrainRunner, type GbrainRunner } from "./gbrain.ts";
 
 export interface RestoreOptions {
@@ -91,6 +92,15 @@ function freeAsideName(ctx: Ctx, path: string): string {
   return name;
 }
 
+/** Where a linked brain really is; refused when its disk or parent folder is not there. */
+function linkedRestoreTarget(brain: string): string {
+  const replaced = brainFolderToReplace({ gbrainHome: dirname(brain) });
+  if (!replaced.problem) return replaced.folder;
+  // The folder itself missing with its parent there: a restore that was cut off, which this one fills again
+  if (replaced.problem === "missing" && existsSync(dirname(replaced.target))) return replaced.target;
+  throw new Error(linkedBrainMessage(replaced.folder, replaced.problem, replaced.target));
+}
+
 interface Swap {
   live: string;
   /** Where the live folder went; null when there was none. */
@@ -125,10 +135,12 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
   const gbrain = opts.gbrain ?? makeGbrainRunner(ctx);
   // A backup of 0.16.2 may have lost its package folder to a half-done restore: the installed one stays then.
   const isPackageIncluded = existsSync(join(dir, "package"));
-  const isBrainIncluded = isUsableBrain(join(dir, "brain"));
+  const isBrainIncluded = hasBrainCopy(join(dir, "brain"));
+  // Resolved before anything moves: a linked brain is restored where it really is, and the link stays
+  const brainLive = isBrainIncluded ? linkedRestoreTarget(manifest.brainDir) : manifest.brainDir;
   const parts = [
     ...(isPackageIncluded ? [{ source: join(dir, "package"), live: manifest.globalDir }] : []),
-    ...(isBrainIncluded ? [{ source: join(dir, "brain"), live: manifest.brainDir }] : []),
+    ...(isBrainIncluded ? [{ source: join(dir, "brain"), live: brainLive }] : []),
   ];
   if (!parts.length) throw new Error(`${dir} holds neither a brain nor the gbrain package`);
   const swaps: Swap[] = [];

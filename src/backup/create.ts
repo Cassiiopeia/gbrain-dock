@@ -2,13 +2,14 @@
 // stopped; the copy is opened and counted afterwards, and only a matching one gets its final name.
 
 import type { Action } from "../core/action-log.ts";
+import { keepingBrainSettings } from "./brain-settings-guard.ts";
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { brainDir, inspectBrain } from "../core/brain.ts";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { databasePassword } from "../core/database-secret.ts";
-import { isBrainBackupPath, gbrainBackupRoot } from "../core/gbrain-backup.ts";
+import { copyBrainFolder, isBrainBackupPath, gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { stamp } from "../core/fsutil.ts";
 import { databaseBytes } from "../database/checks.ts";
@@ -21,7 +22,7 @@ import { dumpDatabase, dumpedCounts, serverMajor, tableCounts } from "./postgres
 import { ownServerToolFolders } from "../database/private-server.ts";
 import { findPostgresTools, type PostgresTools } from "./postgres-tools.ts";
 import { BackupRefusal } from "./refusal.ts";
-import { type BackupInfo, type Backup, BACKUP_PREFIX, backupFolder, BRAIN_PART, DUMP_PART, INFO_FILE, PARTIAL_SUFFIX, removePartialBackups, STORAGE_PART } from "./store.ts";
+import { type BackupInfo, type Backup, BACKUP_PREFIX, backupFolder, BRAIN_PART, DUMP_PART, INFO_FILE, PARTIAL_SUFFIX, removePartialBackups, removeUnlessHoldingPages, STORAGE_PART } from "./store.ts";
 
 const SPACE_MARGIN_BYTES = 200 * 1024 * 1024;
 /** Copies gbrain keeps of earlier databases: large, and not the brain in use */
@@ -85,13 +86,16 @@ async function outsideSourceFolders(runner: GbrainRunner, brain: string): Promis
 async function openedCounts(ctx: Ctx, deps: BackupDeps, partial: string, countsFactRows: boolean): Promise<Record<string, number>> {
   const home = join(partial, "verify");
   const folder = join(home, ".gbrain");
-  cpSync(join(partial, BRAIN_PART), folder, { recursive: true });
+  copyBrainFolder(join(partial, BRAIN_PART), folder, () => true);
   const configPath = join(folder, "config.json");
-  writeFileSync(configPath, JSON.stringify({ ...JSON.parse(readFileSync(configPath, "utf8")), database_path: join(folder, "brain.pglite") }));
+  const config = JSON.parse(readFileSync(configPath, "utf8")) as Record<string, unknown>;
+  // A new file in the copy, never written through a link to the settings in use
+  rmSync(configPath);
+  writeFileSync(configPath, JSON.stringify({ ...config, database_path: join(folder, "brain.pglite") }), { mode: 0o600 });
   try {
-    return (await flatCounts(deps.runner({ ...ctx, gbrainHome: home }), { countsFactRows })).counts;
+    return await keepingBrainSettings(ctx, async () => (await flatCounts(deps.runner({ ...ctx, gbrainHome: home }), { countsFactRows })).counts);
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    removeUnlessHoldingPages(ctx, partial, home);
   }
 }
 
@@ -129,7 +133,7 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
       // Tokens and keys are inside: this user only
       mkdirSync(partial, { recursive: true, mode: 0o700 });
       chmodSync(partial, 0o700);
-      cpSync(brain, join(partial, BRAIN_PART), { recursive: true, filter: (src) => isBrainBackupPath(brain, src) && !basename(src).startsWith(GRADUATED_PREFIX) });
+      copyBrainFolder(brain, join(partial, BRAIN_PART), (root, src) => isBrainBackupPath(root, src) && !basename(src).startsWith(GRADUATED_PREFIX));
       if (storagePath) cpSync(storagePath, join(partial, STORAGE_PART), { recursive: true });
       if (tools) await dumpDatabase(ctx, tools, url, password, join(partial, DUMP_PART));
       return { counts, factsRule, gbrain, schema, outsideFolders, marks };
@@ -147,10 +151,10 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
     };
     writeFileSync(join(partial, INFO_FILE), JSON.stringify(info, null, 2), { mode: 0o600 });
     renameSync(partial, backupFolder(ctx, name));
-    return { name, ...info };
+    return { name, ...info, hasNoBrain: false };
   } catch (error) {
     // Half a copy is no backup
-    rmSync(partial, { recursive: true, force: true });
+    removeUnlessHoldingPages(ctx, partial, partial);
     throw error;
   }
 }

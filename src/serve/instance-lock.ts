@@ -41,6 +41,12 @@ async function isLiveServe(proc: ProcessOps, pid: number): Promise<boolean> {
   return cmdline === null || /\bserve\b/.test(cmdline);
 }
 
+/** True while a running gbrain-dock serve holds the lock of this home: it may not answer yet. */
+export async function isServeLockHeld(ctx: Pick<Ctx, "stateDir">, proc: ProcessOps = realProcessOps): Promise<boolean> {
+  const owner = readLock(serveLockPath(ctx));
+  return !!owner && (await isLiveServe(proc, owner.pid));
+}
+
 /** Takes the lock for this process, or throws already_running naming the owner and its web UI. */
 export async function acquireServeLock(ctx: Ctx, proc: ProcessOps = realProcessOps): Promise<ServeLock> {
   const path = serveLockPath(ctx);

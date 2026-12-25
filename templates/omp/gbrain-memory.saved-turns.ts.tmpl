@@ -165,8 +165,9 @@ function planSave(tool: string, session: SessionInfo, state: PageState, periods:
 	const storedAnswer = blocks.length ? comparable(blocks[blocks.length - 1].answer) : "";
 	const answerNow = last ? (SETTINGS.capture.maskSecrets ? maskSecrets(last.answer) : last.answer).trim() : "";
 	// What the last answer gained since it was stored; it goes on this page even when the new turns do not fit
-	const isGrown = !!last && !!storedAnswer && answerNow.length <= CAPTURE_ASSISTANT_MAX_CHARS && answerNow.startsWith(storedAnswer) && answerNow.length > storedAnswer.length;
-	const gained = isGrown ? answerNow.slice(storedAnswer.length) : "";
+	// An empty stored answer counts too: the question was saved before its answer came
+	const isGrown = !!last && answerNow.length <= CAPTURE_ASSISTANT_MAX_CHARS && answerNow.startsWith(storedAnswer) && answerNow.length > storedAnswer.length;
+	const gained = isGrown ? `${storedAnswer ? "" : "\n\n"}${answerNow.slice(storedAnswer.length)}` : "";
 	let content = `${state.stored.trimEnd()}${gained}`;
 	const [here, ...later] = pageGroups(fresh, CAPTURE_SESSION_MAX_CHARS - content.length);
 	if (here.length) content = `${content}\n\n${here.map(blockOf).join("\n")}`;

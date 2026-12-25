@@ -13,6 +13,7 @@ import { appendRotating, rotateLogFile } from "../core/log-rotate.ts";
 import { readJsonObject, sha256, writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
+import { errorCode, isGone, type UnreadablePart } from "./folder-read.ts";
 
 export interface IngestTarget {
   source: string;
@@ -37,6 +38,8 @@ export interface IngestStateEntry {
   /** Last failed attempt (import failed, folder missing); cleared by the next success. */
   error?: string;
   errorAt?: string;
+  /** The last failure was a folder that could not be read, whole or in part; it is over as soon as a scan reads it all. */
+  isUnreadable?: boolean;
 }
 
 export const EMBED_ARGS = ["embed", "--stale"];
@@ -90,19 +93,22 @@ export interface FolderScan {
   fingerprint: string;
   /** Files with one of the extensions. */
   docCount: number;
+  /** Set when the folder or something in it could not be read: docCount is then not the whole folder. */
+  unreadable?: UnreadablePart;
 }
 
 /**
  * sha256 over the sorted "relativePath|size|mtimeMs" of the documents under the folder, and how many there are;
- * null when the folder is missing. Without extensions every file counts; excluded subfolders are left out.
+ * null when the folder is missing. What could not be read is named, never taken for an empty folder.
+ * Without extensions every file counts; excluded subfolders are left out.
  */
 export function scanFolder(folder: string, opts: { extensions?: string[]; exclude?: string[] } = {}): FolderScan | null {
-  try {
-    if (!statSync(folder).isDirectory()) return null;
-  } catch {
-    // Missing folder: no fingerprint.
-    return null;
-  }
+  let unreadable: UnreadablePart | undefined;
+  const noteUnreadable = (path: string, error: unknown) => {
+    if (unreadable) unreadable.count++;
+    else unreadable = { code: errorCode(error), path: relative(folder, path).replace(/\\/g, "/"), count: 1 };
+  };
+  if (isFolderGone(folder)) return null;
   const extensions = opts.extensions?.length ? opts.extensions.map((ext) => ext.toLowerCase()) : null;
   const excluded = new Set((opts.exclude ?? []).map(pathKey));
   const lines: string[] = [];
@@ -110,8 +116,8 @@ export function scanFolder(folder: string, opts: { extensions?: string[]; exclud
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      // Unreadable subfolder: left out, gbrain import would not read it either.
+    } catch (error) {
+      if (!isGone(error)) noteUnreadable(dir, error);
       return;
     }
     for (const entry of entries) {
@@ -124,15 +130,27 @@ export function scanFolder(folder: string, opts: { extensions?: string[]; exclud
         try {
           const stat = statSync(path);
           lines.push(`${rel}|${stat.size}|${Math.trunc(stat.mtimeMs)}`);
-        } catch {
+        } catch (error) {
           // Removed between listing and stat: it is simply not part of the folder now.
+          if (!isGone(error)) noteUnreadable(path, error);
         }
       }
     }
   };
   walk(folder);
+  // A drive that went away during the walk looks like a folder with fewer documents
+  if (isFolderGone(folder)) return null;
   lines.sort();
-  return { fingerprint: sha256(lines.join("\n")), docCount: lines.length };
+  return { fingerprint: sha256(lines.join("\n")), docCount: lines.length, ...(unreadable ? { unreadable } : {}) };
+}
+
+/** True when nothing is at the path (or no folder); a folder that only refuses to be read is not gone. */
+function isFolderGone(folder: string): boolean {
+  try {
+    return !statSync(folder).isDirectory();
+  } catch (error) {
+    return isGone(error);
+  }
 }
 
 /** scanFolder's fingerprint alone, over every file. */
@@ -159,20 +177,34 @@ function updateState(ctx: Ctx, change: (targets: Record<string, IngestStateEntry
 
 export type ChangedTarget = IngestTarget & FolderScan;
 export type UnchangedTarget = IngestTarget & { docCount: number };
+export type UnreadableTarget = IngestTarget & { unreadable: UnreadablePart };
+
+export interface TargetPlan {
+  changed: ChangedTarget[];
+  unchanged: UnchangedTarget[];
+  missing: IngestTarget[];
+  /** The folder itself cannot be read, so there is nothing to import. */
+  unreadable: UnreadableTarget[];
+}
 
 /** Split targets by whether their documents changed since the last successful import. */
-export function changedTargets(ctx: Ctx, targets: IngestTarget[]): { changed: ChangedTarget[]; unchanged: UnchangedTarget[]; missing: IngestTarget[] } {
+export function changedTargets(ctx: Ctx, targets: IngestTarget[]): TargetPlan {
   const state = readIngestState(ctx);
   const changed: ChangedTarget[] = [];
   const unchanged: UnchangedTarget[] = [];
   const missing: IngestTarget[] = [];
+  const unreadable: UnreadableTarget[] = [];
   for (const target of targets) {
     const scan = scanFolder(target.folder, { extensions: target.extensions, exclude: target.exclude });
+    const last = state[targetKey(target)];
     if (scan === null) missing.push(target);
-    else if (state[targetKey(target)]?.fingerprint === scan.fingerprint) unchanged.push({ ...target, docCount: scan.docCount });
+    else if (scan.unreadable?.path === "") unreadable.push({ ...target, unreadable: scan.unreadable });
+    // Partly read: imported again until all of it can be read, and the last full count stays
+    else if (scan.unreadable) changed.push({ ...target, ...scan, docCount: last?.docCount ?? scan.docCount });
+    else if (last?.fingerprint === scan.fingerprint) unchanged.push({ ...target, docCount: scan.docCount });
     else changed.push({ ...target, ...scan });
   }
-  return { changed, unchanged, missing };
+  return { changed, unchanged, missing, unreadable };
 }
 
 /** Record a successful import of the target with the scan taken before it ran. */
@@ -198,12 +230,13 @@ export function markUnchanged(ctx: Ctx, list: UnchangedTarget[]): void {
       entry.counts = { imported: 0, unchanged: target.docCount, failed: 0, skipped: 0 };
       delete entry.error;
       delete entry.errorAt;
+      delete entry.isUnreadable;
     }
   });
 }
 
 /** Record a failed attempt; the last successful import (fingerprint, time) stays. */
-export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string, counts?: ImportCounts, docCount?: number): void {
+export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string, counts?: ImportCounts, docCount?: number, isUnreadable = false): void {
   updateState(ctx, (targets) => {
     const key = targetKey(target);
     const entry = targets[key] ?? { source: target.source, folder: target.folder, fingerprint: "", importedAt: "" };
@@ -211,6 +244,8 @@ export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "fold
     entry.counts = counts;
     entry.error = error;
     entry.errorAt = ctx.now().toISOString();
+    if (isUnreadable) entry.isUnreadable = true;
+    else delete entry.isUnreadable;
     targets[key] = entry;
   });
 }

@@ -285,7 +285,7 @@ function mcpSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
   if (current && normalizeBody(current.body) === normalizeBody(body)) return skip(m("harness-plan.upToDate"), m("harness-step.mcpUnchanged"));
   const next = simulateUpsert(text, body);
   const problem = checkResult(next, ctx.mcp.url);
-  if (problem) return skip(m("harness-plan.refused", { problem }));
+  if (problem) return skip(m("harness-plan.refused", { problem })).map((step) => ({ ...step, isRefused: true }));
   return [{ op: "block_upsert", path, id: MCP_BLOCK_ID, style: "hash", body, item: ITEM_MCP, summary: current ? m("harness-step.update", { entry: "[mcp_servers.gbrain] (HTTP)" }) : m("harness-step.add", { entry: "[mcp_servers.gbrain] (streamable HTTP, inline bearer header)" }) }];
 }
 

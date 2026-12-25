@@ -18,7 +18,8 @@ const SYNCED_HARNESSES = ["omp", "pi"] as const;
 export interface HarnessSyncDeps {
   /** Runs one harness apply (tests stub it). */
   apply?: (ctx: Ctx, args: HarnessArgs) => Promise<CommandResult>;
-  log: (line: string) => void;
+  /** `level` is given when the words of the line, which are translated, cannot say it. */
+  log: (line: string, level?: "ERROR") => void;
   version?: string;
 }
 
@@ -46,7 +47,7 @@ export function hasHarnessRenderChanged(ctx: Ctx): boolean {
 }
 
 interface PlanReport {
-  plans?: { target: { id: string }; steps: { op: string; item: string; reason?: string; isAlreadyInPlace?: boolean }[] }[];
+  plans?: { target: { id: string }; steps: { op: string; item: string; reason?: string; isAlreadyInPlace?: boolean; isRefused?: boolean }[] }[];
 }
 
 interface ApplyReport {
@@ -80,10 +81,10 @@ export async function syncManagedHarnesses(ctx: Ctx, deps: HarnessSyncDeps): Pro
       // What the apply will leave alone (hand edits, foreign entries): said once per start so a stale file is not silent.
       const preview = await apply({ ...ctx, apply: false }, { action: "apply", harness, onlyConnected: true });
       for (const plan of (preview.data as PlanReport).plans ?? []) {
-        const kept = plan.steps.filter((step) => step.op === "skip" && step.reason && !step.isAlreadyInPlace).map((step) => `${step.item} kept (${step.reason})`);
-        if (!kept.length) continue;
+        const left = plan.steps.filter((step) => step.op === "skip" && step.reason && !step.isAlreadyInPlace);
+        if (!left.length) continue;
         touched += 1;
-        deps.log(`${harness}:${plan.target.id}: ${kept.join(", ")}`);
+        deps.log(`${harness}:${plan.target.id}: ${left.map((step) => `${step.item} kept (${step.reason})`).join(", ")}`, left.some((step) => step.isRefused) ? "ERROR" : undefined);
       }
       const result = await apply({ ...ctx, apply: true }, { action: "apply", harness, onlyConnected: true });
       for (const entry of (result.data as ApplyReport).results ?? []) {

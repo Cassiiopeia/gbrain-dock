@@ -48,7 +48,7 @@ function factsHtml(home) {
 function renderHome(root, home, element) {
   root.querySelector("#kept-facts").innerHTML = factsHtml(home);
   const rows = home.recent.map((item) => memoryRowHtml(item)).join("");
-  element.innerHTML = rows ? `<div class="card set-card mem-list">${rows}</div>` : emptyCard(t(home.isBusy ? "keptDashboard.busy" : "keptDashboard.empty"));
+  element.innerHTML = rows ? `<div class="card set-card mem-list">${rows}</div>` : emptyCard(t(home.isBusy ? "keptDashboard.busy" : "keptDashboard.empty"), home.isBusy ? undefined : "empty-store");
   for (const row of element.querySelectorAll("[data-id]")) {
     const memory = home.recent.find((candidate) => candidate.id === row.dataset.id);
     // Nothing is deleted here; a page that is gone leaves the list on the next read

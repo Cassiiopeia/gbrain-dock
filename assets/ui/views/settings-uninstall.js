@@ -52,7 +52,7 @@ function planHtml(plan) {
   const backupSize = sizeText({ bytes: backup.bytes, sizePending: backup.isSizePending, sizeFailed: backup.isSizeFailed });
   const backupLine = !backup.isNeeded ? "" : backup.isEnoughSpace || backup.isSizePending
     ? `<p class="uninstall-plan-backup muted">${esc(t("settingsUninstall.planBackup", { dir: backup.dir, size: backupSize }))}</p>`
-    : `<p class="uninstall-plan-backup uninstall-plan-error">${esc(t("settingsUninstall.planNoSpace", { size: fmtBytes(backup.bytes), free: fmtBytes(backup.freeBytes ?? 0), dir: backup.dir }))}</p>`;
+    : `<p class="uninstall-plan-backup uninstall-plan-error">${esc(t("settingsUninstall.planNoSpace", { size: fmtBytes(backup.neededBytes), free: fmtBytes(backup.freeBytes ?? 0), dir: backup.dir }))}</p>`;
   return planListHtml(UNINSTALL_LABELS.planDeleteTitle, plan.deletes, false) + planListHtml(UNINSTALL_LABELS.planKeepTitle, plan.keeps, true) + backupLine;
 }
 

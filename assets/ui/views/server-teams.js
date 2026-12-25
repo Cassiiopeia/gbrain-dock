@@ -1,5 +1,6 @@
 // Team stores of the server view: one store per project; create, restart, read its log. A new account's address shows once.
 
+import { artPictureHtml } from "../loader.js";
 import { apiFetch, closeModal, esc, openModal, renderCurrentView, showToast } from "../core.js";
 import { t } from "../i18n.js";
 import { errorCard } from "../loader.js";
@@ -60,7 +61,7 @@ export async function mountTeams(element, signal) {
   }
   if (!element.isConnected) return;
   const head = ["server.project", "server.state", "server.address"].map((key) => `<th scope="col">${t(key)}</th>`).join("");
-  const body = teams.length ? `<div class="table-wrap"><table class="table"><thead><tr>${head}<th></th></tr></thead><tbody>${teams.map(rowHtml).join("")}</tbody></table></div>` : `<p class="muted">${t("server.noTeams")}</p>`;
+  const body = teams.length ? `<div class="table-wrap"><table class="table"><thead><tr>${head}<th></th></tr></thead><tbody>${teams.map(rowHtml).join("")}</tbody></table></div>` : `<div class="art-empty muted">${artPictureHtml("no-team")}<span>${t("server.noTeams")}</span></div>`;
   element.innerHTML = `
     <section class="set-section">
       <h3 class="set-heading">${t("server.teams")}</h3>

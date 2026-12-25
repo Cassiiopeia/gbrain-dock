@@ -27,6 +27,8 @@ export interface BackupListItem extends Backup {
 export interface BackupView {
   run: BackupRun;
   backups: BackupListItem[];
+  /** Where the backups are on this computer: a broken computer takes them with it, so the screen says to copy them elsewhere */
+  folder: string;
 }
 
 export interface BackupViewMethods {

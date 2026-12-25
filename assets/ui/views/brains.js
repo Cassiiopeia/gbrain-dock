@@ -82,7 +82,7 @@ function resultsHtml() {
   const failed = state.found.failed
     .map((item) => errorCard(item.error, { title: nameOf(item.brainId), ...(item.code === "server_off" ? { retryLabel: t("dashboardCards.startServer"), retryAttr: 'data-act="start-server"' } : {}) }))
     .join("");
-  if (!state.found.hits.length) return failed || emptyCard(t("memory.noMatch"));
+  if (!state.found.hits.length) return failed || emptyCard(t("memory.noMatch"), "nothing-found");
   const rows = state.found.hits
     .map(
       (hit, index) => `

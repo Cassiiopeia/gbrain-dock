@@ -9,6 +9,7 @@
   "embedding.error.stopped": "已停止。已恢复之前的数据和设置。",
   "embedding.error.restore": "恢复失败。重试前请检查备份。",
   "embedding.error.owner": "请在原有的 gbrain 中管理搜索模型。",
+  "setup.attachFailed": "连接服务器上的大脑时停止了。服务器上的页面没有改动。请确认服务器已开启，然后点击“重试”。",
   "setup.privateServerGone": "已选择本机的 PostgreSQL，但其数据库文件夹不存在，因此没有创建大脑。请重新选择存储位置。",
   "setup.targetChanged": "所选知识库已更改或无法读取设置。请确认后重新设置。",
   "setup.authListFailed": "无法读取令牌列表，未更改任何令牌。",

@@ -1650,3 +1650,9 @@ ul.dash-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .link-button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 @media (max-width: 520px) { .dash-row-line { grid-template-columns: 20px minmax(0, 1fr) auto 28px; } .dash-row-value { grid-row: 2; grid-column: 2 / -1; } }
 @media (prefers-reduced-motion: reduce) { .dash-row-detail.is-new { animation: none; } }
+
+/* Drawings (assets/ui/art): one per theme. */
+.art-picture img { width: 160px; height: auto; }
+.art-dark, [data-theme="dark"] .art-light { display: none; }
+[data-theme="dark"] .art-dark { display: inline; }
+.art-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }

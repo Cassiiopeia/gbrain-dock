@@ -117,12 +117,16 @@ button.fs-row-head:focus-visible { outline: 2px solid var(--accent); outline-off
   100.0% { transform: translate(213.0px, 149.0px) rotate(18.0deg) scale(0.52); opacity: 0; }
 }
 
+/* The done drawing pops in once. */
+.fs-done-mark img { animation: art-pop 0.6s var(--fs-ease) both; }
+
 /* The done mark draws in once. */
 .fs-done-mark svg circle, .fs-done-mark svg path { stroke-dasharray: 60; stroke-dashoffset: 60; animation: fs-draw var(--fs-duration-long) var(--fs-ease) forwards; }
 .fs-done-mark svg path { animation-delay: 160ms; }
 @keyframes fs-draw { to { stroke-dashoffset: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
+  .fs-done-mark img { animation: none; }
   .fs *, .fs *::before { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
   .fs-done-mark svg circle, .fs-done-mark svg path { stroke-dashoffset: 0; }
   .fs-travel-sheet { transform: translate(131px, 58px) rotate(9deg) scale(0.52); opacity: 1; }

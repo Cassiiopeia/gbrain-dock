@@ -27,6 +27,14 @@ import art_scanning from "../../assets/ui/art/scanning.svg" with { type: "text" 
 import art_scanning_dark from "../../assets/ui/art/scanning-dark.svg" with { type: "text" };
 import art_importing from "../../assets/ui/art/importing.svg" with { type: "text" };
 import art_importing_dark from "../../assets/ui/art/importing-dark.svg" with { type: "text" };
+import art_mode_solo from "../../assets/ui/art/mode-solo.svg" with { type: "text" };
+import art_mode_solo_dark from "../../assets/ui/art/mode-solo-dark.svg" with { type: "text" };
+import art_mode_join_team from "../../assets/ui/art/mode-join-team.svg" with { type: "text" };
+import art_mode_join_team_dark from "../../assets/ui/art/mode-join-team-dark.svg" with { type: "text" };
+import art_mode_team_host from "../../assets/ui/art/mode-team-host.svg" with { type: "text" };
+import art_mode_team_host_dark from "../../assets/ui/art/mode-team-host-dark.svg" with { type: "text" };
+import art_no_team from "../../assets/ui/art/no-team.svg" with { type: "text" };
+import art_no_team_dark from "../../assets/ui/art/no-team-dark.svg" with { type: "text" };
 import art_nothing_found from "../../assets/ui/art/nothing-found.svg" with { type: "text" };
 import art_nothing_found_dark from "../../assets/ui/art/nothing-found-dark.svg" with { type: "text" };
 import art_tool_claude_code from "../../assets/ui/art/tool-claude-code.svg" with { type: "text" };
@@ -66,6 +74,14 @@ export const UI_ART_ASSETS: Record<string, UiAsset> = {
   "/art/scanning-dark.svg": art(art_scanning_dark),
   "/art/importing.svg": art(art_importing),
   "/art/importing-dark.svg": art(art_importing_dark),
+  "/art/mode-solo.svg": art(art_mode_solo),
+  "/art/mode-solo-dark.svg": art(art_mode_solo_dark),
+  "/art/mode-join-team.svg": art(art_mode_join_team),
+  "/art/mode-join-team-dark.svg": art(art_mode_join_team_dark),
+  "/art/mode-team-host.svg": art(art_mode_team_host),
+  "/art/mode-team-host-dark.svg": art(art_mode_team_host_dark),
+  "/art/no-team.svg": art(art_no_team),
+  "/art/no-team-dark.svg": art(art_no_team_dark),
   "/art/nothing-found.svg": art(art_nothing_found),
   "/art/nothing-found-dark.svg": art(art_nothing_found_dark),
   "/art/tool-claude-code.svg": art(art_tool_claude_code),

@@ -97,12 +97,24 @@ export function writeBrainAi(ctx: Ctx, change: Record<string, string>): string |
   return backup;
 }
 
+/**
+ * Attaching from a computer that did not make the brain: gbrain saves this computer's settings first and then
+ * refuses at its content folder, which lives on the writing computer. It makes no folder there, and nothing else is left to do.
+ */
+function isOnlyWriterFolderMissing(ctx: Ctx, run: { stdout: string; stderr: string }): boolean {
+  return /registered root .+ does not exist/.test(`${run.stderr}\n${run.stdout}`) && inspectBrain(ctx).initialized;
+}
+
 export async function initBrain(ctx: Ctx, gbrain: GbrainRunner, url?: string, isAttaching = false): Promise<void> {
   // An empty brain over a restorable one would hide it
   if (readUpdateState(ctx).isRestoreNeeded) throw new DockError("restore_needed", "the brain could not be put back after an update; a backup holds it", "gbrain-dock gbrain-update --rollback --apply");
   const isBrainNew = !inspectBrain(ctx).initialized;
   const run = await gbrain.run(brainInitArgs(ctx.config, url, isAttaching), { timeoutMs: 600_000 });
-  if (run.exitCode !== 0) throw new Error(`gbrain init exited ${run.exitCode}: ${(run.stderr || run.stdout).trim().split("\n").slice(-1)[0] ?? ""}`);
+  if (run.exitCode !== 0 && !(isAttaching && isOnlyWriterFolderMissing(ctx, run))) {
+    const lastLine = (run.stderr || run.stdout).trim().split("\n").slice(-1)[0] ?? "";
+    // a shared brain: say what was left alone and what to do, ahead of gbrain's own words
+    throw new Error(`${isAttaching ? `${m("setup.attachFailed")} ` : ""}gbrain init exited ${run.exitCode}: ${lastLine}`);
+  }
   if (!inspectBrain(ctx).initialized) throw new Error("gbrain init finished but no brain was found");
   // The uninstall may delete this brain only when gbrain-dock made it
   // The pages of an attached brain are not Dock's: uninstall must never offer to drop them

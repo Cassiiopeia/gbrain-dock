@@ -65,9 +65,22 @@ async function restoreIntoDatabase(ctx: Ctx, deps: BackupDeps, backup: Backup, r
   return target.href;
 }
 
+/** Renamed, not deleted: the person can still look at it, and nothing reads it as a config again. Null when it cannot be. */
+function keepDamagedConfig(ctx: Ctx, deps: BackupDeps, setAside: string): string | null {
+  const renamed = join(setAside, `config.json.damaged-${stamp(ctx.now())}`);
+  try {
+    renameSync(join(setAside, "config.json"), renamed);
+    return renamed;
+  } catch (error) {
+    // The restore itself is done: the damaged file stays under its old name in the set-aside folder
+    deps.record?.note("damaged config not renamed", { reason: errorMessage(error) });
+    return null;
+  }
+}
+
 /** Dock's own database is damaged: built beside and switched, then the same finishing steps as any restore. */
-async function restoreOverDamaged(ctx: Ctx, deps: BackupDeps, backup: Backup, url: string, connection: ConnectionSteps): Promise<{ setAside: string; keptDamagedConfig: null }> {
-  const setAside = await restoreBesideAndSwitch(ctx, backup, url);
+async function restoreOverDamaged(ctx: Ctx, deps: BackupDeps, backup: Backup, url: string, connection: ConnectionSteps, isConfigDamaged: boolean): Promise<{ setAside: string; keptDamagedConfig: string | null }> {
+  const setAside = await restoreBesideAndSwitch(ctx, backup, currentServerUrl(ctx, url));
   deps.record?.note("switched", { setAside });
   await startPrivateServer(ctx);
   const runner = deps.runner(ctx);
@@ -80,9 +93,10 @@ async function restoreOverDamaged(ctx: Ctx, deps: BackupDeps, backup: Backup, ur
   if (compareGbrainVersions(installed, backup.gbrainVersion) > 0 && (await runner.run(MIGRATE_ARGS, { timeoutMs: MIGRATE_TIMEOUT_MS })).exitCode !== 0) {
     throw new DockError("gbrain_migrate_failed", "gbrain could not upgrade the restored brain");
   }
+  const keptDamagedConfig = isConfigDamaged ? keepDamagedConfig(ctx, deps, setAside) : null;
   deps.record?.step("connect");
   await connectMovedBrain(ctx, connection);
-  return { setAside, keptDamagedConfig: null };
+  return { setAside, keptDamagedConfig };
 }
 
 export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: RestoreRequest, connection: ConnectionSteps): Promise<{ setAside: string | null; keptDamagedConfig: string | null }> {
@@ -106,8 +120,9 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
     if (backup.engine === "postgres") {
       deps.record?.step("database");
       finishSwap(ctx);
-      const url = isConfigDamaged ? undefined : readBrainConfig(brain).database_url;
-      if (typeof url === "string" && (await isOwnDatabaseDamaged(ctx, url))) return restoreOverDamaged(ctx, deps, backup, url, connection);
+      // With a damaged config the backup's brain folder names the server
+      const url = readBrainConfig(isConfigDamaged ? join(folder, BRAIN_PART) : brain).database_url;
+      if (typeof url === "string" && (await isOwnDatabaseDamaged(ctx, currentServerUrl(ctx, url)))) return restoreOverDamaged(ctx, deps, backup, url, connection, isConfigDamaged);
     }
     const databaseUrl = backup.engine === "postgres" ? await restoreIntoDatabase(ctx, deps, backup, request, isConfigDamaged ? join(folder, BRAIN_PART) : brain) : undefined;
     const previousUrl = !isConfigDamaged && existsSync(join(brain, "config.json")) ? readBrainConfig(brain).database_url : undefined;
@@ -143,18 +158,7 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
       await recoverMoveBack(ctx);
       throw error;
     }
-    // Renamed, not deleted: the person can still look at it, and nothing reads it as a config again
-    let keptDamagedConfig: string | null = null;
-    if (isConfigDamaged && setAside) {
-      const renamed = join(setAside, `config.json.damaged-${stamp(ctx.now())}`);
-      try {
-        renameSync(join(setAside, "config.json"), renamed);
-        keptDamagedConfig = renamed;
-      } catch (error) {
-        // The restore itself is done: the damaged file stays under its old name in the set-aside folder
-        deps.record?.note("damaged config not renamed", { reason: errorMessage(error) });
-      }
-    }
+    const keptDamagedConfig = isConfigDamaged && setAside ? keepDamagedConfig(ctx, deps, setAside) : null;
     if (previousUrl) noteDatabase(ctx, previousUrl);
     deps.record?.step("connect");
     await connectMovedBrain(ctx, connection);

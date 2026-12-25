@@ -91,7 +91,7 @@ function storageCardHtml(storage) {
         <tr>
           <td><span class="set-lead"><span class="set-icon">${icon(STORAGE_ICONS[row.id] ?? SETTING_ICONS.folder, { size: "large" })}</span><span>${esc(row.label)}</span></span></td>
           <td class="mono">${esc(row.path)}</td>
-          <td>${row.exists ? (row.sizePending ? t("settings.calculating") : sizeText(row.bytes)) : t("settings.none")}</td>
+          <td class="nowrap">${row.exists ? (row.sizePending ? t("settings.calculating") : sizeText(row.bytes)) : t("settings.none")}</td>
           <td>${row.onUninstall === "removed" ? t("settings.removed") : t("settings.kept")}</td>
           <td><button class="btn btn-sm storage-open" type="button" data-id="${esc(row.id)}" ${row.exists ? "" : "disabled"}>${t("settings.openFolder")}</button></td>
         </tr>`,

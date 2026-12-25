@@ -4,6 +4,7 @@ import { toLanguage } from "../core/i18n.ts";
 import { CLI_NAME, DISPLAY_NAME } from "../core/product.ts";
 import type { AppConfig } from "../core/config.ts";
 import { uiUrl } from "../core/endpoints.ts";
+import { captureLanguageSettings } from "../core/summary-languages.ts";
 import { MCP_SERVER_NAME, bearerHeaders } from "./shared.ts";
 import skipRules from "../../templates/omp/session-rules.json";
 import secretRules from "../../templates/omp/secret-rules.json";
@@ -31,6 +32,7 @@ export function renderExtension(kind: Kind, config: AppConfig): string {
     capture: { sessions: config.capture.sessions, maskSecrets: config.capture.maskSecrets, shouldSkipNonConversations: config.capture.shouldSkipNonConversations },
     skipRules,
     secretRules,
+    languages: captureLanguageSettings(),
   };
   const entry = kind === "omp" ? ompTemplate : piTemplate;
   return entry

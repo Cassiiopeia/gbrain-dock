@@ -2133,6 +2133,7 @@
   "database.kept.title": "保留的副本",
   "database.kept.help": "每次迁移都会保留之前的副本。GBrain-Dock 不会删除它们，不再需要的请自行删除。正在使用的大脑不在此列表中。",
   "database.kept.database": "数据库",
+  "database.kept.damaged": "损坏的数据库",
   "database.kept.folder": "文件夹",
   "database.kept.sizeUnknown": "大小未知",
   "database.kept.unreadable": "无法读取地址",

@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.40.1",
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A damaged database can be brought back from a backup.",
+          "ko": "깨진 데이터베이스를 백업에서 되살릴 수 있습니다.",
+          "zh-CN": "损坏的数据库现在可以从备份中恢复。",
+          "ja": "壊れたデータベースをバックアップから元に戻せます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Setup now names the storage you picked.",
+          "ko": "설치 계획에 고른 저장 위치가 그대로 나옵니다.",
+          "zh-CN": "安装计划现在显示您选择的存储位置。",
+          "ja": "セットアップの計画に、選んだ保存先が正しく表示されます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Text and cards line up on the first-run screens.",
+          "ko": "첫 실행 화면의 글 정렬과 카드 간격을 바로잡았습니다.",
+          "zh-CN": "修正了首次运行界面的文字对齐和卡片间距。",
+          "ja": "初回起動の画面で、文字の位置とカードの間隔を直しました。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.40.0",
     "noCardReason": "These work where people already are: the language list, Settings and the line at the top.",
     "date": "2026-12-25",

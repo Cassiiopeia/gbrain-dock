@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 0.41.0  
-**Last updated:** 2026-12-25T05:32:54Z  
+**Current version:** 0.41.1  
+**Last updated:** 2026-12-25T06:30:12Z  
+
+---
+
+## [0.41.1] - 2026-12-25
+
+**PR:** #663  
+
+**Bug Fixes**
+- When a documents folder without permissions stops the search server, the screen names the folder and how to fix it.
+- Automatic memory notices in omp and pi appear in Japanese and Chinese too.
+- The remaining "embedding" wording now says semantic search.
+- A dashboard row no longer prints the same reason twice.
+
+**Chores**
+- Cleanup of stale comments and CI runs.
 
 ---
 

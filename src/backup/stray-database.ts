@@ -5,7 +5,7 @@
 // report, then moved out of the partial backups > the settings are switched > the pages are counted.
 
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { brainConfigPath, brainDir } from "../core/brain.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -13,7 +13,7 @@ import { readJsonObject, stamp, writeJsonAtomic } from "../core/fsutil.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { flatCounts } from "./create.ts";
-import { BRAIN_PART, isCheckCopyDatabase, listBrainBackups, PARTIAL_SUFFIX, removeKeepingLinkTargets } from "./store.ts";
+import { BRAIN_PART, isCheckCopyDatabase, isStrayCheckCopy, listBrainBackups, PARTIAL_SUFFIX, removeKeepingLinkTargets } from "./store.ts";
 
 export interface KeptStray {
   /** The partial backup the database was in, and the folder it moves to */
@@ -53,7 +53,6 @@ export function readStrayDatabaseReport(ctx: Pick<Ctx, "stateDir">): StrayDataba
 
 const saveReport = (ctx: Ctx, report: StrayDatabaseReport) => writeJsonAtomic(reportPath(ctx), report);
 const isDatabase = (folder: string) => existsSync(join(folder, "PG_VERSION"));
-const isInside = (folder: string, path: string) => resolve(path).startsWith(resolve(folder) + sep);
 
 /** The real database is the one in the brain folder; a backup that names another existing place makes it uncertain. */
 function findRealDatabase(ctx: Ctx): { real: string | null; candidates: string[] } {
@@ -84,19 +83,13 @@ async function opens(ctx: Ctx, settings: Settings, database: string, runner: (ct
   }
 }
 
-/**
- * Stray databases leave the partial backups, where the next backup would delete them. A database gbrain made from the
- * settings has no config.json beside it; a check copy has one. The one the settings point into is always stray.
- */
+/** Stray databases leave the partial backups, where the next backup would delete them. */
 function setAsideStrayFolders(ctx: Ctx, report: StrayDatabaseReport, pointed: string | null, step: NonNullable<StrayDatabaseDeps["step"]>): void {
   const root = gbrainBackupRoot(ctx);
   if (!existsSync(root)) return;
   for (const name of readdirSync(root).filter((entry) => entry.startsWith("brain-") && entry.endsWith(PARTIAL_SUFFIX))) {
     const from = join(root, name);
-    const copy = join(from, "verify", ".gbrain");
-    // A link here is a check that was cut off: what it leads to is the real brain
-    if (!lstatSync(copy, { throwIfNoEntry: false })?.isDirectory() || !isDatabase(join(copy, "brain.pglite"))) continue;
-    if (existsSync(join(copy, "config.json")) && !(pointed && isInside(from, pointed))) continue;
+    if (!isStrayCheckCopy(from, pointed ?? "") || !isDatabase(join(from, "verify", ".gbrain", "brain.pglite"))) continue;
     if (report.kept.some((entry) => entry.from === from && !existsSync(entry.folder))) continue;
     let folder = join(root, `split-pages-${stamp(ctx.now())}`);
     for (let number = 2; existsSync(folder) || report.kept.some((entry) => entry.folder === folder); number++) folder = join(root, `split-pages-${stamp(ctx.now())}-${number}`);
@@ -113,7 +106,9 @@ function setAsideStrayFolders(ctx: Ctx, report: StrayDatabaseReport, pointed: st
 /** Pages of a kept database, read through settings written beside it; null when it cannot be read. */
 async function countPages(ctx: Ctx, folder: string, settings: Settings, runner: (ctx: Ctx) => GbrainRunner): Promise<number | null> {
   const home = join(folder, "verify");
-  writeFileSync(join(home, ".gbrain", "config.json"), JSON.stringify({ ...settings, database_path: join(home, ".gbrain", "brain.pglite") }), { mode: 0o600 });
+  // The kept database is the built-in one, whatever the brain in use has moved to since
+  const { database_url: _url, ...own } = settings;
+  writeFileSync(join(home, ".gbrain", "config.json"), JSON.stringify({ ...own, engine: "pglite", database_path: join(home, ".gbrain", "brain.pglite") }), { mode: 0o600 });
   try {
     return (await flatCounts(runner({ ...ctx, gbrainHome: home }), { countsFactRows: false })).counts.pages ?? null;
   } catch {

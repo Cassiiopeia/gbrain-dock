@@ -39,7 +39,7 @@ export function describePlan(plan: Plan) {
       if (step.op === "json_remove") base.pointer = step.pointer;
       if (step.op === "block_upsert") Object.assign(base, { id: step.id, lines: step.body.split("\n").length });
       if (step.op === "run") Object.assign(base, { argv: step.argv, maintenance: step.maintenance, env: step.env });
-      if (step.op === "skip") base.reason = step.reason;
+      if (step.op === "skip") Object.assign(base, { reason: step.reason, isAlreadyInPlace: step.isAlreadyInPlace });
       return base;
     }),
   };

@@ -259,7 +259,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   network: { proxy: null, noProxy: null, verifyTls: true, npmRegistry: null },
   database: { newBrain: "builtin", url: null },
   capture: { sessions: true, autoSave: false, maskSecrets: true, shouldSkipNonConversations: true },
-  features: { choices: {}, seen: [], answeredHighlights: [] },
+  features: { choices: {}, seen: [], answeredHighlights: [], recommendedSeen: "", recommendedBefore: "" },
   recall: { enabled: true, mode: "always", minPromptChars: 8, timeoutMs: 8000, pauseSeconds: 60, limit: 5, snippetChars: 400 },
   language: "system",
   motion: "system",

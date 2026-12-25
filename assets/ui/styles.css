@@ -1625,3 +1625,9 @@ body:not(.first-setup-open) .content { container: content / inline-size; }
 @container content (min-width: 960px) {
   :is(.brain-grid, .perf-grid):has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Recommended values card on Settings. */
+.rec-card { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-color: var(--accent); background: var(--accent-soft); }
+.rec-text { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
+.rec-text small { color: var(--text-muted); }
+.rec-table .rec-new { color: var(--accent); font-weight: 700; }

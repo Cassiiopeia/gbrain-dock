@@ -2,6 +2,7 @@
 // Returns the data to answer with, or undefined when the request is not one of them.
 
 import { m } from "../core/i18n.ts";
+import type { RecommendedKey } from "../core/recommended.ts";
 import type { EngineAdapter, LogFile, UninstallChoices } from "./types.ts";
 
 export async function opsRoute(api: EngineAdapter, method: string, pathname: string, query: URLSearchParams, readBody: <T>() => Promise<T>): Promise<{ data: unknown } | undefined> {
@@ -75,6 +76,16 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
     case "POST /api/database/connect":
       await readBody<Record<string, never>>();
       return { data: await api.connectMovedDatabase() };
+    case "GET /api/recommended":
+      return { data: await api.getRecommended() };
+    case "POST /api/recommended/apply":
+      return { data: await api.applyRecommended((await readBody<{ keys: RecommendedKey[] }>()).keys) };
+    case "POST /api/recommended/undo":
+      await readBody<Record<string, never>>();
+      return { data: await api.undoRecommended() };
+    case "POST /api/recommended/dismiss":
+      await readBody<Record<string, never>>();
+      return { data: await api.dismissRecommended() };
     case "GET /api/backup":
       return { data: await api.getBackups() };
     case "POST /api/backup/create":

@@ -3,6 +3,7 @@
 
 import type { AppConfig } from "../core/config.ts";
 import type { CustomSetupView } from "./types-settings.ts";
+import { recommendedMethods } from "./engine-recommended.ts";
 import { existsSync } from "node:fs";
 import type { EngineStatus } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -328,6 +329,7 @@ function settingsMethods(deps: EngineAdapterDeps, calls: EngineCalls, apiKey: Ap
 export function createEngineAdapter(deps: EngineAdapterDeps): EngineAdapter {
   const calls = makeEngineCalls(deps.ctx, deps.client);
   const apiKey = makeApiKeyAccess(deps.ctx);
+  const llm = llmMethods(deps.ctx, calls, apiKey, deps.llm);
   return {
     ...serverMethods(calls),
     ...systemMethods(calls),
@@ -340,7 +342,8 @@ export function createEngineAdapter(deps: EngineAdapterDeps): EngineAdapter {
     ...updateMethods(deps.ctx, calls),
     ...gbrainUpdateMethods(calls),
     ...settingsMethods(deps, calls, apiKey),
-    ...llmMethods(deps.ctx, calls, apiKey, deps.llm),
+    ...llm,
+    ...recommendedMethods(deps.ctx.stateDir, calls, llm.saveLlm),
     ...storageMethods(calls),
     ...settingsResetMethods(calls),
     ...databaseMethods(calls),

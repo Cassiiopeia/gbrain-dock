@@ -2,7 +2,7 @@
   "lang": "en",
   "page": "index.html",
   "title": "GBrain-Dock: your AI coding tools, sharing one memory",
-  "description": "Download it, start it, and Claude Code, Codex, Cursor, omp and pi share one gbrain memory. Free and open source for Windows and macOS.",
+  "description": "Download it, start it, and Claude Code, Codex, Antigravity, Cursor, omp and pi share one gbrain memory. Free and open source for Windows and macOS.",
   "skip": "Skip to content",
   "nav_label": "On this page",
   "links_label": "Language and source",
@@ -64,7 +64,7 @@
       },
       {
         "h": "Tick your AI tools",
-        "p": "The setup page opens in your browser and finds Claude Code, Codex, Cursor, omp and pi on your computer. Tick the ones you use."
+        "p": "The setup page opens in your browser and finds Claude Code, Codex, Antigravity, Cursor, omp and pi on your computer. Tick the ones you use."
       },
       {
         "h": "Restart your tools and ask",
@@ -87,7 +87,7 @@
       },
       {
         "h": "Sessions you can search",
-        "p": "Claude Code, Codex, omp and pi conversations are saved within a few minutes. Connect an AI model and they become worklog summaries too. Cursor conversations are not saved."
+        "p": "Claude Code, Codex, omp and pi conversations are saved within a few minutes. Connect an AI model and they become worklog summaries too. Cursor and Antigravity conversations are not saved automatically."
       },
       {
         "h": "Your settings stay yours",

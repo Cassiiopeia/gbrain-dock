@@ -1,6 +1,6 @@
 // Backups of the brain and the bun global gbrain folder taken before an update or rollback, and their restore.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { DockError } from "./contract.ts";
 import type { Ctx } from "./context.ts";
@@ -70,6 +70,12 @@ export function isBrainBackupPath(brain: string, src: string): boolean {
   return !src.endsWith(".sock");
 }
 
+/** Copies what the brain folder holds. A linked folder (macOS link, Windows junction) is followed: copying the link alone is no copy. */
+export function copyBrainFolder(brain: string, target: string, accept: (root: string, src: string) => boolean = isBrainBackupPath): void {
+  const root = realpathSync(brain);
+  cpSync(root, target, { recursive: true, verbatimSymlinks: true, filter: (src) => accept(root, src) });
+}
+
 export function listBackups(ctx: Pick<Ctx, "stateDir">): GbrainBackup[] {
   const root = gbrainBackupRoot(ctx);
   if (!existsSync(root)) return [];
@@ -124,7 +130,7 @@ export async function createBackup(ctx: Ctx, location: GbrainPackageLocation, re
   };
   try {
     if (existsSync(brain)) {
-      cpSync(brain, join(dir, "brain"), { recursive: true, verbatimSymlinks: true, filter: (src) => isBrainBackupPath(brain, src) });
+      copyBrainFolder(brain, join(dir, "brain"));
       manifest.hasBrain = true;
     }
     manifest.hasPackage = existsSync(location.globalDir);

@@ -101,6 +101,8 @@ export interface MoveBackRequest {
  * Refused at the start while something cannot be carried, or what the person made is not confirmed. PostgreSQL is only read; the old folder is kept.
  */
 export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBackRequest, onStep: (step: MoveBackStep) => void): Promise<{ before: BrainCounts; after: BrainCounts; asideDir: string; isSearchLimited: boolean }> {
+  // A restore or move left unfinished is undone first: a new journal would forget where the old brain is
+  await recoverMoveBack(ctx);
   const { brainDir } = request;
   requireFreeSpace(dirname(brainDir), request.databaseBytes);
   const exportRoot = exportFolder(ctx);

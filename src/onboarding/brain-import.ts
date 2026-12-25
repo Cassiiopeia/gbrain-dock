@@ -12,6 +12,8 @@ import { measureFolder, type LockProbe } from "./brain-discovery.ts";
 /** Copy needs the brain's size plus this share of it as room to spare (20%). */
 const FREE_SPACE_MARGIN_RATIO = 0.2;
 export const LEDGER_FILE_NAME = "brain-import.json";
+/** Present from just before the copy takes its place until Dock uses it: an import cut in between is put back */
+const PENDING_FILE_NAME = "brain-import-pending.json";
 
 export interface BrainImportPlan {
   source: string;
@@ -88,6 +90,23 @@ export function applyBrainImport(ctx: Ctx, plan: BrainImportPlan, ledgerFolder: 
   const ledger: BrainImportLedger = { source: plan.source, target: plan.target, copiedAt: stamp(ctx.now()), fileCount: copied.length, sizeBytes: measureFolder(plan.target).sizeBytes };
   writeJsonAtomic(join(ledgerFolder, LEDGER_FILE_NAME), ledger);
   return ledger;
+}
+
+export const markImportPending = (ledgerFolder: string, target: string): void => writeJsonAtomic(join(ledgerFolder, PENDING_FILE_NAME), { target });
+export const clearImportPending = (ledgerFolder: string): void => rmSync(join(ledgerFolder, PENDING_FILE_NAME), { force: true });
+
+/** At a start: a copy that Dock never switched to is set aside (never deleted), so the import can run again. Returns where it went. */
+export function putBackCutImport(ledgerFolder: string, isSwitched: (target: string) => boolean, now: Date): string | null {
+  const pending = readJsonObject(join(ledgerFolder, PENDING_FILE_NAME));
+  if (pending.state !== "ok" || typeof pending.value.target !== "string") return null;
+  const target = pending.value.target;
+  let aside: string | null = null;
+  if (!isSwitched(target)) {
+    aside = setImportedCopyAside({ target } as BrainImportLedger, now);
+    forgetImport(ledgerFolder);
+  }
+  clearImportPending(ledgerFolder);
+  return aside;
 }
 
 /** The record of the copy to undo. Throws before anything changes when there is none, or the original brain is gone. */

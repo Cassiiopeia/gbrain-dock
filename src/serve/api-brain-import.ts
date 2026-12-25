@@ -10,7 +10,7 @@ import { DockError, ok } from "../core/contract.ts";
 import { hasSecret } from "../core/secrets.ts";
 import type { BrainImportLedger } from "../onboarding/brain-import.ts";
 import { discoverBrains, gbrainLockProbe, type LockProbe } from "../onboarding/brain-discovery.ts";
-import { describeSearchByMeaning, forgetImport, planBrainImport, readImportToUndo, setImportedCopyAside } from "../onboarding/brain-import.ts";
+import { clearImportPending, describeSearchByMeaning, forgetImport, planBrainImport, readImportToUndo, setImportedCopyAside } from "../onboarding/brain-import.ts";
 import { applyBrainImportWithProgress, copyFailureCodeOf, type CopyPhase } from "../onboarding/brain-import-progress.ts";
 import { applyRepoint, clearPendingRepoint, findToolsOnOldBrain, IMPORT_FOLDER_NAME, repointedTools, savePendingRepoint, undoRepoint } from "../onboarding/brain-repoint.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
@@ -97,9 +97,10 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
       stopCopy = () => controller.abort();
       void deps.runJob("copy brain", async () => {
         try {
-          const ledger = await applyBrainImportWithProgress(ctx, plan, ledgerFolder(ctx), { signal: controller.signal, onProgress: (progress) => void (run = { ...run, ...progress }) });
+          const ledger = await applyBrainImportWithProgress(ctx, plan, ledgerFolder(ctx), { signal: controller.signal, onProgress: (progress) => void (run = { ...run, ...progress }), probe: deps.probe(ctx) });
           run.phase = "switch";
           deps.setBrainHome(ctx, dockBrainHome(ctx));
+          clearImportPending(ledgerFolder(ctx));
           deps.restartServer();
           // Tools still on the old brain keep writing there: repointed only on the one yes, otherwise reported
           const tools = findToolsOnOldBrain(ctx, plan.source);

@@ -61,7 +61,7 @@ export function embeddingRoutes(deps: EmbeddingRouteDeps): Record<string, RouteH
           // The active brain may have changed while another task owned the queue.
           if (ctx.gbrainHome !== original.gbrainHome || planEmbeddingTransition(ctx, choice).transition !== plan.transition) throw new Error(m("embedding.error.owner"));
           const previous = embeddingConfigSnapshot(ctx.config);
-          const backup = prepareEmbeddingBackup(ctx);
+          const backup = prepareEmbeddingBackup(ctx, previous);
           let message: string;
           try {
             saveEmbeddingChoice(ctx, choice);

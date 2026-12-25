@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.41.1",
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When a documents folder without permissions stops the search server, the screen names the folder and how to fix it.",
+          "ko": "권한이 없는 문서 폴더 때문에 검색 서버가 시작되지 않으면 어느 폴더인지와 고치는 법을 보여 줍니다.",
+          "zh-CN": "如果某个没有权限的文档文件夹导致搜索服务器无法启动，界面会指出该文件夹和解决方法。",
+          "ja": "権限のない文書フォルダーが原因で検索サーバーが起動しない場合、そのフォルダーと直し方を表示します。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Automatic memory notices in omp and pi appear in Japanese and Chinese too.",
+          "ko": "omp·pi 자동 기억 알림이 일본어와 중국어로도 나옵니다.",
+          "zh-CN": "omp 和 pi 的自动记忆提示现在也支持日语和中文。",
+          "ja": "omp と pi の自動記憶の通知が日本語と中国語でも表示されます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "The remaining \"embedding\" wording now says semantic search.",
+          "ko": "남아 있던 '임베딩' 표현을 '의미 검색'으로 바꿨습니다.",
+          "zh-CN": "剩余的“嵌入”用词改为语义搜索。",
+          "ja": "残っていた「埋め込み」の表記を意味検索に直しました。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.41.0",
     "date": "2026-12-25",
     "noCardReason": "The recommended values card shows itself on Settings when a recommendation changes.",

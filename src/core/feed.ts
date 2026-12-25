@@ -1,5 +1,6 @@
 // Release feed access for self-update: latest.json lookup and HTTPS GET with the optional company CA and update token.
 
+import { m } from "./i18n.ts";
 import { createHash } from "node:crypto";
 import { rootCertificates } from "node:tls";
 import { DockError } from "./contract.ts";
@@ -63,7 +64,7 @@ export function tlsSetup(ctx: Ctx): FetchSetup["tls"] {
   const caFile = ctx.config.paths.caFile;
   if (caFile) {
     const pem = readText(caFile);
-    if (pem === null) throw new DockError("ca_file_unreadable", `config.paths.caFile cannot be read: ${caFile}`, "gbrain-dock config --set paths.caFile=<pem file> --apply");
+    if (pem === null) throw new DockError("ca_file_unreadable", m("setup.error.caFileUnreadable", { file: caFile }), "gbrain-dock config --set paths.caFile=<pem file> --apply");
     // The extra CA adds to the built-in roots; it does not replace them.
     tls = { ca: [...rootCertificates, pem] };
   }

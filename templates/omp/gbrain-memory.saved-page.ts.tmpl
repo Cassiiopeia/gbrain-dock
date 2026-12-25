@@ -1,0 +1,108 @@
+// ---- a stored page only grows; what was said while saving was off stays out ----
+
+type StoredTurn = { heading: string; headingOrdinal: number; user: string; assistant: string };
+type OffPeriod = { from: string; to: string | null };
+
+const TURN_HEADING = new RegExp(`^## (?:${anyWord("user")})(?: \\([^)\\n]*\\))?$`, "gm");
+const ANSWER_HEADING = new RegExp(`^### (?:${anyWord("assistant")})$`, "m");
+/** gbrain puts its timeline marker into a stored body; line ends differ by system. */
+const comparable = (text: string): string => text.replace(/\r\n/g, "\n").replace(/<!-- timeline -->\n*/g, "").trim();
+
+/** Turns of a stored or rendered page; null when they cannot all be told apart. */
+function pageTurns(content: string): StoredTurn[] | null {
+	const body = comparable(content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, ""));
+	const headings = [...body.matchAll(TURN_HEADING)];
+	const preamble = body.slice(0, headings[0]?.index ?? body.length);
+	if (!STORED_HEADER_ONLY.test(preamble)) return null;
+	const turns: StoredTurn[] = [];
+	headings.forEach((found, ordinal) => {
+		const part = body.slice(found.index! + found[0].length, headings[ordinal + 1]?.index ?? body.length);
+		const answer = ANSWER_HEADING.exec(part);
+		if (answer) turns.push({ heading: found[0], headingOrdinal: ordinal, user: part.slice(0, answer.index).trim(), assistant: part.slice(answer.index + answer[0].length).trim() });
+		// A heading quoted inside an answer
+		else if (turns.length) turns[turns.length - 1].assistant += `\n\n${found[0]}${part.trimEnd()}`;
+	});
+	// The header says how many turns the body holds: fewer means cut short or written another way
+	const counts = (preamble.trim().split("\n").pop() ?? "").match(/\d+/g)?.map(Number) ?? [];
+	return turns.length === counts[0] - (counts[1] ?? 0) ? turns : null;
+}
+
+/** Same question, and the answer the same or grown since. */
+const holdsTurn = (turn: { user: string; assistant: string }, stored: StoredTurn): boolean => turn.user === stored.user && turn.assistant.startsWith(stored.assistant);
+
+/**
+ * `page` as it may replace the stored one: every stored turn still there, under its stored heading.
+ * null: something would be lost (or cannot be told), so the stored page is left as it is.
+ */
+function grownPage(page: { content: string; dropped: number }, storedContent: string): string | null {
+	const stored = pageTurns(storedContent);
+	const next = pageTurns(page.content);
+	if (!stored || !next) return null;
+	// Only the size limit may leave turns out, and only the oldest
+	const first = page.dropped > 0 ? stored.findIndex(old => next.some(turn => holdsTurn(turn, old))) : 0;
+	if (first < 0) return null;
+	const headings = new Map<number, string>();
+	let from = 0;
+	for (const old of stored.slice(first)) {
+		const found = next.findIndex((turn, index) => index >= from && holdsTurn(turn, old));
+		if (found < 0) return null;
+		headings.set(next[found].headingOrdinal, old.heading);
+		from = found + 1;
+	}
+	let ordinal = 0;
+	return page.content.replace(TURN_HEADING, heading => headings.get(ordinal++) ?? heading);
+}
+
+const isWithin = (periods: readonly OffPeriod[], at: string): boolean => periods.some(period => Date.parse(at) >= Date.parse(period.from) && (!period.to || Date.parse(at) < Date.parse(period.to)));
+
+type Turn = { at: string; user: string; entries: { entry: unknown; at: string; text: string }[] };
+
+/** Entries grouped by the user message that opens a turn, as sessionExchanges reads them. */
+function turnsOf(entries: readonly unknown[]): Turn[] {
+	const turns: Turn[] = [];
+	for (const entry of entries) {
+		if (!isRecord(entry) || entry.type !== "message" || !isRecord(entry.message)) continue;
+		const at = typeof entry.timestamp === "string" ? entry.timestamp : "";
+		const role = entry.message.role;
+		const user = role === "user" ? stripInjected(textOf(entry.message)) : "";
+		if (user) turns.push({ at, user, entries: [{ entry, at, text: "" }] });
+		else if (role === "assistant" && turns.length) turns[turns.length - 1].entries.push({ entry, at, text: textOf(entry.message).trim() });
+	}
+	return turns;
+}
+
+/** A turn as the page shows it (masked and clipped), for comparing with a stored one. */
+function shownTurn(user: string, answers: readonly string[]): { user: string; assistant: string } {
+	const mask = SETTINGS.capture.maskSecrets ? maskSecrets : (t: string) => t;
+	return { user: comparable(clip(mask(user), CAPTURE_USER_MAX_CHARS)), assistant: comparable(clip(mask(answers.filter(Boolean).join("\n\n")), CAPTURE_ASSISTANT_MAX_CHARS)) };
+}
+
+/**
+ * What may be written: what the stored page holds already (turns of `stored`, in order) plus what was said while saving
+ * was on. isAllowed answers for one message time.
+ */
+function savableEntries(entries: readonly unknown[], isAllowed: (at: string) => boolean, stored: readonly StoredTurn[] = []): unknown[] {
+	let next = 0;
+	return turnsOf(entries).flatMap(turn => {
+		const [question, ...answers] = turn.entries;
+		const old = stored[next];
+		const isStored = !!old && holdsTurn(shownTurn(turn.user, answers.map(a => a.text)), old);
+		if (isStored) next++;
+		else if (!isAllowed(turn.at)) return [];
+		const kept = answers.filter((answer, index) => isAllowed(answer.at) || (isStored && old.assistant.startsWith(shownTurn(turn.user, answers.slice(0, index + 1).map(a => a.text)).assistant)));
+		return [question, ...kept].map(item => item.entry);
+	});
+}
+
+/** When saving was off, as GBrain-Dock recorded it; read at every save, so a running session follows the switch. */
+function readOffPeriods(): OffPeriod[] {
+	try {
+		const file = SETTINGS.capture.offPeriodsFile;
+		if (!file || !existsSync(file)) return [];
+		const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+		return isRecord(parsed) && Array.isArray(parsed.periods) ? (parsed.periods as OffPeriod[]) : [];
+	} catch {
+		// Unreadable: nothing is known about off times
+		return [];
+	}
+}

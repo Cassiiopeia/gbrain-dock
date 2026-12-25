@@ -293,7 +293,7 @@ interface SessionInfo {
 }
 
 /** One page per session (sessions/<tool>/<start date>/<session id>), rewritten whole after every cycle. */
-function sessionPage(tool: string, s: SessionInfo): { slug: string; content: string } | null {
+function sessionPage(tool: string, s: SessionInfo): { slug: string; content: string; dropped: number } | null {
 	const exchanges = sessionExchanges(s.entries);
 	if (!exchanges.length) return null;
 	if (SETTINGS.capture.shouldSkipNonConversations && sessionSkipReason(s.cwd, exchanges.map(e => e.user))) return null;
@@ -338,7 +338,7 @@ function sessionPage(tool: string, s: SessionInfo): { slug: string; content: str
 		"",
 		...blocks,
 	].join("\n");
-	return { slug, content };
+	return { slug, content, dropped: exchanges.length - blocks.length };
 }
 
 /** A save the server may still finish: the client gave up, the server failed for a moment, or the write is accepted but not committed yet. */
@@ -355,8 +355,29 @@ function makePageWriter() {
 	const written = new Map<string, { revision?: string; content: string }>();
 	let chain: Promise<void> = Promise.resolve();
 
-	async function upsert(c: Conn, slug: string, content: string): Promise<void> {
-		const last = written.get(slug);
+	/** The page to write when turns were left out: it must still hold all the stored one does. null: leave it. */
+	async function guarded(c: Conn, slug: string, page: { content: string; dropped: number }): Promise<{ content: string; revision?: string } | null> {
+		let stored: unknown;
+		try {
+			stored = await callTool(c, "get_page", { slug, include_content: true }, CAPTURE_TIMEOUT_MS);
+		} catch (err) {
+			if (errorText(err).includes("not_found")) return { content: page.content };
+			throw err;
+		}
+		if (!isRecord(stored) || typeof stored.content !== "string") return null;
+		const content = grownPage(page, stored.content);
+		return content === null ? null : { content, revision: typeof stored.revision === "string" ? stored.revision : undefined };
+	}
+
+	async function upsert(c: Conn, slug: string, page: { content: string; dropped: number }, hasLeftOut: boolean): Promise<void> {
+		let content = page.content;
+		let last = written.get(slug);
+		if (hasLeftOut) {
+			const checked = await guarded(c, slug, page);
+			if (!checked) return;
+			content = checked.content;
+			last = { revision: checked.revision, content: last?.content ?? "" };
+		}
 		if (last?.content === content) return;
 		const put = async (revision?: string) => {
 			const args = {
@@ -389,7 +410,7 @@ function makePageWriter() {
 		written.set(slug, { revision: isRecord(result) && typeof result.revision === "string" ? result.revision : undefined, content });
 	}
 
-	return (c: Conn, slug: string, content: string, onError: (msg: string) => void) => {
-		chain = chain.then(() => upsert(c, slug, content)).catch(err => onError(fill(T.captureFailed, { reason: errorText(err) })));
+	return (c: Conn, slug: string, page: { content: string; dropped: number }, hasLeftOut: boolean, onError: (msg: string) => void) => {
+		chain = chain.then(() => upsert(c, slug, page, hasLeftOut)).catch(err => onError(fill(T.captureFailed, { reason: errorText(err) })));
 	};
 }

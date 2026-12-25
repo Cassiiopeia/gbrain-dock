@@ -4,6 +4,7 @@
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
+import { sessionCore } from "./backfill-page.ts";
 import type { McpClient } from "./mcp-client.ts";
 
 /** A period saving was on; an open one has no end. Only messages inside such a period are saved. */
@@ -39,8 +40,12 @@ export function updateAutoSaveState(ctx: Pick<Ctx, "stateDir">, change: (state: 
 }
 
 /** The import writes the whole conversation over a partial page; it is no longer a partial one then. */
-export async function replacePartialPage(ctx: Pick<Ctx, "stateDir">, mcp: Pick<McpClient, "putPage">, page: { slug: string; content: string }, sessionId: string): Promise<"imported"> {
-  await mcp.putPage(page.slug, page.content);
+export async function replacePartialPage(ctx: Ctx, mcp: McpClient, page: { slug: string; content: string; dropped: number }, sessionId: string): Promise<"imported" | "existing"> {
+  const read = (await mcp.callTool("get_page", { slug: page.slug, include_content: true }, { missingOk: true })) as { content?: unknown } | null;
+  // A stored page only grows
+  const content = read ? sessionCore(ctx.config).grownPage(page, typeof read.content === "string" ? read.content : "") : page.content;
+  if (content === null) return "existing";
+  await mcp.putPage(page.slug, content);
   updateAutoSaveState(ctx, (state) => void (state.partialIds = state.partialIds.filter((id) => id !== sessionId)));
   return "imported";
 }

@@ -67,15 +67,21 @@ export default function gbrainMemory(pi: ExtensionAPI) {
 				conn ??= loadConn();
 				if (!conn) return;
 				const sm = ctx.sessionManager;
+				const branch = sm.getBranch();
+				const offPeriods = readOffPeriods();
+				// Saving is off now (a session started while it was on)
+				if (offPeriods.some(period => !period.to)) return;
+				const spoken = turnsOf(branch).reduce((count, turn) => count + turn.entries.length, 0);
+				const kept = offPeriods.length ? savableEntries(branch, at => !isWithin(offPeriods, at)) : branch;
 				const page = sessionPage(conn.tool, {
 					sessionId: sm.getSessionId(),
 					startedAt: sm.getHeader()?.timestamp ?? new Date().toISOString(),
 					cwd: sm.getCwd(),
 					name: sm.getSessionName() ?? "",
-					entries: sm.getBranch(),
+					entries: kept,
 				});
 				if (!page) return;
-				writePage(conn, page.slug, page.content, msg => warnOnce(ctx, msg));
+				writePage(conn, page.slug, page, offPeriods.length > 0 && kept.length < spoken, msg => warnOnce(ctx, msg));
 			} catch {
 				/* a capture failure never blocks the session */
 			}

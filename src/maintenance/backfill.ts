@@ -12,7 +12,7 @@ import { hasSecret } from "../core/secrets.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { readAutoSaveState, replacePartialPage } from "./auto-save-state.ts";
 import { parseSession } from "./backfill-parse.ts";
-import { pageRenderer } from "./backfill-page.ts";
+import { importPage } from "./off-time.ts";
 import type { SessionRef } from "./backfill-sources/index.ts";
 import { countOutcome, countSkippedLines, dropFailure, emptyCounts, hasImpossibleNumbers, idleProgress, newProgress, readCheckpoint, recordFailure, resolveFailure, writeCheckpoint } from "./backfill-state.ts";
 import { collectSessions, discoverBackfillProfiles } from "./backfill-profiles.ts";
@@ -85,7 +85,7 @@ export class BackfillService {
       const unknown = request.profileIds.filter((id) => !known.has(id));
       if (unknown.length) throw new DockError("bad_request", m("backfill.unknownItems"));
       this.doneIds = new Set();
-      this.progress = newProgress([...new Set(request.profileIds)], range, ctx.now().toISOString());
+      this.progress = newProgress([...new Set(request.profileIds)], range, ctx.now().toISOString(), request.isOffTimeSkipped === true);
       this.launch();
       return this.getProgress();
     } catch (error) {
@@ -256,9 +256,9 @@ export class BackfillService {
     // A page automatic saving wrote may hold only the later part of the conversation: the import replaces it with the whole
     const isPartial = readAutoSaveState(ctx).partialIds.includes(ref.sessionId);
     if (existingIds.has(ref.sessionId) && !isPartial) return "existing";
-    let page: { slug: string; content: string } | null;
+    let page: { slug: string; content: string; dropped: number } | null;
     try {
-      page = pageRenderer(ctx.config)(ref.slugTool, countSkippedLines(this.progress, ref, await parseSession(ref), (line) => this.log(line)));
+      page = importPage(ctx, ref, countSkippedLines(this.progress, ref, await parseSession(ref), (line) => this.log(line)), this.progress.isOffTimeSkipped === true);
     } catch (error) {
       throw new SessionReadError(errorMessage(error));
     }

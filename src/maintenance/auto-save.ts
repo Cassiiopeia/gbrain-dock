@@ -3,12 +3,13 @@
 // the same session page a past-conversation import writes. No model is called here.
 
 import { existsSync, statSync } from "node:fs";
+import { recordCaptureSwitch } from "../core/capture-off-periods.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { hasSecret } from "../core/secrets.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { parseSession } from "./backfill-parse.ts";
-import { pageRenderer, type SessionInfo } from "./backfill-page.ts";
+import { pageRenderer, sessionCore, type SessionInfo } from "./backfill-page.ts";
 import { readSessionMeta, type ProfileSource } from "./backfill-profiles.ts";
 import { backfillSource, type SessionRef } from "./backfill-sources/index.ts";
 import { isHeldByGbrainCapture, isSameSession, PUT_TIMEOUT_MS } from "./backfill-support.ts";
@@ -34,24 +35,6 @@ export interface AutoSaveDeps {
 const isSavingOn = (ctx: Ctx) => ctx.config.capture.sessions && ctx.config.capture.autoSave;
 
 const isInside = (periods: readonly OnPeriod[], time: number) => periods.some((period) => time >= Date.parse(period.from) && (!period.to || time < Date.parse(period.to)));
-
-/** How the page writer prints a message time (the "## User (...)" line of the shared template). */
-const pageTime = (timestamp: string) => new Date(timestamp).toLocaleString("sv-SE").slice(0, 16);
-
-/** The times of the turns a stored page already holds (an import or an earlier save put them there). */
-function storedTurnTimes(page: unknown): Set<string> {
-  return new Set([...JSON.stringify(page).matchAll(/## [^\\"#(]*\((\d{4}-\d{2}-\d{2} \d{2}:\d{2})\)/g)].map((match) => match[1]));
-}
-
-/** What may be written: messages from while saving was on, and the turns the page holds already. Never what was said while it was off. */
-function savableEntries(entries: readonly unknown[], periods: readonly OnPeriod[], stored: ReadonlySet<string>): unknown[] {
-  let isStoredTurn = false;
-  return entries.filter((entry) => {
-    const { timestamp = "", message } = entry as { timestamp?: string; message?: { role?: string } };
-    if (message?.role === "user") isStoredTurn = !!timestamp && stored.has(pageTime(timestamp));
-    return isStoredTurn || isInside(periods, Date.parse(timestamp));
-  });
-}
 
 export class AutoSaveService {
   private timer: Timer | undefined;
@@ -96,6 +79,8 @@ export class AutoSaveService {
   }
 
   private followSwitch(ctx: Ctx): OnPeriod[] {
+    // Covers a switch changed outside the app (a hand-edited config)
+    recordCaptureSwitch(ctx.stateDir, ctx.config.capture.sessions, ctx.now());
     const { periods } = readAutoSaveState(ctx);
     const open = periods.find((period) => !period.to);
     if (isSavingOn(ctx) === Boolean(open)) return periods;
@@ -171,11 +156,22 @@ export class AutoSaveService {
     const existing = await mcp.getPage(whole.slug);
     if (existing && !(await isSameSession(mcp, whole.slug, ref.sessionId))) return null;
     if (!existing && (await isHeldByGbrainCapture(mcp, ref.tool, ref.sessionId, session.startedAt))) return null;
-    const stored = existing ? storedTurnTimes(await mcp.callTool("get_page", { slug: whole.slug, include_content: true }, { missingOk: true })) : new Set<string>();
-    const entries = savableEntries(session.entries, periods, stored);
+    const core = sessionCore(ctx.config);
+    let stored = "";
+    if (existing) {
+      const read = (await mcp.callTool("get_page", { slug: whole.slug, include_content: true }, { missingOk: true })) as { content?: unknown } | null;
+      stored = typeof read?.content === "string" ? read.content : "";
+    }
+    const entries = core.savableEntries(session.entries, (at) => isInside(periods, Date.parse(at)), core.pageTurns(stored) ?? []);
     const page = render({ ...session, entries });
     if (!page) return null;
-    await mcp.putPage(page.slug, page.content);
-    return { sessionId: ref.sessionId, isPartial: entries.length < session.entries.length };
+    // A stored page only grows: one that would lose anything, or cannot be compared, stays as it is
+    const content = existing ? core.grownPage(page, stored) : page.content;
+    if (content === null) {
+      this.log(`automatic saving left one ${ref.slugTool} page as it is: its stored turns cannot all be kept (${page.slug})`);
+      return null;
+    }
+    await mcp.putPage(page.slug, content);
+    return { sessionId: ref.sessionId, isPartial: entries.length < core.savableEntries(session.entries, () => true).length };
   }
 }

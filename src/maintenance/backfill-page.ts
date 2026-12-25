@@ -11,6 +11,7 @@ import secretRules from "../../templates/omp/secret-rules.json";
 import { toLanguage } from "../core/i18n.ts";
 import { captureLanguageSettings } from "../core/summary-languages.ts";
 import coreTemplate from "../../templates/omp/gbrain-memory.core.ts.tmpl" with { type: "text" };
+import savedPageTemplate from "../../templates/omp/gbrain-memory.saved-page.ts.tmpl" with { type: "text" };
 
 /** A session in the shape the live capture hands over: omp-style entries ({ type: "message", timestamp, message: { role, content } }). */
 export interface SessionInfo {
@@ -23,7 +24,7 @@ export interface SessionInfo {
   skippedLines?: number;
 }
 
-export type RenderPage = (tool: string, session: SessionInfo) => { slug: string; content: string } | null;
+export type RenderPage = (tool: string, session: SessionInfo) => { slug: string; content: string; dropped: number } | null;
 
 /** What the shared core template offers besides the page itself. */
 export interface SessionCore {
@@ -32,6 +33,11 @@ export interface SessionCore {
   sessionSkipReason(cwd: string, userTexts: readonly string[] | null): SessionSkipReason | null;
   /** User messages of a stored page body (after the front matter); [] when only the header is there, null when the layout is unknown. */
   storedPageUserTexts(body: string): string[] | null;
+  /** Turns of a stored page; null when they cannot all be told apart. */
+  pageTurns(content: string): unknown[] | null;
+  /** `page` with every stored turn under its stored heading, or null when writing it would lose some. */
+  grownPage(page: { content: string; dropped: number }, storedContent: string): string | null;
+  savableEntries(entries: readonly unknown[], isAllowed: (at: string) => boolean, stored?: unknown[]): unknown[];
 }
 
 let transpiled: string | null = null;
@@ -43,7 +49,7 @@ export function sessionCore(config: AppConfig): SessionCore {
   const key = `${language}|${config.capture.maskSecrets}|${config.capture.shouldSkipNonConversations}`;
   const known = cores.get(key);
   if (known) return known;
-  transpiled ??= new Bun.Transpiler({ loader: "ts" }).transformSync(coreTemplate);
+  transpiled ??= new Bun.Transpiler({ loader: "ts" }).transformSync(`${coreTemplate}\n${savedPageTemplate}`);
   // The core only needs these names from its surroundings; its network and file helpers are never called here.
   const settings = {
     language,
@@ -53,7 +59,7 @@ export function sessionCore(config: AppConfig): SessionCore {
     secretRules,
     languages: captureLanguageSettings(),
   };
-  const build = new Function("SETTINGS", "existsSync", "readFileSync", "basename", `${transpiled}\nreturn { sessionPage, sessionSkipReason, storedPageUserTexts };`);
+  const build = new Function("SETTINGS", "existsSync", "readFileSync", "basename", `${transpiled}\nreturn { sessionPage, sessionSkipReason, storedPageUserTexts, pageTurns, grownPage, savableEntries };`);
   const core = build(settings, existsSync, readFileSync, basename) as SessionCore;
   cores.set(key, core);
   return core;

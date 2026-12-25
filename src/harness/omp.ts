@@ -213,7 +213,7 @@ function inspect(ctx: HarnessCtx, target: Target): Inspection {
     extDir,
     connectionPath,
     extensionPath,
-    desiredExtension: renderExtension(kind, ctx.config),
+    desiredExtension: renderExtension(kind, ctx.config, ctx.stateDir),
     desiredRules,
     ...classifyExtensions(receipt, extDir),
     mcp,

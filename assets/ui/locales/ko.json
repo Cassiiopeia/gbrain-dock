@@ -182,6 +182,8 @@
   "backfill.noticeNoAi": "이 PC의 대화 내용을 내 {product}(이 PC 안의 gbrain)에 저장합니다. 밖으로 보내지 않습니다.",
   "backfill.pendingEmpty": "와 내용 없음 {empty}개(건너뜀)",
   "backfill.pendingHelp": "고른 항목의 대화 {sessions}개 중 이미 들어 있는 {existing}개",
+  "backfill.offTimeHelp": "대화 {count}개에 저장을 꺼 둔 기간의 내용이 있습니다. 체크를 끄면 그 부분을 빼고 가져옵니다.",
+  "backfill.offTimeLabel": "꺼 둔 기간의 대화도 포함",
   "backfill.pendingLabel": "새로 불러올 대화",
   "backfill.pendingSkip": "는 건너뜁니다.",
   "backfill.pendingValue": "{count}개",

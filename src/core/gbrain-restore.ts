@@ -19,6 +19,8 @@ export interface RestoreOptions {
   move?: (from: string, to: string) => Promise<void>;
   copy?: (from: string, to: string) => void;
   remove?: (path: string) => void;
+  /** Given: the replaced brain folder is not deleted, and this is told where it is. */
+  onReplacedBrainKept?: (path: string) => void;
 }
 
 /** Copy a folder as it is: relative links stay relative, so nothing points back into the source. */
@@ -155,8 +157,12 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
     for (const { live } of parts) if (existsSync(incomingPath(live))) discardCopy(ctx, incomingPath(live), remove);
     throw new Error([errorMessage(e), ...left].join("; "));
   }
-  // Verified: the set-aside copies can go
-  for (const { aside } of swaps) if (aside) discardCopy(ctx, aside, remove);
+  // Verified: the set-aside copies can go, except a brain the caller keeps
+  for (const { live, aside } of swaps) {
+    if (!aside) continue;
+    if (live === manifest.brainDir && opts.onReplacedBrainKept) opts.onReplacedBrainKept(aside);
+    else discardCopy(ctx, aside, remove);
+  }
   // The restored brain is a copy: its source checkouts are new directories, which gbrain refuses to write until re-stamped.
   return isBrainIncluded ? rebindAfterRestore(gbrain) : null;
 }

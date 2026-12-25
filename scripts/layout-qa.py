@@ -32,7 +32,7 @@ def inspect_views(page, base, out):
                 draw = ImageDraw.Draw(sheet)
                 page.goto(f"{base}/?qa={lang}-{mode}-{width}#settings")
                 page.wait_for_selector("#theme-mode",state="attached")
-                # 360px 창의 1.3·1.6배 글자 크기에 해당하는 폭은 설정 화면만 검사
+                # Widths that stand for a 360px window at 1.3x and 1.6x text: settings only
                 for i, view in enumerate(views if width >= 360 else ["settings"]):
                     # 첫 실행 리디렉션이 검사할 화면을 덮지 않도록 앱의 탐색을 기다린다.
                     page.evaluate("async view => (await import('/core.js')).navigateTo(view)",view)
@@ -54,7 +54,7 @@ def inspect_views(page, base, out):
                           if (top && !el.contains(top) && !top.contains(el) && !top.closest('label')?.contains(el)) errors.add('covered '+name+' by '+(top.id || top.classList[0] || top.tagName));
                         }
                       }
-                      // 열이 눌려 글자가 세로로 쌓인 칸: 좁고(34px 미만, 제목은 64px 미만) 높은(48px 초과) 글자 요소
+                      // Squeezed column, letters stacked: text narrower than 34px (titles 64px) and taller than 48px
                       for (const el of document.querySelectorAll('#content :is(td,span,div)')) {
                         const box = el.getBoundingClientRect();
                         const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('');

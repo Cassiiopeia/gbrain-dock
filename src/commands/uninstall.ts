@@ -1,6 +1,7 @@
 // gbrain-dock uninstall [--apply] [--ask] [--remove-data] [--remove-backups] [--remove-brain] [--remove-ollama]
 // Take gbrain-dock off this PC. Without --apply it lists what would happen. With --apply: the AI tool connections are removed,
-// sign-in start is turned off, the running gbrain-dock is stopped, the Apps & features entry is removed and the installed files are deleted.
+// sign-in start is turned off, the running gbrain-dock is stopped, the Apps & features entry is removed, and the installed files
+// and the copies of removed conversations are deleted.
 // The data stays unless chosen: --remove-data (gbrain-dock settings, API key, logs), --remove-brain (saved pages and memories),
 // --remove-ollama (Ollama and models). --ask opens a window to choose them (what the Uninstall button of Apps & features runs).
 

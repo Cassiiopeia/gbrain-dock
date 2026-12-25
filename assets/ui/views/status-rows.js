@@ -1,4 +1,4 @@
-// Data mapping, HTML rendering and button actions for the dashboard component cards and the install/connection check list.
+// Data mapping, HTML rendering and button actions for the dashboard component rows and the install/connection check list.
 
 import { icon, statusIcon } from "../icons.js";
 import { apiFetch, esc, features, navigateTo, relativeTimeHtml, renderCurrentView, showToast } from "../core.js";
@@ -245,7 +245,7 @@ async function control(path, action, done) {
   await renderCurrentView();
 }
 
-/** Handles button clicks in the cards and the check list. */
+/** Handles button clicks in the dashboard rows and the check list. */
 export async function handleRowClick(button) {
   if (button.dataset.rowCheck) return checkLlm();
   const restart = button.dataset.rowRestart;

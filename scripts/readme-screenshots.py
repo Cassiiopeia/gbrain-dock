@@ -26,7 +26,7 @@ FRAME_MILLISECONDS = 2200
 @contextmanager
 def mock_ui(flag):
     """Mock UI server on a free port; yields its address."""
-    # 빌드와 같은 방식으로 버전을 넣어야 그림에 개발용 번호가 남지 않음
+    # Version defined as the build does, so no development number shows in the pictures
     version = re.search(r'^version: *"([^"]+)"', Path("version.yml").read_text(), re.M).group(1)
     command = ["bun", "--define", f'GBRAIN_DOCK_BUILD_VERSION="{version}"', "src/ui/server.ts", "--mock", flag, "--port", "0"]
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as server:
@@ -51,7 +51,7 @@ def set_language(page, language):
 def take_view_shots(page, base):
     page.goto(base + "/#settings")
     page.wait_for_selector("#theme-mode", state="attached")
-    # 새 기능 소개 카드가 그림을 덮지 않도록 가상 환경에서만 읽음 처리
+    # Marks new-feature cards as seen (mock only) so they do not cover the picture
     page.evaluate("""async () => {
       const features = await import('/features.js');
       await features.loadTrialFeatures();

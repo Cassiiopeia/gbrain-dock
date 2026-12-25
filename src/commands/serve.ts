@@ -212,8 +212,8 @@ export async function serveCommand(ctx: Ctx, args: ParsedArgs, deps: ServeDeps =
   // Receipts written before 0.7.1 kept access keys.
   scrubReceipts(ctx.stateDir);
   pruneOldLogs(ctx, ctx.now().getTime());
-  // Copies of removed conversations end after their days, also on a computer that stays on for weeks
   rememberRecommendations(ctx);
+  // Copies of removed conversations end after their days, also on a computer that stays on for weeks
   pruneSessionCopies(ctx);
   setInterval(() => pruneSessionCopies(ctx), SESSION_COPY_PRUNE_MILLISECONDS).unref();
   // A self update starts the new exe the way this one was started (tray or not, same --home and --port).

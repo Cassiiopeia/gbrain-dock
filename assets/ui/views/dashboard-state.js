@@ -52,7 +52,7 @@ export function setupState({ flow, health, status, maintenance = null } = {}) {
   return installMissing ? { pending: true, kind: "install", text: t("dashboardState.setupIncomplete") } : NO_SETUP;
 }
 
-/** The gbrain server card while an automatic run has it stopped: shown as waiting, not as broken. */
+/** The gbrain server row while an automatic run has it stopped: shown as waiting, not as broken. */
 function maintenanceRow(row, maintenance) {
   return { ...row, health: "maintenance", state: t("dashboardState.autoRunning"), note: t("dashboardState.serverPaused"), tooltip: maintenanceSentence(maintenance), fix: null, stop: false };
 }

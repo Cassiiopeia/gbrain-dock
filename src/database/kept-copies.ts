@@ -1,4 +1,4 @@
-// What moving back and forth leaves behind: databases on the server and brain folders on this computer.
+// What moving and restoring leave behind: databases on the server, brain and damaged database folders on this computer.
 // Listed so a person can delete them; nothing here deletes anything.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";

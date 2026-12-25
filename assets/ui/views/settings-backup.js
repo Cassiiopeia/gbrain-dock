@@ -53,6 +53,7 @@ export function bindBackupSection(container) {
     const isBusy = BUSY.has(view.run.phase);
     const rows = [
       rowHtml({ icon: SETTING_ICONS.backup, label: t("backup.label"), help: t("backup.private"), control: isBusy ? "" : button('data-create=""', t("backup.now"), true) }),
+      note(`${help(t("backup.copyElsewhere"))}<div class="set-help mono">${esc(view.folder)}</div>`),
       ...statusRows(view.run),
       ...(view.run.refusal?.reason === "needsDatabase" && ui.last ? databaseRows(view.run, ui.last) : []),
       ...view.backups.flatMap((backup) => backupRow(backup, isBusy, ui.asked === backup.name)),

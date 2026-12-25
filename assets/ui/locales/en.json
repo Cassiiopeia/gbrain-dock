@@ -2141,6 +2141,7 @@
   "backup.title": "Brain backup",
   "backup.label": "Back up the brain",
   "backup.private": "Backups hold your pages, access tokens and keys: keep them private.",
+  "backup.copyElsewhere": "If this computer breaks, its backups are lost with it. Also copy the backups in the folder below to an external disk or a private cloud folder. On a new computer, put them in the same place and they appear in this list.",
   "backup.now": "Back up now",
   "backup.first": "Back up first",
   "backup.started": "Backup started. Follow it under Brain backup.",

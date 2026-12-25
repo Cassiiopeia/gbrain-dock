@@ -1043,5 +1043,16 @@
   "shown.hold.restoreBroken": "지난 업데이트를 되돌리지 못했어요. 자동 업데이트를 멈췄어요",
   "shown.hold.choiceNeeded": "중단된 업데이트가 선택을 기다리고 있어요",
   "shown.hold.rolledBackByHand": "{version}에서 되돌렸으므로 자동으로 다시 설치하지 않아요",
-  "shown.hold.updateFailed": "{version} 업데이트가 성공하지 못해 바로 다시 시도하지 않아요"
+  "shown.hold.updateFailed": "{version} 업데이트가 성공하지 못해 바로 다시 시도하지 않아요",
+  "shown.database.vectorNotEnabled": "이 데이터베이스에서 켜지 않음",
+  "shown.database.vectorNotInstalled": "서버에 설치되지 않음",
+  "shown.database.tables": "이미 있는 테이블: {count}개",
+  "shown.pull.cannotReach": "{url}에 연결할 수 없습니다: {error}",
+  "shown.pull.answered": "GET {url} 요청에 {status} 응답이 왔습니다",
+  "shown.pull.notJson": "{model} 모델의 매니페스트가 JSON이 아닙니다",
+  "shown.pull.noBlobs": "{model} 모델의 매니페스트에 올바른 blob 목록이 없습니다",
+  "shown.pull.notOnRemote": "{url}의 원격 Ollama에 {model} 모델이 없습니다",
+  "shown.pull.notListed": "{model} 모델을 {dir}에 넣었지만 실행 중인 Ollama 목록에 나오지 않습니다",
+  "shown.update.queueBusy": "유지보수 작업이 진행 중이라({detail}) 지금은 gbrain-dock.exe를 바꾸지 않습니다",
+  "shown.update.queueStayedBusy": "유지보수 작업이 계속 진행 중이어서({detail}) 업데이트를 적용하지 않았습니다"
 }

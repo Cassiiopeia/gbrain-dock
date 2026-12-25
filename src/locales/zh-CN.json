@@ -1043,5 +1043,16 @@
   "shown.hold.restoreBroken": "上次更新无法撤销，自动更新已暂停",
   "shown.hold.choiceNeeded": "中断的更新正在等待你选择",
   "shown.hold.rolledBackByHand": "已从 {version} 回滚，不会自动重新安装",
-  "shown.hold.updateFailed": "更新到 {version} 未成功，不会立即重试"
+  "shown.hold.updateFailed": "更新到 {version} 未成功，不会立即重试",
+  "shown.database.vectorNotEnabled": "此数据库中未启用",
+  "shown.database.vectorNotInstalled": "服务器上未安装",
+  "shown.database.tables": "已有数据表：{count} 个",
+  "shown.pull.cannotReach": "无法连接 {url}：{error}",
+  "shown.pull.answered": "GET {url} 返回了 {status}",
+  "shown.pull.notJson": "{model} 的清单不是 JSON",
+  "shown.pull.noBlobs": "{model} 的清单中没有有效的 blob",
+  "shown.pull.notOnRemote": "{url} 上的远程 Ollama 没有 {model}",
+  "shown.pull.notListed": "{model} 已放入 {dir}，但正在运行的 Ollama 未列出它",
+  "shown.update.queueBusy": "维护任务正在运行（{detail}），暂时不替换 gbrain-dock.exe",
+  "shown.update.queueStayedBusy": "维护任务一直在运行（{detail}），更新未应用"
 }

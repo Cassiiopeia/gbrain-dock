@@ -200,7 +200,7 @@ export class SelfUpdater {
       const state = queueState(this.queue.snapshot());
       if (state.state !== "busy") return;
       this.set("waiting_queue", m("update.step.waitingQueue", { detail: state.detail }));
-      if (Date.now() > deadline) throw new DockError("queue_busy", `the maintenance queue stayed busy (${state.detail}); the update was not applied`, "retry when the queue is empty");
+      if (Date.now() > deadline) throw new DockError("queue_busy", m("shown.update.queueStayedBusy", { detail: state.detail ?? "" }), "retry when the queue is empty");
       await Bun.sleep(this.deps.pollMs ?? 1000);
     }
   }

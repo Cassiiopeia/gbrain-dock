@@ -1043,5 +1043,16 @@
   "shown.hold.restoreBroken": "前回のアップデートを元に戻せませんでした。自動アップデートを停止しています",
   "shown.hold.choiceNeeded": "中断されたアップデートが選択を待っています",
   "shown.hold.rolledBackByHand": "{version} から戻したため、自動では再インストールしません",
-  "shown.hold.updateFailed": "{version} へのアップデートに失敗したため、すぐには再試行しません"
+  "shown.hold.updateFailed": "{version} へのアップデートに失敗したため、すぐには再試行しません",
+  "shown.database.vectorNotEnabled": "このデータベースで有効になっていません",
+  "shown.database.vectorNotInstalled": "サーバーにインストールされていません",
+  "shown.database.tables": "既存のテーブル: {count} 件",
+  "shown.pull.cannotReach": "{url} に接続できません: {error}",
+  "shown.pull.answered": "GET {url} に {status} が返りました",
+  "shown.pull.notJson": "{model} のマニフェストが JSON ではありません",
+  "shown.pull.noBlobs": "{model} のマニフェストに有効な blob がありません",
+  "shown.pull.notOnRemote": "{url} のリモート Ollama に {model} がありません",
+  "shown.pull.notListed": "{model} を {dir} に配置しましたが、実行中の Ollama の一覧にありません",
+  "shown.update.queueBusy": "メンテナンス処理の実行中のため（{detail}）、今は gbrain-dock.exe を置き換えません",
+  "shown.update.queueStayedBusy": "メンテナンス処理が終わらないため（{detail}）、更新は適用されませんでした"
 }

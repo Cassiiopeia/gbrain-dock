@@ -227,19 +227,19 @@ async function pullViaRegistry(ctx: Ctx, fetchFn: FetchFn, model: string, onProg
     response = await fetchFn(`${base}/manifests/${tag}`, { headers: { Accept: accept } });
   } catch (e) {
     // Nothing answered: no way to get the model without the user.
-    throw new DockError("registry_unreachable", `cannot reach ${OLLAMA_REGISTRY}: ${errorMessage(e)}`);
+    throw new DockError("registry_unreachable", m("shown.pull.cannotReach", { url: OLLAMA_REGISTRY, error: errorMessage(e) }));
   }
-  if (!response.ok) throw new DockError("registry_failed", `GET ${base}/manifests/${tag} answered ${response.status}`);
+  if (!response.ok) throw new DockError("registry_failed", m("shown.pull.answered", { url: `${base}/manifests/${tag}`, status: response.status }));
   const manifestText = await response.text();
   let manifest: RegistryManifest;
   try {
     manifest = JSON.parse(manifestText) as RegistryManifest;
   } catch {
     // A non-JSON manifest cannot be placed.
-    throw new DockError("registry_failed", `the manifest of ${model} is not JSON`);
+    throw new DockError("registry_failed", m("shown.pull.notJson", { model }));
   }
   const blobs = [...(manifest.layers ?? []), ...(manifest.config ? [manifest.config] : [])];
-  if (!blobs.length || blobs.some((blob) => !/^sha256:[0-9a-f]{64}$/.test(blob.digest))) throw new DockError("registry_failed", `the manifest of ${model} lists no valid blobs`);
+  if (!blobs.length || blobs.some((blob) => !/^sha256:[0-9a-f]{64}$/.test(blob.digest))) throw new DockError("registry_failed", m("shown.pull.noBlobs", { model }));
   const modelsDir = ollamaModelsDir(ctx);
   const total = blobs.reduce((sum, blob) => sum + (blob.size || 0), 0);
   let done = 0;
@@ -306,7 +306,7 @@ export async function installModel(ctx: Ctx, opts: InstallOpts = {}): Promise<Mo
   }
   if (ctx.config.ollama.remote) {
     // The models folder belongs to the other computer: only its own ollama pull can place the model.
-    throw new DockError("model_install_failed", `${model} is not on the remote Ollama at ${ctx.config.ollama.url}${pullError ? ` (ollama pull: ${pullError})` : ""}`, `run ollama pull ${model} on that computer`);
+    throw new DockError("model_install_failed", `${m("shown.pull.notOnRemote", { model, url: ctx.config.ollama.url })}${pullError ? ` (ollama pull: ${pullError})` : ""}`, `run ollama pull ${model} on that computer`);
   }
   let bytes: number;
   try {
@@ -320,7 +320,7 @@ export async function installModel(ctx: Ctx, opts: InstallOpts = {}): Promise<Mo
     if (!hasOllamaModel(after.models, model)) {
       // A chat model: what Ollama itself said is the useful part, not where the second route put its copy.
       if (opts.isChatModel && pullError) throw new DockError("model_install_failed", m("ollama-install.pullFailed", { model, error: pullError }));
-      throw new DockError("model_not_listed", `${model} was placed in ${ollamaModelsDir(ctx)} but the running Ollama does not list it`, "the running Ollama may use another models folder (OLLAMA_MODELS); restart it or set ollama.modelsDir");
+      throw new DockError("model_not_listed", m("shown.pull.notListed", { model, dir: ollamaModelsDir(ctx) }), "the running Ollama may use another models folder (OLLAMA_MODELS); restart it or set ollama.modelsDir");
     }
   }
   return { model, via: "registry", bytes };

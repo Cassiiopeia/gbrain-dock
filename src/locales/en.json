@@ -1043,5 +1043,16 @@
   "shown.hold.restoreBroken": "the last update could not be undone; automatic updates are paused",
   "shown.hold.choiceNeeded": "an interrupted update is waiting for your choice",
   "shown.hold.rolledBackByHand": "you rolled back from {version}; it is not installed again automatically",
-  "shown.hold.updateFailed": "the update to {version} did not succeed and is not retried right away"
+  "shown.hold.updateFailed": "the update to {version} did not succeed and is not retried right away",
+  "shown.database.vectorNotEnabled": "not enabled in this database",
+  "shown.database.vectorNotInstalled": "not installed on the server",
+  "shown.database.tables": "tables already there: {count}",
+  "shown.pull.cannotReach": "cannot reach {url}: {error}",
+  "shown.pull.answered": "GET {url} answered {status}",
+  "shown.pull.notJson": "the manifest of {model} is not JSON",
+  "shown.pull.noBlobs": "the manifest of {model} lists no valid blobs",
+  "shown.pull.notOnRemote": "{model} is not on the remote Ollama at {url}",
+  "shown.pull.notListed": "{model} was placed in {dir} but the running Ollama does not list it",
+  "shown.update.queueBusy": "the maintenance queue is busy ({detail}); not replacing gbrain-dock.exe now",
+  "shown.update.queueStayedBusy": "the maintenance queue stayed busy ({detail}); the update was not applied"
 }

@@ -22,7 +22,7 @@ import { connectEngine, type EngineClient } from "../serve/client.ts";
 import { movePort, ownPorts, type PortAssignDeps } from "../serve/port-assign.ts";
 import { findFreePort, isPortInUse } from "../serve/ports.ts";
 import { spawnDetached as realSpawnDetached, type DetachedChild } from "../serve/detached.ts";
-import { isServeLockHeld } from "../serve/instance-lock.ts";
+import { watchServeLock } from "../serve/instance-lock.ts";
 import { readSupervisor, serverLogPath } from "../serve/runtime.ts";
 import { openUiWindow, selfCommand, type OpenResult } from "../ui/window/open.ts";
 import { m } from "../core/i18n.ts";
@@ -31,6 +31,9 @@ import { isSetUp } from "../onboarding/set-up-state.ts";
 export { selfCommand };
 
 export type { DetachedChild };
+
+/** How long the serve that conhost started gets to take the lock before a direct start is tried. */
+const CONHOST_START_MS = 5_000;
 
 export interface LaunchDeps {
   connect?: (ctx: Ctx) => Promise<EngineClient | null>;
@@ -49,8 +52,6 @@ export interface LaunchDeps {
   /** How long a running older supervisor gets to stop before it is left running (default 20 s). */
   stopTimeoutMs?: number;
   pollMs?: number;
-  /** Whether a running serve of this home holds its lock (tests pass a stub). */
-  serveStarting?: (ctx: Ctx) => Promise<boolean>;
   /** reg.exe runner and installed-exe check for the sign-in default (tests pass stubs). */
   reg?: RegRunner;
   exeExists?: (path: string) => boolean;
@@ -175,8 +176,9 @@ export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps
     void child.exited.then((code) => (exitCode = code));
   };
   if (!isOwnStarting) startSupervisor(true);
-  const serveStarting = deps.serveStarting ?? ((c: Ctx) => isServeLockHeld(c));
-  let isAnotherStarting = false;
+  const isServeHoldingLock = watchServeLock(ctx);
+  let isStillStarting = false;
+  const directStartAt = Date.now() + CONHOST_START_MS;
   const deadline = Date.now() + (deps.waitTimeoutMs ?? 30_000);
   while (Date.now() < deadline) {
     if (await connect(ctx)) {
@@ -186,18 +188,20 @@ export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps
       return ok("launch", "started", { url, window, started: !isOwnStarting, supervisorPid: record?.pid ?? null, view: onboarding ? "onboarding" : "dashboard", uiPortMoved: portMove, replacedVersion, autostart: autostartSummary(autostart), install: installNote }, { apply: true });
     }
     if (exitCode !== null) {
-      // Some PCs end `conhost.exe --headless` at once (code 0) without starting the app: start it directly, still without a window.
-      if (!triedDirect && !isOwnStarting && process.platform === "win32") {
-        triedDirect = true;
-        startSupervisor(false);
-      } else {
-        // conhost can return while the serve it started is still coming up: the direct start is then refused as a second one
-        isAnotherStarting = await serveStarting(ctx);
-        if (!isAnotherStarting) break;
+      // `conhost.exe --headless` returns at once: the serve it started is still booting, so its exit says nothing yet.
+      // A serve that holds the lock is waited for, and no second one is started or counted as a failure.
+      isStillStarting = await isServeHoldingLock();
+      if (!isStillStarting) {
+        if (triedDirect || isOwnStarting || process.platform !== "win32") break;
+        // Some PCs end conhost without starting the app: then it is started directly, still without a window.
+        if (exitCode !== 0 || Date.now() >= directStartAt) {
+          triedDirect = true;
+          startSupervisor(false);
+        }
       }
     }
     await Bun.sleep(deps.pollMs ?? 250);
   }
-  const why = exitCode !== null && !isAnotherStarting ? `gbrain-dock serve exited with code ${exitCode} before the web UI answered` : `the web UI did not answer on 127.0.0.1:${uiPort} within ${Math.round((deps.waitTimeoutMs ?? 30_000) / 1000)}s`;
+  const why = exitCode !== null && !isStillStarting ? `gbrain-dock serve exited with code ${exitCode} before the web UI answered` : `the web UI did not answer on 127.0.0.1:${uiPort} within ${Math.round((deps.waitTimeoutMs ?? 30_000) / 1000)}s`;
   throw new DockError("launch_failed", why, `run "gbrain-dock serve --tray" in a terminal to see the error; log: ${serverLogPath(ctx)}`);
 }

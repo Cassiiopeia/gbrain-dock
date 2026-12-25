@@ -11,7 +11,7 @@ import { brainDir, inspectBrain } from "../core/brain.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { parseAddress, passwordlessUrl, isThisComputer } from "../database/address.ts";
 import { checkDatabase, databaseBytes, isTargetHalfSetUp, pagesSince } from "../database/checks.ts";
-import { lastAddress, listKeptCopies, noteDatabase, readDatabaseUrl } from "../database/kept-copies.ts";
+import { isSettingsUnreadable, lastAddress, listKeptCopies, noteDatabase, readDatabaseUrl } from "../database/kept-copies.ts";
 import { moveBack, type BrainCounts } from "../database/move-back.ts";
 import { readInventory } from "../database/move-back-inventory.ts";
 import { MoveRefusal } from "../database/move-refusal.ts";
@@ -131,6 +131,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     return {
       isSupported,
       engine: brain.engine,
+      isSettingsUnreadable: isSettingsUnreadable(ctx, brainDir(ctx)),
       run,
       statusError,
       isInterrupted: !!status && move.isInterrupted(status),

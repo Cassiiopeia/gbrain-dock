@@ -676,6 +676,7 @@
   "uninstall.keep.setAside": "{label}: {dir} ({reason})",
   "uninstall.plan.privateDatabase": "Brain database on this computer (PostgreSQL run by {product})",
   "uninstall.reason.ownBrainInDatabase": "It holds pages of your own brain, so it is never deleted; the password that opens it stays with it",
+  "uninstall.reason.settingsUnreadable": "The brain's settings do not say which database is in use and it may be this one: it is not deleted, and the password that opens it stays with it",
   "uninstall.reason.privateKeptWithPassword": "Kept, together with the password that opens it: install {product} again and set it up to get your pages back",
   "uninstall.plan.ollama": "Ollama and the semantic search model gbrain-dock installed",
   "uninstall.plan.yourOllama": "Your own Ollama",

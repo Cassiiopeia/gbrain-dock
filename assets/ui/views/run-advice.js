@@ -19,7 +19,8 @@ export function explainIssue(issue) {
   if (/^embed: /.test(issue)) {
     return { kind: "resume", text: t("runAdvice.embedInterrupted") };
   }
-  if (/^import: /.test(issue) && TIMED_OUT.test(issue)) {
+  // The words are only for runs saved before the engine marked these lines
+  if (/^import-timeout: /.test(issue) || (/^import: /.test(issue) && TIMED_OUT.test(issue))) {
     return { kind: "retry", text: t("runAdvice.importTimedOut") };
   }
   const missing = /^import: folder not found: (.+?)(?: \([^)]*\))?$/.exec(issue);

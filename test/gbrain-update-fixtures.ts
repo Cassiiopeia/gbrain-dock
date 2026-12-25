@@ -13,6 +13,14 @@ import { fakeFetch, fakeGbrain, jsonResponse } from "./engine-helpers.ts";
 export const OLD = { version: "0.60.743.0", sha: "1fd8812aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
 export const NEW = { version: "0.60.794.0", sha: "54bee78af91a07f14aee87af707d9a72a7592f32" };
 
+/** The parts a restore expects of a real database folder. */
+export function writeDatabaseFiles(database: string): void {
+  mkdirSync(join(database, "global"), { recursive: true });
+  mkdirSync(join(database, "base", "1"), { recursive: true });
+  writeFileSync(join(database, "PG_VERSION"), "17");
+  writeFileSync(join(database, "global", "pg_control"), "made-up");
+}
+
 /** isUserInstalled: a gbrain the user installed before gbrain-dock (no install marker, no update record). */
 export function homeWithGbrain(opts: { config?: Record<string, unknown>; isUserInstalled?: boolean } = {}): Ctx {
   const home = mkdtempSync(join(tmpdir(), "gbrain-dock-gbu-"));
@@ -21,6 +29,7 @@ export function homeWithGbrain(opts: { config?: Record<string, unknown>; isUserI
   mkdirSync(join(brain, "brain.pglite"), { recursive: true });
   mkdirSync(join(brain, ".locks"), { recursive: true });
   writeFileSync(join(brain, "config.json"), JSON.stringify({ engine: "pglite" }));
+  writeDatabaseFiles(join(brain, "brain.pglite"));
   writeFileSync(join(brain, "brain.pglite", "data"), "v1");
   writeFileSync(join(brain, ".locks", "held"), "x");
   writeFileSync(join(brain, "brain.pglite", ".gbrain-persistence.sock"), "");

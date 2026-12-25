@@ -1317,6 +1317,7 @@
   "update.pinned": "gbrain を {channel} に固定しました。",
   "update.retry": "再試行",
   "update.rollbackBtn": "以前のバージョンに戻す",
+  "update.rollbackConfirm": "gbrain を {date} に作成したコピーに戻します。内蔵データベースのブレインも一緒に戻るため、それ以降に保存した内容はブレインから消えます。現在の状態は先にコピーされるので、同じ方法で戻せます。PostgreSQL のページはそのままです。",
   "update.rollbackStarted": "以前のバージョンへの復元を開始しました。",
   "update.rollingBack": "元に戻しています",
   "update.phase.precheck": "新しいバージョンを確認中",

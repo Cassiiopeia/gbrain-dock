@@ -7,6 +7,7 @@ import { bindLlmCard, llmCardHtml } from "./llm.js";
 import { customSetupSectionHtml, applyCustomSetupLocks } from "./custom-setup-lock.js";
 import { bindLanguagePicker, languagePickerHtml } from "./language.js";
 import { bindBackupSection } from "./settings-backup.js";
+import { mountRecommended } from "./settings-recommended.js";
 import { bindDatabaseSection } from "./settings-database.js";
 import { bindNetworkSection, networkSectionHtml } from "./settings-network.js";
 import { bindSummarySection, summarySectionHtml } from "./settings-summary.js";
@@ -159,6 +160,7 @@ async function pollStorage(root, ctx, first) {
 export async function renderSettings(root, ctx) {
   ctx.frame(`
     <div class="sec-group" id="set-nav-custom-setup"><div id="settings-custom-setup"></div></div>
+    <div id="settings-recommended"></div>
     <div class="sec-group" id="set-nav-language" data-section>${slot("settings-language", skelCard(1))}</div>
     <div class="sec-group" id="set-nav-guide" data-section><div id="settings-guide">${sectionHtml({ title: t("guide.settingsTitle") }, [rowHtml({ icon: SETTING_ICONS.guide, label: t("guide.settingsLabel"), help: t("guide.settingsHelp"), control: `<button class="btn btn-sm" type="button" data-open-guide>${t("guide.settingsOpen")}</button>` })])}</div></div>
     <div class="sec-group" id="set-nav-features"><div id="settings-features"></div></div>
@@ -176,6 +178,8 @@ export async function renderSettings(root, ctx) {
   `);
   bindUninstallSection(root);
   void mountFeatureSettings(root.querySelector("#settings-features"));
+  // A card that cannot be read is simply not there
+  void mountRecommended(root.querySelector("#settings-recommended")).catch(() => {});
   root.querySelector("[data-open-guide]")?.addEventListener("click", () => void navigateTo("guide"));
 
   const llmLoaded = ctx.card(root.querySelector("#settings-llm"), {

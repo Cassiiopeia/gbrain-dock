@@ -20,6 +20,9 @@ export interface FeatureSettings {
   seen: string[];
   /** Feature cards already answered (core/highlights.ts); apart from `seen`, so an older version keeps them. */
   answeredHighlights?: string[];
+  /** Recommended values (core/recommended.ts), JSON: what this installation last saw, and what applying changed */
+  recommendedBaseline?: string;
+  recommendedBefore?: string;
 }
 
 export const TRIAL_FEATURES: readonly TrialFeature[] = [{ id: "activityStrip", stage: "default" }];

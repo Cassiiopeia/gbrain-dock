@@ -2,13 +2,14 @@
 // Listed so a person can delete them; nothing here deletes anything.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { writeTextAtomic } from "../core/fsutil.ts";
 import { measureFolder } from "../onboarding/brain-discovery.ts";
 import { listAsideFolders } from "./aside-folder.ts";
 import { isThisComputer, type PostgresAddress, TLS_MODES } from "./address.ts";
 import { databaseBytes } from "./checks.ts";
+import { serverLayout } from "./private-server-layout.ts";
 
 export interface KeptDatabase {
   /** host:port/database */
@@ -25,6 +26,8 @@ export interface KeptFolder {
   bytes: number;
   /** "Go back" still needs it */
   isGoBackCopy: boolean;
+  /** Dock's damaged database folder, set aside by a restore */
+  isDamagedDatabase: boolean;
 }
 
 export interface KeptCopies {
@@ -92,6 +95,14 @@ export function lastAddress(ctx: Ctx): PostgresAddress | null {
   return { host: last.host, port: Number(last.port), database: last.database, user: last.user, tls };
 }
 
+/** What a restore over Dock's damaged database set aside: <database folder>-broken-<time>. */
+function damagedDatabaseFolders(ctx: Ctx): { path: string; date: Date }[] {
+  const root = serverLayout(ctx).dataRoot;
+  const prefix = `${basename(root)}-broken-`;
+  if (!existsSync(dirname(root))) return [];
+  return readdirSync(dirname(root)).filter((name) => name.startsWith(prefix)).map((name) => ({ path: join(dirname(root), name), date: new Date(Number(name.slice(prefix.length))) }));
+}
+
 /** Folders moving back set aside, and the built-in copies gbrain leaves when it moves to PostgreSQL. */
 function keptFolders(brainDir: string, isOnPostgres: boolean): { path: string; date: Date; isGoBackCopy: boolean }[] {
   const names = (folder: string) => (existsSync(folder) ? readdirSync(folder) : []);
@@ -142,8 +153,10 @@ export async function listKeptCopies(ctx: Ctx, brainDir: string, password: strin
   const lastLogin = readDatabaseUrl(lastUrl ?? "")?.login;
   const sizeOf = async (use: Use) => (lastLogin && readDatabaseUrl(use.url)?.login === lastLogin ? databaseBytes(use.url, password).catch(() => use.bytes ?? null) : (use.bytes ?? null));
   const databases = await Promise.all([...uses].map(async ([name, use]) => ({ name, usedAt: use.usedAt, bytes: await sizeOf(use) })));
+  const damaged = damagedDatabaseFolders(ctx).map((folder) => ({ ...folder, isGoBackCopy: false, isDamagedDatabase: true }));
+  const listed = [...folders.map((folder) => ({ ...folder, isDamagedDatabase: false })), ...damaged].sort((a, b) => b.date.getTime() - a.date.getTime());
   return {
     databases: databases.sort((a, b) => (b.usedAt ?? "").localeCompare(a.usedAt ?? "")),
-    folders: folders.map((folder) => ({ path: folder.path, date: folder.date.toISOString(), bytes: measureFolder(folder.path).sizeBytes, isGoBackCopy: folder.isGoBackCopy })),
+    folders: listed.map((folder) => ({ path: folder.path, date: folder.date.toISOString(), bytes: measureFolder(folder.path).sizeBytes, isGoBackCopy: folder.isGoBackCopy, isDamagedDatabase: folder.isDamagedDatabase })),
   };
 }

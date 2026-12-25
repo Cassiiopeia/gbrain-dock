@@ -2133,6 +2133,7 @@
   "database.kept.title": "Kept copies",
   "database.kept.help": "Moving keeps the earlier copies. GBrain-Dock does not delete them; delete the ones you no longer need yourself. The brain in use is not listed.",
   "database.kept.database": "Database",
+  "database.kept.damaged": "Damaged database",
   "database.kept.folder": "Folder",
   "database.kept.sizeUnknown": "size unknown",
   "database.kept.unreadable": "Address cannot be read",

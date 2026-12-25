@@ -8,7 +8,7 @@ import { makeAppLog } from "../core/app-log.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 
 /** Words PostgreSQL uses for a data folder that is itself broken. */
-export const DAMAGED_DATABASE = /could not find the database system|could not locate a valid checkpoint|invalid (primary |secondary )?checkpoint|pg_control|database files are incompatible|could not read (file|block)|PANIC/i;
+export const DAMAGED_DATABASE = /could not find the database system|could not locate a valid checkpoint|invalid (primary |secondary )?checkpoint|pg_control|PG_VERSION is missing|database files are incompatible|could not read (file|block)|PANIC/i;
 /** Reasons that leave the data as it is, whatever else the log says. */
 const NOT_DAMAGE = /permission denied|invalid permissions|no space left|address already in use|lock file|another server|another GBrain-Dock command|program is gone|secret store/i;
 

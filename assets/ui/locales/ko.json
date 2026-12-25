@@ -2133,6 +2133,7 @@
   "database.kept.title": "남겨 둔 사본",
   "database.kept.help": "옮길 때마다 이전 사본을 남깁니다. GBrain-Dock은 지우지 않으니 필요 없는 것은 직접 지우세요. 지금 쓰는 브레인은 목록에 없습니다.",
   "database.kept.database": "데이터베이스",
+  "database.kept.damaged": "손상된 데이터베이스",
   "database.kept.folder": "폴더",
   "database.kept.sizeUnknown": "크기 확인 불가",
   "database.kept.unreadable": "주소를 읽을 수 없음",

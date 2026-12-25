@@ -289,7 +289,13 @@ export function ownServerToolFolders(ctx: Ctx, databaseUrl: string): string[] | 
   return isThisPc(hostname) && Number(port) === record.port ? [layout.bin] : undefined;
 }
 
-export const isPrivateServerSetUp = (ctx: Ctx) => existsSync(join(serverLayout(ctx).data, "PG_VERSION"));
+const hasVersionFile = (layout: ServerLayout) => existsSync(join(layout.data, "PG_VERSION"));
+
+/** Set up once: the database is there, or it was (its record stayed) and its files are broken now. */
+export const isPrivateServerSetUp = (ctx: Ctx) => {
+  const layout = serverLayout(ctx);
+  return hasVersionFile(layout) || readRecord(layout) !== null;
+};
 
 /** Whether the person turned the database off: it stays off until they turn it on or Dock starts again. */
 export const isStoppedByUser = (ctx: Ctx) => existsSync(serverLayout(ctx).userStop);
@@ -304,6 +310,8 @@ export async function startServer(ctx: Ctx, isAskedFor: boolean, maxLockWaitMs?:
   if (!isPrivateServerSetUp(ctx)) return null;
   const layout = serverLayout(ctx);
   if (!isProgramInstalled(layout)) throw new DockError("internal", "the PostgreSQL program is gone; run: gbrain-dock private-server setup --apply");
+  // initdb writes PG_VERSION first: without it the folder a set-up once ran in is damaged, not new
+  if (!hasVersionFile(layout)) throw new DockError("internal", `Dock's database is damaged: PG_VERSION is missing in ${layout.data}`);
   return exclusive(layout, async () => {
     // Read inside the lock: a stop that came while this start waited its turn wins
     if (!isAskedFor && isStoppedByUser(ctx)) return null;

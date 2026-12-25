@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.42.3",
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "If your brain folder is a link to another folder or disk, Back up no longer leaves the brain showing an empty database. If that already happened, GBrain-Dock puts it back when it can tell which database is yours, and Settings shows where pages saved meanwhile are kept.",
+          "ko": "브레인 폴더가 다른 폴더나 디스크를 가리키는 링크일 때, 백업을 눌러도 빈 데이터베이스로 바뀌지 않습니다. 이미 그렇게 됐다면 원래 데이터베이스를 알 수 있을 때 되돌리고, 그동안 저장한 글이 남은 곳을 설정에 보여 줍니다.",
+          "zh-CN": "如果大脑文件夹是指向其他文件夹或磁盘的链接，备份后大脑不会再变成空数据库。如果已经发生过，GBrain-Dock 能确定原数据库时会切换回去，并在设置中显示期间保存页面的位置。",
+          "ja": "ブレインフォルダーが別のフォルダーやディスクへのリンクでも、バックアップで空のデータベースに切り替わらなくなりました。すでに起きた場合は、元のデータベースを特定できれば戻し、その間に保存したページの場所を設定に表示します。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When the brain's settings file cannot be read, the database in use is no longer listed as an old copy or removed by uninstall.",
+          "ko": "브레인 설정 파일을 읽지 못할 때, 쓰고 있는 데이터베이스를 예전 사본으로 보여 주거나 제거에서 지우지 않습니다.",
+          "zh-CN": "无法读取大脑设置文件时，正在使用的数据库不会再被列为旧副本，也不会在卸载时删除。",
+          "ja": "ブレインの設定ファイルを読み取れないとき、使用中のデータベースを古いコピーとして表示したり、アンインストールで削除したりしなくなりました。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.42.1",
     "date": "2026-12-25",
     "entries": [

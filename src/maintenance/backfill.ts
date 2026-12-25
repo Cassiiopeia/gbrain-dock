@@ -14,7 +14,7 @@ import { readAutoSaveState, replacePartialPage } from "./auto-save-state.ts";
 import { parseSession } from "./backfill-parse.ts";
 import { pageRenderer } from "./backfill-page.ts";
 import type { SessionRef } from "./backfill-sources/index.ts";
-import { countOutcome, dropFailure, emptyCounts, hasImpossibleNumbers, idleProgress, newProgress, readCheckpoint, recordFailure, resolveFailure, writeCheckpoint } from "./backfill-state.ts";
+import { countOutcome, countSkippedLines, dropFailure, emptyCounts, hasImpossibleNumbers, idleProgress, newProgress, readCheckpoint, recordFailure, resolveFailure, writeCheckpoint } from "./backfill-state.ts";
 import { collectSessions, discoverBackfillProfiles } from "./backfill-profiles.ts";
 import { buildPreview } from "./backfill-preview.ts";
 import { loadSessionRows } from "./captures.ts";
@@ -259,7 +259,7 @@ export class BackfillService {
     if (existingIds.has(ref.sessionId) && !isPartial) return "existing";
     let page: { slug: string; content: string } | null;
     try {
-      page = pageRenderer(ctx.config)(ref.slugTool, await parseSession(ref));
+      page = pageRenderer(ctx.config)(ref.slugTool, countSkippedLines(this.progress, ref, await parseSession(ref), (line) => this.log(line)));
     } catch (error) {
       throw new SessionReadError(errorMessage(error));
     }

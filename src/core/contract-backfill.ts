@@ -92,6 +92,8 @@ export interface BackfillProgress extends BackfillCounts {
   current: { tool: string; title: string } | null;
   /** Failures not settled yet, newest last (at most 200). */
   failures: BackfillFailure[];
+  /** Lines left out because their format is not known (tools that do not document it). */
+  skippedLines?: number;
   /** Set while only the recorded failures are tried again: how many and how far. */
   retry: { total: number; done: number } | null;
   /** Estimated finish time; null until a few sessions were done. */

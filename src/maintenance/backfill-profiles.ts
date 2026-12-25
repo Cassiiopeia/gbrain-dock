@@ -64,7 +64,7 @@ export async function readSessionMeta(source: BackfillSource, path: string, size
     const hasAll = Boolean(found.startedAt) && (!source.headNeedsSessionId || Boolean(found.sessionId));
     if (hasAll || isWhole) break;
   }
-  const sessionId = source.sessionId(found.sessionId, fileName);
+  const sessionId = source.sessionId(found.sessionId, fileName, path);
   if (!sessionId) return null;
   const startedAt = found.startedAt && !Number.isNaN(Date.parse(found.startedAt)) ? found.startedAt : new Date(mtimeMs).toISOString();
   return { sessionId, startedAt };

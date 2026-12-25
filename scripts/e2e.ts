@@ -11,6 +11,11 @@
 
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
+import { appLogPath } from "../src/core/app-log.ts";
+import type { Ctx } from "../src/core/context.ts";
+import { maskedSecrets } from "../src/core/secrets.ts";
+import { makeMasker } from "../src/logs/mask.ts";
+import { tailFile, serverLogPath } from "../src/serve/runtime.ts";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -179,8 +184,22 @@ function sandbox(name: string): Box {
   return { home, real: false, exe };
 }
 
+// The logs of the boxes of the running case, masked. Read before a box is deleted, printed only when its case fails.
+let boxLogs: string[] = [];
+
+async function keepLogs(box: Box): Promise<void> {
+  const ctx = { home: box.home, installDir: join(box.home, "AppData", "Local", "gbrain-dock"), stateDir: stateDir(box) } as Ctx;
+  // A stored secret that cannot be read is still caught by the shape rules inside the masker.
+  const mask = makeMasker(ctx, await maskedSecrets(ctx).catch(() => []));
+  for (const path of [serverLogPath(ctx), appLogPath(ctx)]) {
+    const lines = tailFile(path, 60);
+    boxLogs.push(mask(`--- ${path}\n${lines.length ? lines.join("\n") : "(no log)"}`));
+  }
+}
+
 async function removeSandbox(box: Box): Promise<void> {
   await stop(box);
+  await keepLogs(box);
   // gbrain may still be closing its database files right after the stop.
   for (let i = 0; i < 10; i++) {
     try {
@@ -371,12 +390,14 @@ for (const [name, body] of Object.entries(cases)) {
   if (only && !only.includes(name)) continue;
   console.log(`\n=== ${name}`);
   const began = Date.now();
+  boxLogs = [];
   try {
     await body();
     console.log(`PASS ${name} (${Math.round((Date.now() - began) / 1000)}s)`);
   } catch (e) {
     failures++;
     console.log(`FAIL ${name}: ${e instanceof Error ? e.message : String(e)}`);
+    for (const log of boxLogs) console.log(log);
   }
 }
 model.stop(true);

@@ -1,6 +1,6 @@
 [
   {
-    "version": "0.40.4",
+    "version": "0.41.0",
     "date": "2026-12-25",
     "noCardReason": "The recommended values card shows itself on Settings when a recommendation changes.",
     "entries": [

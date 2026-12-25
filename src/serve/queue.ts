@@ -39,6 +39,8 @@ export interface QueueOptions {
   /** How long to wait for the server to answer /health after a job. */
   restartTimeoutMs?: number;
   onEvent?: (message: string) => void;
+  /** Why a job of this kind must not run now; it fails with that reason and the server is left alone. */
+  holdReason?: (kind: QueueJob["kind"]) => string | null;
 }
 
 export class MaintenanceQueue {
@@ -52,6 +54,7 @@ export class MaintenanceQueue {
   private readonly onEvent: (message: string) => void;
 
   private readonly jobLog: JobLog;
+  private readonly holdReason: NonNullable<QueueOptions["holdReason"]>;
 
   constructor(private readonly server: QueueServer | null, opts: QueueOptions = {}) {
     this.now = opts.now ?? (() => new Date());
@@ -59,6 +62,7 @@ export class MaintenanceQueue {
     this.restartTimeoutMs = opts.restartTimeoutMs ?? 120_000;
     this.onEvent = opts.onEvent ?? (() => {});
     this.jobLog = new JobLog(this.onEvent);
+    this.holdReason = opts.holdReason ?? (() => null);
   }
 
   /** Queue a job; `result` settles with the job's own return value (or its error). */
@@ -140,7 +144,8 @@ export class MaintenanceQueue {
     job.state = "running";
     this.jobLog.started(job);
     const startedAtMs = Date.now();
-    const shouldStopServer = spec.stopServer !== false && this.server !== null;
+    const held = this.holdReason(job.kind);
+    const shouldStopServer = !held && spec.stopServer !== false && this.server !== null;
     const notes: string[] = [];
     const stoppedAtMs = Date.now();
     let isFailed = false;
@@ -150,6 +155,7 @@ export class MaintenanceQueue {
     let jobResult: unknown = undefined;
     let error: unknown = null;
     try {
+      if (held) throw new Error(held);
       if (shouldStopServer) await this.server!.stop({ maintenance: true });
       jobResult = await spec.run();
       const summary = spec.describe ? spec.describe(jobResult) : null;

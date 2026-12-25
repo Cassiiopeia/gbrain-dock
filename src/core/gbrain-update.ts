@@ -8,7 +8,7 @@
 
 import { isBrainWrittenSince } from "./brain-written-since.ts";
 import { PRODUCT_NAME } from "./product.ts";
-import { rmSync, existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DockError } from "./contract.ts";
 import { tlsFetch, type FetchFn } from "./download.ts";
@@ -20,14 +20,16 @@ import { compareGbrainVersions, isSameBuild, isSameCommit, readInstalledGbrain, 
 import { brainDir, inspectBrain } from "./brain.ts";
 import { findRollbackTarget, isBrainBackupPath, listBackups, type GbrainBackup } from "./gbrain-backup.ts";
 import { discardCopy, restoreBackup } from "./gbrain-restore.ts";
-import { fileHolders } from "./file-holders.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { withTlsFallback } from "./tls.ts";
+import type { LinkedBrainProblem } from "./linked-brain.ts";
+import { gbrainUpdateMarkerPath, MARKER_FORMAT, clearInProgressMarker, keepMarkerWaiting, waitingFields } from "./gbrain-update-marker.ts";
 
 export * from "./gbrain-build.ts";
 export * from "./gbrain-backup.ts";
 export * from "./gbrain-restore.ts";
 export * from "./gbrain-install.ts";
+export * from "./gbrain-update-marker.ts";
 
 export const STABLE_CHANNEL = "stable";
 /** After an update that could not start (nothing changed) or was rolled back (old version restored), the automatic check tries the same build again this many hours later. */
@@ -60,6 +62,8 @@ export interface GbrainUpdateResult {
   replacedBrainDir?: string | null;
   /** A program holds files the recovery has to move: the server stays off and the next start tries again. */
   isWaitingForHolder?: boolean;
+  /** The linked brain cannot be replaced yet: the server stays off and the next start tries again. */
+  linkedBrainProblem?: LinkedBrainProblem;
   /** The brain was used after an interrupted job of an earlier version: nothing was restored, the person decides. */
   isRestoreChoiceNeeded?: boolean;
   /** A failed or cut update left the PostgreSQL database as the new version made it; this backup holds it from before. */
@@ -248,6 +252,12 @@ export function writeUpdateState(ctx: Ctx, patch: Partial<Pick<GbrainUpdateState
   writeJsonAtomic(gbrainUpdateStatePath(ctx), { ...saved, ...patch, current: installed ? { version: installed.version, commit: installed.commit } : null });
 }
 
+/** The person restored a backup instead: the waiting journal goes, and with it the result that asks for that recovery. */
+export function giveUpUpdateRecovery(ctx: Ctx): void {
+  clearInProgressMarker(ctx);
+  writeUpdateState(ctx, { lastResult: null });
+}
+
 /** Ask GitHub for the channel's build; records the answer (or the error) in gbrain-update.json. */
 export async function checkGbrainUpdate(ctx: Ctx, opts: { fetch?: FetchLike } = {}): Promise<GbrainUpdateState> {
   const at = ctx.now().toISOString();
@@ -259,39 +269,6 @@ export async function checkGbrainUpdate(ctx: Ctx, opts: { fetch?: FetchLike } = 
     writeUpdateState(ctx, { lastCheckAt: at, lastCheckError: errorMessage(e) });
   }
   return withAvailability(readUpdateState(ctx), ctx.now());
-}
-
-export function gbrainUpdateMarkerPath(ctx: Pick<Ctx, "stateDir">): string {
-  return join(ctx.stateDir, "run", "gbrain-update.inprogress.json");
-}
-
-/** From this format on the server never runs while a marker is there; earlier versions could leave one and go on. */
-const MARKER_FORMAT = 2;
-
-/** Written before anything moves and removed once the brain is settled; a marker left behind means gbrain-dock died mid-update. */
-export function writeInProgressMarker(ctx: Ctx, backup: GbrainBackup, action: "update" | "rollback"): void {
-  writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { format: MARKER_FORMAT, pid: process.pid, action, backupDir: backup.dir, databaseBackupName: backup.databaseBackupName, at: ctx.now().toISOString() });
-}
-
-export function clearInProgressMarker(ctx: Ctx): void {
-  rmSync(gbrainUpdateMarkerPath(ctx), { force: true });
-}
-
-/** A recovery stopped because a program held a file: the marker stays, so the next start tries again and no server starts before that. */
-export function heldRecoveryReason(ctx: Pick<Ctx, "stateDir">): string | null {
-  const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
-  return read.state === "ok" && read.value.isWaitingForHolder === true ? "an interrupted update could not be undone because a program holds its files; close it, then start GBrain-Dock again" : null;
-}
-
-const isHeldFile = (error: unknown) => {
-  const cause = (error as Error).cause as NodeJS.ErrnoException | undefined;
-  return ["gbrain_files_in_use", "EBUSY", "EPERM", "EACCES", "ENOTEMPTY"].includes(cause?.code ?? "");
-};
-
-/** After a backup that failed and was removed; one that still holds the package keeps its marker. */
-export function clearMarkerOfRemovedBackup(ctx: Ctx): void {
-  const read = readJsonObject(gbrainUpdateMarkerPath(ctx));
-  if (read.state === "ok" && !existsSync(String(read.value.backupDir))) clearInProgressMarker(ctx);
 }
 
 /**
@@ -321,14 +298,10 @@ export async function recoverInterruptedUpdate(ctx: Ctx): Promise<string | null>
     rebind = await restoreBackup(ctx, backup, { onReplacedBrainKept: (path) => (replacedBrainDir = path) });
   } catch (e) {
     // Recorded, so the screen says it and offers the rollback; the backup stays.
-    let held = "";
-    if (isHeldFile(e)) {
-      writeJsonAtomic(gbrainUpdateMarkerPath(ctx), { ...marker, isWaitingForHolder: true });
-      const holders = await fileHolders([backup.manifest.globalDir, backup.manifest.brainDir]);
-      held = `; ${holders.length ? `held by ${holders.join(", ")}` : "a program holds its files"}: close it, then start GBrain-Dock again`;
-    } else clearInProgressMarker(ctx);
+    const held = await keepMarkerWaiting(ctx, backup, e);
+    if (held === null) clearInProgressMarker(ctx);
     writeUpdateState(ctx, {
-      lastResult: { action, state: "failed", isWaitingForHolder: !!held, from: null, to: null, at: ctx.now().toISOString(), error: `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}${held}`, steps: [`restore failed: ${errorMessage(e)}`] },
+      lastResult: { action, state: "failed", ...waitingFields(ctx), from: null, to: null, at: ctx.now().toISOString(), error: `restore failed (backup kept at ${backup.dir}): ${errorMessage(e)}${held ?? ""}`, steps: [`restore failed: ${errorMessage(e)}`] },
     });
     throw e;
   }

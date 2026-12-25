@@ -44,6 +44,7 @@ import { errorMessage } from "../core/errors.ts";
 import { DISPLAY_NAME, PRODUCT_NAME } from "../core/product.ts";
 import { labels, m } from "../core/i18n.ts";
 import { finishInterruptedMoveBack } from "./move-back-startup.ts";
+import { hasUnfinishedMoveBack } from "../database/move-back-journal.ts";
 
 const SESSION_COPY_PRUNE_MILLISECONDS = 86_400_000;
 
@@ -171,7 +172,13 @@ async function startDatabaseThenRepair(ctx: Ctx): Promise<void> {
   // A database the person turned off stays off only while that Dock runs
   forgetUserStop(ctx);
   await startWithDock(ctx);
-  await finishInterruptedMoveBack(ctx);
+  try {
+    await finishInterruptedMoveBack(ctx);
+  } catch (error) {
+    // With the journal still there the server stays off and the screen says why: Dock starts so the person can read it
+    if (!hasUnfinishedMoveBack(ctx)) throw error;
+    process.stderr.write(`[restore recovery] failed : ${errorMessage(error)}\n`);
+  }
 }
 
 async function serveStop(ctx: Ctx, deps: ServeDeps): Promise<CommandResult> {

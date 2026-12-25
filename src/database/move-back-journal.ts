@@ -1,14 +1,17 @@
 // What a move back leaves on disk while it runs, and how the next start undoes or finishes it.
 // Plain file moves only, so it works without gbrain or PostgreSQL.
 
-import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
+import { errorMessage } from "../core/errors.ts";
 import { realPathOf } from "./move-back-sources.ts";
-import { writeTextAtomic } from "../core/fsutil.ts";
+import { readJsonObject, writeTextAtomic } from "../core/fsutil.ts";
 import { isDockCommand, realProcessOps, type ProcessOps } from "../serve/proc.ts";
 import { type FolderMark, restoreFolderMarks } from "./move-back-sources.ts";
+import { listAsideFolders } from "./aside-folder.ts";
+import { brainDir } from "../core/brain.ts";
 
 export interface Journal {
   /** The Dock process doing the move: while it lives, nobody else may touch the folders. */
@@ -19,6 +22,8 @@ export interface Journal {
   marks: FolderMark[];
   /** A restore with no brain before it: what is in the brain folder is half made */
   isNewFolder?: boolean;
+  /** Why the last try to undo it failed, for the screen */
+  failure?: string;
 }
 
 /** Copy of the marks kept with the old brain folder, since the journal is deleted on success */
@@ -39,6 +44,27 @@ export const finishJournal = (ctx: Ctx) => rmSync(journalPath(ctx), { force: tru
 /** A journal left on disk: the brain folder may be half made, so the server must not serve it and nothing new may start over it. */
 export const hasUnfinishedMoveBack = (ctx: Ctx): boolean => existsSync(journalPath(ctx));
 
+/** Why the server stays off and gbrain's own jobs wait, for the screen; null when nothing is half done. */
+export function unfinishedMoveBackHold(ctx: Ctx): Error | null {
+  if (!hasUnfinishedMoveBack(ctx)) return null;
+  // Read while Dock starts: a journal that cannot be read must still give a message, not stop the start
+  const read = readJsonObject(journalPath(ctx));
+  if (read.state !== "ok") return new Error(unreadableJournalMessage(ctx));
+  const { asideDir, failure } = read.value as Partial<Journal>;
+  return new Error(`a restore or move could not be undone${failure ? ` (${failure})` : ""}. Fix that, then quit GBrain-Dock and start it again${asideDir ? `; the previous brain is in ${asideDir}` : ""}`);
+}
+
+/** The record named the previous brain's folder: without it the person has to look, so the folders and the steps are said. */
+function unreadableJournalMessage(ctx: Ctx): string {
+  const asides = listAsideFolders(brainDir(ctx)).map((folder) => folder.path);
+  const found = asides.length ? `Folders set aside beside it, newest first: ${asides.join(", ")}` : "No set-aside folder was found beside it";
+  return `a restore or move could not be undone: its record ${journalPath(ctx)} cannot be read. Check that the brain in ${brainDir(ctx)} is the one you want. ${found}. Then remove the record and start GBrain-Dock again`;
+}
+
+/** The queue jobs that write into the brain by themselves; a restore or move (gbrain_cli) still runs, it is the way out. */
+const HELD_JOB_KINDS = new Set(["maintenance", "gbrain_upgrade"]);
+export const holdDuringUnfinishedMoveBack = (ctx: Ctx) => (kind: string): string | null => (HELD_JOB_KINDS.has(kind) ? (unfinishedMoveBackHold(ctx)?.message ?? null) : null);
+
 /** From here the new brain is the brain; a token is still owed to it. */
 export function markSwitched(ctx: Ctx): void {
   writeTextAtomic(tokenPendingPath(ctx), "");
@@ -54,26 +80,44 @@ export const owedConnection = (ctx: Ctx) => (isTokenPending(ctx) ? { reason: rea
 
 /** Puts the old brain folder back when a move back did not finish; call it before the gbrain server starts. */
 export async function recoverMoveBack(ctx: Ctx, proc: ProcessOps = realProcessOps): Promise<boolean> {
-  const journal = existsSync(journalPath(ctx)) ? (JSON.parse(readFileSync(journalPath(ctx), "utf8")) as Journal) : null;
+  const read = readJsonObject(journalPath(ctx));
+  if (read.state !== "ok" && existsSync(journalPath(ctx))) throw new DockError("recovery_required", unreadableJournalMessage(ctx));
+  const journal = read.state === "ok" ? (read.value as unknown as Journal) : null;
   // A pid can belong to another program after a restart: only a live Dock keeps the folders
   if (journal && journal.pid !== process.pid && proc.isAlive(journal.pid) && isDockCommand(await proc.commandLine(journal.pid))) {
     throw new DockError("already_running", `a move to the built-in database is still running in gbrain-dock (pid ${journal.pid}); end it and start again`);
   }
   rmSync(exportFolder(ctx), { recursive: true, force: true });
   if (!journal) return false;
+  try {
+    putOldBrainBack(journal);
+  } catch (error) {
+    // The reason stays in the journal so the screen can show it; the error still reaches the caller
+    writeJournal(ctx, { ...journal, failure: errorMessage(error) });
+    throw error;
+  }
+  forgetPendingToken(ctx);
+  rmSync(journalPath(ctx), { force: true });
+  return true;
+}
+
+/** Removes the half-made brain folder and renames the set-aside one back. */
+function putOldBrainBack(journal: Journal): void {
+  // A disk that is out looks like a rename that never happened: the journal has to stay until the folders can be seen
+  for (const folder of [journal.asideDir, journal.brainDir]) {
+    if (folder && !existsSync(dirname(folder))) throw new Error(`${dirname(folder)} is not there; connect that disk (nothing was changed)`);
+  }
   if (journal.isNewFolder) {
     restoreFolderMarks(journal.marks);
     rmSync(journal.brainDir, { recursive: true, force: true });
   }
-  // No aside folder: the crash came before the rename and the old brain never moved
-  if (existsSync(journal.asideDir)) {
+  // No aside folder: the crash came before the rename and the old brain never moved.
+  // lstat: a set-aside link whose disk is unplugged is still the old brain
+  if (journal.asideDir && lstatSync(journal.asideDir, { throwIfNoEntry: false })) {
     restoreFolderMarks(journal.marks);
     // Safe to remove: what is here is the half-built copy, the original is the aside folder
     rmSync(journal.brainDir, { recursive: true, force: true });
     rmSync(join(journal.asideDir, MARKS_COPY_NAME), { force: true });
     renameSync(journal.asideDir, journal.brainDir);
   }
-  forgetPendingToken(ctx);
-  rmSync(journalPath(ctx), { force: true });
-  return true;
 }

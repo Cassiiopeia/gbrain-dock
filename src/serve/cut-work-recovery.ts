@@ -14,6 +14,8 @@ import { findCutEmbeddingChanges, undoCutEmbeddingChange } from "../onboarding/e
 import { restoreEmbeddingConfig } from "../onboarding/embedding-choice.ts";
 import { recoverGbrainUpdate } from "./gbrain-update-recovery.ts";
 import type { GbrainServer } from "./server.ts";
+import { waitForMoveBack } from "../core/gbrain-update-marker.ts";
+import { hasUnfinishedMoveBack } from "../database/move-back-journal.ts";
 
 function putImportBack(ctx: Ctx): string | null {
   // Dock already on the copy: the switch happened, only the marker was left
@@ -42,7 +44,9 @@ async function undoEmbeddingChanges(ctx: Ctx, probe: LockProbe): Promise<string 
 export async function recoverCutWork(ctx: Ctx, server: GbrainServer, probe: LockProbe = gbrainLockProbe(ctx)): Promise<void> {
   // First: every later step reads the brain the settings name
   await repairStrayDatabaseAtStart(ctx, (line) => server.log.write("gbrain-dock", line));
-  await recoverGbrainUpdate(ctx, server);
+  // An unfinished restore or move comes first: the update is undone on the whole brain it leaves, at a later start
+  if (hasUnfinishedMoveBack(ctx)) waitForMoveBack(ctx);
+  else await recoverGbrainUpdate(ctx, server);
   for (const recover of [() => putImportBack(ctx), () => undoEmbeddingChanges(ctx, probe)]) {
     try {
       const done = await recover();

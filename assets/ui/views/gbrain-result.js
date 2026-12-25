@@ -53,8 +53,9 @@ export function gbrainResultHtml(lastResult, canRollback, isRestoreNeeded = isRe
     return `<div class="result-note" style="margin-top:6px;">${t("update.result.chooseAfterInterrupt")}</div>${databaseLine(lastResult)}
     <details style="margin-top:4px;"><summary class="muted">${t("update.resultDetails")}</summary><div class="mono muted">${esc(lastResult.error)}</div></details>`;
   }
-  if (lastResult.isWaitingForHolder) {
-    return `<div class="result-note" style="margin-top:6px;">${t("update.result.waitingForHolder")}</div>
+  if (lastResult.isWaitingForHolder || lastResult.linkedBrainProblem) {
+    const waitingKey = lastResult.linkedBrainProblem ? `update.result.waitingForLinkedBrain.${lastResult.linkedBrainProblem}` : "update.result.waitingForHolder";
+    return `<div class="result-note" style="margin-top:6px;">${t(waitingKey)}</div>
     <details style="margin-top:4px;"><summary class="muted">${t("update.resultDetails")}</summary><div class="mono muted">${esc(lastResult.error)}</div></details>`;
   }
   const broken = isRestoreNeeded

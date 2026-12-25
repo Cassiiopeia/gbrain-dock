@@ -35,10 +35,12 @@ export interface BackupView {
   splitBrain?: { databaseFolder: string; pagesFolder: string } | null;
   /** Set when a backup of an earlier version moved a linked brain to an empty database */
   strayDatabase?: StrayDatabaseReport | null;
+  /** An interrupted update still waits to be undone: restoring a backup gives it up, and the screen says so first */
+  isUpdateRecoveryWaiting?: boolean;
 }
 
 export interface BackupViewMethods {
   getBackups(): Promise<BackupView>;
   createBackup(): Promise<{ started: true }>;
-  restoreBackup(request: { name: string; database?: string }): Promise<{ started: true }>;
+  restoreBackup(request: { name: string; database?: string; isGivingUpUpdateRecovery?: boolean }): Promise<{ started: true }>;
 }

@@ -1,7 +1,7 @@
 // Restoring onto Dock's own database when its data folder is damaged: everything is built and counted beside
 // what is in use, and only then switched.
 
-import { cpSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { brainDir } from "../core/brain.ts";
 import { planReplacedFolder } from "../core/brain-restore.ts";
@@ -9,7 +9,7 @@ import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { detectIndent, readJsonObject, readText, writeJsonAtomic } from "../core/fsutil.ts";
 import { isBrainMadeByDock, recordSetAside } from "../uninstall/manifest.ts";
-import { isBrainBackupPath } from "../core/gbrain-backup.ts";
+import { copyBrainFolder } from "../core/gbrain-backup.ts";
 import { assertSameCounts } from "../backup/create.ts";
 import { restoreDatabase, tableCounts } from "../backup/postgres.ts";
 import { findPostgresTools } from "../backup/postgres-tools.ts";
@@ -73,7 +73,7 @@ async function buildDatabase(ctx: Ctx, side: ServerLayout, backup: Backup, datab
 /** The backup's brain folder, copied beside the one in use and pointed at the address that one has. */
 function buildBrainFolder(ctx: Ctx, backup: Backup, stage: string, databaseUrl: string): void {
   const from = join(backupFolder(ctx, backup.name), BRAIN_PART);
-  cpSync(from, stage, { recursive: true, filter: (path) => isBrainBackupPath(from, path) });
+  copyBrainFolder(from, stage);
   const configPath = join(stage, "config.json");
   const config = readJsonObject(configPath);
   if (config.state !== "ok") throw new Error("the backup's brain settings could not be read");

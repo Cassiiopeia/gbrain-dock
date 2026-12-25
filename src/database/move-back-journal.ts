@@ -33,6 +33,9 @@ export const exportFolder = (ctx: Ctx) => join(realPathOf(ctx.stateDir), "databa
 
 export const writeJournal = (ctx: Ctx, journal: Journal) => writeTextAtomic(journalPath(ctx), JSON.stringify(journal), { private: true });
 
+/** A journal left on disk: the brain folder may be half made, so the server must not serve it and nothing new may start over it. */
+export const hasUnfinishedMoveBack = (ctx: Ctx): boolean => existsSync(journalPath(ctx));
+
 /** From here the new brain is the brain; a token is still owed to it. */
 export function markSwitched(ctx: Ctx): void {
   writeTextAtomic(tokenPendingPath(ctx), "");

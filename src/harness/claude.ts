@@ -37,7 +37,7 @@ function targetFor(profile: ClaudeProfile, taken: Set<string>): Target {
   return {
     harness: "claude-code",
     id,
-    label: profile.envValue === null ? "Claude Code (default profile)" : `Claude Code (${basename(profile.configDir)})`,
+    label: profile.envValue === null ? m("shown.claudeDefaultProfile") : `Claude Code (${basename(profile.configDir)})`,
     root: profile.configDir,
     meta: { ...profile } as unknown as Record<string, unknown>,
   };

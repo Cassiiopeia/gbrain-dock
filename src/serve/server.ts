@@ -8,7 +8,7 @@ import { databasePassword } from "../core/database-secret.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
 import { gbrainLlmEnv } from "../core/llm.ts";
 import { readBrainHolder, type BrainHolder } from "./brain-holder.ts";
-import { checkExternalServer, maintenanceRefusal } from "./external-server.ts";
+import { checkExternalServer, externalServerSaid, maintenanceRefusal } from "./external-server.ts";
 import { killOrphanServer } from "./server-orphan.ts";
 import { movePort } from "./port-assign.ts";
 import { findFreePort, isPortInUse, type PortInUse } from "./ports.ts";
@@ -20,7 +20,7 @@ import { realSpawn, withBunOnPath, type ChildHandle, type SpawnFn } from "./spaw
 import { StartWaiters } from "./start-waiters.ts";
 import { errorMessage } from "../core/errors.ts";
 import { blockedDocsFolder, blockedDocsFolderMessage } from "./blocked-docs-folder.ts";
-import { DEFAULT_TIMING, portConflictMessage, readAdminToken, readStoredApiKey, type ServerDeps, type ServerTiming } from "./server-options.ts";
+import { DEFAULT_TIMING, portConflictMessage, portConflictSaid, readAdminToken, readStoredApiKey, saidMessage, startSaid, type ServerDeps, type ServerTiming } from "./server-options.ts";
 
 export { realSpawn, type ChildHandle, type SpawnFn } from "./spawn.ts";
 export type ServerState = EngineStatus["server"]["state"];
@@ -205,8 +205,8 @@ export class GbrainServer {
     // The user's own gbrain, not yet released for gbrain-dock's server: nothing is spawned, so nothing connects to the brain
     const holdReason = this.startHold();
     if (holdReason) {
-      [this.desired, this.state, this.lastError] = [false, "stopped", holdReason instanceof Error ? holdReason.message : null];
-      this.log.write("gbrain-dock", `gbrain server not started: ${this.lastError ?? holdReason}`);
+      [this.desired, this.state, this.lastError] = [false, "stopped", holdReason instanceof Error ? saidMessage(holdReason) : null];
+      this.log.write("gbrain-dock", `gbrain server not started: ${holdReason instanceof Error ? holdReason.message : holdReason}`);
       return this.waiters.giveUp(this.lastError ?? String(holdReason));
     }
     const conflict = await this.resolvePortConflict(launchGeneration);
@@ -214,7 +214,7 @@ export class GbrainServer {
     if (conflict) {
       this.conflict = conflict;
       // Retrying cannot free a port another program holds: stay failed until a restart or a port change.
-      this.fail(launchGeneration, portConflictMessage(conflict), { retry: false });
+      this.fail(launchGeneration, portConflictMessage(conflict), { retry: false, said: portConflictSaid(conflict) });
       return;
     }
     const child = await this.spawnServer(launchGeneration);
@@ -232,7 +232,7 @@ export class GbrainServer {
     if (outcome.action === "spawn") return false;
     if (outcome.action === "block") {
       // Retrying cannot free the brain: stay failed until the user's server stops and gbrain-dock restarts.
-      this.fail(launchGeneration, outcome.message, { retry: false });
+      this.fail(launchGeneration, outcome.message, { retry: false, said: externalServerSaid(outcome.external) });
       return true;
     }
     this.log.write("gbrain-dock", `using the gbrain server you started (pid ${outcome.external.pid}) on port ${this.port}; it is left running and no second server is started`);
@@ -258,7 +258,7 @@ export class GbrainServer {
   private async spawnServer(launchGeneration: number): Promise<ChildHandle | null> {
     const where = this.locate();
     if (!where) {
-      this.fail(launchGeneration, "gbrain is not installed yet (setup installs it: gbrain-dock setup --install --apply)", { retry: false, asStopped: true }); // not a failure: the install flow starts the server
+      this.fail(launchGeneration, "gbrain is not installed yet (setup installs it: gbrain-dock setup --install --apply)", { retry: false, asStopped: true, said: startSaid("notInstalled") }); // not a failure: the install flow starts the server
       return null;
     }
     const key = await this.apiKey();
@@ -279,7 +279,7 @@ export class GbrainServer {
       child = this.spawnFn(cmd, { env, cwd: saved.gbrainHome, onOutput: (source, text) => this.onOutput(source, text) });
     } catch (e) {
       // fail() records the reason and schedules the retry like any other crash.
-      this.fail(launchGeneration, `spawn failed: ${errorMessage(e)}`);
+      this.fail(launchGeneration, `spawn failed: ${errorMessage(e)}`, { said: startSaid("spawnFailed", { error: errorMessage(e) }) });
       return null;
     }
     this.child = child;
@@ -299,7 +299,7 @@ export class GbrainServer {
       this.pid = null;
       clearServerPid(this.ctx);
       this.stopHealthLoop();
-      this.fail(launchGeneration, this.blockedFolder ? blockedDocsFolderMessage(this.blockedFolder) : `gbrain server exited with code ${code}`);
+      this.fail(launchGeneration, this.blockedFolder ? blockedDocsFolderMessage(this.blockedFolder) : `gbrain server exited with code ${code}`, this.blockedFolder ? {} : { said: startSaid("exited", { code }) });
     });
   }
 
@@ -317,7 +317,7 @@ export class GbrainServer {
     }
     if (launchGeneration !== this.generation || this.child !== child) return;
     await this.killChild();
-    this.fail(launchGeneration, `gbrain server did not answer /health within ${Math.round(this.timing.startTimeoutMs / 1000)}s`);
+    this.fail(launchGeneration, `gbrain server did not answer /health within ${Math.round(this.timing.startTimeoutMs / 1000)}s`, { said: startSaid("noHealth", { seconds: Math.round(this.timing.startTimeoutMs / 1000) }) });
   }
 
   private async relocateFrom(conflict: PortConflict): Promise<number | null> {
@@ -368,7 +368,7 @@ export class GbrainServer {
           if (loopGeneration !== this.generation) return;
           this.generation++;
           await this.killChild();
-          this.fail(this.generation, "gbrain server stopped answering /health");
+          this.fail(this.generation, "gbrain server stopped answering /health", { said: startSaid("stoppedAnswering") });
         });
       }
     }, this.timing.healthIntervalMs);
@@ -379,10 +379,10 @@ export class GbrainServer {
     this.healthTimer = null;
   }
 
-  private fail(failedGeneration: number, message: string, opts: { retry?: boolean; asStopped?: boolean } = {}): void {
+  private fail(failedGeneration: number, message: string, opts: { retry?: boolean; asStopped?: boolean; said?: string } = {}): void {
     if (failedGeneration !== this.generation) return;
     this.state = opts.asStopped ? "stopped" : "failed";
-    this.lastError = message;
+    this.lastError = opts.said ?? message;
     this.version = null;
     this.log.write("gbrain-dock", message);
     if (opts.retry === false) return this.waiters.giveUp(message);

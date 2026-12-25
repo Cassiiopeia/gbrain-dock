@@ -1750,7 +1750,7 @@
   "firstSetup.checkAgain": "Check again",
   "firstSetup.keywordOnlyOff": "For now, search works by words only.",
   "firstSetup.keywordOnlyOther": "For now, search works by words only.",
-  "firstSetup.needs": "Needs {size}",
+  "firstSetup.needs": "Needs {size}.",
   "firstSetup.copyAndContinue": "Copy and continue",
   "firstSetup.continue": "Continue",
   "firstSetup.continueNote": "Downloads what is missing (up to about 2.3 GB). Settings files of the tools left on are changed; originals are backed up.",

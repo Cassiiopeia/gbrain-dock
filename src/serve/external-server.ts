@@ -2,6 +2,7 @@
 // a second server on the same data (a second one only ever reaches "brain cannot be opened"). Nothing is stopped or moved.
 
 import { DockError, type ExternalServer } from "../core/contract.ts";
+import { m } from "../core/i18n.ts";
 import type { BrainHolder } from "./brain-holder.ts";
 import type { HealthProbe } from "./probes.ts";
 
@@ -34,6 +35,13 @@ export type ExternalOutcome =
   | { action: "adopt"; external: ExternalServer; version: string | null }
   | { action: "block"; external: ExternalServer; message: string };
 
+/** The same sentence as a screen says it; the English one above stays for the log. */
+export function externalServerSaid(external: ExternalServer): string {
+  const where = external.port ? m("engine-mappers.external-port", { port: external.port }) : m("engine-mappers.external-port-unknown");
+  const sentence = m("engine-mappers.external-blocked-detail", { pid: external.pid, where });
+  return external.fix ? `${sentence} (${external.fix})` : sentence;
+}
+
 /** decideExternalServer, plus the check that an adopted server really answers /health on gbrain-dock's port. */
 export async function checkExternalServer(args: { holder: BrainHolder | null; ownPids: number[]; port: number; health: () => Promise<HealthProbe> }): Promise<ExternalOutcome> {
   const decision = decideExternalServer(args.holder, args.ownPids, args.port);
@@ -47,5 +55,6 @@ export async function checkExternalServer(args: { holder: BrainHolder | null; ow
 
 /** Maintenance needs the brain to itself, and gbrain-dock never stops a server it did not start. */
 export function maintenanceRefusal(external: ExternalServer): DockError {
-  return new DockError("brain_held_by_user_server", `${externalServerMessage(external)}; maintenance needs the brain to itself`, `stop that gbrain server (pid ${external.pid}), then run the job again`);
+  const refusal = new DockError("brain_held_by_user_server", `${externalServerMessage(external)}; maintenance needs the brain to itself`, `stop that gbrain server (pid ${external.pid}), then run the job again`);
+  return Object.assign(refusal, { said: () => `${externalServerSaid(external)} ${m("shown.server.maintenanceNeedsBrain")}` });
 }

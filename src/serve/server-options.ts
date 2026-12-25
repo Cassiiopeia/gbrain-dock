@@ -1,6 +1,8 @@
 // Options of the gbrain server supervisor (GbrainServer): timing, injectable dependencies and the port conflict message.
 
 import { readFileSync } from "node:fs";
+import { m } from "../core/i18n.ts";
+import { saidMessage } from "../core/said.ts";
 import type { Ctx } from "../core/context.ts";
 import { getSecret } from "../core/secrets.ts";
 import type { PortConflict } from "../core/contract.ts";
@@ -17,6 +19,18 @@ export function portConflictMessage(conflict: PortConflict): string {
   const holder = conflict.holder === "gbrain" ? `another gbrain server${conflict.holderVersion ? ` (${conflict.holderVersion})` : ""} that gbrain-dock did not start` : "another program";
   return `port ${conflict.port} is already in use by ${holder}; gbrain-dock leaves it running. Move this gbrain-dock to a free port${conflict.suggestedPort ? ` (${conflict.suggestedPort} is free)` : ""}: ${conflict.fix} or the web UI settings, then restart gbrain-dock`;
 }
+
+/** The port conflict as a screen says it (the dashboard's own words for it); the English above stays for the log. */
+export function portConflictSaid(conflict: PortConflict): string {
+  const holder = conflict.holder === "gbrain" ? `${m("engine-mappers.01")}${conflict.holderVersion ? ` (${conflict.holderVersion})` : ""}` : m("engine-mappers.02");
+  const free = conflict.suggestedPort ? `${m("engine-mappers.03")}${conflict.suggestedPort}` : m("engine-mappers.04");
+  return `${m("engine-mappers.06", { port: conflict.port, holder, free })} (${conflict.fix})`;
+}
+
+export { saidMessage };
+
+/** Why the gbrain server is not running, as a screen says it. */
+export const startSaid = (key: string, vars?: Record<string, unknown>): string => m(`shown.server.${key}`, vars);
 
 export interface ServerTiming {
   /** How long a fresh server may take to answer /health. */

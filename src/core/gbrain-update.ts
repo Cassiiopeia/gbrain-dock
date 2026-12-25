@@ -87,6 +87,8 @@ export interface GbrainUpdateState {
   isRestoreNeeded: boolean;
   /** Why the automatic check will not install the available build (it failed before, or the user rolled back from it). */
   autoHold: string | null;
+  /** `autoHold` as a screen says it; absent for a reason that is worded already. */
+  autoHoldSaid?: string | null;
   /** Why the available build is not installed yet (the quiet-time gate); set by serve's status, null when it is not waiting for it. */
   deferred?: string | null;
   /** The gbrain is the user's own, kept as is: no Update, auto update or rollback from gbrain-dock; set by serve's status. */
@@ -239,11 +241,23 @@ export function autoHoldReason(lastResult: GbrainUpdateResult | null, latest: Gb
   return null;
 }
 
+/** The sentence of `autoHoldReason` in the screen's language, for the same cases in the same order. */
+export function autoHoldSaid(lastResult: GbrainUpdateResult | null, latest: GbrainBuild | null, now: Date = new Date()): string | null {
+  const reason = autoHoldReason(lastResult, latest, now);
+  if (!reason || !lastResult || !latest) return reason;
+  const version = latest.version ?? latest.commit;
+  if (isRestoreBroken(lastResult)) return m("shown.hold.restoreBroken");
+  if (lastResult.isRestoreChoiceNeeded) return m("shown.hold.choiceNeeded");
+  if (lastResult.action === "rollback") return m("shown.hold.rolledBackByHand", { version });
+  return m("shown.hold.updateFailed", { version });
+}
+
 /** The state with updateAvailable and autoHold recomputed against what is installed now. */
 export function withAvailability(state: GbrainUpdateState, now: Date = new Date()): GbrainUpdateState {
   const latestForChannel = state.latest && state.latest.ref === state.channel ? state.latest : null;
   const updateAvailable = isUpdateWanted(state.channel, state.current, latestForChannel);
-  return { ...state, updateAvailable, autoHold: updateAvailable ? autoHoldReason(state.lastResult, latestForChannel, now) : null };
+  const autoHold = updateAvailable ? autoHoldReason(state.lastResult, latestForChannel, now) : null;
+  return { ...state, updateAvailable, autoHold, autoHoldSaid: autoHold ? autoHoldSaid(state.lastResult, latestForChannel, now) : null };
 }
 
 export function writeUpdateState(ctx: Ctx, patch: Partial<Pick<GbrainUpdateState, "latest" | "lastCheckAt" | "lastCheckError" | "lastResult">>): void {

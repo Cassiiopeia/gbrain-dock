@@ -942,5 +942,22 @@
   "harness-plan.cursorScope": "只管理全局 MCP 条目（~/.cursor/mcp.json，`mcpServers.gbrain = { url, headers: { Authorization } }`，即 Cursor 文档中的远程服务器格式）。",
   "harness-plan.cursorNoRules": "不添加 brain-first 指令：Cursor 没有 gbrain-dock 可写入的全局规则文件；在项目内运行 `gbrain setup cursor --instructions-only` 可生成 .cursor/rules/gbrain-brain-first.mdc。",
   "harness-plan.antigravityShape": "MCP 条目格式（`mcpServers.gbrain = { serverUrl, headers: { Authorization } }`）依照 Antigravity 的 MCP 文档，未在运行中的 Antigravity 上核对。",
-  "harness-plan.antigravityRules": "规则写入配置文件夹的全局 GEMINI.md（即 IDE 的 Customizations > Global 所创建的文件）。"
+  "harness-plan.antigravityRules": "规则写入配置文件夹的全局 GEMINI.md（即 IDE 的 Customizations > Global 所创建的文件）。",
+  "harness-step.mcpNotWritten": "不写入 MCP 条目",
+  "harness-step.mcpUnchanged": "MCP 条目保持不变",
+  "harness-step.mcpLeft": "MCP 条目保持原样",
+  "harness-step.blockLeft": "brain-first 段落保持原样",
+  "harness-step.blockUnchanged": "brain-first 段落保持不变",
+  "harness-step.officialBlockKept": "保留 gbrain 自带的段落",
+  "harness-step.officialEntryKept": "保留 gbrain 自带的条目",
+  "harness-step.gbrainMcpNotWritten": "不写入 gbrain MCP 条目",
+  "harness-step.existingMcpLeft": "不改动现有的 gbrain MCP 条目",
+  "harness-step.gbrainMcpLeft": "不改动 gbrain MCP 条目",
+  "harness-step.gbrainMcpInPlace": "gbrain MCP 条目已经就位",
+  "harness-step.extensionNotAdded": "不添加扩展（否则每次提示会回忆两次）",
+  "harness-step.extensionLeft": "不改动 gbrain-dock 扩展",
+  "harness-step.extensionInPlace": "gbrain-dock 扩展已经就位",
+  "harness-step.rulesLeft": "不改动规则段落",
+  "harness-step.rulesInPlace": "规则段落已经就位",
+  "harness-step.existingRulesLeft": "不改动现有的 gbrain 规则"
 }

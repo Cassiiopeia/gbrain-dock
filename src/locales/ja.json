@@ -942,5 +942,22 @@
   "harness-plan.cursorScope": "管理するのはグローバルの MCP 項目だけです（~/.cursor/mcp.json、`mcpServers.gbrain = { url, headers: { Authorization } }`、Cursor のドキュメントにあるリモートサーバー形式）。",
   "harness-plan.cursorNoRules": "brain-first の指示は追加しません。Cursor には gbrain-dock が書き込めるグローバルなルールファイルがありません。プロジェクト内で `gbrain setup cursor --instructions-only` を実行すると .cursor/rules/gbrain-brain-first.mdc が作られます。",
   "harness-plan.antigravityShape": "MCP 項目の形式（`mcpServers.gbrain = { serverUrl, headers: { Authorization } }`）は Antigravity の MCP ドキュメントに従っています。実行中の Antigravity では確認していません。",
-  "harness-plan.antigravityRules": "ルールはプロフィールフォルダーのグローバル GEMINI.md に書きます（IDE の Customizations > Global が作るファイルです）。"
+  "harness-plan.antigravityRules": "ルールはプロフィールフォルダーのグローバル GEMINI.md に書きます（IDE の Customizations > Global が作るファイルです）。",
+  "harness-step.mcpNotWritten": "MCP の項目は書き込みません",
+  "harness-step.mcpUnchanged": "MCP の項目は変更しません",
+  "harness-step.mcpLeft": "MCP の項目はそのまま残します",
+  "harness-step.blockLeft": "brain-first ブロックはそのまま残します",
+  "harness-step.blockUnchanged": "brain-first ブロックは変更しません",
+  "harness-step.officialBlockKept": "gbrain のブロックは残します",
+  "harness-step.officialEntryKept": "gbrain の項目は残します",
+  "harness-step.gbrainMcpNotWritten": "gbrain の MCP 項目は書き込みません",
+  "harness-step.existingMcpLeft": "既存の gbrain MCP 項目には手を加えません",
+  "harness-step.gbrainMcpLeft": "gbrain の MCP 項目には手を加えません",
+  "harness-step.gbrainMcpInPlace": "gbrain の MCP 項目はすでに設定されています",
+  "harness-step.extensionNotAdded": "拡張は追加しません（プロンプトごとに想起が二回実行されます）",
+  "harness-step.extensionLeft": "gbrain-dock の拡張には手を加えません",
+  "harness-step.extensionInPlace": "gbrain-dock の拡張はすでに設定されています",
+  "harness-step.rulesLeft": "ルールブロックには手を加えません",
+  "harness-step.rulesInPlace": "ルールブロックはすでに設定されています",
+  "harness-step.existingRulesLeft": "既存の gbrain ルールには手を加えません"
 }

@@ -101,14 +101,14 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
   const ins = inspect(ctx, target);
   const want = desiredEntry(ctx);
   const steps: Step[] = [];
-  const skip = (reason: string, summary = "MCP entry not written") => steps.push({ op: "skip", item: ITEM_MCP, path: ins.path, reason, summary });
+  const skip = (reason: string, summary = m("harness-step.mcpNotWritten")) => steps.push({ op: "skip", item: ITEM_MCP, path: ins.path, reason, summary });
 
   if (!want) skip(m("harness-plan.noToken"));
   else if (ins.readState === "invalid") skip(m("harness-plan.fileInvalid", { file: "mcp.json", format: "JSON" }));
-  else if (ins.state === "modified") skip(m("harness-plan.entryEdited"), "MCP entry left as is");
-  else if (ins.state === "managed" && jsonEqual(ins.current, want)) skip(m("harness-plan.upToDate"), "MCP entry unchanged");
+  else if (ins.state === "modified") skip(m("harness-plan.entryEdited"), m("harness-step.mcpLeft"));
+  else if (ins.state === "managed" && jsonEqual(ins.current, want)) skip(m("harness-plan.upToDate"), m("harness-step.mcpUnchanged"));
   else if (ins.state === "foreign" && op === "replace") steps.push(replaceOwnEntryStep(ins.path, want));
-  else if (ins.state === "foreign") skip(m("harness-plan.foreignPresent"), "MCP entry left as is");
+  else if (ins.state === "foreign") skip(m("harness-plan.foreignPresent"), m("harness-step.mcpLeft"));
   else
     steps.push({ op: "json_set", path: ins.path, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.state === "absent" ? "add mcpServers.gbrain (HTTP)" : "update mcpServers.gbrain" });
 

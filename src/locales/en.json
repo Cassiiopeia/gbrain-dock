@@ -942,5 +942,22 @@
   "harness-plan.cursorScope": "Only the global MCP entry is managed (~/.cursor/mcp.json, `mcpServers.gbrain = { url, headers: { Authorization } }`, Cursor's documented remote-server shape).",
   "harness-plan.cursorNoRules": "No brain-first instructions: Cursor has no global rules file gbrain-dock can write; run `gbrain setup cursor --instructions-only` inside a project for its .cursor/rules/gbrain-brain-first.mdc.",
   "harness-plan.antigravityShape": "MCP entry shape (`mcpServers.gbrain = { serverUrl, headers: { Authorization } }`) follows Antigravity's MCP documentation; it was not checked against a running Antigravity.",
-  "harness-plan.antigravityRules": "Rules go to the global GEMINI.md of the profile folder (the file the IDE's Customizations > Global creates)."
+  "harness-plan.antigravityRules": "Rules go to the global GEMINI.md of the profile folder (the file the IDE's Customizations > Global creates).",
+  "harness-step.mcpNotWritten": "MCP entry not written",
+  "harness-step.mcpUnchanged": "MCP entry unchanged",
+  "harness-step.mcpLeft": "MCP entry left as is",
+  "harness-step.blockLeft": "brain-first block left as is",
+  "harness-step.blockUnchanged": "brain-first block unchanged",
+  "harness-step.officialBlockKept": "official block kept",
+  "harness-step.officialEntryKept": "official entry kept",
+  "harness-step.gbrainMcpNotWritten": "gbrain MCP entry not written",
+  "harness-step.existingMcpLeft": "existing gbrain MCP entry left alone",
+  "harness-step.gbrainMcpLeft": "gbrain MCP entry left alone",
+  "harness-step.gbrainMcpInPlace": "gbrain MCP entry already in place",
+  "harness-step.extensionNotAdded": "managed extension not added (it would recall twice per prompt)",
+  "harness-step.extensionLeft": "managed extension left alone",
+  "harness-step.extensionInPlace": "managed extension already in place",
+  "harness-step.rulesLeft": "rules block left alone",
+  "harness-step.rulesInPlace": "rules block already in place",
+  "harness-step.existingRulesLeft": "existing gbrain rules left alone"
 }

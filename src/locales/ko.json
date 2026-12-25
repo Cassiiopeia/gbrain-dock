@@ -942,5 +942,22 @@
   "harness-plan.cursorScope": "전역 MCP 항목만 관리해요(~/.cursor/mcp.json, `mcpServers.gbrain = { url, headers: { Authorization } }`, Cursor 문서의 원격 서버 형식).",
   "harness-plan.cursorNoRules": "brain-first 지침은 넣지 않아요. Cursor에는 gbrain-dock이 쓸 수 있는 전역 규칙 파일이 없어요. 프로젝트 안에서 `gbrain setup cursor --instructions-only`를 실행하면 .cursor/rules/gbrain-brain-first.mdc가 만들어져요.",
   "harness-plan.antigravityShape": "MCP 항목 형식(`mcpServers.gbrain = { serverUrl, headers: { Authorization } }`)은 Antigravity의 MCP 문서를 따랐고, 실행 중인 Antigravity로는 확인하지 않았어요.",
-  "harness-plan.antigravityRules": "규칙은 프로필 폴더의 전역 GEMINI.md에 넣어요(IDE의 Customizations > Global에서 만드는 파일이에요)."
+  "harness-plan.antigravityRules": "규칙은 프로필 폴더의 전역 GEMINI.md에 넣어요(IDE의 Customizations > Global에서 만드는 파일이에요).",
+  "harness-step.mcpNotWritten": "MCP 항목은 쓰지 않아요",
+  "harness-step.mcpUnchanged": "MCP 항목은 그대로예요",
+  "harness-step.mcpLeft": "MCP 항목은 그대로 둬요",
+  "harness-step.blockLeft": "brain-first 블록은 그대로 둬요",
+  "harness-step.blockUnchanged": "brain-first 블록은 그대로예요",
+  "harness-step.officialBlockKept": "gbrain이 넣은 블록은 유지해요",
+  "harness-step.officialEntryKept": "gbrain이 넣은 항목은 유지해요",
+  "harness-step.gbrainMcpNotWritten": "gbrain MCP 항목은 쓰지 않아요",
+  "harness-step.existingMcpLeft": "이미 있는 gbrain MCP 항목은 건드리지 않아요",
+  "harness-step.gbrainMcpLeft": "gbrain MCP 항목은 건드리지 않아요",
+  "harness-step.gbrainMcpInPlace": "gbrain MCP 항목이 이미 들어 있어요",
+  "harness-step.extensionNotAdded": "확장은 추가하지 않아요 (프롬프트마다 회상이 두 번 실행돼요)",
+  "harness-step.extensionLeft": "gbrain-dock 확장은 건드리지 않아요",
+  "harness-step.extensionInPlace": "gbrain-dock 확장이 이미 들어 있어요",
+  "harness-step.rulesLeft": "규칙 블록은 건드리지 않아요",
+  "harness-step.rulesInPlace": "규칙 블록이 이미 들어 있어요",
+  "harness-step.existingRulesLeft": "이미 있는 gbrain 규칙은 건드리지 않아요"
 }

@@ -296,12 +296,12 @@ function entryFor(kind: Kind, url: string, token: string): unknown {
 function mcpStep(ctx: HarnessCtx, inspection: Inspection, op: Operation): Step {
   const token = ctx.mcp.token;
   const path = inspection.mcpPath;
-  if (token === null) return { op: "skip", item: ITEM.mcp, path, reason: m("harness-plan.noTokenOmp"), summary: "gbrain MCP entry not written" };
+  if (token === null) return { op: "skip", item: ITEM.mcp, path, reason: m("harness-plan.noTokenOmp"), summary: m("harness-step.gbrainMcpNotWritten") };
   if (inspection.mcp.state === "foreign" && op === "replace") return replaceOwnEntryStep(path, entryFor(inspection.kind, ctx.mcp.url, token));
-  if (inspection.mcp.state === "foreign") return { op: "skip", item: ITEM.mcp, path, reason: m("harness-plan.foreignEntry"), summary: "existing gbrain MCP entry left alone" };
-  if (inspection.mcp.state === "modified") return { op: "skip", item: ITEM.mcp, path, reason: m("harness-plan.editedSince"), summary: "gbrain MCP entry left alone" };
+  if (inspection.mcp.state === "foreign") return { op: "skip", item: ITEM.mcp, path, reason: m("harness-plan.foreignEntry"), summary: m("harness-step.existingMcpLeft") };
+  if (inspection.mcp.state === "modified") return { op: "skip", item: ITEM.mcp, path, reason: m("harness-plan.editedSince"), summary: m("harness-step.gbrainMcpLeft") };
   const entry = entryFor(inspection.kind, ctx.mcp.url, token);
-  if (inspection.mcp.state === "managed" && jsonEqual(inspection.mcp.current, entry)) return { op: "skip", item: ITEM.mcp, path, isAlreadyInPlace: true, reason: m("harness-plan.alreadyInPlace"), summary: "gbrain MCP entry already in place" };
+  if (inspection.mcp.state === "managed" && jsonEqual(inspection.mcp.current, entry)) return { op: "skip", item: ITEM.mcp, path, isAlreadyInPlace: true, reason: m("harness-plan.alreadyInPlace"), summary: m("harness-step.gbrainMcpInPlace") };
   return { op: "json_set", path, pointer: MCP_POINTER, value: entry, item: ITEM.mcp, summary: "set mcpServers.gbrain to the local gbrain HTTP server" };
 }
 
@@ -312,15 +312,15 @@ function extensionStep(inspection: Inspection): Step {
       item: ITEM.extension,
       path: inspection.foreignExtensions[0].path,
       reason: m("harness-plan.foreignExtension", { names: inspection.foreignExtensions.map((file) => file.name).join(", ") }),
-      summary: "managed extension not added (it would recall twice per prompt)",
+      summary: m("harness-step.extensionNotAdded"),
     };
   }
   const extensionState = fileState(inspection.receipt, inspection.extensionPath);
   if (extensionState === "modified") {
-    return { op: "skip", item: ITEM.extension, path: inspection.extensionPath, reason: m("harness-plan.editedSince"), summary: "managed extension left alone" };
+    return { op: "skip", item: ITEM.extension, path: inspection.extensionPath, reason: m("harness-plan.editedSince"), summary: m("harness-step.extensionLeft") };
   }
   if (extensionState === "managed" && readText(inspection.extensionPath) === inspection.desiredExtension) {
-    return { op: "skip", item: ITEM.extension, path: inspection.extensionPath, isAlreadyInPlace: true, reason: m("harness-plan.alreadyInPlace"), summary: "managed extension already in place" };
+    return { op: "skip", item: ITEM.extension, path: inspection.extensionPath, isAlreadyInPlace: true, reason: m("harness-plan.alreadyInPlace"), summary: m("harness-step.extensionInPlace") };
   }
   const summary = "write the gbrain extension (recall + session capture)";
   return { op: "file_write", path: inspection.extensionPath, content: inspection.desiredExtension, item: ITEM.extension, summary };
@@ -328,11 +328,11 @@ function extensionStep(inspection: Inspection): Step {
 
 function rulesStep(inspection: Inspection): Step {
   const path = inspection.agentsPath;
-  if (inspection.rules.state === "modified") return { op: "skip", item: ITEM.rules, path, reason: m("harness-plan.blockEdited"), summary: "rules block left alone" };
+  if (inspection.rules.state === "modified") return { op: "skip", item: ITEM.rules, path, reason: m("harness-plan.blockEdited"), summary: m("harness-step.rulesLeft") };
   const record = inspection.receipt?.items.find((item) => item.kind === "block" && item.id === BRAIN_FIRST_BLOCK_ID);
-  if (inspection.rules.state === "managed" && record?.kind === "block" && record.sha256 === sha256(normalizeBody(inspection.desiredRules))) return { op: "skip", item: ITEM.rules, path, isAlreadyInPlace: true, reason: m("harness-plan.alreadyInPlace"), summary: "rules block already in place" };
+  if (inspection.rules.state === "managed" && record?.kind === "block" && record.sha256 === sha256(normalizeBody(inspection.desiredRules))) return { op: "skip", item: ITEM.rules, path, isAlreadyInPlace: true, reason: m("harness-plan.alreadyInPlace"), summary: m("harness-step.rulesInPlace") };
   if (inspection.rules.state === "absent" && inspection.rules.foreign) {
-    return { op: "skip", item: ITEM.rules, path, reason: m("harness-plan.foreignSection", { heading: inspection.rules.foreign.heading }), summary: "existing gbrain rules left alone" };
+    return { op: "skip", item: ITEM.rules, path, reason: m("harness-plan.foreignSection", { heading: inspection.rules.foreign.heading }), summary: m("harness-step.existingRulesLeft") };
   }
   return { op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body: inspection.desiredRules, item: ITEM.rules, summary: "add the brain-first rules block to AGENTS.md" };
 }

@@ -165,13 +165,13 @@ async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
 function mcpSteps(ctx: HarnessCtx, ins: Inspection, op: Operation): Step[] {
   const path = ins.paths.mcp;
   const want = desiredEntry(ctx);
-  const skip = (reason: string, summary = "MCP entry not written"): Step[] => [{ op: "skip", item: ITEM_MCP, path, reason, summary }];
+  const skip = (reason: string, summary = m("harness-step.mcpNotWritten")): Step[] => [{ op: "skip", item: ITEM_MCP, path, reason, summary }];
   if (!want) return skip(m("harness-plan.noToken"));
   if (ins.readState === "invalid") return skip(m("harness-plan.fileInvalid", { file: "mcp_config.json", format: "JSON" }));
-  if (ins.mcp === "modified") return skip(m("harness-plan.entryEdited"), "MCP entry left as is");
+  if (ins.mcp === "modified") return skip(m("harness-plan.entryEdited"), m("harness-step.mcpLeft"));
   if (ins.mcp === "foreign" && op === "replace") return [replaceOwnEntryStep(path, want)];
-  if (ins.mcp === "foreign") return skip(m("harness-plan.foreignPresent"), "MCP entry left as is");
-  if (ins.mcp === "managed" && jsonEqual(ins.current, want)) return skip(m("harness-plan.upToDate"), "MCP entry unchanged");
+  if (ins.mcp === "foreign") return skip(m("harness-plan.foreignPresent"), m("harness-step.mcpLeft"));
+  if (ins.mcp === "managed" && jsonEqual(ins.current, want)) return skip(m("harness-plan.upToDate"), m("harness-step.mcpUnchanged"));
   return [{ op: "json_set", path, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.mcp === "absent" ? "add mcpServers.gbrain (HTTP, serverUrl)" : "update mcpServers.gbrain" }];
 }
 
@@ -179,10 +179,10 @@ function rulesSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
   const path = ins.paths.rules;
   const body = instructionsBody(ctx);
   const skip = (reason: string, summary: string): Step[] => [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason, summary }];
-  if (ins.rules === "official") return skip(m("harness-plan.officialBlock"), "official block kept");
-  if (ins.rules === "modified") return skip(m("harness-plan.blockEdited"), "brain-first block left as is");
+  if (ins.rules === "official") return skip(m("harness-plan.officialBlock"), m("harness-step.officialBlockKept"));
+  if (ins.rules === "modified") return skip(m("harness-plan.blockEdited"), m("harness-step.blockLeft"));
   const current = findBlock(readText(path) ?? "", BRAIN_FIRST_BLOCK_ID, "html");
-  if (ins.rules === "managed" && current && normalizeBody(current.body) === normalizeBody(body)) return skip(m("harness-plan.upToDate"), "brain-first block unchanged");
+  if (ins.rules === "managed" && current && normalizeBody(current.body) === normalizeBody(body)) return skip(m("harness-plan.upToDate"), m("harness-step.blockUnchanged"));
   return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: ins.rules === "absent" ? "add gbrain-dock's brain-first block to GEMINI.md" : "refresh gbrain-dock's brain-first block" }];
 }
 

@@ -247,13 +247,13 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
 
   // MCP entry
   const want = desiredEntry(ctx);
-  if (!want) steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.noToken"), summary: "MCP entry not written" });
-  else if (ins.mcp.readState === "invalid") steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.userConfigInvalid"), summary: "MCP entry not written" });
-  else if (ins.mcp.state === "modified") steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.entryEdited"), summary: "MCP entry left as is" });
-  else if (ins.mcp.state === "managed" && jsonEqual(ins.mcp.current, want)) steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.upToDate"), summary: "MCP entry unchanged" });
+  if (!want) steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.noToken"), summary: m("harness-step.mcpNotWritten") });
+  else if (ins.mcp.readState === "invalid") steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.userConfigInvalid"), summary: m("harness-step.mcpNotWritten") });
+  else if (ins.mcp.state === "modified") steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.entryEdited"), summary: m("harness-step.mcpLeft") });
+  else if (ins.mcp.state === "managed" && jsonEqual(ins.mcp.current, want)) steps.push({ op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.upToDate"), summary: m("harness-step.mcpUnchanged") });
   else if (ins.mcp.state === "foreign") {
     // Only the replace operation (the user pressed the button for this profile) takes over the user's own entry
-    steps.push(op === "replace" ? replaceOwnEntryStep(profile.userConfig, want) : { op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.foreignPresent"), summary: "MCP entry left as is" });
+    steps.push(op === "replace" ? replaceOwnEntryStep(profile.userConfig, want) : { op: "skip", item: ITEM_MCP, path: profile.userConfig, reason: m("harness-plan.foreignPresent"), summary: m("harness-step.mcpLeft") });
   }
   else steps.push({ op: "json_set", path: profile.userConfig, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.mcp.state === "absent" ? "add mcpServers.gbrain (HTTP)" : "update mcpServers.gbrain" });
 
@@ -261,11 +261,11 @@ async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Pla
   const body = blockBody(ctx);
   if (ins.block.dock && ins.block.dock !== "absent") {
     const currentBlock = findBlock(readText(profile.claudeMd) ?? "", BRAIN_FIRST_BLOCK_ID, "html");
-    if (ins.block.dock === "modified") steps.push({ op: "skip", item: ITEM_INSTRUCTIONS, path: profile.claudeMd, reason: m("harness-plan.blockEdited"), summary: "brain-first block left as is" });
-    else if (currentBlock && normalizeBody(currentBlock.body) === normalizeBody(body)) steps.push({ op: "skip", item: ITEM_INSTRUCTIONS, path: profile.claudeMd, reason: m("harness-plan.upToDate"), summary: "brain-first block unchanged" });
+    if (ins.block.dock === "modified") steps.push({ op: "skip", item: ITEM_INSTRUCTIONS, path: profile.claudeMd, reason: m("harness-plan.blockEdited"), summary: m("harness-step.blockLeft") });
+    else if (currentBlock && normalizeBody(currentBlock.body) === normalizeBody(body)) steps.push({ op: "skip", item: ITEM_INSTRUCTIONS, path: profile.claudeMd, reason: m("harness-plan.upToDate"), summary: m("harness-step.blockUnchanged") });
     else steps.push({ op: "block_upsert", path: profile.claudeMd, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: "refresh gbrain-dock's brain-first block" });
   } else if (ins.block.hasOfficial && !(ctx.refreshOfficial && ins.block.officialByDock)) {
-    steps.push({ op: "skip", item: ITEM_INSTRUCTIONS, path: profile.claudeMd, reason: m("harness-plan.officialBlock"), summary: "official block kept" });
+    steps.push({ op: "skip", item: ITEM_INSTRUCTIONS, path: profile.claudeMd, reason: m("harness-plan.officialBlock"), summary: m("harness-step.officialBlockKept") });
   } else {
     const launcher = gbrainLauncher(ctx);
     if (launcher && ctx.gbrain.locate()) {

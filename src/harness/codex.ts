@@ -270,19 +270,19 @@ export function instructionsBody(ctx: HarnessCtx): string {
 
 function mcpSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
   const path = ins.paths.config;
-  const skip = (reason: string, summary = "MCP entry not written"): Step[] => [{ op: "skip", item: ITEM_MCP, path, reason, summary }];
+  const skip = (reason: string, summary = m("harness-step.mcpNotWritten")): Step[] => [{ op: "skip", item: ITEM_MCP, path, reason, summary }];
   if (!ctx.mcp.token) return skip(m("harness-plan.noToken"));
   if (ins.config.state === "invalid") return skip(m("harness-plan.fileInvalid", { file: "config.toml", format: "TOML" }));
-  if (ins.dockBlock === "modified") return skip(m("harness-plan.blockEditedSince"), "MCP entry left as is");
-  if (ins.mcp === "official") return skip(m("harness-plan.officialEntry"), "official entry kept");
+  if (ins.dockBlock === "modified") return skip(m("harness-plan.blockEditedSince"), m("harness-step.mcpLeft"));
+  if (ins.mcp === "official") return skip(m("harness-plan.officialEntry"), m("harness-step.officialEntryKept"));
 
   const body = mcpBlockBody(ctx.mcp.url, ctx.mcp.token);
   const text = ins.config.state === "ok" ? ins.config.text : "";
   const current = findBlock(text, MCP_BLOCK_ID, "hash");
   const isForeign = ins.findings.some((f) => f.item === ITEM_MCP && f.state === "foreign");
 
-  if (isForeign) return skip(m("harness-plan.foreignTable"), "MCP entry left as is");
-  if (current && normalizeBody(current.body) === normalizeBody(body)) return skip(m("harness-plan.upToDate"), "MCP entry unchanged");
+  if (isForeign) return skip(m("harness-plan.foreignTable"), m("harness-step.mcpLeft"));
+  if (current && normalizeBody(current.body) === normalizeBody(body)) return skip(m("harness-plan.upToDate"), m("harness-step.mcpUnchanged"));
   const next = simulateUpsert(text, body);
   const problem = checkResult(next, ctx.mcp.url);
   if (problem) return skip(m("harness-plan.refused", { problem }));
@@ -294,11 +294,11 @@ function instructionSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
   const body = instructionsBody(ctx);
   if (ins.dockInstructions !== "absent") {
     const currentBlock = findBlock(readText(path) ?? "", BRAIN_FIRST_BLOCK_ID, "html");
-    if (ins.dockInstructions === "modified") return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: m("harness-plan.blockEdited"), summary: "brain-first block left as is" }];
-    if (currentBlock && normalizeBody(currentBlock.body) === normalizeBody(body)) return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: m("harness-plan.upToDate"), summary: "brain-first block unchanged" }];
+    if (ins.dockInstructions === "modified") return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: m("harness-plan.blockEdited"), summary: m("harness-step.blockLeft") }];
+    if (currentBlock && normalizeBody(currentBlock.body) === normalizeBody(body)) return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: m("harness-plan.upToDate"), summary: m("harness-step.blockUnchanged") }];
     return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: "refresh gbrain-dock's brain-first block" }];
   }
-  if (ins.hasOfficialInstructions && !(ctx.refreshOfficial && ins.hasOfficialRunInReceipt)) return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: m("harness-plan.officialBlock"), summary: "official block kept" }];
+  if (ins.hasOfficialInstructions && !(ctx.refreshOfficial && ins.hasOfficialRunInReceipt)) return [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason: m("harness-plan.officialBlock"), summary: m("harness-step.officialBlockKept") }];
   // Without --gbrain-bin gbrain writes the gbrain on PATH into the hook, which in an isolated run is the account's own.
   // Not on Windows: Codex there cannot run gbrain's hook, so none is asked for.
   const launcher = process.platform === "win32" ? null : gbrainLauncher(ctx);

@@ -5,10 +5,11 @@
 // The data stays unless chosen: --remove-data (gbrain-dock settings, API key, logs), --remove-brain (saved pages and memories),
 // --remove-ollama (Ollama and models). --ask opens a window to choose them (what the Uninstall button of Apps & features runs).
 
+import { makeAppLog } from "../core/app-log.ts";
 import { sessionCopiesRoot } from "../maintenance/session-copies.ts";
 import { runRecordedStep, startAction, type Action } from "../core/action-log.ts";
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { join, win32 } from "node:path";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
@@ -21,6 +22,7 @@ import { bunPathRecordPath, removeBunPath, type BunPathDeps } from "../core/bun-
 import { readShellPathRecord, removeShellPath } from "../core/shell-path.ts";
 import { isSameFile } from "../core/same-file.ts";
 import { installLayout } from "../core/update.ts";
+import { moveBrainsAside, putBackCopiedBrains } from "../uninstall/brain-aside.ts";
 import { headlessCommand } from "../core/headless.ts";
 import { removeUninstallEntry } from "../core/uninstall-entry.ts";
 import { removeStartMenuShortcut } from "../core/start-menu-shortcut.ts";
@@ -61,6 +63,8 @@ export interface UninstallDeps {
   removeDir?: (dir: string) => void;
   /** Removes the stored keys and passwords (tests pass a recorder: the Keychain is the real user's). */
   deleteSecrets?: (ctx: Ctx, keep?: readonly SecretName[]) => Promise<void>;
+  /** Renames a brain folder aside (tests pass a failing one). */
+  renameBrain?: typeof renameSync;
   /** Dumps Dock's own database before it goes (tests pass a recorder). */
   backUpDatabase?: (ctx: Ctx, folder: string) => Promise<void>;
   /** Deletes the installed files; the default waits for this process to exit when it runs from the installed exe. */
@@ -150,7 +154,7 @@ async function stopOtherInstances(ctx: Ctx, dir: string, platform: Platform, bun
   if (!platform.isWindows) return;
   const script = "Get-Process -Name 'gbrain-dock*' -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne [int]$env:GBRAIN_DOCK_SELF -and $_.Path -and ((Split-Path -Parent $_.Path) -ieq $env:GBRAIN_DOCK_DIR) } | Stop-Process -Force";
   const [command, ...args] = powershellArgs(script);
-  const child = Bun.spawn([command, ...args], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, env: { ...ctx.env, GBRAIN_DOCK_SELF: String(process.pid), GBRAIN_DOCK_DIR: dir } });
+  const child = Bun.spawn([command, ...args], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, timeout: STOP_LIMIT_MS, env: { ...ctx.env, GBRAIN_DOCK_SELF: String(process.pid), GBRAIN_DOCK_DIR: dir } });
   await child.exited;
 }
 
@@ -160,14 +164,26 @@ async function stopOllama(ctx: Ctx, dirs: string[], platform: Platform, stopProc
   if (!platform.isWindows) return;
   const script = "$dirs = $env:GBRAIN_DOCK_DIRS -split '\\|'; Get-Process -Name 'ollama*' -ErrorAction SilentlyContinue | Where-Object { $path = $_.Path; $path -and ($dirs | Where-Object { $path.StartsWith($_ + '\\', [StringComparison]::OrdinalIgnoreCase) }) } | Stop-Process -Force";
   const [command, ...args] = powershellArgs(script);
-  const child = Bun.spawn([command, ...args], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, env: { ...ctx.env, GBRAIN_DOCK_DIRS: dirs.join("|") } });
+  const child = Bun.spawn([command, ...args], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, timeout: STOP_LIMIT_MS, env: { ...ctx.env, GBRAIN_DOCK_DIRS: dirs.join("|") } });
   await child.exited;
 }
 
-/** Deletes a folder; on Windows through cmd rmdir, which copes with the very long and deep paths the download caches have. */
+/** The longest one folder may take to delete: a held file must end the step, not stall it. */
+const REMOVE_LIMIT_MS = 180_000;
+/** The longest a PowerShell helper that ends processes may take. */
+const STOP_LIMIT_MS = 30_000;
+
+/**
+ * Deletes a folder; on Windows through cmd rmdir, which copes with the very long and deep paths the download caches have.
+ * What rmdir leaves goes through rmSync in a process of its own: on a held file rmSync can run for ever.
+ */
 function removeFolder(dir: string): void {
-  if (process.platform === "win32" && existsSync(dir)) Bun.spawnSync(["cmd.exe", "/c", "rmdir", "/s", "/q", dir], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true });
-  rmSync(dir, { recursive: true, force: true });
+  if (process.platform !== "win32") return rmSync(dir, { recursive: true, force: true });
+  if (existsSync(dir)) Bun.spawnSync(["cmd.exe", "/c", "rmdir", "/s", "/q", dir], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, timeout: REMOVE_LIMIT_MS });
+  if (!existsSync(dir)) return;
+  const script = 'require("node:fs").rmSync(process.env.GBRAIN_DOCK_REMOVE, { recursive: true, force: true })';
+  Bun.spawnSync([process.execPath, "-e", script], { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, timeout: REMOVE_LIMIT_MS / 3, env: { ...process.env, BUN_BE_BUN: "1", GBRAIN_DOCK_REMOVE: dir } });
+  if (existsSync(dir)) throw new DockError("files_in_use", `${dir} could not be deleted: a program holds something in it`);
 }
 
 export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: UninstallDeps = {}): Promise<CommandResult> {
@@ -216,6 +232,8 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
     choices = answer;
   }
   choices = { ...choices, ollama: choices.ollama && ollamaOwned };
+  // A cut uninstall may have left a brain under its copying name: it is planned for under its own
+  const earlierAppeared = ctx.apply ? putBackCopiedBrains([ctx.gbrainHome, dockBrainHome(ctx)]).flatMap(({ dir, setAside }) => (setAside ? [{ dir, setAside }] : [])) : [];
   // One plan for the command, the settings screen and the Apps & features window (delete list, keep list with reasons, backup)
   const view = await buildUninstallPlan(ctx, choices, planDeps);
   const plan = { ...describe(choices, view), plan: view };
@@ -239,7 +257,18 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   };
   // Dock stops first: a page saved while the copy is made would be in neither the copy nor what is left
   const isServeStopped = await attempt("serve", () => (deps.stopServe ?? (async (c) => void (await serveCommand({ ...c, apply: true }, { command: "serve", positionals: [], flags: { stop: true } } as unknown as ParsedArgs))))(ctx));
-  if (view.backup.isNeeded) await runRecordedStep(record, "backup", () => runBackup(view.backup));
+  // A brain something holds is not copied or removed, and nothing else has changed yet. The copy is made while the
+  // folders have another name, so nothing can write to them meanwhile
+  const copying = isServeStopped ? await moveBrainsAside(view.brainDeleteDirs, "copying", deps.renameBrain) : null;
+  try {
+    if (view.backup.isNeeded) await runRecordedStep(record, "backup", () => runBackup(view.backup, copying?.at));
+  } finally {
+    // Also logged: a backup that fails ends the command before the problems are shown
+    for (const appeared of [...earlierAppeared, ...(copying?.putBack() ?? [])]) {
+      makeAppLog(ctx).info("uninstall", `a folder a program made under the brain's name is kept at ${appeared.setAside} (brain: ${appeared.dir})`);
+      problems.push(m("uninstall.brainAppeared", { ...appeared }));
+    }
+  }
   // The database is dumped, not copied: a running server's folder would not open again. Failing stops here, nothing deleted
   const databaseSource = view.backup.sources.find((source) => source.label === "database");
   if (databaseSource) await runRecordedStep(record, "database dump", () => (deps.backUpDatabase ?? backUpPrivateDatabase)(ctx, join(view.backup.dir, "database")));
@@ -269,9 +298,13 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   if (choices.ollama) for (const dir of ollamaDirs) await attempt(`ollama ${dir}`, async () => removeDir(dir));
   // Only a brain gbrain-dock created goes; the plan keeps any other, whatever was asked
   // A Dock that did not stop may still hold it open: the copy may be half a brain, so the brain stays
-  const brainDeleteDirs = isServeStopped ? view.brainDeleteDirs : [];
+  let brainDeleteDirs = isServeStopped ? view.brainDeleteDirs : [];
   if (!isServeStopped) for (const dir of view.brainDeleteDirs) problems.push(`brain: kept, ${dir}: Dock could not be stopped; run the uninstall again`);
-  for (const dir of brainDeleteDirs) await attempt(`brain ${dir}`, async () => removeDir(dir));
+  let deleting: string[] = [];
+  const isBrainFree = await attempt("brain", async () => void (deleting = (await moveBrainsAside(brainDeleteDirs, "deleting", deps.renameBrain)).moved));
+  // Held since the copy: every brain folder stays as it is
+  if (!isBrainFree) brainDeleteDirs = [];
+  for (const dir of deleting) await attempt(`brain ${dir}`, async () => removeDir(dir));
   // Settings go without the backups folder unless it was chosen too, and without the brain folder kept inside the state folder
   // unless the plan lists it for deletion (both can hold the only copy)
   // Dock's own database goes only with the data, after its server has stopped

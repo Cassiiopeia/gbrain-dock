@@ -1385,6 +1385,7 @@
   "update.rollbackResult.kept": "以前のバージョンが動作しなかったため、すべて復元前の状態のままです。そのまま使えます。",
   "update.rollbackResult.notRestored": "復元に失敗し、前の状態を自動では戻せませんでした。バックアップは残っています。まず「以前のバージョンに戻す」を押してください。解決しない場合は、フィードバックを送ってください。",
   "update.rollbackResult.notRestoredNoRollback": "復元に失敗し、前の状態を自動では戻せませんでした。バックアップは残っています。下のボタンからお知らせください。",
+  "update.result.waitingForHolder": "別のプログラムが gbrain のファイルを使用しているため、中断した更新をまだ元に戻せていません。戻すまで検索は停止します。そのプログラムを閉じて、GBrain-Dock をもう一度起動してください。",
   "update.result.noDatabaseBackup": "アップデートは開始されておらず、何も変更されていません。PostgreSQL データベースをバックアップできません。",
   "update.result.databaseBackupFailed": "データベースのバックアップに失敗しました。理由は詳細で確認できます。",
   "update.result.installTools": "インストール: macOS は “brew install postgresql@{needed}”、Windows は postgresql.org のインストーラー。",

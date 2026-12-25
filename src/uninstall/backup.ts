@@ -118,7 +118,7 @@ export function assertCopied(from: string, to: string): void {
 }
 
 /** Copies every source into the backup folder (readable by the user only). */
-export function runBackup(plan: BackupPlan): void {
+export function runBackup(plan: BackupPlan, at: (path: string) => string = (path) => path): void {
   mkdirSync(plan.dir, { recursive: true, mode: 0o700 });
   try {
     chmodSync(plan.dir, 0o700);
@@ -129,9 +129,10 @@ export function runBackup(plan: BackupPlan): void {
     // Set-aside folders share a label: each keeps its own name
     const target = join(plan.dir, source.label === "set-aside" ? basename(source.from) : source.label);
     // a linked brain folder: what it points at is copied, not the link
-    if (source.only === null) cpSync(realpathSync(source.from), target, copyOptions);
-    else for (const name of source.only) cpSync(join(source.from, name), join(target, name), copyOptions);
+    const from = at(source.from);
+    if (source.only === null) cpSync(realpathSync(from), target, copyOptions);
+    else for (const name of source.only) cpSync(at(join(source.from, name)), join(target, name), copyOptions);
     // A brain is deleted on the strength of this copy
-    if (source.only === null) assertCopied(source.from, target);
+    if (source.only === null) assertCopied(from, target);
   }
 }

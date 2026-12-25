@@ -1385,6 +1385,7 @@
   "update.rollbackResult.kept": "上一版本无法运行，已保持回滚前的状态。可继续使用。",
   "update.rollbackResult.notRestored": "回滚失败，且无法自动恢复之前的状态。备份仍然保留。请先点“回滚到上一版本”。如果仍然无效，请发送反馈。",
   "update.rollbackResult.notRestoredNoRollback": "回滚失败，且无法自动恢复之前的状态。备份仍然保留。请用下面的按钮告诉我们。",
+  "update.result.waitingForHolder": "另一个程序正在使用 gbrain 的文件，因此尚未撤销中断的更新。在撤销之前搜索处于关闭状态。请关闭该程序后重新启动 GBrain-Dock。",
   "update.result.noDatabaseBackup": "更新未开始，没有任何更改：无法备份 PostgreSQL 数据库。",
   "update.result.databaseBackupFailed": "数据库备份失败。原因见详细信息。",
   "update.result.installTools": "安装：macOS 运行“brew install postgresql@{needed}”，Windows 使用 postgresql.org 的安装程序。",

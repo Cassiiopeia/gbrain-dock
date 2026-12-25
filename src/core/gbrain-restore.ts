@@ -155,7 +155,7 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
     // Back to the folders as they were; the reason is rethrown with what could not be undone
     const left = await undoSwaps(swaps, move, remove);
     for (const { live } of parts) if (existsSync(incomingPath(live))) discardCopy(ctx, incomingPath(live), remove);
-    throw new Error([errorMessage(e), ...left].join("; "));
+    throw new Error([errorMessage(e), ...left].join("; "), { cause: e });
   }
   // Verified: the set-aside copies can go, except a brain the caller keeps
   for (const { live, aside } of swaps) {

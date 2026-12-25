@@ -237,6 +237,9 @@ export async function renderSettings(root, ctx) {
       bindSettingsForm();
       bindResetSection(element);
       root.querySelector("#settings-custom-setup").innerHTML = customSetupSectionHtml(settings.customSetup);
+      // The row's wording depends on the computer, which only the loaded settings tell
+      root.querySelector("#settings-uninstall").innerHTML = uninstallSectionHtml(settings.platform);
+      bindUninstallSection(root);
       applyCustomSetupLocks(root, settings.customSetup);
     },
   });

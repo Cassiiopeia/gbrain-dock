@@ -79,13 +79,24 @@ function findOnPage(turns: readonly AnsweredTurn[], blocks: readonly StoredBlock
 	let lastKey: string | null = null;
 	for (const block of blocks) {
 		const isSameQuestion = (turn: AnsweredTurn) => !keys.has(turn.key) && comparable(clip(turn.user, CAPTURE_USER_MAX_CHARS)) === comparable(block.user);
-		const hasSameAnswer = (turn: AnsweredTurn) => comparable(turn.answer).startsWith(comparable(block.answer));
-		// The same words can be asked twice: in order with this answer first. Off time brought in later sits at the
-		// end of the page although it was said earlier, so a block out of order is still its turn
-		let found = turns.findIndex((turn, index) => index >= from && isSameQuestion(turn) && hasSameAnswer(turn));
-		if (found < 0) found = turns.findIndex((turn, index) => index >= from && isSameQuestion(turn));
-		if (found < 0) found = turns.findIndex(turn => isSameQuestion(turn) && hasSameAnswer(turn));
-		if (found < 0) found = turns.findIndex(isSameQuestion);
+		// The answer as a block stores it, or a long one (cut on the page) never compares as the same
+		const storedAnswer = (turn: AnsweredTurn) => comparable(clip(SETTINGS.capture.maskSecrets ? maskSecrets(turn.answer) : turn.answer, CAPTURE_ASSISTANT_MAX_CHARS));
+		const answer = comparable(block.answer);
+		// The same words can be asked again, so the answer decides before the order does: off time brought in later
+		// sits at the end of the page although it was said earlier. Same answer > answer grown since > question only
+		const matchers = [
+			(turn: AnsweredTurn) => !!answer && storedAnswer(turn) === answer,
+			(turn: AnsweredTurn) => storedAnswer(turn).startsWith(answer),
+			() => true,
+		];
+		let found = -1;
+		for (const isMatch of matchers) {
+			const isCandidate = (turn: AnsweredTurn) => isSameQuestion(turn) && isMatch(turn);
+			// In order first, then anywhere
+			found = turns.findIndex((turn, index) => index >= from && isCandidate(turn));
+			if (found < 0) found = turns.findIndex(isCandidate);
+			if (found >= 0) break;
+		}
 		lastKey = found < 0 ? null : turns[found].key;
 		if (found < 0) unmatched++;
 		else {

@@ -165,11 +165,11 @@ export class AutoSaveService {
     const entries = core.withoutOffTurns(isWhole ? session.entries : onEntries, offPeriodsOf(ctx, ref.tool));
     const page = render({ ...session, entries });
     if (!page) return null;
-    // Never written over a page that holds more turns than this would
+    // A page that exists is written only when the new text holds all of it
     if (existing) {
       const stored = (await mcp.callTool("get_page", { slug: page.slug, include_content: true }, { missingOk: true })) as { content?: unknown } | null;
-      if (typeof stored?.content !== "string" || core.losesTurns(page, stored.content)) {
-        this.log(`automatic saving left one ${ref.slugTool} page as it is: writing it would drop stored turns (${page.slug})`);
+      if (typeof stored?.content !== "string" || !core.holdsStoredText(page.content, stored.content)) {
+        this.log(`automatic saving left one ${ref.slugTool} page as it is: the new text does not hold what is stored (${page.slug})`);
         return null;
       }
     }

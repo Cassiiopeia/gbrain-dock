@@ -312,12 +312,14 @@ function readOffPeriods(): OffPeriod[] {
 	}
 }
 
-/** Whether writing `page` over the stored content would leave turns out. A body that cannot be read counts as yes. */
-function losesTurns(page: { content: string; dropped: number }, storedContent: string): boolean {
-	const stored = storedPageUserTexts(storedContent);
-	const next = storedPageUserTexts(page.content);
-	// The size limit drops the oldest turns by itself
-	return page.dropped === 0 && (stored === null || next === null || next.length < stored.length);
+/** Whether `content` holds the turns of the stored page exactly as they are; only then may it replace it. */
+function holdsStoredText(content: string, storedContent: string): boolean {
+	const turnsText = (page: string) => {
+		const body = page.replace(/\r\n/g, "\n").replace(/<!-- timeline -->\n*/g, "");
+		const first = body.search(/^## /m);
+		return first < 0 ? "" : body.slice(first).trim();
+	};
+	return turnsText(content).includes(turnsText(storedContent));
 }
 
 // ---- session capture ----
@@ -331,7 +333,7 @@ interface SessionInfo {
 }
 
 /** One page per session (sessions/<tool>/<start date>/<session id>), rewritten whole after every cycle. */
-function sessionPage(tool: string, s: SessionInfo): { slug: string; content: string; dropped: number } | null {
+function sessionPage(tool: string, s: SessionInfo): { slug: string; content: string } | null {
 	const exchanges = sessionExchanges(s.entries);
 	if (!exchanges.length) return null;
 	if (SETTINGS.capture.shouldSkipNonConversations && sessionSkipReason(s.cwd, exchanges.map(e => e.user))) return null;
@@ -376,7 +378,7 @@ function sessionPage(tool: string, s: SessionInfo): { slug: string; content: str
 		"",
 		...blocks,
 	].join("\n");
-	return { slug, content, dropped: exchanges.length - blocks.length };
+	return { slug, content };
 }
 
 /** A save the server may still finish: the client gave up, the server failed for a moment, or the write is accepted but not committed yet. */
@@ -393,17 +395,16 @@ function makePageWriter() {
 	const written = new Map<string, { revision?: string; content: string }>();
 	let chain: Promise<void> = Promise.resolve();
 
-	async function upsert(c: Conn, slug: string, page: { content: string; dropped: number }, hasLeftOut: boolean): Promise<void> {
-		const content = page.content;
+	async function upsert(c: Conn, slug: string, content: string, hasLeftOut: boolean): Promise<void> {
 		let last = written.get(slug);
-		// Turns were left out: the stored page is read first and stays when it holds more
+		// Turns were left out: the stored page is read first and stays unless the new one holds it
 		if (hasLeftOut) {
 			const stored = await callTool(c, "get_page", { slug, include_content: true }, CAPTURE_TIMEOUT_MS).catch((err: unknown) => {
 				if (errorText(err).includes("not_found")) return null;
 				throw err;
 			});
 			if (isRecord(stored)) {
-				if (typeof stored.content !== "string" || losesTurns(page, stored.content)) return;
+				if (typeof stored.content !== "string" || !holdsStoredText(content, stored.content)) return;
 				last = { revision: typeof stored.revision === "string" ? stored.revision : undefined, content: stored.content };
 			}
 		}
@@ -439,7 +440,7 @@ function makePageWriter() {
 		written.set(slug, { revision: isRecord(result) && typeof result.revision === "string" ? result.revision : undefined, content });
 	}
 
-	return (c: Conn, slug: string, page: { content: string; dropped: number }, hasLeftOut: boolean, onError: (msg: string) => void) => {
-		chain = chain.then(() => upsert(c, slug, page, hasLeftOut)).catch(err => onError(fill(T.captureFailed, { reason: errorText(err) })));
+	return (c: Conn, slug: string, content: string, hasLeftOut: boolean, onError: (msg: string) => void) => {
+		chain = chain.then(() => upsert(c, slug, content, hasLeftOut)).catch(err => onError(fill(T.captureFailed, { reason: errorText(err) })));
 	};
 }

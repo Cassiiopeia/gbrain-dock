@@ -23,7 +23,7 @@ export interface SessionInfo {
   skippedLines?: number;
 }
 
-export type RenderPage = (tool: string, session: SessionInfo) => { slug: string; content: string; dropped: number } | null;
+export type RenderPage = (tool: string, session: SessionInfo) => { slug: string; content: string } | null;
 
 /** What the shared core template offers besides the page itself. */
 export interface SessionCore {
@@ -33,7 +33,7 @@ export interface SessionCore {
   /** User messages of a stored page body (after the front matter); [] when only the header is there, null when the layout is unknown. */
   storedPageUserTexts(body: string): string[] | null;
   withoutOffTurns(entries: readonly unknown[], periods: readonly { from: string; to: string | null }[]): unknown[];
-  losesTurns(page: { content: string; dropped: number }, storedContent: string): boolean;
+  holdsStoredText(content: string, storedContent: string): boolean;
 }
 
 let transpiled: string | null = null;
@@ -55,7 +55,7 @@ export function sessionCore(config: AppConfig): SessionCore {
     secretRules,
     languages: captureLanguageSettings(),
   };
-  const build = new Function("SETTINGS", "existsSync", "readFileSync", "basename", `${transpiled}\nreturn { sessionPage, sessionSkipReason, storedPageUserTexts, withoutOffTurns, losesTurns };`);
+  const build = new Function("SETTINGS", "existsSync", "readFileSync", "basename", `${transpiled}\nreturn { sessionPage, sessionSkipReason, storedPageUserTexts, withoutOffTurns, holdsStoredText };`);
   const core = build(settings, existsSync, readFileSync, basename) as SessionCore;
   cores.set(key, core);
   return core;

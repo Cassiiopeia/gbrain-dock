@@ -80,7 +80,7 @@ export default function gbrainMemory(pi: ExtensionAPI) {
 					entries: kept,
 				});
 				if (!page) return;
-				writePage(conn, page.slug, page, kept.length < branch.length, msg => warnOnce(ctx, msg));
+				writePage(conn, page.slug, page.content, kept.length < branch.length, msg => warnOnce(ctx, msg));
 			} catch {
 				/* a capture failure never blocks the session */
 			}

@@ -10,7 +10,7 @@ import {
   getPointer,
   jsonEqual,
   readJsonObject,
-  readText,
+  readTextToRewrite,
   setPointer,
   sha256,
   writeJsonAtomic,
@@ -89,7 +89,7 @@ function fileWrite(step: StepOf<"file_write">, run: StepRun): StepResult {
 function jsonSet(step: StepOf<"json_set">, run: StepRun): StepResult {
   const read = readJsonObject(step.path, { jsonc: step.jsonc });
   if (read.state === "invalid") return stepResult(step, "skipped_invalid", `not valid JSON (${read.error}); fix it by hand`);
-  const text = readText(step.path);
+  const text = readTextToRewrite(step.path);
   const doc = read.state === "ok" ? read.value : {};
   const current = getPointer(doc, step.pointer);
   const record = findJsonItem(run.receipt, step.path, step.pointer);
@@ -129,7 +129,7 @@ function jsonReplace(step: StepOf<"json_replace">, run: StepRun): StepResult {
   // Backup first: without a copy of the original nothing is written
   const backup = run.backup(step.path);
   if (!backup) return stepResult(step, "failed", "the backup could not be made; nothing was changed");
-  const text = readText(step.path);
+  const text = readTextToRewrite(step.path);
   setPointer(read.value, step.pointer, step.value);
   writeJsonAtomic(step.path, read.value, { indent: detectIndent(text), hasFinalNewline: text === null || text.endsWith("\n") });
   run.upsertItem({ kind: "json", item: step.item, path: step.path, pointer: step.pointer, jsonc: step.jsonc, sha256: jsonDigest(step.value), replaced: { backup } });
@@ -137,7 +137,7 @@ function jsonReplace(step: StepOf<"json_replace">, run: StepRun): StepResult {
 }
 
 function blockUpsert(step: StepOf<"block_upsert">, run: StepRun): StepResult {
-  const text = readText(step.path);
+  const text = readTextToRewrite(step.path);
   const record = findBlockItem(run.receipt, step.path, step.id);
   const nextSha = sha256(normalizeBody(step.body));
   const found = text === null ? null : findBlock(text, step.id, step.style);
@@ -216,7 +216,7 @@ function jsonRemove(step: StepOf<"json_remove">, run: StepRun): StepResult {
   // A file gbrain-dock created and nothing else lives in goes away, so disconnecting leaves the folder as it was.
   if (record.createdFile && isEmptyShell(read.value)) rmSync(step.path, { force: true });
   else {
-    const before = readText(step.path);
+    const before = readTextToRewrite(step.path);
     writeJsonAtomic(step.path, read.value, { indent: detectIndent(before), hasFinalNewline: before === null || before.endsWith("\n") });
   }
   run.dropItem(record);
@@ -227,7 +227,7 @@ function jsonRemove(step: StepOf<"json_remove">, run: StepRun): StepResult {
 function blockRemove(step: StepOf<"block_remove">, run: StepRun): StepResult {
   const record = findBlockItem(run.receipt, step.path, step.id);
   if (!record) return stepResult(step, "skipped", "not in receipt");
-  const text = readText(step.path);
+  const text = readTextToRewrite(step.path);
   const found = text === null ? null : findBlock(text, step.id, step.style);
   if (!found) {
     run.dropItem(record);

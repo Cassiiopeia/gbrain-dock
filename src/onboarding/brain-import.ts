@@ -1,7 +1,7 @@
 // Bring an existing brain over by COPY: plan (checks) > copy > verify against the source > undo ledger.
 // The source is never written or locked; it is only read, and a source in use blocks the run.
 
-import { cpSync, existsSync, readdirSync, rmSync, statfsSync, lstatSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, renameSync, rmSync, statfsSync, lstatSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DockError } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -24,7 +24,7 @@ export interface BrainImportLedger {
   source: string;
   target: string;
   copiedAt: string;
-  /** Files and bytes of the source when the copy was taken; the undo refuses to remove a target that is not the copy. */
+  /** Files and bytes of the copy as it was made. */
   fileCount: number;
   sizeBytes: number;
 }
@@ -90,18 +90,32 @@ export function applyBrainImport(ctx: Ctx, plan: BrainImportPlan, ledgerFolder: 
   return ledger;
 }
 
-/** Undo: removes only the copy (checked against the ledger), the source stays as it was. */
-export function undoBrainImport(ledgerFolder: string): string {
+/** The record of the copy to undo. Throws before anything changes when there is none, or the original brain is gone. */
+export function readImportToUndo(ledgerFolder: string): BrainImportLedger {
   const read = readJsonObject(join(ledgerFolder, LEDGER_FILE_NAME));
   if (read.state !== "ok") throw new DockError("nothing_to_undo", "no import is recorded");
   const ledger = read.value as unknown as BrainImportLedger;
   if (!existsSync(ledger.source)) throw new DockError("source_missing", `${ledger.source} is gone; the copy is kept`);
-  if (existsSync(ledger.target)) {
-    if (listFiles(ledger.target, () => false).length !== ledger.fileCount) throw new DockError("copy_changed", "the copy was used since it was made; it is kept, remove it by hand if you are sure");
-    rmSync(ledger.target, { recursive: true, force: true });
-  }
-  rmSync(join(ledgerFolder, LEDGER_FILE_NAME), { force: true });
-  return ledger.target;
+  return ledger;
+}
+
+/** The copy is never deleted: memories may have been saved in it since. Returns where it went; null when it was gone. */
+export function setImportedCopyAside(ledger: BrainImportLedger, now: Date): string | null {
+  if (!existsSync(ledger.target)) return null;
+  let aside = `${ledger.target}.gbrain-dock-undone-${stamp(now)}`;
+  for (let i = 2; existsSync(aside); i++) aside = `${ledger.target}.gbrain-dock-undone-${stamp(now)}-${i}`;
+  renameSync(ledger.target, aside);
+  return aside;
+}
+
+/** Last step of an undo: until then a cut undo can be run again. */
+export const forgetImport = (ledgerFolder: string): void => rmSync(join(ledgerFolder, LEDGER_FILE_NAME), { force: true });
+
+/** Sets the copy aside and drops the record; the source stays as it was. */
+export function undoBrainImport(ledgerFolder: string, now: Date = new Date()): string | null {
+  const aside = setImportedCopyAside(readImportToUndo(ledgerFolder), now);
+  forgetImport(ledgerFolder);
+  return aside;
 }
 
 export type SearchByMeaning = { isAvailable: true } | { isAvailable: false; reason: "embeddings-off" | "other-dimensions" };

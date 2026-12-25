@@ -28,6 +28,8 @@ export type FirstSetupProgress = ImportRunState;
 
 export interface FirstSetupUndone {
   removedCopy: boolean;
+  /** Where the copy was set aside; nothing deletes it. */
+  keptCopyFolder?: string | null;
   restoredTools: string[];
   keptTools: string[];
 }

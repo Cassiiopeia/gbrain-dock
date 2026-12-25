@@ -260,7 +260,7 @@ function bindGbrainUpdateActions() {
   gbCheckBtn?.addEventListener("click", () => updateAction(gbCheckBtn, "/api/gbrain/update/check", "{}", t("update.gbrainChecked")));
 
   const gbApplyBtn = document.getElementById("gb-apply");
-  gbApplyBtn?.addEventListener("click", () => startGbrainUpdate(gbApplyBtn, false));
+  gbApplyBtn?.addEventListener("click", () => startGbrainUpdate(gbApplyBtn));
 
   const gbRollbackBtn = document.getElementById("gb-rollback");
   gbRollbackBtn?.addEventListener("click", () => updateAction(gbRollbackBtn, "/api/gbrain/update/rollback", "{}", t("update.rollbackStarted")));

@@ -52,6 +52,8 @@ export interface GbrainUpdateResult {
   serverDownMs?: number | null;
   /** The phase that failed (install, migrate, start, verify, harness), set when a failed update was rolled back. */
   failedPhase?: string | null;
+  /** Set when the update stopped because the PostgreSQL database could not be backed up; reason as in BackupRefusal, null otherwise. */
+  databaseBackup?: { reason: string | null; values: Record<string, string | number> };
 }
 
 export interface GbrainUpdateState {
@@ -205,6 +207,8 @@ export function autoHoldReason(lastResult: GbrainUpdateResult | null, latest: Gb
   if (!lastResult || !latest) return null;
   // The engine could not be put back: installing any build on top of it could make it worse.
   if (isRestoreBroken(lastResult)) return "the last update could not be undone; automatic updates are paused";
+  // Only the person can decide to go on without that backup; automatic runs skip this build
+  if (lastResult.databaseBackup && isSameBuild(lastResult.to, latest)) return "the database cannot be backed up; update from the screen to choose what to do";
   // Could not start (nothing changed) or was rolled back (old version restored): the same build is tried again after a day, not never
   if (lastResult.action === "update" && (lastResult.state === "aborted" || lastResult.state === "rolled_back") && isSameBuild(lastResult.to, latest)) {
     const retryAt = new Date(Date.parse(lastResult.at) + RETRY_AFTER_FAILED_UPDATE_HOURS * 3_600_000);

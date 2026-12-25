@@ -24,7 +24,7 @@ import {
   runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, recordGbrainUpdate, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
 } from "../core/gbrain-update.ts";
-import { backUpBeforeUpdate } from "./gbrain-update-backup.ts";
+import { backUpBeforeUpdate, databaseBackupFailure } from "./gbrain-update-backup.ts";
 import { runRollback, type RollbackSteps } from "./gbrain-rollback-job.ts";
 import { abortedIfNotInstallable, refuseUnconfirmedWhileToolInUse, type UpdateJob, type UpdateRequest } from "./gbrain-update-precheck.ts";
 import { defaultHarnessSnapshot, reapplyHarness, verifyGbrain, type VerifyInput } from "./gbrain-verify.ts";
@@ -161,7 +161,7 @@ export class GbrainUpdater {
       this.progress = null;
       throw new DockError("harness_status_failed", `cannot read the harness status before the update: ${errorMessage(e)}`);
     }
-    const job = { token, bun, latest, spec, from: installed, harnessBefore, isUserRequested: opts.trigger === "manual" };
+    const job = { token, bun, latest, spec, from: installed, harnessBefore, isUserRequested: opts.trigger === "manual", isDatabaseBackupSkipped: opts.trigger === "manual" && opts.isDatabaseBackupSkipped === true };
     this.log(`gbrain update starting (${opts.trigger}): ${installed?.version ?? "?"} -> ${latest.version ?? latest.commit} (${channel})`);
     const done = this.settle(ctx, this.checkThenQueue(ctx, job, opts.trigger));
     return { started: this.status(), done };
@@ -303,13 +303,13 @@ export class GbrainUpdater {
     this.setPhase("backup", steps);
     let backup: GbrainBackup;
     try {
-      backup = await backUpBeforeUpdate(ctx, location, this.runner(ctx), steps);
+      backup = await backUpBeforeUpdate(ctx, location, this.runner(ctx), steps, job.isDatabaseBackupSkipped);
       steps.push(`backup ${backup.dir}`);
       const pruned = pruneBackups(ctx, KEEP_BACKUPS);
       if (pruned.length) steps.push(`pruned ${pruned.length} old backup(s)`);
     } catch (e) {
       // The backup moves nothing irreversibly: report that the install did not start.
-      return result("aborted", `backup failed, nothing was changed: ${errorMessage(e)}`);
+      return { ...result("aborted", `backup failed, nothing was changed: ${errorMessage(e)}`), ...databaseBackupFailure(e) };
     }
     try {
       this.setPhase("install", steps);

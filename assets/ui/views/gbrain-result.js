@@ -2,6 +2,7 @@
 // The raw engine line stays behind "Details".
 import { esc, reportProblem } from "../core.js";
 import { t } from "../i18n.js";
+import { askBeforeUpdatingWithoutDatabaseBackup } from "./gbrain-apply.js";
 
 /** The engine could not be put back: automatic updates are paused and rolling back comes first. */
 export const isRestoreBroken = (result) => result?.state === "failed" && (result.steps ?? []).some((step) => step.startsWith("restore failed"));
@@ -30,8 +31,18 @@ function restoredFactsHtml(result) {
   return `${reasonLine}${downtimeLine}`;
 }
 
+/** The update stopped before changing anything: why, how to fix it, and the person's way past it. */
+function databaseBackupHtml({ error, databaseBackup }) {
+  const why = databaseBackup.reason ? t(`backup.reason.${databaseBackup.reason}`, databaseBackup.values) : t("update.result.databaseBackupFailed");
+  const howToInstall = databaseBackup.reason === "noTools" ? `<div class="muted" style="margin-top:4px;">${t("update.result.installTools", databaseBackup.values)}</div>` : "";
+  return `<div class="result-note" style="margin-top:6px;">${t("update.result.noDatabaseBackup")} ${esc(why)}</div>${howToInstall}
+    <button id="gb-apply-without-backup" class="btn btn-sm" type="button" style="margin-top:6px;">${t("update.noDatabaseBackupBtn")}</button>
+    <details style="margin-top:4px;"><summary class="muted">${t("update.resultDetails")}</summary><div class="mono muted">${esc(error)}</div></details>`;
+}
+
 export function gbrainResultHtml(lastResult, canRollback, isRestoreNeeded = isRestoreBroken(lastResult)) {
   if (!lastResult?.error) return "";
+  if (lastResult.databaseBackup) return databaseBackupHtml(lastResult);
   const broken = isRestoreNeeded
     ? `<div class="muted" style="margin-top:4px;">${t("update.autoPaused")}</div><button id="gb-report" class="btn btn-sm" type="button" style="margin-top:6px;">${t("update.sendFeedback")}</button>`
     : "";
@@ -43,5 +54,7 @@ export function gbrainResultHtml(lastResult, canRollback, isRestoreNeeded = isRe
 
 /** Opens a feedback draft with the error filled in; the person reads and sends it, secrets are masked when the draft is built. */
 export function bindGbrainResult(lastResult) {
+  const withoutBackupButton = document.getElementById("gb-apply-without-backup");
+  withoutBackupButton?.addEventListener("click", () => askBeforeUpdatingWithoutDatabaseBackup(withoutBackupButton));
   document.getElementById("gb-report")?.addEventListener("click", () => reportProblem({ title: t("update.reportTitle"), body: lastResult.error }));
 }

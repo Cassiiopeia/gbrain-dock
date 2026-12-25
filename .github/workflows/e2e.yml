@@ -7,17 +7,21 @@ on:
     paths: ["src/**", "assets/**", "templates/**", "scripts/**", ".github/workflows/e2e.yml"]
   workflow_dispatch:
   pull_request:
+  # "closed" runs no job: it only cancels what the closed pull request left in the queue
+    types: [opened, synchronize, reopened, closed]
     paths: ["src/**", "assets/**", "templates/**", "scripts/**", ".github/workflows/e2e.yml"]
 
 permissions:
   contents: read
 
+# One run per pull request or branch; a newer one cancels the older, except on main
 concurrency:
-  group: e2e-${{ github.ref }}
-  cancel-in-progress: true
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   clean-install:
+    if: github.event.action != 'closed'
     # Both profile tests require a pristine account. Do not erase an unowned brain between runs.
     strategy:
       fail-fast: false

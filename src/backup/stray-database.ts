@@ -90,7 +90,7 @@ function setAsideStrayFolders(ctx: Ctx, report: StrayDatabaseReport, pointed: st
   if (!existsSync(root)) return;
   for (const name of readdirSync(root).filter((entry) => entry.startsWith("brain-") && entry.endsWith(PARTIAL_SUFFIX))) {
     const from = join(root, name);
-    if (!isStrayCheckCopy(from, pointed ?? "") || !isDatabase(join(from, "verify", ".gbrain", "brain.pglite"))) continue;
+    if (!isStrayCheckCopy(from, pointed ?? "", brainDir(ctx)) || !isDatabase(join(from, "verify", ".gbrain", "brain.pglite"))) continue;
     if (report.kept.some((entry) => entry.from === from && !existsSync(entry.folder))) continue;
     let folder = join(root, `split-pages-${stamp(ctx.now())}`);
     for (let number = 2; existsSync(folder) || report.kept.some((entry) => entry.folder === folder); number++) folder = join(root, `split-pages-${stamp(ctx.now())}-${number}`);
@@ -163,7 +163,7 @@ export async function repairStrayDatabase(ctx: Ctx, deps: StrayDatabaseDeps = {}
     // Set right by hand since: the "nothing was changed" notice is over
     if (earlier?.isRestored === false) rmSync(reportPath(ctx), { force: true });
     const before = report.kept.length;
-    setAsideStrayFolders(ctx, report, null, step);
+    setAsideStrayFolders(ctx, report, pointed, step);
     if (report.kept.length > before) line = "kept a database written while the brain was in the wrong place";
   }
   const pending = report.kept.filter((entry) => !entry.isCounted).length;

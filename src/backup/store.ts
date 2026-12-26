@@ -3,12 +3,13 @@
 
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
-import { brainConfigPath } from "../core/brain.ts";
+import { brainConfigPath, brainDir } from "../core/brain.ts";
 import { readJsonObject } from "../core/fsutil.ts";
 import type { FolderMark } from "../database/move-back-sources.ts";
 import type { Ctx } from "../core/context.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { isLink, removeKeepingLinkTargets } from "../core/links.ts";
+import { isSameFile } from "../core/same-file.ts";
 
 export const BACKUP_PREFIX = "brain-";
 /** Throwaway copies made to count a brain before a restore: never pages saved in the wrong place. */
@@ -82,15 +83,24 @@ export const isCheckCopyDatabase = (ctx: Pick<Ctx, "stateDir">, database: string
 
 const isRealFolder = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 
+/** A link to the database the brain uses is no second database: nothing was saved apart from it. */
+function isLinkToDatabaseInUse(partial: string, database: string, pointed: string, brain: string): boolean {
+  if (!isLink(database)) return false;
+  // Settings that point into this partial do not say which database is in use (0.42.1 and older)
+  const named = pointed && !resolve(pointed).startsWith(resolve(partial) + sep) ? pointed : "";
+  return [join(brain, "brain.pglite"), named].some((live) => !!live && existsSync(live) && isSameFile(database, live));
+}
+
 /**
  * Whether the check copy of a partial backup holds a database gbrain may have saved pages into: the settings in use
  * point into it, or it has a database without settings (0.42.1 and older pointed a linked brain there).
  * A real `brain` folder beside it means the brain was copied whole, not as a link: then it is an unfinished check copy.
  */
-export function isStrayCheckCopy(partial: string, pointed: string): boolean {
+export function isStrayCheckCopy(partial: string, pointed: string, brain: string): boolean {
   const copy = join(partial, "verify", ".gbrain");
   // A link here is a check that was cut off: what it leads to is the real brain
   if (!isRealFolder(copy) || !existsSync(join(copy, "brain.pglite"))) return false;
+  if (isLinkToDatabaseInUse(partial, join(copy, "brain.pglite"), pointed, brain)) return false;
   if (pointed && resolve(pointed).startsWith(resolve(partial) + sep)) return true;
   // A count cut off while copying: settings may be missing, but nothing was ever saved there
   if (basename(partial).startsWith(COUNT_PREFIX)) return false;
@@ -101,7 +111,7 @@ export function isStrayCheckCopy(partial: string, pointed: string): boolean {
 function holdsBrainPages(ctx: Pick<Ctx, "gbrainHome">, folder: string): boolean {
   const config = readJsonObject(brainConfigPath(ctx));
   const pointed = config.state === "ok" && typeof config.value.database_path === "string" ? config.value.database_path : "";
-  return (!!pointed && resolve(pointed).startsWith(resolve(folder) + sep)) || isStrayCheckCopy(folder, pointed);
+  return (!!pointed && resolve(pointed).startsWith(resolve(folder) + sep)) || isStrayCheckCopy(folder, pointed, brainDir(ctx));
 }
 
 /** Deletes `target` (the partial backup or something inside it) unless that backup folder holds pages. */

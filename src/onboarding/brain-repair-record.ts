@@ -5,6 +5,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
+import { IMPORT_FOLDER_NAME } from "./brain-repoint.ts";
 
 export type RepairStep = "backup" | "read" | "copy" | "switch" | "compare" | "check";
 
@@ -38,7 +39,9 @@ export interface RepairRecord {
   isDismissed?: boolean;
 }
 
-const recordPath = (ctx: Pick<Ctx, "stateDir">) => join(ctx.stateDir, "brain-repair.json");
+export const REPAIR_FILE_NAME = "brain-repair.json";
+// Beside the record of the import, and dropped with it
+const recordPath = (ctx: Pick<Ctx, "stateDir">) => join(ctx.stateDir, IMPORT_FOLDER_NAME, REPAIR_FILE_NAME);
 
 export function readRepair(ctx: Pick<Ctx, "stateDir">): RepairRecord | null {
   const read = readJsonObject(recordPath(ctx));

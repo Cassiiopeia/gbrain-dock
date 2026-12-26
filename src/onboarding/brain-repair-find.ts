@@ -79,6 +79,10 @@ function meaning(text: string): string {
   return JSON.stringify([head, match[2]!.trim()]);
 }
 
+/** The pages whose file in `folder` is missing or says something else than the database. */
+export const differing = (pages: Map<string, string>, folder: string): string[] =>
+  [...pages].flatMap(([name, page]) => (existsSync(join(folder, name)) && meaning(readFileSync(join(folder, name), "utf8")) === meaning(page) ? [] : [name]));
+
 const sameBytes = (a: string, b: string) => existsSync(b) && sha256(readFileSync(a)) === sha256(readFileSync(b));
 
 export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<RepairCounts> {

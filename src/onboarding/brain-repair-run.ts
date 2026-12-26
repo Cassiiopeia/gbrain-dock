@@ -16,7 +16,7 @@ import { within } from "../core/source-relocate.ts";
 import { freeBytesAt } from "../uninstall/backup.ts";
 import { gbrainLockProbe, measureFolder, type LockProbe } from "./brain-discovery.ts";
 import { listFiles } from "./brain-import.ts";
-import { exportPages, findOutsideSources, pageHashes } from "./brain-repair-find.ts";
+import { differing, exportPages, findOutsideSources, pageHashes } from "./brain-repair-find.ts";
 import { readRepair, writeRepair, type RepairCounts, type RepairRecord, type RepairSource, type RepairStep } from "./brain-repair-record.ts";
 
 export interface RepairDeps {
@@ -48,18 +48,24 @@ async function refuseUnready(ctx: Ctx, deps: RepairDeps, original: string, sourc
 
 interface Drift {
   affected: number;
-  listing: { item: string }[];
+  preview_hash?: string;
   failed: unknown[];
-  apply_command?: string;
 }
 
-/** gbrain's own comparison of every page file with its page; `args` adds the apply it printed. */
-async function fileDrift(deps: RepairDeps, ctx: Ctx, source: string, args?: string[]): Promise<Drift> {
-  const run = await deps.runner(ctx).run([...(args ?? ["repair", "file-drift", "--source", source, "--all-drifted", "--prefer", "database"]), "--brain", "host", "--json"], { timeoutMs: 1_800_000 });
+/** Pages named in one command line. */
+const SLUGS_PER_RUN = 50;
+
+/** gbrain's own repair of these pages' files with the database winning; only a preview without `apply`. */
+async function fileDrift(deps: RepairDeps, ctx: Ctx, source: string, names: string[], apply?: string): Promise<Drift> {
+  const slugs = names.flatMap((name) => ["--slug", name.slice(0, -".md".length).replaceAll("\\", "/")]);
+  const args = ["repair", "file-drift", "--source", source, ...slugs, "--prefer", "database", ...(apply ? ["--apply", "--expect", apply, "--yes"] : []), "--brain", "host", "--json"];
+  const run = await deps.runner(ctx).run(args, { timeoutMs: 1_800_000 });
   const result = (run.json as { results?: Drift[] } | null)?.results?.[0];
   if (run.exitCode !== 0 || !result || result.failed.length) throw new Error(`gbrain repair file-drift --source ${source} exited ${run.exitCode}: ${(run.stderr.trim() || run.stdout.trim()).split(/\r?\n/).slice(-2).join(" | ")}`);
   return result;
 }
+
+const groups = (names: string[]) => Array.from({ length: Math.ceil(names.length / SLUGS_PER_RUN) }, (_, at) => names.slice(at * SLUGS_PER_RUN, (at + 1) * SLUGS_PER_RUN));
 
 /** One source: the old files into the copy, gbrain's transfer, then the database's text over what differs. */
 async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept: string, counts: RepairCounts, onStep: (step: RepairStep) => void): Promise<void> {
@@ -84,20 +90,22 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
     // The copy just made of it, not the original
     renameSync(join(source.to, name), unused(join(kept, source.id, name)));
   }
-  const drift = await fileDrift(deps, ctx, source.id);
-  if (drift.affected) {
-    // The former text of each differing page, taken from the old folder, before gbrain writes over the copy
-    for (const { item } of drift.listing) {
-      const name = `${item.slice(item.indexOf(":") + 1)}.md`;
-      if (!existsSync(join(source.from, name))) continue;
-      keep(join(source.from, name), join(kept, source.id, name));
-      counts.differ++;
-    }
-    await fileDrift(deps, ctx, source.id, drift.apply_command!.split(" ").slice(1));
+  // Every page is compared here; gbrain then writes the database's text over each file that does not say it
+  const different = differing(before, source.to);
+  for (const name of different) {
+    if (!existsSync(join(source.from, name))) continue;
+    keep(join(source.from, name), join(kept, source.id, name));
+    counts.differ++;
+  }
+  for (const names of groups(different)) {
+    const drift = await fileDrift(deps, ctx, source.id, names);
+    if (drift.affected) await fileDrift(deps, ctx, source.id, names, drift.preview_hash);
   }
   onStep("check");
-  const left = await fileDrift(deps, ctx, source.id);
-  if (left.affected) throw new Error(`${source.id}: ${left.affected} page files still differ from the database`);
+  for (const names of groups(differing(before, source.to))) {
+    const left = await fileDrift(deps, ctx, source.id, names);
+    if (left.affected) throw new Error(`${source.id}: ${left.affected} page files still differ from the database`);
+  }
   if (pageHashes(await exportPages(gbrain, ctx, source.id)) !== hash) throw new Error(`${source.id}: the pages are not what they were before the repair`);
 }
 

@@ -80,7 +80,7 @@ export function saveFailingHtml(failure) {
   const isJustNow = Date.now() - Date.parse(failure.since) < 60_000;
   const since = isJustNow ? "" : t("dashboardSessionCards.saveFailingSince", { time: relativeTimeHtml(failure.since) });
   const cause = failure.folder ? t("dashboardSessionCards.saveFailingFolder", { folder: esc(failure.folder) }) : t("dashboardSessionCards.saveFailingCause", { reason: esc(failure.reason) });
-  return `${t("dashboardSessionCards.saveFailing", { count: esc(String(failure.count)), since })} ${cause}`;
+  return `<span class="save-failing">${t("dashboardSessionCards.saveFailing", { count: esc(String(failure.count)), since })} ${cause}</span>`;
 }
 
 document.addEventListener("click", (event) => {

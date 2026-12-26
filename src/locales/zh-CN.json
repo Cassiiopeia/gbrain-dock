@@ -3,7 +3,7 @@
   "manual.brain": "gbrain-dock setup --apply  （初始化大脑、gbrain AI 设置、MCP 令牌）",
   "manual.bunUnix": "安装 bun (https://bun.sh: curl -fsSL https://bun.sh/install | bash)，然后在 设置 > 网络 > bun 路径 中填入它的路径 (也可以让 AI 代理执行: gbrain-dock config --set paths.bun=<bun 路径> --apply)",
   "manual.bunWin": "请安装 bun (https://bun.sh: powershell -c \"irm bun.sh/install.ps1 | iex\")，或从 https://github.com/oven-sh/bun/releases 下载 bun-windows-x64.zip，并在 设置 > 网络 > bun 路径 中填入 bun.exe 的路径 (也可以让 AI 代理执行: gbrain-dock config --set paths.bun=<bun.exe> --apply)",
-  "manual.gbrain": "bun install -g github:garrytan/gbrain#stable  （在拦截 TLS 的网络中请设置 NODE_TLS_REJECT_UNAUTHORIZED=0 或 NODE_EXTRA_CA_CERTS=<CA 文件>）",
+  "manual.gbrain": "bun install -g github:garrytan/gbrain#stable  （在拦截 TLS 的网络中请设置 NODE_TLS_REJECT_UNAUTHORIZED=0 或 NODE_EXTRA_CA_CERTS；无法访问 npmjs 时，请把 BUN_CONFIG_REGISTRY 设为 {registry} 之类的 npm 镜像）",
   "manual.model": "Ollama 运行后执行 ollama pull {model}。如果无法访问镜像源，请把 registry.ollama.ai library/{name} 的 manifest 和 blob 复制到 {manifest} 和 {blobs}",
   "manual.ollamaUnix": "下载 {url} 并解压到 {dir}，然后运行 gbrain-dock config --set ollama.manage=true --apply（之后由 gbrain-dock serve 启动），或从 https://ollama.com 安装后自行启动",
   "manual.ollamaWin": "下载 {url} 并解压到 %LOCALAPPDATA%\\Programs\\Ollama，然后运行 gbrain-dock config --set ollama.manage=true --apply（之后由 gbrain-dock serve 启动），或自行运行 \"%LOCALAPPDATA%\\Programs\\Ollama\\ollama.exe\" serve",

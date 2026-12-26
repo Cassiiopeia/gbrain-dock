@@ -25,5 +25,5 @@ export const gbrainInstallStep: OnboardingStep = {
       return { ok: false, detail: `${m("gbrain-install.04")}${saidMessage(e)}` };
     }
   },
-  manual: () => m("manual.gbrain"),
+  manual: () => m("manual.gbrain", { registry: PUBLIC_NPM_REGISTRY }),
 };

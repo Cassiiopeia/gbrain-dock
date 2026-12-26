@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 0.43.2  
-**Last updated:** 2026-12-26T01:19:49Z  
+**Current version:** 0.43.3  
+**Last updated:** 2026-12-26T03:33:06Z  
+
+---
+
+## [0.43.3] - 2026-12-26
+
+**PR:** #781  
+
+**Bug fixes**
+- Why an update is waiting, and how to install what is missing, are shown in the language you chose (Korean, Japanese and Chinese screens showed English).
 
 ---
 

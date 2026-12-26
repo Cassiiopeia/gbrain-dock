@@ -226,7 +226,11 @@ export async function serveCommand(ctx: Ctx, args: ParsedArgs, deps: ServeDeps =
   setInterval(() => pruneSessionCopies(ctx), SESSION_COPY_PRUNE_MILLISECONDS).unref();
   // A self update starts the new exe the way this one was started (tray or not, same --home and --port).
   const relaunch = deps.relaunch ?? ((c: Ctx, exe: string) => supervisorCommand(c, [exe], args, process.platform, args.flags.tray === true));
-  const sup = await startSupervisor(ctx, { ...deps, relaunch, beforeServer: startDatabaseThenRepair, afterServer: stopWithDock });
+  const sup = await startSupervisor(ctx, { ...deps, relaunch, beforeServer: startDatabaseThenRepair, afterServer: stopWithDock }).catch((e) => {
+    // launch starts serve without a console, so a refused start is readable only here
+    makeAppLog(ctx).error("serve", `not started: ${errorMessage(e)}`);
+    throw e;
+  });
   // The installed app is listed in Apps & features with its current version (refreshed at every start, so an update
   // shows the new one) and in the Start Menu, so it can be reopened from Windows search.
   if (isSameFile(process.execPath, installLayout(ctx).exe)) {

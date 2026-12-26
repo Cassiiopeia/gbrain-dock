@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.43.6",
+    "date": "2026-12-27",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A database address set on this computer for another program (DATABASE_URL) no longer moves your brain there.",
+          "ko": "다른 프로그램용으로 설정해 둔 데이터베이스 주소(DATABASE_URL) 때문에 브레인이 그쪽으로 옮겨 가지 않습니다.",
+          "zh-CN": "为其他程序设置的数据库地址（DATABASE_URL）不再让您的大脑转到那里。",
+          "ja": "別のプログラム用に設定したデータベースのアドレス（DATABASE_URL）に、ブレインが移ってしまうことはなくなりました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When your memory may be in that database, nothing is started or changed until you choose.",
+          "ko": "그 데이터베이스에 기억이 있을 수 있으면, 고를 때까지 아무것도 시작하거나 바꾸지 않습니다.",
+          "zh-CN": "如果您的记忆可能在那个数据库中，在您选择之前不会启动或更改任何内容。",
+          "ja": "そのデータベースに記憶があるかもしれないときは、選ぶまで何も開始・変更しません。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.43.4",
     "date": "2026-12-27",
     "entries": [

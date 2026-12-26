@@ -13,6 +13,7 @@ import { refuseIncompleteDatabase } from "./brain-database.ts";
 import { brainFolderToReplace, linkedBrainMessage } from "./linked-brain.ts";
 import { isSameFile } from "./same-file.ts";
 import { describeRebind, rebindRelocatedSources } from "./brain-rebind.ts";
+import { moveSourcesIntoCopy } from "./source-relocate.ts";
 import { DockError } from "./contract.ts";
 import type { Ctx } from "./context.ts";
 import { copyBrainFolder, moveDir } from "./gbrain-backup.ts";
@@ -76,6 +77,8 @@ export async function restoreBrain(
     done.push(`database_path set to ${database}`);
   }
   if (plan.databaseUrl && config.state === "ok") writeJsonAtomic(configPath, { ...config.value, database_url: plan.databaseUrl }, { indent: detectIndent(readText(configPath)) });
+  const moved = await moveSourcesIntoCopy(gbrain, plan.from, plan.target);
+  if (moved.length) done.push(`source folders moved into the copy: ${moved.join(", ")}`);
   done.push(describeRebind(await rebindRelocatedSources(gbrain)));
   await issueToken(ctx, gbrain);
   done.push(`new MCP token ${ctx.config.gbrain.tokenName} issued`);

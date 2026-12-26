@@ -15,6 +15,8 @@ import { clearImportPending, describeSearchByMeaning, forgetImport, planBrainImp
 import { applyBrainImportWithProgress, copyFailureCodeOf, type CopyPhase } from "../onboarding/brain-import-progress.ts";
 import { applyRepoint, clearPendingRepoint, findToolsOnOldBrain, IMPORT_FOLDER_NAME, repointedTools, savePendingRepoint, undoRepoint } from "../onboarding/brain-repoint.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
+import { makeGbrainRunner } from "../core/gbrain.ts";
+import { moveSourcesIntoCopy } from "../core/source-relocate.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 
 export interface BrainImportDeps {
@@ -102,6 +104,17 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
         try {
           const ledger = await applyBrainImportWithProgress(ctx, plan, ledgerFolder(ctx), { signal: controller.signal, onProgress: (progress) => void (run = { ...run, ...progress }), probe: deps.probe(ctx) });
           run.phase = "switch";
+          // Before the switch: the copy must not go on writing into the folder it was copied from
+          try {
+            const copyCtx = { ...ctx, gbrainHome: dockBrainHome(ctx) };
+            await moveSourcesIntoCopy(makeGbrainRunner(copyCtx), plan.source, plan.target);
+          } catch (error) {
+            // Not switched: the copy is set aside and the old brain stays the one in use
+            setImportedCopyAside(ledger, ctx.now());
+            forgetImport(ledgerFolder(ctx));
+            clearImportPending(ledgerFolder(ctx));
+            throw error;
+          }
           deps.setBrainHome(ctx, dockBrainHome(ctx));
           clearImportPending(ledgerFolder(ctx));
           deps.restartServer();

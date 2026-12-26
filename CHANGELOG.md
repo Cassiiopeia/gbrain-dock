@@ -19,6 +19,8 @@
 
 **PR:** #767  
 
+- **Please update.** This release fixes a restore that could leave you with an empty brain.
+
 **Bug fixes**
 - Restoring from a copy whose database is empty or incomplete is now refused and your brain stays as it was. Before, it could report success and leave no pages. The same check applies to updates, rolling back and bringing over a brain during setup.
 - Messages from the server are shown in your language on Korean, Japanese and Chinese screens instead of English.

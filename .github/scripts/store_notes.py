@@ -17,6 +17,7 @@
 #
 # Where the text comes from
 #   default language : --default-file (Korean notes built from CHANGELOG) or --override
+#   Korean --override  : Korean listings only; other languages use their store_notes, none > exit 3
 #   other languages  : store_notes[language] of that version in CHANGELOG.json. Missing or empty -> default-language text.
 #                      But if that language file already exists and is not empty (notes the repo wrote itself), it is not overwritten.
 #
@@ -26,9 +27,10 @@
 #   store_notes.py write --platform ios  --workspace . --version 1.2.3 --out-dir DIR \
 #                        --default-file final_release_notes.txt [--override "fixed text"]
 #   store_notes.py locales --platform ios        # show only the configured languages and their conversion
+#   store_notes.py draft --platform ios --since 1.2.3   # notes of every later version, for the PR author to edit
 #
-# Output is always one JSON object. Never exits abnormally (never blocks a deploy) — except
-# invalid arguments exit 2.
+# Output is always one JSON object. Exit 2: invalid arguments. Exit 3: a Korean override has no
+# translation for another language. Anything else never blocks a deploy.
 # ===================================================================
 from __future__ import annotations
 
@@ -39,6 +41,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+from store_review import _version_key
 
 HERE = Path(__file__).resolve().parent
 
@@ -94,6 +98,76 @@ LIMITS = {"play": (480, "char"), "ios": (3800, "byte")}
 FALLBACK_TEXT = "버그를 수정하고 안정성을 개선했습니다."
 
 
+# Sections and lines that mean nothing to a store visitor (matched on the section title / the line itself)
+_INTERNAL_SECTION = re.compile(r"문서|기타|내부|document|\bdocs?\b|\bother\b|\bchore\b|\btests?\b|internal", re.IGNORECASE)
+_INTERNAL_WORDS = re.compile(
+    r"(?<![A-Za-z])(?:CI|CD|PR|TestFlight|CHANGELOG|workflows?|refactor\w*|commits?|projectops|pipelines?|dependenc\w*)(?![A-Za-z])"
+    r"|워크플로|파이프라인|테스트 빌드|내부 테스트|리팩터|커밋", re.IGNORECASE)
+_SECTION_LINE = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*(?P<bold>[^*]+)\*\*|#{1,6}\s+(?P<heading>.+?))\s*:?\s*$")
+_BULLET_LINE = re.compile(r"^\s*[-*•]\s+(?P<item>.+)$")
+
+# A store must not show the other platform's name in What's New (App Review Guideline 2.3.10)
+_OTHER_PLATFORM = {
+    "ios": re.compile(
+        r"(?<![A-Za-z])(?:android|google ?play|play ?store)(?![A-Za-z])|안드로이드|구글 ?플레이|플레이 ?스토어|アンドロイド|安卓",
+        re.IGNORECASE),
+    "play": re.compile(
+        r"(?<![A-Za-z])(?:ios|ipados|iphone|ipad|app ?store|testflight)(?![A-Za-z])|아이폰|아이패드|앱 ?스토어|アイフォン",
+        re.IGNORECASE),
+}
+
+
+def drop_other_platform_lines(text: str, platform: str | None) -> str:
+    """Lines naming the other platform are left out. Without a platform the text is returned as is."""
+    pattern = _OTHER_PLATFORM.get(platform or "")
+    if not pattern:
+        return text
+    return "\n".join(line for line in (text or "").splitlines() if not pattern.search(line)).strip()
+
+
+# Sentence per language for a listing that must not receive Korean text
+FALLBACK_BY_LANGUAGE = {
+    "en": "Bug fixes and stability improvements.",
+    "ja": "不具合の修正と安定性の向上を行いました。",
+    "zh": "修复了一些问题，提升了稳定性。",
+    "es": "Corrección de errores y mejoras de estabilidad.",
+}
+_HANGUL = re.compile(r"[가-힣]")
+
+
+def _plain_item(line: str) -> str:
+    """One bullet without markdown, links or issue numbers"""
+    line = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", line)
+    line = re.sub(r"https?://\S+", "", line)
+    line = re.sub(r"\(\s*(?:(?:PR|issue|이슈)\s*)?#\d+(?:\s*,\s*#\d+)*\s*\)", "", line, flags=re.IGNORECASE)
+    line = re.sub(r"(?:(?:PR|issue|이슈)\s*)?(?<![\w&])#\d+", "", line, flags=re.IGNORECASE)
+    line = re.sub(r"\*\*|__|`", "", line)
+    return re.sub(r"\s{2,}", " ", line).strip(" -:,")
+
+
+def plain_store_text(notes: str, platform: str | None = None) -> str:
+    """Release notes > the user-facing bullet lines as plain text. Empty when nothing is left.
+
+    Only bullets count, so headers like "version X update" drop out. A whole internal section and any line
+    with a development word are left out. With a platform, lines naming the other platform are left out too.
+    """
+    items: list[str] = []
+    is_internal_section = False
+    for line in (notes or "").splitlines():
+        section = _SECTION_LINE.match(line)
+        if section:
+            is_internal_section = bool(_INTERNAL_SECTION.search(section.group("bold") or section.group("heading")))
+            continue
+        bullet = _BULLET_LINE.match(line)
+        if not bullet or is_internal_section:
+            continue
+        # References are removed first, so "..., PR #7" does not drop the whole line
+        item = _plain_item(bullet.group("item"))
+        if len(item) > 1 and not _INTERNAL_WORDS.search(item) and item not in items:
+            items.append(item)
+    return drop_other_platform_lines("\n".join("• " + item for item in items), platform)
+
+
 def canonical(locale: str) -> str:
     """Normalize a language form to canonical (Play style). ko_KR and KO-kr are the same. Unknown forms stay as is."""
     loc = (locale or "").strip().replace("_", "-")
@@ -147,13 +221,25 @@ def read_store_locales(version_yml_text: str, platform: str | None = None) -> li
     return _read_list(version_yml_text, "store_locales") or []
 
 
-def locale_text(release: dict | None, locale: str, default_text: str) -> tuple[str, str]:
+def locale_text(release: dict | None, locale: str, default_text: str,
+                platform: str | None = None) -> tuple[str, str]:
     """(text, source). An empty per-language text falls back to the default-language text — an empty What's New fails review submission."""
     notes = (release or {}).get("store_notes") or {}
     for key, value in notes.items():
         if canonical(key) == locale and str(value or "").strip():
-            return str(value).strip(), "store_notes"
+            # A translation written without bullets is kept as written
+            text = drop_other_platform_lines(plain_store_text(str(value)) or str(value).strip(), platform)
+            if text:
+                return text, "store_notes"
     return default_text, "default"
+
+
+def guarded_default(locale: str, default_text: str) -> str:
+    """The default-language text, unless it would put Korean into another language's listing"""
+    language = locale.split("-")[0]
+    if language != "ko" and language in FALLBACK_BY_LANGUAGE and _HANGUL.search(default_text):
+        return FALLBACK_BY_LANGUAGE[language]
+    return default_text
 
 
 def find_release(changelog: dict | None, version: str) -> dict | None:
@@ -161,6 +247,69 @@ def find_release(changelog: dict | None, version: str) -> dict | None:
         if str(rel.get("version")) == str(version):
             return rel
     return None
+
+
+def _is_wrong_language(locale: str, text: str) -> bool:
+    """Korean text for a listing that is not Korean"""
+    return locale.split("-")[0] != "ko" and bool(_HANGUL.search(text))
+
+
+def _read_changelog(ws: Path) -> dict | None:
+    try:
+        return json.loads(_read(str(ws / "CHANGELOG.json")) or "null")
+    except ValueError:
+        return None
+
+
+def _notes_language(version_yml_text: str) -> str:
+    """version.yml options.language: the language CHANGELOG.json items are written in (default ko)"""
+    match = re.search(r"^\s+language:\s*[\"']?([A-Za-z]{2})", version_yml_text, re.MULTILINE)
+    return match.group(1).lower() if match else "ko"
+
+
+def _release_lines(release: dict, locale: str, notes_language: str, platform: str) -> list[str]:
+    """One version's store lines in one language. Empty if that version has no text in it."""
+    text, source = locale_text(release, locale, "", platform)
+    if source != "store_notes":
+        if locale.split("-")[0] != notes_language:
+            return []
+        sections = [section for section in (release.get("parsed_changes") or {}).values() if isinstance(section, dict)]
+        markdown = "\n".join(f"### {section.get('title', '')}\n" + "\n".join(f"- {item}" for item in section.get("items") or [])
+                             for section in sections)
+        text = plain_store_text(markdown, platform)
+    return [line.lstrip("•-* ").strip() for line in text.splitlines() if line.strip()]
+
+
+def cmd_draft(args) -> dict:
+    """Collect the notes of every version after --since. Prints only; the deploy PR author edits and pastes."""
+    ws = Path(args.workspace)
+    version_yml = _read(str(ws / "version.yml"))
+    notes_language = _notes_language(version_yml)
+    locales = read_store_locales(version_yml, args.platform) or [notes_language]
+    since = _version_key(args.since)
+    if since is None:
+        return {"ok": False, "error": f"--since is not a version: {args.since}"}
+    releases = sorted((release for release in (_read_changelog(ws) or {}).get("releases") or []
+                       if (_version_key(release.get("version")) or ()) > since),
+                      key=lambda release: _version_key(release.get("version")), reverse=True)
+    if not releases:
+        return {"ok": False, "error": f"no CHANGELOG.json version after {args.since}"}
+
+    limit, mode = LIMITS[args.platform]
+    drafts = {}
+    for loc in locales:
+        items: list[str] = []
+        missing = []
+        for release in releases:
+            lines = _release_lines(release, loc, notes_language, args.platform)
+            if not lines:
+                missing.append(str(release.get("version")))
+            items.extend(line for line in lines if line not in items)
+        text = "\n".join("- " + item for item in items)
+        size = len(text.encode("utf-8")) if mode == "byte" else len(text)
+        drafts[loc] = {"text": text, "size": size, "limit": limit, "unit": mode, "over_limit": size > limit,
+                       "missing_versions": missing}
+    return {"ok": True, "since": args.since, "versions": [str(release.get("version")) for release in releases], "drafts": drafts}
 
 
 def _truncate(path: Path, platform: str) -> None:
@@ -196,16 +345,19 @@ def cmd_write(args) -> dict:
 
     default_text = (args.override or "").strip()
     if not default_text:
-        default_text = _read(args.default_file)
+        default_text = drop_other_platform_lines(_read(args.default_file), args.platform)
     if not default_text:
         default_text = FALLBACK_TEXT
 
-    changelog = None
-    try:
-        changelog = json.loads(_read(str(ws / "CHANGELOG.json")) or "null")
-    except ValueError:
-        changelog = None
-    release = find_release(changelog, args.version)
+    release = find_release(_read_changelog(ws), args.version)
+    is_fixed = bool((args.override or "").strip())
+    if is_fixed:
+        untranslated = [loc for loc in locales
+                        if store_code(args.platform, loc) and _is_wrong_language(loc, default_text)
+                        and locale_text(release, loc, "", args.platform)[1] != "store_notes"]
+        if untranslated:
+            return {"enabled": True, "ok": False, "untranslated": untranslated,
+                    "error": f"the override is Korean and {args.version} has no store_notes for {', '.join(untranslated)}"}
 
     if args.platform == "play":
         if not args.version_code:
@@ -225,8 +377,11 @@ def cmd_write(args) -> dict:
             unsupported.append(loc)
             print(f"⚠️ store_notes: '{loc}' is not a {args.platform} store language code, skipping", file=sys.stderr)
             continue
-        # Default language always gets the default text. Others get the translation if there is one
-        text, source = (default_text, "default") if i == 0 else locale_text(release, loc, default_text)
+        # A translation wins for its language unless a fixed text in that language was asked for
+        is_override = is_fixed and not _is_wrong_language(loc, default_text)
+        text, source = (default_text, "default") if is_override else locale_text(release, loc, default_text, args.platform)
+        if source == "default" and not is_fixed:
+            text = guarded_default(loc, default_text)
         if args.platform == "play":
             target = base / code / "changelogs" / f"{args.version_code}.txt"
         else:
@@ -262,10 +417,11 @@ def cmd_write(args) -> dict:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Prepare store release notes per language (#829)")
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("write", "locales"):
+    for name in ("write", "locales", "draft"):
         s = sub.add_parser(name)
         s.add_argument("--platform", choices=["play", "ios"], required=True)
         s.add_argument("--workspace", default=".")
+    sub.choices["draft"].add_argument("--since", required=True, help="Last version submitted or released on the store")
     w = sub.choices["write"]
     w.add_argument("--version", required=True)
     w.add_argument("--version-code", default="")
@@ -274,9 +430,9 @@ def main(argv=None) -> int:
     w.add_argument("--out-dir", default="")
     w.add_argument("--app-root", default="", help="App folder that contains android/ (default: --workspace)")
     args = p.parse_args(argv)
-    result = cmd_write(args) if args.cmd == "write" else cmd_locales(args)
+    result = {"write": cmd_write, "locales": cmd_locales, "draft": cmd_draft}[args.cmd](args)
     sys.stdout.write(json.dumps(result, ensure_ascii=False) + "\n")
-    return 0
+    return 3 if result.get("untranslated") else 0
 
 
 if __name__ == "__main__":

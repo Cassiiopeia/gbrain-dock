@@ -54,10 +54,11 @@ metadata:
   integration_date: "2026-12-11"
   template:
     source: "projectops"
-    version: "4.135.1"
+    version: "4.209.6"
+    full_version: "4.135.1"
     mode: "full"   # install scope (full/version/workflows), used when re-running update mode
     integrated_date: "2026-12-11"
-    last_update_date: "2026-12-11"
+    last_update_date: "2026-12-26"
     options:
       # merge-pr refuses a code PR with no code-consult record
       merge_gate:

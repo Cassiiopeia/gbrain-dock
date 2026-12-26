@@ -13,8 +13,9 @@ import { readJsonObject, stamp, writeJsonAtomic } from "../core/fsutil.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { flatCounts } from "./create.ts";
-import { BRAIN_PART, isCheckCopyDatabase, isStrayCheckCopy, listBrainBackups, PARTIAL_SUFFIX, pointsInto, strayReportPath as reportPath } from "./store.ts";
+import { BRAIN_PART, isCheckCopyDatabase, isStrayCheckCopy, listBrainBackups, PARTIAL_SUFFIX, strayReportPath as reportPath } from "./store.ts";
 import { removeKeepingLinkTargets } from "../core/links.ts";
+import { pointsInto } from "../core/same-file.ts";
 
 export interface KeptStray {
   /** The partial backup the database was in, and the folder it moves to */
@@ -153,6 +154,8 @@ export async function repairStrayDatabase(ctx: Ctx, deps: StrayDatabaseDeps = {}
   const config = readJsonObject(brainConfigPath(ctx));
   if (config.state === "invalid") return "cannot tell which database the brain uses: its settings cannot be read; nothing was changed";
   if (config.state !== "ok") return null;
+  // Overwriting or removing it would forget which folders still wait to be moved
+  if (readJsonObject(reportPath(ctx)).state === "invalid") return `cannot tell what an earlier repair left: ${reportPath(ctx)} cannot be read; nothing was changed`;
   const settings = config.value;
   const pointed = typeof settings.database_path === "string" ? settings.database_path : null;
   const isAffected = !!pointed && isCheckCopyDatabase(ctx, pointed);

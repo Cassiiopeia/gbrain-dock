@@ -9,7 +9,7 @@ import type { FolderMark } from "../database/move-back-sources.ts";
 import type { Ctx } from "../core/context.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { isLink, removeKeepingLinkTargets } from "../core/links.ts";
-import { isSameFile } from "../core/same-file.ts";
+import { isSameFile, pointsInto } from "../core/same-file.ts";
 
 export const BACKUP_PREFIX = "brain-";
 /** Throwaway copies made to count a brain before a restore: never pages saved in the wrong place. */
@@ -83,23 +83,12 @@ export const isCheckCopyDatabase = (ctx: Pick<Ctx, "stateDir">, database: string
 
 const isRealFolder = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 
-/** Whether the path goes through the folder, as written or through links; null when a link cannot be followed. */
-export function pointsInto(folder: string, pointed: string): boolean | null {
-  if (!pointed) return false;
-  if (resolve(pointed).startsWith(resolve(folder) + sep)) return true;
-  try {
-    return realpathSync(pointed).startsWith(realpathSync(folder) + sep);
-  } catch (error) {
-    // Nothing there is in no folder; anything else leaves it open
-    return (error as NodeJS.ErrnoException).code === "ENOENT" ? false : null;
-  }
-}
-
 export const strayReportPath = (ctx: Pick<Ctx, "stateDir">) => join(ctx.stateDir, "stray-database.json");
 
-/** A repair wrote this partial backup down to be moved out and has not moved it yet. */
+/** A repair wrote this partial backup down to be moved out and has not moved it yet, or what it wrote cannot be read. */
 function awaitsMove(ctx: Pick<Ctx, "stateDir">, partial: string): boolean {
   const report = readJsonObject(strayReportPath(ctx));
+  if (report.state === "invalid") return true;
   const kept = report.state === "ok" && Array.isArray(report.value.kept) ? (report.value.kept as { from: string; folder: string }[]) : [];
   return kept.some((entry) => entry.from === partial && !existsSync(entry.folder));
 }

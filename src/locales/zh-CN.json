@@ -1092,7 +1092,7 @@
   "database-address.heldUnreachedTitle": "无法连接数据库",
   "database-address.heldUnreached": "此电脑上的 {variable} 指向的 {place} 无法查看，而此文件夹中还没有记忆。如果记忆在那里，请启动该数据库（或 VPN）后按重启。",
   "database-address.goThere": "如要继续使用那里的记忆，请运行“gbrain-dock exec -- gbrain init --url <该地址> --non-interactive”，然后按重启。",
-  "database-address.nothingChanged": "未删除或复制任何内容。",
+  "database-address.nothingChanged": "未删除或移动任何内容。",
   "database-address.useFolder": "使用此文件夹中的大脑",
   "database-address.newInFolder": "在此文件夹中新建",
   "shown.update.didNotComplete": "自动更新未完成",

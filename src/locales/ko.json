@@ -1092,7 +1092,7 @@
   "database-address.heldUnreachedTitle": "데이터베이스에 연결할 수 없어요",
   "database-address.heldUnreached": "이 컴퓨터의 {variable} 변수가 가리키는 곳({place})을 들여다보지 못했고, 이 폴더에는 아직 기억이 없어요. 기억이 거기 있다면 그 데이터베이스(또는 VPN)를 켠 뒤 다시 시작을 눌러 주세요.",
   "database-address.goThere": "거기 기억을 이어서 쓰려면 \"gbrain-dock exec -- gbrain init --url <그 주소> --non-interactive\"를 실행한 뒤 다시 시작을 눌러 주세요.",
-  "database-address.nothingChanged": "지우거나 복사한 것은 없어요.",
+  "database-address.nothingChanged": "지우거나 옮긴 것은 없어요.",
   "database-address.useFolder": "이 폴더의 브레인 쓰기",
   "database-address.newInFolder": "이 폴더에 새로 만들기",
   "shown.update.didNotComplete": "자동 업데이트가 끝나지 않았어요",

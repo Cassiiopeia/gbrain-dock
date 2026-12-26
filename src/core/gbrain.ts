@@ -140,7 +140,7 @@ async function readText(stream: ReadableStream<Uint8Array>, onChunk?: (text: str
   return text + decoder.decode();
 }
 
-const HELD_COMMANDS = new Set(["stats", "--version", "version"]);
+const HELD_COMMANDS = new Set(["--version", "version"]);
 
 export function makeGbrainRunner(ctx: Ctx): GbrainRunner {
   const locate = () => {
@@ -153,7 +153,7 @@ export function makeGbrainRunner(ctx: Ctx): GbrainRunner {
     async run(args, opts = {}) {
       const where = locate();
       if (!where) return { exitCode: 127, stdout: "", stderr: "gbrain is not installed", json: null, timedOut: false };
-      // While the person has not answered about a database variable, only counting pages and the version run
+      // While the person has not answered about a database variable, only the version is asked: opening a brain can change it
       if (isAddressHeld(ctx) && (opts.script || !HELD_COMMANDS.has(args[0] ?? ""))) return { exitCode: 1, stdout: "", stderr: m("shown.server.addressHeld"), json: null, timedOut: false };
       const child = spawnHidden([where.bun, opts.script ?? where.cli, ...args], {
         env: gbrainEnv(ctx, { BUN_BE_BUN: "1", ...(opts.env ?? {}) }),

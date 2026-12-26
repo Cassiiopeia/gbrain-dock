@@ -1,8 +1,9 @@
 // Before the gbrain server starts with a database address from outside the brain's settings: one read-only look into
 // it, then start without it, keep it, or do not start and say why.
 
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { withSavedConfig, type Ctx } from "../core/context.ts";
+import { gbrainEnv, withSavedConfig, type Ctx } from "../core/context.ts";
 import { DockError, type AddressNotice } from "../core/contract.ts";
 import { brainDirOf, isSamePlace, outsideAddress, readAddressRecord, targetOf, readBrainAddress, writeAddressRecord, type LookResult, type PlaceRecord } from "../core/database-address.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
@@ -58,7 +59,8 @@ export async function lookInto(url: string, env: Ctx["env"] = {}): Promise<Look>
     const look = sql.begin("read only", async (tx): Promise<Look> => {
       await tx.unsafe(`SET LOCAL statement_timeout = ${LOOK_TIMEOUT_MS}`);
       const [has] = await tx`SELECT to_regclass('pages') IS NOT NULL AND to_regclass('content_chunks') IS NOT NULL AS gbrain, to_regclass('facts') IS NOT NULL AS facts,
-        EXISTS(SELECT 1 FROM pg_class p JOIN pg_class c ON c.relnamespace = p.relnamespace WHERE p.relname = 'pages' AND c.relname = 'content_chunks' AND p.relkind = 'r' AND c.relkind = 'r') AS anywhere`;
+        EXISTS(SELECT 1 FROM pg_class p JOIN pg_class c ON c.relnamespace = p.relnamespace WHERE p.relname = 'pages' AND c.relname = 'content_chunks' AND p.relkind = 'r' AND c.relkind = 'r') AS anywhere,
+        (SELECT count(*)::int FROM pg_class p JOIN pg_class c ON c.relnamespace = p.relnamespace WHERE p.relname = 'pages' AND c.relname = 'content_chunks' AND p.relkind = 'r' AND c.relkind = 'r') AS copies`;
       // Tables in a schema this connection does not search: gbrain set up to search it would find them
       if (!has.gbrain) return { result: has.anywhere ? "unreadable" : "none" };
       hasGbrain = true;
@@ -66,7 +68,8 @@ export async function lookInto(url: string, env: Ctx["env"] = {}): Promise<Look>
       const [facts] = has.facts ? await tx`SELECT count(*)::int AS count, row_security_active('facts') AS filtered FROM facts` : [{ count: 0, filtered: false }];
       if (pages.count || facts.count) return { result: "memory", pages: pages.count };
       // gbrain turns row security on: an account that does not own the tables sees no rows where there are some
-      return { result: pages.filtered || facts.filtered ? "unreadable" : "empty" };
+      // A second set of gbrain's tables, in another schema, may be the one gbrain is set up to search
+      return { result: pages.filtered || facts.filtered || has.copies > 1 ? "unreadable" : "empty" };
     });
     const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("too slow")), LOOK_TIMEOUT_MS)));
     return await Promise.race([look, late]);
@@ -79,10 +82,32 @@ export async function lookInto(url: string, env: Ctx["env"] = {}): Promise<Look>
   }
 }
 
+/**
+ * Pages of the brain in this folder, without writing to it: any gbrain command brings an older brain up to date as it
+ * opens it, so a built-in one is counted in a copy that is removed again, and a PostgreSQL one by the read-only look.
+ */
 async function folderPagesOf(ctx: Ctx): Promise<number | null> {
-  const run = await makeGbrainRunner(ctx).run(["stats", "--json"], { timeoutMs: 60_000 });
-  const pages = (run.json as { page_count?: unknown } | null)?.page_count;
-  return run.exitCode === 0 && typeof pages === "number" ? pages : null;
+  const brain = readBrainAddress(brainDirOf(ctx.gbrainHome));
+  if (brain.kind === "settingsAddress") {
+    const look = await lookInto(brain.url!, gbrainEnv(ctx));
+    return look.result === "memory" ? look.pages! : look.result === "empty" ? 0 : null;
+  }
+  const home = join(ctx.stateDir, "run", `count-${process.pid}`);
+  const copy = brainDirOf(home);
+  try {
+    mkdirSync(copy, { recursive: true });
+    const settings = JSON.parse(readFileSync(join(brainDirOf(ctx.gbrainHome), "config.json"), "utf8")) as { database_path?: string };
+    cpSync(settings.database_path ?? join(brainDirOf(ctx.gbrainHome), "brain.pglite"), join(copy, "brain.pglite"), { recursive: true });
+    writeFileSync(join(copy, "config.json"), JSON.stringify({ ...settings, database_path: join(copy, "brain.pglite") }), { mode: 0o600 });
+    const run = await makeGbrainRunner({ ...ctx, gbrainHome: home }).run(["stats", "--json"], { timeoutMs: 120_000 });
+    const pages = (run.json as { page_count?: unknown } | null)?.page_count;
+    return run.exitCode === 0 && typeof pages === "number" ? pages : null;
+  } catch {
+    // A brain that cannot be copied is not counted: the person is then asked
+    return null;
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 }
 
 export async function checkDatabaseAddress(ctx: Ctx, probes: AddressProbes = {}): Promise<AddressCheck | null> {
@@ -97,7 +122,8 @@ export async function checkDatabaseAddress(ctx: Ctx, probes: AddressProbes = {})
   delete record.held;
 
   const done = (hold: DockError | null, notice: AddressNotice | null, why: string): AddressCheck => {
-    if (known.result || known.folderUsed || hold) record.places[key] = known;
+    // An address that cannot be read is no place: what was found for it says nothing about another
+    if (place !== "?" && (known.result || known.folderUsed || hold)) record.places[key] = known;
     writeAddressRecord(ctx.stateDir, record);
     return { hold, notice, line: `${variable} names ${place}; ${why}` };
   };
@@ -131,13 +157,13 @@ export async function checkDatabaseAddress(ctx: Ctx, probes: AddressProbes = {})
   if (known.result === "memory" || known.result === "unreadable") {
     // This folder's brain has been in use since: nothing is held or merged, the person is told
     if (known.folderUsed) return start("memoryThere", "memory may be there; this folder's brain is in use, so it is only said");
-    if (known.result === "memory" && !hasSettingsBrain && !brain.hasBuiltInDatabase) return start("kept", "it holds this brain's memory, so it is used as before");
+    if (known.result === "memory" && brain.kind === "builtIn" && !brain.hasBuiltInDatabase) return start("kept", "it holds this brain's memory, so it is used as before");
     const kind = known.result === "memory" ? "heldMemory" : "heldUnreadable";
     return holdFor(kind, await countFolder(), known.result === "memory" ? "it holds memory" : "gbrain's tables there cannot be read");
   }
   // No answer. A brain in use goes on; an empty one would split the memory in two places
-  const pages = hasSettingsBrain ? null : await countFolder();
-  if (!hasSettingsBrain && !pages) return holdFor("heldUnreached", pages, "it could not be looked into and this folder has no memory");
+  const pages = hasSettingsBrain || known.folderUsed ? null : await countFolder();
+  if (!hasSettingsBrain && !known.folderUsed && !pages) return holdFor("heldUnreached", pages, "it could not be looked into and this folder has no memory");
   known.folderUsed = true;
   return start("unreached", "it could not be looked into and is not used");
 }

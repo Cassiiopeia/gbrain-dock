@@ -1092,7 +1092,7 @@
   "database-address.heldUnreachedTitle": "データベースに接続できません",
   "database-address.heldUnreached": "このコンピューターの {variable} が指す {place} を確認できず、このフォルダーにはまだ記憶がありません。記憶がそこにある場合は、そのデータベース（または VPN）を起動してから再起動を押してください。",
   "database-address.goThere": "そこの記憶を使い続けるには「gbrain-dock exec -- gbrain init --url <その接続先> --non-interactive」を実行してから再起動を押してください。",
-  "database-address.nothingChanged": "何も削除もコピーもしていません。",
+  "database-address.nothingChanged": "何も削除も移動もしていません。",
   "database-address.useFolder": "このフォルダーのブレインを使う",
   "database-address.newInFolder": "このフォルダーに新しく作る",
   "shown.update.didNotComplete": "自動アップデートが完了しませんでした",

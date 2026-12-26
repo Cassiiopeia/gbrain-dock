@@ -212,8 +212,8 @@ export function addressOverrides(gbrainHome: string, stateDir: string, env: Reco
     return emptied;
   }
   const known = found ? readAddressRecord(stateDir).places[found.key] : undefined;
-  // No database of its own on this computer and memory at the address: that is where this brain is
-  if (!brain.hasBuiltInDatabase && known?.result === "memory" && !known.chosen) return {};
+  // A brain folder without a database of its own and memory at the address: that is where this brain is
+  if (brain.kind === "builtIn" && !brain.hasBuiltInDatabase && known?.result === "memory" && !known.chosen) return {};
   return { ...emptied, [DIRECT_VARIABLE]: "" };
 }
 
@@ -224,6 +224,7 @@ export function addressOverrides(gbrainHome: string, stateDir: string, env: Reco
 export function copyEnv(gbrainHome: string, stateDir: string, env: Record<string, string | undefined>): Record<string, string | undefined> {
   const found = outsideAddress(brainDirOf(gbrainHome), env);
   const known = found ? readAddressRecord(stateDir).places[found.key] : undefined;
-  const isDecided = !!known && (!!known.chosen || !!known.folderUsed || known.result === "none" || known.result === "empty");
+  // Not a PostgreSQL address: no gbrain memory is behind it
+  const isDecided = !!found && !/^postgres(ql)?:\/\//i.test(found.url) || !!known && (!!known.chosen || !!known.folderUsed || known.result === "none" || known.result === "empty");
   return isDecided ? { ...env, DATABASE_URL: "", GBRAIN_DATABASE_URL: "" } : env;
 }

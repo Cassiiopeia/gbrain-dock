@@ -1092,7 +1092,7 @@
   "database-address.heldUnreachedTitle": "The database cannot be reached",
   "database-address.heldUnreached": "{variable} on this computer names {place}, which could not be looked into, and this folder has no memory yet. If your memory is there, turn that database (or VPN) on and press Restart.",
   "database-address.goThere": "To go on with the memory there instead, run \"gbrain-dock exec -- gbrain init --url <that address> --non-interactive\" and press Restart.",
-  "database-address.nothingChanged": "Nothing was deleted or copied.",
+  "database-address.nothingChanged": "Nothing was deleted or moved.",
   "database-address.useFolder": "Use the brain in this folder",
   "database-address.newInFolder": "Make a new one in this folder",
   "shown.update.didNotComplete": "the automatic update did not complete",

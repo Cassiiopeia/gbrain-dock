@@ -55,7 +55,8 @@ function databaseRows(run, name) {
 function leftOut(backup) {
   return [
     backup.excludedStorage ? t("backup.excluded", { backend: backup.excludedStorage }) : "",
-    backup.outsideFolders.length ? t("backup.outsideFolders", { count: backup.outsideFolders.length, folders: backup.outsideFolders.join(", ") }) : "",
+    backup.leftOutStorage ? t("backup.storageLeftOut", { folder: backup.leftOutStorage }) : "",
+    backup.outsideFolders?.length ? t("backup.outsideFolders", { count: backup.outsideFolders.length, folders: backup.outsideFolders.join(", ") }) : "",
   ].filter(Boolean);
 }
 

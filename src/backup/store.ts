@@ -2,10 +2,10 @@
 // A folder being written ends in ".partial" and is never listed.
 
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { brainConfigPath, brainDir } from "../core/brain.ts";
 import { readJsonObject } from "../core/fsutil.ts";
-import type { FolderMark } from "../database/move-back-sources.ts";
+import { isInsideFolder, type FolderMark } from "../database/move-back-sources.ts";
 import type { Ctx } from "../core/context.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { isLink, removeKeepingLinkTargets } from "../core/links.ts";
@@ -45,20 +45,24 @@ export interface Backup extends BackupInfo {
   name: string;
   /** Made by 0.42.1 or older from a linked brain: only the link was copied, so there is nothing to restore */
   hasNoBrain: boolean;
+  /** An attachment folder the backup's own settings name and the backup does not hold (made by an earlier version) */
+  leftOutStorage: string | null;
 }
 
 export const isLinkOnlyCopy = (brainCopy: string) => isLink(brainCopy);
 
 export const backupFolder = (ctx: Pick<Ctx, "stateDir">, name: string) => join(gbrainBackupRoot(ctx), name);
 
-export function listBrainBackups(ctx: Pick<Ctx, "stateDir">): Backup[] {
+export function listBrainBackups(ctx: Pick<Ctx, "stateDir" | "gbrainHome">): Backup[] {
   const root = gbrainBackupRoot(ctx);
   if (!existsSync(root)) return [];
   const names = readdirSync(root).filter((name) => name.startsWith(BACKUP_PREFIX) && !name.endsWith(PARTIAL_SUFFIX));
   return names
     .flatMap((name) => {
       try {
-        return [{ name, ...(JSON.parse(readFileSync(join(root, name, INFO_FILE), "utf8")) as BackupInfo), hasNoBrain: isLinkOnlyCopy(join(root, name, BRAIN_PART)) }];
+        const info = JSON.parse(readFileSync(join(root, name, INFO_FILE), "utf8")) as BackupInfo;
+        // An earlier version's description may lack the lists
+        return [{ name, ...info, outsideFolders: info.outsideFolders ?? [], marks: info.marks ?? [], hasNoBrain: isLinkOnlyCopy(join(root, name, BRAIN_PART)), leftOutStorage: leftOutStorage(ctx, join(root, name, BRAIN_PART), info) }];
       } catch {
         return []; // without its description it is not a backup
       }
@@ -66,11 +70,22 @@ export function listBrainBackups(ctx: Pick<Ctx, "stateDir">): Backup[] {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+function leftOutStorage(ctx: Pick<Ctx, "stateDir" | "gbrainHome">, brainCopy: string, info: BackupInfo): string | null {
+  if (info.storagePath) return null;
+  const read = readJsonObject(join(brainCopy, "config.json"));
+  const config = (read.state === "ok" ? read.value : {}) as { database_path?: string; storage?: { backend?: string; localPath?: string } };
+  const folder = config.storage?.backend === "local" ? config.storage.localPath : undefined;
+  if (!folder) return null;
+  // Inside the brain it was copied with it; the database path says where the brain was then
+  const brains = [brainDir(ctx), ...(config.database_path ? [dirname(config.database_path)] : [])];
+  return brains.some((brain) => isInsideFolder(brain, folder)) ? null : folder;
+}
+
 /** Database backups updates made that stay; a backup the person made is never counted or removed. */
 export const KEEP_UPDATE_BACKUPS = 3;
 
 /** After an update that was verified: the older backups made by updates go. */
-export function pruneUpdateBackups(ctx: Pick<Ctx, "stateDir">, remove: (path: string) => void): string[] {
+export function pruneUpdateBackups(ctx: Pick<Ctx, "stateDir" | "gbrainHome">, remove: (path: string) => void): string[] {
   const old = listBrainBackups(ctx).filter((backup) => backup.madeBy === "update").slice(KEEP_UPDATE_BACKUPS);
   for (const { name } of old) remove(backupFolder(ctx, name));
   return old.map((backup) => backup.name);

@@ -84,7 +84,7 @@ function profileSteps({ target, file, receipt }: Profile, wanted: Wanted[]): { s
       if (record?.kind === "json" && isRecordedValue(record, value)) continue;
       const current = readJsonObject(path, { jsonc: file.jsonc });
       if (!record && current.state === "ok" && getPointer(current.value, ["mcpServers", name]) !== undefined) {
-        change.problem = `mcpServers.${name} is already there and was not written by gbrain-dock`;
+        change.problem = m("brains.toolNameTaken", { entry: `mcpServers.${name}` });
         continue;
       }
       steps.push({ op: "json_set", path, pointer: ["mcpServers", name], value, jsonc: file.jsonc, item, summary: m("harness-step.set", { entry: `mcpServers.${name}` }) });
@@ -95,7 +95,7 @@ function profileSteps({ target, file, receipt }: Profile, wanted: Wanted[]): { s
       // Refused unless the file still parses with the new table in it (for example a table of the same name added by hand).
       const next = findBlock(text, `team-${id}`, "hash") || !new RegExp(`^\\[mcp_servers\\.["']?${name}["']?\\]`, "m").test(text) ? parseToml(upsertBlock(text, `team-${id}`, "hash", body)) : null;
       if (!next?.ok) {
-        change.problem = next ? next.error : `[mcp_servers.${name}] is already there and was not written by gbrain-dock`;
+        change.problem = next ? next.error : m("brains.toolNameTaken", { entry: `[mcp_servers.${name}]` });
         continue;
       }
       steps.push({ op: "block_upsert", path, id: `team-${id}`, style: "hash", body, item, summary: m("harness-step.add", { entry: `[mcp_servers.${name}]` }) });

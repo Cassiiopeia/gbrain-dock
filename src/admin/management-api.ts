@@ -84,7 +84,7 @@ export function makeManagementApi(baseUrl: string, apiKey: string, fetchFn: Fetc
 
   function issued(body: Row): IssuedKey {
     const token = row(body.token);
-    if (!text(body.secret)) throw new DockError("admin_refused", m("admin.refused", { error: "no key in the answer" }));
+    if (!text(body.secret)) throw new DockError("admin_refused", m("admin.refused", { error: m("admin.noKey") }));
     return {
       name: text(token.name),
       scopes: words(token.scopes),
@@ -141,7 +141,7 @@ export function makeManagementApi(baseUrl: string, apiKey: string, fetchFn: Fetc
     async dashboard() {
       const path = text((await call("POST", "/admin-login", { body: {} })).login_path);
       // Only the documented one-time path: the server must not be able to send the browser elsewhere.
-      if (!/^\/admin\/auth\/[0-9a-f]{64}$/i.test(path)) throw new DockError("admin_refused", m("admin.refused", { error: "unexpected sign-in address" }));
+      if (!/^\/admin\/auth\/[0-9a-f]{64}$/i.test(path)) throw new DockError("admin_refused", m("admin.refused", { error: m("admin.badSignIn") }));
       return { url: `${new URL(baseUrl).origin}${path}` };
     },
     logs: (lines) => logLines(`/logs?lines=${lines}`),

@@ -30,6 +30,9 @@ function readable(source: string): string {
 
 const problems: string[] = [];
 const seen = new Set<string>();
+/** Why a field may be printed as it is. A group outside these (an "open" or "todo" one) has no reason, so it fails. */
+const REASONS = ["server", "code", "raw", "page", "data", "command"];
+for (const group of Object.keys(UI_TEXT_READS)) if (!REASONS.includes(group)) problems.push(`scripts/ui-text-reads.ts has the group "${group}": only ${REASONS.join(", ")} give a reason to print a field as it is`);
 for (const file of new Bun.Glob("assets/ui/**/*.js").scanSync({ cwd: root })) {
   const name = file.replaceAll("\\", "/");
   const text = readable(readFileSync(join(root, file), "utf8"));

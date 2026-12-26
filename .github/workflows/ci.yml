@@ -34,6 +34,11 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Type check
         run: bun run typecheck
+      # The version is bumped after the merge, so the entry has to be newer than the current one (#775)
+      - name: What is new has an entry for this release
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: scripts/check-whats-new.sh newer version.yml assets/ui/whats-new.json
       - name: Tests
         run: bun test
       # Tell a contributor how to reproduce the failure; see CONTRIBUTING.md "When CI fails".

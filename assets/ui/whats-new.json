@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.43.3",
+    "date": "2026-12-26",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Why an update is waiting, and how to install what is missing, are shown in the language you chose.",
+          "ko": "업데이트가 미뤄진 이유와 설치 안내가 고른 언어로 나옵니다.",
+          "zh-CN": "更新被推迟的原因和安装说明会以您选择的语言显示。",
+          "ja": "アップデートが保留された理由とインストール手順が、選んだ言語で表示されます。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.43.2",
     "date": "2026-12-26",
     "entries": [

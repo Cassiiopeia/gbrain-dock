@@ -142,7 +142,7 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
     };
     writeFileSync(join(partial, INFO_FILE), JSON.stringify(info, null, 2), { mode: 0o600 });
     renameSync(partial, backupFolder(ctx, name));
-    return { name, ...info, hasNoBrain: false };
+    return { name, ...info, hasNoBrain: false, leftOutStorage: null };
   } catch (error) {
     // Half a copy is no backup
     removeUnlessHoldingPages(ctx, partial, partial);

@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 0.43.5  
-**Last updated:** 2026-12-26T20:23:12Z  
+**Current version:** 0.43.6  
+**Last updated:** 2026-12-26T20:44:55Z  
+
+---
+
+## [0.43.6] - 2026-12-26
+
+**PR:** #803  
+
+**Bug fixes**
+- A database address set on the computer for another program (`DATABASE_URL`) no longer moves your brain there or fills that database.
+- When your memory may already be in that database, nothing is started or changed until you choose, and the screen says which variable it is.
+- A brain that needs that address goes on as before.
+- Known limit: if the address names several hosts and only the variable has the password, the login can fail. Put the password into the address in the brain's settings.
 
 ---
 

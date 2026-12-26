@@ -13,7 +13,7 @@ import { readJsonObject, stamp, writeJsonAtomic } from "../core/fsutil.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { flatCounts } from "./create.ts";
-import { BRAIN_PART, isCheckCopyDatabase, isStrayCheckCopy, listBrainBackups, PARTIAL_SUFFIX } from "./store.ts";
+import { BRAIN_PART, isCheckCopyDatabase, isStrayCheckCopy, listBrainBackups, PARTIAL_SUFFIX, pointsInto } from "./store.ts";
 import { removeKeepingLinkTargets } from "../core/links.ts";
 
 export interface KeptStray {
@@ -88,9 +88,11 @@ async function opens(ctx: Ctx, settings: Settings, database: string, runner: (ct
 function setAsideStrayFolders(ctx: Ctx, report: StrayDatabaseReport, pointed: string | null, step: NonNullable<StrayDatabaseDeps["step"]>): void {
   const root = gbrainBackupRoot(ctx);
   if (!existsSync(root)) return;
+  // The database in use is in there (settings in a check copy are the fault this repairs): moving it would take it from the brain
+  const isInUse = (folder: string) => !!pointed && !isCheckCopyDatabase(ctx, pointed) && pointsInto(folder, pointed);
   for (const name of readdirSync(root).filter((entry) => entry.startsWith("brain-") && entry.endsWith(PARTIAL_SUFFIX))) {
     const from = join(root, name);
-    if (!isStrayCheckCopy(from, pointed ?? "", brainDir(ctx)) || !isDatabase(join(from, "verify", ".gbrain", "brain.pglite"))) continue;
+    if (isInUse(from) || !isStrayCheckCopy(from, pointed ?? "", brainDir(ctx)) || !isDatabase(join(from, "verify", ".gbrain", "brain.pglite"))) continue;
     if (report.kept.some((entry) => entry.from === from && !existsSync(entry.folder))) continue;
     let folder = join(root, `split-pages-${stamp(ctx.now())}`);
     for (let number = 2; existsSync(folder) || report.kept.some((entry) => entry.folder === folder); number++) folder = join(root, `split-pages-${stamp(ctx.now())}-${number}`);
@@ -100,7 +102,7 @@ function setAsideStrayFolders(ctx: Ctx, report: StrayDatabaseReport, pointed: st
   // Written first: a cut before the rename is finished by the next start
   saveReport(ctx, report);
   step("recorded");
-  for (const { from, folder } of report.kept) if (!existsSync(folder) && existsSync(from)) renameSync(from, folder);
+  for (const { from, folder } of report.kept) if (!existsSync(folder) && existsSync(from) && !isInUse(from)) renameSync(from, folder);
   step("moved");
 }
 

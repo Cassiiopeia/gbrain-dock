@@ -108,6 +108,8 @@ export interface SystemStatus {
   onboardingCompleted: boolean;
   isRestoreNeeded?: boolean;
   isBrainConfigDamaged?: boolean;
+  /** A database variable to answer or in use: a first-time screen would hide it */
+  needsDashboard?: boolean;
   /** Joined a team and keeps no store on this PC: nothing local is missing. */
   isJoinOnly?: boolean;
   /** The user's own gbrain used as is; problem is set only when it cannot be read. */

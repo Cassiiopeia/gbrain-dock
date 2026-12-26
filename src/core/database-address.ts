@@ -46,7 +46,7 @@ export interface AddressRecord {
 
 /** A database address from outside the brain's settings: what was done with it; a "held" kind waits for the person. */
 export interface AddressNotice {
-  kind: "notUsed" | "kept" | "unreached" | "memoryThere" | "heldMemory" | "heldUnreadable" | "heldUnreached";
+  kind: "notUsed" | "kept" | "unreached" | "memoryThere" | "heldMemory" | "heldUnreadable" | "heldUnreached" | "heldSettings";
   variable: string;
   place: string;
   /** Pages counted there and in this folder's brain, for a held one */
@@ -88,6 +88,9 @@ function isHostMisread(url: string): boolean {
 /** No part of a target may hold what only an address has around it. */
 const isName = (part: string) => !part.includes("@") && !part.includes("://");
 
+/** "user@/db?host=…" (a socket) has no host for URL to read: one stands in and is taken out again. */
+const readUrl = (url: string) => new URL(url.replace(/^([a-z]+:\/\/(?:[^/?#]*@)?)(?=[/?]|$)/i, "$1no.host"));
+
 /**
  * Where an address leads, parts it lacks taken from PG* as gbrain's driver does; null when it does not parse
  * cleanly, and then none of its text is shown, kept or connected to.
@@ -95,8 +98,7 @@ const isName = (part: string) => !part.includes("@") && !part.includes("://");
 export function targetOf(url: string, env: Env = {}): PgTarget | null {
   if (!/^postgres(ql)?:\/\//i.test(url) || isHostMisread(url)) return null;
   try {
-    // "user@/db?host=…" (a socket) has no host for URL to read: one stands in and is taken out again
-    const read = new URL(url.replace(/^([a-z]+:\/\/(?:[^/?#]*@)?)(?=[/?]|$)/i, "$1no.host"));
+    const read = readUrl(url);
     const user = decodeURIComponent(read.username) || read.searchParams.get("user") || env.PGUSER || "";
     const host = read.searchParams.get("host") || decodeURIComponent(read.hostname).replace(/^\[|\]$|^no\.host$/g, "") || env.PGHOST || "localhost";
     const database = decodeURIComponent(read.pathname.slice(1)) || read.searchParams.get("dbname") || env.PGDATABASE || user;
@@ -199,7 +201,7 @@ export function isAddressHeld(ctx: { gbrainHome: string; stateDir: string; env: 
   return !!found && keyIn(record, found) === held.key;
 }
 
-export function readBrainAddress(brainDir: string): { kind: BrainKind; url: string | null; hasBuiltInDatabase: boolean } {
+export function readBrainAddress(brainDir: string): { kind: BrainKind; url: string | null; hasBuiltInDatabase: boolean; isReadable: boolean } {
   const read = readJsonObject(join(brainDir, "config.json"));
   const config = (read.state === "ok" ? read.value : {}) as { engine?: unknown; database_url?: unknown; database_path?: unknown };
   const path = typeof config.database_path === "string" ? config.database_path : null;
@@ -212,8 +214,10 @@ export function readBrainAddress(brainDir: string): { kind: BrainKind; url: stri
     else if (url) kind = "settingsAddress";
     else if (config.engine === "postgres") kind = "variableOnly";
     else if (path) kind = "builtIn";
+    // Settings that name no place at all and no database in the folder: the memory was reached by the variable
+    else if (config.engine === undefined && !hasBuiltInDatabase) kind = "variableOnly";
   }
-  return { kind, url, hasBuiltInDatabase };
+  return { kind, url, hasBuiltInDatabase, isReadable: read.state === "ok" };
 }
 
 /** The project of a Supabase address, in either of the two shapes gbrain uses for one database. */
@@ -227,12 +231,23 @@ function supabaseProject(url: string): string | null {
   }
 }
 
+/** Whether a login to the settings' address has a password without the outside variable. */
+function hasPassword(url: string, env: Env): boolean {
+  if (env.PGPASSWORD) return true;
+  try {
+    const read = readUrl(url);
+    return !!(read.password || read.searchParams.get("password"));
+  } catch {
+    return false;
+  }
+}
+
 function knownAbout(stateDir: string, found: OutsideAddress): PlaceRecord | undefined {
   const record = readAddressRecord(stateDir);
   return record.places[keyIn(record, found)];
 }
 
-const isSameDatabase = (a: string, b: string, env: Env) => isSamePlace(a, b, env) || (!!supabaseProject(a) && supabaseProject(a) === supabaseProject(b));
+export const isSameDatabase = (a: string, b: string, env: Env) => isSamePlace(a, b, env) || (!!supabaseProject(a) && supabaseProject(a) === supabaseProject(b));
 
 /**
  * Variables to empty for a gbrain child: gbrain reads an empty one as not set, and its .env file then adds nothing.
@@ -249,6 +264,8 @@ export function addressOverrides(gbrainHome: string, stateDir: string, env: Reco
   if (brain.kind === "settingsAddress") {
     // gbrain connects to a direct address of another database and then refuses to write
     if (direct && !isSameDatabase(direct.url, brain.url!, env)) emptied[DIRECT_VARIABLE] = "";
+    // The settings' own database, and only the variable has a password for it: without it the login fails
+    if (found && isSameDatabase(found.url, brain.url!, env) && !hasPassword(brain.url!, env)) delete emptied[found.variable.replace(" (.env)", "")];
     return emptied;
   }
   const known = found ? knownAbout(stateDir, found) : undefined;

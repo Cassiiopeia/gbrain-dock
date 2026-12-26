@@ -9,7 +9,7 @@ import type { DoctorReport } from "../commands/doctor.ts";
 import type { SetupStep } from "../commands/setup.ts";
 import type { PortChangeNotice } from "../serve/port-assign.ts";
 import { portChangeAlert } from "./port-change-alert.ts";
-import { databaseAddressAlert } from "./database-address-alert.ts";
+import { databaseAddressAlert, needsDashboard } from "./database-address-alert.ts";
 import { windowNotice } from "./window-notice.ts";
 import type { ComponentStatus, DoctorCheck, LogEntry, OnboardingState, ServiceHealth, StatusAlert, SystemStatus, UpdateState } from "./types.ts";
 import { m } from "../core/i18n.ts";
@@ -158,8 +158,9 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
     pid: server.pid,
     serverState: health,
     ...(server.state === "starting" ? { serverStarting: true } : {}),
-    onboardingCompleted: status.isBrainReady || status.isBrainConfigDamaged === true,
+    onboardingCompleted: status.isBrainReady || status.isBrainConfigDamaged === true || needsDashboard(server.addressNotice),
     ...(status.isBrainConfigDamaged ? { isBrainConfigDamaged: true } : {}),
+    ...(needsDashboard(server.addressNotice) ? { needsDashboard: true } : {}),
     ...(status.isRestoreNeeded ? { isRestoreNeeded: true } : {}),
     components,
     logs: logs.map(parseLogLine),

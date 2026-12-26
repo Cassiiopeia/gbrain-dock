@@ -1,13 +1,14 @@
 // Before the gbrain server starts with a database address from outside the brain's settings: one read-only look into
 // it, then start without it, keep it, or do not start and say why.
 
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gbrainEnv, withSavedConfig, type Ctx } from "../core/context.ts";
 import { DockError, type AddressNotice } from "../core/contract.ts";
-import { brainDirOf, isOtherKind, isSamePlace, keyIn, outsideAddress, readAddressRecord, targetOf, readBrainAddress, writeAddressRecord, type LookResult, type PlaceRecord } from "../core/database-address.ts";
+import { brainDirOf, isOtherKind, isSameDatabase, keyIn, outsideAddress, readAddressRecord, targetOf, readBrainAddress, writeAddressRecord, type LookResult, type PlaceRecord } from "../core/database-address.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
+import { isAlive } from "./proc.ts";
 import { SQL } from "bun";
 
 /** A database that does not answer within this is not waited for. */
@@ -112,6 +113,31 @@ async function folderPagesOf(ctx: Ctx): Promise<number | null> {
   }
 }
 
+/**
+ * Copies a count left behind when its process was killed, each holding the memory: removed from this run folder, unless
+ * the process that made one is still running. A link is not a copy and is left alone.
+ */
+export function removeLeftCounts(stateDir: string, log: (line: string) => void): void {
+  const run = join(stateDir, "run");
+  let entries;
+  try {
+    entries = readdirSync(run, { withFileTypes: true });
+  } catch {
+    return; // no run folder yet: nothing was left
+  }
+  for (const entry of entries) {
+    const pid = /^count-(\d+)$/.exec(entry.name)?.[1];
+    if (!pid || !entry.isDirectory() || isAlive(Number(pid))) continue;
+    try {
+      rmSync(join(run, entry.name), { recursive: true, force: true });
+      log(`removed ${entry.name}, a temporary copy of the brain that was left behind`);
+    } catch (e) {
+      // Still open somewhere: tried again at the next start
+      log(`could not remove the temporary copy ${entry.name}: ${(e as Error).message}`);
+    }
+  }
+}
+
 export async function checkDatabaseAddress(ctx: Ctx, probes: AddressProbes = {}): Promise<AddressCheck | null> {
   const brainDir = brainDirOf(ctx.gbrainHome);
   const found = outsideAddress(brainDir, ctx.env);
@@ -139,12 +165,12 @@ export async function checkDatabaseAddress(ctx: Ctx, probes: AddressProbes = {})
 
   if (brain.kind === "unclear") {
     record.held = { key, brainDir };
-    const hold = new DockError("bad_arguments", m("shown.server.addressSettingsUnclear", { variable, place: place || m("database-address.unreadable"), file: join(brainDir, "config.json") }));
-    return done(hold, null, "the brain's settings do not say where its memory is; gbrain is not started and nothing is changed");
+    const hold = new DockError("bad_arguments", m(brain.isReadable && brain.hasBuiltInDatabase ? "shown.server.addressSettingsUnclear" : "shown.server.addressSettingsBroken", { variable, place: place || m("database-address.unreadable"), file: join(brainDir, "config.json") }));
+    return done(hold, { kind: "heldSettings", ...said }, "the brain's settings do not say where its memory is; gbrain is not started and nothing is changed");
   }
   if (brain.kind === "variableOnly") return start("kept", "the brain's settings name no address, so it is used as before");
   // The settings' own database under a variable too is nothing to report
-  if (brain.kind === "settingsAddress" && isSamePlace(brain.url!, url, ctx.env)) return start(null, "it is the database the brain's settings name");
+  if (brain.kind === "settingsAddress" && isSameDatabase(brain.url!, url, ctx.env)) return start(null, "it is the database the brain's settings name");
   if (known.chosen) return start(null, "the person chose the brain in this folder; it is not used");
 
   if (!known.result) {
@@ -177,6 +203,7 @@ export class AddressGate {
   /** The reason not to start gbrain, when there is one. */
   async check(ctx: Ctx, log: (line: string) => void): Promise<DockError | null> {
     this.notice = null;
+    removeLeftCounts(ctx.stateDir, log);
     const result = await checkDatabaseAddress(withSavedConfig(ctx));
     if (!result) return null;
     log(result.line);

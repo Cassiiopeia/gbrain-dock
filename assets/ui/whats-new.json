@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.43.2",
+    "date": "2026-12-26",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Windows: starting no longer reports that the app did not start while it is running.",
+          "ko": "Windows에서 앱이 켜져 있는데도 안 켜졌다고 알리던 문제를 고쳤습니다.",
+          "zh-CN": "Windows：应用已在运行时，启动时不再提示未能启动。",
+          "ja": "Windows：アプリが動いているのに起動できなかったと表示される問題を直しました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "More messages are shown in your language on Korean, Japanese and Chinese screens.",
+          "ko": "한국어·일본어·중국어 화면에 남아 있던 영어 안내를 그 언어로 바꿨습니다.",
+          "zh-CN": "韩语、日语和中文界面上更多提示以该语言显示。",
+          "ja": "韓国語・日本語・中国語の画面で、さらに多くの案内がその言語で表示されます。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.43.1",
     "date": "2026-12-26",
     "entries": [

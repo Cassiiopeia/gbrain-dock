@@ -732,6 +732,7 @@
   "uninstall.reason.sharedBunFolder": "It sits in bun's shared folder next to your other bun programs, so it stays. To remove it: bun remove -g gbrain",
   "uninstall.reason.yourFiles": "Your files are never deleted",
   "uninstall.error.diskSpace": "Not enough free disk space for the backup ({needed} bytes needed, {free} free where {dir} goes). Nothing was deleted.",
+  "brain.copy.databaseAddress": "{from} cannot be used: {where} makes gbrain open another database instead of the one in this folder. Start the app without that variable (for .env, remove the line) and try again. Nothing was changed.",
   "brain.copy.databaseServer": "{from} cannot be brought over: its brain is kept in a PostgreSQL database, not in this folder ({where}). A copy of the folder would use the same database as the original. Nothing was changed.",
   "brain.copy.sourceFolderMissing": "The folder of the source \"{source}\" is missing: {folder}. Put that same folder back (for example from the Recycle Bin or Trash), then try again. A new empty folder is not enough.",
   "brain.copy.sourcesNotMoved": "The copy still pointed at the folder it was copied from, and that could not be changed, so the app did not switch to it. The old folder is unchanged. Cause: {reason}",

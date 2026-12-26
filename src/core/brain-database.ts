@@ -28,18 +28,35 @@ export function databaseOutside(brainFolder: string, config: Record<string, unkn
   return typeof config.database_path === "string" && !isInside(brainFolder, config.database_path) ? config.database_path : null;
 }
 
-/** The variables gbrain takes a database address from: its environment, or the `.env` file in the brain folder. */
-const ADDRESS_VARIABLES = ["GBRAIN_DATABASE_URL", "DATABASE_URL", "GBRAIN_DIRECT_DATABASE_URL"];
+/**
+ * The variables that make gbrain open a PostgreSQL server instead of a built-in brain's own folder, from its
+ * environment or the `.env` file in the brain folder. GBRAIN_DIRECT_DATABASE_URL is not one: gbrain reads it only
+ * for a brain that is on PostgreSQL already.
+ */
+const ADDRESS_VARIABLES = ["GBRAIN_DATABASE_URL", "DATABASE_URL"];
 
-/** Where gbrain would find a PostgreSQL address for this brain folder; null when its database is the folder's own. */
+/** Bun loads these from the working folder, and gbrain ignores a DATABASE_URL that came from one of them. */
+const CWD_DOTENV_FILES = [".env", ".env.local", ".env.development", ".env.development.local", ".env.production", ".env.production.local", ".env.test", ".env.test.local"];
+
+/** The values a dotenv file assigns to `name`; empty when there is no such file. */
+function dotenvValues(file: string, name: string): string[] {
+  if (!existsSync(file)) return [];
+  const assignment = new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=\\s*(.*)$`);
+  return readFileSync(file, "utf8")
+    .split(/\r?\n/)
+    .map((line) => assignment.exec(line)?.[1]?.trim().replace(/^(["'])(.*)\1$/, "$2") ?? "")
+    .filter((value) => value && !value.startsWith("#"));
+}
+
+/** Where gbrain would find a PostgreSQL address for this brain folder; null when it opens the folder's own database. */
 export function databaseServerNamedBy(brainFolder: string, env: Record<string, string | undefined>): string | null {
   const read = readJsonObject(join(brainFolder, "config.json"));
   if (read.state === "ok" && (read.value.engine === "postgres" || read.value.database_url)) return "config.json";
-  const file = join(brainFolder, ".env");
-  const lines = existsSync(file) ? readFileSync(file, "utf8").split(/\r?\n/) : [];
   for (const name of ADDRESS_VARIABLES) {
-    if (env[name]) return name;
-    if (lines.some((line) => new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=\\s*["']?[^\\s"'#]`).test(line))) return `.env: ${name}`;
+    const value = env[name];
+    const isFromProject = name === "DATABASE_URL" && !!value && CWD_DOTENV_FILES.some((file) => dotenvValues(file, name).includes(value));
+    if (value && !isFromProject) return name;
+    if (!value && dotenvValues(join(brainFolder, ".env"), name).length) return `.env: ${name}`;
   }
   return null;
 }
@@ -50,7 +67,9 @@ export function databaseServerNamedBy(brainFolder: string, env: Record<string, s
  */
 export function refuseDatabaseServer(source: string, env: Record<string, string | undefined>): void {
   const where = databaseServerNamedBy(source, env);
-  if (where) throw new DockError("bad_arguments", m("brain.copy.databaseServer", { from: source, where }));
+  if (!where) return;
+  const key = where === "config.json" ? "brain.copy.databaseServer" : "brain.copy.databaseAddress";
+  throw new DockError("bad_arguments", m(key, { from: source, where }));
 }
 
 /**

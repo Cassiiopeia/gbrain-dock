@@ -31,10 +31,12 @@ export async function runBrainRestore(ctx: Ctx, from: string, gbrain: GbrainRunn
   const plan = planBrainRestore(ctx, from);
   // Counted before anything moves: what comes back must hold the same pages
   const expected = await countCopyPages(ctx, plan.from, makeGbrainRunner);
+  // Without the number there is nothing to compare the moved brain with: stop while nothing has moved
+  if (expected === null) throw new DockError("internal", m("brain.restore.notCounted", { from: plan.from }));
   const checkThenIssueToken = async (restoredCtx: Ctx, runner: GbrainRunner) => {
     // Before the token: a restore that is refused must not replace the stored one
-    const found = expected === null ? null : await countPagesInPlace(runner);
-    if (expected !== null && found !== expected) throw new DockError("internal", m("brain.restore.countMismatch", { expected: String(expected), found: String(found ?? "?") }));
+    const found = await countPagesInPlace(runner);
+    if (found !== expected) throw new DockError("internal", m("brain.restore.countMismatch", { expected: String(expected), found: String(found ?? "?") }));
     await issueMcpToken(restoredCtx, runner);
   };
   // The journal of the move back: a failure or a power cut puts the brain in use back

@@ -30,7 +30,7 @@ export async function withOpenedCopy<Result>(ctx: Ctx, source: string, partial: 
   }
 }
 
-/** Pages a brain copy holds; null when it cannot be counted (the restore's own checks then decide). */
+/** Pages a brain copy holds; null when it cannot be counted. */
 export async function countCopyPages(ctx: Ctx, source: string, runnerFor: (ctx: Ctx) => GbrainRunner): Promise<number | null> {
   const partial = join(gbrainBackupRoot(ctx), `${COUNT_PREFIX}${stamp(ctx.now())}${PARTIAL_SUFFIX}`);
   mkdirSync(partial, { recursive: true, mode: 0o700 });

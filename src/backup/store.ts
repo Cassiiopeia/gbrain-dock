@@ -1,7 +1,7 @@
 // Where brain backups live and what each says about itself: <state>/backups/brain-<time>/backup.json.
 // A folder being written ends in ".partial" and is never listed.
 
-import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { brainConfigPath, brainDir } from "../core/brain.ts";
 import { readJsonObject } from "../core/fsutil.ts";
@@ -83,14 +83,32 @@ export const isCheckCopyDatabase = (ctx: Pick<Ctx, "stateDir">, database: string
 
 const isRealFolder = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 
-/** The path goes through the folder: moving or deleting the folder takes it away. */
-export const pointsInto = (folder: string, pointed: string) => !!pointed && resolve(pointed).startsWith(resolve(folder) + sep);
+/** Whether the path goes through the folder, as written or through links; null when a link cannot be followed. */
+export function pointsInto(folder: string, pointed: string): boolean | null {
+  if (!pointed) return false;
+  if (resolve(pointed).startsWith(resolve(folder) + sep)) return true;
+  try {
+    return realpathSync(pointed).startsWith(realpathSync(folder) + sep);
+  } catch (error) {
+    // Nothing there is in no folder; anything else leaves it open
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? false : null;
+  }
+}
+
+export const strayReportPath = (ctx: Pick<Ctx, "stateDir">) => join(ctx.stateDir, "stray-database.json");
+
+/** A repair wrote this partial backup down to be moved out and has not moved it yet. */
+function awaitsMove(ctx: Pick<Ctx, "stateDir">, partial: string): boolean {
+  const report = readJsonObject(strayReportPath(ctx));
+  const kept = report.state === "ok" && Array.isArray(report.value.kept) ? (report.value.kept as { from: string; folder: string }[]) : [];
+  return kept.some((entry) => entry.from === partial && !existsSync(entry.folder));
+}
 
 /** A link to the database the brain uses is no second database: nothing was saved apart from it. */
 function isLinkToDatabaseInUse(partial: string, database: string, pointed: string, brain: string): boolean {
   if (!isLink(database)) return false;
   // Settings that point into this partial do not say which database is in use (0.42.1 and older)
-  const named = pointsInto(partial, pointed) ? "" : pointed;
+  const named = pointsInto(partial, pointed) === false ? pointed : "";
   return [join(brain, "brain.pglite"), named].some((live) => !!live && existsSync(live) && isSameFile(database, live));
 }
 
@@ -104,21 +122,22 @@ export function isStrayCheckCopy(partial: string, pointed: string, brain: string
   // A link here is a check that was cut off: what it leads to is the real brain
   if (!isRealFolder(copy) || !existsSync(join(copy, "brain.pglite"))) return false;
   if (isLinkToDatabaseInUse(partial, join(copy, "brain.pglite"), pointed, brain)) return false;
-  if (pointsInto(partial, pointed)) return true;
+  if (pointsInto(partial, pointed) !== false) return true;
   // A count cut off while copying: settings may be missing, but nothing was ever saved there
   if (basename(partial).startsWith(COUNT_PREFIX)) return false;
   return !existsSync(join(copy, "config.json")) && !isRealFolder(join(partial, BRAIN_PART));
 }
 
-/** The settings in use point into the folder, or it holds a stray database. */
-function holdsBrainPages(ctx: Pick<Ctx, "gbrainHome">, folder: string): boolean {
+/** The settings in use point into the folder or cannot be read, or it holds a stray database. */
+function holdsBrainPages(ctx: Pick<Ctx, "gbrainHome" | "stateDir">, folder: string): boolean {
   const config = readJsonObject(brainConfigPath(ctx));
+  if (config.state === "invalid" || awaitsMove(ctx, folder)) return true;
   const pointed = config.state === "ok" && typeof config.value.database_path === "string" ? config.value.database_path : "";
-  return pointsInto(folder, pointed) || isStrayCheckCopy(folder, pointed, brainDir(ctx));
+  return pointsInto(folder, pointed) !== false || isStrayCheckCopy(folder, pointed, brainDir(ctx));
 }
 
 /** Deletes `target` (the partial backup or something inside it) unless that backup folder holds pages. */
-export function removeUnlessHoldingPages(ctx: Pick<Ctx, "gbrainHome">, partial: string, target: string): void {
+export function removeUnlessHoldingPages(ctx: Pick<Ctx, "gbrainHome" | "stateDir">, partial: string, target: string): void {
   if (holdsBrainPages(ctx, partial)) return;
   // The check copy first: a cut removal must not leave it looking like a stray database, its `brain` already gone
   if (target === partial) removeKeepingLinkTargets(join(partial, "verify"));

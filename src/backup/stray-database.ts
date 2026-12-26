@@ -1,8 +1,7 @@
-// 0.42.1 and older, linked ~/.gbrain: a backup pointed the brain's settings into its own check copy, so gbrain went on
-// with an empty database there. At start the settings go back to the real database and what was saved meanwhile is
-// kept in its own folder; nothing is merged.
-// Order, so that a cut at any point loses nothing: the real database opens > each stray folder is written into the
-// report, then moved out of the partial backups > the settings are switched > the pages are counted.
+// 0.42.1 and older, linked ~/.gbrain: a backup pointed the brain's settings at its check copy, an empty database. At
+// start the settings go back to the real one; what was saved meanwhile is kept in its own folder, nothing is merged.
+// Cut-safe order: the real database opens > stray folders are written into the report > settings switch > folders
+// move out of the partial backups > pages are counted.
 
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -13,8 +12,9 @@ import { readJsonObject, stamp, writeJsonAtomic } from "../core/fsutil.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { flatCounts } from "./create.ts";
-import { BRAIN_PART, isCheckCopyDatabase, isStrayCheckCopy, listBrainBackups, PARTIAL_SUFFIX } from "./store.ts";
+import { BRAIN_PART, isCheckCopyDatabase, isStrayCheckCopy, listBrainBackups, PARTIAL_SUFFIX, strayReportPath as reportPath } from "./store.ts";
 import { removeKeepingLinkTargets } from "../core/links.ts";
+import { pointsInto } from "../core/same-file.ts";
 
 export interface KeptStray {
   /** The partial backup the database was in, and the folder it moves to */
@@ -44,8 +44,6 @@ export interface StrayDatabaseDeps {
 }
 
 type Settings = Record<string, unknown>;
-
-const reportPath = (ctx: Pick<Ctx, "stateDir">) => join(ctx.stateDir, "stray-database.json");
 
 export function readStrayDatabaseReport(ctx: Pick<Ctx, "stateDir">): StrayDatabaseReport | null {
   const read = readJsonObject(reportPath(ctx));
@@ -84,13 +82,13 @@ async function opens(ctx: Ctx, settings: Settings, database: string, runner: (ct
   }
 }
 
-/** Stray databases leave the partial backups, where the next backup would delete them. */
-function setAsideStrayFolders(ctx: Ctx, report: StrayDatabaseReport, pointed: string | null, step: NonNullable<StrayDatabaseDeps["step"]>): void {
+/** Writes down which partial backups hold a stray database: from then on no cleanup removes them. */
+function recordStrayFolders(ctx: Ctx, report: StrayDatabaseReport, pointed: string | null, step: NonNullable<StrayDatabaseDeps["step"]>): void {
   const root = gbrainBackupRoot(ctx);
   if (!existsSync(root)) return;
   for (const name of readdirSync(root).filter((entry) => entry.startsWith("brain-") && entry.endsWith(PARTIAL_SUFFIX))) {
     const from = join(root, name);
-    if (!isStrayCheckCopy(from, pointed ?? "") || !isDatabase(join(from, "verify", ".gbrain", "brain.pglite"))) continue;
+    if (!isStrayCheckCopy(from, pointed ?? "", brainDir(ctx)) || !isDatabase(join(from, "verify", ".gbrain", "brain.pglite"))) continue;
     if (report.kept.some((entry) => entry.from === from && !existsSync(entry.folder))) continue;
     let folder = join(root, `split-pages-${stamp(ctx.now())}`);
     for (let number = 2; existsSync(folder) || report.kept.some((entry) => entry.folder === folder); number++) folder = join(root, `split-pages-${stamp(ctx.now())}-${number}`);
@@ -100,7 +98,27 @@ function setAsideStrayFolders(ctx: Ctx, report: StrayDatabaseReport, pointed: st
   // Written first: a cut before the rename is finished by the next start
   saveReport(ctx, report);
   step("recorded");
-  for (const { from, folder } of report.kept) if (!existsSync(folder) && existsSync(from)) renameSync(from, folder);
+}
+
+/** The written-down folders leave the partial backups. One the settings reach into, or may reach into, stays. */
+function moveStrayFolders(ctx: Ctx, report: StrayDatabaseReport, pointed: string | null, log: string[], step: NonNullable<StrayDatabaseDeps["step"]>): void {
+  if (!report.kept.length) return;
+  const stays = new Set<KeptStray>();
+  for (const entry of report.kept) {
+    const { from, folder } = entry;
+    if (existsSync(folder) || !existsSync(from)) continue;
+    const isInUse = pointsInto(from, pointed ?? "");
+    if (isInUse === false) renameSync(from, folder);
+    else {
+      stays.add(entry);
+      log.push(isInUse ? `${from} holds the database in use; it was not moved` : `cannot tell whether ${pointed} is in ${from}; it was not moved`);
+    }
+  }
+  if (stays.size) {
+    // Not kept anywhere else: the report would send the person to a folder that is not there
+    report.kept = report.kept.filter((entry) => !stays.has(entry));
+    saveReport(ctx, report);
+  }
   step("moved");
 }
 
@@ -133,7 +151,10 @@ async function countKeptPages(ctx: Ctx, report: StrayDatabaseReport, settings: S
  */
 export async function repairStrayDatabase(ctx: Ctx, deps: StrayDatabaseDeps = {}): Promise<string | null> {
   const config = readJsonObject(brainConfigPath(ctx));
+  if (config.state === "invalid") return "cannot tell which database the brain uses: its settings cannot be read; nothing was changed";
   if (config.state !== "ok") return null;
+  // Overwriting or removing it would forget which folders still wait to be moved
+  if (readJsonObject(reportPath(ctx)).state === "invalid") return `cannot tell what an earlier repair left: ${reportPath(ctx)} cannot be read; nothing was changed`;
   const settings = config.value;
   const pointed = typeof settings.database_path === "string" ? settings.database_path : null;
   const isAffected = !!pointed && isCheckCopyDatabase(ctx, pointed);
@@ -142,6 +163,7 @@ export async function repairStrayDatabase(ctx: Ctx, deps: StrayDatabaseDeps = {}
   const earlier = readStrayDatabaseReport(ctx);
   const report: StrayDatabaseReport = { at: ctx.now().toISOString(), isRestored: true, database: pointed ?? "", candidates: [], kept: earlier?.kept ?? [] };
   let line: string | null = null;
+  const stayed: string[] = [];
   if (isAffected) {
     const { real, candidates } = findRealDatabase(ctx);
     if (!real || !(await opens(ctx, settings, real, runner))) {
@@ -149,7 +171,7 @@ export async function repairStrayDatabase(ctx: Ctx, deps: StrayDatabaseDeps = {}
       return `the brain's settings point into a backup's check folder (${pointed}); ${real ? `${real} did not open` : `the real database is not certain (${candidates.join(", ") || "none found"})`}; nothing was changed`;
     }
     step("opened");
-    setAsideStrayFolders(ctx, report, pointed, step);
+    recordStrayFolders(ctx, report, pointed, step);
     const path = realpathSync(brainConfigPath(ctx));
     report.database = real;
     saveReport(ctx, report);
@@ -158,16 +180,20 @@ export async function repairStrayDatabase(ctx: Ctx, deps: StrayDatabaseDeps = {}
     // A check cut off before it ended leaves a link to the brain: the link goes, only now that nothing uses it
     const copy = dirname(pointed!);
     if (lstatSync(copy, { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(copy);
+    moveStrayFolders(ctx, report, real, stayed, step);
     line = `the brain is back on ${real}`;
   } else {
     // Set right by hand since: the "nothing was changed" notice is over
     if (earlier?.isRestored === false) rmSync(reportPath(ctx), { force: true });
     const before = report.kept.length;
-    setAsideStrayFolders(ctx, report, null, step);
+    recordStrayFolders(ctx, report, pointed, step);
+    moveStrayFolders(ctx, report, pointed, stayed, step);
+    if (!earlier && !report.kept.length) rmSync(reportPath(ctx), { force: true });
     if (report.kept.length > before) line = "kept a database written while the brain was in the wrong place";
   }
   const pending = report.kept.filter((entry) => !entry.isCounted).length;
   await countKeptPages(ctx, report, readJsonObjectOrEmpty(brainConfigPath(ctx)), runner, step);
+  if (stayed.length) line = [line, ...stayed].filter(Boolean).join("; ");
   if (!pending) return line;
   return `${line ?? "finished an earlier repair"}; kept: ${report.kept.map((entry) => `${entry.folder} (${entry.pages ?? "?"} pages)`).join(", ")}`;
 }

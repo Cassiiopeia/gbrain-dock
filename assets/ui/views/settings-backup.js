@@ -51,12 +51,20 @@ function databaseRows(run, name) {
   ];
 }
 
+/** What a restore of this backup does not bring back. */
+function leftOut(backup) {
+  return [
+    backup.excludedStorage ? t("backup.excluded", { backend: backup.excludedStorage }) : "",
+    backup.outsideFolders.length ? t("backup.outsideFolders", { count: backup.outsideFolders.length, folders: backup.outsideFolders.join(", ") }) : "",
+  ].filter(Boolean);
+}
+
 function backupRow(backup, isBusy, isAsked, isRecoveryWaiting) {
   const facts = [t(`database.${backup.engine === "postgres" ? "postgres" : "builtIn"}`), t("backup.pages", { count: backup.counts.pages }), fmtBytes(backup.bytes)];
-  const notes = [backup.hasNoBrain ? t("backup.noContent") : "", backup.excludedStorage ? t("backup.excluded", { backend: backup.excludedStorage }) : "", backup.isUpgradedOnRestore ? t("backup.upgrades") : "", backup.madeBy === "update" ? t("backup.madeByUpdate") : ""].filter(Boolean);
+  const notes = [backup.hasNoBrain ? t("backup.noContent") : "", ...leftOut(backup), backup.isUpgradedOnRestore ? t("backup.upgrades") : "", backup.madeBy === "update" ? t("backup.madeByUpdate") : ""].filter(Boolean);
   const row = rowHtml({ icon: SETTING_ICONS.backup, label: fmtTime(backup.createdAt), help: [facts.join(" · "), ...notes].join(" · "), control: isBusy || isAsked || backup.hasNoBrain ? "" : button(`data-ask="${esc(backup.name)}"`, t("backup.restore")) });
   if (!isAsked) return [row];
-  return [row, note(`${help(t("backup.confirm"))}${isRecoveryWaiting ? help(t("backup.confirmGivesUpRecovery")) : ""}`), `<div class="set-row set-row-end">${button("data-cancel", t("backup.cancel"))}${button(`data-restore="${esc(backup.name)}"`, t("backup.restoreNow"), true)}</div>`];
+  return [row, note(`${help(t("backup.confirm"))}${leftOut(backup).map(help).join("")}${isRecoveryWaiting ? help(t("backup.confirmGivesUpRecovery")) : ""}`), `<div class="set-row set-row-end">${button("data-cancel", t("backup.cancel"))}${button(`data-restore="${esc(backup.name)}"`, t("backup.restoreNow"), true)}</div>`];
 }
 
 export function bindBackupSection(container) {

@@ -2236,6 +2236,7 @@
   "backup.stray.kept": "Pages saved meanwhile ({count}) are kept here. They were not merged into the brain:",
   "backup.stray.keptUnread": "A database written meanwhile is kept here; its pages could not be read:",
   "backup.pages": "{count} pages",
+  "backup.outsideFolders": "Not in this backup: files in {count} folder(s) outside the brain ({folders})",
   "backup.excluded": "Attached files in {backend} storage are not included",
   "backup.upgrades": "The installed gbrain is newer and will upgrade it",
   "backup.reason.noTools": "pg_dump and pg_restore version {needed} or newer are needed on this computer. Install the PostgreSQL tools, then try again.",

@@ -2236,6 +2236,7 @@
   "backup.stray.kept": "그동안 저장한 글 {count}개를 여기에 남겼습니다. 브레인에 합치지 않았습니다:",
   "backup.stray.keptUnread": "그동안 쓰인 데이터베이스를 여기에 남겼습니다. 글은 읽지 못했습니다:",
   "backup.pages": "페이지 {count}개",
+  "backup.outsideFolders": "이 백업에 없는 것: 브레인 밖 폴더 {count}곳의 파일 ({folders})",
   "backup.excluded": "{backend} 저장소의 첨부 파일은 들어 있지 않습니다",
   "backup.upgrades": "설치된 gbrain이 더 새 버전이라 복원할 때 업그레이드합니다",
   "backup.reason.noTools": "이 컴퓨터에 pg_dump, pg_restore {needed} 버전 이상이 필요합니다. PostgreSQL 도구를 설치한 뒤 다시 하세요.",

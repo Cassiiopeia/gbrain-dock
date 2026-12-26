@@ -5,15 +5,16 @@ import { canChangeEmbedding } from "../onboarding/embedding-backup.ts";
 import { existsSync } from "node:fs";
 import { applyConfigPatch } from "../commands/config.ts";
 import { harnessCommand } from "../commands/harness.ts";
-import { join } from "node:path";
-import type { Ctx } from "../core/context.ts";
+import { join, resolve } from "node:path";
+import { type Ctx, gbrainHomeOf } from "../core/context.ts";
+import { isSameFile } from "../core/same-file.ts";
 import { DockError, ok } from "../core/contract.ts";
 import { hasSecret } from "../core/secrets.ts";
 import type { BrainImportLedger } from "../onboarding/brain-import.ts";
 import { discoverBrains, gbrainLockProbe, type LockProbe } from "../onboarding/brain-discovery.ts";
-import { clearImportPending, describeSearchByMeaning, forgetImport, planBrainImport, readImportToUndo, setImportedCopyAside } from "../onboarding/brain-import.ts";
+import { clearImportPending, describeSearchByMeaning, forgetImport, planBrainImport, readImportToUndo, recordedImport, setImportedCopyAside } from "../onboarding/brain-import.ts";
 import { applyBrainImportWithProgress, copyFailureCodeOf, type CopyPhase } from "../onboarding/brain-import-progress.ts";
-import { applyRepoint, clearPendingRepoint, findToolsOnOldBrain, IMPORT_FOLDER_NAME, repointedTools, savePendingRepoint, undoRepoint } from "../onboarding/brain-repoint.ts";
+import { applyRepoint, clearPendingRepoint, findToolsOnOldBrain, IMPORT_FOLDER_NAME, repointedEntries, repointedTools, savePendingRepoint, undoRepoint } from "../onboarding/brain-repoint.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 
@@ -52,6 +53,13 @@ interface SourceRequest {
   /** The one yes: repoint the tools that still run on the old brain. */
   /** Ids of the tools the person left on that may move to the copy; tools switched off keep their settings. */
   repointTools?: string[];
+}
+
+/** The brain the app opens once the undo clears its setting: not always the folder the copy came from. */
+function brainAfterUndo(ctx: Ctx, source: string): { folder: string; hasBrain: boolean; isSource: boolean } {
+  const cleared = { ...ctx.config, paths: { ...ctx.config.paths, gbrainHome: null } };
+  const folder = join(gbrainHomeOf(cleared, ctx.isolated, ctx.home, ctx.env), ".gbrain");
+  return { folder, hasBrain: existsSync(join(folder, "config.json")), isSource: isSameFile(folder, source) };
 }
 
 export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHandler> {
@@ -129,6 +137,14 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
     "POST /brain-import/stop": async () => {
       stopCopy();
       return ok("brain-import", "applied", { stopped: RUNNING_PHASES.has(run.phase) }, { apply: true });
+    },
+    "GET /brain-import/undo": async () => {
+      const ctx = deps.requestCtx(false);
+      const folder = ledgerFolder(ctx);
+      // Offered only once the app runs on the copy: not while it is made, nor when the switch never happened
+      const isSwitched = !RUNNING_PHASES.has(run.phase) && !!ctx.config.paths.gbrainHome && resolve(ctx.config.paths.gbrainHome) === resolve(dockBrainHome(ctx));
+      const ledger = isSwitched ? recordedImport(folder) : null;
+      return ok("brain-import", "status", { record: ledger && { source: ledger.source, tools: repointedEntries(folder), after: brainAfterUndo(ctx, ledger.source) } });
     },
     "POST /brain-import/undo": async () => {
       if (RUNNING_PHASES.has(run.phase)) throw new DockError("bad_request", "a copy is already running");

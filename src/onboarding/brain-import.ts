@@ -123,6 +123,12 @@ export function readImportToUndo(ledgerFolder: string): BrainImportLedger {
   return ledger;
 }
 
+/** What the screen needs to offer the undo; null when no copy is recorded. */
+export function recordedImport(ledgerFolder: string): BrainImportLedger | null {
+  const read = readJsonObject(join(ledgerFolder, LEDGER_FILE_NAME));
+  return read.state === "ok" ? (read.value as unknown as BrainImportLedger) : null;
+}
+
 /** The copy is never deleted: memories may have been saved in it since. Returns where it went; null when it was gone. */
 export function setImportedCopyAside(ledger: BrainImportLedger, now: Date): string | null {
   if (!existsSync(ledger.target)) return null;

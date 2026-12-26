@@ -1,7 +1,7 @@
 // The profiles automatic saving watches: connected Claude Code and Codex profiles that no gbrain capture hook covers.
 // omp and pi save through the extension gbrain-dock installs; Cursor and Antigravity conversations are not saved.
 
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import type { AutoSaveStatus } from "../core/contract-backfill.ts";
 import type { Ctx } from "../core/context.ts";
 import { readJsonObject } from "../core/fsutil.ts";
@@ -45,6 +45,18 @@ async function connectedProfiles(ctx: Ctx): Promise<{ tool: string; path: string
     harness.detect(hctx).filter((target) => isHarnessConnected(ctx.stateDir, target, choices)).map((target) => ({ tool: harness.id, path: target.root, label: target.label })));
 }
 
+/** One failure that the next try mends is never shown. */
+const SHOWN_AFTER_MS = 5 * 60_000;
+
+/** Only files of the profiles watched now are tried again, so only those are counted. */
+async function failureOf(ctx: Ctx): Promise<AutoSaveStatus["failure"]> {
+  const failing = Object.entries(readAutoSaveState(ctx).failing).filter(([, one]) => (one.times ?? 1) >= 2 || ctx.now().getTime() - Date.parse(one.since) >= SHOWN_AFTER_MS);
+  const folders = failing.length ? (await autoSaveProfiles(ctx)).watched.map((profile) => profile.sessionsDir + sep) : [];
+  const all = failing.filter(([path]) => folders.some((folder) => path.startsWith(folder))).map(([, one]) => one);
+  if (!all.length) return null;
+  return { count: all.length, since: all.map((one) => one.since).sort()[0]!, reason: all[all.length - 1]!.reason, folder: all[all.length - 1]!.folder ?? null };
+}
+
 export async function autoSaveStatus(ctx: Ctx): Promise<AutoSaveStatus> {
   const connected = await connectedProfiles(ctx);
   const watched = connected.filter((profile) => WATCHED_TOOLS.has(profile.tool));
@@ -52,6 +64,7 @@ export async function autoSaveStatus(ctx: Ctx): Promise<AutoSaveStatus> {
   return {
     isOn: ctx.config.capture.sessions && ctx.config.capture.autoSave,
     lastSavedAt: readAutoSaveState(ctx).lastSavedAt,
+    failure: await failureOf(ctx),
     hasConnectedTool: connected.length > 0,
     tools: watched.filter((profile) => !hasOwnHook(profile)).map((profile) => profile.label),
     toolsWithOwnHooks: watched.filter(hasOwnHook).map((profile) => profile.label),

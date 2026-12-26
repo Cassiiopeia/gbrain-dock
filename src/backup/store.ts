@@ -70,7 +70,7 @@ export function listBrainBackups(ctx: Pick<Ctx, "stateDir" | "gbrainHome">): Bac
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-function leftOutStorage(ctx: Pick<Ctx, "stateDir" | "gbrainHome">, brainCopy: string, info: BackupInfo): string | null {
+export function leftOutStorage(ctx: Pick<Ctx, "stateDir" | "gbrainHome">, brainCopy: string, info: BackupInfo): string | null {
   if (info.storagePath) return null;
   const read = readJsonObject(join(brainCopy, "config.json"));
   const config = (read.state === "ok" ? read.value : {}) as { database_path?: string; storage?: { backend?: string; localPath?: string } };

@@ -18,6 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from i18n import messages  # noqa: E402
+from release_notes import remove_links  # noqa: E402
+from store_notes import note_groups  # noqa: E402
 
 DEFAULT_SECTIONS = ["build", "issue", "changes"]
 DEFAULT_MAX_CHANGES = 20
@@ -34,7 +36,6 @@ _SKIPPED_SUBJECT = re.compile(r"\[skip ci\]|^Merge |^Sync plugin manifest", re.I
 # Commit convention "issue title : type : content" and conventional "type(scope)!: content" > content
 _PROJECTOPS_SUBJECT = re.compile(r"^.+? : [a-z]+!?(?:\([^)]*\))? : (?P<content>.+)$")
 _CONVENTIONAL_SUBJECT = re.compile(r"^[a-z]+(?:\([^)]*\))?!?: (?P<content>.+)$")
-_URL = re.compile(r"\s*https?://\S+")
 # Branch convention YYYYMMDD_#number_title > issue number
 _BRANCH_ISSUE = re.compile(r"#(\d+)")
 
@@ -85,8 +86,8 @@ def _git(repo_root: str, *arguments: str) -> str:
 
 
 def to_change_line(subject: str) -> str:
-    """Commit subject > tester line (convention prefix and URLs removed)"""
-    text = _URL.sub("", subject).strip()
+    """Commit subject > tester line (convention prefix and links removed)"""
+    text = remove_links(subject)
     for pattern in (_PROJECTOPS_SUBJECT, _CONVENTIONAL_SUBJECT):
         match = pattern.match(text)
         if match:
@@ -119,9 +120,8 @@ def collect_release_changes(repo_root: str, version: str) -> list[str]:
     release = next((item for item in changelog.get("releases") or [] if str(item.get("version")) == version), None)
     if not release:
         return []
-    items = [entry for group in (release.get("parsed_changes") or {}).values()
-             for entry in (group.get("items") or []) if entry]
-    return [to_change_line(entry) for entry in items]
+    items = [entry for _, entries in note_groups(release.get("parsed_changes")) for entry in entries]
+    return [line for line in map(to_change_line, items) if line]
 
 
 def read_release_branch(version_yml_text: str) -> str:

@@ -47,9 +47,9 @@
     ".github/scripts/apply_build_profile.py": "7aab72b5136e6af0",
     ".github/scripts/asc_client.py": "aca7c81875c533a6",
     ".github/scripts/build_number.py": "6d0468a8c9bbd06a",
-    ".github/scripts/changelog_manager.py": "8508268f3e97dd3d",
+    ".github/scripts/changelog_manager.py": "da965164be1805f4",
     ".github/scripts/changelog_notice.py": "abea7f45204a2561",
-    ".github/scripts/changelog_providers/_common.py": "725a899d56503669",
+    ".github/scripts/changelog_providers/_common.py": "7571d483f0f36248",
     ".github/scripts/changelog_providers/commit.py": "f58ef1a5a9f17a7e",
     ".github/scripts/changelog_providers/copilot.py": "087d993959314259",
     ".github/scripts/changelog_providers/ladder.py": "1ae575756ad9934b",
@@ -79,9 +79,9 @@
     ".github/scripts/store_build_guard.py": "dec9172f3c2107cd",
     ".github/scripts/store_deploy_config.py": "e6e1028497c39c34",
     ".github/scripts/store_deploy_switchboard.py": "6395845698335538",
-    ".github/scripts/store_notes.py": "00e0b172f7bd9d41",
+    ".github/scripts/store_notes.py": "db1783a1dc2ec948",
     ".github/scripts/store_review.py": "20b81351b52595c8",
-    ".github/scripts/test_build_notes.py": "e48ee1b7156e4f4e",
+    ".github/scripts/test_build_notes.py": "532bb1bf6d83f7e5",
     ".github/scripts/toolchain_versions.py": "4f4a7412ce59c380",
     ".github/scripts/truncate_release_notes.py": "5ffdf7ea662945d5",
     ".github/scripts/truncate_release_notes.sh": "3b7d276099cd9620",
@@ -93,6 +93,7 @@
     ".github/config/project-types.json": "316b685f4c4989aa",
     ".github/config/store-deploy.json.example": "600d9373e0100110",
     ".github/config/wizard-prompts.yml": "713e1a7fca9526a6",
-    ".github/scripts/ios_fastlane/Fastfile.ios.template": "577f0bcf4e55ce1a"
+    ".github/scripts/ios_fastlane/Fastfile.ios.template": "577f0bcf4e55ce1a",
+    ".github/scripts/release_notes.py": "d4976ae10b716493"
   }
 }

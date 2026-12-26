@@ -229,7 +229,7 @@ async function pullViaRegistry(ctx: Ctx, fetchFn: FetchFn, model: string, onProg
     // Nothing answered: no way to get the model without the user.
     throw new DockError("registry_unreachable", m("shown.pull.cannotReach", { url: OLLAMA_REGISTRY, error: errorMessage(e) }));
   }
-  if (!response.ok) throw new DockError("registry_failed", m("shown.pull.answeredStatus", { url: `${base}/manifests/${tag}`, status: response.status }));
+  if (!response.ok) throw new DockError("registry_failed", m("shown.pull.answered", { url: `${base}/manifests/${tag}`, status: response.status }));
   const manifestText = await response.text();
   let manifest: RegistryManifest;
   try {

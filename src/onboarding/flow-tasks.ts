@@ -160,7 +160,7 @@ function portsTask(svc: FlowServices): FlowTask {
   return {
     id: "ports",
     get label() { return m("flow-tasks.13"); },
-    manual: "gbrain-dock config --set port=<free port> --apply  (web UI: uiPort)",
+    get manual() { return m("manual.port"); },
     async run() {
       const ctx = applyCtx(svc);
       const snapshot = svc.server.snapshot();
@@ -178,7 +178,7 @@ function brainTask(svc: FlowServices): FlowTask {
   return {
     id: "brain",
     get label() { return m("flow-tasks.21"); },
-    manual: "gbrain-dock setup --apply  (brain init, gbrain AI settings, MCP token)",
+    get manual() { return m("manual.brain"); },
     async check() {
       const ctx = applyCtx(svc);
       if (isBrainConfigDamaged(ctx)) return { ok: false, detail: m("flow-tasks.brainConfigDamaged"), isConfigDamaged: true };
@@ -234,7 +234,7 @@ function serveTask(svc: FlowServices): FlowTask {
   return {
     id: "serve",
     get label() { return m("flow-tasks.28"); },
-    manual: 'gbrain-dock serve --tray  (log: <stateDir>/logs/gbrain-server.log), or the tray menu "restart"',
+    get manual() { return m("manual.server"); },
     async check() {
       if (isBrainDatabaseOff(applyCtx(svc))) return { ok: true, isOffByUser: true, detail: m("flow-tasks.serverWaitsForDatabase") };
       const snapshot = svc.server.snapshot();

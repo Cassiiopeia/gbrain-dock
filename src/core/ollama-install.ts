@@ -165,9 +165,9 @@ async function pullViaApi(ctx: Ctx, fetchFn: FetchFn, model: string, onProgress?
   } catch (e) {
     // No answer from the local Ollama: the registry fallback does not need it.
     if (stallTimer) clearTimeout(stallTimer);
-    return { ok: false, bytes: 0, error: isStalled ? `no answer within ${Math.round(stallMs / 1000)}s` : errorMessage(e) };
+    return { ok: false, bytes: 0, error: isStalled ? m("shown.pull.stalled", { seconds: Math.round(stallMs / 1000) }) : errorMessage(e) };
   }
-  if (!response.ok || !response.body) return { ok: false, bytes: 0, error: `POST /api/pull answered ${response.status}` };
+  if (!response.ok || !response.body) return { ok: false, bytes: 0, error: m("shown.pull.answeredStatus", { status: response.status }) };
   const totals = new Map<string, { total: number; completed: number }>();
   const decoder = new TextDecoder();
   let pending = "";
@@ -229,7 +229,7 @@ async function pullViaRegistry(ctx: Ctx, fetchFn: FetchFn, model: string, onProg
     // Nothing answered: no way to get the model without the user.
     throw new DockError("registry_unreachable", m("shown.pull.cannotReach", { url: OLLAMA_REGISTRY, error: errorMessage(e) }));
   }
-  if (!response.ok) throw new DockError("registry_failed", m("shown.pull.answered", { url: `${base}/manifests/${tag}`, status: response.status }));
+  if (!response.ok) throw new DockError("registry_failed", m("shown.pull.answeredStatus", { url: `${base}/manifests/${tag}`, status: response.status }));
   const manifestText = await response.text();
   let manifest: RegistryManifest;
   try {

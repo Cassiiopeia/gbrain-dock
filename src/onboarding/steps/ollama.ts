@@ -3,10 +3,11 @@
 import { managesOllama } from "../../core/config.ts";
 import { errorMessage } from "../../core/errors.ts";
 import { findOllamaExe } from "../../commands/setup-brain.ts";
-import { installOllama, ollamaManualText } from "../../core/ollama-install.ts";
+import { installOllama, ollamaInstallDir } from "../../core/ollama-install.ts";
 import { probeOllama } from "../../serve/probes.ts";
 import type { OnboardingStep } from "../types.ts";
 import { m } from "../../core/i18n.ts";
+import { hostPlatform } from "../../core/platform.ts";
 
 export const ollamaStep: OnboardingStep = {
   id: "ollama",
@@ -30,5 +31,5 @@ export const ollamaStep: OnboardingStep = {
       return { ok: false, detail: `${m("ollama.08")}${errorMessage(e)}` };
     }
   },
-  manual: ollamaManualText,
+  manual: (ctx) => m(hostPlatform.isWindows ? "manual.ollamaWin" : "manual.ollamaUnix", { url: ctx.config.ollama.releaseUrl, dir: ollamaInstallDir(ctx) }),
 };

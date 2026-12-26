@@ -5,7 +5,7 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { writeTextAtomic } from "../core/fsutil.ts";
 
 export interface FolderMark {
@@ -28,7 +28,11 @@ export function realPathOf(path: string): string {
 /** Where `path` sits under `parent`, comparing real paths: gbrain records resolved ones, the home may be a link. */
 export const pathInside = (parent: string, path: string) => relative(realPathOf(parent), realPathOf(path));
 
-export const isInsideFolder = (parent: string, path: string) => !pathInside(parent, path).startsWith("..");
+export function isInsideFolder(parent: string, path: string): boolean {
+  const rest = pathInside(parent, path);
+  // Another drive gives an absolute path, and a folder may itself be named "..notes"
+  return !(rest === ".." || rest.startsWith(`..${sep}`) || isAbsolute(rest));
+}
 
 export function readFolderMarks(folders: string[]): FolderMark[] {
   return folders.flatMap((folder) =>

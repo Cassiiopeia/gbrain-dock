@@ -8,7 +8,7 @@ import { dirname, join, relative } from "node:path";
 import { createBackup, type BackupDeps } from "../backup/create.ts";
 import { backupFolder, BRAIN_PART } from "../backup/store.ts";
 import { brainDir } from "../core/brain.ts";
-import { rebindSource, sourceFolderOf, transferSource } from "../core/brain-rebind.ts";
+import { listSourceIds, rebindSource, sourceFolderOf, transferSource } from "../core/brain-rebind.ts";
 import type { Ctx } from "../core/context.ts";
 import { stamp } from "../core/fsutil.ts";
 import { m } from "../core/i18n.ts";
@@ -16,7 +16,7 @@ import { within } from "../core/source-relocate.ts";
 import { freeBytesAt } from "../uninstall/backup.ts";
 import { gbrainLockProbe, measureFolder, type LockProbe } from "./brain-discovery.ts";
 import { listFiles } from "./brain-import.ts";
-import { differing, exportPages, findOutsideSources, pageHashes } from "./brain-repair-find.ts";
+import { differing, exportPages, findOutsideSources, isLostByCopy, pageHashes, strayPages } from "./brain-repair-find.ts";
 import { readRepair, writeRepair, type RepairCounts, type RepairRecord, type RepairSource, type RepairStep } from "./brain-repair-record.ts";
 
 export interface RepairDeps {
@@ -73,28 +73,36 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
   onStep("read");
   const before = await exportPages(gbrain, ctx, source.id);
   const hash = pageHashes(before);
-  // Only the old folder has these: not a page here, and not what the import copied
-  const extras = listFiles(source.from, () => false).map((path) => relative(source.from, path)).filter((name) => name.endsWith(".md") && !before.has(name) && !existsSync(join(source.to, name)));
-  counts.files += listFiles(source.from, () => false).length;
-  counts.onlyOld += extras.length;
+  const olds = listFiles(source.from, () => false).map((path) => relative(source.from, path));
   onStep("copy");
   mkdirSync(source.to, { recursive: true });
+  counts.files += olds.length;
+  for (const name of olds) {
+    if (!isLostByCopy(before, source.from, source.to, name)) continue;
+    keep(join(source.to, name), join(kept, source.id, "replaced-in-copy", name));
+    counts.differ++;
+  }
   cpSync(source.from, source.to, { recursive: true });
+  // The brain's folder holds no page file its database does not know: gbrain refuses such a folder, or reads it later
+  for (const name of await strayPages(gbrain, source.id, before, source.to)) {
+    const isOld = olds.includes(name);
+    const to = join(kept, source.id, isOld ? "" : "not-in-brain", name);
+    mkdirSync(dirname(to), { recursive: true });
+    // The copy's file, never the old folder's
+    renameSync(join(source.to, name), unused(to));
+    counts[isOld ? "onlyOld" : "stale"]++;
+  }
   onStep("switch");
   await transferSource(gbrain, source.id, source.to);
   const bound = await sourceFolderOf(gbrain, source.id);
   if (bound !== null && within(source.to, bound) === null) throw new Error(`${source.id}: still recorded outside the copy`);
   onStep("compare");
-  for (const name of extras) {
-    mkdirSync(dirname(join(kept, source.id, name)), { recursive: true });
-    // The copy just made of it, not the original
-    renameSync(join(source.to, name), unused(join(kept, source.id, name)));
-  }
   // Every page is compared here; gbrain then writes the database's text over each file that does not say it
   const different = differing(before, source.to);
   for (const name of different) {
-    if (!existsSync(join(source.from, name))) continue;
-    keep(join(source.from, name), join(kept, source.id, name));
+    const file = [source.from, source.to].find((folder) => existsSync(join(folder, name)));
+    if (!file) continue;
+    keep(join(file, name), join(kept, source.id, name));
     counts.differ++;
   }
   for (const names of groups(different)) {
@@ -121,9 +129,11 @@ export async function putBrainBack(ctx: Ctx, deps: RepairDeps, record: RepairRec
   }
   // Sources already inside the brain folder are new directories now
   const gbrain = deps.runner(ctx);
-  for (const source of record.sources ?? []) {
-    const bound = await sourceFolderOf(gbrain, source.id);
-    if (bound !== null && within(brain, bound) !== null) await rebindSource(gbrain, source.id);
+  for (const id of await listSourceIds(gbrain)) {
+    const bound = await sourceFolderOf(gbrain, id);
+    if (bound === null || within(brain, bound) === null) continue;
+    const rebound = await rebindSource(gbrain, id);
+    if (rebound.outcome === "failed") throw new Error(`${id}: ${rebound.detail}`);
   }
 }
 
@@ -133,6 +143,9 @@ export async function endUnfinished(ctx: Ctx, deps: RepairDeps, reason: string):
   const ended: RepairRecord = { ...record, phase: "failed", isChanging: false, step: undefined, reason };
   if (record.isChanging) {
     try {
+      // Nothing is moved under a program that has the brain open: the screen says to close it
+      const lock = await (deps.probe ?? gbrainLockProbe(ctx))(brainDir(ctx));
+      if (lock.isInUse !== false) throw new Error(m("brainRepair.error.brainInUse", { program: lock.holder ? `${lock.holder.subcommand ?? "gbrain"}, pid ${lock.holder.pid}` : "gbrain" }));
       await putBrainBack(ctx, deps, record);
     } catch (error) {
       // Kept as changing: the server stays stopped and the screen offers to put it back
@@ -158,14 +171,14 @@ export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: Repai
     // Looked up again: the folders may have changed since they were shown
     const found = await findOutsideSources(ctx, gbrain);
     if (!found || found === "unreachable") throw new Error(m("brainRepair.error.gone"));
-    record = { ...record, sources: found.sources };
+    record = { ...record, sources: found.sources, hasUnreachable: found.hasUnreachable };
     await refuseUnready(ctx, deps, found.original, found.sources);
     const backup = await createBackup(ctx, { runner: deps.runner, runJob: (_label, run) => run() });
     const kept = unused(join(ctx.stateDir, "kept", `brain-repair-${stamp(ctx.now())}`));
     mkdirSync(kept, { recursive: true });
     record = { ...record, backup: backup.name, kept };
     // What was really copied and kept, in place of what was counted beforehand
-    const counts: RepairCounts = { files: 0, differ: 0, onlyOld: 0 };
+    const counts: RepairCounts = { files: 0, differ: 0, onlyOld: 0, stale: 0 };
     for (const source of found.sources) await moveSource(ctx, deps, source, kept, counts, step);
     record.counts = counts;
     record = { ...record, phase: "done", step: undefined, isChanging: false };

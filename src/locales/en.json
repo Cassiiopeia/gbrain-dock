@@ -1148,5 +1148,10 @@
   "brainRepair.error.space": "Not enough free space: about {needed} MB are needed, {free} MB are free.",
   "brainRepair.error.gone": "The old folder cannot be read now.",
   "brainRepair.error.notNow": "There is nothing to repair right now.",
-  "brainRepair.error.updateHeld": "The brain is being repaired. Update after it ends."
+  "brainRepair.error.updateHeld": "The brain is being repaired. Update after it ends.",
+  "brainRepair.stale": "Page files in the brain's folder whose page was deleted or renamed: {stale}. They are moved to the kept folder.",
+  "brainRepair.staleDone": "Also kept there: files of deleted or renamed pages: {stale}.",
+  "brainRepair.unreachable": "A source folder that cannot be found now, for example on a drive that is not connected, is looked at again at a later start.",
+  "brainRepair.kept": "Files from the unfinished repair are in {kept}.",
+  "brainRepair.error.brainInUse": "The brain is open in another program ({program}). Close it, then press Put the brain back."
 }

@@ -126,11 +126,11 @@ export function removeLeftCounts(stateDir: string, log: (line: string) => void):
     return; // no run folder yet: nothing was left
   }
   for (const entry of entries) {
-    const pid = /^count-(\d+)$/.exec(entry.name)?.[1];
+    const pid = /^(?:count|repair-export)-(\d+)$/.exec(entry.name)?.[1];
     if (!pid || !entry.isDirectory() || isAlive(Number(pid))) continue;
     try {
       rmSync(join(run, entry.name), { recursive: true, force: true });
-      log(`removed ${entry.name}, a temporary copy of the brain that was left behind`);
+      log(`removed ${entry.name}, a temporary copy of brain data that was left behind`);
     } catch (e) {
       // Still open somewhere: tried again at the next start
       log(`could not remove the temporary copy ${entry.name}: ${(e as Error).message}`);

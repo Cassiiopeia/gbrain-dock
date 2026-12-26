@@ -1148,5 +1148,10 @@
   "brainRepair.error.space": "可用空间不足：约需 {needed} MB，剩余 {free} MB。",
   "brainRepair.error.gone": "现在无法读取原文件夹。",
   "brainRepair.error.notNow": "目前没有需要修复的内容。",
-  "brainRepair.error.updateHeld": "正在修复大脑。请在结束后再更新。"
+  "brainRepair.error.updateHeld": "正在修复大脑。请在结束后再更新。",
+  "brainRepair.stale": "大脑文件夹中属于已删除或已改名页面的文件（{stale} 个）会移到保存文件夹。",
+  "brainRepair.staleDone": "已删除或已改名页面的文件（{stale} 个）也保存在那里。",
+  "brainRepair.unreachable": "现在找不到的来源文件夹（例如在未连接的驱动器上）会在下次启动时再次检查。",
+  "brainRepair.kept": "未完成的修复留下的文件在 {kept}。",
+  "brainRepair.error.brainInUse": "大脑正在被其他程序（{program}）打开。请关闭后按“还原大脑”。"
 }

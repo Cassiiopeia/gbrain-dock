@@ -23,6 +23,8 @@ export interface RepairCounts {
   differ: number;
   /** Files only the old folder has: they stay there, a copy is kept. */
   onlyOld: number;
+  /** Page files only the copy has for pages it no longer has (deleted or renamed since the import): kept, not left there. */
+  stale: number;
 }
 
 export interface RepairRecord {
@@ -37,6 +39,8 @@ export interface RepairRecord {
   kept?: string;
   reason?: string;
   isDismissed?: boolean;
+  /** A source on a drive that is not connected: looked at again at a later start. */
+  hasUnreachable?: boolean;
 }
 
 export const REPAIR_FILE_NAME = "brain-repair.json";

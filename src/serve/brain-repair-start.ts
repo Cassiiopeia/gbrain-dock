@@ -1,7 +1,6 @@
 // At a start, before the server: a repair that was cut off is undone, and a brain not looked at yet is looked at once.
 
 import type { Ctx } from "../core/context.ts";
-import { brainDir } from "../core/brain.ts";
 import { isAddressHeld } from "../core/database-address.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
@@ -17,19 +16,20 @@ export const repairHold = (ctx: Ctx): string | null => (readRepair(ctx)?.isChang
 export async function repairAtStart(ctx: Ctx, probe: LockProbe = gbrainLockProbe(ctx)): Promise<string | null> {
   const record = readRepair(ctx);
   if (record?.phase === "running") {
-    if (record.isChanging && (await probe(brainDir(ctx))).isInUse !== false) return "a repair of the copied brain was cut off and the brain is still open in another program; nothing was changed";
-    const ended = await endUnfinished(ctx, { runner: makeGbrainRunner }, "cut off");
+    const ended = await endUnfinished(ctx, { runner: makeGbrainRunner, probe }, "cut off");
     return `a repair of the copied brain was cut off: ${ended.phase === "failed" ? "the brain is as it was before" : `it could not be put back (${ended.reason})`}`;
   }
-  if (record || !isRepairable(ctx) || isAddressHeld(ctx) || existingGbrainServerHold(ctx)) return null;
+  // A source was on a drive that was not connected: looked at again
+  const isLookingAgain = record?.phase === "done" && record.hasUnreachable === true;
+  if ((record && !isLookingAgain) || !isRepairable(ctx) || isAddressHeld(ctx) || existingGbrainServerHold(ctx)) return null;
   const gbrain = makeGbrainRunner(ctx);
   if (!gbrain.locate()) return null;
   const found = await findOutsideSources(ctx, gbrain);
   if (found === "unreachable") return null;
   if (!found) {
-    writeRepair(ctx, { phase: "none" });
+    writeRepair(ctx, record ? { ...record, hasUnreachable: false } : { phase: "none" });
     return null;
   }
-  writeRepair(ctx, { phase: "found", sources: found.sources, counts: await countRepair(ctx, gbrain, found.sources) });
+  writeRepair(ctx, { phase: "found", sources: found.sources, hasUnreachable: found.hasUnreachable, counts: await countRepair(ctx, gbrain, found.sources) });
   return `${found.sources.length} source folders of this brain are still in the folder it was copied from`;
 }

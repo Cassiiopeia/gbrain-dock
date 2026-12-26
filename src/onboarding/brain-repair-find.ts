@@ -1,7 +1,7 @@
 // Finds sources of Dock's own brain that are still recorded inside the folder it was copied from, and counts what a
 // repair would copy and keep. Run with the server stopped. Nothing is written into either brain.
 
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { brainDir, inspectBrain } from "../core/brain.ts";
 import { sha256, readJsonObject } from "../core/fsutil.ts";
@@ -27,7 +27,7 @@ function originalOf(folder: string, copy: string): string | null {
   return existsSync(join(original, "config.json")) ? original : null;
 }
 
-export async function findOutsideSources(ctx: Ctx, gbrain: GbrainRunner): Promise<{ original: string; sources: RepairSource[] } | "unreachable" | null> {
+export async function findOutsideSources(ctx: Ctx, gbrain: GbrainRunner): Promise<{ original: string; sources: RepairSource[]; hasUnreachable: boolean } | "unreachable" | null> {
   const copy = brainDir(ctx);
   const ledger = readJsonObject(join(ctx.stateDir, IMPORT_FOLDER_NAME, LEDGER_FILE_NAME));
   const imported = ledger.state === "ok" && typeof ledger.value.source === "string" ? ledger.value.source : null;
@@ -46,16 +46,20 @@ export async function findOutsideSources(ctx: Ctx, gbrain: GbrainRunner): Promis
     original = found;
     sources.push({ id, from: folder, to: join(copy, within(found, folder)!) });
   }
-  return original ? { original, sources } : isUnreachable ? "unreachable" : null;
+  return original ? { original, sources, hasUnreachable: isUnreachable } : isUnreachable ? "unreachable" : null;
 }
 
 /** Page files as gbrain writes them from the database, by their path inside the source folder. */
 export async function exportPages(gbrain: GbrainRunner, ctx: Ctx, source: string): Promise<Map<string, string>> {
-  const folder = mkdtempSync(join(realpathSync(ctx.stateDir), "brain-repair-export-"));
+  // Named by the process: the next start removes what a killed one left (removeLeftCounts)
+  const folder = join(realpathSync(ctx.stateDir), "run", `repair-export-${process.pid}`);
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
   try {
     const run = await gbrain.run(["export", "--source", source, "--dir", folder], { timeoutMs: 1_800_000 });
     if (run.exitCode !== 0) throw new Error(`gbrain export --source ${source} exited ${run.exitCode}`);
-    return new Map(listFiles(folder, () => false).map((path) => [relative(folder, path), readFileSync(path, "utf8")]));
+    // gbrain also writes a status file of the export itself
+    return new Map(listFiles(folder, () => false).filter((path) => path.endsWith(".md")).map((path) => [relative(folder, path), readFileSync(path, "utf8")]));
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -83,21 +87,61 @@ function meaning(text: string): string {
 export const differing = (pages: Map<string, string>, folder: string): string[] =>
   [...pages].flatMap(([name, page]) => (existsSync(join(folder, name)) && meaning(readFileSync(join(folder, name), "utf8")) === meaning(page) ? [] : [name]));
 
-const sameBytes = (a: string, b: string) => existsSync(b) && sha256(readFileSync(a)) === sha256(readFileSync(b));
+export const sameBytes = (a: string, b: string) => existsSync(b) && sha256(readFileSync(a)) === sha256(readFileSync(b));
+
+/** Names gbrain never reads as pages; below the root one of them with frontmatter is a page all the same. */
+const SKIPPED_NAMES = new Set(["schema.md", "index.md", "log.md", "README.md", "RESOLVER.md"]);
+
+/** The page files of a source folder: not gbrain's own skill pack (listed in its skillpack.json), marks or scaffolding. */
+export function pageFiles(folder: string): string[] {
+  const pack = readJsonObject(join(folder, "skillpack.json"));
+  const value = (pack.state === "ok" ? pack.value : {}) as { provenance?: { sha256?: object }; shared_skills?: { skills?: { files?: { path: string }[] }[] } };
+  const own = new Set([...Object.keys(value.provenance?.sha256 ?? {}), ...(value.shared_skills?.skills ?? []).flatMap((skill) => (skill.files ?? []).map((file) => file.path))]);
+  return listFiles(folder, () => false).map((path) => relative(folder, path)).filter((name) => {
+    const parts = name.split(sep);
+    if (!name.endsWith(".md") || parts.some((part) => part.startsWith(".")) || own.has(parts.join("/"))) return false;
+    if (parts.length === 1) return !SKIPPED_NAMES.has(name) && name !== "AGENTS.md" && name !== "CLAUDE.md";
+    return !SKIPPED_NAMES.has(parts.at(-1)!) || readFileSync(join(folder, name), "utf8").startsWith("---");
+  });
+}
+
+/** Page files in `folder` that no page of the database has: deleted or renamed pages, or files never saved as one. */
+export async function strayPages(gbrain: GbrainRunner, source: string, pages: Map<string, string>, folder: string, names = pageFiles(folder)): Promise<string[]> {
+  const unknown = names.filter((name) => !pages.has(name));
+  if (!unknown.length) return [];
+  // A page that was imported from a file may keep its own file name: gbrain says which
+  const kept = new Set<string>();
+  for (const name of [...pages.keys()].filter((page) => !existsSync(join(folder, page)))) {
+    const run = await gbrain.run(["get", name.slice(0, -".md".length).replaceAll("\\", "/"), "--source", source, "--json"], { timeoutMs: 300_000 });
+    const path = (run.json as { source_path?: string } | null)?.source_path;
+    if (run.exitCode !== 0) throw new Error(`gbrain get in source ${source} exited ${run.exitCode}`);
+    if (path) kept.add(join(path));
+  }
+  return unknown.filter((name) => !kept.has(name));
+}
+
+/** The file the old one is about to be written over in the copy, when it says something else than it and the database. */
+export function isLostByCopy(pages: Map<string, string>, from: string, to: string, name: string): boolean {
+  if (name.split(sep).at(-1)!.startsWith(".") || !existsSync(join(to, name)) || sameBytes(join(from, name), join(to, name))) return false;
+  const page = pages.get(name);
+  if (page === undefined) return true;
+  const inCopy = meaning(readFileSync(join(to, name), "utf8"));
+  return inCopy !== meaning(page) && inCopy !== meaning(readFileSync(join(from, name), "utf8"));
+}
 
 export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<RepairCounts> {
-  const counts: RepairCounts = { files: 0, differ: 0, onlyOld: 0 };
+  const counts: RepairCounts = { files: 0, differ: 0, onlyOld: 0, stale: 0 };
   for (const source of sources) {
     const pages = await exportPages(gbrain, ctx, source.id);
     for (const path of listFiles(source.from, () => false)) {
       const name = relative(source.from, path);
       counts.files++;
       const page = pages.get(name);
-      if (page !== undefined) counts.differ += meaning(readFileSync(path, "utf8")) === meaning(page) ? 0 : 1;
-      // A file the copy already has byte for byte came with the import (skill pack, owner marks)
-      else if (name.endsWith(".md") && !sameBytes(path, join(source.to, name))) counts.onlyOld++;
+      if (page !== undefined && meaning(readFileSync(path, "utf8")) !== meaning(page)) counts.differ++;
+      if (existsSync(source.to) && isLostByCopy(pages, source.from, source.to, name)) counts.differ++;
     }
+    counts.onlyOld += (await strayPages(gbrain, source.id, pages, source.from)).filter((name) => !sameBytes(join(source.from, name), join(source.to, name))).length;
+    if (existsSync(source.to)) counts.stale += (await strayPages(gbrain, source.id, pages, source.to)).filter((name) => !existsSync(join(source.from, name))).length;
   }
   return counts;
 }
-

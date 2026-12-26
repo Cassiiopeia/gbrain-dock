@@ -25,6 +25,7 @@ import type { FetchLike } from "../serve/probes.ts";
 import { withTlsFallback } from "./tls.ts";
 import type { LinkedBrainProblem } from "./linked-brain.ts";
 import { gbrainUpdateMarkerPath, MARKER_FORMAT, clearInProgressMarker, keepMarkerWaiting, waitingFields } from "./gbrain-update-marker.ts";
+import type { Why } from "./reason-codes.ts";
 
 export * from "./gbrain-build.ts";
 export * from "./gbrain-backup.ts";
@@ -89,6 +90,8 @@ export interface GbrainUpdateState {
   autoHold: string | null;
   /** `autoHold` as a screen says it; absent for a reason that is worded already. */
   autoHoldSaid?: string | null;
+  /** `autoHold` as a code the screen says. */
+  autoHoldWhy?: Why | null;
   /** Why the available build is not installed yet (the quiet-time gate); set by serve's status, null when it is not waiting for it. */
   deferred?: string | null;
   /** The gbrain is the user's own, kept as is: no Update, auto update or rollback from gbrain-dock; set by serve's status. */
@@ -252,12 +255,28 @@ export function autoHoldSaid(lastResult: GbrainUpdateResult | null, latest: Gbra
   return m("shown.hold.updateFailed", { version });
 }
 
+/** The code of `autoHoldReason`, for the same cases in the same order. */
+export function autoHoldWhy(lastResult: GbrainUpdateResult | null, latest: GbrainBuild | null, now: Date = new Date()): Why | null {
+  if (!autoHoldReason(lastResult, latest, now) || !lastResult || !latest) return null;
+  const values = { version: String(latest.version ?? latest.commit) };
+  if (isRestoreBroken(lastResult)) return { code: "restoreBroken" };
+  if (lastResult.isRestoreChoiceNeeded) return { code: "choiceNeeded" };
+  if (lastResult.action === "rollback") return { code: "rolledBackByHand", values };
+  return { code: "updateFailed", values };
+}
+
+/** A gbrain the user installed first: the reason it is not replaced by itself. */
+export function userInstallHold(): Pick<GbrainUpdateState, "autoHold" | "autoHoldSaid" | "autoHoldWhy"> {
+  const autoHold = "this gbrain was not installed by gbrain-dock, so it is not replaced automatically; press Update to let gbrain-dock manage it";
+  return { autoHold, autoHoldSaid: m("shown.hold.userInstall"), autoHoldWhy: { code: "userInstall" } };
+}
+
 /** The state with updateAvailable and autoHold recomputed against what is installed now. */
 export function withAvailability(state: GbrainUpdateState, now: Date = new Date()): GbrainUpdateState {
   const latestForChannel = state.latest && state.latest.ref === state.channel ? state.latest : null;
   const updateAvailable = isUpdateWanted(state.channel, state.current, latestForChannel);
   const autoHold = updateAvailable ? autoHoldReason(state.lastResult, latestForChannel, now) : null;
-  return { ...state, updateAvailable, autoHold, autoHoldSaid: autoHold ? autoHoldSaid(state.lastResult, latestForChannel, now) : null };
+  return { ...state, updateAvailable, autoHold, autoHoldSaid: autoHold ? autoHoldSaid(state.lastResult, latestForChannel, now) : null, autoHoldWhy: autoHold ? autoHoldWhy(state.lastResult, latestForChannel, now) : null };
 }
 
 export function writeUpdateState(ctx: Ctx, patch: Partial<Pick<GbrainUpdateState, "latest" | "lastCheckAt" | "lastCheckError" | "lastResult">>): void {

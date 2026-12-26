@@ -215,7 +215,7 @@ function withAutoCheck(state: UpdateState, auto: SelfUpdateView["auto"]): Update
 }
 
 function withProgressPhase(state: UpdateState, view: SelfUpdateView): UpdateState {
-  const last = view.last ? { outcome: view.last.outcome, fromVersion: view.last.fromVersion, targetVersion: view.last.targetVersion, finishedAt: view.last.finishedAt, error: view.last.error ? redactText(view.last.error) : null } : null;
+  const last = view.last ? { outcome: view.last.outcome, fromVersion: view.last.fromVersion, targetVersion: view.last.targetVersion, finishedAt: view.last.finishedAt, error: view.last.error ? redactText(view.last.error) : null, errorWhy: view.last.errorWhy } : null;
   if (view.phase === "idle") return { ...state, updating: null, lastUpdate: last };
   if (view.phase === "failed") return { ...state, updating: null, lastUpdate: last, status: "error", error: redactText(view.error ?? m("engine-mappers.update-failed")) };
   return { ...state, updating: { phase: view.phase, message: view.message ?? "", target: view.target }, lastUpdate: last, status: "updating", progressPct: UPDATE_PROGRESS_PCT[view.phase] ?? 10 };

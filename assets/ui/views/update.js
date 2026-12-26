@@ -2,7 +2,7 @@ import { startGbrainUpdate } from "./gbrain-apply.js";
 import { bindGbrainResult, gbrainResultHtml } from "./gbrain-result.js";
 import { apiFetch, closeModal, esc, features, fmtTime, navigateTo, openModal, productName, renderCurrentView, runAction, showToast, updateNavBadge, withBusy } from "../core.js";
 import { icon } from "../icons.js";
-import { t } from "../i18n.js";
+import { saidReason, t } from "../i18n.js";
 import { skelCard, slot } from "../loader.js";
 import { buildSummary, scheduleText } from "../update-summary.js";
 import { openWhatsNew } from "./whats-new.js";
@@ -88,9 +88,9 @@ function versionCardHtml(updateState) {
             ${versionPillHtml(updateState)}
           </div>
           <div class="muted" style="margin-top:6px;">${t("update.lastChecked")}: ${esc(fmtTime(updateState.lastCheckedAt))}${updateState.source ? ` · <span class="mono">${esc(updateState.source)}</span>` : ""}</div>
-          ${updateState.autoCheck?.hold ? `<div class="pill pill-err" style="margin-top:6px;">${t("update.autoHeld", { version: esc(updateState.autoCheck.hold.version), until: esc(fmtTime(updateState.autoCheck.hold.until)), reason: esc(updateState.autoCheck.hold.reason) })}</div>` : ""}
+          ${updateState.autoCheck?.hold ? `<div class="pill pill-err" style="margin-top:6px;">${t("update.autoHeld", { version: esc(updateState.autoCheck.hold.version), until: esc(fmtTime(updateState.autoCheck.hold.until)), reason: esc(saidReason(updateState.autoCheck.hold.why, updateState.autoCheck.hold.reason)) })}</div>` : ""}
           ${updateState.error ? `<div class="pill pill-err" style="margin-top:6px;">${t("update.checkFailed", { error: esc(updateState.error) })}</div>` : ""}
-          ${updateState.lastUpdate && updateState.lastUpdate.outcome !== "updated" ? `<div class="pill pill-err" style="margin-top:6px;">${t("update.lastUpdate", { version: esc(updateState.lastUpdate.targetVersion), outcome: updateState.lastUpdate.outcome === "rolled_back" ? t("update.outcomeRolledBack") : t("update.outcomeFailed") })}${updateState.lastUpdate.error ? ` — ${esc(updateState.lastUpdate.error)}` : ""}</div>` : ""}
+          ${updateState.lastUpdate && updateState.lastUpdate.outcome !== "updated" ? `<div class="pill pill-err" style="margin-top:6px;">${t("update.lastUpdate", { version: esc(updateState.lastUpdate.targetVersion), outcome: updateState.lastUpdate.outcome === "rolled_back" ? t("update.outcomeRolledBack") : t("update.outcomeFailed") })}${updateState.lastUpdate.error ? ` — ${esc(saidReason(updateState.lastUpdate.errorWhy, updateState.lastUpdate.error))}` : ""}</div>` : ""}
         </div>
         <div class="row">
           <button class="btn btn-sm" type="button" data-whats-new="panel">${t("whatsNew.title")}</button>
@@ -171,7 +171,7 @@ function gbrainCardHtml(gbrain, errorText) {
             ${gbrain.rollbackTo ? ` · ${t("update.backup")}: <span class="mono">${esc(fmtGbrainBuild(gbrain.rollbackTo))}</span>` : ""}
           </div>
           ${gbrain.lastCheckError ? `<div class="pill pill-err" style="margin-top:6px;">${t("update.checkFailed", { error: esc(gbrain.lastCheckError) })}</div>` : ""}
-          ${gbrain.autoHold && !gbrain.isRestoreNeeded ? `<div class="pill pill-warn" style="margin-top:6px;">${t("update.gbrainAutoHeld", { reason: esc(gbrain.autoHold) })}</div>` : ""}
+          ${gbrain.autoHold && !gbrain.isRestoreNeeded ? `<div class="pill pill-warn" style="margin-top:6px;">${t("update.gbrainAutoHeld", { reason: esc(saidReason(gbrain.autoHoldWhy, gbrain.autoHold)) })}</div>` : ""}
           ${gbrainResultHtml(gbrain.lastResult, Boolean(gbrain.rollbackTo), gbrain.isRestoreNeeded)}
         </div>
         <div class="row">

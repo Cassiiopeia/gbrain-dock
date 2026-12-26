@@ -53,6 +53,8 @@ export class HealthWatch {
   private hasHeldItem = false;
   private checking: Promise<HealthView> | null = null;
   private lastRepairFailedAt: number | null = null;
+  /** When a held automatic repair may run again; the sentence is worded when asked. */
+  private repairHeldUntil: number | null = null;
   private isEmbeddingDown = false;
   private checkedLanguage = language();
   private readonly now: () => Date;
@@ -88,7 +90,9 @@ export class HealthWatch {
     // Checked again in the background after a language change (results are texts of their run) or when a step is outdated.
     const isStale = this.checkedLanguage !== language() || this.opts.tasks.some((task) => task.isOutdated?.());
     if (this.state.checkedAt && isStale && !this.checking) void this.check();
-    return structuredClone(this.state);
+    const until = this.repairHeldUntil;
+    const repairHeld = until === null ? null : m("watch.01", { time: new Date(until).toLocaleString(language(), { hour12: false }) });
+    return structuredClone({ ...this.state, repairHeld });
   }
 
   /** Runs every check once (concurrent calls share the run); with repair, a confirmed failure starts the flow. */
@@ -178,7 +182,7 @@ export class HealthWatch {
     if (!repairable.length) return;
     const backoff = this.opts.repairBackoffMs ?? DEFAULT_REPAIR_BACKOFF_MS;
     if (this.lastRepairFailedAt !== null && this.now().getTime() - this.lastRepairFailedAt < backoff) {
-      this.state.repairHeld = `${m("watch.01", { toISOString: new Date(this.lastRepairFailedAt + backoff).toISOString() })}`;
+      this.repairHeldUntil = this.lastRepairFailedAt + backoff;
       return;
     }
     this.startRepair(`automatic repair: ${repairable.join(", ")}`, repairable);
@@ -188,7 +192,7 @@ export class HealthWatch {
     if (this.opts.flow.isRunning) return;
     this.log(reason);
     this.state.lastRepairAt = this.now().toISOString();
-    this.state.repairHeld = null;
+    this.repairHeldUntil = null;
     const { done } = this.opts.flow.start({ trigger: "repair", only });
     void done.then((final) => {
       if (final.status === "done") this.lastRepairFailedAt = null;

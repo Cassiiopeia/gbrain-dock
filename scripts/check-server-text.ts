@@ -1,5 +1,6 @@
 // Fails `bun run typecheck` when assets/ui prints a server text field that is neither said from its reason code nor on
-// the reviewed list, or when a reason code lacks a text in a screen language. It does not guess what "looks English".
+// the reviewed list, when a reason code lacks a text in a screen language, or when a ko, ja or zh-CN value holds an
+// English sentence (a run of lower-case words; a shorter run or capitalised words pass).
 // Not seen: another field name, a read through a variable or destructuring, a listed field whose server side changes.
 
 import { readFileSync } from "node:fs";
@@ -49,6 +50,25 @@ for (const lang of ["en", "ko", "ja", "zh-CN"]) {
   const strings = JSON.parse(readFileSync(join(root, "assets/ui/locales", `${lang}.json`), "utf8"));
   for (const code of REASON_CODES) if (!strings[`reason.${code}`]) problems.push(`assets/ui/locales/${lang}.json has no "reason.${code}"`);
 }
+
+/** A translated value holds no English sentence: four or more plain lower-case words in a row, outside code, URLs and
+ *  {parameters}. A real exception is listed as "folder/language/key" with the reason it stays English. */
+const ENGLISH_RUN = /(?<![\w./\\:=<>-])[a-z]+(?: [a-z]+){3,}(?![\w/\\=<>-]|\.\w)/;
+const ENGLISH_ALLOWED: Record<string, string> = {};
+const englishSeen = new Set<string>();
+for (const folder of ["assets/ui/locales", "src/locales"]) {
+  for (const lang of ["ko", "ja", "zh-CN"]) {
+    const strings: Record<string, string> = JSON.parse(readFileSync(join(root, folder, `${lang}.json`), "utf8"));
+    for (const [key, value] of Object.entries(strings)) {
+      const run = value.replace(/`[^`]*`|https?:\/\/[\x21-\x7e]+|\{\w+\}/g, " | ").match(ENGLISH_RUN);
+      if (!run) continue;
+      const id = `${folder}/${lang}/${key}`;
+      englishSeen.add(id);
+      if (!ENGLISH_ALLOWED[id]) problems.push(`${folder}/${lang}.json "${key}" holds an English sentence ("${run[0]}"): translate it, or list ${id} in ENGLISH_ALLOWED with its reason`);
+    }
+  }
+}
+for (const id of Object.keys(ENGLISH_ALLOWED)) if (!englishSeen.has(id)) problems.push(`ENGLISH_ALLOWED lists ${id}, which holds no English sentence any more`);
 
 if (problems.length) {
   console.error(problems.join("\n"));

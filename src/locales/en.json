@@ -55,7 +55,7 @@
   "runner.03": "Work summary: ",
   "worklog-files.01": "cannot read the gbrain content folder: {content} ({e})",
   "worklog-files.02": "cannot pick one gbrain default folder ({length} found): ",
-  "watch.01": "the last automatic repair failed; next try after {toISOString} (or press Install/repair)",
+  "watch.01": "the last automatic repair failed; next try after {time} (or press Install/repair)",
   "bun.01": "bun runtime",
   "bun.02": "ready: ",
   "bun.03": "bun runtime not found",

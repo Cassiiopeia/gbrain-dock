@@ -1,6 +1,6 @@
 {
-  "templateVersion": "4.209.6",
-  "installedAt": "2026-12-26 03:21:33",
+  "templateVersion": "4.210.0",
+  "installedAt": "2026-12-26 03:48:01",
   "files": {
     "PROJECT-COMMON-CLOSE-ISSUES-ON-RELEASE.yaml": {
       "installed": "sha256:0bf8d0659aa4052b9a64a9e04a28bf1f6454ea08b7d430692925e52fa89ba441",
@@ -35,8 +35,8 @@
       "rendered": "sha256:d23b7bf1c7d9b1227e7fb0c2507a04541a2cbc35a6062015b6b645323922b5af"
     },
     "PROJECT-COMMON-ISSUE-ASSIGNMENT.yaml": {
-      "installed": "sha256:355304a2c6fa111d75aa8b4ffe7d4ea60f63737e81c971e45b8a60b475e7d302",
-      "rendered": "sha256:355304a2c6fa111d75aa8b4ffe7d4ea60f63737e81c971e45b8a60b475e7d302"
+      "installed": "sha256:a881f8c06b2b9417da2bd1c472c108a261b5d90bcd72f8be5de89d2a833e5e5e",
+      "rendered": "sha256:a881f8c06b2b9417da2bd1c472c108a261b5d90bcd72f8be5de89d2a833e5e5e"
     }
   },
   "templates": {
@@ -70,7 +70,7 @@
     ".github/scripts/ios_release_rules.py": "18fbdcdefd229d00",
     ".github/scripts/ios_runner_help.py": "4eac0ef779513cbf",
     ".github/scripts/ios_screenshots.py": "54cdd19a07c561da",
-    ".github/scripts/issue_assignment.cjs": "2b23d28b3331310a",
+    ".github/scripts/issue_assignment.cjs": "70e00b2af6ae6527",
     ".github/scripts/issue_helper.py": "d9ccd72004037076",
     ".github/scripts/play_review_gate.py": "d39b31101e05537b",
     ".github/scripts/pr_summary_comment.py": "65f5cf8424a632bf",

@@ -3,10 +3,8 @@
 // never a kill of a server it did not start (orphan cleanup only takes the pid in our own pid file).
 import { mkdirSync } from "node:fs";
 import type { EngineStatus, ExternalServer, PortConflict } from "../core/contract.ts";
-import { gbrainEnv, withSavedConfig, type Ctx } from "../core/context.ts";
-import { databasePassword } from "../core/database-secret.ts";
+import { withSavedConfig, type Ctx } from "../core/context.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
-import { gbrainLlmEnv } from "../core/llm.ts";
 import { readBrainHolder, type BrainHolder } from "./brain-holder.ts";
 import { checkExternalServer, externalServerSaid, maintenanceRefusal } from "./external-server.ts";
 import { killOrphanServer } from "./server-orphan.ts";
@@ -16,16 +14,17 @@ import { probeHealth, type HealthProbe } from "./probes.ts";
 import { realProcessOps, type ProcessOps } from "./proc.ts";
 import { clearServerPid, readServerPid, RedactedLog, serverLogPath, writeServerPid } from "./runtime.ts";
 import { ServerActivity } from "./server-activity.ts";
-import { realSpawn, withBunOnPath, type ChildHandle, type SpawnFn } from "./spawn.ts";
+import { realSpawn, type ChildHandle, type SpawnFn } from "./spawn.ts";
 import { StartWaiters } from "./start-waiters.ts";
 import { errorMessage } from "../core/errors.ts";
 import { blockedDocsFolder, blockedDocsFolderMessage } from "./blocked-docs-folder.ts";
-import { AddressGate, DEFAULT_TIMING, portConflictMessage, portConflictSaid, readAdminToken, readStoredApiKey, saidMessage, startSaid, type ServerDeps, type ServerTiming } from "./server-options.ts";
+import { AddressGate, DEFAULT_TIMING, portConflictMessage, portConflictSaid, readStoredApiKey, saidMessage, serveCommand, startSaid, type ServerDeps, type ServerTiming } from "./server-options.ts";
 
 export { realSpawn, type ChildHandle, type SpawnFn } from "./spawn.ts";
 export type ServerState = EngineStatus["server"]["state"];
 export type { PortConflict };
 export type ServerSnapshot = EngineStatus["server"];
+
 export { DEFAULT_TIMING, portConflictMessage, readAdminToken, type ServerDeps, type ServerTiming } from "./server-options.ts";
 
 export class GbrainServer {
@@ -36,7 +35,8 @@ export class GbrainServer {
   /** Documents folder the last server start could not write into. */
   private blockedFolder: string | null = null;
   startedAt: Date | null = null;
-  conflict: PortConflict | null = null; private readonly address = new AddressGate();
+  private readonly address = new AddressGate();
+  conflict: PortConflict | null = null;
   /** The server the user started that holds this brain (adopted or blocking); null when gbrain-dock runs its own. */
   external: ExternalServer | null = null;
   port: number;
@@ -197,7 +197,8 @@ export class GbrainServer {
     const launchGeneration = ++this.generation;
     this.waiters.begin();
     this.state = "starting";
-    [this.version, this.conflict] = [null, null];
+    this.version = null;
+    this.conflict = null;
 
     if (await this.yieldToExternalServer(launchGeneration)) return;
     const addressHold = await this.address.check(this.ctx, (line) => this.log.write("gbrain-dock", line));
@@ -262,16 +263,7 @@ export class GbrainServer {
       return null;
     }
     const key = await this.apiKey();
-    const saved = withSavedConfig(this.ctx);
-    const admin = readAdminToken(saved.config.gbrain.adminTokenFile);
-    if (admin.error) this.log.write("gbrain-dock", admin.error);
-    this.log.setKnownSecrets([key, admin.token, databasePassword(saved)]);
-    this.log.rotateIfLarge();
-    const extra: Record<string, string> = {};
-    Object.assign(extra, gbrainLlmEnv(saved.config, key));
-    if (admin.token) extra.GBRAIN_ADMIN_BOOTSTRAP_TOKEN = admin.token;
-    const env = withBunOnPath(gbrainEnv(saved, extra), where.bun);
-    const cmd = [where.bun, where.cli, "serve", "--http", "--port", String(this.port), "--bind", this.ctx.config.bind, "--suppress-bootstrap-token"];
+    const { saved, env, cmd } = serveCommand(this.ctx, this.port, where, key, this.log);
     let child: ChildHandle;
     this.blockedFolder = null;
     try {

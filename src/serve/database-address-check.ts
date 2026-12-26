@@ -4,10 +4,10 @@
 import { join } from "node:path";
 import { withSavedConfig, type Ctx } from "../core/context.ts";
 import { DockError, type AddressNotice } from "../core/contract.ts";
-import { brainDirOf, outsideAddress, placeOf, readAddressRecord, readBrainAddress, writeAddressRecord, type LookResult, type PlaceRecord } from "../core/database-address.ts";
+import { brainDirOf, isSamePlace, outsideAddress, readAddressRecord, targetOf, readBrainAddress, writeAddressRecord, type LookResult, type PlaceRecord } from "../core/database-address.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
-import { openByUrl } from "../database/checks.ts";
+import { SQL } from "bun";
 
 /** A database that does not answer within this is not waited for. */
 export const LOOK_TIMEOUT_MS = 5_000;
@@ -22,24 +22,45 @@ export interface AddressCheck {
 }
 
 export interface AddressProbes {
-  look?: (url: string) => Promise<Look>;
+  look?: (url: string, env: Ctx["env"]) => Promise<Look>;
   /** Pages of the brain in this folder; null when gbrain does not say */
   folderPages?: (ctx: Ctx) => Promise<number | null>;
 }
 
+/** A connection to where gbrain would go: the parts an address lacks come from PG*, a socket folder is used as one. */
+function open(url: string, env: Ctx["env"]): SQL {
+  const target = targetOf(url, env);
+  if (!target) throw new Error("the address cannot be read");
+  const read = new URL(url);
+  const isHere = target.host.startsWith("/") || ["localhost", "127.0.0.1", "::1"].includes(target.host);
+  const mode = read.searchParams.get("sslmode") ?? (isHere ? "disable" : "require");
+  return new SQL({
+    adapter: "postgres",
+    ...(target.host.startsWith("/") ? { path: `${target.host}/.s.PGSQL.${target.port}` } : { hostname: target.host, port: Number(target.port) }),
+    database: target.database,
+    username: target.user,
+    password: decodeURIComponent(read.password) || read.searchParams.get("password") || env.PGPASSWORD || "",
+    tls: mode === "disable" ? false : { rejectUnauthorized: mode === "verify-full" },
+    max: 1,
+    connectionTimeout: LOOK_TIMEOUT_MS / 1000,
+  });
+}
+
 /** One connection, one read-only transaction: first the catalog, and rows only when gbrain's tables are there. */
-export async function lookInto(url: string): Promise<Look> {
+export async function lookInto(url: string, env: Ctx["env"] = {}): Promise<Look> {
   // gbrain's server database is PostgreSQL: an address of another kind holds none of its memory
   if (!/^postgres(ql)?:\/\//i.test(url)) return { result: "none" };
-  let sql: ReturnType<typeof openByUrl> | null = null;
+  let sql: SQL | null = null;
   let hasGbrain = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    sql = openByUrl(url, "");
+    sql = open(url, env);
     const look = sql.begin("read only", async (tx): Promise<Look> => {
       await tx.unsafe(`SET LOCAL statement_timeout = ${LOOK_TIMEOUT_MS}`);
-      const [has] = await tx`SELECT to_regclass('pages') IS NOT NULL AND to_regclass('content_chunks') IS NOT NULL AS gbrain, to_regclass('facts') IS NOT NULL AS facts`;
-      if (!has.gbrain) return { result: "none" };
+      const [has] = await tx`SELECT to_regclass('pages') IS NOT NULL AND to_regclass('content_chunks') IS NOT NULL AS gbrain, to_regclass('facts') IS NOT NULL AS facts,
+        EXISTS(SELECT 1 FROM pg_class p JOIN pg_class c ON c.relnamespace = p.relnamespace WHERE p.relname = 'pages' AND c.relname = 'content_chunks' AND p.relkind = 'r' AND c.relkind = 'r') AS anywhere`;
+      // Tables in a schema this connection does not search: gbrain set up to search it would find them
+      if (!has.gbrain) return { result: has.anywhere ? "unreadable" : "none" };
       hasGbrain = true;
       const [pages] = await tx`SELECT count(*)::int AS count, row_security_active('pages') AS filtered FROM pages`;
       const [facts] = has.facts ? await tx`SELECT count(*)::int AS count, row_security_active('facts') AS filtered FROM facts` : [{ count: 0, filtered: false }];
@@ -69,36 +90,37 @@ export async function checkDatabaseAddress(ctx: Ctx, probes: AddressProbes = {})
   const found = outsideAddress(brainDir, ctx.env);
   if (!found) return null;
   const brain = readBrainAddress(brainDir);
-  const { variable, place, url } = found;
+  const { variable, place, key, url } = found;
   const said = { variable, place };
   const record = readAddressRecord(ctx.stateDir);
-  const known: PlaceRecord = { ...record.places[place], variable, place };
+  const known: PlaceRecord = { ...record.places[key], variable, place };
   delete record.held;
 
   const done = (hold: DockError | null, notice: AddressNotice | null, why: string): AddressCheck => {
-    if (known.result || known.folderUsed || hold) record.places[place] = known;
+    if (known.result || known.folderUsed || hold) record.places[key] = known;
     writeAddressRecord(ctx.stateDir, record);
     return { hold, notice, line: `${variable} names ${place}; ${why}` };
   };
   const start = (kind: AddressNotice["kind"] | null, why: string) => done(null, kind && { kind, ...said }, why);
   const holdFor = (kind: AddressNotice["kind"], folderPages: number | null, why: string) => {
-    record.held = place;
+    record.held = { key, brainDir };
     const hasFolderBrain = brain.kind !== "noBrain" && (brain.kind === "settingsAddress" || brain.hasBuiltInDatabase);
     const notice: AddressNotice = { kind, ...said, pages: known.pages, folderPages, hasFolderBrain };
     return done(new DockError("bad_arguments", m("shown.server.addressHeld", said)), notice, `${why}; gbrain is not started and nothing is changed`);
   };
 
   if (brain.kind === "unclear") {
+    record.held = { key, brainDir };
     const hold = new DockError("bad_arguments", m("shown.server.addressSettingsUnclear", { ...said, file: join(brainDir, "config.json") }));
     return done(hold, null, "the brain's settings do not say where its memory is; gbrain is not started and nothing is changed");
   }
   if (brain.kind === "variableOnly") return start("kept", "the brain's settings name no address, so it is used as before");
   // The settings' own database under a variable too is nothing to report
-  if (brain.kind === "settingsAddress" && placeOf(brain.url!) === place) return start(null, "it is the database the brain's settings name");
+  if (brain.kind === "settingsAddress" && isSamePlace(brain.url!, url, ctx.env)) return start(null, "it is the database the brain's settings name");
   if (known.chosen) return start(null, "the person chose the brain in this folder; it is not used");
 
   if (!known.result) {
-    const look = await (probes.look ?? lookInto)(url);
+    const look = await (probes.look ?? lookInto)(url, ctx.env);
     if (look.result !== "unreachable") Object.assign(known, look);
   }
   const hasSettingsBrain = brain.kind === "settingsAddress";

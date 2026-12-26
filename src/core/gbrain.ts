@@ -7,6 +7,8 @@ import { gbrainEnv, type Ctx } from "./context.ts";
 import { lowerPriority } from "./process-priority.ts";
 import { hostPlatform, type Platform } from "./platform.ts";
 import { spawnHidden } from "./hidden-process.ts";
+import { isAddressHeld } from "./database-address.ts";
+import { m } from "./i18n.ts";
 
 export interface GbrainRun {
   exitCode: number;
@@ -138,6 +140,8 @@ async function readText(stream: ReadableStream<Uint8Array>, onChunk?: (text: str
   return text + decoder.decode();
 }
 
+const HELD_COMMANDS = new Set(["stats", "--version", "version"]);
+
 export function makeGbrainRunner(ctx: Ctx): GbrainRunner {
   const locate = () => {
     const bun = findBun(ctx);
@@ -149,6 +153,8 @@ export function makeGbrainRunner(ctx: Ctx): GbrainRunner {
     async run(args, opts = {}) {
       const where = locate();
       if (!where) return { exitCode: 127, stdout: "", stderr: "gbrain is not installed", json: null, timedOut: false };
+      // While the person has not answered about a database variable, only counting pages and the version run
+      if (isAddressHeld(ctx) && (opts.script || !HELD_COMMANDS.has(args[0] ?? ""))) return { exitCode: 1, stdout: "", stderr: m("shown.server.addressHeld"), json: null, timedOut: false };
       const child = spawnHidden([where.bun, opts.script ?? where.cli, ...args], {
         env: gbrainEnv(ctx, { BUN_BE_BUN: "1", ...(opts.env ?? {}) }),
         stdin: opts.stdin !== undefined ? new TextEncoder().encode(opts.stdin) : "ignore",

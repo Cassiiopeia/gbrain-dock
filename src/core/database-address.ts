@@ -11,6 +11,8 @@ export interface OutsideAddress {
   url: string;
   /** Host, port and database name: all a screen, a log or the record says of the address */
   place: string;
+  /** What the record is kept under: two spellings of one database give one key */
+  key: string;
 }
 
 /** Where the brain's settings say the memory is. */
@@ -34,8 +36,8 @@ export interface PlaceRecord {
 }
 
 export interface AddressRecord {
-  /** The place gbrain is held for, so the person's choice is about it */
-  held?: string;
+  /** The database gbrain is held for and the brain folder held: the person's choice is about it */
+  held?: { key: string; brainDir: string };
   places: Record<string, PlaceRecord>;
 }
 
@@ -55,15 +57,47 @@ const DIRECT_VARIABLE = "GBRAIN_DIRECT_DATABASE_URL";
 
 export const brainDirOf = (gbrainHome: string) => join(gbrainHome, ".gbrain");
 
-export function placeOf(url: string): string {
+type Env = Record<string, string | undefined>;
+
+export interface PgTarget {
+  host: string;
+  port: string;
+  database: string;
+  user: string;
+}
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+/** Where an address leads, parts it lacks taken from PG* as gbrain's driver does; null when it cannot be read. */
+export function targetOf(url: string, env: Env = {}): PgTarget | null {
+  if (!/^postgres(ql)?:\/\//i.test(url)) return null;
   try {
-    const read = new URL(url);
-    return `${read.hostname.toLowerCase()}:${read.port || "5432"}${read.pathname}`;
+    // "user@/db?host=…" (a socket) has no host for URL to read: one stands in and is taken out again
+    const read = new URL(url.replace(/^([a-z]+:\/\/(?:[^/?#]*@)?)(?=[/?]|$)/i, "$1no.host"));
+    const user = decodeURIComponent(read.username) || read.searchParams.get("user") || env.PGUSER || "";
+    const host = read.searchParams.get("host") || decodeURIComponent(read.hostname).replace(/^\[|\]$|^no\.host$/g, "") || env.PGHOST || "localhost";
+    const database = decodeURIComponent(read.pathname.slice(1)) || read.searchParams.get("dbname") || env.PGDATABASE || user;
+    return { host, port: read.searchParams.get("port") || read.port || env.PGPORT || "5432", database, user };
   } catch {
-    // An address that cannot be read is not repeated: it may hold a password
-    return "?";
+    return null;
   }
 }
+
+/** What follows the last "@" and precedes the options: host, port and database of an address that cannot be parsed, never its password. */
+const rest = (url: string) => url.replace(/^[a-z+]+:\/\//i, "").split("?")[0]!.split("@").at(-1)!;
+
+export function placeOf(url: string, env: Env = {}): string {
+  const target = targetOf(url, env);
+  if (target) return `${target.host}:${target.port}/${target.database}`;
+  return url.includes("://") ? rest(url) : "?";
+}
+
+const keyOfTarget = (target: PgTarget) => `${LOCAL_HOSTS.has(target.host.toLowerCase()) ? "localhost" : target.host.toLowerCase()}:${target.port}/${target.database}`;
+
+const keyOf = (url: string, env: Env) => {
+  const target = targetOf(url, env);
+  return target ? keyOfTarget(target) : `unreadable:${placeOf(url, env)}`;
+};
 
 export function readAddressRecord(stateDir: string): AddressRecord {
   const read = readJsonObject(join(stateDir, "database-address.json"));
@@ -78,7 +112,7 @@ export function writeAddressRecord(stateDir: string, record: AddressRecord): voi
 /** The person answers a hold: from now on the brain in this folder, and the database is left alone. */
 export function chooseFolderBrain(stateDir: string): boolean {
   const record = readAddressRecord(stateDir);
-  const held = record.held ? record.places[record.held] : undefined;
+  const held = record.held ? record.places[record.held.key] : undefined;
   if (!held) return false;
   held.chosen = true;
   delete record.held;
@@ -86,22 +120,48 @@ export function chooseFolderBrain(stateDir: string): boolean {
   return true;
 }
 
+/** The first non-empty value of `name` in the brain folder's .env, read by the rules of gbrain's own loader (no `export`). */
+export function dotenvValue(text: string, name: string): string | null {
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/)) {
+    const line = raw.trim();
+    const found = line.startsWith("#") ? null : /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^\r\n]*)$/.exec(line);
+    if (found?.[1] !== name) continue;
+    let value = found[2]!.trim();
+    if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.endsWith(value[0]!)) value = value.slice(1, -1);
+    else if (value.includes(" #")) value = value.slice(0, value.indexOf(" #")).trim();
+    if (value) return value;
+  }
+  return null;
+}
+
 /** The value of `name` as gbrain reads it: the environment, else the brain folder's .env. */
-function valueOf(name: string, brainDir: string, env: Record<string, string | undefined>): { variable: string; url: string } | null {
+function valueOf(name: string, brainDir: string, env: Env): { variable: string; url: string } | null {
   // A name already in the environment, empty too, is not taken from the file
   if (env[name] !== undefined) return env[name] ? { variable: name, url: env[name] } : null;
   const file = join(brainDir, ".env");
-  if (!existsSync(file)) return null;
-  const url = new RegExp(`^\\s*${name}\\s*=\\s*(["']?)([^"'#\\r\\n]+)\\1`, "m").exec(readFileSync(file, "utf8"))?.[2]?.trim();
+  const url = existsSync(file) ? dotenvValue(readFileSync(file, "utf8"), name) : null;
   return url ? { variable: `${name} (.env)`, url } : null;
 }
 
-export function outsideAddress(brainDir: string, env: Record<string, string | undefined>): OutsideAddress | null {
+export function outsideAddress(brainDir: string, env: Env): OutsideAddress | null {
   for (const name of ADDRESS_VARIABLES) {
     const found = valueOf(name, brainDir, env);
-    if (found) return { ...found, place: placeOf(found.url) };
+    if (found) return { ...found, place: placeOf(found.url, env), key: keyOf(found.url, env) };
   }
   return null;
+}
+
+/** Whether two addresses name one database; one that cannot be read equals nothing. */
+export function isSamePlace(a: string, b: string, env: Env): boolean {
+  const [first, second] = [targetOf(a, env), targetOf(b, env)];
+  return !!first && !!second && keyOfTarget(first) === keyOfTarget(second);
+}
+
+/** gbrain is waiting for the person about the variable this process has: nothing that writes into the brain folder is started. */
+export function isAddressHeld(ctx: { gbrainHome: string; stateDir: string; env: Env }): boolean {
+  const { held } = readAddressRecord(ctx.stateDir);
+  const brainDir = brainDirOf(ctx.gbrainHome);
+  return !!held && held.brainDir === brainDir && outsideAddress(brainDir, ctx.env)?.key === held.key;
 }
 
 export function readBrainAddress(brainDir: string): { kind: BrainKind; url: string | null; hasBuiltInDatabase: boolean } {
@@ -132,7 +192,7 @@ function supabaseProject(url: string): string | null {
   }
 }
 
-const isSameDatabase = (a: string, b: string) => placeOf(a) === placeOf(b) || (!!supabaseProject(a) && supabaseProject(a) === supabaseProject(b));
+const isSameDatabase = (a: string, b: string, env: Env) => isSamePlace(a, b, env) || (!!supabaseProject(a) && supabaseProject(a) === supabaseProject(b));
 
 /**
  * Variables to empty for a gbrain child: gbrain reads an empty one as not set, and its .env file then adds nothing.
@@ -148,10 +208,10 @@ export function addressOverrides(gbrainHome: string, stateDir: string, env: Reco
   const emptied: Record<string, string> = found ? { DATABASE_URL: "", GBRAIN_DATABASE_URL: "" } : {};
   if (brain.kind === "settingsAddress") {
     // gbrain connects to a direct address of another database and then refuses to write
-    if (direct && !isSameDatabase(direct.url, brain.url!)) emptied[DIRECT_VARIABLE] = "";
+    if (direct && !isSameDatabase(direct.url, brain.url!, env)) emptied[DIRECT_VARIABLE] = "";
     return emptied;
   }
-  const known = found ? readAddressRecord(stateDir).places[found.place] : undefined;
+  const known = found ? readAddressRecord(stateDir).places[found.key] : undefined;
   // No database of its own on this computer and memory at the address: that is where this brain is
   if (!brain.hasBuiltInDatabase && known?.result === "memory" && !known.chosen) return {};
   return { ...emptied, [DIRECT_VARIABLE]: "" };
@@ -163,7 +223,7 @@ export function addressOverrides(gbrainHome: string, stateDir: string, env: Reco
  */
 export function copyEnv(gbrainHome: string, stateDir: string, env: Record<string, string | undefined>): Record<string, string | undefined> {
   const found = outsideAddress(brainDirOf(gbrainHome), env);
-  const known = found ? readAddressRecord(stateDir).places[found.place] : undefined;
+  const known = found ? readAddressRecord(stateDir).places[found.key] : undefined;
   const isDecided = !!known && (!!known.chosen || !!known.folderUsed || known.result === "none" || known.result === "empty");
   return isDecided ? { ...env, DATABASE_URL: "", GBRAIN_DATABASE_URL: "" } : env;
 }

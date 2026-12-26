@@ -1,14 +1,18 @@
-// Before the gbrain server starts with a database address from outside the brain's settings: a read-only look into
+// Before the gbrain server starts with a database address from outside the brain's settings: one read-only look into
 // it, then start without it, keep it, or do not start and say why.
 
 import { join } from "node:path";
 import { withSavedConfig, type Ctx } from "../core/context.ts";
-import { DockError } from "../core/contract.ts";
-import type { AddressNotice } from "../core/contract.ts";
-import { addressKey, addressRecordPath, brainDirOf, outsideAddress, placeOf, readBrainAddress, type AddressFinding } from "../core/database-address.ts";
-import { writeTextAtomic } from "../core/fsutil.ts";
+import { DockError, type AddressNotice } from "../core/contract.ts";
+import { brainDirOf, outsideAddress, placeOf, readAddressRecord, readBrainAddress, writeAddressRecord, type LookResult, type PlaceRecord } from "../core/database-address.ts";
+import { makeGbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
 import { openByUrl } from "../database/checks.ts";
+
+/** A database that does not answer within this is not waited for. */
+export const LOOK_TIMEOUT_MS = 5_000;
+
+export type Look = { result: LookResult; pages?: number } | { result: "unreachable" };
 
 export interface AddressCheck {
   hold: DockError | null;
@@ -17,51 +21,103 @@ export interface AddressCheck {
   line: string;
 }
 
-export async function findMemory(url: string): Promise<AddressFinding> {
+export interface AddressProbes {
+  look?: (url: string) => Promise<Look>;
+  /** Pages of the brain in this folder; null when gbrain does not say */
+  folderPages?: (ctx: Ctx) => Promise<number | null>;
+}
+
+/** One connection, one read-only transaction: first the catalog, and rows only when gbrain's tables are there. */
+export async function lookInto(url: string): Promise<Look> {
   // gbrain's server database is PostgreSQL: an address of another kind holds none of its memory
-  if (!/^postgres(ql)?:\/\//i.test(url)) return "none";
+  if (!/^postgres(ql)?:\/\//i.test(url)) return { result: "none" };
   let sql: ReturnType<typeof openByUrl> | null = null;
+  let hasGbrain = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     sql = openByUrl(url, "");
-    const [has] = await sql`SELECT to_regclass('pages') IS NOT NULL AND to_regclass('content_chunks') IS NOT NULL AS gbrain, to_regclass('facts') IS NOT NULL AS facts`;
-    if (!has.gbrain) return "none";
-    const [pages] = await sql`SELECT EXISTS(SELECT 1 FROM pages) AS any, row_security_active('pages') AS filtered`;
-    if (pages.any) return "memory";
-    const [facts] = has.facts ? await sql`SELECT EXISTS(SELECT 1 FROM facts) AS any, row_security_active('facts') AS filtered` : [{ any: false, filtered: false }];
-    if (facts.any) return "memory";
-    // gbrain turns row security on: an account that does not own the tables sees no rows where there are some
-    return pages.filtered || facts.filtered ? "unknown" : "tables";
+    const look = sql.begin("read only", async (tx): Promise<Look> => {
+      await tx.unsafe(`SET LOCAL statement_timeout = ${LOOK_TIMEOUT_MS}`);
+      const [has] = await tx`SELECT to_regclass('pages') IS NOT NULL AND to_regclass('content_chunks') IS NOT NULL AS gbrain, to_regclass('facts') IS NOT NULL AS facts`;
+      if (!has.gbrain) return { result: "none" };
+      hasGbrain = true;
+      const [pages] = await tx`SELECT count(*)::int AS count, row_security_active('pages') AS filtered FROM pages`;
+      const [facts] = has.facts ? await tx`SELECT count(*)::int AS count, row_security_active('facts') AS filtered FROM facts` : [{ count: 0, filtered: false }];
+      if (pages.count || facts.count) return { result: "memory", pages: pages.count };
+      // gbrain turns row security on: an account that does not own the tables sees no rows where there are some
+      return { result: pages.filtered || facts.filtered ? "unreadable" : "empty" };
+    });
+    const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("too slow")), LOOK_TIMEOUT_MS)));
+    return await Promise.race([look, late]);
   } catch {
-    // Not reached, not allowed to read, or an address that cannot be read: nothing is known
-    return "unknown";
+    // Said apart: tables that are there and cannot be read, and a database that did not answer
+    return { result: hasGbrain ? "unreadable" : "unreachable" };
   } finally {
-    await sql?.close().catch(() => {});
+    clearTimeout(timer);
+    await sql?.close({ timeout: 0 }).catch(() => {});
   }
 }
 
-export async function checkDatabaseAddress(ctx: Ctx, find: (url: string) => Promise<AddressFinding> = findMemory): Promise<AddressCheck | null> {
+async function folderPagesOf(ctx: Ctx): Promise<number | null> {
+  const run = await makeGbrainRunner(ctx).run(["stats", "--json"], { timeoutMs: 60_000 });
+  const pages = (run.json as { page_count?: unknown } | null)?.page_count;
+  return run.exitCode === 0 && typeof pages === "number" ? pages : null;
+}
+
+export async function checkDatabaseAddress(ctx: Ctx, probes: AddressProbes = {}): Promise<AddressCheck | null> {
   const brainDir = brainDirOf(ctx.gbrainHome);
   const found = outsideAddress(brainDir, ctx.env);
   if (!found) return null;
   const brain = readBrainAddress(brainDir);
-  const { variable, place } = found;
+  const { variable, place, url } = found;
   const said = { variable, place };
-  const about = `${variable} names ${place}`;
-  const hold = (key: string, why: string): AddressCheck => ({ hold: new DockError("bad_arguments", m(`shown.server.${key}`, { ...said, file: join(brainDir, "config.json") })), notice: null, line: `${about}; ${why}; gbrain is not started and nothing is changed` });
-  const start = (notice: AddressNotice["kind"] | null, why: string): AddressCheck => ({ hold: null, notice: notice && { kind: notice, ...said }, line: `${about}; ${why}` });
+  const record = readAddressRecord(ctx.stateDir);
+  const known: PlaceRecord = { ...record.places[place], variable, place };
+  delete record.held;
 
-  if (brain.kind === "unclear") return hold("addressSettingsUnclear", "the brain's settings do not say where its memory is");
+  const done = (hold: DockError | null, notice: AddressNotice | null, why: string): AddressCheck => {
+    if (known.result || known.folderUsed || hold) record.places[place] = known;
+    writeAddressRecord(ctx.stateDir, record);
+    return { hold, notice, line: `${variable} names ${place}; ${why}` };
+  };
+  const start = (kind: AddressNotice["kind"] | null, why: string) => done(null, kind && { kind, ...said }, why);
+  const holdFor = (kind: AddressNotice["kind"], folderPages: number | null, why: string) => {
+    record.held = place;
+    const hasFolderBrain = brain.kind !== "noBrain" && (brain.kind === "settingsAddress" || brain.hasBuiltInDatabase);
+    const notice: AddressNotice = { kind, ...said, pages: known.pages, folderPages, hasFolderBrain };
+    return done(new DockError("bad_arguments", m("shown.server.addressHeld", said)), notice, `${why}; gbrain is not started and nothing is changed`);
+  };
+
+  if (brain.kind === "unclear") {
+    const hold = new DockError("bad_arguments", m("shown.server.addressSettingsUnclear", { ...said, file: join(brainDir, "config.json") }));
+    return done(hold, null, "the brain's settings do not say where its memory is; gbrain is not started and nothing is changed");
+  }
   if (brain.kind === "variableOnly") return start("kept", "the brain's settings name no address, so it is used as before");
   // The settings' own database under a variable too is nothing to report
-  if (brain.kind === "settingsAddress" && brain.url && placeOf(brain.url) === place) return start(null, "it is the database the brain's settings name");
+  if (brain.kind === "settingsAddress" && placeOf(brain.url!) === place) return start(null, "it is the database the brain's settings name");
+  if (known.chosen) return start(null, "the person chose the brain in this folder; it is not used");
 
-  const finding = await find(found.url);
-  if (brain.kind !== "settingsAddress") {
-    writeTextAtomic(addressRecordPath(ctx.stateDir), JSON.stringify({ key: addressKey(found.url), finding }), { private: true });
-    if (finding === "unknown") return hold("addressUnchecked", "it could not be checked for memory");
-    if (finding === "memory") return brain.hasBuiltInDatabase ? hold("addressHoldsMemory", "it holds memory and this computer has its own brain too") : start("kept", "it holds this brain's memory, so it is used as before");
+  if (!known.result) {
+    const look = await (probes.look ?? lookInto)(url);
+    if (look.result !== "unreachable") Object.assign(known, look);
   }
-  return start(finding === "tables" || finding === "memory" ? "notUsed" : null, "it was not written for this brain and is not used");
+  const hasSettingsBrain = brain.kind === "settingsAddress";
+  const countFolder = async () => (hasSettingsBrain || brain.hasBuiltInDatabase ? await (probes.folderPages ?? folderPagesOf)(ctx) : 0);
+
+  if (known.result === "none") return start(null, "it holds nothing of gbrain and is not used");
+  if (known.result === "empty") return start("notUsed", "it holds gbrain tables without memory and is not used");
+  if (known.result === "memory" || known.result === "unreadable") {
+    // This folder's brain has been in use since: nothing is held or merged, the person is told
+    if (known.folderUsed) return start("memoryThere", "memory may be there; this folder's brain is in use, so it is only said");
+    if (known.result === "memory" && !hasSettingsBrain && !brain.hasBuiltInDatabase) return start("kept", "it holds this brain's memory, so it is used as before");
+    const kind = known.result === "memory" ? "heldMemory" : "heldUnreadable";
+    return holdFor(kind, await countFolder(), known.result === "memory" ? "it holds memory" : "gbrain's tables there cannot be read");
+  }
+  // No answer. A brain in use goes on; an empty one would split the memory in two places
+  const pages = hasSettingsBrain ? null : await countFolder();
+  if (!hasSettingsBrain && !pages) return holdFor("heldUnreached", pages, "it could not be looked into and this folder has no memory");
+  known.folderUsed = true;
+  return start("unreached", "it could not be looked into and is not used");
 }
 
 /** The check as the server runs it before each start, keeping what the dashboard shows about it. */

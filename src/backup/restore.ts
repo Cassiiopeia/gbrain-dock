@@ -3,6 +3,7 @@
 // A damaged database of Dock's own is built beside and switched instead (database/private-server-restore.ts).
 
 import { databaseServerNamedBy, missingDatabaseFile } from "../core/brain-database.ts";
+import { copyEnv } from "../core/database-address.ts";
 import { readJsonObject } from "../core/fsutil.ts";
 import { m } from "../core/i18n.ts";
 import { cpSync, existsSync, renameSync } from "node:fs";
@@ -144,7 +145,7 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
   const settings = join(folder, BRAIN_PART, "config.json");
   if (readJsonObject(settings).state === "invalid") throw new BackupRefusal("settingsUnreadable", m("brain.copy.settingsUnreadable", { file: settings }), { file: settings });
   // Asked before the brain in use is set aside: gbrain would count the server's pages, not the restored folder's
-  const where = backup.engine === "pglite" ? databaseServerNamedBy(join(folder, BRAIN_PART), ctx.env) : null;
+  const where = backup.engine === "pglite" ? databaseServerNamedBy(join(folder, BRAIN_PART), copyEnv(ctx.gbrainHome, ctx.stateDir, ctx.env)) : null;
   if (where) throw new BackupRefusal("databaseAddress", m("brain.copy.databaseAddress", { from: join(folder, BRAIN_PART), where }), { where });
   // Asked before the brain in use is set aside: the attachments could not be put back afterwards
   if (backup.storagePath && !isDriveThere(backup.storagePath)) throw new BackupRefusal("storageUnreachable", `the attachment folder ${backup.storagePath} cannot be reached; nothing was changed`, { folder: backup.storagePath });

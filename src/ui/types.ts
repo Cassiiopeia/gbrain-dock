@@ -135,6 +135,10 @@ export interface StatusAlert {
   command?: string;
   /** The screen that fixes it (a button). */
   view?: string;
+  /** Only said: nothing is asked of the person. */
+  isNotice?: boolean;
+  /** A button that answers it. */
+  action?: { id: "use-folder-brain"; label: string };
 }
 
 export interface DoctorCheck {

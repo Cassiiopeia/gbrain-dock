@@ -1,6 +1,8 @@
 import { ADMIN_ROUTES } from "./contract-admin.ts";
 import { errorMessage } from "./errors.ts";
 import type { SummarizeProgress } from "./maintenance-progress.ts";
+import type { AddressNotice } from "./database-address.ts";
+export type { AddressNotice };
 
 // CLI JSON contract shared by every command.
 // Every command prints exactly one JSON document on stdout:
@@ -88,6 +90,7 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "POST", path: "/api/v1/harness/legacy-notice/answer", cli: "(answer the notice: disconnect the listed tools, keep the rest)", body: "{ disconnect: { harness: string; target: string }[] }", data: "{ failed: string[] }" },
   { method: "GET", path: "/api/v1/existing-gbrain", cli: "(the gbrain already on this PC: what it is, what runs on it, and the answer given)", data: "ExistingGbrainView" },
   { method: "POST", path: "/api/v1/existing-gbrain/choose", cli: "(answer: use it as is with chosen jobs, start a separate new one, or decide later)", body: "{ choice: \"use-as-is\" | \"separate\" | \"later\"; jobs?: string[] }", data: "ExistingGbrainView" },
+  { method: "POST", path: "/api/v1/database-address/use-folder", cli: "(a database variable holds gbrain: use the brain in this folder from now on)", data: "{ chosen: true }" },
   { method: "GET", path: "/api/v1/queue", cli: "gbrain-dock serve --status", data: "QueueSnapshot" },
   { method: "POST", path: "/api/v1/server/restart", cli: "(serve maintenance: restart)", data: "QueueJob" },
   { method: "POST", path: "/api/v1/serve/stop", cli: "gbrain-dock serve --stop", data: "{ pid: number }" },
@@ -278,13 +281,6 @@ export interface OllamaInstallProgress {
   bytes: number;
   total: number | null;
   error: string | null;
-}
-
-/** A database address from outside the brain's settings: left unused, or still used because the brain is only there. */
-export interface AddressNotice {
-  kind: "notUsed" | "kept";
-  variable: string;
-  place: string;
 }
 
 export interface EngineStatus {

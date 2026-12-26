@@ -1,8 +1,8 @@
 // Where brain backups live and what each says about itself: <state>/backups/brain-<time>/backup.json.
 // A folder being written ends in ".partial" and is never listed.
 
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { basename, join, relative, resolve, sep } from "node:path";
+import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join, relative, resolve } from "node:path";
 import { brainConfigPath, brainDir } from "../core/brain.ts";
 import { readJsonObject } from "../core/fsutil.ts";
 import type { FolderMark } from "../database/move-back-sources.ts";

@@ -735,6 +735,7 @@
   "brain.restore.databaseIncomplete": "{from} 中没有完整的数据库（缺少 {missing}），未做任何更改",
   "brain.restore.databaseElsewhere": "{from} 中没有完整的数据库（缺少 {missing}）。其设置将数据库放在文件夹外的 {path}，它不会一起带过来，因此未做任何更改",
   "brain.restore.countMismatch": "恢复后的 brain 有 {found} 页，而副本有 {expected} 页，已换回正在使用的 brain",
+  "brain.restore.notCounted": "无法统计 {from} 中的页面数，因此未做任何更改。正在使用的大脑和该文件夹保持原样。请释放磁盘空间，关闭使用该文件夹的其他程序，然后重试",
   "brain.restore.emptyCopy": "注意：此副本中没有任何页面",
   "storage.program": "程序（可执行文件、内置 bun、下载缓存）",
   "storage.data": "数据（设置、加密密钥、日志、回执）",

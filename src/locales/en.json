@@ -735,6 +735,7 @@
   "brain.restore.databaseIncomplete": "{from} holds no complete database ({missing} is missing), so nothing was changed",
   "brain.restore.databaseElsewhere": "{from} holds no complete database ({missing} is missing). Its settings keep the database at {path}, outside this folder, which is not brought over, so nothing was changed",
   "brain.restore.countMismatch": "The restored brain has {found} pages but the copy has {expected}, so the brain in use was put back",
+  "brain.restore.notCounted": "The pages in {from} could not be counted, so nothing was changed. The brain in use and that folder are as they were. Free up disk space, close other programs that use the folder, then try again",
   "brain.restore.emptyCopy": "Warning: this copy holds no pages",
   "storage.program": "Program (executable, bundled bun, download cache)",
   "storage.data": "Data (settings, encrypted keys, logs, receipts)",

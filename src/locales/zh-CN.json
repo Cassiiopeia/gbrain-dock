@@ -1077,6 +1077,7 @@
   "shown.server.stoppedAnswering": "gbrain 服务已停止响应",
   "shown.server.addressHeld": "未启动。请在上方选择如何处理此电脑上的 {variable}。",
   "shown.server.addressSettingsUnclear": "此电脑上的 {variable} 指向 {place}，而大脑设置（{file}）没有写明记忆在哪里。未启动 gbrain，未做任何更改。",
+  "database-address.unreadable": "无法读取的地址",
   "database-address.notUsedTitle": "不使用 {variable}",
   "database-address.notUsed": "它指向 {place}。那里有不含记忆的 gbrain 数据表，可能是之前运行时创建的。未删除任何内容。",
   "database-address.unreachedTitle": "不使用 {variable}",

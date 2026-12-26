@@ -1077,6 +1077,7 @@
   "shown.server.stoppedAnswering": "gbrain 서버가 응답하지 않아요",
   "shown.server.addressHeld": "시작하지 않았어요. 이 컴퓨터의 {variable} 변수를 어떻게 할지 위에서 골라 주세요.",
   "shown.server.addressSettingsUnclear": "이 컴퓨터에 {variable} 변수({place})가 설정돼 있는데, 브레인 설정({file})에는 기억이 어디에 있는지 적혀 있지 않아요. gbrain을 시작하지 않았고 아무것도 바꾸지 않았어요.",
+  "database-address.unreadable": "읽을 수 없는 주소",
   "database-address.notUsedTitle": "{variable} 변수는 쓰지 않아요",
   "database-address.notUsed": "이 변수가 가리키는 곳은 {place}예요. 거기에 기억이 없는 gbrain 테이블이 있고, 이전 실행에서 만들어졌을 수 있어요. 지운 것은 없어요.",
   "database-address.unreachedTitle": "{variable} 변수는 쓰지 않아요",

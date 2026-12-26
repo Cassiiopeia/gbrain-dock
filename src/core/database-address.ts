@@ -1,6 +1,7 @@
 // Which database address from outside the brain's settings (a variable, the brain folder's .env) gbrain may see.
 // gbrain takes such a variable over its settings, so one set for another program moves the brain there.
 
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readJsonObject, writeTextAtomic } from "./fsutil.ts";
@@ -9,10 +10,10 @@ export interface OutsideAddress {
   /** Name of the variable, with "(.env)" when the brain folder's file sets it */
   variable: string;
   url: string;
-  /** Host, port and database name: all a screen, a log or the record says of the address */
+  /** Host, port and database name: all a screen, a log or the record says of the address; "" when it cannot be read */
   place: string;
-  /** What the record is kept under: two spellings of one database give one key */
-  key: string;
+  /** What the record is kept under: two spellings of one database give one key; null when it cannot be read */
+  key: string | null;
 }
 
 /** Where the brain's settings say the memory is. */
@@ -38,6 +39,8 @@ export interface PlaceRecord {
 export interface AddressRecord {
   /** The database gbrain is held for and the brain folder held: the person's choice is about it */
   held?: { key: string; brainDir: string };
+  /** Random, for the keys of addresses that cannot be read */
+  salt?: string;
   places: Record<string, PlaceRecord>;
 }
 
@@ -68,36 +71,65 @@ export interface PgTarget {
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
-/** Where an address leads, parts it lacks taken from PG* as gbrain's driver does; null when it cannot be read. */
+/** Whether an address is of a kind that is not PostgreSQL's: none of gbrain's memory is behind it. */
+export const isOtherKind = (url: string) => /^(?!postgres(ql)?:)[a-z][a-z0-9+.-]*:/i.test(url);
+
+/**
+ * Whether an "@" shows where the host begins somewhere else than where a parser takes it to: a password with an
+ * unencoded "?", "/" or "#" ends the host part early, and its pieces would be read as host, port and database.
+ */
+function isHostMisread(url: string): boolean {
+  const [, authority = "", tail = ""] = /^[a-z]+:\/\/([^/?#]*)(.*)$/is.exec(url) ?? [];
+  // A password or user among the options may hold "@", once the host part has shown its own
+  const left = authority.includes("@") ? tail.replace(/([?&](password|user)=)[^&#]*/gi, "$1") : tail;
+  return left.includes("@");
+}
+
+/** No part of a target may hold what only an address has around it. */
+const isName = (part: string) => !part.includes("@") && !part.includes("://");
+
+/**
+ * Where an address leads, parts it lacks taken from PG* as gbrain's driver does; null when it does not parse
+ * cleanly, and then none of its text is shown, kept or connected to.
+ */
 export function targetOf(url: string, env: Env = {}): PgTarget | null {
-  if (!/^postgres(ql)?:\/\//i.test(url)) return null;
+  if (!/^postgres(ql)?:\/\//i.test(url) || isHostMisread(url)) return null;
   try {
     // "user@/db?host=…" (a socket) has no host for URL to read: one stands in and is taken out again
     const read = new URL(url.replace(/^([a-z]+:\/\/(?:[^/?#]*@)?)(?=[/?]|$)/i, "$1no.host"));
     const user = decodeURIComponent(read.username) || read.searchParams.get("user") || env.PGUSER || "";
     const host = read.searchParams.get("host") || decodeURIComponent(read.hostname).replace(/^\[|\]$|^no\.host$/g, "") || env.PGHOST || "localhost";
     const database = decodeURIComponent(read.pathname.slice(1)) || read.searchParams.get("dbname") || env.PGDATABASE || user;
-    return { host, port: read.searchParams.get("port") || read.port || env.PGPORT || "5432", database, user };
+    const port = read.searchParams.get("port") || read.port || env.PGPORT || "5432";
+    // Several hosts, or a host with a space in it, is not one place
+    if (!isName(host) || !isName(database) || !/^\d+$/.test(port) || host.includes(",") || (!host.startsWith("/") && /\s/.test(host))) return null;
+    return { host, port, database, user };
   } catch {
     return null;
   }
 }
 
-/** What follows the last "@" and precedes the options: host, port and database of an address that cannot be parsed, never its password. */
-const rest = (url: string) => url.replace(/^[a-z+]+:\/\//i, "").split("?")[0]!.split("@").at(-1)!;
-
 export function placeOf(url: string, env: Env = {}): string {
   const target = targetOf(url, env);
-  if (target) return `${target.host}:${target.port}/${target.database}`;
-  return url.includes("://") ? rest(url) : "?";
+  return target ? `${target.host}:${target.port}/${target.database}` : "";
 }
 
 const keyOfTarget = (target: PgTarget) => `${LOCAL_HOSTS.has(target.host.toLowerCase()) ? "localhost" : target.host.toLowerCase()}:${target.port}/${target.database}`;
 
 const keyOf = (url: string, env: Env) => {
   const target = targetOf(url, env);
-  return target ? keyOfTarget(target) : `unreadable:${placeOf(url, env)}`;
+  return target ? keyOfTarget(target) : null;
 };
+
+/**
+ * The record's key for an address. One that cannot be read is known only as itself, by a salted hash: what was
+ * answered about it holds while the variable is unchanged, and the record holds none of its text.
+ */
+export function keyIn(record: AddressRecord, found: OutsideAddress): string {
+  if (found.key !== null) return found.key;
+  record.salt ??= randomBytes(16).toString("hex");
+  return `unreadable:${createHash("sha256").update(record.salt).update(found.url).digest("hex")}`;
+}
 
 export function readAddressRecord(stateDir: string): AddressRecord {
   const read = readJsonObject(join(stateDir, "database-address.json"));
@@ -159,9 +191,12 @@ export function isSamePlace(a: string, b: string, env: Env): boolean {
 
 /** gbrain is waiting for the person about the variable this process has: nothing that writes into the brain folder is started. */
 export function isAddressHeld(ctx: { gbrainHome: string; stateDir: string; env: Env }): boolean {
-  const { held } = readAddressRecord(ctx.stateDir);
+  const record = readAddressRecord(ctx.stateDir);
+  const { held } = record;
   const brainDir = brainDirOf(ctx.gbrainHome);
-  return !!held && held.brainDir === brainDir && outsideAddress(brainDir, ctx.env)?.key === held.key;
+  if (!held || held.brainDir !== brainDir) return false;
+  const found = outsideAddress(brainDir, ctx.env);
+  return !!found && keyIn(record, found) === held.key;
 }
 
 export function readBrainAddress(brainDir: string): { kind: BrainKind; url: string | null; hasBuiltInDatabase: boolean } {
@@ -192,6 +227,11 @@ function supabaseProject(url: string): string | null {
   }
 }
 
+function knownAbout(stateDir: string, found: OutsideAddress): PlaceRecord | undefined {
+  const record = readAddressRecord(stateDir);
+  return record.places[keyIn(record, found)];
+}
+
 const isSameDatabase = (a: string, b: string, env: Env) => isSamePlace(a, b, env) || (!!supabaseProject(a) && supabaseProject(a) === supabaseProject(b));
 
 /**
@@ -211,7 +251,7 @@ export function addressOverrides(gbrainHome: string, stateDir: string, env: Reco
     if (direct && !isSameDatabase(direct.url, brain.url!, env)) emptied[DIRECT_VARIABLE] = "";
     return emptied;
   }
-  const known = found ? readAddressRecord(stateDir).places[found.key] : undefined;
+  const known = found ? knownAbout(stateDir, found) : undefined;
   // A brain folder without a database of its own and memory at the address: that is where this brain is
   if (brain.kind === "builtIn" && !brain.hasBuiltInDatabase && known?.result === "memory" && !known.chosen) return {};
   return { ...emptied, [DIRECT_VARIABLE]: "" };
@@ -223,8 +263,8 @@ export function addressOverrides(gbrainHome: string, stateDir: string, env: Reco
  */
 export function copyEnv(gbrainHome: string, stateDir: string, env: Record<string, string | undefined>): Record<string, string | undefined> {
   const found = outsideAddress(brainDirOf(gbrainHome), env);
-  const known = found ? readAddressRecord(stateDir).places[found.key] : undefined;
+  const known = found ? knownAbout(stateDir, found) : undefined;
   // Not a PostgreSQL address: no gbrain memory is behind it
-  const isDecided = !!found && !/^postgres(ql)?:\/\//i.test(found.url) || !!known && (!!known.chosen || !!known.folderUsed || known.result === "none" || known.result === "empty");
+  const isDecided = !!found && isOtherKind(found.url) || !!known && (!!known.chosen || !!known.folderUsed || known.result === "none" || known.result === "empty");
   return isDecided ? { ...env, DATABASE_URL: "", GBRAIN_DATABASE_URL: "" } : env;
 }

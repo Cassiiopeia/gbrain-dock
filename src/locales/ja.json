@@ -1077,6 +1077,7 @@
   "shown.server.stoppedAnswering": "gbrain サーバーが応答しなくなりました",
   "shown.server.addressHeld": "起動していません。このコンピューターの {variable} をどうするか、上で選んでください。",
   "shown.server.addressSettingsUnclear": "このコンピューターの {variable} は {place} を指していますが、ブレインの設定（{file}）には記憶の場所が書かれていません。gbrain は起動せず、何も変更していません。",
+  "database-address.unreadable": "読み取れないアドレス",
   "database-address.notUsedTitle": "{variable} は使いません",
   "database-address.notUsed": "指している先は {place} です。そこに記憶のない gbrain のテーブルがあり、以前の実行で作られた可能性があります。何も削除していません。",
   "database-address.unreachedTitle": "{variable} は使いません",

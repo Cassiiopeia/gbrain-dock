@@ -5,7 +5,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path";
 import { gbrainEnv, withSavedConfig, type Ctx } from "../core/context.ts";
 import { DockError, type AddressNotice } from "../core/contract.ts";
-import { brainDirOf, isSamePlace, outsideAddress, readAddressRecord, targetOf, readBrainAddress, writeAddressRecord, type LookResult, type PlaceRecord } from "../core/database-address.ts";
+import { brainDirOf, isOtherKind, isSamePlace, keyIn, outsideAddress, readAddressRecord, targetOf, readBrainAddress, writeAddressRecord, type LookResult, type PlaceRecord } from "../core/database-address.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
 import { SQL } from "bun";
@@ -50,7 +50,9 @@ function open(url: string, env: Ctx["env"]): SQL {
 /** One connection, one read-only transaction: first the catalog, and rows only when gbrain's tables are there. */
 export async function lookInto(url: string, env: Ctx["env"] = {}): Promise<Look> {
   // gbrain's server database is PostgreSQL: an address of another kind holds none of its memory
-  if (!/^postgres(ql)?:\/\//i.test(url)) return { result: "none" };
+  if (isOtherKind(url)) return { result: "none" };
+  // One that does not parse cleanly is not connected to
+  if (!targetOf(url, env)) return { result: "unreachable" };
   let sql: SQL | null = null;
   let hasGbrain = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -115,17 +117,17 @@ export async function checkDatabaseAddress(ctx: Ctx, probes: AddressProbes = {})
   const found = outsideAddress(brainDir, ctx.env);
   if (!found) return null;
   const brain = readBrainAddress(brainDir);
-  const { variable, place, key, url } = found;
+  const { variable, place, url } = found;
   const said = { variable, place };
   const record = readAddressRecord(ctx.stateDir);
+  const key = keyIn(record, found);
   const known: PlaceRecord = { ...record.places[key], variable, place };
   delete record.held;
 
   const done = (hold: DockError | null, notice: AddressNotice | null, why: string): AddressCheck => {
-    // An address that cannot be read is no place: what was found for it says nothing about another
-    if (place !== "?" && (known.result || known.folderUsed || hold)) record.places[key] = known;
+    if (known.result || known.folderUsed || hold) record.places[key] = known;
     writeAddressRecord(ctx.stateDir, record);
-    return { hold, notice, line: `${variable} names ${place}; ${why}` };
+    return { hold, notice, line: `${variable} names ${place || m("database-address.unreadable", undefined, "en")}; ${why}` };
   };
   const start = (kind: AddressNotice["kind"] | null, why: string) => done(null, kind && { kind, ...said }, why);
   const holdFor = (kind: AddressNotice["kind"], folderPages: number | null, why: string) => {
@@ -137,7 +139,7 @@ export async function checkDatabaseAddress(ctx: Ctx, probes: AddressProbes = {})
 
   if (brain.kind === "unclear") {
     record.held = { key, brainDir };
-    const hold = new DockError("bad_arguments", m("shown.server.addressSettingsUnclear", { ...said, file: join(brainDir, "config.json") }));
+    const hold = new DockError("bad_arguments", m("shown.server.addressSettingsUnclear", { variable, place: place || m("database-address.unreadable"), file: join(brainDir, "config.json") }));
     return done(hold, null, "the brain's settings do not say where its memory is; gbrain is not started and nothing is changed");
   }
   if (brain.kind === "variableOnly") return start("kept", "the brain's settings name no address, so it is used as before");

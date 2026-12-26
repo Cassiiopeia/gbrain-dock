@@ -11,9 +11,9 @@ import { DockError, ok } from "../core/contract.ts";
 import { hasSecret } from "../core/secrets.ts";
 import type { BrainImportLedger } from "../onboarding/brain-import.ts";
 import { discoverBrains, gbrainLockProbe, type LockProbe } from "../onboarding/brain-discovery.ts";
-import { clearImportPending, describeSearchByMeaning, forgetImport, planBrainImport, readImportToUndo, setImportedCopyAside } from "../onboarding/brain-import.ts";
+import { clearImportPending, describeSearchByMeaning, forgetImport, planBrainImport, readImportToUndo, recordedImport, setImportedCopyAside } from "../onboarding/brain-import.ts";
 import { applyBrainImportWithProgress, copyFailureCodeOf, type CopyPhase } from "../onboarding/brain-import-progress.ts";
-import { applyRepoint, clearPendingRepoint, findToolsOnOldBrain, IMPORT_FOLDER_NAME, repointedTools, savePendingRepoint, undoRepoint } from "../onboarding/brain-repoint.ts";
+import { applyRepoint, clearPendingRepoint, findToolsOnOldBrain, IMPORT_FOLDER_NAME, repointedEntries, repointedTools, savePendingRepoint, undoRepoint } from "../onboarding/brain-repoint.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 
@@ -129,6 +129,11 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
     "POST /brain-import/stop": async () => {
       stopCopy();
       return ok("brain-import", "applied", { stopped: RUNNING_PHASES.has(run.phase) }, { apply: true });
+    },
+    "GET /brain-import/undo": async () => {
+      const folder = ledgerFolder(deps.requestCtx(false));
+      const ledger = recordedImport(folder);
+      return ok("brain-import", "status", { record: ledger && { source: ledger.source, tools: repointedEntries(folder) } });
     },
     "POST /brain-import/undo": async () => {
       if (RUNNING_PHASES.has(run.phase)) throw new DockError("bad_request", "a copy is already running");

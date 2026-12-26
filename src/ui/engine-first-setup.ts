@@ -3,7 +3,7 @@
 import type { BrainDiscovery } from "../onboarding/brain-discovery.ts";
 import type { ExistingGbrainView } from "../onboarding/existing-gbrain.ts";
 import type { EngineCalls } from "./engine-calls.ts";
-import type { FirstSetupPlan, FirstSetupProgress, FirstSetupUndone, FirstSetupViewMethods } from "./types-first-setup.ts";
+import type { FirstSetupPlan, FirstSetupProgress, FirstSetupUndoable, FirstSetupUndone, FirstSetupViewMethods } from "./types-first-setup.ts";
 
 export function firstSetupMethods(calls: EngineCalls): FirstSetupViewMethods {
   return {
@@ -14,6 +14,7 @@ export function firstSetupMethods(calls: EngineCalls): FirstSetupViewMethods {
     applyFirstSetupImport: (request) => calls.call<{ started: true }>("POST", "/brain-import/apply", request),
     firstSetupProgress: () => calls.call<FirstSetupProgress>("GET", "/brain-import/progress"),
     stopFirstSetupImport: () => calls.call<{ stopped: boolean }>("POST", "/brain-import/stop", {}),
+    getUndoableImport: () => calls.call<FirstSetupUndoable>("GET", "/brain-import/undo"),
     undoFirstSetupImport: () => calls.call<FirstSetupUndone>("POST", "/brain-import/undo", {}),
   };
 }

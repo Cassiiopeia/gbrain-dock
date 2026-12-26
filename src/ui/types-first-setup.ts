@@ -28,6 +28,11 @@ export interface FirstSetupApplied {
 /** The copy as it runs: phase, bytes, and the result or the reason once it ended (from /brain-import/progress). */
 export type FirstSetupProgress = ImportRunState;
 
+/** A copy that can still be undone, and the tools it moved. */
+export interface FirstSetupUndoable {
+  record: { source: string; tools: { tool: string; file: string }[] } | null;
+}
+
 export interface FirstSetupUndone {
   removedCopy: boolean;
   /** Where the copy was set aside; nothing deletes it. */
@@ -52,5 +57,6 @@ export interface FirstSetupViewMethods {
   applyFirstSetupImport(request: { source: string; repointTools: string[] }): Promise<{ started: true }>;
   firstSetupProgress(): Promise<FirstSetupProgress>;
   stopFirstSetupImport(): Promise<{ stopped: boolean }>;
+  getUndoableImport(): Promise<FirstSetupUndoable>;
   undoFirstSetupImport(): Promise<FirstSetupUndone>;
 }

@@ -74,6 +74,12 @@ jobs:
           elif gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'gbrain-dock.exe' && [ "$EVENT" != workflow_dispatch ]; then
             echo "::notice::release $TAG already has its assets"; SKIP=true
           fi
+          # Nothing is built or published for a release without its "what is new" entry (#775)
+          if [ "$SKIP" = false ] && [ "$IS_DRY_RUN" != true ]; then
+            git show "$REF:version.yml" > "$RUNNER_TEMP/version.yml"
+            git show "$REF:assets/ui/whats-new.json" > "$RUNNER_TEMP/whats-new.json"
+            scripts/check-whats-new.sh same "$RUNNER_TEMP/version.yml" "$RUNNER_TEMP/whats-new.json"
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "ref=$REF" >> "$GITHUB_OUTPUT"
@@ -235,12 +241,6 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Warn when whats-new has no entry
-        env:
-          VERSION: ${{ needs.resolve.outputs.version }}
-        run: |
-          jq -e --arg v "$VERSION" 'any(.[]; .version == $v)' assets/ui/whats-new.json >/dev/null || echo "::warning title=whats-new::no entry for $VERSION; the release is published without one"
-      # The only step that sees the signing key. It fails without the key, or when the signatures do not verify with the app's keys.
       - name: Write the signed latest.json
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}

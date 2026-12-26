@@ -11,6 +11,7 @@
 
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
+import { boxLogs, keepLogs } from "./e2e-logs.ts";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -181,6 +182,7 @@ function sandbox(name: string): Box {
 
 async function removeSandbox(box: Box): Promise<void> {
   await stop(box);
+  await keepLogs(box.home, stateDir(box));
   // gbrain may still be closing its database files right after the stop.
   for (let i = 0; i < 10; i++) {
     try {
@@ -371,12 +373,14 @@ for (const [name, body] of Object.entries(cases)) {
   if (only && !only.includes(name)) continue;
   console.log(`\n=== ${name}`);
   const began = Date.now();
+  boxLogs.length = 0;
   try {
     await body();
     console.log(`PASS ${name} (${Math.round((Date.now() - began) / 1000)}s)`);
   } catch (e) {
     failures++;
     console.log(`FAIL ${name}: ${e instanceof Error ? e.message : String(e)}`);
+    for (const log of boxLogs) console.log(log);
   }
 }
 model.stop(true);

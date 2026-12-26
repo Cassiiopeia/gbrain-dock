@@ -24,8 +24,11 @@ export interface LlmDeps {
   spawn?: SummarizerSpawn;
 }
 
+/** Provider names that are words rather than product names alone. */
+const PROVIDER_LABEL_KEYS: Partial<Record<string, string>> = { "claude-cli": "shown.provider.claudeCli", "openai-compatible": "shown.provider.openaiCompatible", "google-compatible": "shown.provider.googleCompatible", ollama: "shown.provider.ollama" };
+
 export function providerOptions(): LlmState["providers"] {
-  return Object.values(PROVIDERS).map((info) => ({ id: info.id, label: info.label, group: info.group, needsKey: info.needsKey, needsBaseUrl: info.needsBaseUrl, defaultBaseUrl: info.defaultBaseUrl, exampleModel: info.exampleModel }));
+  return Object.values(PROVIDERS).map((info) => ({ id: info.id, label: PROVIDER_LABEL_KEYS[info.id] ? m(PROVIDER_LABEL_KEYS[info.id]!) : info.label, group: info.group, needsKey: info.needsKey, needsBaseUrl: info.needsBaseUrl, defaultBaseUrl: info.defaultBaseUrl, exampleModel: info.exampleModel }));
 }
 
 /** "No AI": drops the chat and expansion models Dock itself wrote; a value the user set in gbrain stays. True when the file changed. */

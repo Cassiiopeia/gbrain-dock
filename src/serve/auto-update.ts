@@ -6,6 +6,7 @@
 // quiet minute. With auto off the check only records that a version is available.
 
 import { loadConfig } from "../core/config.ts";
+import { m } from "../core/i18n.ts";
 import type { QueueSnapshot } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -25,6 +26,8 @@ export interface AutoUpdateHold {
   version: string;
   until: string;
   reason: string;
+  /** `reason` as a screen says it. */
+  said?: string;
 }
 
 /** What GET /update/progress reports about the automatic check. */
@@ -165,14 +168,15 @@ export class AutoUpdater {
     if (attempt && Date.now() - attempt.at < RETRY_HOLD_MS) {
       const failed = this.deps.selfUpdate.progress();
       const reason = attempt.error ?? (failed.phase === "failed" && failed.target === version ? failed.error : null) ?? "the automatic update did not complete";
-      return { version, until: new Date(attempt.at + RETRY_HOLD_MS).toISOString(), reason };
+      return { version, until: new Date(attempt.at + RETRY_HOLD_MS).toISOString(), reason, said: attempt.error || (failed.phase === "failed" && failed.error) ? reason : m("shown.update.didNotComplete") };
     }
     const result = readUpdateResult(this.deps.ctx);
     if (!result || result.outcome === "updated" || result.targetVersion !== version) return null;
     const finished = Date.parse(result.finishedAt);
     if (!Number.isFinite(finished) || Date.now() - finished >= RETRY_HOLD_MS) return null;
     const how = result.outcome === "rolled_back" ? "rolled back to the previous version" : "failed";
-    return { version, until: new Date(finished + RETRY_HOLD_MS).toISOString(), reason: `the update to ${version} ${how}${result.error ? `: ${result.error}` : ""}` };
+    const said = m(result.outcome === "rolled_back" ? "shown.update.rolledBack" : "shown.update.failed", { version });
+    return { version, until: new Date(finished + RETRY_HOLD_MS).toISOString(), reason: `the update to ${version} ${how}${result.error ? `: ${result.error}` : ""}`, said: result.error ? `${said}: ${result.error}` : said };
   }
 
   private note(key: string, message: string): void {

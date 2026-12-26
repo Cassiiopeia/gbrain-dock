@@ -276,7 +276,7 @@ export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: b
   const plan = await planUpdate(ctx, opts);
   const layout = installLayout(ctx);
   if (plan.queue.state === "busy") {
-    throw new DockError("queue_busy", `the maintenance queue is busy (${plan.queue.detail}); not replacing gbrain-dock.exe now`, "retry when the queue is empty: gbrain-dock update --apply");
+    throw new DockError("queue_busy", m("shown.update.queueBusy", { detail: plan.queue.detail ?? "" }), "retry when the queue is empty: gbrain-dock update --apply");
   }
   assertPlainFiles(layout);
   mkdirSync(layout.dir, { recursive: true });

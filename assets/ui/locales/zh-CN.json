@@ -1750,7 +1750,7 @@
   "firstSetup.checkAgain": "重新检查",
   "firstSetup.keywordOnlyOff": "目前只能按关键词查找",
   "firstSetup.keywordOnlyOther": "目前只能按关键词查找",
-  "firstSetup.needs": "需要 {size}",
+  "firstSetup.needs": "需要 {size}。",
   "firstSetup.copyAndContinue": "复制并继续",
   "firstSetup.continue": "继续",
   "firstSetup.continueNote": "只下载缺少的部分（最多约 2.3 GB）。会修改已开启工具的设置文件，原文件会备份。",

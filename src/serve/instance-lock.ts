@@ -41,6 +41,18 @@ async function isLiveServe(proc: ProcessOps, pid: number): Promise<boolean> {
   return cmdline === null || /\bserve\b/.test(cmdline);
 }
 
+/** Asks whether a running serve of this home holds the lock (it may not answer yet). A pid's command line is read once. */
+export function watchServeLock(ctx: Pick<Ctx, "stateDir">, proc: ProcessOps = realProcessOps): () => Promise<boolean> {
+  const checked = new Map<number, boolean>();
+  return async () => {
+    const owner = readLock(serveLockPath(ctx));
+    if (!owner || !proc.isAlive(owner.pid)) return false;
+    let isServe = checked.get(owner.pid);
+    if (isServe === undefined) checked.set(owner.pid, (isServe = await isLiveServe(proc, owner.pid)));
+    return isServe;
+  };
+}
+
 /** Takes the lock for this process, or throws already_running naming the owner and its web UI. */
 export async function acquireServeLock(ctx: Ctx, proc: ProcessOps = realProcessOps): Promise<ServeLock> {
   const path = serveLockPath(ctx);

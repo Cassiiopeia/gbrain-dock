@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.43.1  
-**Last updated:** 2026-12-25T20:51:45Z  
+**Current version:** 0.43.2  
+**Last updated:** 2026-12-26T01:19:49Z  
+
+---
+
+## [0.43.2] - 2026-12-26
+
+**PR:** #774  
+
+**Bug fixes**
+- Windows: starting GBrain-Dock no longer reports that it did not start while it is running.
+- More messages are shown in your language on Korean, Japanese and Chinese screens.
 
 ---
 

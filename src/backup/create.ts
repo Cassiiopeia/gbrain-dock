@@ -23,7 +23,7 @@ import { dumpDatabase, dumpedCounts, serverMajor, tableCounts } from "./postgres
 import { ownServerToolFolders } from "../database/private-server.ts";
 import { findPostgresTools, type PostgresTools } from "./postgres-tools.ts";
 import { BackupRefusal } from "./refusal.ts";
-import { type BackupInfo, type Backup, BACKUP_PREFIX, backupFolder, BRAIN_PART, DUMP_PART, INFO_FILE, PARTIAL_SUFFIX, removePartialBackups, removeUnlessHoldingPages, STORAGE_PART } from "./store.ts";
+import { type BackupInfo, type Backup, BACKUP_PREFIX, backupFolder, BRAIN_PART, DUMP_PART, INFO_FILE, leftOutStorage, PARTIAL_SUFFIX, removePartialBackups, removeUnlessHoldingPages, STORAGE_PART } from "./store.ts";
 
 const SPACE_MARGIN_BYTES = 200 * 1024 * 1024;
 /** Copies gbrain keeps of earlier databases: large, and not the brain in use */
@@ -142,7 +142,7 @@ export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> 
     };
     writeFileSync(join(partial, INFO_FILE), JSON.stringify(info, null, 2), { mode: 0o600 });
     renameSync(partial, backupFolder(ctx, name));
-    return { name, ...info, hasNoBrain: false, leftOutStorage: null };
+    return { name, ...info, hasNoBrain: false, leftOutStorage: leftOutStorage(ctx, join(backupFolder(ctx, name), BRAIN_PART), info) };
   } catch (error) {
     // Half a copy is no backup
     removeUnlessHoldingPages(ctx, partial, partial);

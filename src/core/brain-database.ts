@@ -66,6 +66,9 @@ export function databaseServerNamedBy(brainFolder: string, env: Record<string, s
  * folder would open the same database as the original.
  */
 export function refuseDatabaseServer(source: string, env: Record<string, string | undefined>): void {
+  const file = join(source, "config.json");
+  // Damaged settings do not say that the pages are in the folder: a brain on PostgreSQL may have an old one left
+  if (readJsonObject(file).state === "invalid") throw new DockError("bad_arguments", m("brain.copy.settingsUnreadable", { file }));
   const where = databaseServerNamedBy(source, env);
   if (!where) return;
   const key = where === "config.json" ? "brain.copy.databaseServer" : "brain.copy.databaseAddress";

@@ -2229,6 +2229,7 @@
   "backup.confirmGivesUpRecovery": "중단된 업데이트를 되돌리는 일이 아직 남아 있습니다. 이 백업을 복원하면 그 되돌리기는 하지 않습니다.",
   "backup.noContent": "내용 없음: 브레인 폴더를 가리키는 링크만 복사된 백업",
   "backup.reason.databaseAddress": "{where} 때문에 gbrain이 브레인 폴더가 아닌 다른 데이터베이스를 열어서 복원하지 않았어요. 그 변수 없이 앱을 시작한 뒤 다시 해 주세요. 바뀐 것은 없어요.",
+  "backup.reason.settingsUnreadable": "이 백업의 설정 파일({file})을 읽을 수 없어 복원하지 않았어요. 바뀐 것은 없어요.",
   "backup.reason.noContent": "이 백업에는 내용이 없습니다. 이전 버전이 브레인 폴더를 가리키는 링크만 복사했습니다. 다른 백업을 고르세요.",
   "backup.stray.title": "백업 때문에 브레인이 빈 데이터베이스로 바뀌어 있었습니다",
   "backup.stray.restored": "원래 데이터베이스로 되돌렸습니다:",

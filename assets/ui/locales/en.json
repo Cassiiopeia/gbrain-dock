@@ -2229,6 +2229,7 @@
   "backup.confirmGivesUpRecovery": "An interrupted update is still waiting to be undone. Restoring this backup gives that up.",
   "backup.noContent": "No content: this backup holds only a link to the brain folder",
   "backup.reason.databaseAddress": "{where} makes gbrain open another database instead of the brain's own folder, so this backup was not restored. Start the app without that variable and try again. Nothing was changed.",
+  "backup.reason.settingsUnreadable": "The settings file in this backup ({file}) cannot be read, so it was not restored. Nothing was changed.",
   "backup.reason.noContent": "This backup has no content: an earlier version copied only the link to the brain folder. Choose another backup.",
   "backup.stray.title": "A backup had moved the brain to an empty database",
   "backup.stray.restored": "GBrain-Dock put the brain back on its database:",

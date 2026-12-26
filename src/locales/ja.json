@@ -733,6 +733,7 @@
   "uninstall.reason.yourFiles": "お使いのファイルは削除しません",
   "uninstall.error.diskSpace": "バックアップに必要な空き容量がありません（必要 {needed} バイト、{dir} の場所の空き {free}）。何も削除していません。",
   "brain.copy.databaseAddress": "{from} は使えません。{where} があるため、gbrain はこのフォルダーのデータベースではなく別のデータベースを開きます。その変数なしでアプリを起動してから（.env の場合はその行を削除してから）やり直してください。何も変更していません。",
+  "brain.copy.settingsUnreadable": "設定ファイル {file} を読み取れないため、このブレインのページがどこにあるか判断できません。何も変更していません。",
   "brain.copy.databaseServer": "{from} は取り込めません。このブレインはフォルダーではなく PostgreSQL データベースにあります（{where}）。フォルダーをコピーすると、コピーは元と同じデータベースを使います。何も変更していません。",
   "brain.copy.sourceFolderMissing": "ソース「{source}」のフォルダーがありません: {folder}。ごみ箱などから同じフォルダーを元に戻してから、もう一度実行してください。新しい空のフォルダーでは動作しません。",
   "brain.copy.sourcesNotMoved": "コピーがコピー元のフォルダーを指したままで変更できなかったため、アプリはコピーに切り替えませんでした。元のフォルダーは変わっていません。原因: {reason}",

@@ -3,7 +3,7 @@
 // the copy with gbrain's own transfer (never by writing into its database), with the server stopped.
 
 import { existsSync, realpathSync } from "node:fs";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { refuseDatabaseServer } from "./brain-database.ts";
 import { sourceFolderOf, transferSource } from "./brain-rebind.ts";
 import { DockError } from "./contract.ts";
@@ -15,9 +15,12 @@ import { isSameFile } from "./same-file.ts";
 function spelled(path: string): string {
   try {
     return realpathSync.native(path);
-  } catch {
-    // Not there: compared as written
-    return path;
+  } catch (error) {
+    // Only "not there" goes up to the parent: a folder that cannot be looked at may be inside, so no switch
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
+    // Not there: spelled as the nearest parent that is
+    return dirname(path) === path ? path : join(spelled(dirname(path)), basename(path));
   }
 }
 

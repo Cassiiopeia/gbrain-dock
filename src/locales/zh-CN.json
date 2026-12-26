@@ -733,6 +733,7 @@
   "uninstall.reason.yourFiles": "你的文件不会被删除",
   "uninstall.error.diskSpace": "备份所需的磁盘空间不足（需要 {needed} 字节，{dir} 所在位置仅剩 {free} 字节）。未删除任何内容。",
   "brain.copy.databaseAddress": "无法使用 {from}：由于 {where}，gbrain 打开的是另一个数据库，而不是此文件夹中的数据库。请在没有该变量的情况下启动应用（如在 .env 中，请删除该行）后重试。未做任何更改。",
+  "brain.copy.settingsUnreadable": "无法读取设置文件 {file}，因此无法确定此大脑的页面存放在哪里。未做任何更改。",
   "brain.copy.databaseServer": "无法导入 {from}：该大脑保存在 PostgreSQL 数据库中，而不在此文件夹里（{where}）。复制文件夹后，副本会与原大脑使用同一个数据库。未做任何更改。",
   "brain.copy.sourceFolderMissing": "来源“{source}”的文件夹不存在：{folder}。请从回收站等处将原文件夹放回后再试。新建的空文件夹无效。",
   "brain.copy.sourcesNotMoved": "副本仍指向复制来源文件夹且无法更改，因此应用没有切换到副本。原文件夹保持不变。原因：{reason}",

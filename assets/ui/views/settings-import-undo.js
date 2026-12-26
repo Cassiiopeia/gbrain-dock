@@ -9,7 +9,14 @@ import { rowHtml, sectionHtml } from "./set-rows.js";
 const toolName = (tool) => TOOL_NAMES[tool] ?? tool;
 const path = (value) => `<div class="set-help mono">${esc(value)}</div>`;
 const text = (key, values) => `<p>${esc(t(key, values))}</p>`;
-const toolList = (tools) => tools.map((entry) => `<p>${esc(toolName(entry.tool))}</p>${path(entry.file)}`).join("");
+// A tool and its file in one block
+const toolList = (tools) => tools.map((entry) => `<p>${esc(toolName(entry.tool))}<br><span class="set-help mono">${esc(entry.file)}</span></p>`).join("");
+
+/** Which brain the app opens afterwards, said as it is: the folder of the copy's origin only when it really is that one. */
+function appBrain({ after }) {
+  if (after.isSource) return `${text("importUndo.appUsesSource")}`;
+  return `${text(after.hasBrain ? "importUndo.appUsesOther" : "importUndo.appHasNone")}${path(after.folder)}`;
+}
 
 function showResult(record, undone, after) {
   // The answer names settings files; the record says which tool each belongs to
@@ -17,7 +24,7 @@ function showResult(record, undone, after) {
   const copy = undone.keptCopyFolder ? `${text("importUndo.copyAt")}${path(undone.keptCopyFolder)}` : "";
   openModal({
     title: t(kept.length ? "importUndo.doneWithKeptTitle" : "importUndo.doneTitle"),
-    bodyHtml: `${kept.length ? `${text("importUndo.keptTools")}${toolList(kept)}${text("importUndo.keptHow")}${path(record.source)}` : text("importUndo.done")}${copy}`,
+    bodyHtml: `${appBrain(record)}${kept.length ? `${text("importUndo.keptTools")}${toolList(kept)}${text("importUndo.keptHow")}${path(record.source)}` : ""}${copy}`,
     footerButtons: [{ label: t("importUndo.close"), cls: "btn-primary", onClick: () => (closeModal(), void after()) }],
   });
 }
@@ -36,7 +43,7 @@ function ask(record, after) {
   };
   openModal({
     title: t("importUndo.confirmTitle"),
-    bodyHtml: `${text("importUndo.source")}${path(record.source)}${tools}${text("importUndo.aside")}`,
+    bodyHtml: `${text("importUndo.source")}${path(record.source)}${appBrain(record)}${tools}${text("importUndo.aside")}`,
     footerButtons: [
       { label: t("backup.cancel"), onClick: closeModal },
       { label: t("importUndo.button"), cls: "btn-primary", onClick: undo },

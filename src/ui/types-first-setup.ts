@@ -30,7 +30,12 @@ export type FirstSetupProgress = ImportRunState;
 
 /** A copy that can still be undone, and the tools it moved. */
 export interface FirstSetupUndoable {
-  record: { source: string; tools: { tool: string; file: string }[] } | null;
+  record: {
+    source: string;
+    tools: { tool: string; file: string }[];
+    /** The brain the app opens after the undo. */
+    after: { folder: string; hasBrain: boolean; isSource: boolean };
+  } | null;
 }
 
 export interface FirstSetupUndone {

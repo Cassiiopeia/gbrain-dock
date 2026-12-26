@@ -71,7 +71,7 @@ export function mockFirstSetupMethods(): FirstSetupViewMethods & FeatureViewMeth
       startedAt = 0;
       return { stopped: true };
     },
-    getUndoableImport: async () => ({ record: isCopied ? { source: SOURCE, tools: [{ tool: "claude-code", file: "~/.claude.json" }, { tool: "codex", file: "~/.codex/config.toml" }] } : null }),
+    getUndoableImport: async () => ({ record: isCopied ? { source: SOURCE, tools: [{ tool: "claude-code", file: "~/.claude.json" }, { tool: "codex", file: "~/.codex/config.toml" }], after: { folder: SOURCE, hasBrain: true, isSource: true } } : null }),
     undoFirstSetupImport: async () => {
       const removedCopy = isCopied;
       isCopied = false;

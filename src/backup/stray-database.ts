@@ -1,8 +1,7 @@
-// 0.42.1 and older, linked ~/.gbrain: a backup pointed the brain's settings into its own check copy, so gbrain went on
-// with an empty database there. At start the settings go back to the real database and what was saved meanwhile is
-// kept in its own folder; nothing is merged.
-// Order, so that a cut at any point loses nothing: the real database opens > each stray folder is written into the
-// report > the settings are switched > the folders move out of the partial backups > the pages are counted.
+// 0.42.1 and older, linked ~/.gbrain: a backup pointed the brain's settings at its check copy, an empty database. At
+// start the settings go back to the real one; what was saved meanwhile is kept in its own folder, nothing is merged.
+// Cut-safe order: the real database opens > stray folders are written into the report > settings switch > folders
+// move out of the partial backups > pages are counted.
 
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

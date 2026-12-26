@@ -3,7 +3,6 @@
 // kept in its own folder; nothing is merged.
 // Order, so that a cut at any point loses nothing: the real database opens > each stray folder is written into the
 // report > the settings are switched > the folders move out of the partial backups > the pages are counted.
-// A folder the settings point into is never moved.
 
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

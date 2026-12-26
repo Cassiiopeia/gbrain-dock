@@ -20,13 +20,12 @@ import { realSpawn, withBunOnPath, type ChildHandle, type SpawnFn } from "./spaw
 import { StartWaiters } from "./start-waiters.ts";
 import { errorMessage } from "../core/errors.ts";
 import { blockedDocsFolder, blockedDocsFolderMessage } from "./blocked-docs-folder.ts";
-import { DEFAULT_TIMING, portConflictMessage, portConflictSaid, readAdminToken, readStoredApiKey, saidMessage, startSaid, type ServerDeps, type ServerTiming } from "./server-options.ts";
+import { AddressGate, DEFAULT_TIMING, portConflictMessage, portConflictSaid, readAdminToken, readStoredApiKey, saidMessage, startSaid, type ServerDeps, type ServerTiming } from "./server-options.ts";
 
 export { realSpawn, type ChildHandle, type SpawnFn } from "./spawn.ts";
 export type ServerState = EngineStatus["server"]["state"];
 export type { PortConflict };
 export type ServerSnapshot = EngineStatus["server"];
-
 export { DEFAULT_TIMING, portConflictMessage, readAdminToken, type ServerDeps, type ServerTiming } from "./server-options.ts";
 
 export class GbrainServer {
@@ -37,7 +36,7 @@ export class GbrainServer {
   /** Documents folder the last server start could not write into. */
   private blockedFolder: string | null = null;
   startedAt: Date | null = null;
-  conflict: PortConflict | null = null;
+  conflict: PortConflict | null = null; private readonly address = new AddressGate();
   /** The server the user started that holds this brain (adopted or blocking); null when gbrain-dock runs its own. */
   external: ExternalServer | null = null;
   port: number;
@@ -102,7 +101,7 @@ export class GbrainServer {
   }
 
   snapshot(): ServerSnapshot {
-    return { state: this.state, pid: this.pid, port: this.port, version: this.version, lastError: this.lastError, lastErrorSaid: this.lastErrorSaid, conflict: this.conflict, external: this.external };
+    return { state: this.state, pid: this.pid, port: this.port, version: this.version, lastError: this.lastError, lastErrorSaid: this.lastErrorSaid, conflict: this.conflict, external: this.external, addressNotice: this.address.notice };
   }
 
   /** The port conflict on the gbrain port, or null when the port is free. */
@@ -198,12 +197,13 @@ export class GbrainServer {
     const launchGeneration = ++this.generation;
     this.waiters.begin();
     this.state = "starting";
-    this.version = null;
-    this.conflict = null;
+    [this.version, this.conflict] = [null, null];
 
     if (await this.yieldToExternalServer(launchGeneration)) return;
+    const addressHold = await this.address.check(this.ctx, (line) => this.log.write("gbrain-dock", line));
+    if (launchGeneration !== this.generation) return;
     // The user's own gbrain, not yet released for gbrain-dock's server: nothing is spawned, so nothing connects to the brain
-    const holdReason = this.startHold();
+    const holdReason = this.startHold() ?? addressHold;
     if (holdReason) {
       [this.desired, this.state, this.lastError, this.lastErrorSaid] = [false, "stopped", holdReason instanceof Error ? holdReason.message : null, holdReason instanceof Error ? saidMessage(holdReason) : null];
       this.log.write("gbrain-dock", `gbrain server not started: ${holdReason instanceof Error ? holdReason.message : holdReason}`);

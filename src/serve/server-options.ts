@@ -28,6 +28,7 @@ export function portConflictSaid(conflict: PortConflict): string {
 }
 
 export { saidMessage };
+export { AddressGate } from "./database-address-check.ts";
 
 /** Why the gbrain server is not running, as a screen says it. */
 export const startSaid = (key: string, vars?: Record<string, unknown>): string => m(`shown.server.${key}`, vars);

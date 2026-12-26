@@ -9,6 +9,7 @@ import type { DoctorReport } from "../commands/doctor.ts";
 import type { SetupStep } from "../commands/setup.ts";
 import type { PortChangeNotice } from "../serve/port-assign.ts";
 import { portChangeAlert } from "./port-change-alert.ts";
+import { databaseAddressAlert } from "./database-address-alert.ts";
 import { windowNotice } from "./window-notice.ts";
 import type { ComponentStatus, DoctorCheck, LogEntry, OnboardingState, ServiceHealth, StatusAlert, SystemStatus, UpdateState } from "./types.ts";
 import { m } from "../core/i18n.ts";
@@ -162,7 +163,7 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
     ...(status.isRestoreNeeded ? { isRestoreNeeded: true } : {}),
     components,
     logs: logs.map(parseLogLine),
-    alert: portConflictAlert((server as { conflict?: PortConflict | null }).conflict) ?? externalServerAlert(server.external) ?? portChangeAlert(portChange),
+    alert: portConflictAlert((server as { conflict?: PortConflict | null }).conflict) ?? externalServerAlert(server.external) ?? databaseAddressAlert(server.addressNotice) ?? portChangeAlert(portChange),
     windowNotice: windowNotice(status.windowFallback),
   };
 }

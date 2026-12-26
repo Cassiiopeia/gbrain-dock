@@ -46,6 +46,21 @@ function shortCause(error: unknown): string {
   return redactText(message ? (JSON.parse(message) as string) : text.split("\n")[0]!).slice(0, 200);
 }
 
+/** gbrain's refusal for a source whose folder is gone, told by its `detail`; the folder is the one gbrain lists for that source. */
+async function missingFolderOf(mcp: McpClient, error: unknown): Promise<string | null> {
+  const refusal = (error as { gbrain?: { detail?: unknown; fix?: { argv?: unknown } } }).gbrain;
+  if (refusal?.detail !== "source_checkout_missing") return null;
+  const argv = Array.isArray(refusal.fix?.argv) ? (refusal.fix.argv as unknown[]) : [];
+  const id = argv[argv.indexOf("--source") + 1];
+  try {
+    const listed = (await mcp.callTool("sources_list", {})) as { sources?: { id: string; local_path?: string | null }[] };
+    return listed.sources?.find((source) => source.id === id)?.local_path ?? null;
+  } catch {
+    // The cause is then shown in gbrain's own words
+    return null;
+  }
+}
+
 export class AutoSaveService {
   private timer: Timer | undefined;
   private isTicking = false;
@@ -155,8 +170,10 @@ export class AutoSaveService {
     } catch (error) {
       // The file stays unhandled and is tried again after the five-minute limit.
       this.pendingSince.set(path, ctx.now().getTime());
+      const folder = await missingFolderOf(mcp, error);
       updateAutoSaveState(ctx, (state) => {
-        state.failing[path] = { since: state.failing[path]?.since ?? ctx.now().toISOString(), reason: shortCause(error) };
+        const before = state.failing[path];
+        state.failing[path] = { since: before?.since ?? ctx.now().toISOString(), times: (before?.times ?? 0) + 1, reason: shortCause(error), ...(folder ? { folder } : {}) };
       });
       this.log(`automatic saving of one ${profile.slugTool} session failed: ${errorMessage(error)}`);
     }

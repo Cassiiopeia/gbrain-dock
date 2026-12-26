@@ -11,6 +11,15 @@ export interface OnPeriod {
   to: string | null;
 }
 
+export interface FailingFile {
+  since: string;
+  /** Failures in a row. */
+  times?: number;
+  reason: string;
+  /** The page folder that is gone, when that is why. */
+  folder?: string;
+}
+
 export interface AutoSaveState {
   version: 1;
   periods: OnPeriod[];
@@ -18,7 +27,7 @@ export interface AutoSaveState {
   /** Change stamp of each session file as last handled. */
   files: Record<string, string>;
   /** Session files whose last save failed; an entry goes when the file is saved or is gone. */
-  failing: Record<string, { since: string; reason: string }>;
+  failing: Record<string, FailingFile>;
   /** Sessions whose page leaves out messages from before saving was on. */
   partialIds: string[];
 }

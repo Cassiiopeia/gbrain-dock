@@ -70,12 +70,18 @@ export function sessionStoreCard(capture, sessions, errorMessage) {
   if (failure) lines.unshift(saveFailingHtml(failure));
   if (isPreview) lines.unshift(esc(t("features.panel.previewNote")));
   if (auto?.toolsWithOwnHooks.length) lines.push(esc(t("dashboardSessionCards.ownHooksNote", { tools: auto.toolsWithOwnHooks.join(", ") })));
-  const row = { id: "store", concept: "store", name: t("dashboardSessionCards.storeName"), health, state, status: isOff ? "off" : undefined, lines, note, soft: true, fix: null, stop: false };
+  const row = { id: "store", concept: "store", name: t("dashboardSessionCards.storeName"), health, state, status: isOff ? "off" : undefined, lines, note, soft: !failure, fix: null, stop: false };
   const turnOn = isUnsaved ? [{ label: t("dashboardSessionCards.turnOn"), attrs: "data-autosave-on" }] : [];
   return { row, html: dashboardRowHtml(row, { extraActions: [...turnOn, hasNoTool ? navAction("harnesses", t("dashboardSessionCards.connectTool")) : navAction("sessions", t("dashboardSessionCards.openSessions"))] }) };
 }
 
-export const saveFailingHtml = (failure) => t("dashboardSessionCards.saveFailing", { count: esc(String(failure.count)), time: relativeTimeHtml(failure.since), reason: esc(failure.reason) });
+/** The dashboard row and the settings row say the same thing. */
+export function saveFailingHtml(failure) {
+  const isJustNow = Date.now() - Date.parse(failure.since) < 60_000;
+  const since = isJustNow ? "" : t("dashboardSessionCards.saveFailingSince", { time: relativeTimeHtml(failure.since) });
+  const cause = failure.folder ? t("dashboardSessionCards.saveFailingFolder", { folder: esc(failure.folder) }) : t("dashboardSessionCards.saveFailingCause", { reason: esc(failure.reason) });
+  return `${t("dashboardSessionCards.saveFailing", { count: esc(String(failure.count)), since })} ${cause}`;
+}
 
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-autosave-on]");

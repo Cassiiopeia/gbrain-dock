@@ -138,7 +138,8 @@ export function makeMcpClient(opts: { url: string; token: string; fetch?: FetchL
     const errorCode = asTextOr(resultObject.code, asTextOr(resultObject.error, "")) ?? "";
     if (callOpts.missingOk && errorCode === "page_not_found") return null;
     if (asBooleanOr(rpcResult.isError, false) || (errorCode !== "" && "error" in resultObject)) {
-      throw new Error(`gbrain ${name}: ${abbreviate(text)}`);
+      // The whole refusal goes along: its stable fields say the cause, the message is cut short
+      throw Object.assign(new Error(`gbrain ${name}: ${abbreviate(text)}`), { gbrain: resultObject });
     }
     return result;
   }

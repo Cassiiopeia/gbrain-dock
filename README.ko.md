@@ -217,6 +217,7 @@ gbrain-dock help
 | "포트 사용 중" | `gbrain-dock config --set port=<빈 포트> --apply` |
 | AI 도구에서 brain이 안 보임 | 그 도구를 완전히 종료 후 다시 시작 |
 | Ollama·임베딩 모델 다운로드 실패 | **설정 → 네트워크**에 Ollama 미러를 넣거나 Ollama를 직접 설치하고 `paths.ollama` 설정 |
+| 이 컴퓨터에 다른 프로그램용 `DATABASE_URL`이 설정돼 있음 | 그 변수 없이 앱을 시작 |
 | 그 밖 | `gbrain-dock doctor`, 그리고 `~/.gbrain-dock/logs/` |
 
 ## 제거

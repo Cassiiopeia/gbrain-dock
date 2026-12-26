@@ -45,13 +45,16 @@ async function connectedProfiles(ctx: Ctx): Promise<{ tool: string; path: string
     harness.detect(hctx).filter((target) => isHarnessConnected(ctx.stateDir, target, choices)).map((target) => ({ tool: harness.id, path: target.root, label: target.label })));
 }
 
+/** One failure that the next try mends is never shown. */
+const SHOWN_AFTER_MS = 5 * 60_000;
+
 /** Only files of the profiles watched now are tried again, so only those are counted. */
 async function failureOf(ctx: Ctx): Promise<AutoSaveStatus["failure"]> {
-  const failing = Object.entries(readAutoSaveState(ctx).failing);
+  const failing = Object.entries(readAutoSaveState(ctx).failing).filter(([, one]) => (one.times ?? 1) >= 2 || ctx.now().getTime() - Date.parse(one.since) >= SHOWN_AFTER_MS);
   const folders = failing.length ? (await autoSaveProfiles(ctx)).watched.map((profile) => profile.sessionsDir + sep) : [];
   const all = failing.filter(([path]) => folders.some((folder) => path.startsWith(folder))).map(([, one]) => one);
   if (!all.length) return null;
-  return { count: all.length, since: all.map((one) => one.since).sort()[0]!, reason: all[all.length - 1]!.reason };
+  return { count: all.length, since: all.map((one) => one.since).sort()[0]!, reason: all[all.length - 1]!.reason, folder: all[all.length - 1]!.folder ?? null };
 }
 
 export async function autoSaveStatus(ctx: Ctx): Promise<AutoSaveStatus> {

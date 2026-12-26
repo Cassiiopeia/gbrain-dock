@@ -37,7 +37,7 @@ export function brainRepairRoutes(deps: BrainRepairRouteDeps): Record<string, Ro
   return {
     "GET /brain-repair": async () => ok("brain-repair", "status", readRepair(deps.requestCtx(false)) ?? { phase: "none" }),
     "POST /brain-repair/run": async () => start(["found", "failed"], "repair the copied brain", (ctx) => runRepair(ctx, { runner: makeGbrainRunner })),
-    "POST /brain-repair/put-back": async () => start(["putBackFailed"], "put the brain back", (ctx) => endUnfinished(ctx, { runner: makeGbrainRunner }, readRepair(ctx)!.reason ?? "")),
+    "POST /brain-repair/put-back": async () => start(["putBackFailed"], "put the brain back", (ctx) => endUnfinished(ctx, { runner: makeGbrainRunner }, readRepair(ctx)!.reason?.split(" · ")[0] ?? "")),
     "POST /brain-repair/dismiss": async () => {
       const ctx = deps.requestCtx(true);
       const record = readRepair(ctx);

@@ -1,5 +1,47 @@
 [
   {
+    "version": "0.43.4",
+    "date": "2026-12-27",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "After bringing a brain over, new pages are saved into the copy, not into the folder it came from.",
+          "ko": "브레인을 가져온 뒤 새로 쓴 글은 원래 폴더가 아니라 복사본에 저장됩니다.",
+          "zh-CN": "导入大脑后，新写的内容保存到副本中，而不是原来的文件夹。",
+          "ja": "ブレインを取り込んだ後の新しいページは、元のフォルダではなくコピーに保存されます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A brain kept in PostgreSQL is not copied over, and the screen says why.",
+          "ko": "PostgreSQL에 있는 브레인은 가져오지 않고, 그 이유를 알려 줍니다.",
+          "zh-CN": "保存在 PostgreSQL 中的大脑不会被导入，界面会说明原因。",
+          "ja": "PostgreSQL にあるブレインは取り込まず、その理由を画面に表示します。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When a conversation cannot be saved by itself, the screen says so.",
+          "ko": "대화를 자동으로 저장하지 못하면 화면에 알려 줍니다.",
+          "zh-CN": "对话无法自动保存时，界面会提示。",
+          "ja": "会話を自動保存できないときは、画面でお知らせします。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Attached files on another drive are backed up, and the backup list says which folders are not in a backup.",
+          "ko": "다른 드라이브의 첨부 파일도 백업하고, 백업에 없는 폴더는 목록에 알려 줍니다.",
+          "zh-CN": "其他驱动器上的附件也会备份，备份列表会指出哪些文件夹不在备份中。",
+          "ja": "別のドライブにある添付ファイルもバックアップし、含まれないフォルダは一覧に表示します。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.43.3",
     "date": "2026-12-26",
     "entries": [

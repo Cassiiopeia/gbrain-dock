@@ -143,7 +143,7 @@ const gbrainUpdate: ActivitySource = {
       if (last.state === "updated" || last.state === "rollback_done") return [item("gbrain-update", label, "done", "update", { finishedAt: last.at, detail: last.to?.version ?? null })];
       return [item("gbrain-update", label, "failed", "update", { finishedAt: last.at, detail: last.error })];
     }
-    if (state.updateAvailable && state.autoUpdate) return [item("gbrain-update", m("activity.gbrainUpdate"), "queued", "update", { detail: state.autoHold ? m("activity.hold", { reason: state.autoHold }) : `${state.latest?.version ?? ""} ${state.deferred ? m("activity.deferred") : m("activity.waiting")}`.trim() })];
+    if (state.updateAvailable && state.autoUpdate) return [item("gbrain-update", m("activity.gbrainUpdate"), "queued", "update", { detail: state.autoHold ? m("activity.hold", { reason: state.autoHoldSaid ?? state.autoHold }) : `${state.latest?.version ?? ""} ${state.deferred ? m("activity.deferred") : m("activity.waiting")}`.trim() })];
     return [];
   },
 };
@@ -160,7 +160,7 @@ const selfUpdate: ActivitySource = {
     const last = view.last;
     if (last && isRecent(last.finishedAt, now)) return [item("gbrain-dock-update", label, last.outcome === "updated" ? "done" : "failed", "update", { startedAt: last.startedAt, finishedAt: last.finishedAt, detail: last.outcome === "updated" ? last.runningVersion : last.error })];
     const auto = view.auto;
-    if (auto?.auto && auto.availableVersion) return [item("gbrain-dock-update", label, "queued", "update", { detail: auto.hold ? m("activity.hold", { reason: auto.hold.reason }) : `${auto.availableVersion} ${auto.deferred ? m("activity.deferred") : m("activity.waiting")}` })];
+    if (auto?.auto && auto.availableVersion) return [item("gbrain-dock-update", label, "queued", "update", { detail: auto.hold ? m("activity.hold", { reason: auto.hold.said ?? auto.hold.reason }) : `${auto.availableVersion} ${auto.deferred ? m("activity.deferred") : m("activity.waiting")}` })];
     return [];
   },
 };

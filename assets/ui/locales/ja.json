@@ -1750,7 +1750,7 @@
   "firstSetup.checkAgain": "再確認",
   "firstSetup.keywordOnlyOff": "現在は単語検索のみ使えます。",
   "firstSetup.keywordOnlyOther": "現在は単語検索のみ使えます。",
-  "firstSetup.needs": "{size} 必要",
+  "firstSetup.needs": "{size} 必要です。",
   "firstSetup.copyAndContinue": "コピーして続行",
   "firstSetup.continue": "続行",
   "firstSetup.continueNote": "足りないものだけをダウンロードします（最大約 2.3 GB）。オンにしたツールの設定ファイルを変更し、元のファイルはバックアップします。",

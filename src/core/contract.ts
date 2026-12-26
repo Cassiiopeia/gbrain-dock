@@ -283,7 +283,7 @@ export interface OllamaInstallProgress {
 export interface EngineStatus {
   version: string;
   home: string;
-  server: { state: "running" | "starting" | "stopped" | "maintenance" | "failed"; pid: number | null; port: number; version: string | null; lastError: string | null; conflict?: PortConflict | null; external?: ExternalServer | null };
+  server: { state: "running" | "starting" | "stopped" | "maintenance" | "failed"; pid: number | null; port: number; version: string | null; lastError: string | null; lastErrorSaid?: string | null; conflict?: PortConflict | null; external?: ExternalServer | null };
   ollama: { reachable: boolean; model: boolean; managed?: boolean; state?: OllamaStatus["state"] };
   /** rejected: the AI provider refused the stored key (HTTP 401/403) in its last answer. */
   apiKey: { stored: boolean; rejected?: boolean };

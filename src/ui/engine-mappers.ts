@@ -115,7 +115,8 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
   const server = status.server;
   const health = SERVER_HEALTH[server.state] ?? "error";
   const gbrainDetail = server.state === "running" ? m("engine-mappers.running") : server.state === "stopped" ? m("engine-mappers.stopped") : server.state === "starting" || server.state === "maintenance" ? m("engine-mappers.preparing") : m("engine-mappers.offline");
-  const gbrainNote = server.lastError ? redactText(server.lastError) : server.version ? `gbrain ${server.version}` : undefined;
+  const lastError = server.lastErrorSaid ?? server.lastError;
+  const gbrainNote = lastError ? redactText(lastError) : server.version ? `gbrain ${server.version}` : undefined;
   const allComponents: ComponentStatus[] = [
     {
       id: "gbrain",

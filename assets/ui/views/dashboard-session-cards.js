@@ -61,17 +61,21 @@ export function sessionStoreCard(capture, sessions, errorMessage) {
   const hasNoTool = !isOff && auto?.hasConnectedTool === false;
   // Every connected tool is left to gbrain's own hooks: the line below says that, and no save of ours is promised
   const isLeftToHooks = auto?.toolsWithOwnHooks.length > 0 && auto.tools.length === 0;
-  const health = isOff || isUnsaved || hasNoTool ? "degraded" : "running";
+  const failure = !isOff && auto?.isOn ? auto.failure : null;
+  const health = isOff || isUnsaved || hasNoTool || failure ? "degraded" : "running";
   const state = isOff ? t("dashboardSessionCards.off") : hasNoTool ? t("dashboardSessionCards.noTool") : isUnsaved ? t("dashboardSessionCards.notSaved") : isEmpty ? t("dashboardSessionCards.noSessions") : t("dashboardSessionCards.liveSaving");
   const note = isOff ? t("dashboardSessionCards.captureOffNote") : hasNoTool ? t(auto.isOn ? "dashboardSessionCards.noToolOnNote" : "dashboardSessionCards.noToolOffNote") : isUnsaved ? t("dashboardSessionCards.notSavedNote") : !totals ? t("dashboardSessionCards.readFailedNote") : isEmpty && !isLeftToHooks ? t("dashboardSessionCards.waitingNote") : "";
   const summary = totals && !isEmpty ? t("dashboardSessionCards.storeSummary", { count: esc(totals.sessions.toLocaleString(LOCALE)), time: relativeTimeHtml(auto?.lastSavedAt ?? totals.newestAt) }) : "";
   const lines = [note ? esc(note) : summary].filter(Boolean);
+  if (failure) lines.unshift(saveFailingHtml(failure));
   if (isPreview) lines.unshift(esc(t("features.panel.previewNote")));
   if (auto?.toolsWithOwnHooks.length) lines.push(esc(t("dashboardSessionCards.ownHooksNote", { tools: auto.toolsWithOwnHooks.join(", ") })));
   const row = { id: "store", concept: "store", name: t("dashboardSessionCards.storeName"), health, state, status: isOff ? "off" : undefined, lines, note, soft: true, fix: null, stop: false };
   const turnOn = isUnsaved ? [{ label: t("dashboardSessionCards.turnOn"), attrs: "data-autosave-on" }] : [];
   return { row, html: dashboardRowHtml(row, { extraActions: [...turnOn, hasNoTool ? navAction("harnesses", t("dashboardSessionCards.connectTool")) : navAction("sessions", t("dashboardSessionCards.openSessions"))] }) };
 }
+
+export const saveFailingHtml = (failure) => t("dashboardSessionCards.saveFailing", { count: esc(String(failure.count)), time: relativeTimeHtml(failure.since), reason: esc(failure.reason) });
 
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-autosave-on]");

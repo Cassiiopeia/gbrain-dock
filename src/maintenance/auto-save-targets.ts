@@ -45,6 +45,12 @@ async function connectedProfiles(ctx: Ctx): Promise<{ tool: string; path: string
     harness.detect(hctx).filter((target) => isHarnessConnected(ctx.stateDir, target, choices)).map((target) => ({ tool: harness.id, path: target.root, label: target.label })));
 }
 
+function failureOf(failing: Record<string, { since: string; reason: string }>): AutoSaveStatus["failure"] {
+  const all = Object.values(failing);
+  if (!all.length) return null;
+  return { count: all.length, since: all.map((one) => one.since).sort()[0]!, reason: all[all.length - 1]!.reason };
+}
+
 export async function autoSaveStatus(ctx: Ctx): Promise<AutoSaveStatus> {
   const connected = await connectedProfiles(ctx);
   const watched = connected.filter((profile) => WATCHED_TOOLS.has(profile.tool));
@@ -52,6 +58,7 @@ export async function autoSaveStatus(ctx: Ctx): Promise<AutoSaveStatus> {
   return {
     isOn: ctx.config.capture.sessions && ctx.config.capture.autoSave,
     lastSavedAt: readAutoSaveState(ctx).lastSavedAt,
+    failure: failureOf(readAutoSaveState(ctx).failing),
     hasConnectedTool: connected.length > 0,
     tools: watched.filter((profile) => !hasOwnHook(profile)).map((profile) => profile.label),
     toolsWithOwnHooks: watched.filter(hasOwnHook).map((profile) => profile.label),

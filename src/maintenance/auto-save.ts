@@ -6,6 +6,7 @@ import { existsSync, statSync } from "node:fs";
 import { recordCaptureSwitch } from "../core/capture-off-periods.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
+import { redactText } from "../core/redact.ts";
 import { hasSecret } from "../core/secrets.ts";
 import type { FetchLike } from "../serve/probes.ts";
 import { offPeriodsOf } from "./off-time.ts";
@@ -37,6 +38,13 @@ export interface AutoSaveDeps {
 const isSavingOn = (ctx: Ctx) => ctx.config.capture.sessions && ctx.config.capture.autoSave;
 
 const isInside = (periods: readonly OnPeriod[], time: number) => periods.some((period) => time >= Date.parse(period.from) && (!period.to || time < Date.parse(period.to)));
+
+/** The cause for the screen: gbrain's own message when the error carries one, without keys or tokens. */
+function shortCause(error: unknown): string {
+  const text = errorMessage(error);
+  const message = /"message"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(text)?.[1];
+  return redactText(message ? (JSON.parse(message) as string) : text.split("\n")[0]!).slice(0, 200);
+}
 
 export class AutoSaveService {
   private timer: Timer | undefined;
@@ -105,8 +113,8 @@ export class AutoSaveService {
     const handled = readAutoSaveState(ctx).files;
     let mcp: McpClient | null = null;
     // Entries of files that are gone (a deleted or cleaned-up session) are dropped, so the state does not grow for ever
-    const gone = Object.keys(handled).filter((path) => !existsSync(path));
-    if (gone.length) updateAutoSaveState(ctx, (state) => gone.forEach((path) => delete state.files[path]));
+    const gone = [...Object.keys(handled), ...Object.keys(readAutoSaveState(ctx).failing)].filter((path) => !existsSync(path));
+    if (gone.length) updateAutoSaveState(ctx, (state) => gone.forEach((path) => (delete state.files[path], delete state.failing[path])));
     for (const profile of this.profiles) {
       for (const path of backfillSource(profile.tool).sessionFiles(profile.sessionsDir)) {
         let stat;
@@ -137,6 +145,7 @@ export class AutoSaveService {
       const saved = meta ? await this.writePage(ctx, mcp, profile, { profileId: profile.id, tool: profile.tool, slugTool: profile.slugTool, path, size: stat.size, changeStamp: stamp, ...meta, day: localDate(new Date(meta.startedAt)) }, periods) : null;
       updateAutoSaveState(ctx, (state) => {
         state.files[path] = stamp;
+        delete state.failing[path];
         if (!saved) return;
         state.lastSavedAt = ctx.now().toISOString();
         state.partialIds = state.partialIds.filter((id) => id !== saved.sessionId);
@@ -146,6 +155,9 @@ export class AutoSaveService {
     } catch (error) {
       // The file stays unhandled and is tried again after the five-minute limit.
       this.pendingSince.set(path, ctx.now().getTime());
+      updateAutoSaveState(ctx, (state) => {
+        state.failing[path] = { since: state.failing[path]?.since ?? ctx.now().toISOString(), reason: shortCause(error) };
+      });
       this.log(`automatic saving of one ${profile.slugTool} session failed: ${errorMessage(error)}`);
     }
   }

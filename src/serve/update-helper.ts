@@ -10,6 +10,7 @@ import type { EngineStatus } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { engineApiUrl, uiUrl } from "../core/endpoints.ts";
 import { errorMessage } from "../core/errors.ts";
+import type { Why } from "../core/reason-codes.ts";
 import { keepPreviousApp, removeMacStaging, swapMacApps } from "../core/mac-update.ts";
 import { m } from "../core/i18n.ts";
 import { DISPLAY_NAME } from "../core/product.ts";
@@ -60,6 +61,7 @@ export async function probeEngine(ctx: Ctx, uiPort: number): Promise<EngineProbe
 interface Attempt {
   ok: boolean;
   error: string | null;
+  why?: Why;
   child: DetachedChild | null;
   version: string | null;
 }
@@ -116,13 +118,13 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
     while (Date.now() < deadline) {
       const probe = await (deps.probe ?? probeEngine)(ctx, job.uiPort);
       if (probe) {
-        if (probe.version !== expected) return { ok: false, error: `the engine reports version ${probe.version}, expected ${expected}`, child, version: probe.version };
-        if (requireServer && probe.serverState === "failed") return { ok: false, error: "the gbrain server of the new gbrain-dock failed to start", child, version: probe.version };
+        if (probe.version !== expected) return { ok: false, error: `the engine reports version ${probe.version}, expected ${expected}`, why: { code: "helperWrongVersion", values: { version: probe.version, expected } }, child, version: probe.version };
+        if (requireServer && probe.serverState === "failed") return { ok: false, error: "the gbrain server of the new gbrain-dock failed to start", why: { code: "helperServerFailed" }, child, version: probe.version };
         if (!requireServer || probe.serverState === "running") return { ok: true, error: null, child, version: probe.version };
         seen = `engine answers ${probe.version}, gbrain server is ${probe.serverState}`;
       } else if (exitCode !== null) {
         const direct = directRelaunch();
-        if (!direct || triedDirect) return { ok: false, error: `the new gbrain-dock exited with code ${exitCode} before its engine answered`, child, version: null };
+        if (!direct || triedDirect) return { ok: false, error: `the new gbrain-dock exited with code ${exitCode} before its engine answered`, why: { code: "helperExited", values: { exitCode } }, child, version: null };
         // The hidden console host ended without starting gbrain-dock: start gbrain-dock itself, still without a window.
         triedDirect = true;
         note(`console host ended with code ${exitCode} before the engine answered; starting gbrain-dock directly`);
@@ -132,7 +134,7 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
       }
       await sleep(pollMs);
     }
-    return { ok: false, error: `no healthy gbrain-dock ${expected} within ${Math.round(job.startTimeoutMs / 1000)}s (${seen})`, child, version: null };
+    return { ok: false, error: `no healthy gbrain-dock ${expected} within ${Math.round(job.startTimeoutMs / 1000)}s (${seen})`, why: { code: "helperNoEngine", values: { expected, seconds: Math.round(job.startTimeoutMs / 1000) } }, child, version: null };
   }
 
   async function checkAutostart(): Promise<void> {
@@ -152,9 +154,9 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
     }
   }
 
-  async function finish(outcome: UpdateOutcome, runningVersion: string | null, error: string | null): Promise<UpdateResultRecord> {
+  async function finish(outcome: UpdateOutcome, runningVersion: string | null, error: string | null, errorWhy?: Why): Promise<UpdateResultRecord> {
     note(`update ${outcome}${error ? `: ${error}` : ""}`);
-    const result: UpdateResultRecord = { outcome, mode: job.mode, fromVersion: job.fromVersion, targetVersion: job.targetVersion, runningVersion, startedAt: job.startedAt, finishedAt: ctx.now().toISOString(), error, steps };
+    const result: UpdateResultRecord = { outcome, mode: job.mode, fromVersion: job.fromVersion, targetVersion: job.targetVersion, runningVersion, startedAt: job.startedAt, finishedAt: ctx.now().toISOString(), error, ...(errorWhy ? { errorWhy } : {}), steps };
     if (runningVersion) await checkAutostart();
     writeUpdateResult(ctx, result);
     if (outcome === "updated") action.done({ running: runningVersion });
@@ -213,7 +215,7 @@ export async function runUpdateHelper(ctx: Ctx, job: UpdateJob, deps: HelperDeps
     }
     note(`files restored; starting ${job.fromVersion} again`);
     const second = await startAndVerify(job.fromVersion);
-    if (second.ok) return await finish("rolled_back", second.version, first.error);
+    if (second.ok) return await finish("rolled_back", second.version, first.error, first.why);
     await endNew(second.child);
     return await finish("failed", null, `${first.error}; the previous gbrain-dock did not start either: ${second.error}`);
   } catch (e) {

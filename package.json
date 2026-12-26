@@ -17,7 +17,7 @@
     "build": "bun scripts/build.ts",
     "build:runtime": "bun scripts/fetch-bun-runtime.ts",
     "release:feed": "bun scripts/release-feed.ts",
-    "typecheck": "tsc --noEmit -p . && bun scripts/check-ui-names.ts"
+    "typecheck": "tsc --noEmit -p . && bun scripts/check-ui-names.ts && bun scripts/check-server-text.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

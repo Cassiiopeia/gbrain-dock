@@ -1,5 +1,7 @@
 // State of the self update card of the Updates screen.
 
+import type { Why } from "../core/reason-codes.ts";
+
 export type UpdateChannel = "stable" | "beta";
 
 export interface UpdateState {
@@ -22,7 +24,7 @@ export interface UpdateState {
   /** A self update is running: the app is about to stop and start again by itself. */
   updating?: { phase: string; message: string; target: string | null } | null;
   /** How the previous self update ended; a rolled-back update is reported here once the old version is back. */
-  lastUpdate?: { outcome: "updated" | "rolled_back" | "failed"; fromVersion: string; targetVersion: string; finishedAt: string; error: string | null } | null;
+  lastUpdate?: { outcome: "updated" | "rolled_back" | "failed"; fromVersion: string; targetVersion: string; finishedAt: string; error: string | null; errorWhy?: Why } | null;
   /** The automatic release check of serve: "auto" above is the setting that counts now (default included). */
   autoCheck?: {
     intervalHours: number;
@@ -32,6 +34,6 @@ export interface UpdateState {
     explicit: boolean;
     error: string | null;
     /** A release that is not retried for now (it failed to install), and why. */
-    hold: { version: string; until: string; reason: string } | null;
+    hold: { version: string; until: string; reason: string; why?: Why } | null;
   } | null;
 }

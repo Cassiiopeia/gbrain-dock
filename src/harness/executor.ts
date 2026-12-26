@@ -60,7 +60,7 @@ export function planRemoveFromReceipt(ctx: HarnessCtx, target: Target): Plan {
     else if (record.kind === "block") steps.push({ op: "block_remove", path: record.path, id: record.id, style: record.style, item: record.item, summary: record.adopted ? m("harness-step.restoreSection") : m("harness-step.removeBlock") });
     else if (record.kind === "official" && record.undoArgv) steps.push({ op: "run", argv: record.undoArgv, maintenance: false, env: record.env, item: record.item, summary: m("harness-step.undoOfficial") });
   }
-  return { harness: target.harness, target, operation: "remove", steps, warnings: receipt ? [] : ["no receipt: gbrain-dock has not written anything here"] };
+  return { harness: target.harness, target, operation: "remove", steps, warnings: receipt ? [] : [m("harness-plan.noReceipt")] };
 }
 
 function loadReceipt(ctx: HarnessCtx, target: Target): Receipt {

@@ -732,6 +732,8 @@
   "uninstall.reason.sharedBunFolder": "它位于 bun 的共享文件夹，与你的其他 bun 程序在一起，因此保留。要删除请运行：bun remove -g gbrain",
   "uninstall.reason.yourFiles": "你的文件不会被删除",
   "uninstall.error.diskSpace": "备份所需的磁盘空间不足（需要 {needed} 字节，{dir} 所在位置仅剩 {free} 字节）。未删除任何内容。",
+  "brain.copy.databaseServer": "无法导入 {from}：该大脑保存在 PostgreSQL 数据库中，而不在此文件夹里（{where}）。复制文件夹后，副本会与原大脑使用同一个数据库。未做任何更改。",
+  "brain.copy.sourceFolderMissing": "来源“{source}”的文件夹不存在：{folder}。请从回收站等处将原文件夹放回后再试。新建的空文件夹无效。",
   "brain.copy.sourcesNotMoved": "副本仍指向复制来源文件夹且无法更改，因此应用没有切换到副本。原文件夹保持不变。原因：{reason}",
   "brain.restore.databaseIncomplete": "{from} 中没有完整的数据库（缺少 {missing}），未做任何更改",
   "brain.restore.databaseElsewhere": "{from} 中没有完整的数据库（缺少 {missing}）。其设置将数据库放在文件夹外的 {path}，它不会一起带过来，因此未做任何更改",

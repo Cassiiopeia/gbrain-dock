@@ -3,7 +3,8 @@
 // the copy with gbrain's own transfer (never by writing into its database), with the server stopped.
 
 import { existsSync, realpathSync } from "node:fs";
-import { isAbsolute, join, relative } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
+import { refuseDatabaseServer } from "./brain-database.ts";
 import { sourceFolderOf, transferSource } from "./brain-rebind.ts";
 import { DockError } from "./contract.ts";
 import type { GbrainRunner } from "./gbrain.ts";
@@ -23,7 +24,8 @@ function spelled(path: string): string {
 /** The path within `folder`; null when it lies elsewhere (another drive gives an absolute answer). */
 function within(folder: string, path: string): string | null {
   const rest = relative(spelled(folder), spelled(path));
-  return rest.startsWith("..") || isAbsolute(rest) ? null : rest;
+  // A folder may itself be named "..notes"
+  return rest === ".." || rest.startsWith(`..${sep}`) || isAbsolute(rest) ? null : rest;
 }
 
 async function listFolders(gbrain: GbrainRunner): Promise<{ id: string; folder: string }[]> {
@@ -37,14 +39,16 @@ async function listFolders(gbrain: GbrainRunner): Promise<{ id: string; folder: 
  * Moves every source folder of the copy that lies inside `original` to the same place in `copy` and reads each one back.
  * Returns the moved source ids; throws when any of them is not proven to be inside the copy.
  */
-export async function moveSourcesIntoCopy(gbrain: GbrainRunner, original: string, copy: string): Promise<string[]> {
+export async function moveSourcesIntoCopy(gbrain: GbrainRunner, original: string, copy: string, env: Record<string, string | undefined>): Promise<string[]> {
+  // A copy that shares a database server with the original must never have its sources moved: they are the original's
+  refuseDatabaseServer(copy, env);
   try {
     const inside = (await listFolders(gbrain)).flatMap((source) => {
       const rest = within(copy, source.folder) === null ? within(original, source.folder) : null;
       return rest === null ? [] : [{ ...source, rest, target: join(copy, rest) }];
     });
     for (const source of inside) {
-      if (!existsSync(source.target)) throw new Error(`${source.id}: ${source.rest} is not in the copy`);
+      if (!existsSync(source.target)) throw new Error(m("brain.copy.sourceFolderMissing", { source: source.id, folder: source.folder }));
       await transferSource(gbrain, source.id, source.target);
     }
     // Read back after all of them: a later transfer must not have moved an earlier one

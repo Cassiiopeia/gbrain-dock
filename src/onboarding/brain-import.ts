@@ -1,7 +1,7 @@
 // Bring an existing brain over by COPY: plan (checks) > copy > verify against the source > undo ledger.
 // The source is never written or locked; it is only read, and a source in use blocks the run.
 
-import { refuseIncompleteDatabase } from "../core/brain-database.ts";
+import { refuseDatabaseServer, refuseIncompleteDatabase } from "../core/brain-database.ts";
 import { m } from "../core/i18n.ts";
 import { cpSync, existsSync, readdirSync, renameSync, rmSync, statfsSync, lstatSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -53,6 +53,7 @@ export function listFiles(folder: string, skip: (path: string) => boolean): stri
 export async function planBrainImport(ctx: Ctx, source: string, target: string, probe: LockProbe): Promise<BrainImportPlan> {
   const from = resolve(source);
   const to = resolve(target);
+  if (existsSync(join(from, "config.json"))) refuseDatabaseServer(from, ctx.env);
   if (!existsSync(join(from, "config.json")) || !existsSync(join(from, "brain.pglite"))) throw new DockError("bad_arguments", `${from} is not a gbrain brain folder (config.json and brain.pglite are missing)`);
   // Read only: an incomplete database would be copied as it is and Dock would start on an empty brain
   refuseIncompleteDatabase(from, [to]);

@@ -1,10 +1,6 @@
-// A sentence of the server must reach a screen in the person's language. Two things fail here:
-//  - assets/ui prints a text field of a server answer that is neither given to saidReason (which says the server's
-//    reason code) nor on the reviewed list below;
-//  - a reason code the server can send has no text in one of the screen languages.
-// It does not judge whether a sentence "looks English": data and other programs' words are on the list with a reason.
-// Not seen: a field under another name, a field read through a variable or destructuring, and a listed field whose
-// server side starts sending an untranslated sentence.
+// Fails `bun run typecheck` when assets/ui prints a server text field that is neither said from its reason code nor on
+// the reviewed list, or when a reason code lacks a text in a screen language. It does not guess what "looks English".
+// Not seen: another field name, a read through a variable or destructuring, a listed field whose server side changes.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +11,7 @@ const root = join(import.meta.dir, "..");
 const TEXT_FIELD = /(?<![\w.$])((?:[A-Za-z_$][\w$]*\??\.)+)(reason|detail|note|notes|hint|summary|warnings|manual|problem|autoHold|lastCheckError|statusError|lastError|error|message)\b(?![\w$(])/g;
 /** Only asked whether it is there, or compared: nothing is printed. */
 const TEST_ONLY = /^\s*(?:&&|\|\||===|!==|\?(?![.?])|\)\s*(?:\{|return|continue|&&|\|\||\?(?![.?])))/;
-/** A thrown error of this page's own request, already worded for the screen (failure-line.ts, #748). */
+/** A thrown error of this page's own request, already worded for the screen (failure-line.ts). */
 const THROWN = /^(?:error|err|e)\.message$/;
 
 /** Blanks comments, plain string literals and the arguments of saidReason, keeping line numbers. */

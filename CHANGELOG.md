@@ -41,6 +41,8 @@
 
 **PR:** #752  
 
+- **Please update.** This release is mostly about not losing data.
+
 **New features**
 - Updates are now checked for a release signature. GBrain-Dock installs an update only when it was signed by us. This protects updates that come after this one.
 - Windows: the first setup can install PostgreSQL for you, and says so when the download server cannot be reached. A PostgreSQL you already have is checked first.

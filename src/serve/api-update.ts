@@ -4,6 +4,8 @@
 import type { ParsedArgs } from "../cli.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
+import { m } from "../core/i18n.ts";
+import { readRepair } from "../onboarding/brain-repair-record.ts";
 import type { SelfUpdater } from "./self-update.ts";
 
 export type UpdateCommand = (ctx: Ctx, args: ParsedArgs) => Promise<CommandResult>;
@@ -42,6 +44,8 @@ export function updateRoutes(deps: UpdateRouteDeps): Record<string, (req: Reques
       return ok("update", "progress", deps.selfUpdate.snapshot());
     },
     "POST /update/apply": async (req) => {
+      // The update restarts Dock, which would cut the repair off
+      if (readRepair(deps.requestCtx(false))?.phase === "running") throw new DockError("bad_request", m("brainRepair.error.updateHeld"));
       if (!deps.selfUpdate) return runUpdate(deps, true, {});
       const text = await req.text();
       let request: { rollback?: unknown; source?: unknown } = {};

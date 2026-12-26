@@ -15,6 +15,8 @@ import { m } from "../core/i18n.ts";
 import { DockError, ok } from "../core/contract.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import type { BackupRun, BackupView } from "../ui/types-backup.ts";
+import { forgetRepair } from "../onboarding/brain-repair-record.ts";
+import { brainRepairRoutes } from "./api-brain-repair.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 import { heldRecoveryReason } from "../core/gbrain-update-marker.ts";
 
@@ -70,6 +72,7 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
   };
 
   return {
+    ...brainRepairRoutes(deps),
     "GET /backup": async () => {
       const ctx = deps.requestCtx(false);
       const listed = listBrainBackups(ctx);
@@ -83,6 +86,8 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
       return start("restore", { backup: String(request.name) }, async (ctx, backupDeps) => {
         const connection = { issueToken: () => deps.issueToken(ctx, makeGbrainRunner(ctx)), reconnectTools: () => deps.reconnectTools(ctx) };
         const { setAside, keptDamagedConfig } = await restoreBackup(ctx, backupDeps, { name: String(request.name), database: request.database?.trim() || undefined, isGivingUpUpdateRecovery: request.isGivingUpUpdateRecovery === true }, connection);
+        // The restored brain may be from before a repair: looked at again at the next start
+        forgetRepair(ctx);
         return { keptFolder: setAside, keptDamagedConfig };
       });
     },

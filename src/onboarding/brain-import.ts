@@ -11,6 +11,7 @@ import type { Ctx } from "../core/context.ts";
 import { isBrainBackupPath } from "../core/gbrain-backup.ts";
 import { detectIndent, readJsonObject, readText, stamp, writeJsonAtomic } from "../core/fsutil.ts";
 import { measureFolder, type LockProbe } from "./brain-discovery.ts";
+import { REPAIR_FILE_NAME } from "./brain-repair-record.ts";
 
 /** Copy needs the brain's size plus this share of it as room to spare (20%). */
 const FREE_SPACE_MARGIN_RATIO = 0.2;
@@ -134,8 +135,10 @@ export function setImportedCopyAside(ledger: BrainImportLedger, now: Date): stri
   return aside;
 }
 
-/** Last step of an undo: until then a cut undo can be run again. */
-export const forgetImport = (ledgerFolder: string): void => rmSync(join(ledgerFolder, LEDGER_FILE_NAME), { force: true });
+/** Last step of an undo: until then a cut undo can be run again. What was found about the copy goes with it. */
+export const forgetImport = (ledgerFolder: string): void => {
+  for (const name of [LEDGER_FILE_NAME, REPAIR_FILE_NAME]) rmSync(join(ledgerFolder, name), { force: true });
+};
 
 /** Sets the copy aside and drops the record; the source stays as it was. */
 export function undoBrainImport(ledgerFolder: string, now: Date = new Date()): string | null {

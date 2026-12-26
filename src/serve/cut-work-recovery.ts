@@ -1,5 +1,5 @@
 // What a power cut left half done, finished or put back before the server starts: a gbrain update, a brain import, a
-// change of the search model.
+// change of the search model, a repair of a copied brain.
 
 import { join, resolve } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -12,10 +12,13 @@ import { putBackCutImport } from "../onboarding/brain-import.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { findCutEmbeddingChanges, undoCutEmbeddingChange } from "../onboarding/embedding-backup.ts";
 import { restoreEmbeddingConfig } from "../onboarding/embedding-choice.ts";
+import { repairAtStart } from "./brain-repair-start.ts";
 import { recoverGbrainUpdate } from "./gbrain-update-recovery.ts";
 import type { GbrainServer } from "./server.ts";
 import { waitForMoveBack } from "../core/gbrain-update-marker.ts";
 import { hasUnfinishedMoveBack } from "../database/move-back-journal.ts";
+
+export { repairHold } from "./brain-repair-start.ts";
 
 function putImportBack(ctx: Ctx): string | null {
   // Dock already on the copy: the switch happened, only the marker was left
@@ -47,7 +50,7 @@ export async function recoverCutWork(ctx: Ctx, server: GbrainServer, probe: Lock
   // An unfinished restore or move comes first: the update is undone on the whole brain it leaves, at a later start
   if (hasUnfinishedMoveBack(ctx)) waitForMoveBack(ctx);
   else await recoverGbrainUpdate(ctx, server);
-  for (const recover of [() => putImportBack(ctx), () => undoEmbeddingChanges(ctx, probe)]) {
+  for (const recover of [() => putImportBack(ctx), () => undoEmbeddingChanges(ctx, probe), () => repairAtStart(ctx, probe)]) {
     try {
       const done = await recover();
       if (done) server.log.write("gbrain-dock", done);

@@ -25,13 +25,13 @@ function spelled(path: string): string {
 }
 
 /** The path within `folder`; null when it lies elsewhere (another drive gives an absolute answer). */
-function within(folder: string, path: string): string | null {
+export function within(folder: string, path: string): string | null {
   const rest = relative(spelled(folder), spelled(path));
   // A folder may itself be named "..notes"
   return rest === ".." || rest.startsWith(`..${sep}`) || isAbsolute(rest) ? null : rest;
 }
 
-async function listFolders(gbrain: GbrainRunner): Promise<{ id: string; folder: string }[]> {
+export async function listFolders(gbrain: GbrainRunner): Promise<{ id: string; folder: string }[]> {
   const run = await gbrain.run(["sources", "list", "--json"], { timeoutMs: 300_000 });
   const sources = (run.json as { sources?: unknown } | null)?.sources;
   if (run.exitCode !== 0 || !Array.isArray(sources)) throw new Error(`gbrain sources list exited ${run.exitCode}`);

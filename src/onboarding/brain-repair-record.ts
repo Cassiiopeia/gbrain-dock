@@ -1,0 +1,52 @@
+// What Dock knows about a copied brain that still writes its page files into the folder it was copied from: what was
+// found, how far the repair got and where the kept files are. Folder and source names and counts only, no page text.
+
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import type { Ctx } from "../core/context.ts";
+import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
+import { IMPORT_FOLDER_NAME } from "./brain-repoint.ts";
+
+export type RepairStep = "backup" | "read" | "copy" | "switch" | "compare" | "check";
+
+export interface RepairSource {
+  id: string;
+  /** Where the source's page files are written now, and the same place inside the brain in use. */
+  from: string;
+  to: string;
+}
+
+export interface RepairCounts {
+  /** Files in the old folders: all of them are copied. */
+  files: number;
+  /** Page files that do not say what the database says: the database wins, the file is kept. */
+  differ: number;
+  /** Files only the old folder has: they stay there, a copy is kept. */
+  onlyOld: number;
+}
+
+export interface RepairRecord {
+  /** none: looked at, nothing to repair. */
+  phase: "none" | "found" | "running" | "failed" | "putBackFailed" | "done";
+  sources?: RepairSource[];
+  counts?: RepairCounts;
+  step?: RepairStep;
+  /** Set from the copy on: until the repair ends, a cut or a failure puts the brain back from the backup. */
+  isChanging?: boolean;
+  backup?: string;
+  kept?: string;
+  reason?: string;
+  isDismissed?: boolean;
+}
+
+export const REPAIR_FILE_NAME = "brain-repair.json";
+// Beside the record of the import, and dropped with it
+const recordPath = (ctx: Pick<Ctx, "stateDir">) => join(ctx.stateDir, IMPORT_FOLDER_NAME, REPAIR_FILE_NAME);
+
+export function readRepair(ctx: Pick<Ctx, "stateDir">): RepairRecord | null {
+  const read = readJsonObject(recordPath(ctx));
+  return read.state === "ok" && typeof read.value.phase === "string" ? (read.value as unknown as RepairRecord) : null;
+}
+
+export const writeRepair = (ctx: Pick<Ctx, "stateDir">, record: RepairRecord): void => writeJsonAtomic(recordPath(ctx), record);
+export const forgetRepair = (ctx: Pick<Ctx, "stateDir">): void => rmSync(recordPath(ctx), { force: true });

@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T03:33:06Z",
-    "currentVersion": "0.43.3",
+    "lastUpdated": "2026-12-26T16:55:45Z",
+    "currentVersion": "0.43.4",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 95
+    "totalReleases": 96
   },
   "releases": [
+    {
+      "version": "0.43.4",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-26",
+      "pr_number": 796,
+      "raw_summary": "## Release notes\n\n* **Bug fixes**\n  * After bringing a brain over, new pages are saved into the copy, not into the folder it came from. Copies made with an earlier version are not changed.\n  * A brain kept in PostgreSQL is not copied over, and the screen says why.\n  * When a conversation cannot be saved by itself, the dashboard and the settings say so.\n  * Attached files on another drive are backed up, and the backup list says which folders are not in a backup.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "After bringing a brain over, new pages are saved into the copy, not into the folder it came from. Copies made with an earlier version are not changed.",
+            "A brain kept in PostgreSQL is not copied over, and the screen says why.",
+            "When a conversation cannot be saved by itself, the dashboard and the settings say so.",
+            "Attached files on another drive are backed up, and the backup list says which folders are not in a backup."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.43.3",
       "project_type": "node",

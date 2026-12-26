@@ -81,19 +81,24 @@ async function stopServe() {
 function alertCardHtml(alert) {
   if (!alert) return "";
   return `
-    <div class="card" style="border-color:var(--err);">
+    <div class="card"${alert.isNotice ? "" : ' style="border-color:var(--err);"'}>
       <div class="card-header">
         <span class="card-title">${esc(alert.title)}</span>
-        <span class="pill pill-err">${esc(t("dashboard.actionNeeded"))}</span>
+        ${alert.isNotice ? "" : `<span class="pill pill-err">${esc(t("dashboard.actionNeeded"))}</span>`}
       </div>
       <div>${esc(alert.detail)}</div>
+      ${alert.action ? `<button class="btn btn-sm btn-primary" type="button" data-alert-action="${esc(alert.action.id)}" style="margin-top:8px;">${esc(alert.action.label)}</button>` : ""}
       ${alert.view ? `<button class="btn btn-sm" type="button" data-alert-view="${esc(alert.view)}" style="margin-top:8px;">${esc(t("dashboard.openSettings"))}</button>` : ""}${alert.command && !alert.view ? `<div class="muted mono" style="margin-top:6px;">${esc(alert.command)}</div>` : ""}
     </div>`;
 }
 
-function showAlert(slotElement, alert) {
+function showAlert(slotElement, alert, redraw) {
   if (!slotElement) return;
   slotElement.innerHTML = alertCardHtml(alert);
+  slotElement.querySelector("[data-alert-action]")?.addEventListener("click", (event) => {
+    const button = event.currentTarget;
+    void withBusy(button, () => runAction("/api/database-address/use-folder", { successMessage: button.textContent })).then(redraw);
+  });
   slotElement.querySelector("[data-alert-view]")?.addEventListener("click", (event) => void navigateTo(event.currentTarget.dataset.alertView));
 }
 
@@ -183,7 +188,7 @@ export async function renderDashboard(root, ctx) {
   await mountHealthCard(ctx.signal, {
     check: ctx.refresh,
     onStatus: (status) => {
-      showAlert(root.querySelector("#dash-alert"), status.alert);
+      showAlert(root.querySelector("#dash-alert"), status.alert, ctx.refresh);
       renderWindowNotice(root.querySelector("#dash-window-notice"), status.windowNotice);
     },
     onRendered: () => bindServerActions(),

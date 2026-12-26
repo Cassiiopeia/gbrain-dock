@@ -19,6 +19,7 @@ import { makeAppLog } from "../core/app-log.ts";
 import { errorMessage } from "../core/errors.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
 import { moveSourcesIntoCopy } from "../core/source-relocate.ts";
+import { copyEnv } from "../core/database-address.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 
 export interface BrainImportDeps {
@@ -109,7 +110,7 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
           // Before the switch: the copy must not go on writing into the folder it was copied from
           try {
             const copyCtx = { ...ctx, gbrainHome: dockBrainHome(ctx) };
-            await moveSourcesIntoCopy(makeGbrainRunner(copyCtx), plan.source, plan.target, ctx.env);
+            await moveSourcesIntoCopy(makeGbrainRunner(copyCtx), plan.source, plan.target, copyEnv(ctx.gbrainHome, ctx.stateDir, ctx.env));
           } catch (error) {
             // Not switched: the copy is set aside and the old brain stays the one in use
             try {

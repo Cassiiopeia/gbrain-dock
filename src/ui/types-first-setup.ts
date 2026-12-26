@@ -45,6 +45,7 @@ export interface ExistingGbrainAnswer {
 export interface FirstSetupViewMethods {
   /** The gbrain already on this PC and the answer given so far. */
   getExistingGbrain(): Promise<ExistingGbrainView>;
+  useFolderBrain(): Promise<{ chosen: true }>;
   answerExistingGbrain(request: ExistingGbrainAnswer): Promise<ExistingGbrainView>;
   discoverFirstSetup(): Promise<BrainDiscovery>;
   planFirstSetupImport(request: { source: string }): Promise<FirstSetupPlan>;

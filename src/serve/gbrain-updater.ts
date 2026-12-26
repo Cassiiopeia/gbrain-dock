@@ -8,6 +8,7 @@
 // The checks on the started server live in gbrain-verify.ts.
 
 import { m } from "../core/i18n.ts";
+import { isAddressHeld } from "../core/database-address.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig } from "../core/config.ts";
@@ -296,7 +297,7 @@ export class GbrainUpdater {
     const to: GbrainBuild = { version: job.latest.version, commit: job.latest.commit };
     const result = (state: GbrainUpdateResult["state"], error: string | null): GbrainUpdateResult => ({ action: "update", state, from: job.from ? { version: job.from.version, commit: job.from.commit } : null, to, at: ctx.now().toISOString(), error, steps });
     const location = locateGbrainPackage(ctx);
-    if (!location) return result("aborted", "gbrain is no longer installed as a bun global package; nothing was changed");
+    if (!location || isAddressHeld(ctx)) return result("aborted", location ? m("shown.server.addressHeld") : "gbrain is no longer installed as a bun global package; nothing was changed");
     this.setPhase("backup", steps);
     let backup: GbrainBackup;
     try {

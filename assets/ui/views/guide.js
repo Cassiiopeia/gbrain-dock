@@ -26,7 +26,7 @@ export async function shouldOpenGuide() {
     if ((await apiFetch("/api/setup/detect")).setUp) return false;
     // A brain that cannot be read (used as is, or a damaged settings file) is said so on the dashboard, not treated as a new install
     const status = await apiFetch("/api/status");
-    if (status.keptAsIs || status.isBrainConfigDamaged) return false;
+    if (status.keptAsIs || status.isBrainConfigDamaged || status.needsDashboard) return false;
   } catch {
     // Without the answer the console opens as usual.
     return false;

@@ -35,6 +35,7 @@ export function mockFirstSetupMethods(): FirstSetupViewMethods & FeatureViewMeth
     // Kept here: the store file is at its size limit.
     ...featureSettingsMethods(),
     getExistingGbrain: async () => existing,
+    useFolderBrain: async () => ({ chosen: true }),
     answerExistingGbrain: async (request) => {
       existing = { ...existing, isPending: false, choice: request.choice === "separate" ? null : request.choice, enabledJobs: request.choice === "use-as-is" ? (request.jobs ?? []) : [] };
       return existing;

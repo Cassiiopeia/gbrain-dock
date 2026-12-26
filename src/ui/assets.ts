@@ -14,6 +14,7 @@ import readLimitJs from "../../assets/ui/read-limit.js" with { type: "text" };
 import favicon16 from "../../assets/ui/favicon-16.png" with { type: "file" };
 import favicon32 from "../../assets/ui/favicon-32.png" with { type: "file" };
 import whatsNewJson from "../../assets/ui/whats-new.json" with { type: "text" };
+import viewsBrainRepairJs from "../../assets/ui/views/brain-repair.js" with { type: "text" };
 import viewsWhatsNewJs from "../../assets/ui/views/whats-new.js" with { type: "text" };
 import logoSvg from "../../assets/ui/logo.svg" with { type: "text" };
 import stylesCss from "../../assets/ui/styles.css" with { type: "text" };
@@ -162,6 +163,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/favicon-16.png": { body: Bun.file(favicon16), contentType: "image/png" },
   "/favicon-32.png": { body: Bun.file(favicon32), contentType: "image/png" },
   "/whats-new.json": { body: text(whatsNewJson), contentType: "application/json; charset=utf-8" },
+  "/views/brain-repair.js": { body: text(viewsBrainRepairJs), contentType: JS },
   "/views/whats-new.js": { body: text(viewsWhatsNewJs), contentType: JS },
   "/logo.svg": { body: text(logoSvg), contentType: "image/svg+xml; charset=utf-8" },
   "/styles.css": { body: text(stylesCss), contentType: "text/css; charset=utf-8" },

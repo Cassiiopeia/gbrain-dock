@@ -39,7 +39,19 @@ export interface BackupView {
   isUpdateRecoveryWaiting?: boolean;
 }
 
+export interface BrainRepairCard {
+  title: string;
+  lines: string[];
+  buttons: { id: "run" | "later" | "put-back" | "dismiss"; label: string }[];
+  isError: boolean;
+  isRunning: boolean;
+}
+
+export type BrainRepairAction = "run" | "put-back" | "dismiss";
+
 export interface BackupViewMethods {
+  getBrainRepair(): Promise<BrainRepairCard | null>;
+  pressBrainRepair(action: BrainRepairAction): Promise<unknown>;
   getBackups(): Promise<BackupView>;
   createBackup(): Promise<{ started: true }>;
   restoreBackup(request: { name: string; database?: string; isGivingUpUpdateRecovery?: boolean }): Promise<{ started: true }>;

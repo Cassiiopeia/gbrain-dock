@@ -15,6 +15,7 @@ import { m } from "../core/i18n.ts";
 import { DockError, ok } from "../core/contract.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import type { BackupRun, BackupView } from "../ui/types-backup.ts";
+import { brainRepairRoutes } from "./api-brain-repair.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 import { heldRecoveryReason } from "../core/gbrain-update-marker.ts";
 
@@ -70,6 +71,7 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
   };
 
   return {
+    ...brainRepairRoutes(deps),
     "GET /backup": async () => {
       const ctx = deps.requestCtx(false);
       const listed = listBrainBackups(ctx);

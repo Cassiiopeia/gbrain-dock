@@ -64,6 +64,31 @@ export async function rebindSource(gbrain: GbrainRunner, source: string): Promis
   }
 }
 
+/** The folder the writer of a source is bound to; null for a source no writer holds. */
+export async function sourceFolderOf(gbrain: GbrainRunner, source: string): Promise<string | null> {
+  return (await writerStatus(gbrain, source)).root;
+}
+
+/** Points one source of a copied brain at its folder in the copy. The old folder is not written. */
+export async function transferSource(gbrain: GbrainRunner, source: string, folder: string): Promise<void> {
+  const step = async (args: string[]) => {
+    const run = await gbrain.run(args, { timeoutMs: 300_000 });
+    if (run.exitCode !== 0) throw new Error(`${source}: gbrain ${args.slice(0, 4).join(" ")} exited ${run.exitCode}: ${tail(run)}`);
+    return record(run.json);
+  };
+  const before = await writerStatus(gbrain, source);
+  if (before.root) {
+    const prepared = await step(["sources", "writer", "transfer", "prepare", source, "--admin-intent", "writer_transfer_prepare", "--expected-state", before.adminState, "--json"]);
+    const epoch = prepared.owner_epoch;
+    const digest = record(prepared.manifest).digest ?? prepared.manifest;
+    if (typeof epoch !== "string" || typeof digest !== "string") throw new Error(`${source}: transfer prepare gave no epoch and manifest`);
+    const after = await writerStatus(gbrain, source);
+    await step(["sources", "writer", "transfer", "accept", source, "--path", folder, "--expected-epoch", epoch, "--manifest", digest, "--admin-intent", "writer_transfer_accept", "--expected-state", after.adminState, "--json"]);
+  }
+  // The listed path is kept apart from the writer's binding, and backups and the move to PostgreSQL read it
+  await step(["sources", "set-path", source, folder]);
+}
+
 /** Every source of the brain; the server must be stopped (the CLI opens the brain directly). */
 export async function rebindRelocatedSources(gbrain: GbrainRunner): Promise<RebindResult[]> {
   const results: RebindResult[] = [];

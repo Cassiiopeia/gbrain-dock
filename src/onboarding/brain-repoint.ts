@@ -102,7 +102,7 @@ export function clearPendingRepoint(ledgerFolder: string): void {
   rmSync(join(ledgerFolder, PENDING_FILE_NAME), { force: true });
 }
 
-/** The tools whose settings the repoint changed; an undo touches no other. */
+/** Each settings file the repoint changed, with the tool it belongs to. */
 export function repointedEntries(ledgerFolder: string): { tool: string; file: string }[] {
   const read = readJsonObject(join(ledgerFolder, LEDGER_FILE_NAME));
   const entries = read.state === "ok" ? (read.value as unknown as RepointLedger).entries : [];
@@ -110,6 +110,7 @@ export function repointedEntries(ledgerFolder: string): { tool: string; file: st
   return entries.map((entry) => ({ tool: entry.tool ?? (entry.file.endsWith(".json") ? "claude-code" : "codex"), file: entry.file }));
 }
 
+/** The tools whose settings the repoint changed; an undo touches no other. */
 export const repointedTools = (ledgerFolder: string): string[] => [...new Set(repointedEntries(ledgerFolder).map((entry) => entry.tool))];
 
 /** Undo: puts the saved settings files back; a file changed by anything since (the new connection, the user) is kept and reported. */

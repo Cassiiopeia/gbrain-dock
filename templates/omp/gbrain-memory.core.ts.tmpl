@@ -52,6 +52,16 @@ function readConnFile(file: string, tool: string): Conn | null {
 	}
 }
 
+/** The server's own sentence in an error answer; "" when the body is not a JSON-RPC error (a proxy in between, for example). */
+async function errorSentence(res: Response): Promise<string> {
+	try {
+		const rpc: unknown = JSON.parse(await res.text());
+		return isRecord(rpc) && isRecord(rpc.error) && typeof rpc.error.message === "string" ? rpc.error.message.slice(0, 200) : "";
+	} catch {
+		return "";
+	}
+}
+
 /** MCP tools/call over HTTP. A JSON tool result text is parsed. */
 async function callTool(conn: Conn, name: string, args: Record<string, unknown>, timeoutMs: number, cut?: AbortSignal): Promise<unknown> {
 	const res = await fetch(conn.url, {
@@ -64,7 +74,11 @@ async function callTool(conn: Conn, name: string, args: Record<string, unknown>,
 		body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name, arguments: args } }),
 		signal: cut ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cut]) : AbortSignal.timeout(timeoutMs),
 	});
-	if (!res.ok) throw new Error(`gbrain ${name} HTTP ${res.status}`);
+	if (!res.ok) {
+		// The status stays in the text: isSaveMaybeInProgress reads it.
+		const said = res.status === 503 ? await errorSentence(res) : "";
+		throw new Error(`gbrain ${name} HTTP ${res.status}${said ? `: ${said}` : ""}`);
+	}
 	const raw = await res.text();
 	// Streamable HTTP answers with SSE frames (data: {...}), otherwise with plain JSON.
 	const frame = raw.split("\n").find(l => l.startsWith("data: ")) ?? raw;

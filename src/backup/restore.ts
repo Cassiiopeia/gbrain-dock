@@ -46,7 +46,9 @@ export interface RestoreRequest {
 
 /** The new database holding the dump, counted; the current one is not touched. `configFolder` names the server to use. */
 async function restoreIntoDatabase(ctx: Ctx, deps: BackupDeps, backup: Backup, request: RestoreRequest, configFolder: string): Promise<string> {
-  const currentUrl = currentServerUrl(ctx, readBrainConfig(configFolder).database_url!);
+  const settingsUrl = readBrainConfig(configFolder).database_url;
+  if (!settingsUrl) throw new DockError("bad_request", m("rare.restoreNeedsAddress", { file: join(configFolder, "config.json") }));
+  const currentUrl = currentServerUrl(ctx, settingsUrl);
   const password = databasePassword(ctx) ?? "";
   const major = await serverMajor(currentUrl, password);
   const tools = await (deps.tools ?? (async (needed) => findPostgresTools(needed, ctx.env, ownServerToolFolders(ctx, currentUrl))))(major);

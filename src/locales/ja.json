@@ -1033,6 +1033,7 @@
   "rare.settingPutBack": "コピーの確認でブレインのデータベースの場所が変わったため、設定を元に戻しました",
   "rare.listSources": "gbrain がソースの一覧を取得できませんでした。もう一度バックアップしてください",
   "rare.badAddress": "データベースのアドレスを読み取れません。入力したアドレスを確認してください",
+  "rare.restoreNeedsAddress": "このブレインの設定にデータベースのアドレスがありません。{file} に database_url として書き、再起動してからこのバックアップを復元してください。何も変更していません。",
   "rare.postgresFailed": "PostgreSQL のプログラムが失敗しました",
   "rare.upgradeFailed": "gbrain が復元したブレインをアップグレードできませんでした",
   "rare.upgradeFailedKept": "gbrain が復元したブレインをアップグレードできませんでした。使用中のブレインは変更していません",

@@ -1164,7 +1164,9 @@
   "brainRepair.more": "and {more} more.",
   "brainRepair.listLater": "The whole list is saved in the kept folder by the repair.",
   "brainRepair.list": "The whole list: {file}",
-  "brainRepair.savedDuring": "Pages saved while the repair ran are not in the brain: {saved}. Their text is in {folder}.",
+  "brainRepair.savedDuring": "Pages that differ from the backup: {saved}. Their text is in {folder}.",
+  "brainRepair.savedUnknown": "Whether pages were saved during the repair could not be checked. The brain as it was then is in {folder}.",
+  "brainRepair.links": "Links and special files in the old folder: {links}. They are not copied and stay there. A folder with a link may be refused, and the brain then stays as before.",
   "brainRepair.error.notLocal": "Only the built-in brain that Dock made can be repaired. Nothing was changed.",
   "brainRepair.error.otherBrain": "Dock now uses another brain than the one being repaired, so nothing was put back. The backup {backup} has that brain as it was.",
   "brainRepair.error.backupDiffers": "The pages in the backup are not the same as in the brain, so nothing was repaired."

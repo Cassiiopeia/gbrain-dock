@@ -1164,7 +1164,9 @@
   "brainRepair.more": "另有 {more} 个。",
   "brainRepair.listLater": "修复时会把完整列表保存到保留文件夹。",
   "brainRepair.list": "完整列表：{file}",
-  "brainRepair.savedDuring": "修复期间保存的 {saved} 个页面不在 brain 中。其内容在 {folder}。",
+  "brainRepair.savedDuring": "与备份不同的页面：{saved} 个，内容在 {folder}。",
+  "brainRepair.savedUnknown": "无法确认修复期间是否保存过页面。当时的 brain 在 {folder}。",
+  "brainRepair.links": "原文件夹中的链接和特殊文件 {links} 个不会复制，仍留在原处。含链接的文件夹可能被拒绝迁移，此时 brain 保持原样。",
   "brainRepair.error.notLocal": "只能修复由 Dock 创建的内置 brain。未做任何更改。",
   "brainRepair.error.otherBrain": "Dock 现在使用的不是正在修复的那个 brain，因此没有还原。备份 {backup} 保存着修复前的 brain。",
   "brainRepair.error.backupDiffers": "备份中的页面内容与 brain 不一致，因此没有进行修复。"

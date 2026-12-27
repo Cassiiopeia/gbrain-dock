@@ -1164,7 +1164,9 @@
   "brainRepair.more": "ほか {more} 件。",
   "brainRepair.listLater": "全一覧は修復時に保管フォルダーへ保存します。",
   "brainRepair.list": "全一覧: {file}",
-  "brainRepair.savedDuring": "修復中に保存されたページ {saved} 件はブレインに入っていません。内容は {folder} にあります。",
+  "brainRepair.savedDuring": "バックアップと異なるページ: {saved} 件。内容は {folder} にあります。",
+  "brainRepair.savedUnknown": "修復中に保存されたページがあったかは確認できませんでした。その時点のブレインは {folder} にあります。",
+  "brainRepair.links": "元のフォルダーのリンクと特殊ファイル {links} 件はコピーせず、そのまま残します。リンクがあるフォルダーは移動を拒否されることがあり、その場合ブレインは前と同じままです。",
   "brainRepair.error.notLocal": "修復できるのは Dock が作った内蔵ブレインだけです。何も変更していません。",
   "brainRepair.error.otherBrain": "Dock は現在、修復していたものとは別のブレインを使っているため、元に戻していません。修復前のブレインはバックアップ {backup} にあります。",
   "brainRepair.error.backupDiffers": "バックアップのページ内容がブレインと異なるため、修復しませんでした。"

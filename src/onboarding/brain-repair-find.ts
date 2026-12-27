@@ -1,7 +1,7 @@
 // Finds sources of Dock's own brain that are still recorded inside the folder it was copied from, and counts what a
 // repair would copy and keep. Run with the server stopped. Nothing is written into either brain.
 
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { brainDir, inspectBrain } from "../core/brain.ts";
 import { sha256, readJsonObject } from "../core/fsutil.ts";
@@ -115,6 +115,14 @@ export const sameBytes = (a: string, b: string) => existsSync(b) && sha256(readF
 /** Names gbrain never reads as pages; below the root one of them with frontmatter is a page all the same. */
 const SKIPPED_NAMES = new Set(["schema.md", "index.md", "log.md", "README.md", "RESOLVER.md"]);
 
+/** Entries that are neither a file nor a folder; a link is not looked into. */
+export function countLinks(folder: string): number {
+  return readdirSync(folder).reduce((total, name) => {
+    const stat = lstatSync(join(folder, name));
+    return total + (stat.isDirectory() ? countLinks(join(folder, name)) : stat.isFile() ? 0 : 1);
+  }, 0);
+}
+
 /** The page files of a source folder: not gbrain's own skill pack (listed in its skillpack.json), marks or scaffolding. */
 export function pageFiles(folder: string): string[] {
   const pack = readJsonObject(join(folder, "skillpack.json"));
@@ -156,10 +164,11 @@ export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: Repai
   assertRepairable(ctx);
   const names = new Set<string>();
   let total = 0;
-  const counts: RepairCounts = { files: 0, differ: 0, onlyOld: 0, stale: 0 };
+  const counts: RepairCounts = { files: 0, differ: 0, onlyOld: 0, stale: 0, links: 0 };
   for (const source of sources) {
     const pages = await exportPages(gbrain, ctx, source.id);
     total += pages.size;
+    counts.links += countLinks(source.from);
     for (const path of listFiles(source.from, () => false)) {
       const name = relative(source.from, path);
       counts.files++;

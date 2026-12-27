@@ -1164,7 +1164,9 @@
   "brainRepair.more": "외 {more}개.",
   "brainRepair.listLater": "전체 목록은 고칠 때 보관 폴더에 저장해요.",
   "brainRepair.list": "전체 목록: {file}",
-  "brainRepair.savedDuring": "고치는 동안 저장된 페이지 {saved}개는 브레인에 들어 있지 않아요. 내용은 {folder}에 있어요.",
+  "brainRepair.savedDuring": "백업과 다른 페이지 {saved}개, 그 내용은 {folder}에 있어요.",
+  "brainRepair.savedUnknown": "고치는 동안 저장된 페이지가 있었는지 확인하지 못했어요. 그때의 브레인은 {folder}에 있어요.",
+  "brainRepair.links": "원래 폴더의 링크·특수 파일 {links}개는 복사하지 않고 거기 그대로 둬요. 링크가 있는 폴더는 옮기기가 거절될 수 있고, 그러면 브레인은 전과 같아요.",
   "brainRepair.error.notLocal": "Dock이 만든 내장 브레인만 고칠 수 있어요. 아무것도 바꾸지 않았어요.",
   "brainRepair.error.otherBrain": "Dock이 지금은 고치던 것과 다른 브레인을 쓰고 있어서 되돌리지 않았어요. 고치기 전 브레인은 백업 {backup}에 있어요.",
   "brainRepair.error.backupDiffers": "백업의 페이지 내용이 브레인과 달라서 고치지 않았어요."

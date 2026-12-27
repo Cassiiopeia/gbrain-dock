@@ -26,6 +26,8 @@ export interface RepairCounts {
   onlyOld: number;
   /** Page files only the copy has for pages it no longer has (deleted or renamed since the import): kept, not left there. */
   stale: number;
+  /** Links and special files in the old folders: never followed or copied, they stay there. */
+  links: number;
 }
 
 /** What the count after the first press found; kept by the running app only. */
@@ -46,8 +48,10 @@ export interface RepairRecord {
   /** The first few pages with such a file, and how many there are; the whole list is in the kept folder. */
   differNames?: string[];
   differTotal?: number;
-  /** Pages another program saved during a repair that was put back: written into the kept folder. */
+  /** Pages the brain had otherwise than its backup when it was put back: written into the kept folder. */
   saved?: number;
+  /** The brain could not be read before it was put back: whether it had such pages is not known. */
+  isSavedUnknown?: boolean;
   step?: RepairStep;
   /** How far the present step is, for the steps that count what they do. */
   progress?: { done: number; total: number };
@@ -65,7 +69,9 @@ export interface RepairRecord {
 export const NAMES_SHOWN = 5;
 /** In the kept folder. */
 export const DIFFER_LIST_FILE = "pages-that-differ.txt";
-export const SAVED_FOLDER = "saved-during-repair";
+export const SAVED_FOLDER = "differs-from-backup";
+/** In the kept folder: the brain as it was when it was put back. */
+export const UNFINISHED_FOLDER = "unfinished-repair";
 
 export const REPAIR_FILE_NAME = "brain-repair.json";
 // Beside the record of the import, and dropped with it

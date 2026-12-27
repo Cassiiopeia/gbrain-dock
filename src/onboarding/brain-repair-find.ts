@@ -7,6 +7,8 @@ import { brainDir, inspectBrain } from "../core/brain.ts";
 import { sha256, readJsonObject } from "../core/fsutil.ts";
 import type { Ctx } from "../core/context.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
+import { listSourceIds } from "../core/brain-rebind.ts";
+import { m } from "../core/i18n.ts";
 import { listFolders, within } from "../core/source-relocate.ts";
 import { listFiles, LEDGER_FILE_NAME } from "./brain-import.ts";
 import { IMPORT_FOLDER_NAME } from "./brain-repoint.ts";
@@ -17,6 +19,13 @@ import { dockBrainHome } from "./dock-brain-home.ts";
 export function isRepairable(ctx: Ctx): boolean {
   return resolve(ctx.gbrainHome) === resolve(dockBrainHome(ctx)) && inspectBrain(ctx).engine === "pglite" && existsSync(join(brainDir(ctx), "content"));
 }
+
+export function assertRepairable(ctx: Ctx): void {
+  if (!isRepairable(ctx)) throw new Error(m("brainRepair.error.notLocal"));
+}
+
+/** Putting back replaces the files of the local brain: never under a Dock that now uses another brain. */
+export const isStillLocalBrain = (ctx: Ctx): boolean => resolve(ctx.gbrainHome) === resolve(dockBrainHome(ctx)) && inspectBrain(ctx).engine !== "postgres";
 
 /** The brain folder `folder` lies in, when it lies in its `content` the way the brain in use has it. */
 function originalOf(folder: string, copy: string): string | null {
@@ -67,6 +76,20 @@ export async function exportPages(gbrain: GbrainRunner, ctx: Ctx, source: string
 
 /** One hash per page of a source: equal before and after means the database was not changed. */
 export const pageHashes = (pages: Map<string, string>): string => sha256([...pages].map(([path, text]) => `${path}\n${sha256(text)}`).sort().join("\n"));
+
+/** The pages of every source, each named `<source>/<path>`. */
+export async function allPages(gbrain: GbrainRunner, ctx: Ctx): Promise<Map<string, string>> {
+  const pages = new Map<string, string>();
+  for (const id of await listSourceIds(gbrain)) for (const [name, text] of await exportPages(gbrain, ctx, id)) pages.set(`${id}/${name}`, text);
+  return pages;
+}
+
+/** The pages `now` has that `before` lacks or says otherwise. */
+export const changedPages = (now: Map<string, string>, before: Map<string, string>): [string, string][] =>
+  [...now].filter(([name, page]) => !before.has(name) || meaning(before.get(name)!) !== meaning(page));
+
+/** How a page file is named to the person: its source and slug. */
+export const pageLabel = (source: string, name: string): string => `${source}/${name.slice(0, -".md".length).replaceAll("\\", "/")}`;
 
 /** Frontmatter key order and line endings differ between a written page file and an export. */
 function meaning(text: string): string {
@@ -129,7 +152,9 @@ export function isLostByCopy(pages: Map<string, string>, from: string, to: strin
   return inCopy !== meaning(page) && inCopy !== meaning(readFileSync(join(from, name), "utf8"));
 }
 
-export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<{ counts: RepairCounts; pages: number }> {
+export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<{ counts: RepairCounts; pages: number; names: string[] }> {
+  assertRepairable(ctx);
+  const names = new Set<string>();
   let total = 0;
   const counts: RepairCounts = { files: 0, differ: 0, onlyOld: 0, stale: 0 };
   for (const source of sources) {
@@ -139,20 +164,22 @@ export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: Repai
       const name = relative(source.from, path);
       counts.files++;
       const page = pages.get(name);
-      if (page !== undefined && meaning(readFileSync(path, "utf8")) !== meaning(page)) counts.differ++;
-      if (existsSync(source.to) && isLostByCopy(pages, source.from, source.to, name)) counts.differ++;
+      const isOldDifferent = page !== undefined && meaning(readFileSync(path, "utf8")) !== meaning(page);
+      const isCopyLost = existsSync(source.to) && isLostByCopy(pages, source.from, source.to, name);
+      counts.differ += Number(isOldDifferent) + Number(isCopyLost);
+      if ((isOldDifferent || isCopyLost) && name.endsWith(".md")) names.add(pageLabel(source.id, name));
     }
     counts.onlyOld += (await strayPages(gbrain, source.id, pages, source.from)).filter((name) => !sameBytes(join(source.from, name), join(source.to, name))).length;
     if (existsSync(source.to)) counts.stale += (await strayPages(gbrain, source.id, pages, source.to)).filter((name) => !existsSync(join(source.from, name))).length;
   }
-  return { counts, pages: total };
+  return { counts, pages: total, names: [...names].sort() };
 }
 
 /**
  * How long the repair keeps the brain away, in whole minutes; 0 for less than one. From two measured runs, about
- * 32 s for a handful of pages and 120 s for 3,000.
+ * 40 s for a handful of pages and 125 s for 3,000, the backup and the comparison of its pages included.
  */
 export const repairMinutes = (pages: number): number => {
-  const seconds = 32 + (pages * (120 - 32)) / 3000;
+  const seconds = 40 + (pages * (125 - 40)) / 3000;
   return seconds < 60 ? 0 : Math.ceil(seconds / 60);
 };

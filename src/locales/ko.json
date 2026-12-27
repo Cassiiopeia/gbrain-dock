@@ -1159,5 +1159,13 @@
   "brainRepair.goOn": "계속",
   "brainRepair.minutes": "약 {minutes}분 동안 브레인을 쓸 수 없어요.",
   "brainRepair.underMinute": "1분이 안 되는 동안 브레인을 쓸 수 없어요.",
-  "brainRepair.progress": "{done} / {total}"
+  "brainRepair.progress": "{done} / {total}",
+  "brainRepair.names": "페이지: {names}",
+  "brainRepair.more": "외 {more}개.",
+  "brainRepair.listLater": "전체 목록은 고칠 때 보관 폴더에 저장해요.",
+  "brainRepair.list": "전체 목록: {file}",
+  "brainRepair.savedDuring": "고치는 동안 저장된 페이지 {saved}개는 브레인에 들어 있지 않아요. 내용은 {folder}에 있어요.",
+  "brainRepair.error.notLocal": "Dock이 만든 내장 브레인만 고칠 수 있어요. 아무것도 바꾸지 않았어요.",
+  "brainRepair.error.otherBrain": "Dock이 지금은 고치던 것과 다른 브레인을 쓰고 있어서 되돌리지 않았어요. 고치기 전 브레인은 백업 {backup}에 있어요.",
+  "brainRepair.error.backupDiffers": "백업의 페이지 내용이 브레인과 달라서 고치지 않았어요."
 }

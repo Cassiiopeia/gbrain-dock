@@ -1159,5 +1159,13 @@
   "brainRepair.goOn": "继续",
   "brainRepair.minutes": "大约 {minutes} 分钟内无法使用大脑。",
   "brainRepair.underMinute": "不到 1 分钟内无法使用大脑。",
-  "brainRepair.progress": "{done} / {total}"
+  "brainRepair.progress": "{done} / {total}",
+  "brainRepair.names": "页面：{names}",
+  "brainRepair.more": "另有 {more} 个。",
+  "brainRepair.listLater": "修复时会把完整列表保存到保留文件夹。",
+  "brainRepair.list": "完整列表：{file}",
+  "brainRepair.savedDuring": "修复期间保存的 {saved} 个页面不在 brain 中。其内容在 {folder}。",
+  "brainRepair.error.notLocal": "只能修复由 Dock 创建的内置 brain。未做任何更改。",
+  "brainRepair.error.otherBrain": "Dock 现在使用的不是正在修复的那个 brain，因此没有还原。备份 {backup} 保存着修复前的 brain。",
+  "brainRepair.error.backupDiffers": "备份中的页面内容与 brain 不一致，因此没有进行修复。"
 }

@@ -21,10 +21,15 @@ export function brainRepairRoutes(deps: BrainRepairRouteDeps): Record<string, Ro
   let isBusy = false;
   let check: RepairCheck | null = null;
 
+  const refuseOtherBrain = (ctx: Ctx) => {
+    if (!isRepairable(ctx)) throw new DockError("bad_request", m("brainRepair.error.notLocal"));
+  };
+
   /** After the first press: what a repair would copy and keep. The server is up again as soon as it is read. */
   const count = () => {
     const ctx = deps.requestCtx(true);
     const record = readRepair(ctx);
+    refuseOtherBrain(ctx);
     if (isBusy || check?.isCounting || !record?.sources || !["found", "failed"].includes(record.phase)) throw new DockError("bad_request", m("brainRepair.error.notNow"));
     check = { isCounting: true };
     const job = startAction(ctx, "brain.repair-count", {});
@@ -44,6 +49,8 @@ export function brainRepairRoutes(deps: BrainRepairRouteDeps): Record<string, Ro
   const start = (phases: RepairRecord["phase"][], label: string, task: (ctx: Ctx) => Promise<RepairRecord>) => {
     const ctx = deps.requestCtx(true);
     const record = readRepair(ctx);
+    // Putting back has its own check: it must be able to say why in the record
+    if (!record?.isChanging) refuseOtherBrain(ctx);
     if (isBusy || check?.isCounting || !record || !phases.includes(record.phase)) throw new DockError("bad_request", m("brainRepair.error.notNow"));
     isBusy = true;
     check = null;

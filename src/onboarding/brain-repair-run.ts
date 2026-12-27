@@ -3,21 +3,23 @@
 // Every file the database does not have is kept in a dated folder. Run with the server stopped.
 // Until it ends, the backup taken first is the way back.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { createBackup, type BackupDeps } from "../backup/create.ts";
-import { backupFolder, BRAIN_PART } from "../backup/store.ts";
+import { withOpenedCopy } from "../backup/open-copy.ts";
+import { backupFolder, BRAIN_PART, COUNT_PREFIX, PARTIAL_SUFFIX, removeUnlessHoldingPages } from "../backup/store.ts";
 import { brainDir } from "../core/brain.ts";
 import { listSourceIds, rebindSource, sourceFolderOf, transferSource } from "../core/brain-rebind.ts";
 import type { Ctx } from "../core/context.ts";
 import { stamp } from "../core/fsutil.ts";
+import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { m } from "../core/i18n.ts";
 import { within } from "../core/source-relocate.ts";
 import { freeBytesAt } from "../uninstall/backup.ts";
 import { gbrainLockProbe, measureFolder, type LockProbe } from "./brain-discovery.ts";
 import { listFiles } from "./brain-import.ts";
-import { differing, exportPages, findOutsideSources, isLostByCopy, pageHashes, strayPages } from "./brain-repair-find.ts";
-import { readRepair, writeRepair, type RepairCounts, type RepairRecord, type RepairSource, type RepairStep } from "./brain-repair-record.ts";
+import { allPages, assertRepairable, changedPages, differing, exportPages, findOutsideSources, isLostByCopy, isStillLocalBrain, pageHashes, pageLabel, strayPages } from "./brain-repair-find.ts";
+import { DIFFER_LIST_FILE, NAMES_SHOWN, readRepair, SAVED_FOLDER, writeRepair, type RepairCounts, type RepairRecord, type RepairSource, type RepairStep } from "./brain-repair-record.ts";
 
 export interface RepairDeps {
   runner: BackupDeps["runner"];
@@ -64,19 +66,25 @@ async function fileDrift(deps: RepairDeps, ctx: Ctx, source: string, names: stri
   const args = ["repair", "file-drift", "--source", source, ...slugs, "--prefer", "database", ...(apply ? ["--apply", "--expect", apply, "--yes"] : []), "--brain", "host", "--json"];
   const run = await deps.runner(ctx).run(args, { timeoutMs: 1_800_000 });
   const result = (run.json as { results?: Drift[] } | null)?.results?.[0];
-  if (run.exitCode !== 0 || !result || result.failed.length) throw new Error(`gbrain repair file-drift --source ${source} exited ${run.exitCode}: ${(run.stderr.trim() || run.stdout.trim()).split(/\r?\n/).slice(-2).join(" | ")}`);
+  if (run.exitCode !== 0 || !result || result.failed.length) {
+    let said = (run.stderr.trim() || run.stdout.trim()).split(/\r?\n/).slice(-2).join(" | ");
+    // The reason goes into the app's log: no page names there
+    for (const slug of slugs.filter((part) => part !== "--slug").sort((a, b) => b.length - a.length)) said = said.replaceAll(slug, "<page>");
+    throw new Error(`gbrain repair file-drift --source ${source} exited ${run.exitCode}: ${said}`);
+  }
   return result;
 }
 
 const groups = (names: string[]) => Array.from({ length: Math.ceil(names.length / SLUGS_PER_RUN) }, (_, at) => names.slice(at * SLUGS_PER_RUN, (at + 1) * SLUGS_PER_RUN));
 
 /** One source: the old files into the copy, gbrain's transfer, then the database's text over what differs. */
-async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept: string, counts: RepairCounts, onStep: (step: RepairStep) => void, onProgress: (done: number, total: number) => void): Promise<void> {
+async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept: string, counts: RepairCounts, names: Set<string>, onStep: (step: RepairStep) => void, onProgress: (done: number, total: number) => void): Promise<void> {
   const gbrain = deps.runner(ctx);
   onStep("read");
   const before = await exportPages(gbrain, ctx, source.id);
   const hash = pageHashes(before);
   const olds = listFiles(source.from, () => false).map((path) => relative(source.from, path));
+  const isOld = new Set(olds);
   onStep("copy");
   mkdirSync(source.to, { recursive: true });
   counts.files += olds.length;
@@ -84,6 +92,7 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
     if (isLostByCopy(before, source.from, source.to, name)) {
       keep(join(source.to, name), join(kept, source.id, "replaced-in-copy", name));
       counts.differ++;
+      if (name.endsWith(".md")) names.add(pageLabel(source.id, name));
     }
     mkdirSync(dirname(join(source.to, name)), { recursive: true });
     cpSync(join(source.from, name), join(source.to, name));
@@ -93,7 +102,7 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
   const strays = new Set(await strayPages(gbrain, source.id, before, source.to));
   for (const path of listFiles(source.to, () => false)) {
     const name = relative(source.to, path);
-    if (olds.includes(name) || name.split(sep).some((part) => part.startsWith("."))) continue;
+    if (isOld.has(name) || name.split(sep).some((part) => part.startsWith("."))) continue;
     // A page deleted or renamed since the import, or one whose file the old folder lost
     keep(path, join(kept, source.id, strays.has(name) ? "not-in-brain" : "replaced-in-copy", name));
     rmSync(path);
@@ -116,6 +125,7 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
     if (!existsSync(join(source.from, name))) continue;
     keep(join(source.from, name), join(kept, source.id, name));
     counts.differ++;
+    names.add(pageLabel(source.id, name));
   }
   for (const [at, names] of groups(different).entries()) {
     onProgress(at * SLUGS_PER_RUN, different.length);
@@ -128,6 +138,29 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
     if (left.affected) throw new Error(`${source.id}: ${left.affected} page files still differ from the database`);
   }
   if (pageHashes(await exportPages(gbrain, ctx, source.id)) !== hash) throw new Error(`${source.id}: the pages are not what they were before the repair`);
+}
+
+/** Every page of the brain as its backup has it, read from a throwaway copy. */
+async function backupPages(ctx: Ctx, deps: RepairDeps, backup: string): Promise<Map<string, string>> {
+  // Named like a counting folder: what a killed process leaves is removed with those
+  const work = join(gbrainBackupRoot(ctx), `${COUNT_PREFIX}${stamp(ctx.now())}-repair${PARTIAL_SUFFIX}`);
+  mkdirSync(work, { recursive: true, mode: 0o700 });
+  try {
+    return await withOpenedCopy(ctx, join(backupFolder(ctx, backup), BRAIN_PART), work, (copyCtx) => allPages(deps.runner(copyCtx), ctx));
+  } finally {
+    removeUnlessHoldingPages(ctx, work, work);
+  }
+}
+
+/** Before putting back: pages another program saved meanwhile are written out, as the backup does not have them. */
+async function keepSaved(ctx: Ctx, deps: RepairDeps, record: RepairRecord): Promise<number> {
+  const pages = changedPages(await allPages(deps.runner(ctx), ctx), await backupPages(ctx, deps, record.backup!));
+  for (const [name, text] of pages) {
+    const file = unused(join(record.kept!, SAVED_FOLDER, name));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  }
+  return pages.length;
 }
 
 /** Puts the brain back as the backup of this repair has it. What was there is kept, never deleted; safe to run again. */
@@ -156,9 +189,12 @@ export async function endUnfinished(ctx: Ctx, deps: RepairDeps, reason: string):
   const ended: RepairRecord = { ...record, phase: "failed", isChanging: false, step: undefined, reason };
   if (record.isChanging) {
     try {
+      if (!isStillLocalBrain(ctx)) throw new Error(m("brainRepair.error.otherBrain", { backup: record.backup! }));
       // Nothing is moved under a program that has the brain open: the screen says to close it
       const lock = await (deps.probe ?? gbrainLockProbe(ctx))(brainDir(ctx));
       if (lock.isInUse !== false) throw new Error(m("brainRepair.error.brainInUse", { program: lock.holder ? `${lock.holder.subcommand ?? "gbrain"}, pid ${lock.holder.pid}` : "gbrain" }));
+      // A brain that cannot be read is put back all the same
+      ended.saved = record.saved ?? (await keepSaved(ctx, deps, record).catch(() => undefined));
       await putBrainBack(ctx, deps, record);
     } catch (error) {
       // Kept as changing: the server stays stopped and the screen offers to put it back
@@ -171,8 +207,9 @@ export async function endUnfinished(ctx: Ctx, deps: RepairDeps, reason: string):
 
 /** The whole repair. Always ends with the record saying done, failed (brain as before) or putBackFailed. */
 export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: RepairStep) => void = () => {}): Promise<RepairRecord> {
+  assertRepairable(ctx);
   const gbrain = deps.runner(ctx);
-  let record: RepairRecord = { ...readRepair(ctx)!, phase: "running", step: "backup", isChanging: false, reason: undefined };
+  let record: RepairRecord = { ...readRepair(ctx)!, phase: "running", step: "backup", isChanging: false, reason: undefined, saved: undefined, differNames: undefined, differTotal: undefined };
   const step = (next: RepairStep) => {
     record = { ...record, step: next, progress: undefined, isChanging: record.isChanging || next === "copy" };
     // Written before the step runs
@@ -187,6 +224,8 @@ export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: Repai
     record = { ...record, sources: found.sources, hasUnreachable: found.hasUnreachable };
     await refuseUnready(ctx, deps, found.original, found.sources);
     const backup = await createBackup(ctx, { runner: deps.runner, runJob: (_label, run) => run() });
+    // The way back has to hold the pages themselves, not only as many of them
+    if (pageHashes(await backupPages(ctx, deps, backup.name)) !== pageHashes(await allPages(gbrain, ctx))) throw new Error(m("brainRepair.error.backupDiffers"));
     const kept = unused(join(ctx.stateDir, "kept", `brain-repair-${stamp(ctx.now())}`));
     mkdirSync(kept, { recursive: true });
     record = { ...record, backup: backup.name, kept };
@@ -196,8 +235,14 @@ export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: Repai
       record = { ...record, progress: { done, total } };
       writeRepair(ctx, record);
     };
-    for (const source of found.sources) await moveSource(ctx, deps, source, kept, counts, step, progress);
+    const names = new Set<string>();
+    for (const source of found.sources) await moveSource(ctx, deps, source, kept, counts, names, step, progress);
     record.counts = counts;
+    if (names.size) {
+      const all = [...names].sort();
+      writeFileSync(join(kept, DIFFER_LIST_FILE), `${all.join("\n")}\n`);
+      record = { ...record, differNames: all.slice(0, NAMES_SHOWN), differTotal: all.length };
+    }
     record = { ...record, phase: "done", step: undefined, progress: undefined, isChanging: false };
     writeRepair(ctx, record);
     return record;

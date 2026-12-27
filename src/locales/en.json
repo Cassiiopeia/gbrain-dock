@@ -1159,5 +1159,13 @@
   "brainRepair.goOn": "Go on",
   "brainRepair.minutes": "The brain cannot be used for about {minutes} min.",
   "brainRepair.underMinute": "The brain cannot be used for less than a minute.",
-  "brainRepair.progress": "{done} / {total}"
+  "brainRepair.progress": "{done} / {total}",
+  "brainRepair.names": "Pages: {names}",
+  "brainRepair.more": "and {more} more.",
+  "brainRepair.listLater": "The whole list is saved in the kept folder by the repair.",
+  "brainRepair.list": "The whole list: {file}",
+  "brainRepair.savedDuring": "Pages saved while the repair ran are not in the brain: {saved}. Their text is in {folder}.",
+  "brainRepair.error.notLocal": "Only the built-in brain that Dock made can be repaired. Nothing was changed.",
+  "brainRepair.error.otherBrain": "Dock now uses another brain than the one being repaired, so nothing was put back. The backup {backup} has that brain as it was.",
+  "brainRepair.error.backupDiffers": "The pages in the backup are not the same as in the brain, so nothing was repaired."
 }

@@ -1,9 +1,17 @@
 // The dashboard card for a copied brain that still writes into the folder it was copied from.
 
+import { join } from "node:path";
 import { m } from "../core/i18n.ts";
 import { repairMinutes } from "../onboarding/brain-repair-find.ts";
-import type { RepairCheck, RepairRecord } from "../onboarding/brain-repair-record.ts";
+import { DIFFER_LIST_FILE, NAMES_SHOWN, SAVED_FOLDER, type RepairCheck, type RepairRecord } from "../onboarding/brain-repair-record.ts";
 import type { BrainRepairCard } from "./types-backup.ts";
+
+/** The first few pages by name, then how many more there are. */
+function namesLine(names: string[] | undefined, total = names?.length ?? 0): string | null {
+  if (!names?.length) return null;
+  const more = total - Math.min(names.length, NAMES_SHOWN);
+  return [m("brainRepair.names", { names: names.slice(0, NAMES_SHOWN).join(", ") }), more > 0 ? m("brainRepair.more", { more }) : null].filter(Boolean).join(" ");
+}
 
 const button = (id: BrainRepairCard["buttons"][number]["id"], key: string) => ({ id, label: m(`brainRepair.${key}`) });
 
@@ -18,9 +26,9 @@ export function brainRepairCard(record: RepairRecord & { check?: RepairCheck | n
   const retry = [button("check", "retry"), button("later", "later")];
   if (isAsking && record.check && (phase === "found" || phase === "failed")) return asking(record.check, card);
   if (phase === "running") return card([m(`brainRepair.step.${record.step ?? "backup"}`), record.progress ? m("brainRepair.progress", { done: record.progress.done.toLocaleString(), total: record.progress.total.toLocaleString() }) : null, m("brainRepair.oldRead")], []);
-  if (phase === "failed") return card([m("brainRepair.asBefore"), cause, keptIn], retry);
+  if (phase === "failed") return card([m("brainRepair.asBefore"), cause, record.saved ? m("brainRepair.savedDuring", { saved: record.saved, folder: join(record.kept!, SAVED_FOLDER) }) : null, keptIn], retry);
   if (phase === "putBackFailed") return card([m("brainRepair.putBack", { backup: record.backup ?? "" }), cause], [button("put-back", "back")]);
-  if (phase === "done") return card([m("brainRepair.done", { ...counts, kept: record.kept ?? "" }), m("brainRepair.oldSame"), counts.stale ? m("brainRepair.staleDone", { stale: counts.stale }) : null, away], [button("dismiss", "close")]);
+  if (phase === "done") return card([m("brainRepair.done", { ...counts, kept: record.kept ?? "" }), namesLine(record.differNames, record.differTotal), record.differTotal ? m("brainRepair.list", { file: join(record.kept!, DIFFER_LIST_FILE) }) : null, m("brainRepair.oldSame"), counts.stale ? m("brainRepair.staleDone", { stale: counts.stale }) : null, away], [button("dismiss", "close")]);
   const sources = (record.sources ?? []).map((source) => m("brainRepair.source", { source: source.id, from: source.from, to: source.to }));
   return card([...sources, away], [button("check", "run"), button("later", "later")]);
 }
@@ -36,6 +44,8 @@ function asking(check: RepairCheck, card: (lines: (string | null)[], buttons: Br
     [
       m("brainRepair.plan", { files: counts.files }),
       counts.differ ? m("brainRepair.differ", { differ: counts.differ }) : null,
+      namesLine(check.names),
+      check.names?.length ? m("brainRepair.listLater") : null,
       counts.onlyOld ? m("brainRepair.onlyOld", { onlyOld: counts.onlyOld }) : null,
       counts.stale ? m("brainRepair.stale", { stale: counts.stale }) : null,
       minutes ? m("brainRepair.minutes", { minutes }) : m("brainRepair.underMinute"),

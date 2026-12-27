@@ -1,5 +1,6 @@
 // What Dock knows about a copied brain that still writes its page files into the folder it was copied from: what was
-// found, how far the repair got and where the kept files are. Folder and source names and counts only, no page text.
+// found, how far the repair got and where the kept files are. Folder and source names, counts and the few page names the screen
+// shows; no page text.
 
 import { rmSync } from "node:fs";
 import { join } from "node:path";
@@ -32,6 +33,8 @@ export interface RepairCheck {
   isCounting: boolean;
   counts?: RepairCounts;
   pages?: number;
+  /** Pages with a file that says something else than the database. */
+  names?: string[];
   reason?: string;
 }
 
@@ -40,6 +43,11 @@ export interface RepairRecord {
   phase: "none" | "found" | "running" | "failed" | "putBackFailed" | "done";
   sources?: RepairSource[];
   counts?: RepairCounts;
+  /** The first few pages with such a file, and how many there are; the whole list is in the kept folder. */
+  differNames?: string[];
+  differTotal?: number;
+  /** Pages another program saved during a repair that was put back: written into the kept folder. */
+  saved?: number;
   step?: RepairStep;
   /** How far the present step is, for the steps that count what they do. */
   progress?: { done: number; total: number };
@@ -52,6 +60,12 @@ export interface RepairRecord {
   /** A source on a drive that is not connected: looked at again at a later start. */
   hasUnreachable?: boolean;
 }
+
+/** Page names a card shows. */
+export const NAMES_SHOWN = 5;
+/** In the kept folder. */
+export const DIFFER_LIST_FILE = "pages-that-differ.txt";
+export const SAVED_FOLDER = "saved-during-repair";
 
 export const REPAIR_FILE_NAME = "brain-repair.json";
 // Beside the record of the import, and dropped with it

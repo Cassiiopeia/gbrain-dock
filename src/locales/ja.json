@@ -1159,5 +1159,13 @@
   "brainRepair.goOn": "続ける",
   "brainRepair.minutes": "約 {minutes} 分間ブレインは使えません。",
   "brainRepair.underMinute": "1 分未満の間ブレインは使えません。",
-  "brainRepair.progress": "{done} / {total}"
+  "brainRepair.progress": "{done} / {total}",
+  "brainRepair.names": "ページ: {names}",
+  "brainRepair.more": "ほか {more} 件。",
+  "brainRepair.listLater": "全一覧は修復時に保管フォルダーへ保存します。",
+  "brainRepair.list": "全一覧: {file}",
+  "brainRepair.savedDuring": "修復中に保存されたページ {saved} 件はブレインに入っていません。内容は {folder} にあります。",
+  "brainRepair.error.notLocal": "修復できるのは Dock が作った内蔵ブレインだけです。何も変更していません。",
+  "brainRepair.error.otherBrain": "Dock は現在、修復していたものとは別のブレインを使っているため、元に戻していません。修復前のブレインはバックアップ {backup} にあります。",
+  "brainRepair.error.backupDiffers": "バックアップのページ内容がブレインと異なるため、修復しませんでした。"
 }

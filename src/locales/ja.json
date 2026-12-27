@@ -956,6 +956,7 @@
   "harness-plan.foreignPresent": "gbrain-dock が書いていない gbrain の項目があるため、そのまま残します",
   "harness-plan.foreignTable": "gbrain-dock が書いていない [mcp_servers.gbrain] テーブルがあるため、そのまま残します",
   "harness-plan.officialBlock": "gbrain 自身の brain-first ブロックがすでにあります",
+  "harness-plan.takenOut": "このファイルからルールブロックが外されたか、gbrain が書き込みませんでした。このツールで操作したときだけ追加し直します",
   "harness-plan.officialEntry": "[mcp_servers.gbrain] は gbrain setup が作った項目です。gbrain setup codex --remove で削除すると、gbrain-dock が Codex を接続できます",
   "harness-plan.refused": "変更しませんでした: {problem}",
   "harness-plan.noTokenOmp": "MCP トークンがまだありません。先に gbrain-dock setup --apply を実行してください",

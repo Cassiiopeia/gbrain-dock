@@ -956,6 +956,7 @@
   "harness-plan.foreignPresent": "a gbrain entry gbrain-dock did not write is present; left as is",
   "harness-plan.foreignTable": "a [mcp_servers.gbrain] table gbrain-dock did not write is present; left as is",
   "harness-plan.officialBlock": "gbrain's own brain-first block is present",
+  "harness-plan.takenOut": "the rules block was taken out of this file, or gbrain wrote none: it is added again only when you press for this tool",
   "harness-plan.officialEntry": "[mcp_servers.gbrain] is gbrain setup's own entry; remove it with gbrain setup codex --remove before gbrain-dock can wire Codex",
   "harness-plan.refused": "refused: {problem}",
   "harness-plan.noTokenOmp": "no MCP token yet: run gbrain-dock setup --apply first",

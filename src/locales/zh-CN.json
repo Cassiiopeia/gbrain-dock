@@ -956,6 +956,7 @@
   "harness-plan.foreignPresent": "存在并非由 gbrain-dock 写入的 gbrain 条目，保持原样",
   "harness-plan.foreignTable": "存在并非由 gbrain-dock 写入的 [mcp_servers.gbrain] 表，保持原样",
   "harness-plan.officialBlock": "已有 gbrain 自带的 brain-first 段落",
+  "harness-plan.takenOut": "规则块已从此文件中移除，或 gbrain 没有写入。只有在你对此工具执行操作时才会重新添加",
   "harness-plan.officialEntry": "[mcp_servers.gbrain] 是 gbrain setup 创建的条目；先用 gbrain setup codex --remove 删除，gbrain-dock 才能连接 Codex",
   "harness-plan.refused": "已拒绝：{problem}",
   "harness-plan.noTokenOmp": "还没有 MCP 令牌：请先运行 gbrain-dock setup --apply",

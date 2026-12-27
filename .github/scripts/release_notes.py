@@ -16,10 +16,16 @@ import json
 import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 
 # Notes these tools generate by themselves: their links and authors are noise, nobody chose to write them
 GENERATED_BY_OTHER_TOOLS = frozenset({"release-please", "changesets", "github"})
+# Sources written as release notes on purpose: the only ones a version without a CHANGELOG entry may ship
+WRITTEN_AS_NOTES = frozenset({"projectops", "projectops-older", "coderabbit"})
+# Seconds before each retry of a GitHub call that failed for a passing reason
+RETRY_DELAY_SECONDS = (2, 4)
 
 # ------------------------------- Our block ---------------------------------------
 
@@ -39,7 +45,13 @@ _RABBIT_BLOCK_RE = re.compile(
 # Only the real bot writes this inside its block
 _RABBIT_OWN_MARK = "coderabbit-ai-generated"
 _RABBIT_HEADING_RE = re.compile(r"^\s*(?:#+\s*)?summary by coderabbit(?:\.ai)?\s*$", re.IGNORECASE | re.MULTILINE)
-_STORE_NOTES_RE = re.compile(r"<!--\s*projectops:store-notes\s*-->.*?<!--\s*/projectops:store-notes\s*-->", re.DOTALL)
+# Per-language store notes. A forgotten closing marker ends the block at </details>, else before the next
+# projectops marker or at the end, so translations never turn into release notes
+_STORE_NOTES_INNER = r"(?:(?!<!--\s*/?projectops:(?:store|release)-notes).)*"
+STORE_NOTES_CLOSE_RE = re.compile(r"<!--\s*/projectops:store-notes\s*-->")
+STORE_NOTES_RE = re.compile(
+    r"<!--\s*projectops:store-notes\s*-->(?:" + _STORE_NOTES_INNER + "?" + STORE_NOTES_CLOSE_RE.pattern
+    + "|" + _STORE_NOTES_INNER + "?</details>|" + _STORE_NOTES_INNER + ")", re.DOTALL)
 _WHATS_CHANGED_RE = re.compile(r"^#{1,3}\s*what['’]s changed\s*$", re.IGNORECASE | re.MULTILINE)
 _NOTES_TITLE_RE = re.compile("^(#{1,6})\\s*(?:release notes|\ub9b4\ub9ac\uc2a4 \ub178\ud2b8|\ub9b4\ub9ac\uc988 \ub178\ud2b8)\\s*$",
                              re.IGNORECASE | re.MULTILINE)
@@ -57,12 +69,27 @@ def _our_blocks(body: str) -> list[tuple[int, int]]:
     return blocks
 
 
+def _block_texts(body: str) -> list[str]:
+    lines = body.split("\n")
+    return ["\n".join(lines[start + 1:end]) for start, end in _our_blocks(body)]
+
+
+def differing_blocks(body: str | None) -> list[str]:
+    """The texts of our blocks when they do not all say the same; [] otherwise"""
+    texts = _block_texts((body or "").replace("\r\n", "\n"))
+    return texts if len({text.strip() for text in texts}) > 1 else []
+
+
+def has_marker(body: str | None) -> bool:
+    """Any of our marker lines, paired or not: the body holds notes that must not be overwritten blindly"""
+    lines = (body or "").replace("\r\n", "\n").split("\n")
+    return any(_OPEN_LINE_RE.match(line) or _CLOSE_LINE_RE.match(line) for line in lines)
+
+
 def _from_ours(body: str) -> str | None:
-    blocks = _our_blocks(body)
-    if not blocks:
-        return None
-    start, end = blocks[0]
-    return "\n".join(body.split("\n")[start + 1:end])
+    """The notes of our block; None without one, or with two that differ (which is right cannot be told)"""
+    texts = _block_texts(body)
+    return None if not texts or differing_blocks(body) else texts[0]
 
 
 def _from_older_projectops(body: str) -> str | None:
@@ -125,17 +152,22 @@ def read_ours(body: str | None) -> str | None:
 
 def translations(body: str | None) -> str:
     """The per-language store notes blocks of a body, "" without any"""
-    return "\n".join(_STORE_NOTES_RE.findall(body or ""))
+    return "\n".join(STORE_NOTES_RE.findall(body or ""))
 
 
 def without_translations(body: str | None) -> str:
-    return _STORE_NOTES_RE.sub("", body or "").rstrip()
+    return STORE_NOTES_RE.sub("", body or "").rstrip()
 
 
 def read(body: str | None) -> tuple[str, str] | None:
     """(source, notes) of the strongest source that has notes; None when nothing is recognized"""
     text = (body or "").replace("\r\n", "\n")
-    text = _STORE_NOTES_RE.sub("", text)
+    text = STORE_NOTES_RE.sub("", text)
+    # Two different blocks of ours: nothing in the body is used, the ladder writes new notes and publish keeps one block
+    if differing_blocks(text):
+        print("::warning title=Release notes::two different release-notes blocks in the body, so none is used",
+              file=sys.stderr)
+        return None
     for name, reader in SOURCES:
         notes = reader(text)
         if notes is not None and public_notes(notes, should_drop_links=name in GENERATED_BY_OTHER_TOOLS):
@@ -228,8 +260,11 @@ class NotesRefused(ValueError):
 def clean_input(notes: str | None) -> str:
     """The notes inside whatever was handed in (bare notes or an already wrapped body)"""
     text = (notes or "").replace("\r\n", "\n")
-    text = _STORE_NOTES_RE.sub("", text)
+    text = STORE_NOTES_RE.sub("", text)
     lines = text.split("\n")
+    if differing_blocks(text):
+        raise NotesRefused("duplicate_marker", "the notes have two different release-notes blocks",
+                           "write the notes only, without any marker, and run the same command again")
     if _our_blocks(text):
         text = _from_ours(text)
     elif any(_OPEN_LINE_RE.match(line) or _CLOSE_LINE_RE.match(line) for line in lines):
@@ -274,10 +309,27 @@ def _outside_ours(body: str) -> list[str]:
     return [line.strip() for line in lines if line.strip()]
 
 
-def write_and_verify(read_body, write_body, new_block: str, attempts: int = 3) -> bool:
-    """GitHub has no conditional write: merge into the latest body, write, read back; merge again if something went"""
+def dropped_notes_comment(texts: list[str]) -> str:
+    """The PR comment that keeps differing blocks before they are replaced (fenced, so no name is notified)"""
+    copies = "\n\n".join(f"````markdown\n{text.strip()}\n````" for text in texts)
+    return ("The body had two different release-notes blocks, so new notes were written and these two were taken out. "
+            f"They are kept here:\n\n{copies}")
+
+
+def write_and_verify(read_body, write_body, new_block: str, attempts: int = 3, save_dropped=None) -> bool:
+    """GitHub has no conditional write: merge into the latest body, write, read back; merge again if something went
+
+    save_dropped(comment text) keeps differing blocks elsewhere first; without it, or when it fails, the body is left alone
+    """
+    saved: list[str] = []
     for _ in range(attempts):
         before = read_body() or ""
+        differing = differing_blocks(before)
+        if differing and differing != saved:
+            if save_dropped is None:
+                return False
+            save_dropped(dropped_notes_comment(differing))
+            saved = differing
         merged = upsert(before, new_block)
         if merged != before.replace("\r\n", "\n"):
             write_body(merged)
@@ -290,14 +342,25 @@ def write_and_verify(read_body, write_body, new_block: str, attempts: int = 3) -
 
 # ------------------------------- Command line -------------------------------------
 
-def _pull_request(repo: str, number: int, data: dict | None = None) -> dict:
+def _pull_request(repo: str, number: int, data: dict | None = None, *, comment: str | None = None) -> dict:
+    """GET or PATCH the pull request; comment posts that text on it instead"""
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+    resource, method = f"pulls/{number}", "GET" if data is None else "PATCH"
+    if comment is not None:
+        resource, method, data = f"issues/{number}/comments", "POST", {"body": comment}
     request = urllib.request.Request(
-        f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/{repo}/pulls/{number}",
-        data=None if data is None else json.dumps(data).encode("utf-8"), method="GET" if data is None else "PATCH",
+        f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/{repo}/{resource}",
+        data=None if data is None else json.dumps(data).encode("utf-8"), method=method,
         headers={"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)
+    for delay in (*RETRY_DELAY_SECONDS, None):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.load(response)
+        except OSError as error:
+            is_refused = isinstance(error, urllib.error.HTTPError) and error.code < 500 and error.code != 429
+            if delay is None or is_refused:
+                raise
+            time.sleep(delay)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -330,11 +393,17 @@ def main(argv: list[str] | None = None) -> int:
     except NotesRefused as refused:
         print(json.dumps({"ok": False, "code": refused.code, "reason": refused.reason, "next": refused.next_step}))
         return 1
-    is_kept = write_and_verify(
-        lambda: _pull_request(args.repo, args.pr).get("body"),
-        lambda body: _pull_request(args.repo, args.pr, {"body": body}), new_block)
+    # The notes are still in the notes file, so the release goes on when GitHub cannot be reached
+    try:
+        is_kept = write_and_verify(
+            lambda: _pull_request(args.repo, args.pr).get("body"),
+            lambda body: _pull_request(args.repo, args.pr, {"body": body}), new_block,
+            save_dropped=lambda text: _pull_request(args.repo, args.pr, comment=text))
+        failure = "the PR body kept changing"
+    except (OSError, ValueError) as error:
+        is_kept, failure = False, f"GitHub did not answer ({error})"
     if not is_kept:
-        print("::warning title=Release notes::the PR body kept changing; check that the notes are still in it",
+        print(f"::warning title=Release notes::{failure}; check that the notes are still in the PR body",
               file=sys.stderr)
     print(json.dumps({"ok": True, "kept": is_kept}))
     return 0

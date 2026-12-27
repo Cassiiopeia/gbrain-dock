@@ -185,10 +185,22 @@ export function outsideAddress(brainDir: string, env: Env): OutsideAddress | nul
   return null;
 }
 
+/** An address that names several hosts ("one:5432,two:5432"), written once per host. */
+function perHost(url: string): string[] {
+  const [, before = "", hosts = "", after = ""] = /^([a-z]+:\/\/(?:[^/?#]*@)?)([^/?#@]*)(.*)$/is.exec(url) ?? [];
+  return hosts.includes(",") ? hosts.split(",").map((host) => `${before}${host}${after}`) : [url];
+}
+
+/** For comparing only: the places of an address in one key, in any order; null when one of them cannot be read. */
+function placesKey(url: string, env: Env): string | null {
+  const keys = perHost(url).map((one) => keyOf(one, env));
+  return keys.includes(null) ? null : [...new Set(keys)].sort().join(",");
+}
+
 /** Whether two addresses name one database; one that cannot be read equals nothing. */
 export function isSamePlace(a: string, b: string, env: Env): boolean {
-  const [first, second] = [targetOf(a, env), targetOf(b, env)];
-  return !!first && !!second && keyOfTarget(first) === keyOfTarget(second);
+  const key = placesKey(a, env);
+  return key !== null && key === placesKey(b, env);
 }
 
 /** gbrain is waiting for the person about the variable this process has: nothing that writes into the brain folder is started. */
@@ -235,7 +247,8 @@ function supabaseProject(url: string): string | null {
 function hasPassword(url: string, env: Env): boolean {
   if (env.PGPASSWORD) return true;
   try {
-    const read = readUrl(url);
+    // Several hosts share one login
+    const read = readUrl(perHost(url)[0]!);
     return !!(read.password || read.searchParams.get("password"));
   } catch {
     return false;

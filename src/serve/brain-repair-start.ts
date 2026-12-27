@@ -5,7 +5,7 @@ import { isAddressHeld } from "../core/database-address.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
 import { gbrainLockProbe, type LockProbe } from "../onboarding/brain-discovery.ts";
-import { countRepair, findOutsideSources, isRepairable } from "../onboarding/brain-repair-find.ts";
+import { findOutsideSources, isRepairable } from "../onboarding/brain-repair-find.ts";
 import { readRepair, writeRepair } from "../onboarding/brain-repair-record.ts";
 import { endUnfinished } from "../onboarding/brain-repair-run.ts";
 import { existingGbrainServerHold } from "../onboarding/existing-gbrain-hold.ts";
@@ -30,6 +30,7 @@ export async function repairAtStart(ctx: Ctx, probe: LockProbe = gbrainLockProbe
     writeRepair(ctx, record ? { ...record, hasUnreachable: false } : { phase: "none" });
     return null;
   }
-  writeRepair(ctx, { phase: "found", sources: found.sources, hasUnreachable: found.hasUnreachable, counts: await countRepair(ctx, gbrain, found.sources) });
+  // Counted when the card is first shown: that reads every page, too long to hold a start back for
+  writeRepair(ctx, { phase: "found", sources: found.sources, hasUnreachable: found.hasUnreachable });
   return `${found.sources.length} source folders of this brain are still in the folder it was copied from`;
 }

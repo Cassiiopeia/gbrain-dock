@@ -20,6 +20,9 @@ export function brainRepairCard(record: RepairRecord): BrainRepairCard | null {
   if (phase === "putBackFailed") return card([m("brainRepair.putBack", { backup: record.backup ?? "" }), cause], [button("put-back", "back")]);
   if (phase === "done") return card([m("brainRepair.done", { ...counts, kept: record.kept ?? "" }), m("brainRepair.oldSame"), counts.stale ? m("brainRepair.staleDone", { stale: counts.stale }) : null, away], [button("dismiss", "close")]);
   const sources = (record.sources ?? []).map((source) => m("brainRepair.source", { source: source.id, from: source.from, to: source.to }));
+  // Not counted yet: the card follows the count by itself
+  if (!record.counts && !record.reason) return { ...card([...sources, m("brainRepair.counting")], [button("later", "later")]), isRunning: true };
+  if (!record.counts) return card([...sources, cause, m("brainRepair.oldRead")], [button("run", "run"), button("later", "later")]);
   return card(
     [...sources, m("brainRepair.plan", { files: counts.files }), counts.differ ? m("brainRepair.differ", { differ: counts.differ }) : null, counts.onlyOld ? m("brainRepair.onlyOld", { onlyOld: counts.onlyOld }) : null, counts.stale ? m("brainRepair.stale", { stale: counts.stale }) : null, away, m("brainRepair.oldRead")],
     [button("run", "run"), button("later", "later")],

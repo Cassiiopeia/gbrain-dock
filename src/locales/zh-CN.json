@@ -1153,5 +1153,6 @@
   "brainRepair.staleDone": "已删除或已改名页面的文件（{stale} 个）也保存在那里。",
   "brainRepair.unreachable": "现在找不到的来源文件夹（例如在未连接的驱动器上）会在下次启动时再次检查。",
   "brainRepair.kept": "未完成的修复留下的文件在 {kept}。",
-  "brainRepair.error.brainInUse": "大脑正在被其他程序（{program}）打开。请关闭后按“还原大脑”。"
+  "brainRepair.error.brainInUse": "大脑正在被其他程序（{program}）打开。请关闭后按“还原大脑”。",
+  "brainRepair.counting": "正在统计修复时要复制和保存的内容…… 大脑暂时无法使用。"
 }

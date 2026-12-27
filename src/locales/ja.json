@@ -1153,5 +1153,6 @@
   "brainRepair.staleDone": "削除または名前変更したページのファイル {stale} 個もそこに保管しました。",
   "brainRepair.unreachable": "今見つからないソースフォルダー（接続されていないドライブなど）は、次回の起動時にもう一度確認します。",
   "brainRepair.kept": "完了しなかった修復のファイルは {kept} にあります。",
-  "brainRepair.error.brainInUse": "ブレインは別のプログラム（{program}）で開かれています。閉じてから「ブレインを元に戻す」を押してください。"
+  "brainRepair.error.brainInUse": "ブレインは別のプログラム（{program}）で開かれています。閉じてから「ブレインを元に戻す」を押してください。",
+  "brainRepair.counting": "修復でコピー・保管する内容を数えています… 少しの間ブレインは使えません。"
 }

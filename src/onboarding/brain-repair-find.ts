@@ -129,10 +129,12 @@ export function isLostByCopy(pages: Map<string, string>, from: string, to: strin
   return inCopy !== meaning(page) && inCopy !== meaning(readFileSync(join(from, name), "utf8"));
 }
 
-export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<RepairCounts> {
+export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<{ counts: RepairCounts; pages: number }> {
+  let total = 0;
   const counts: RepairCounts = { files: 0, differ: 0, onlyOld: 0, stale: 0 };
   for (const source of sources) {
     const pages = await exportPages(gbrain, ctx, source.id);
+    total += pages.size;
     for (const path of listFiles(source.from, () => false)) {
       const name = relative(source.from, path);
       counts.files++;
@@ -143,5 +145,14 @@ export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: Repai
     counts.onlyOld += (await strayPages(gbrain, source.id, pages, source.from)).filter((name) => !sameBytes(join(source.from, name), join(source.to, name))).length;
     if (existsSync(source.to)) counts.stale += (await strayPages(gbrain, source.id, pages, source.to)).filter((name) => !existsSync(join(source.from, name))).length;
   }
-  return counts;
+  return { counts, pages: total };
 }
+
+/**
+ * How long the repair keeps the brain away, in whole minutes; 0 for less than one. From two measured runs, about
+ * 32 s for a handful of pages and 120 s for 3,000.
+ */
+export const repairMinutes = (pages: number): number => {
+  const seconds = 32 + (pages * (120 - 32)) / 3000;
+  return seconds < 60 ? 0 : Math.ceil(seconds / 60);
+};

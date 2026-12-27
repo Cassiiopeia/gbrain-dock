@@ -1123,7 +1123,6 @@
   "brainRepair.title.putBackFailed": "ブレインを元に戻せませんでした",
   "brainRepair.title.done": "ブレインは自分のフォルダーに書き込むようになりました",
   "brainRepair.source": "ソース「{source}」: ページファイルが {to} ではなく {from} に書き込まれています。",
-  "brainRepair.plan": "修復すると、ブレインをバックアップしたあと、元のフォルダーの {files} 個のファイルを取り込み、すべてのページファイルをデータベースの内容に合わせます。",
   "brainRepair.differ": "{differ} 個のページファイルはデータベースと内容が異なります。データベースを正とし、以前のファイルは保管します。",
   "brainRepair.onlyOld": "{onlyOld} 個のファイルは元のフォルダーにしかありません。そのまま残し、コピーを保管します。ブレインには追加しません。",
   "brainRepair.oldRead": "元のフォルダーは読み取るだけです。修復中はブレインを使えません。",
@@ -1154,5 +1153,11 @@
   "brainRepair.unreachable": "今見つからないソースフォルダー（接続されていないドライブなど）は、次回の起動時にもう一度確認します。",
   "brainRepair.kept": "完了しなかった修復のファイルは {kept} にあります。",
   "brainRepair.error.brainInUse": "ブレインは別のプログラム（{program}）で開かれています。閉じてから「ブレインを元に戻す」を押してください。",
-  "brainRepair.counting": "修復でコピー・保管する内容を数えています… 少しの間ブレインは使えません。"
+  "brainRepair.plan": "修復するとブレインをバックアップしたあと、元のフォルダーの {files} 個のファイルを取り込み、すべてのページファイルをデータベースの内容に合わせます。",
+  "brainRepair.counting": "何が変わるか確認するため、ブレインを一時停止しています…",
+  "brainRepair.cancel": "キャンセル",
+  "brainRepair.goOn": "続ける",
+  "brainRepair.minutes": "約 {minutes} 分間ブレインは使えません。",
+  "brainRepair.underMinute": "1 分未満の間ブレインは使えません。",
+  "brainRepair.progress": "{done} / {total}"
 }

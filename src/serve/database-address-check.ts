@@ -114,7 +114,7 @@ async function folderPagesOf(ctx: Ctx): Promise<number | null> {
 }
 
 /**
- * Copies a count left behind when its process was killed, each holding the memory: removed from this run folder, unless
+ * Copies a count, or an export of a brain repair, left behind when its process was killed, each holding the memory: removed from this run folder, unless
  * the process that made one is still running. A link is not a copy and is left alone.
  */
 export function removeLeftCounts(stateDir: string, log: (line: string) => void): void {

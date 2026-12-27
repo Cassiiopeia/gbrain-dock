@@ -52,6 +52,9 @@ interface Drift {
   failed: unknown[];
 }
 
+/** Files copied between two lines of progress on the screen. */
+const PROGRESS_EVERY = 100;
+
 /** Pages named in one command line. */
 const SLUGS_PER_RUN = 50;
 
@@ -68,7 +71,7 @@ async function fileDrift(deps: RepairDeps, ctx: Ctx, source: string, names: stri
 const groups = (names: string[]) => Array.from({ length: Math.ceil(names.length / SLUGS_PER_RUN) }, (_, at) => names.slice(at * SLUGS_PER_RUN, (at + 1) * SLUGS_PER_RUN));
 
 /** One source: the old files into the copy, gbrain's transfer, then the database's text over what differs. */
-async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept: string, counts: RepairCounts, onStep: (step: RepairStep) => void): Promise<void> {
+async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept: string, counts: RepairCounts, onStep: (step: RepairStep) => void, onProgress: (done: number, total: number) => void): Promise<void> {
   const gbrain = deps.runner(ctx);
   onStep("read");
   const before = await exportPages(gbrain, ctx, source.id);
@@ -77,12 +80,15 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
   onStep("copy");
   mkdirSync(source.to, { recursive: true });
   counts.files += olds.length;
-  for (const name of olds) {
-    if (!isLostByCopy(before, source.from, source.to, name)) continue;
-    keep(join(source.to, name), join(kept, source.id, "replaced-in-copy", name));
-    counts.differ++;
+  for (const [at, name] of olds.entries()) {
+    if (isLostByCopy(before, source.from, source.to, name)) {
+      keep(join(source.to, name), join(kept, source.id, "replaced-in-copy", name));
+      counts.differ++;
+    }
+    mkdirSync(dirname(join(source.to, name)), { recursive: true });
+    cpSync(join(source.from, name), join(source.to, name));
+    if ((at + 1) % PROGRESS_EVERY === 0 || at + 1 === olds.length) onProgress(at + 1, olds.length);
   }
-  cpSync(source.from, source.to, { recursive: true });
   // gbrain takes over a folder only with exactly the files of the old one: what the copy alone has goes to the kept folder
   const strays = new Set(await strayPages(gbrain, source.id, before, source.to));
   for (const path of listFiles(source.to, () => false)) {
@@ -111,7 +117,8 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
     keep(join(source.from, name), join(kept, source.id, name));
     counts.differ++;
   }
-  for (const names of groups(different)) {
+  for (const [at, names] of groups(different).entries()) {
+    onProgress(at * SLUGS_PER_RUN, different.length);
     const drift = await fileDrift(deps, ctx, source.id, names);
     if (drift.affected) await fileDrift(deps, ctx, source.id, names, drift.preview_hash);
   }
@@ -167,7 +174,7 @@ export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: Repai
   const gbrain = deps.runner(ctx);
   let record: RepairRecord = { ...readRepair(ctx)!, phase: "running", step: "backup", isChanging: false, reason: undefined };
   const step = (next: RepairStep) => {
-    record = { ...record, step: next, isChanging: record.isChanging || next === "copy" };
+    record = { ...record, step: next, progress: undefined, isChanging: record.isChanging || next === "copy" };
     // Written before the step runs
     writeRepair(ctx, record);
     onStep(next);
@@ -185,9 +192,13 @@ export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: Repai
     record = { ...record, backup: backup.name, kept };
     // What was really copied and kept, in place of what was counted beforehand
     const counts: RepairCounts = { files: 0, differ: 0, onlyOld: 0, stale: 0 };
-    for (const source of found.sources) await moveSource(ctx, deps, source, kept, counts, step);
+    const progress = (done: number, total: number) => {
+      record = { ...record, progress: { done, total } };
+      writeRepair(ctx, record);
+    };
+    for (const source of found.sources) await moveSource(ctx, deps, source, kept, counts, step, progress);
     record.counts = counts;
-    record = { ...record, phase: "done", step: undefined, isChanging: false };
+    record = { ...record, phase: "done", step: undefined, progress: undefined, isChanging: false };
     writeRepair(ctx, record);
     return record;
   } catch (error) {

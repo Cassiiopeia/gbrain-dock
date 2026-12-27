@@ -32,7 +32,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     undoRecommended: () => impl.undoRecommended(),
     dismissRecommended: () => impl.dismissRecommended(),
     forgetRecommendedUndo: () => impl.forgetRecommendedUndo(),
-    getBrainRepair: () => impl.getBrainRepair(),
+    getBrainRepair: (isAsking) => impl.getBrainRepair(isAsking),
     pressBrainRepair: (action) => impl.pressBrainRepair(action),
     getBackups: () => impl.getBackups(),
     createBackup: () => impl.createBackup(),

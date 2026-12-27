@@ -2,10 +2,13 @@
 import { apiFetch, esc, runAction, withBusy } from "../core.js";
 
 let isPutOff = false;
+// Pressed and not answered yet: a page that is loaded again starts from the plain card
+let isAsking = false;
+let timer = 0;
 
 export async function mountBrainRepair(slot, signal) {
   if (!slot || isPutOff) return;
-  const card = await apiFetch("/api/brain-repair").catch(() => null);
+  const card = await apiFetch(`/api/brain-repair${isAsking ? "?asking=1" : ""}`).catch(() => null);
   if (signal.aborted || !slot.isConnected) return;
   slot.innerHTML = card ? cardHtml(card) : "";
   slot.querySelectorAll("[data-repair]").forEach((button) =>
@@ -16,11 +19,14 @@ export async function mountBrainRepair(slot, signal) {
         slot.innerHTML = "";
         return;
       }
+      if (action === "check") isAsking = true;
+      if (action === "cancel" || action === "run") isAsking = false;
       void withBusy(button, () => runAction(`/api/brain-repair/${action}`)).then(() => mountBrainRepair(slot, signal));
     }),
   );
   // The server is down while it runs: the card follows the steps itself
-  if (card?.isRunning) setTimeout(() => void mountBrainRepair(slot, signal), 2000);
+  clearTimeout(timer);
+  if (card?.isRunning) timer = setTimeout(() => void mountBrainRepair(slot, signal), 2000);
 }
 
 function cardHtml(card) {

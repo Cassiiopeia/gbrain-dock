@@ -6,7 +6,7 @@ import type { BackupViewMethods } from "./types-backup.ts";
 
 export function backupMethods(calls: EngineCalls): BackupViewMethods {
   return {
-    getBrainRepair: async () => brainRepairCard(await calls.call("GET", "/brain-repair")),
+    getBrainRepair: async (isAsking) => brainRepairCard(await calls.call("GET", "/brain-repair"), isAsking),
     pressBrainRepair: (action) => calls.call("POST", `/brain-repair/${action}`, {}),
     getBackups: () => calls.call("GET", "/backup"),
     createBackup: () => calls.call("POST", "/backup/create", {}),

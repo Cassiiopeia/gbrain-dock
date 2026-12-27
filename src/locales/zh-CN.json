@@ -1123,7 +1123,6 @@
   "brainRepair.title.putBackFailed": "无法将大脑还原",
   "brainRepair.title.done": "大脑现在写入自己的文件夹",
   "brainRepair.source": "来源“{source}”：页面文件写到了 {from}，而不是 {to}。",
-  "brainRepair.plan": "修复会先备份大脑，然后从原文件夹复制 {files} 个文件，并让每个页面文件与数据库内容一致。",
   "brainRepair.differ": "有 {differ} 个页面文件与数据库内容不同。以数据库为准，原文件会保留。",
   "brainRepair.onlyOld": "有 {onlyOld} 个文件只在原文件夹中。它们保留原处并另存一份副本，不会加入大脑。",
   "brainRepair.oldRead": "原文件夹只会被读取。修复期间无法使用大脑。",
@@ -1154,5 +1153,11 @@
   "brainRepair.unreachable": "现在找不到的来源文件夹（例如在未连接的驱动器上）会在下次启动时再次检查。",
   "brainRepair.kept": "未完成的修复留下的文件在 {kept}。",
   "brainRepair.error.brainInUse": "大脑正在被其他程序（{program}）打开。请关闭后按“还原大脑”。",
-  "brainRepair.counting": "正在统计修复时要复制和保存的内容…… 大脑暂时无法使用。"
+  "brainRepair.plan": "修复会先备份大脑，然后从原文件夹复制 {files} 个文件，并让每个页面文件与数据库内容一致。",
+  "brainRepair.counting": "为检查会有哪些改动，大脑已暂时停止……",
+  "brainRepair.cancel": "取消",
+  "brainRepair.goOn": "继续",
+  "brainRepair.minutes": "大约 {minutes} 分钟内无法使用大脑。",
+  "brainRepair.underMinute": "不到 1 分钟内无法使用大脑。",
+  "brainRepair.progress": "{done} / {total}"
 }

@@ -1123,7 +1123,6 @@
   "brainRepair.title.putBackFailed": "브레인을 되돌리지 못했어요",
   "brainRepair.title.done": "이제 브레인이 자기 폴더에 써요",
   "brainRepair.source": "소스 \"{source}\": 페이지 파일이 {to}에 안 들어가고 {from}에 써지고 있어요.",
-  "brainRepair.plan": "고치기를 누르면 브레인을 백업한 뒤, 원래 폴더의 파일 {files}개를 가져오고 모든 페이지 파일을 데이터베이스 내용에 맞춰요.",
   "brainRepair.differ": "페이지 파일 {differ}개는 데이터베이스와 내용이 달라요. 데이터베이스를 따르고, 예전 파일은 보관해요.",
   "brainRepair.onlyOld": "파일 {onlyOld}개는 원래 폴더에만 있어요. 거기 그대로 두고 복사본을 보관해요. 브레인에 넣지는 않아요.",
   "brainRepair.oldRead": "원래 폴더는 읽기만 해요. 고치는 동안에는 브레인을 쓸 수 없어요.",
@@ -1154,5 +1153,11 @@
   "brainRepair.unreachable": "지금 찾을 수 없는 소스 폴더(연결되지 않은 드라이브 등)는 다음에 시작할 때 다시 확인해요.",
   "brainRepair.kept": "끝내지 못한 고치기의 파일은 {kept}에 있어요.",
   "brainRepair.error.brainInUse": "브레인이 다른 프로그램({program})에서 열려 있어요. 닫은 뒤 브레인 되돌리기를 눌러 주세요.",
-  "brainRepair.counting": "고치면 무엇을 복사하고 보관할지 세고 있어요… 잠시 브레인을 쓸 수 없어요."
+  "brainRepair.plan": "고치면 브레인을 백업한 뒤, 원래 폴더의 파일 {files}개를 가져오고 모든 페이지 파일을 데이터베이스 내용에 맞춰요.",
+  "brainRepair.counting": "무엇이 바뀌는지 확인하려고 브레인을 잠시 멈췄어요…",
+  "brainRepair.cancel": "취소",
+  "brainRepair.goOn": "계속",
+  "brainRepair.minutes": "약 {minutes}분 동안 브레인을 쓸 수 없어요.",
+  "brainRepair.underMinute": "1분이 안 되는 동안 브레인을 쓸 수 없어요.",
+  "brainRepair.progress": "{done} / {total}"
 }

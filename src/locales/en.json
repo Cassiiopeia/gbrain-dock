@@ -1123,7 +1123,6 @@
   "brainRepair.title.putBackFailed": "The brain could not be put back",
   "brainRepair.title.done": "The brain now writes into its own folder",
   "brainRepair.source": "Source \"{source}\": page files go to {from}, not into {to}.",
-  "brainRepair.plan": "A repair backs up the brain, then copies {files} files from the old folder into it and makes every page file say what the database says.",
   "brainRepair.differ": "Page files that say something else than the database: {differ}. The database wins and the old files are kept.",
   "brainRepair.onlyOld": "Files only in the old folder: {onlyOld}. They stay there and a copy is kept. They are not added to the brain.",
   "brainRepair.oldRead": "The old folder is only read. The brain cannot be used while the repair runs.",
@@ -1154,5 +1153,11 @@
   "brainRepair.unreachable": "A source folder that cannot be found now, for example on a drive that is not connected, is looked at again at a later start.",
   "brainRepair.kept": "Files from the unfinished repair are in {kept}.",
   "brainRepair.error.brainInUse": "The brain is open in another program ({program}). Close it, then press Put the brain back.",
-  "brainRepair.counting": "Counting what a repair would copy and keep… The brain cannot be used for a moment."
+  "brainRepair.plan": "Repairing backs up the brain, then copies {files} files from the old folder into it and makes every page file say what the database says.",
+  "brainRepair.counting": "The brain is stopped for a moment to check what a repair would change…",
+  "brainRepair.cancel": "Cancel",
+  "brainRepair.goOn": "Go on",
+  "brainRepair.minutes": "The brain cannot be used for about {minutes} min.",
+  "brainRepair.underMinute": "The brain cannot be used for less than a minute.",
+  "brainRepair.progress": "{done} / {total}"
 }

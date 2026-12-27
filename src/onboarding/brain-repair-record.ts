@@ -27,12 +27,22 @@ export interface RepairCounts {
   stale: number;
 }
 
+/** What the count after the first press found; kept by the running app only. */
+export interface RepairCheck {
+  isCounting: boolean;
+  counts?: RepairCounts;
+  pages?: number;
+  reason?: string;
+}
+
 export interface RepairRecord {
   /** none: looked at, nothing to repair. */
   phase: "none" | "found" | "running" | "failed" | "putBackFailed" | "done";
   sources?: RepairSource[];
   counts?: RepairCounts;
   step?: RepairStep;
+  /** How far the present step is, for the steps that count what they do. */
+  progress?: { done: number; total: number };
   /** Set from the copy on: until the repair ends, a cut or a failure puts the brain back from the backup. */
   isChanging?: boolean;
   backup?: string;

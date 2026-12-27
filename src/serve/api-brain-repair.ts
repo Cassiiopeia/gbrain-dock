@@ -9,6 +9,7 @@ import { m } from "../core/i18n.ts";
 import { countRepair, isRepairable } from "../onboarding/brain-repair-find.ts";
 import { readRepair, writeRepair, type RepairCheck, type RepairRecord } from "../onboarding/brain-repair-record.ts";
 import { endUnfinished, runRepair } from "../onboarding/brain-repair-run.ts";
+import { withRepairNotice } from "./maintenance-notice.ts";
 import type { RouteHandler } from "./api-system.ts";
 
 interface BrainRepairRouteDeps {
@@ -28,7 +29,7 @@ export function brainRepairRoutes(deps: BrainRepairRouteDeps): Record<string, Ro
     check = { isCounting: true };
     const job = startAction(ctx, "brain.repair-count", {});
     void deps
-      .runJob("check what a repair of the copied brain would do", () => countRepair(ctx, makeGbrainRunner(ctx), record.sources!))
+      .runJob("check what a repair of the copied brain would do", () => withRepairNotice(() => countRepair(ctx, makeGbrainRunner(ctx), record.sources!)))
       .then((found) => {
         check = { isCounting: false, ...found };
         job.done();
@@ -50,7 +51,7 @@ export function brainRepairRoutes(deps: BrainRepairRouteDeps): Record<string, Ro
     writeRepair(ctx, { ...record, phase: "running", step: "backup" });
     const job = startAction(ctx, "brain.repair", { sources: record.sources?.map((source) => source.id).join(", ") ?? "" });
     void deps
-      .runJob(label, () => task(ctx))
+      .runJob(label, () => withRepairNotice(() => task(ctx)))
       .then((ended) => (ended.phase === "done" ? job.done() : job.fail(new Error(ended.reason))))
       .catch((error: unknown) => job.fail(error))
       .finally(() => (isBusy = false));

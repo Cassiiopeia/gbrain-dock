@@ -33,6 +33,7 @@ const REFUSALS: Record<string, string> = {
   bun_not_found: "engine-calls.noGbrain",
   up_to_date: "engine-calls.upToDate",
   tool_in_use: "engine-calls.toolInUse",
+  shared_database: "engine-calls.sharedDatabase",
   no_backup: "engine-calls.noBackup",
   gbrain_files_in_use: "engine-calls.filesInUse",
 };

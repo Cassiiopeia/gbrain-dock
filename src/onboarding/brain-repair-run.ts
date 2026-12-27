@@ -3,8 +3,8 @@
 // Every file the database does not have is kept in a dated folder. Run with the server stopped.
 // Until it ends, the backup taken first is the way back.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 import { createBackup, type BackupDeps } from "../backup/create.ts";
 import { backupFolder, BRAIN_PART } from "../backup/store.ts";
 import { brainDir } from "../core/brain.ts";
@@ -83,26 +83,32 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
     counts.differ++;
   }
   cpSync(source.from, source.to, { recursive: true });
-  // The brain's folder holds no page file its database does not know: gbrain refuses such a folder, or reads it later
-  for (const name of await strayPages(gbrain, source.id, before, source.to)) {
-    const isOld = olds.includes(name);
-    const to = join(kept, source.id, isOld ? "" : "not-in-brain", name);
-    mkdirSync(dirname(to), { recursive: true });
-    // The copy's file, never the old folder's
-    renameSync(join(source.to, name), unused(to));
-    counts[isOld ? "onlyOld" : "stale"]++;
+  // gbrain takes over a folder only with exactly the files of the old one: what the copy alone has goes to the kept folder
+  const strays = new Set(await strayPages(gbrain, source.id, before, source.to));
+  for (const path of listFiles(source.to, () => false)) {
+    const name = relative(source.to, path);
+    if (olds.includes(name) || name.split(sep).some((part) => part.startsWith("."))) continue;
+    // A page deleted or renamed since the import, or one whose file the old folder lost
+    keep(path, join(kept, source.id, strays.has(name) ? "not-in-brain" : "replaced-in-copy", name));
+    rmSync(path);
+    if (strays.has(name)) counts.stale++;
   }
   onStep("switch");
   await transferSource(gbrain, source.id, source.to);
   const bound = await sourceFolderOf(gbrain, source.id);
   if (bound !== null && within(source.to, bound) === null) throw new Error(`${source.id}: still recorded outside the copy`);
   onStep("compare");
+  // Files only the old folder has: they stay there, and the copy just made of them goes to the kept folder
+  for (const name of await strayPages(gbrain, source.id, before, source.to)) {
+    keep(join(source.to, name), join(kept, source.id, name));
+    rmSync(join(source.to, name));
+    counts.onlyOld++;
+  }
   // Every page is compared here; gbrain then writes the database's text over each file that does not say it
   const different = differing(before, source.to);
   for (const name of different) {
-    const file = [source.from, source.to].find((folder) => existsSync(join(folder, name)));
-    if (!file) continue;
-    keep(join(file, name), join(kept, source.id, name));
+    if (!existsSync(join(source.from, name))) continue;
+    keep(join(source.from, name), join(kept, source.id, name));
     counts.differ++;
   }
   for (const names of groups(different)) {

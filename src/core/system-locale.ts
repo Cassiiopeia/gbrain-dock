@@ -30,8 +30,8 @@ export function readSystemLocale(platform: NodeJS.Platform, env: Record<string, 
   return env.LC_ALL || env.LC_MESSAGES || env.LANG || "";
 }
 
-/** The display language Windows shows the person, or "" when it does not say. PowerShell's Get-UICulture leaves out every
- *  language the console's code page cannot draw, so on a Windows installed in English it answers en-US for Korean, Japanese and Chinese. */
+/** The display language Windows shows the person, or "" when it does not say. PowerShell's Get-UICulture was seen to
+ *  answer en-US on a Windows installed in English after its display language had become Korean, Japanese or Chinese. */
 function readWindowsDisplayLanguage(): string {
   try {
     const { symbols, close } = dlopen("kernel32.dll", { GetUserPreferredUILanguages: { args: [FFIType.u32, FFIType.ptr, FFIType.ptr, FFIType.ptr], returns: FFIType.i32 } });

@@ -34,11 +34,6 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bun run build
-      - name: The answer of the call alone (for the pull request)
-        shell: bash
-        run: |
-          sed 's/^function readWindows/export &/' src/core/system-locale.ts > src/core/only-here.ts
-          bun -e 'import { readWindowsDisplayLanguage as read } from "./src/core/only-here.ts"; console.log("ANSWER", JSON.stringify(read()))'
       - name: Install the language and skip Edge's welcome pages
         shell: powershell
         run: |
@@ -46,16 +41,3 @@ jobs:
           Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
           Install-Language ${{ matrix.computer }} -ExcludeFeatures | Format-Table | Out-String
       - run: bun scripts/e2e-local-page.ts --exe dist/gbrain-dock.exe --shots shots --languages ${{ matrix.computer }}=${{ matrix.page }}
-      - name: What PowerShell answers with an English and with an Asian code page
-        if: always()
-        shell: cmd
-        run: |
-          for %%p in (437 932 936 949 65001) do (chcp %%p & powershell -NoProfile -Command "(Get-UICulture).Name")
-      - name: Pictures for the pull request
-        if: always()
-        shell: bash
-        run: |
-          for picture in shots/*.png; do
-            powershell -NoProfile -Command "Add-Type -A System.Drawing; \$i=[Drawing.Image]::FromFile((Resolve-Path '$picture')); \$i.Save('$PWD/small.jpg'.Replace('/d/','D:/'), [Drawing.Imaging.ImageFormat]::Jpeg)"
-            echo "PICTURE $picture"; base64 < small.jpg | tr -d '\r' | fold -w 4000 | sed 's/^/B64 /'
-          done

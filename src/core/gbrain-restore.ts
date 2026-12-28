@@ -29,6 +29,8 @@ export interface RestoreOptions {
   remove?: (path: string) => void;
   /** Given: the replaced brain folder is not deleted, and this is told where it is. */
   onReplacedBrainKept?: (path: string) => void;
+  /** Told where the replaced brain is when the pages could not be compared: it stays then, whoever restores. */
+  onNotCompared?: (replacedBrain: string) => void;
 }
 
 /** Copy a folder as it is: relative links stay relative, so nothing points back into the source. */
@@ -150,7 +152,7 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
   const isBuiltInCopy = copyConfig.state === "ok" && copyConfig.value.engine === "pglite" && existsSync(join(brainCopy, "brain.pglite")) && !(databaseOutside(manifest.brainDir, copyConfig.value) && databaseOutside(replaced?.folder ?? manifest.brainDir, copyConfig.value));
   const missing = isBuiltInCopy ? missingDatabaseFile(brainCopy) : null;
   if (missing) throw new Error(m("brain.restore.databaseIncomplete", { from: brainCopy, missing }));
-  const expected = isBuiltInCopy ? await countCopyPages(ctx, brainCopy, opts.runnerFor ?? makeGbrainRunner) : null;
+  let expected = isBuiltInCopy ? await countCopyPages(ctx, brainCopy, opts.runnerFor ?? makeGbrainRunner) : null;
   const brainLive = replaced?.folder ?? manifest.brainDir;
   const parts = [
     ...(isPackageIncluded ? [{ source: join(dir, "package"), live: manifest.globalDir }] : []),
@@ -158,6 +160,7 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
   ];
   if (!parts.length) throw new Error(m("rare.emptyBackup", { dir }));
   const swaps: Swap[] = [];
+  let isCompared = !isBuiltInCopy;
   // A linked brain without its folder was cut off by an earlier restore (folderToReplace refuses every other missing
   // one); an empty folder is what a failed retry of it, or the person, left there
   const wasCutBefore = isBrainIncluded && isLink(manifest.brainDir) && (!existsSync(brainLive) || isEmptyFolder(brainLive));
@@ -176,10 +179,13 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
     }
     // Read check
     if (isBrainIncluded && !(await canReadBrain(ctx, gbrain))) throw new Error(m("rare.restoredUnreadable"));
+    // The gbrain of a failed update may be missing or not answer: the one just put back can count its own brain
+    if (isBuiltInCopy && expected === null) expected = await countCopyPages(ctx, brainCopy, opts.runnerFor ?? makeGbrainRunner);
     const found = expected === null ? null : await countPagesInPlace(gbrain);
     // The two counts come from two gbrain versions: they may differ or the older one may not answer. Only pages that
     // were there and are all gone refuse the way back
     if (expected !== null && expected > 0 && found === 0) throw new Error(m("brain.restore.countMismatch", { expected: String(expected), found: "0" }));
+    if (expected !== null && found !== null) isCompared = true;
   } catch (e) {
     // Back to the folders as they were; the reason is rethrown with what could not be undone
     const left = await undoSwaps(swaps, move, remove);
@@ -196,10 +202,11 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
     }
     throw new Error([errorMessage(e), ...left].join("; "), { cause: e });
   }
-  // Verified: the set-aside copies can go, except a brain the caller keeps
+  // Verified: the set-aside copies can go, except a brain the caller keeps or one the restored brain was not compared with
   for (const { live, aside } of swaps) {
     if (!aside) continue;
-    if (live === brainLive && opts.onReplacedBrainKept) opts.onReplacedBrainKept(aside);
+    if (live === brainLive && !isCompared) opts.onNotCompared?.(aside);
+    if (live === brainLive && (opts.onReplacedBrainKept || !isCompared)) opts.onReplacedBrainKept?.(aside);
     else discardCopy(ctx, aside, remove);
   }
   // The brain the cut restore set aside stays; said here too, since this run had nothing to set aside

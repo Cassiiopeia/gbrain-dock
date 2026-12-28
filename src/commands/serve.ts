@@ -9,7 +9,7 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { isAutostartEnabled, readAutostartChoice, setAutostart, type RegRunner } from "../core/autostart.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
-import type { Ctx } from "../core/context.ts";
+import { withSavedConfig, type Ctx } from "../core/context.ts";
 import { moveLegacyDefaultDocsFolder } from "../core/docs-default.ts";
 import { uiUrl } from "../core/endpoints.ts";
 import { isTrayOff } from "../core/headless.ts";
@@ -138,6 +138,8 @@ async function attachTray(ctx: Ctx, sup: Supervisor, deps: ServeDeps): Promise<v
   const hints = trayHints(ctx, tray, log);
   hints.firstRun();
   const refresh = setInterval(() => {
+    // Reads the saved language: with no window open nothing else notices a change made on the command line
+    withSavedConfig(ctx);
     const next = current();
     // The web UI and `gbrain-dock autostart` record every change in autostart.json; reading it is cheaper than reg.exe.
     const recorded = readAutostartChoice(ctx)?.enabled;

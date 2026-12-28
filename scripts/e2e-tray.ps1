@@ -2,7 +2,7 @@
 param([string]$Tooltip, [string]$Picture)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase, System.Windows.Forms, System.Drawing
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -47,10 +47,13 @@ if (-not $icon) {
 }
 Click-At $icon 0x0008 0x0010
 Start-Sleep -Seconds 2
-$isMenuItem = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem)
-foreach ($window in $root.FindAll([System.Windows.Automation.TreeScope]::Children, $everything)) {
-  if ($window.Current.ClassName -notlike 'WindowsForms*') { continue }
-  foreach ($c in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $isMenuItem)) { Write-Output $c.Current.Name }
+# The menu opens above the pointer and to its left. Its items are read where they show: the menu is no window of its own in the tree
+$at = [System.Windows.Forms.Cursor]::Position
+$seen = @()
+for ($up = 4; $up -lt 220; $up += 6) {
+  $c = [System.Windows.Automation.AutomationElement]::FromPoint((New-Object System.Windows.Point(($at.X - 70), ($at.Y - $up))))
+  if ($c.Current.ControlType -eq [System.Windows.Automation.ControlType]::MenuItem -and $seen -notcontains $c.Current.Name) { $seen += $c.Current.Name; Write-Output $c.Current.Name }
+  elseif ($c.Current.ControlType -ne [System.Windows.Automation.ControlType]::MenuItem) { [Console]::Error.WriteLine("at $up : $($c.Current.ControlType.ProgrammaticName) $($c.Current.ClassName)") }
 }
 if ($Picture) {
   $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen

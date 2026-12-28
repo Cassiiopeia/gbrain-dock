@@ -51,4 +51,8 @@ jobs:
       - run: bun run build
         env:
           GBRAIN_DOCK_TARGET: bun-darwin-arm64
+      # The app carries this library beside the program; built and signed here as scripts/package-macos.sh does without an identity
+      - run: bash scripts/build-pgvector-mac.sh pgvector && codesign --force --sign - pgvector/vector.dylib
       - run: bun scripts/e2e.ts --exe dist/gbrain-dock --only cut-move
+        env:
+          GBRAIN_DOCK_PGVECTOR_DIR: ${{ github.workspace }}/pgvector

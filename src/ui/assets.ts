@@ -73,6 +73,7 @@ import viewsFirstRunJs from "../../assets/ui/views/first-run.js" with { type: "t
 import viewsFlowJs from "../../assets/ui/views/flow.js" with { type: "text" };
 import viewsLegacyNoticeJs from "../../assets/ui/views/legacy-notice.js" with { type: "text" };
 import viewsWriterOwnerNoticeJs from "../../assets/ui/views/writer-owner-notice.js" with { type: "text" };
+import viewsWaitingSavesNoticeJs from "../../assets/ui/views/waiting-saves-notice.js" with { type: "text" };
 import viewsGbrainApplyJs from "../../assets/ui/views/gbrain-apply.js" with { type: "text" };
 import viewsGbrainResultJs from "../../assets/ui/views/gbrain-result.js" with { type: "text" };
 import viewsInstallPanelJs from "../../assets/ui/views/install-panel.js" with { type: "text" };
@@ -111,6 +112,7 @@ import viewsSetRowsJs from "../../assets/ui/views/set-rows.js" with { type: "tex
 import viewsCustomSetupLockJs from "../../assets/ui/views/custom-setup-lock.js" with { type: "text" };
 import viewsSettingsRecommendedJs from "../../assets/ui/views/settings-recommended.js" with { type: "text" };
 import viewsSettingsBackupJs from "../../assets/ui/views/settings-backup.js" with { type: "text" };
+import viewsSettingsImportUndoJs from "../../assets/ui/views/settings-import-undo.js" with { type: "text" };
 import viewsFirstSetupStorageJs from "../../assets/ui/views/first-setup-storage.js" with { type: "text" };
 import viewsSettingsDatabaseReturnJs from "../../assets/ui/views/settings-database-return.js" with { type: "text" };
 import viewsPostgresChoiceJs from "../../assets/ui/views/postgres-choice.js" with { type: "text" };
@@ -216,6 +218,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/flow.js": { body: text(viewsFlowJs), contentType: JS },
   "/views/legacy-notice.js": { body: text(viewsLegacyNoticeJs), contentType: JS },
   "/views/writer-owner-notice.js": { body: text(viewsWriterOwnerNoticeJs), contentType: JS },
+  "/views/waiting-saves-notice.js": { body: text(viewsWaitingSavesNoticeJs), contentType: JS },
   "/views/gbrain-apply.js": { body: text(viewsGbrainApplyJs), contentType: JS },
   "/views/gbrain-result.js": { body: text(viewsGbrainResultJs), contentType: JS },
   "/views/install-panel.js": { body: text(viewsInstallPanelJs), contentType: JS },
@@ -259,6 +262,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/custom-setup-lock.js": { body: text(viewsCustomSetupLockJs), contentType: JS },
   "/views/settings-recommended.js": { body: text(viewsSettingsRecommendedJs), contentType: JS },
   "/views/settings-backup.js": { body: text(viewsSettingsBackupJs), contentType: JS },
+  "/views/settings-import-undo.js": { body: text(viewsSettingsImportUndoJs), contentType: JS },
   "/views/first-setup-storage.js": { body: text(viewsFirstSetupStorageJs), contentType: JS },
   "/views/settings-database-return.js": { body: text(viewsSettingsDatabaseReturnJs), contentType: JS },
   "/views/postgres-choice.js": { body: text(viewsPostgresChoiceJs), contentType: JS },

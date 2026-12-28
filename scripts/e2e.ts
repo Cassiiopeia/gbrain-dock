@@ -12,6 +12,7 @@
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
 import { updateBackup } from "./e2e-update-backup.ts";
+import { waitingSaves } from "./e2e-waiting-saves.ts";
 import { boxLogs, keepLogs } from "./e2e-logs.ts";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -276,6 +277,8 @@ const cases: Record<string, () => Promise<void>> = {
   },
 
   "team-brain": () => teamBrain({ sandbox, removeSandbox, configure, install, run, healthy, maintain, check, stateDir }),
+
+  "waiting-saves": () => waitingSaves({ sandbox, removeSandbox, configure, install, run, healthy, check, stateDir }),
 
   async "model-down"() {
     const box = sandbox("modeldown");

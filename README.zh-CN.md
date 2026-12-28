@@ -249,6 +249,7 @@ curl -fsSL https://raw.githubusercontent.com/Cassiiopeia/gbrain-dock/main/script
 
 - GBrain-Dock 只修改和删除自己添加的内容，不会动你自己建立的连接或手动修改过的文件。
 - 修改文件前会备份到 `~/.gbrain-dock/backups/`。
+- 更新 gbrain 之前，会先把 brain 复制到 `~/.gbrain-dock/backups/`（使用 PostgreSQL 时为转储）。如果无法复制，例如磁盘已满，则不做任何更改，并在界面上说明原因。这些自动备份只保留最近两个（PostgreSQL 为三个）；您自己创建的备份不计数，也不会被删除。GBrain-Dock 自身的更新不会改动 brain。
 - gbrain 服务和管理页面只监听 `127.0.0.1`。
 - 密钥不会被打印或写入日志。报告漏洞请见 [SECURITY.md](SECURITY.md)。
 

@@ -105,6 +105,8 @@ export interface SystemStatus {
   serverState: ServiceHealth;
   /** The gbrain server is starting (after an update, a restart or a stopped maintenance run): shown as "starting", not as a problem. */
   serverStarting?: boolean;
+  /** A gbrain server GBrain-Dock does not run answers on the port: shown as reachable, with no start or restart button. */
+  isServerReachedOnly?: boolean;
   onboardingCompleted: boolean;
   isRestoreNeeded?: boolean;
   isBrainConfigDamaged?: boolean;
@@ -348,8 +350,8 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   getGbrainUpdate(): Promise<GbrainUpdateState>;
   checkGbrainUpdate(): Promise<GbrainUpdateState>;
   updateGbrainSettings(patch: { autoUpdate?: boolean; channel?: string; checkIntervalHours?: number }): Promise<GbrainUpdateState>;
-  /** isBusyConfirmed: go on although an AI tool called gbrain in the last minutes (the engine answers code tool_in_use first). */
-  applyGbrainUpdate(request?: { isBusyConfirmed?: boolean; isDatabaseBackupSkipped?: boolean }): Promise<GbrainUpdateState>;
+  /** isBusyConfirmed: go on although an AI tool called gbrain in the last minutes (the engine answers code tool_in_use first). isSharedDatabaseConfirmed: the same for code shared_database. */
+  applyGbrainUpdate(request?: { isBusyConfirmed?: boolean; isSharedDatabaseConfirmed?: boolean; isDatabaseBackupSkipped?: boolean }): Promise<GbrainUpdateState>;
   rollbackGbrainUpdate(): Promise<GbrainUpdateState>;
   getSettings(): Promise<SettingsView>;
   /** The language model: current choice, connection test with form values, save (config, key, brain). */

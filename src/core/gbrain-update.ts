@@ -271,6 +271,12 @@ export function userInstallHold(): Pick<GbrainUpdateState, "autoHold" | "autoHol
   return { autoHold, autoHoldSaid: m("shown.hold.userInstall"), autoHoldWhy: { code: "userInstall" } };
 }
 
+/** The brain is in a database other devices may use: the reason it is not updated by itself. */
+export function sharedDatabaseHold(): Pick<GbrainUpdateState, "autoHold" | "autoHoldSaid" | "autoHoldWhy"> {
+  const autoHold = "the brain is in a PostgreSQL database that other devices may use, and an update changes it for all of them; press Update to do it";
+  return { autoHold, autoHoldSaid: m("shown.hold.sharedDatabase"), autoHoldWhy: { code: "sharedDatabase" } };
+}
+
 /** The state with updateAvailable and autoHold recomputed against what is installed now. */
 export function withAvailability(state: GbrainUpdateState, now: Date = new Date()): GbrainUpdateState {
   const latestForChannel = state.latest && state.latest.ref === state.channel ? state.latest : null;

@@ -1,5 +1,56 @@
 [
   {
+    "version": "0.43.7",
+    "date": "2026-12-28",
+    "entries": [
+      {
+        "kind": "improved",
+        "text": {
+          "en": "A database that other devices may use is no longer updated automatically; GBrain-Dock asks you first.",
+          "ko": "다른 기기도 함께 쓸 수 있는 데이터베이스는 자동으로 업데이트하지 않고, 먼저 물어봅니다.",
+          "zh-CN": "如果数据库可能与其他设备共用，更新 gbrain 前会先询问您，不再自动更新。",
+          "ja": "ほかのデバイスも使っている可能性のあるデータベースは自動で更新せず、先に確認します。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A gbrain server that answers through a port forward is no longer shown as stopped.",
+          "ko": "포트 포워딩으로 연결된 gbrain 서버를 꺼져 있다고 표시하지 않습니다.",
+          "zh-CN": "通过端口转发连接的 gbrain 服务器不再显示为已停止。",
+          "ja": "ポート転送でつながる gbrain サーバーを、停止中と表示しなくなりました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A brain whose database address is set outside its settings file can be backed up.",
+          "ko": "데이터베이스 주소를 설정 파일 밖에 둔 브레인도 백업됩니다.",
+          "zh-CN": "数据库地址设置在配置文件之外的大脑也可以备份。",
+          "ja": "データベースのアドレスを設定ファイルの外に置いたブレインもバックアップできます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "An AI tool's rules you removed yourself are not written back automatically.",
+          "ko": "직접 지운 AI 도구의 규칙을 자동으로 다시 써 넣지 않습니다.",
+          "zh-CN": "您自己删除的 AI 工具规则不会再被自动写回。",
+          "ja": "自分で削除した AI ツールのルールを、自動で書き戻さなくなりました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When the brain is paused for maintenance, omp and pi say so.",
+          "ko": "브레인이 점검 중이면 omp와 pi에도 그렇게 나옵니다.",
+          "zh-CN": "大脑因维护而暂停时，omp 和 pi 会说明原因。",
+          "ja": "ブレインがメンテナンスで止まっているとき、omp と pi にもその旨が表示されます。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.43.6",
     "date": "2026-12-27",
     "entries": [

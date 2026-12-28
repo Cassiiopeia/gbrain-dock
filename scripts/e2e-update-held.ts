@@ -102,12 +102,13 @@ export async function updateHeld({ sandbox, removeSandbox, configure, install, r
     });
     check(failed.state === "rolled_back" && failed.failedPhase === "install", "the install fails and the version before is put back");
     check(!existsSync(marker), "nothing is left half done");
+    // The doctor asks the network too
+    between.state.mode = "open";
     await healthy(box);
     check(JSON.stringify(await version()) === installed, "the same gbrain is installed");
     check((await pages()) === before, "the pages are the same");
 
     console.log("  the network is back");
-    between.state.mode = "open";
     check((await update()).state === "updated", "the same update goes through");
     check((await pages()) === before, "the pages are the same");
   } finally {

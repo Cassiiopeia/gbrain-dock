@@ -1,0 +1,59 @@
+name: Brain repair
+
+# Repairs a brain that the published 0.43.3 imported, with file names spelled otherwise than the copy's (scripts/e2e-brain-repair.ts).
+on:
+  pull_request:
+    paths: ["src/onboarding/brain-repair*", "src/core/source-relocate.ts", "src/core/brain-rebind.ts", "scripts/e2e-brain-repair.ts", ".github/workflows/e2e-brain-repair.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-brain-repair-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  brain-repair:
+    name: brain-repair (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASED: "0.43.3"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+        env:
+          GBRAIN_DOCK_TARGET: ${{ runner.os == 'macOS' && 'bun-darwin-arm64' || 'bun-windows-x64' }}
+      - name: Download the released program
+        run: |
+          base="https://github.com/${{ github.repository }}/releases/download/v$RELEASED"
+          mkdir released && cd released
+          if [ "$RUNNER_OS" = Windows ]; then file=gbrain-dock.exe; else file="GBrain-Dock-$RELEASED-macos-arm64.dmg"; fi
+          curl -fsSLO "$base/$file" && curl -fsSLO "$base/$file.sha256"
+          if [ "$RUNNER_OS" = Windows ]; then sha256sum -c "$file.sha256"; else
+            shasum -a 256 -c "$file.sha256"
+            hdiutil attach -nobrowse -readonly -mountpoint mounted "$file"
+            cp -R mounted/*.app . && hdiutil detach mounted
+          fi
+      - name: Import with the released program, repair with this one
+        run: |
+          # A path without links: macOS's own temp folder is one
+          mkdir -p "$RUNNER_TEMP/boxes"
+          if [ "$RUNNER_OS" = Windows ]; then program=dist/gbrain-dock.exe; released=released/gbrain-dock.exe; else
+            export TMPDIR="$RUNNER_TEMP/boxes"
+            program=dist/gbrain-dock
+            released=$(find released/*.app/Contents/MacOS -type f -name gbrain-dock)
+          fi
+          bun scripts/e2e.ts --exe "$program" --published "$released" --only brain-repair

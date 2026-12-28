@@ -91,6 +91,23 @@ export async function opsRoute(api: EngineAdapter, method: string, pathname: str
     case "POST /api/recommended/forget":
       await readBody<Record<string, never>>();
       return { data: await api.forgetRecommendedUndo() };
+    case "GET /api/brain-repair":
+      return { data: await api.getBrainRepair(query.get("asking") === "1") };
+    case "POST /api/brain-repair/run":
+      await readBody<Record<string, never>>();
+      return { data: await api.pressBrainRepair("run") };
+    case "POST /api/brain-repair/check":
+      await readBody<Record<string, never>>();
+      return { data: await api.pressBrainRepair("check") };
+    case "POST /api/brain-repair/cancel":
+      await readBody<Record<string, never>>();
+      return { data: await api.pressBrainRepair("cancel") };
+    case "POST /api/brain-repair/put-back":
+      await readBody<Record<string, never>>();
+      return { data: await api.pressBrainRepair("put-back") };
+    case "POST /api/brain-repair/dismiss":
+      await readBody<Record<string, never>>();
+      return { data: await api.pressBrainRepair("dismiss") };
     case "GET /api/backup":
       return { data: await api.getBackups() };
     case "POST /api/backup/create":

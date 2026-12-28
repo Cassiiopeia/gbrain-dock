@@ -69,7 +69,7 @@ export interface EngineApiDeps {
   ctx: Ctx;
   token: string;
   queue: MaintenanceQueue;
-  server: Pick<GbrainServer, "snapshot">;
+  server: Pick<GbrainServer, "snapshot"> & Partial<Pick<GbrainServer, "waitingSaves">>;
   ollama?: Pick<OllamaService, "start" | "stop" | "status" | "snapshot">;
   maintenance?: Pick<MaintenanceRunner, "start" | "status" | "cancel" | "ingestWhenFree" | "retrySummaryFailures">;
   /** Import of past conversations (absent: those routes answer not_implemented). */
@@ -168,7 +168,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...systemRoutes({ ctx: deps.ctx, requestCtx, reg: deps.reg, shutdown: deps.shutdown }),
     ...ollamaRoutes({ requestCtx, queue, needOllama, ollama: deps.ollama, fetch: deps.fetch }),
     ...embeddingRoutes({ requestCtx, queue, ollama: deps.ollama }),
-    ...databaseRoutes({ requestCtx, runJob: (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result, issueToken: issueMcpToken, reconnectTools: requireHarnessReconnected }),
+    ...databaseRoutes({ requestCtx, waitingSaves: deps.server.waitingSaves, runJob: (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result, issueToken: issueMcpToken, reconnectTools: requireHarnessReconnected }),
     ...backupRoutes({ requestCtx, runJob: (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result, issueToken: issueMcpToken, reconnectTools: requireHarnessReconnected }),
     ...updateRoutes({ requestCtx, loadUpdate: deps.loadUpdate, selfUpdate: deps.selfUpdate }),
     ...docsDiscoverRoutes({ requestCtx, fetch: deps.fetch, discover: deps.discover }),

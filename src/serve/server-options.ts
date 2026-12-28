@@ -1,5 +1,6 @@
 // Options of the gbrain server supervisor (GbrainServer): timing, injectable dependencies and the port conflict message.
 
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { m } from "../core/i18n.ts";
 import { saidMessage } from "../core/said.ts";
@@ -101,13 +102,15 @@ export function serveCommand(ctx: Ctx, port: number, where: { bun: string; cli: 
   const saved = withSavedConfig(ctx);
   const admin = readAdminToken(saved.config.gbrain.adminTokenFile);
   if (admin.error) log.write("gbrain-dock", admin.error);
-  log.setKnownSecrets([key, admin.token, databasePassword(saved)]);
+  // Without a token of the user, one that lives as long as this server: it is only for reading how many saves wait
+  const adminToken = admin.token ?? randomBytes(32).toString("hex");
+  log.setKnownSecrets([key, adminToken, databasePassword(saved)]);
   log.rotateIfLarge();
   const extra: Record<string, string> = {};
   Object.assign(extra, gbrainLlmEnv(saved.config, key));
-  if (admin.token) extra.GBRAIN_ADMIN_BOOTSTRAP_TOKEN = admin.token;
+  extra.GBRAIN_ADMIN_BOOTSTRAP_TOKEN = adminToken;
   const env = withBunOnPath(gbrainEnv(saved, extra), where.bun);
-  return { saved, env, cmd: [where.bun, where.cli, "serve", "--http", "--port", String(port), "--bind", ctx.config.bind, "--suppress-bootstrap-token"] };
+  return { saved, env, adminToken, cmd: [where.bun, where.cli, "serve", "--http", "--port", String(port), "--bind", ctx.config.bind, "--suppress-bootstrap-token"] };
 }
 
 /** The stored LLM API key; none readable starts gbrain without a provider key (gbrain reports the missing key itself). */

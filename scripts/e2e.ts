@@ -15,6 +15,7 @@ import { aiPrograms } from "./e2e-ai-programs.ts";
 import { brainRepair } from "./e2e-brain-repair.ts";
 import { cuts } from "./e2e-cuts.ts";
 import { cutChanges } from "./e2e-cut-changes.ts";
+import { diagMove } from "./diag-move.ts";
 import { diagStops } from "./diag-stops.ts";
 import { cutMoves } from "./e2e-cut-move.ts";
 import { pressedSetup, pressedUndo } from "./e2e-pressed.ts";
@@ -365,6 +366,7 @@ if (flag("--real")) {
 if (only?.includes("ai-programs")) cases["ai-programs"] = () => aiPrograms(all);
 // A gbrain of one's own, sessions that are no conversation and updates on a dead network (.github/workflows/e2e-follow-up.yml)
 if (flag("--real") && only?.includes("own-gbrain")) cases["own-gbrain"] = () => ownGbrain(all);
+if (only?.includes("diag-move")) cases["diag-move"] = () => diagMove(all);
 if (only?.includes("diag-stops")) cases["diag-stops"] = () => diagStops(all);
 if (only?.includes("cut-move")) cases["cut-move"] = () => cutMoves(all);
 if (only?.includes("skipped-sessions")) cases["skipped-sessions"] = () => skippedSessions(all);

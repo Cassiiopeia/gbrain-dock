@@ -9,6 +9,8 @@ import type { Box } from "./e2e.ts";
 export async function diagStops(h: any): Promise<void> {
   const box: Box = h.sandbox("diag");
   await h.configure(box);
+  const { writeFileSync } = await import("node:fs");
+  for (let i = 1; i <= 40; i++) writeFileSync(join(h.docsDir(box), `page-${i}.md`), `# page ${i}\n\nmade-up text ${i}\n`);
   await h.install(box);
   await h.run(box, []);
   await h.healthy(box);
@@ -23,7 +25,7 @@ export async function diagStops(h: any): Promise<void> {
   const read = () => runner.run(["list", "--limit", "500"], { timeoutMs: 60_000, env: { GBRAIN_PGLITE_WAL_REPAIR: "off" } });
   const first = await read();
   console.log(`first read: exit ${first.exitCode} ${first.stdout.trim().split("\n").length}`);
-  cpSync(data, clean, { recursive: true });
+  cpSync(data, clean, { recursive: true, filter: (from) => !from.endsWith(".sock") });
   const restore = () => {
     rmSync(data, { recursive: true, force: true });
     cpSync(clean, data, { recursive: true });

@@ -46,7 +46,7 @@ function kill(pids: number[]): void {
 }
 
 /** A brain of forty pages in this folder, and what the cases need of it. */
-async function brainIn(home: string, { exe, configure, install, run, healthy, maintain, stop, check, docsDir, stateDir }: Helpers) {
+export async function brainIn(home: string, { exe, configure, install, run, healthy, maintain, stop, check, docsDir, stateDir }: Helpers) {
   const box = { home, real: false, exe };
   const state = stateDir(box);
   const call = async (method: string, path: string, body?: unknown): Promise<any> => {
@@ -143,7 +143,7 @@ async function brainIn(home: string, { exe, configure, install, run, healthy, ma
   };
   const cutPower = () => kill(processesOf(home));
   const endDatabase = () => kill(processesOf(home, (command) => /\bpostgres\b.* -D /.test(command)));
-  return { box, state, start, view, ended, engine, samePages, move, moveBack, at, settle, cutPower, endDatabase };
+  return { box, state, start, stop: () => stop(box), view, ended, engine, samePages, move, moveBack, at, settle, cutPower, endDatabase };
 }
 
 type Brain = Awaited<ReturnType<typeof brainIn>>;

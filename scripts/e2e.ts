@@ -5,8 +5,7 @@
 //   --published <exe> --previous <exe> --shots <folder>      the removal case: the released exe, the one before it, where screenshots go
 //   --only brain-repair --published <0.43.3 program>         the repair of a brain that 0.43.3 imported (Windows, macOS)
 //   --only <name,name>                                       run some cases
-//   --only network-folder                                    documents chosen by a network path (Windows)
-//   --only documents-in-use                                  another program holds the documents (Windows)
+//   --only network-folder, documents-in-use                  documents on a network path, or held by another program (Windows)
 //
 // The language model is a stand-in served by this script, so no model is downloaded. gbrain itself is installed for real.
 // --real writes to the user profile and the registry. It runs only with GBRAIN_DOCK_E2E_REAL=1 and refuses when an install,
@@ -16,6 +15,7 @@ import { aiPrograms } from "./e2e-ai-programs.ts";
 import { brainRepair } from "./e2e-brain-repair.ts";
 import { cuts } from "./e2e-cuts.ts";
 import { cutChanges } from "./e2e-cut-changes.ts";
+import { cutMoves } from "./e2e-cut-move.ts";
 import { pressedSetup, pressedUndo } from "./e2e-pressed.ts";
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
@@ -364,6 +364,7 @@ if (flag("--real")) {
 if (only?.includes("ai-programs")) cases["ai-programs"] = () => aiPrograms(all);
 // A gbrain of one's own, sessions that are no conversation and updates on a dead network (.github/workflows/e2e-follow-up.yml)
 if (flag("--real") && only?.includes("own-gbrain")) cases["own-gbrain"] = () => ownGbrain(all);
+if (only?.includes("cut-move")) cases["cut-move"] = () => cutMoves(all);
 if (only?.includes("skipped-sessions")) cases["skipped-sessions"] = () => skippedSessions(all);
 if (only?.includes("update-held")) cases["update-held"] = () => updateHeld(all);
 // Waits a quarter of an hour (.github/workflows/e2e-repair-rests.yml)

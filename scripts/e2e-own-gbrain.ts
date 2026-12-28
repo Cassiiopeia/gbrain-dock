@@ -6,6 +6,8 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeCtx } from "../src/core/context.ts";
+import { EXISTING_GBRAIN_JOBS } from "../src/onboarding/existing-gbrain-choice.ts";
+import { keepLogs } from "./e2e-logs.ts";
 import type { Helpers } from "./e2e-network-folder.ts";
 import type { Box } from "./e2e.ts";
 
@@ -48,6 +50,14 @@ export async function ownGbrain({ exe, configure, install, run, healthy, maintai
     check(!steps.some((step: any) => step.id === "gbrain-install"), "no second gbrain is planned");
     await install(box);
     check(!existsSync(packageDir), "none is installed either");
+
+    // Nothing touches the person's gbrain before they answered on the screen about it
+    const { data: { checks } } = await run(box, ["doctor"], { allowFail: true });
+    check(checks.filter((item: any) => !item.ok).map((item: any) => item.id).join() === "server", "only the server is off, until the person says how to use it");
+    const { uiPort } = JSON.parse(readFileSync(join(stateDir(box), "run", "serve.json"), "utf8"));
+    const headers = { "x-gbrain-dock-token": readFileSync(join(stateDir(box), "run", "ui-token"), "utf8").trim(), "content-type": "application/json" };
+    const answer: any = await (await fetch(`http://127.0.0.1:${uiPort}/api/v1/existing-gbrain/choose`, { method: "POST", headers, body: JSON.stringify({ choice: "use-as-is", jobs: EXISTING_GBRAIN_JOBS }) })).json();
+    console.log(`    answered "use it as it is": ${JSON.stringify(answer.data ?? answer).slice(0, 700)}`);
     await healthy(box);
     const last = await maintain(box);
     check(!last.issues.length && last.steps.some((step: any) => step.name === "import" && step.result === "ok"), `documents are imported with it (${last.issues.join("; ") || "no problems"})`);
@@ -68,6 +78,9 @@ export async function ownGbrain({ exe, configure, install, run, healthy, maintai
     check(!existsSync(join(programDir, "gbrain-dock.exe")), "GBrain-Dock is removed");
     check(cloned() === before, "the clone is as it was");
     console.log(`    after the removal: ${must(["cmd.exe", "/c", "gbrain", "--version"])}`);
+  } catch (error) {
+    await keepLogs(home, stateDir(box));
+    throw error;
   } finally {
     await stop(box);
     try {

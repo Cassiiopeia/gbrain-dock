@@ -64,8 +64,7 @@ export async function ownGbrain({ exe, configure, install, run, healthy, maintai
     const last = await maintain(box);
     check(!last.issues.length && last.steps.some((step: any) => step.name === "import" && step.result === "ok"), `documents are imported with it (${last.issues.join("; ") || "no problems"})`);
 
-    const { port } = JSON.parse(readFileSync(join(stateDir(box), "config.json"), "utf8"));
-    const health = await (await fetch(`http://127.0.0.1:${port}/health`)).text();
+    const health = await (await fetch(`http://127.0.0.1:${makeCtx().config.port}/health`)).text();
     console.log(`    the server: ${health.slice(0, 200)}`);
     const servers = must(["powershell.exe", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'cli\\.ts.* serve' } | ForEach-Object { $_.CommandLine }"]);
     console.log(`    started as: ${servers}`);

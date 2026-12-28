@@ -255,14 +255,16 @@ export class GbrainUpdater {
     return this.deps.reapplyHarness ? this.deps.reapplyHarness(ctx, harnessBefore) : reapplyHarness(ctx, harnessBefore, { harnessSnapshot: snapshot });
   }
 
-  private async restoreAfterFailure(ctx: Ctx, backup: GbrainBackup, steps: string[], harnessBefore: string): Promise<string | null> {
+  private async restoreAfterFailure(ctx: Ctx, backup: GbrainBackup, steps: string[], harnessBefore: string, onBrainKept?: (path: string) => void): Promise<string | null> {
     this.setPhase("restore", steps);
+    let keptBrain: string | null = null;
     try {
       await this.deps.server.stop({ maintenance: true });
-      const rebind = await restoreBackup(ctx, backup, { gbrain: this.runner(ctx) });
+      const rebind = await restoreBackup(ctx, backup, { gbrain: this.runner(ctx), onNotCompared: (path) => (keptBrain = path) });
       clearInProgressMarker(ctx);
       discardCopy(ctx, backup.dir);
-      steps.push(`restored ${backup.manifest.build.version ?? "previous"} from backup${rebind ? ` (${rebind})` : ""}`);
+      if (keptBrain) onBrainKept?.(keptBrain);
+      steps.push(`restored ${backup.manifest.build.version ?? "previous"} from backup${rebind ? ` (${rebind})` : ""}${keptBrain ? `; its pages could not be counted, so the replaced brain stays at ${keptBrain}` : ""}`);
       // The new version may have rewritten gbrain's blocks and hooks already: run the restored version's setup again.
       // A failure here is reported and does not undo the restore.
       try {
@@ -326,8 +328,9 @@ export class GbrainUpdater {
       const reason = errorMessage(e);
       const failedPhase = this.progress?.phase ?? null;
       steps.push(`failed: ${reason}`);
-      const restoreError = await this.restoreAfterFailure(ctx, backup, steps, job.harnessBefore);
-      return { ...result(restoreError ? "failed" : "rolled_back", restoreError ? `${reason}; ${restoreError}` : reason), failedPhase, unrestoredDatabaseBackup: backup.databaseBackupName };
+      let replacedBrainDir: string | null = null;
+      const restoreError = await this.restoreAfterFailure(ctx, backup, steps, job.harnessBefore, (path) => (replacedBrainDir = path));
+      return { ...result(restoreError ? "failed" : "rolled_back", restoreError ? `${reason}; ${restoreError}` : reason), failedPhase, replacedBrainDir, unrestoredDatabaseBackup: backup.databaseBackupName };
     }
     finishUpdate(ctx, { ref: job.latest.ref, commit: job.latest.commit, version: to.version, installedAt: ctx.now().toISOString() }, job.isUserRequested);
     this.setPhase("done", steps);

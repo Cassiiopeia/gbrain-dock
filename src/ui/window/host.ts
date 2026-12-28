@@ -1,5 +1,5 @@
 // `gbrain-dock ui-window`: the management window itself. A WebView2 window (through the webview library embedded in gbrain-dock.exe)
-// showing the web UI of `gbrain-dock serve`; the page carries its own session token, so the window only navigates to it.
+// showing the web UI of `gbrain-dock serve`; the window opens it with a one-time code (ui/session.ts).
 // One window per state folder: a second start brings the open one to the front and exits. Closing the window ends
 // only this process; gbrain-dock serve and its tray icon keep running.
 
@@ -23,6 +23,7 @@ import {
   writeWindowState,
 } from "./state.ts";
 import { m } from "../../core/i18n.ts";
+import { withSessionCode } from "../session.ts";
 
 /** Window title in the current language. */
 export function windowTitle(): string {
@@ -139,7 +140,8 @@ export async function runWindowHost(ctx: Ctx, url: string): Promise<HostResult> 
     }
   });
   view.init(`window.${APP_WINDOW_FLAG} = true;\n${SAVE_SCRIPT}`);
-  view.navigate(url);
+  // The code goes into the window only: the record and the log keep the plain address
+  view.navigate(await withSessionCode(ctx, url));
 
   const record = { pid: process.pid, hwnd, mode: "webview2" as const, url, startedAt: ctx.now().toISOString() };
   writeWindowRecord(ctx, record);

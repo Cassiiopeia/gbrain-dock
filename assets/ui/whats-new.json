@@ -1,5 +1,74 @@
 [
   {
+    "version": "0.44.2",
+    "date": "2026-12-28",
+    "entries": [
+      {
+        "kind": "improved",
+        "text": {
+          "en": "If a brain you copied earlier still writes its page files into the old folder, the dashboard says so. Press Repair and it is backed up first, then repaired.",
+          "ko": "예전에 복사해 온 브레인이 아직 원래 폴더에 파일을 쓰고 있으면 대시보드에서 알려 줍니다. 고치기를 누르면 백업한 뒤 고칩니다.",
+          "zh-CN": "如果以前复制来的大脑仍把页面文件写入原文件夹，仪表板会提示您。按“修复”后会先备份再修复。",
+          "ja": "以前コピーしたブレインがまだ元のフォルダーにファイルを書き込んでいると、ダッシュボードで知らせます。「修復する」を押すと、バックアップしてから修復します。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "Only a page opened from GBrain-Dock itself can control it. A copied address no longer works.",
+          "ko": "GBrain-Dock에서 연 화면만 GBrain-Dock을 조작할 수 있습니다. 주소를 복사해 열면 동작하지 않습니다.",
+          "zh-CN": "只有从 GBrain-Dock 打开的页面才能操作它。复制的地址不再有效。",
+          "ja": "GBrain-Dock から開いた画面だけが操作できます。コピーしたアドレスでは動きません。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "The tray menu follows a language change at once.",
+          "ko": "언어를 바꾸면 트레이 메뉴도 바로 바뀝니다.",
+          "zh-CN": "更改语言后，托盘菜单会立即随之更改。",
+          "ja": "言語を変えると、トレイメニューもすぐに変わります。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "If the PC turned off during a gbrain update, the next start waits until the earlier version is back instead of reporting that it failed.",
+          "ko": "gbrain 업데이트 중에 PC가 꺼졌어도, 다시 켤 때 실패했다고 하지 않고 이전 버전으로 되돌릴 때까지 기다립니다.",
+          "zh-CN": "如果电脑在更新 gbrain 时关机，下次启动会等待恢复到之前的版本，而不再提示启动失败。",
+          "ja": "gbrain の更新中に PC の電源が切れても、次の起動では失敗と表示せず、前のバージョンに戻るまで待ちます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A gbrain you installed yourself is now found when its folder name has a space in it, and it starts as soon as you choose to connect AI tools to the app.",
+          "ko": "직접 설치한 gbrain이 이름에 띄어쓰기가 있는 폴더에 있어도 찾아서 쓰고, AI 도구를 앱에 연결하도록 켜면 바로 시작합니다.",
+          "zh-CN": "您自行安装的 gbrain 即使位于名称含空格的文件夹中，也能被找到并使用；开启将 AI 工具连接到应用后会立即启动。",
+          "ja": "自分でインストールした gbrain が、名前に空白のあるフォルダーにあっても見つけて使い、AIツールをアプリに接続する設定をオンにするとすぐに始まります。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "On a Windows installed in English and switched to another language, the first screen is now in that language too.",
+          "ko": "영어로 설치한 윈도우를 한국어로 바꿔 쓰고 있어도 첫 화면이 한국어로 나옵니다.",
+          "zh-CN": "在以英语安装后切换为中文的 Windows 上，首个界面现在也会显示中文。",
+          "ja": "英語でインストールして日本語に切り替えた Windows でも、最初の画面が日本語で表示されます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When a gbrain update fails and the earlier version is put back, the pages are counted again, so a backup that lost pages is not used.",
+          "ko": "gbrain 업데이트가 실패해 이전 버전으로 되돌릴 때 페이지 수를 다시 세어, 페이지가 빠진 백업은 쓰지 않습니다.",
+          "zh-CN": "gbrain 更新失败并恢复到之前的版本时，会重新统计页面数，因此不会使用缺少页面的备份。",
+          "ja": "gbrain の更新に失敗して前のバージョンに戻すとき、ページ数を数え直し、ページが欠けたバックアップは使いません。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.44.1",
     "date": "2026-12-28",
     "noCardReason": "the msi is for people who install software on many computers, and the rest shows on the home screen and in Settings",

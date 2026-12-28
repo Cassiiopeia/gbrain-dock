@@ -40,6 +40,7 @@ export type TrayFactory = (opts: TrayOptions) => TrayHandle;
  * Menu labels, handed to the helper in GBRAIN_DOCK_TRAY_LABELS (JSON). They must stay out of PS_SCRIPT: bun build writes
  * non-ASCII characters of the bundle as \uXXXX escapes, which a String.raw template keeps as literal text, so the
  * compiled gbrain-dock.exe showed escapes instead of Korean in the menu. The rule no-non-ascii-in-string-raw keeps it that way.
+ * A language chosen later reaches the helper as `labels` in a state line.
  */
 export const TRAY_LABELS = labels({ open: "tray.01", restart: "tray.02", autostart: "tray.03", feedback: "tray.feedback", quit: "tray.04" });
 
@@ -121,6 +122,7 @@ $miAutostart = $menu.Items.Add([string]$labels.autostart)
 $miFeedback = $menu.Items.Add([string]$labels.feedback)
 $menu.Items.Add("-") | Out-Null
 $miQuit = $menu.Items.Add([string]$labels.quit)
+$menuItems = @{ open = $miOpen; restart = $miRestart; autostart = $miAutostart; feedback = $miFeedback; quit = $miQuit }
 
 $miOpen.Add_Click({ Send-Action "open_ui" })
 # One left click opens the management window (a second click only brings it to the front); right click shows the menu.
@@ -200,6 +202,7 @@ $timer.Add_Tick({
       if ($message.type -eq "state") {
         $notify.Icon = Get-StatusIcon ([string]$message.health)
         if ($null -ne $message.autostart) { $miAutostart.Checked = [bool]$message.autostart }
+        if ($message.labels) { foreach ($entry in $message.labels.PSObject.Properties) { $menuItems[$entry.Name].Text = [string]$entry.Value } }
         if ($message.tooltip) {
           $tooltip = [string]$message.tooltip
           if ($tooltip.Length -gt 63) { $tooltip = $tooltip.Substring(0, 63) }
@@ -262,12 +265,13 @@ export function startTray(opts: TrayOptions): TrayHandle {
     return { update: () => {}, notify: () => {}, stop: () => {}, exited: Promise.resolve() };
   }
 
+  let menuWords = JSON.stringify(TRAY_LABELS);
   const encoded = Buffer.from(PS_SCRIPT, "utf16le").toString("base64");
   const child = spawnHidden(
     mac ? [menu] : ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
     { stdin: "pipe", stdout: "pipe", stderr: "ignore", env: {
       ...process.env,
-      GBRAIN_DOCK_TRAY_LABELS: JSON.stringify(TRAY_LABELS),
+      GBRAIN_DOCK_TRAY_LABELS: menuWords,
       ...(mac ? { GBRAIN_DOCK_TEMPLATE: TRAY_INK[32] } : { GBRAIN_DOCK_TRAY_ICON: JSON.stringify({ ink: TRAY_INK, white: TRAY_WHITE }) }),
     } },
   );
@@ -285,8 +289,14 @@ export function startTray(opts: TrayOptions): TrayHandle {
 
   void forwardTrayActions(child.stdout, opts.onAction);
 
+  const update = (state: TrayState) => {
+    const words = JSON.stringify(TRAY_LABELS);
+    sendLine({ type: "state", ...state, ...(words === menuWords ? {} : { labels: TRAY_LABELS }) });
+    menuWords = words;
+  };
+
   return {
-    update: (state) => sendLine({ type: "state", ...state }),
+    update,
     notify: (title, text) => sendLine({ type: "balloon", title, text }),
     stop: () => {
       sendLine({ type: "quit" });

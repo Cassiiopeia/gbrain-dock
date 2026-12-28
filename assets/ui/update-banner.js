@@ -84,8 +84,9 @@ function poll(pending) {
       show(state.updating?.message || t("ub.updating"));
     } catch (error) {
       // A new version answers with another session token (unauthorized); no answer at all means the old one is gone.
+      // The page stays as it is, with what was typed: apiFetch says how to open it again.
       if (error.code === "unauthorized") {
-        location.reload();
+        hide();
         return;
       }
       sawDown = true;

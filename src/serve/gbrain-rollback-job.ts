@@ -58,7 +58,7 @@ export async function runRollback(
   let isTargetInPlace = false;
   try {
     run.setPhase("restore", steps);
-    const rebind = await restoreBackup(ctx, job.target, { gbrain: run.runner(ctx) });
+    const rebind = await restoreBackup(ctx, job.target, { gbrain: run.runner(ctx), onNotCompared: (path) => steps.push(`the pages could not be counted: the brain in use before stays at ${path}`) });
     isTargetInPlace = true;
     steps.push(`restored ${back.version ?? "previous"} from ${job.target.dir}${rebind ? ` (${rebind})` : ""}`);
     await run.startAndVerify(ctx, { ctx, expectedVersion: back.version, token: job.token, harnessBefore: job.harnessBefore }, steps);

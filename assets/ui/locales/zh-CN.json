@@ -1690,6 +1690,7 @@
   "server.create": "创建",
   "server.keyReady": "密钥已创建",
   "server.keyOnce": "此密钥仅显示这一次，请复制到新设备。",
+  "server.keyAgain": "此窗口将在 {seconds} 秒后自动关闭。",
   "server.key": "密钥",
   "server.address": "地址",
   "server.copyKey": "复制密钥",

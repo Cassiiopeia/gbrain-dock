@@ -61,6 +61,8 @@ export function findBun(ctx: Ctx, platform: Platform = hostPlatform, exists: (pa
 
 /** gbrain's cli.ts as a path in text (a wrapper script that runs `bun <clone>/src/cli.ts "$@"`). */
 const CLI_PATH_IN_TEXT = /(?:^|[\s"'=])((?:[A-Za-z]:)?[^\s"'$=]*[\\/]src[\\/]cli\.ts)(?=$|[\s"'])/m;
+/** The same in quotes, where the path may hold spaces (`"C:\Users\Jane Doe\gbrain\src\cli.ts"`). */
+const QUOTED_CLI_PATH = /(["'])((?:[A-Za-z]:|[\\/.%])[^"'\r\n$]*[\\/]src[\\/]cli\.ts)\1/;
 /** A wrapper script is small; anything bigger is a binary, not text to search. */
 const WRAPPER_SCRIPT_MAX_BYTES = 8192;
 
@@ -72,7 +74,7 @@ export function findGbrainOnPath(ctx: Pick<Ctx, "env" | "isolated">): string | n
 
 /** The cli.ts path a wrapper script (a shell script, or a .cmd shim on Windows) names in its text; null when it names none. */
 export function cliPathNamedIn(scriptText: string): string | null {
-  return CLI_PATH_IN_TEXT.exec(scriptText)?.[1] ?? null;
+  return QUOTED_CLI_PATH.exec(scriptText)?.[2] ?? CLI_PATH_IN_TEXT.exec(scriptText)?.[1] ?? null;
 }
 
 /** The script bun's own shim (`gbrain.exe` with `gbrain.bunx` beside it) starts: the .bunx file begins with that path, in UTF-16,
@@ -94,8 +96,9 @@ export function findGbrainCliOnPath(ctx: Pick<Ctx, "env" | "isolated">): string 
     const shimmed = bunShimTarget(real);
     if (shimmed && basename(shimmed) === "cli.ts" && existsSync(shimmed)) return shimmed;
     if (statSync(real).size > WRAPPER_SCRIPT_MAX_BYTES) return null;
-    const named = cliPathNamedIn(readFileSync(real, "utf8"));
-    return named && existsSync(named) ? named : null;
+    // A .cmd may name it from its own folder (%~dp0) or by a variable such as %USERPROFILE%
+    const named = cliPathNamedIn(readFileSync(real, "utf8"))?.replace(/%~dp0/gi, `${dirname(real)}/`).replace(/%(\w+)%/g, (text, name: string) => ctx.env[name] ?? text);
+    return named && existsSync(named) ? resolve(named) : null;
   } catch {
     // An unreadable or dangling command is not a gbrain gbrain-dock can run.
     return null;

@@ -18,6 +18,9 @@ import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
 import { documentsInUse } from "./e2e-documents-in-use.ts";
 import { networkFolder } from "./e2e-network-folder.ts";
+import { ownGbrain } from "./e2e-own-gbrain.ts";
+import { skippedSessions } from "./e2e-skipped-sessions.ts";
+import { updateHeld } from "./e2e-update-held.ts";
 import { repairRests } from "./e2e-repair-rests.ts";
 import { updateBackup } from "./e2e-update-backup.ts";
 import { waitingSaves } from "./e2e-waiting-saves.ts";
@@ -352,6 +355,11 @@ if (flag("--real")) {
 
 // Needs omp and pi, so it runs only when it is asked for (.github/workflows/e2e-ai-programs.yml)
 if (only?.includes("ai-programs")) cases["ai-programs"] = () => aiPrograms({ sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir });
+// A gbrain of one's own, sessions that are no conversation and updates on a dead network (.github/workflows/e2e-follow-up.yml)
+const all = { exe, sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir };
+if (flag("--real") && only?.includes("own-gbrain")) cases["own-gbrain"] = () => ownGbrain(all);
+if (only?.includes("skipped-sessions")) cases["skipped-sessions"] = () => skippedSessions(all);
+if (only?.includes("update-held")) cases["update-held"] = () => updateHeld(all);
 // Waits a quarter of an hour (.github/workflows/e2e-repair-rests.yml)
 if (only?.includes("repair-rests")) cases["repair-rests"] = () => repairRests({ sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir });
 // Needs the published 0.43.3 program, so it runs only when it is asked for (.github/workflows/e2e-brain-repair.yml)

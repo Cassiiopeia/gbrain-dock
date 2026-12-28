@@ -12,7 +12,6 @@ import type { Box, run as runProgram } from "./e2e.ts";
 
 export interface Helpers {
   exe: string;
-  sandbox(name: string): Box;
   removeSandbox(box: Box): Promise<void>;
   configure(box: Box): Promise<void>;
   install(box: Box): Promise<void>;
@@ -47,7 +46,7 @@ const countFiles = (folder: string): number => {
   }
 };
 
-export async function cuts({ exe, sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, docsDir }: Helpers): Promise<void> {
+export async function cuts({ exe, removeSandbox, configure, install, run, healthy, maintain, stop, check, docsDir }: Helpers): Promise<void> {
   if (process.env.GBRAIN_DOCK_E2E_REAL !== "1") throw new Error("this case changes this user profile: set GBRAIN_DOCK_E2E_REAL=1 on a throwaway machine");
   const home = homedir();
   const state = join(home, ".gbrain-dock");
@@ -101,7 +100,8 @@ export async function cuts({ exe, sandbox, removeSandbox, configure, install, ru
     const made = quiet(["fsutil.exe", "file", "createnew", filler, String(size)]);
     if (made.exitCode !== 0) throw new Error(`fsutil: ${made.stdout}${made.stderr}`);
     const before = countFiles(brainHome);
-    const other = sandbox("full");
+    // A plain folder name: PostgreSQL refuses one in another script before it looks at the disk
+    const other: Box = { home: mkdtempSync(join(tmpdir(), "gbd-e2e-full-")), real: false, exe };
     try {
       const now = statfsSync(home);
       console.log(`    the disk has ${Math.round((Number(now.bavail) * Number(now.bsize)) / 1e6)} MB left`);

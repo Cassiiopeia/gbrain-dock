@@ -348,7 +348,7 @@ if (flag("--real")) {
   cases.real = realInstall;
   cases.removal = () => removal({ run, check, exe, published: value("--published") && resolve(value("--published")!), previous: value("--previous") && resolve(value("--previous")!), shotsDir: resolve(value("--shots") ?? "shots") });
   // A full disk and power cuts; long, so only when it is asked for (.github/workflows/e2e-cuts.yml)
-  if (only?.includes("cuts")) cases.cuts = () => cuts({ exe, sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, docsDir });
+  if (only?.includes("cuts")) cases.cuts = () => cuts({ exe, removeSandbox, configure, install, run, healthy, maintain, stop, check, docsDir });
 }
 
 // Needs the published 0.43.3 program, so it runs only when it is asked for (.github/workflows/e2e-brain-repair.yml)

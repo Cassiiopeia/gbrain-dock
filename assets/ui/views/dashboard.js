@@ -11,6 +11,7 @@ import { mountKeptDashboard } from "./dashboard-kept.js";
 import { mountExistingGbrainNotice } from "./existing-gbrain-notice.js";
 import { mountLegacyNotice } from "./legacy-notice.js";
 import { mountWriterOwnerNotice } from "./writer-owner-notice.js";
+import { mountWaitingSavesNotice } from "./waiting-saves-notice.js";
 import { mountDiscoverPrompt } from "./folders-discover.js";
 import { healthCardHtml, mountHealthCard } from "./health.js";
 import { logPreviewHtml, mountLogPreview } from "./log-preview.js";
@@ -81,19 +82,24 @@ async function stopServe() {
 function alertCardHtml(alert) {
   if (!alert) return "";
   return `
-    <div class="card" style="border-color:var(--err);">
+    <div class="card"${alert.isNotice ? "" : ' style="border-color:var(--err);"'}>
       <div class="card-header">
         <span class="card-title">${esc(alert.title)}</span>
-        <span class="pill pill-err">${esc(t("dashboard.actionNeeded"))}</span>
+        ${alert.isNotice ? "" : `<span class="pill pill-err">${esc(t("dashboard.actionNeeded"))}</span>`}
       </div>
       <div>${esc(alert.detail)}</div>
+      ${alert.action ? `<button class="btn btn-sm btn-primary" type="button" data-alert-action="${esc(alert.action.id)}" style="margin-top:8px;">${esc(alert.action.label)}</button>` : ""}
       ${alert.view ? `<button class="btn btn-sm" type="button" data-alert-view="${esc(alert.view)}" style="margin-top:8px;">${esc(t("dashboard.openSettings"))}</button>` : ""}${alert.command && !alert.view ? `<div class="muted mono" style="margin-top:6px;">${esc(alert.command)}</div>` : ""}
     </div>`;
 }
 
-function showAlert(slotElement, alert) {
+function showAlert(slotElement, alert, redraw) {
   if (!slotElement) return;
   slotElement.innerHTML = alertCardHtml(alert);
+  slotElement.querySelector("[data-alert-action]")?.addEventListener("click", (event) => {
+    const button = event.currentTarget;
+    void withBusy(button, () => runAction("/api/database-address/use-folder", { successMessage: button.textContent })).then(redraw);
+  });
   slotElement.querySelector("[data-alert-view]")?.addEventListener("click", (event) => void navigateTo(event.currentTarget.dataset.alertView));
 }
 
@@ -156,6 +162,7 @@ export async function renderDashboard(root, ctx) {
     <div id="dash-existing-gbrain-notice"></div>
     <div id="dash-legacy-notice"></div>
     <div id="dash-writer-notice"></div>
+    <div id="dash-waiting-saves"></div>
     <div id="dash-onboarding"></div>
     <div id="dash-discover"></div>
     ${healthCardHtml()}
@@ -169,6 +176,7 @@ export async function renderDashboard(root, ctx) {
   void mountExistingGbrainNotice(root.querySelector("#dash-existing-gbrain-notice"), ctx.signal);
   void mountLegacyNotice(root.querySelector("#dash-legacy-notice"), ctx.signal);
   void mountWriterOwnerNotice(root.querySelector("#dash-writer-notice"), ctx.signal);
+  void mountWaitingSavesNotice(root.querySelector("#dash-waiting-saves"), ctx.signal);
   void mountDiscoverPrompt(root.querySelector("#dash-discover"), ctx.signal);
   void mountLogPreview(root.querySelector("#log-preview"), ctx.signal);
   mountActivity(root.querySelector("#dash-activity"), ctx.signal);
@@ -183,7 +191,7 @@ export async function renderDashboard(root, ctx) {
   await mountHealthCard(ctx.signal, {
     check: ctx.refresh,
     onStatus: (status) => {
-      showAlert(root.querySelector("#dash-alert"), status.alert);
+      showAlert(root.querySelector("#dash-alert"), status.alert, ctx.refresh);
       renderWindowNotice(root.querySelector("#dash-window-notice"), status.windowNotice);
     },
     onRendered: () => bindServerActions(),

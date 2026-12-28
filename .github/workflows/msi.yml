@@ -1,0 +1,47 @@
+name: Windows package (msi)
+
+# Builds the msi twice (an older and a newer version), then installs, upgrades and removes it silently as SYSTEM on a clean
+# Windows machine, with the part of the person in between (scripts/check-msi.ps1 -AsPerson). release.yml repeats the package part.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["packaging/windows/**", "scripts/build-msi.ts", "scripts/check-msi.ps1", "src/core/start-menu-shortcut.ts", "src/core/self-install.ts", ".github/workflows/msi.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msi-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  msi:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      # Versions above every published one, so the program offers no update of its own during the check
+      - name: Build two versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet tool install --global wix --version 5.0.2
+          for version in 99.0.1 99.0.2; do
+            GBRAIN_DOCK_VERSION=$version GBRAIN_DOCK_OUTFILE=dist/$version/gbrain-dock.exe bun scripts/build.ts
+            bun scripts/build-msi.ts $version --exe dist/$version/gbrain-dock.exe --out dist/$version.msi
+          done
+          ls -la dist
+      - name: Install, set up, upgrade, remove
+        shell: pwsh
+        run: scripts/check-msi.ps1 -Previous dist/99.0.1.msi -Package dist/99.0.2.msi -Version 99.0.2 -AsPerson
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: msi-logs
+          path: |
+            msi-logs
+            dist/99.0.2.msi

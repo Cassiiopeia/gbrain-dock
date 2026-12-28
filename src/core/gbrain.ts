@@ -2,11 +2,13 @@
 
 import { forgetGbrainRun, recordGbrainRun } from "./gbrain-runs.ts";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { gbrainEnv, type Ctx } from "./context.ts";
 import { lowerPriority } from "./process-priority.ts";
 import { hostPlatform, type Platform } from "./platform.ts";
 import { spawnHidden } from "./hidden-process.ts";
+import { isAddressHeld } from "./database-address.ts";
+import { m } from "./i18n.ts";
 
 export interface GbrainRun {
   exitCode: number;
@@ -73,13 +75,24 @@ export function cliPathNamedIn(scriptText: string): string | null {
   return CLI_PATH_IN_TEXT.exec(scriptText)?.[1] ?? null;
 }
 
-/** The cli.ts a `gbrain` command on PATH runs: the target of a link to it, or the one a wrapper script names; null when unknown. */
+/** The script bun's own shim (`gbrain.exe` with `gbrain.bunx` beside it) starts: the .bunx file begins with that path, in UTF-16,
+ *  relative to the folder above the shim's, and closed by a quote. Null when there is no such file. */
+function bunShimTarget(command: string): string | null {
+  const shim = command.replace(/\.exe$/i, ".bunx");
+  if (shim === command || !existsSync(shim)) return null;
+  const [path, rest] = readFileSync(shim).toString("utf16le").split('"', 2);
+  return path && rest !== undefined ? resolve(dirname(command), "..", path) : null;
+}
+
+/** The cli.ts a `gbrain` command on PATH runs: the target of a link to it, of bun's shim, or the one a wrapper script names; null when unknown. */
 export function findGbrainCliOnPath(ctx: Pick<Ctx, "env" | "isolated">): string | null {
   const command = findGbrainOnPath(ctx);
   if (!command) return null;
   try {
     const real = realpathSync(command);
     if (basename(real) === "cli.ts") return real;
+    const shimmed = bunShimTarget(real);
+    if (shimmed && basename(shimmed) === "cli.ts" && existsSync(shimmed)) return shimmed;
     if (statSync(real).size > WRAPPER_SCRIPT_MAX_BYTES) return null;
     const named = cliPathNamedIn(readFileSync(real, "utf8"));
     return named && existsSync(named) ? named : null;
@@ -127,6 +140,8 @@ async function readText(stream: ReadableStream<Uint8Array>, onChunk?: (text: str
   return text + decoder.decode();
 }
 
+const HELD_COMMANDS = new Set(["--version", "version"]);
+
 export function makeGbrainRunner(ctx: Ctx): GbrainRunner {
   const locate = () => {
     const bun = findBun(ctx);
@@ -138,6 +153,8 @@ export function makeGbrainRunner(ctx: Ctx): GbrainRunner {
     async run(args, opts = {}) {
       const where = locate();
       if (!where) return { exitCode: 127, stdout: "", stderr: "gbrain is not installed", json: null, timedOut: false };
+      // While the person has not answered about a database variable, only the version is asked: opening a brain can change it
+      if (isAddressHeld(ctx) && (opts.script || !HELD_COMMANDS.has(args[0] ?? ""))) return { exitCode: 1, stdout: "", stderr: m("shown.server.addressHeld"), json: null, timedOut: false };
       const child = spawnHidden([where.bun, opts.script ?? where.cli, ...args], {
         env: gbrainEnv(ctx, { BUN_BE_BUN: "1", ...(opts.env ?? {}) }),
         stdin: opts.stdin !== undefined ? new TextEncoder().encode(opts.stdin) : "ignore",

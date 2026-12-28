@@ -18,13 +18,28 @@ function statusRows(run) {
   if (BUSY.has(run.phase) && run.isWaitingServer) return [note(help(t("backup.waitingServer")))];
   if (BUSY.has(run.phase)) return [note(help(t(run.phase === "restoring" ? "backup.restoring" : run.step === "check" ? "backup.checking" : "backup.copying")))];
   if (run.phase === "failed") {
-    const reason = run.refusal ? help(t(`backup.reason.${run.refusal.reason}`, run.refusal.values)) : `${help(t("database.failedOther"))}<details class="set-more"><summary class="muted">${esc(t("database.lossDetails"))}</summary><div class="muted">${esc(run.error ?? "")}</div></details>`;
+    const reason = run.refusal ? help(t(`backup.reason.${run.refusal.reason}`, run.refusal.values)) : `${help(t("database.failedOther"))}<details class="set-more"><summary class="muted">${esc(t("update.resultDetails"))}</summary><div class="muted">${esc(run.error ?? "")}</div></details>`;
     return [note(`<div class="set-label">${esc(t(`backup.failed.${run.action}`))}</div>${reason}`)];
   }
   if (run.phase !== "done") return [];
   if (run.action === "backup") return [note(help(t("backup.made")))];
   const damaged = run.keptDamagedConfig ? `${help(t("backup.damagedConfigKept"))}<div class="set-help mono">${esc(run.keptDamagedConfig)}</div>` : "";
   return [note(`${help(t("backup.restored"))}${run.keptFolder ? `<div class="set-help mono">${esc(run.keptFolder)}</div>` : ""}${damaged}`)];
+}
+
+/** An earlier restore left a linked brain in two places: say which holds what. */
+function splitRows(split) {
+  if (!split) return [];
+  return [note(`<div class="set-label">${esc(t("backup.split.title"))}</div>${help(t("backup.split.database"))}<div class="set-help mono">${esc(split.databaseFolder)}</div>${help(t("backup.split.pages"))}<div class="set-help mono">${esc(split.pagesFolder)}</div>${help(t("backup.split.keep"))}`)];
+}
+
+/** A backup of an earlier version moved a linked brain to an empty database: say what was done and where pages are. */
+function strayRows(stray) {
+  if (!stray) return [];
+  const path = (value) => `<div class="set-help mono">${esc(value)}</div>`;
+  const candidates = stray.candidates?.length ? `${help(t("backup.stray.candidates"))}${stray.candidates.map(path).join("")}` : "";
+  const kept = stray.kept.map((entry) => `${help(entry.pages === null ? t("backup.stray.keptUnread") : t("backup.stray.kept", { count: entry.pages }))}${path(entry.folder)}`).join("");
+  return [note(`<div class="set-label">${esc(t("backup.stray.title"))}</div>${help(t(stray.isRestored ? "backup.stray.restored" : "backup.stray.notRestored"))}${path(stray.database)}${candidates}${kept}`)];
 }
 
 /** A user who may not create databases makes one by hand and names it here. */
@@ -36,12 +51,21 @@ function databaseRows(run, name) {
   ];
 }
 
-function backupRow(backup, isBusy, isAsked) {
+/** What a restore of this backup does not bring back. */
+function leftOut(backup) {
+  return [
+    backup.excludedStorage ? t("backup.excluded", { backend: backup.excludedStorage }) : "",
+    backup.leftOutStorage ? t("backup.storageLeftOut", { folder: backup.leftOutStorage }) : "",
+    backup.outsideFolders?.length ? t("backup.outsideFolders", { count: backup.outsideFolders.length, folders: backup.outsideFolders.join(", ") }) : "",
+  ].filter(Boolean);
+}
+
+function backupRow(backup, isBusy, isAsked, isRecoveryWaiting) {
   const facts = [t(`database.${backup.engine === "postgres" ? "postgres" : "builtIn"}`), t("backup.pages", { count: backup.counts.pages }), fmtBytes(backup.bytes)];
-  const notes = [backup.excludedStorage ? t("backup.excluded", { backend: backup.excludedStorage }) : "", backup.isUpgradedOnRestore ? t("backup.upgrades") : ""].filter(Boolean);
-  const row = rowHtml({ icon: SETTING_ICONS.backup, label: fmtTime(backup.createdAt), help: [facts.join(" · "), ...notes].join(" · "), control: isBusy || isAsked ? "" : button(`data-ask="${esc(backup.name)}"`, t("backup.restore")) });
+  const notes = [backup.hasNoBrain ? t("backup.noContent") : "", ...leftOut(backup), backup.isUpgradedOnRestore ? t("backup.upgrades") : "", backup.madeBy === "update" ? t("backup.madeByUpdate") : ""].filter(Boolean);
+  const row = rowHtml({ icon: SETTING_ICONS.backup, label: fmtTime(backup.createdAt), help: [facts.join(" · "), ...notes].join(" · "), control: isBusy || isAsked || backup.hasNoBrain ? "" : button(`data-ask="${esc(backup.name)}"`, t("backup.restore")) });
   if (!isAsked) return [row];
-  return [row, note(help(t("backup.confirm"))), `<div class="set-row set-row-end">${button("data-cancel", t("backup.cancel"))}${button(`data-restore="${esc(backup.name)}"`, t("backup.restoreNow"), true)}</div>`];
+  return [row, note(`${help(t("backup.confirm"))}${leftOut(backup).map(help).join("")}${isRecoveryWaiting ? help(t("backup.confirmGivesUpRecovery")) : ""}`), `<div class="set-row set-row-end">${button("data-cancel", t("backup.cancel"))}${button(`data-restore="${esc(backup.name)}"`, t("backup.restoreNow"), true)}</div>`];
 }
 
 export function bindBackupSection(container) {
@@ -54,9 +78,11 @@ export function bindBackupSection(container) {
     const rows = [
       rowHtml({ icon: SETTING_ICONS.backup, label: t("backup.label"), help: t("backup.private"), control: isBusy ? "" : button('data-create=""', t("backup.now"), true) }),
       note(`${help(t("backup.copyElsewhere"))}<div class="set-help mono">${esc(view.folder)}</div>`),
+      ...strayRows(view.strayDatabase),
+      ...splitRows(view.splitBrain),
       ...statusRows(view.run),
       ...(view.run.refusal?.reason === "needsDatabase" && ui.last ? databaseRows(view.run, ui.last) : []),
-      ...view.backups.flatMap((backup) => backupRow(backup, isBusy, ui.asked === backup.name)),
+      ...view.backups.flatMap((backup) => backupRow(backup, isBusy, ui.asked === backup.name, view.isUpdateRecoveryWaiting)),
     ];
     container.innerHTML = sectionHtml({ title: t("backup.title"), id: "set-sec-backup" }, rows);
     bind();
@@ -100,9 +126,10 @@ export function bindBackupSection(container) {
     });
     act("[data-restore]", (target) => {
       ui.last = target.dataset.restore;
-      return start("/api/backup/restore", { name: ui.last });
+      // The confirmation above said what a waiting recovery loses
+      return start("/api/backup/restore", { name: ui.last, isGivingUpUpdateRecovery: view.isUpdateRecoveryWaiting });
     });
-    act("[data-restore-into]", (target) => start("/api/backup/restore", { name: target.dataset.restoreInto, database: container.querySelector("#backup-database").value }));
+    act("[data-restore-into]", (target) => start("/api/backup/restore", { name: target.dataset.restoreInto, database: container.querySelector("#backup-database").value, isGivingUpUpdateRecovery: view.isUpdateRecoveryWaiting }));
   }
 
   document.addEventListener(BACKUP_STARTED, () => void refresh());

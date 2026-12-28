@@ -1,7 +1,7 @@
 // gbrain-dock serve [--tray]: run the supervisor (plus a tray icon) until a signal or `gbrain-dock serve --stop`.
 // --status prints the running supervisor's snapshot, --stop shuts it down (or an orphaned server), --once is a health smoke test.
 
-import { scrubReceipts } from "../harness/receipts.ts";
+import { narrowMcpFiles, scrubReceipts } from "../harness/receipts.ts";
 import { pruneOldLogs } from "../logs/retention.ts";
 import { rememberRecommendations } from "../core/recommended-baseline.ts";
 import { pruneSessionCopies } from "../maintenance/session-copies.ts";
@@ -44,6 +44,7 @@ import { errorMessage } from "../core/errors.ts";
 import { DISPLAY_NAME, PRODUCT_NAME } from "../core/product.ts";
 import { labels, m } from "../core/i18n.ts";
 import { finishInterruptedMoveBack } from "./move-back-startup.ts";
+import { hasUnfinishedMoveBack } from "../database/move-back-journal.ts";
 
 const SESSION_COPY_PRUNE_MILLISECONDS = 86_400_000;
 
@@ -171,7 +172,13 @@ async function startDatabaseThenRepair(ctx: Ctx): Promise<void> {
   // A database the person turned off stays off only while that Dock runs
   forgetUserStop(ctx);
   await startWithDock(ctx);
-  await finishInterruptedMoveBack(ctx);
+  try {
+    await finishInterruptedMoveBack(ctx);
+  } catch (error) {
+    // With the journal still there the server stays off and the screen says why: Dock starts so the person can read it
+    if (!hasUnfinishedMoveBack(ctx)) throw error;
+    process.stderr.write(`[restore recovery] failed : ${errorMessage(error)}\n`);
+  }
 }
 
 async function serveStop(ctx: Ctx, deps: ServeDeps): Promise<CommandResult> {
@@ -211,6 +218,7 @@ export async function serveCommand(ctx: Ctx, args: ParsedArgs, deps: ServeDeps =
   moveLegacyDefaultDocsFolder(ctx);
   // Receipts written before 0.7.1 kept access keys.
   scrubReceipts(ctx.stateDir);
+  narrowMcpFiles(ctx.stateDir);
   pruneOldLogs(ctx, ctx.now().getTime());
   rememberRecommendations(ctx);
   // Copies of removed conversations end after their days, also on a computer that stays on for weeks
@@ -218,7 +226,11 @@ export async function serveCommand(ctx: Ctx, args: ParsedArgs, deps: ServeDeps =
   setInterval(() => pruneSessionCopies(ctx), SESSION_COPY_PRUNE_MILLISECONDS).unref();
   // A self update starts the new exe the way this one was started (tray or not, same --home and --port).
   const relaunch = deps.relaunch ?? ((c: Ctx, exe: string) => supervisorCommand(c, [exe], args, process.platform, args.flags.tray === true));
-  const sup = await startSupervisor(ctx, { ...deps, relaunch, beforeServer: startDatabaseThenRepair, afterServer: stopWithDock });
+  const sup = await startSupervisor(ctx, { ...deps, relaunch, beforeServer: startDatabaseThenRepair, afterServer: stopWithDock }).catch((e) => {
+    // launch starts serve without a console, so a refused start is readable only here
+    makeAppLog(ctx).error("serve", `not started: ${errorMessage(e)}`);
+    throw e;
+  });
   // The installed app is listed in Apps & features with its current version (refreshed at every start, so an update
   // shows the new one) and in the Start Menu, so it can be reopened from Windows search.
   if (isSameFile(process.execPath, installLayout(ctx).exe)) {

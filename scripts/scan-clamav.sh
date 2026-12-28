@@ -13,7 +13,7 @@ INCLUDE_EICAR_TEST="${3:-}"
 record() { echo "clamav|$1|$2|$3" | tee -a "$REPORT"; }
 
 SCAN_DIRECTORY="$(mktemp -d)"
-cp "$DIRECTORY"/*.exe "$DIRECTORY"/*.dmg "$SCAN_DIRECTORY"/ 2>/dev/null || true
+for file in "$DIRECTORY"/*.exe "$DIRECTORY"/*.msi "$DIRECTORY"/*.dmg; do [ -f "$file" ] && cp "$file" "$SCAN_DIRECTORY"/ || true; done
 # EICAR 시험 문자열 (해가 없는 표준 시험 파일, 런타임에만 생성)
 if [ "$INCLUDE_EICAR_TEST" = "--eicar-test" ]; then
   printf '%s%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$' 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > "$SCAN_DIRECTORY/eicar-test.com"

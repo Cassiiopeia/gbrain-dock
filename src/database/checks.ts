@@ -1,5 +1,6 @@
 // Read-only checks of the target database, run before anything is changed.
 
+import { m } from "../core/i18n.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isThisComputer } from "./address.ts";
@@ -107,7 +108,7 @@ export async function checkDatabase(address: PostgresAddress, password: string):
     const vectorVersion: string | null = vector?.installed_version ?? null;
     // halfvec arrived in pgvector 0.7
     const [major, minor] = (vectorVersion ?? "0.0").split(".").map(Number);
-    add("pgvector", major! > 0 || minor! >= 7, vectorVersion ?? (vector ? "not enabled in this database" : "not installed on the server"), vector ? "CREATE EXTENSION IF NOT EXISTS vector;" : null);
+    add("pgvector", major! > 0 || minor! >= 7, vectorVersion ?? m(vector ? "shown.database.vectorNotEnabled" : "shown.database.vectorNotInstalled"), vector ? "CREATE EXTENSION IF NOT EXISTS vector;" : null);
     const [rights] = await sql`SELECT has_database_privilege(current_database(), 'CREATE') AS in_database, has_schema_privilege('public', 'CREATE') AS in_schema`;
     add("rights", rights.in_database && rights.in_schema, null, `GRANT CREATE ON DATABASE ${quoteName(address.database)} TO ${quoteName(address.user)};\nGRANT CREATE ON SCHEMA public TO ${quoteName(address.user)};`);
     add("bypassrls", server.rolsuper || server.rolbypassrls, null, `ALTER ROLE ${quoteName(address.user)} BYPASSRLS;`);
@@ -115,7 +116,7 @@ export async function checkDatabase(address: PostgresAddress, password: string):
     add("trigger", server.rolsuper || triggers.length > 0, null, triggerSql(address.user));
     // Never overwrite: any table already there counts, gbrain's or not
     const [tables] = await sql`SELECT count(*)::int AS count FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
-    add("empty", tables.count === 0, tables.count === 0 ? null : `${tables.count} tables`);
+    add("empty", tables.count === 0, tables.count === 0 ? null : m("shown.database.tables", { count: tables.count }));
   } catch (error) {
     // The failure is the answer: the screen shows which check it belongs to and why
     checks.push(connectionFailure(error));

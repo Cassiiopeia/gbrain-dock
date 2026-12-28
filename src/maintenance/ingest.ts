@@ -13,7 +13,7 @@ import { appendRotating, rotateLogFile } from "../core/log-rotate.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
-import { scanFolder, type FolderScan, type UnreadablePart } from "./folder-read.ts";
+import { EMPTIED_CODE, scanFolder, type FolderScan, type UnreadablePart } from "./folder-read.ts";
 
 export interface IngestTarget {
   source: string;
@@ -48,6 +48,8 @@ export const EMBED_ARGS = ["embed", "--stale"];
 
 /** Issue line of an embed step that a rerun cannot fix (the screens match this text, run-advice.js). */
 export const EMBED_BLOCKED_PREFIX = "embed-blocked: ";
+/** Issue line of an import that ran out of time: the screens know it by this mark, whatever language the rest is in. */
+export const IMPORT_TIMEOUT_PREFIX = "import-timeout: ";
 
 const isWindows = process.platform === "win32";
 
@@ -131,6 +133,8 @@ export function changedTargets(ctx: Ctx, targets: IngestTarget[]): TargetPlan {
     const scan = scanFolder(target.folder, { extensions: target.extensions, exclude: target.exclude });
     const last = state[targetKey(target)];
     if (scan === null) missing.push(target);
+    // Not counted as zero documents: what was imported stays, and so does the last count
+    else if (scan.isEmpty && last?.docCount) unreadable.push({ ...target, unreadable: { code: EMPTIED_CODE, path: "", count: 1 } });
     // The folder itself: nothing was read, so what is known about its readable part stays
     else if (scan.unreadable?.path === "") unreadable.push({ ...target, unreadable: scan.unreadable, partFingerprint: last?.partFingerprint });
     else if (scan.unreadable && last?.partFingerprint === scan.fingerprint) unreadable.push({ ...target, unreadable: scan.unreadable, partFingerprint: scan.fingerprint });
@@ -199,6 +203,12 @@ function recordFailure(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">
 
 /** gbrain refuses a symlinked root, so it gets the resolved folder; config and ingest state keep the configured path. */
 function importRoot(folder: string): string {
+  // gbrain stores each file as a file URL, which drops the name "localhost" and then cannot be read back, so every
+  // later import of those pages fails. The same share under 127.0.0.1 keeps its host
+  return resolvedRoot(folder).replace(/^\\\\localhost\\/i, "\\\\127.0.0.1\\");
+}
+
+function resolvedRoot(folder: string): string {
   try {
     const real = realpathSync.native(folder);
     // Same path but for letter case or slashes: not a link, passed as configured.
@@ -313,7 +323,7 @@ export async function runCliStep(
   if (run.cancelled) return { name, result: "cancelled", seconds: seconds(), detail: m("ingest.cancelled"), ok: false, issue: null };
   if (run.timedOut) {
     const reason = run.stalled ? m("ingest.stalled", { minutes: minutesText(idleMs ?? timeoutMs) }) : m("ingest.02", { timeoutMs: minutesText(timeoutMs) });
-    return { name, result: "timeout", seconds: seconds(), detail: null, ok: false, issue: `${name}${reason}` };
+    return { name, result: "timeout", seconds: seconds(), detail: null, ok: false, issue: `${name === "import" ? IMPORT_TIMEOUT_PREFIX : ""}${name}${reason}` };
   }
   // The engine includes unchanged and malformed inputs in skipped. Report disjoint counts.
   const report = name === "import" ? run.json as Record<string, unknown> | null : null;

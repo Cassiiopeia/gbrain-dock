@@ -98,6 +98,24 @@ On Windows the program is `gbrain-dock.exe`; on macOS it is `/Applications/GBrai
 | not 0 | `silent_install_failed` | A step failed; `error.message` names it |
 | not 0 | `existing_gbrain` | The computer already has a gbrain that GBrain-Dock did not install. Nothing is changed; the person decides in the app |
 
+## Installing on many Windows computers
+
+Each release has `GBrain-Dock-X.Y.Z-windows-x64.msi` for tools such as Intune, SCCM or Group Policy. It installs the program for everyone on the computer (Program Files and one Start menu entry) and may run as SYSTEM:
+
+```bat
+msiexec /i GBrain-Dock-X.Y.Z-windows-x64.msi /qn /norestart
+```
+
+| What | Command |
+|---|---|
+| Upgrade | the same command with the newer msi. An older one is refused (exit code 1603) |
+| Remove | `msiexec /x GBrain-Dock-X.Y.Z-windows-x64.msi /qn /norestart` |
+
+- The msi makes nothing for a person. Either let people start GBrain-Dock from the Start menu, or run the [silent install](#silent-install) **as that person**: `"%ProgramFiles%\GBrain-Dock\gbrain-dock.exe" setup --apply --silent`.
+- At the first start each person gets a copy of their own (`%LOCALAPPDATA%\gbrain-dock`). It updates itself; set `update.check` to `false` in the custom setup file and lock it if only your tool should bring new versions. After an upgrade of the msi, the copy is replaced the next time that person starts GBrain-Dock from the Start menu.
+- Removing the msi removes the program for everyone, not the copies, brains and keys of the people who used it. They remove those under **Settings → Apps**.
+- The msi is not code-signed. If your tool needs a signed package, sign it with your own certificate.
+
 ## Checking a computer
 
 `gbrain-dock doctor` has an **custom setup** line: every value, where it comes from, whether it is locked, and what was ignored and why. The Settings screen lists the fixed values under **Custom setup** and shows their fields as read-only. `gbrain-dock config --set` on a fixed key answers `setting_locked`.

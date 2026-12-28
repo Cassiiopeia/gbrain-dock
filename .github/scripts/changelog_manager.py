@@ -8,6 +8,7 @@ Subcommands:
   - update-from-summary: parse CodeRabbit Summary Markdown and update CHANGELOG.json
   - generate-md        : regenerate CHANGELOG.md from CHANGELOG.json
   - export             : build release notes for one version and write to stdout or a file
+  - release-pr-body    : save the body of the merged release PR of the running commit
   - classify-bump      : decide the semver bump (major/minor/patch) from a list of commit subjects
 
 Usage:
@@ -27,8 +28,13 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import traceback
+import urllib.request
+
+import release_notes
+from store_notes import note_groups, strip_release_frame
 
 # Keep emoji output from crashing a cp949 console
 for _stream in (sys.stdout, sys.stderr):
@@ -76,7 +82,7 @@ def _clean_summary_noise(text: str) -> str:
     text = re.sub(r'^\s*Tip:.*$', '', text, flags=re.MULTILINE | re.IGNORECASE)
 
     # 3. Remove leftover HTML tags
-    text = re.sub(r'<[^>]+>', '', text)
+    text = release_notes.strip_html_tags(text)
 
     # 4. Collapse blank lines (3 or more -> 2)
     text = re.sub(r'\n{3,}', '\n\n', text)
@@ -101,7 +107,6 @@ def _clean_summary_noise(text: str) -> str:
 #
 #   </details>
 #   <!-- /projectops:store-notes -->
-STORE_NOTES_BLOCK_RE = re.compile(r'<!--\s*projectops:store-notes\s*-->(.*?)<!--\s*/projectops:store-notes\s*-->', re.DOTALL)
 STORE_NOTES_LOCALE_RE = re.compile(r'^\*\*([a-z]{2,3}(?:-[A-Za-z0-9]+)*)\*\*\s*$')
 
 
@@ -110,8 +115,11 @@ def extract_store_notes(content: str) -> tuple[str, dict]:
     if not content or 'projectops:store-notes' not in content:
         return content, {}
     notes: dict[str, str] = {}
-    for m in STORE_NOTES_BLOCK_RE.finditer(content):
-        inner = re.sub(r'</?details>|<summary>.*?</summary>', '', m.group(1), flags=re.DOTALL | re.IGNORECASE)
+    for m in release_notes.STORE_NOTES_RE.finditer(content):
+        if not release_notes.STORE_NOTES_CLOSE_RE.search(m.group(0)):
+            print("::warning title=Store notes::the translations block has no closing marker "
+                  "<!-- /projectops:store-notes -->", file=sys.stderr)
+        inner = re.sub(r'<!--.*?-->|</?details>|<summary>.*?</summary>', '', m.group(0), flags=re.DOTALL | re.IGNORECASE)
         current, buf = None, []
 
         def flush():
@@ -127,7 +135,7 @@ def extract_store_notes(content: str) -> tuple[str, dict]:
             elif current is not None:
                 buf.append(line.rstrip())
         flush()
-    return STORE_NOTES_BLOCK_RE.sub('', content).strip() + "\n", notes
+    return release_notes.STORE_NOTES_RE.sub('', content).strip() + "\n", notes
 
 
 def _make_safe_key(title: str, idx: int) -> str:
@@ -138,153 +146,60 @@ def _make_safe_key(title: str, idx: int) -> str:
 
 # ----------------------- Markdown parser (unified) -----------------------
 
+_BULLET_RE = re.compile(r'^(\s*)(?:[*+-]|\d+\.)\s+(.*)$')
+_BOLD_TITLE_RE = re.compile(r'^\*\*((?:(?!\*\*).)+)\*\*\s*:?$')
+
+def _note_lines(md_content: str) -> list[str]:
+    """Lines that are release notes: the marker block (whole text without one), no comments, tags or frame."""
+    notes = strip_release_frame(md_content, is_for_app_users=False)
+    return [line for line in _clean_summary_noise(notes).split('\n') if line.strip()]
+
+
 def _parse_summary_markdown(md_content: str) -> dict:
     """
-    Parse a CodeRabbit Summary in Markdown.
-
-    3-step fallback:
-    1. Strict parse (current CodeRabbit format)
-    2. Lenient parse (format variations)
-    3. Heuristic parse (last resort)
-
-    Expected format:
-    ## Summary by CodeRabbit
-
-    * **버그 수정**
-      * OCR 입력 처리 개선
-      * 빈 콘텐츠 응답 오류 감지 강화
-
-    * **Chores**
-      * 버전 0.1.39로 업그레이드
+    Release notes -> {key: {title, items}}; every note line becomes a title or an item.
+    Title: heading, bold line or bullet with indented bullets. Items before any title: empty title
     """
-    # Step 1: strict parse
-    detected = _parse_markdown_precise(md_content)
-    if detected:
-        print("  → Strict parser succeeded")
-        return detected
+    lines = _note_lines(md_content)
+    groups: list[tuple[str, list[str]]] = []
+    for index, line in enumerate(lines):
+        bullet = _BULLET_RE.match(line)
+        is_indented = line[:1].isspace()
+        text = (bullet.group(2) if bullet else line).strip()
+        bold = _BOLD_TITLE_RE.match(text)
+        following = _BULLET_RE.match(lines[index + 1]) if index + 1 < len(lines) else None
+        if not is_indented and (bold or text.startswith('#')):
+            groups.append((bold.group(1).strip() if bold else text.lstrip('# '), []))
+        elif bullet and not is_indented and following and following.group(1):
+            groups.append((text, []))
+        elif not bullet and is_indented and groups and groups[-1][1]:
+            groups[-1][1][-1] += ' ' + text
+        else:
+            if not groups:
+                groups.append(('', []))
+            groups[-1][1].append(text)
 
-    # Step 2: lenient parse
-    detected = _parse_markdown_lenient(md_content)
-    if detected:
-        print("  → Lenient parser succeeded")
-        return detected
-
-    # Step 3: heuristic parse
-    detected = _parse_markdown_heuristic(md_content)
-    if detected:
-        print("  → Heuristic parser succeeded")
+    detected: dict[str, dict] = {}
+    for title, items in groups:
+        key = _make_safe_key(title, len(detected))
+        if key in detected and detected[key]['title'] != title:
+            key = f"{key}_{len(detected)}"
+        detected.setdefault(key, {'title': title, 'items': []})['items'].extend(items)
     return detected
 
 
-def _parse_markdown_precise(md_content: str) -> dict:
-    """
-    Strict parser: tuned for the current CodeRabbit format.
-
-    Format: * **Category**\n  * item
-    """
-    detected: dict[str, dict] = {}
-
-    # Pattern: * **Category** (bold, 2-space indent)
-    pattern = r'\*\s*\*\*(.+?)\*\*\s*\n((?:\s{2}\*\s+.+(?:\n|$))*)'
-    matches = re.findall(pattern, md_content, re.MULTILINE)
-
-    for idx, (category_title, items_text) in enumerate(matches):
-        category_title = category_title.strip()
-
-        # Item extraction: "  * item text"
-        items = re.findall(r'\s{2}\*\s+(.+)', items_text)
-        items = [item.strip() for item in items if item.strip()]
-
-        if not category_title and not items:
-            continue
-
-        safe_key = _make_safe_key(category_title, idx)
-        detected[safe_key] = {
-            'title': category_title,
-            'items': items,
-        }
-
-    return detected
-
-
-def _parse_markdown_lenient(md_content: str) -> dict:
-    """
-    Lenient parser: handles format variations.
-
-    Supports:
-    - 1-8 spaces of indent (tabs included)
-    - optional bold (**title** or title)
-    - various list markers (*, -, +)
-    """
-    content = md_content.replace('\t', '    ')
-    detected: dict[str, dict] = {}
-
-    # Pattern: category + nested items
-    pattern = r'(?:^|\n)([\*\-\+])\s*(\*\*)?([^\*\n]+?)(\*\*)?\s*\n((?:(?:^|\n)\s{1,8}[\*\-\+]\s+.+)*)'
-    matches = re.findall(pattern, content, re.MULTILINE)
-
-    for idx, (marker, bold_start, category_title, bold_end, items_text) in enumerate(matches):
-        category_title = category_title.strip()
-
-        # Item extraction
-        items = re.findall(r'(?:^|\n)\s{1,8}[\*\-\+]\s+(.+)', items_text, re.MULTILINE)
-        items = [item.strip() for item in items if item.strip()]
-
-        if not category_title and not items:
-            continue
-
-        # A very long title is not a category
-        if len(category_title) > 100:
-            continue
-
-        safe_key = _make_safe_key(category_title, idx)
-        detected[safe_key] = {
-            'title': category_title,
-            'items': items,
-        }
-
-    return detected
-
-
-def _parse_markdown_heuristic(md_content: str) -> dict:
-    """
-    Heuristic parser: infer category/item line by line.
-
-    Rules:
-    1. Bold text (**...**) -> category
-    2. Indented line -> item
-    """
-    lines = md_content.split('\n')
-    detected: dict[str, dict] = {}
-    current_key = None
-
-    for line in lines:
-        stripped = line.strip()
-
-        if not stripped or stripped.startswith('<!--') or stripped.startswith('##'):
-            continue
-
-        # Bold text -> category
-        bold_match = re.search(r'\*\*([^\*]+)\*\*', stripped)
-        if bold_match:
-            title = bold_match.group(1).strip()
-            title = re.sub(r'^[\*\-\+\d\.]+\s*', '', title).strip()
-
-            if title and len(title) < 100:
-                current_key = _make_safe_key(title, len(detected))
-                detected[current_key] = {'title': title, 'items': []}
-            continue
-
-        # Indented line -> item
-        if line.startswith((' ', '\t')) and stripped:
-            item = re.sub(r'^[\*\-\+\d\.]+\s*', '', stripped).strip()
-            item = re.sub(r'<[^>]+>', '', item).strip()
-
-            if current_key and item and len(item) > 3:
-                detected[current_key]['items'].append(item)
-
-    # Drop empty categories
-    return {k: v for k, v in detected.items() if v.get('items')}
+def _missing_note_lines(md_content: str, categories: dict) -> list[str]:
+    """Note lines that reached neither a title nor an item."""
+    kept = '\n'.join(text for group in categories.values() for text in [group['title'], *group['items']])
+    missing = []
+    for line in _note_lines(md_content):
+        bullet = _BULLET_RE.match(line)
+        text = (bullet.group(2) if bullet else line).strip()
+        bold = _BOLD_TITLE_RE.match(text)
+        text = bold.group(1).strip() if bold else text.lstrip('# ')
+        if text not in kept:
+            missing.append(text)
+    return missing
 
 
 # ------------------------ Subcommand implementations ------------------------
@@ -348,6 +263,10 @@ def cmd_update_from_summary() -> int:
             print(f"✅ Parsed: {len(categories)} categories")
         else:
             print("⚠️ Parsing failed, saving raw_summary only")
+        missing = _missing_note_lines(content, categories) if categories else []
+        if missing:
+            # Shown on the workflow run page, so a lost line is noticed on release day
+            print(f"::warning title=Release notes::{len(missing)} line(s) missing from the CHANGELOG, first: {missing[0][:120]}")
 
         # Build raw_summary (noise removed)
         raw_summary = _clean_summary_noise(content)
@@ -457,25 +376,17 @@ def cmd_generate_md() -> int:
 
                 if parsed:
                     # Structured data output
-                    for _, items in parsed.items():
-                        if not items:
-                            continue
-                        if isinstance(items, dict) and 'items' in items:
-                            actual_items = items.get('items') or []
-                            title = items.get('title') or ''
-                        else:
-                            actual_items = items
-                            title = _normalize_text(_)
-
-                        f.write(f"**{title}**\n")
-                        for item in actual_items:
+                    for title, items in note_groups(parsed):
+                        if title:
+                            f.write(f"**{_normalize_text(title)}**\n")
+                        for item in items:
                             f.write(f"- {item}\n")
                         f.write("\n")
                 else:
                     # Parse failed: print raw_summary
                     raw_summary = release.get('raw_summary', '').strip()
                     if raw_summary:
-                        raw_summary = _clean_summary_noise(raw_summary)
+                        raw_summary = _clean_summary_noise(strip_release_frame(raw_summary, is_for_app_users=False))
                         if raw_summary:
                             f.write(raw_summary + "\n\n")
                         else:
@@ -497,9 +408,92 @@ def cmd_generate_md() -> int:
         return 1
 
 
-def cmd_export_release_notes(version: str, output_path: str | None) -> int:
-    """Build the release notes for a version from CHANGELOG."""
+# ----------------------- Release PR notes (second source of store notes) ---------
+
+
+
+def cmd_release_pr_body(output_path: str) -> int:
+    """Body of the merged PR that brought GITHUB_SHA, the one into this branch first. Empty file when there is none."""
+    body = ""
+    try:
+        repository, sha = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"]
+        request = urllib.request.Request(
+            f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/{repository}/commits/{sha}/pulls",
+            headers={"Accept": "application/vnd.github+json"})
+        token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+        if token:
+            request.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(request, timeout=30) as response:
+            pulls = [pull for pull in json.load(response) if pull.get("merged_at")]
+        # The release branch may have any name: the PR into the running branch wins, any PR with written notes is next
+        pulls.sort(key=lambda pull: pull["base"]["ref"] != os.environ.get("GITHUB_REF_NAME"))
+        body = next((pull["body"] for pull in pulls if _has_written_notes(pull.get("body"))), "")
+    except Exception as e:
+        print(f"[warn] Could not read the release PR body: {e}", file=sys.stderr)
+    with open(output_path, "w", encoding="utf-8") as f:
+        f.write(body)
+    return 0
+
+
+def _has_written_notes(body: str | None) -> bool:
+    found = release_notes.read(body)
+    return bool(found) and found[0] in release_notes.WRITTEN_AS_NOTES
+
+
+# Commit titles shown to testers when nothing better exists
+MAX_FALLBACK_COMMITS = 10
+
+
+def read_release_summary(summary_file: str | None, *, is_for_app_users: bool) -> str:
+    """Release notes of a release PR body; empty without notes written as such (generated lists do not count)"""
+    if not summary_file or not os.path.isfile(summary_file):
+        return ""
+    with open(summary_file, "r", encoding="utf-8", errors="replace") as f:
+        body, _ = extract_store_notes(f.read())
+    if not _has_written_notes(body):
+        return ""
+    return release_notes.public_notes(release_notes.read(body)[1], should_drop_links=is_for_app_users)
+
+
+def _commit_titles_since_last_tag() -> list[str]:
+    """Tester lines of the commits since the previous release tag; empty without a tag or history"""
+    try:
+        from test_build_notes import collect_branch_changes
+        tag = subprocess.run(["git", "describe", "--tags", "--abbrev=0", "HEAD^"], capture_output=True,
+                             encoding="utf-8", errors="replace")
+        return collect_branch_changes(".", "HEAD", tag.stdout.strip())[:MAX_FALLBACK_COMMITS] if tag.returncode == 0 else []
+    except Exception as e:
+        print(f"[warn] Could not list the commits since the last tag: {e}", file=sys.stderr)
+        return []
+
+
+def _fallback_test_notes(version: str, summary_file: str | None, *, is_for_app_users: bool) -> tuple[str, str]:
+    """(notes, what they were made from) for a version with no CHANGELOG entry"""
+    summary = read_release_summary(summary_file, is_for_app_users=is_for_app_users)
+    if summary:
+        return summary, "the release PR notes"
+    titles = _commit_titles_since_last_tag()
+    if titles:
+        return "\n".join(f"- {title}" for title in titles), "the commit titles since the last tag"
+    return f"버전 {version} 업데이트\n앱 안정성 및 사용자 경험이 개선되었습니다.", "a fixed sentence"
+
+
+def _is_store_text_optional() -> bool:
+    """A TestFlight or internal-track run, or a run with a fixed text, needs no notes of its own"""
+    override = os.environ.get("INPUT_WHATS_NEW_OVERRIDE", "") + os.environ.get("STORE_WHATS_NEW_OVERRIDE", "")
+    # testflight_only is the old name of store_only
+    return os.environ.get("DEPLOY_MODE") in ("store_only", "testflight_only") or bool(override.strip())
+
+
+def cmd_export_release_notes(version: str, output_path: str | None, is_for_store: bool = False,
+                             platform: str | None = None, summary_file: str | None = None,
+                             is_user_notes_required: bool = False, is_for_repository: bool = False) -> int:
+    """Build the release notes for a version from CHANGELOG.
+
+    Without is_for_repository the text is taken to reach app users, so links and authors are removed
+    """
     notes_text = ""
+    is_for_app_users = is_for_store or not is_for_repository
 
     # 1) Try CHANGELOG.json
     try:
@@ -512,16 +506,13 @@ def cmd_export_release_notes(version: str, output_path: str | None) -> int:
                 header = f"버전 {matched.get('version')} 업데이트\n\n"
                 parsed_changes = matched.get('parsed_changes') or {}
                 if parsed_changes:
-                    category_blocks: list[str] = []
-                    for _, value in parsed_changes.items():
-                        title = (value.get('title') or '').strip()
-                        items = [it for it in (value.get('items') or []) if it]
-                        if title and items:
-                            block = "**" + title + "**\n" + "\n".join("- " + it for it in items)
-                            category_blocks.append(block)
-                    body = "\n\n".join(category_blocks) if category_blocks else (matched.get('raw_summary') or '').strip()
+                    body = "\n\n".join(
+                        "\n".join(([f"**{title}**"] if title else []) + ["- " + item for item in items])
+                        for title, items in note_groups(parsed_changes))
                 else:
-                    body = (matched.get('raw_summary') or '').strip()
+                    body = ""
+                # Nothing structured: the stored summary, without the release PR frame
+                body = body or strip_release_frame(matched.get('raw_summary') or '', is_for_app_users=is_for_app_users)
                 notes_text = (header + (body or "")).strip()
     except Exception as e:
         # Swallowing it hides the fallback reason; log only the reason to stderr and try the next path
@@ -540,14 +531,30 @@ def cmd_export_release_notes(version: str, output_path: str | None) -> int:
                 section = md[start: start + next_m.start()] if next_m else md[start:]
                 body = section.strip()
                 # Section separators (---) are not needed in store release notes
-                body = re.sub(r'\n*-{3,}\s*$', '', body).strip()
+                body = strip_release_frame(re.sub(r'\n*-{3,}\s*$', '', body), is_for_app_users=is_for_app_users)
                 notes_text = (f"버전 {version} 업데이트\n\n" + body).strip()
         except Exception as e:
             print(f"[warn] Could not build notes from CHANGELOG.md, falling back: {e}", file=sys.stderr)
 
-    # 3) Final fallback
-    if not notes_text:
-        notes_text = f"버전 {version} 업데이트\n앱 안정성 및 사용자 경험이 개선되었습니다."
+    # 3) Store text: the release notes of the release PR
+    if not notes_text and is_for_store:
+        notes_text = read_release_summary(summary_file, is_for_app_users=True)
+
+    # 4) Test builds (never a store): release PR notes > commit titles since the last tag > fixed sentence
+    if not notes_text and not is_for_store:
+        notes_text, source = _fallback_test_notes(version, summary_file, is_for_app_users=is_for_app_users)
+        print(f"::warning::v{version} has no CHANGELOG entry: the release notes are {source}", file=sys.stderr)
+
+    # Entries in CHANGELOG keep their links: they are removed here, on the way to app users
+    if is_for_app_users:
+        notes_text = release_notes.public_notes(notes_text, should_drop_links=True)
+
+    if is_for_store:
+        notes_text = _plain_for_store(notes_text, platform)
+        if not notes_text and is_user_notes_required and not _is_store_text_optional():
+            print(f"::error::v{version} has no release notes for users in CHANGELOG or in the release PR. "
+                  "Add release notes to the release PR or set STORE_WHATS_NEW_OVERRIDE.", file=sys.stderr)
+            return 1
 
     if output_path:
         with open(output_path, 'w', encoding='utf-8') as f:
@@ -555,6 +562,16 @@ def cmd_export_release_notes(version: str, output_path: str | None) -> int:
     else:
         sys.stdout.write(notes_text + "\n")
     return 0
+
+
+def _plain_for_store(notes_text: str, platform: str | None) -> str:
+    """Store "What's New" text. Empty when nothing is usable, so the workflow's own sentence is used."""
+    try:
+        from store_notes import plain_store_text
+        return plain_store_text(notes_text, platform)
+    except Exception as e:
+        print(f"[warn] Could not make plain store notes: {e}", file=sys.stderr)
+        return ""
 
 
 # --------------------- semver bump decision ----------------------------------
@@ -589,7 +606,7 @@ def classify_bump_level(lines: list[str]) -> str:
 
     for raw_line in lines:
         line = raw_line.strip()
-        if not line or '[skip ci]' in line or line.startswith('Merge '):
+        if not line or '[skip ci]' in line or '[flow-back]' in line or line.startswith('Merge '):
             continue
 
         # Try tier-1 first: our convention with the title in front wins.
@@ -642,6 +659,19 @@ def main(argv: list[str] | None = None) -> int:
     p_export = sub.add_parser('export', help='Export release notes for a specific version')
     p_export.add_argument('--version', required=True, help='Version number')
     p_export.add_argument('--output', help='Output file path (stdout if omitted)')
+    p_export.add_argument('--store', action='store_true',
+                          help='Plain user-facing lines for a store; empty when there are none')
+    p_export.add_argument('--platform', choices=['ios', 'play'],
+                          help='With --store: leave out lines naming the other platform')
+
+    p_export.add_argument('--for-repository', action='store_true',
+                          help='For a GitHub release: keep links and names (default: removed, safe for app users)')
+    p_export.add_argument('--summary-file', help='With --store: release PR body used when CHANGELOG has no entry for the version')
+    p_export.add_argument('--require-user-notes', action='store_true',
+                          help='With --store: fail when no user-facing line is left (store_only and override runs pass)')
+
+    p_body = sub.add_parser('release-pr-body', help='Save the body of the merged release PR of this commit (env: GITHUB_*, GH_TOKEN)')
+    p_body.add_argument('--output', required=True, help='Output file path (empty file when there is no PR)')
 
     p_classify_bump = sub.add_parser(
         'classify-bump', help='Decide the semver bump (major/minor/patch) from a commit list')
@@ -655,7 +685,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == 'generate-md':
         return cmd_generate_md()
     if args.command == 'export':
-        return cmd_export_release_notes(args.version, args.output)
+        return cmd_export_release_notes(args.version, args.output, args.store, args.platform,
+                                        args.summary_file, args.require_user_notes, args.for_repository)
+    if args.command == 'release-pr-body':
+        return cmd_release_pr_body(args.output)
     if args.command == 'classify-bump':
         return cmd_classify_bump(args.commits_file)
     return 2

@@ -6,7 +6,9 @@ import { createBackup, type BackupDeps, compareGbrainVersions, gbrainVersion } f
 import { BackupRefusal } from "../backup/refusal.ts";
 import { restoreBackup } from "../backup/restore.ts";
 import { listBrainBackups } from "../backup/store.ts";
+import { readStrayDatabaseReport } from "../backup/stray-database.ts";
 import type { Ctx } from "../core/context.ts";
+import { findSplitBrain } from "../core/linked-brain.ts";
 import { isBrainDatabaseOff } from "../database/private-server.ts";
 import { explainFailure } from "../core/failure-reason.ts";
 import { m } from "../core/i18n.ts";
@@ -14,6 +16,7 @@ import { DockError, ok } from "../core/contract.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import type { BackupRun, BackupView } from "../ui/types-backup.ts";
 import { body, type RouteHandler } from "./api-system.ts";
+import { heldRecoveryReason } from "../core/gbrain-update-marker.ts";
 
 interface BackupRouteDeps {
   requestCtx: (apply: boolean) => Ctx;
@@ -36,7 +39,7 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
   const isBusy = () => run.phase === "backingUp" || run.phase === "restoring";
 
   const start = (action: "backup" | "restore", values: { backup?: string }, task: (ctx: Ctx, backupDeps: BackupDeps) => Promise<Partial<Pick<BackupRun, "keptFolder" | "keptDamagedConfig">>>) => {
-    if (isBusy()) throw new DockError("bad_request", "a backup or restore is already running");
+    if (isBusy()) throw new DockError("bad_request", m("rare.backupBusy"));
     if (isBrainDatabaseOff(deps.requestCtx(false))) throw new DockError("gbrain_unreachable", m("database.offByUser"));
     run = { ...IDLE, phase: action === "backup" ? "backingUp" : "restoring", action };
     const ctx = deps.requestCtx(true);
@@ -71,15 +74,15 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
       const ctx = deps.requestCtx(false);
       const listed = listBrainBackups(ctx);
       const installed = listed.length && !isBusy() ? await gbrainVersion(makeGbrainRunner(ctx)) : "";
-      const view: BackupView = { run, folder: gbrainBackupRoot(ctx), backups: listed.map((backup) => ({ ...backup, isUpgradedOnRestore: !!installed && compareGbrainVersions(installed, backup.gbrainVersion) > 0 })) };
+      const view: BackupView = { run, folder: gbrainBackupRoot(ctx), backups: listed.map((backup) => ({ ...backup, isUpgradedOnRestore: !!installed && compareGbrainVersions(installed, backup.gbrainVersion) > 0 })), splitBrain: findSplitBrain(ctx), strayDatabase: readStrayDatabaseReport(ctx), isUpdateRecoveryWaiting: heldRecoveryReason(ctx) !== null };
       return ok("backup", "status", view);
     },
     "POST /backup/create": async () => start("backup", {}, async (ctx, backupDeps) => (await createBackup(ctx, backupDeps), {})),
     "POST /backup/restore": async (req) => {
-      const request = await body<{ name: string; database?: string }>(req);
+      const request = await body<{ name: string; database?: string; isGivingUpUpdateRecovery?: boolean }>(req);
       return start("restore", { backup: String(request.name) }, async (ctx, backupDeps) => {
         const connection = { issueToken: () => deps.issueToken(ctx, makeGbrainRunner(ctx)), reconnectTools: () => deps.reconnectTools(ctx) };
-        const { setAside, keptDamagedConfig } = await restoreBackup(ctx, backupDeps, { name: String(request.name), database: request.database?.trim() || undefined }, connection);
+        const { setAside, keptDamagedConfig } = await restoreBackup(ctx, backupDeps, { name: String(request.name), database: request.database?.trim() || undefined, isGivingUpUpdateRecovery: request.isGivingUpUpdateRecovery === true }, connection);
         return { keptFolder: setAside, keptDamagedConfig };
       });
     },

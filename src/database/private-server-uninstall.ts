@@ -16,10 +16,12 @@ import { isOwnServerUrl, ownDatabaseUrls, isPrivateServerSetUp, privateServerPas
 /** The folder holding the database, its record and its log; null when there is no database of Dock's. */
 export const privateDatabaseFolder = (ctx: Ctx): string | null => (isPrivateServerSetUp(ctx) ? serverLayout(ctx).dataRoot : null);
 
-/** The database address a brain folder names, or null. */
+/** The database address a brain folder names, or null; "" (an address that cannot be read) for settings that cannot be read. */
 function databaseUrlIn(brainFolder: string): string | null {
-  const read = readJsonObject(join(brainFolder, "config.json"));
-  return read.state === "ok" && typeof read.value.database_url === "string" ? read.value.database_url : null;
+  const file = join(brainFolder, "config.json");
+  const read = readJsonObject(file);
+  if (read.state !== "ok") return existsSync(file) ? "" : null;
+  return typeof read.value.database_url === "string" ? read.value.database_url : null;
 }
 
 /**

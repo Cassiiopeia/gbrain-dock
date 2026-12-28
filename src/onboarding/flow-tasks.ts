@@ -160,7 +160,7 @@ function portsTask(svc: FlowServices): FlowTask {
   return {
     id: "ports",
     get label() { return m("flow-tasks.13"); },
-    manual: "gbrain-dock config --set port=<free port> --apply  (web UI: uiPort)",
+    get manual() { return m("manual.port"); },
     async run() {
       const ctx = applyCtx(svc);
       const snapshot = svc.server.snapshot();
@@ -178,7 +178,7 @@ function brainTask(svc: FlowServices): FlowTask {
   return {
     id: "brain",
     get label() { return m("flow-tasks.21"); },
-    manual: "gbrain-dock setup --apply  (brain init, gbrain AI settings, MCP token)",
+    get manual() { return m("manual.brain"); },
     async check() {
       const ctx = applyCtx(svc);
       if (isBrainConfigDamaged(ctx)) return { ok: false, detail: m("flow-tasks.brainConfigDamaged"), isConfigDamaged: true };
@@ -234,12 +234,12 @@ function serveTask(svc: FlowServices): FlowTask {
   return {
     id: "serve",
     get label() { return m("flow-tasks.28"); },
-    manual: 'gbrain-dock serve --tray  (log: <stateDir>/logs/gbrain-server.log), or the tray menu "restart"',
+    get manual() { return m("manual.server"); },
     async check() {
       if (isBrainDatabaseOff(applyCtx(svc))) return { ok: true, isOffByUser: true, detail: m("flow-tasks.serverWaitsForDatabase") };
       const snapshot = svc.server.snapshot();
       const isAlive = snapshot.state === "running" || snapshot.state === "starting" || snapshot.state === "maintenance";
-      if (!isAlive) return { ok: false, detail: snapshot.lastError ? `${m("flow-tasks.29", { state: serverState(snapshot.state) })}${snapshot.lastError}` : `${m("flow-tasks.30")}${serverState(snapshot.state)}` };
+      if (!isAlive) return { ok: false, detail: snapshot.lastError ? `${m("flow-tasks.29", { state: serverState(snapshot.state) })}${snapshot.lastErrorSaid ?? snapshot.lastError}` : `${m("flow-tasks.30")}${serverState(snapshot.state)}` };
       return { ok: true, detail: `${m("flow-tasks.31", { state: serverState(snapshot.state), port: snapshot.port })}` };
     },
     async run(report: (progress: StepProgress) => void) {
@@ -264,13 +264,13 @@ function serveTask(svc: FlowServices): FlowTask {
         const now = svc.server.snapshot();
         if (now.state === "running") return { ok: true, detail: running(now.port, now.version) };
         const outcome = svc.server.startOutcome?.();
-        if (outcome?.givenUp && outcome.attempt > attemptsBefore) return { ok: false, detail: givenUpDetail(ctx, outcome.givenUp) };
+        if (outcome?.givenUp && outcome.attempt > attemptsBefore) return { ok: false, detail: givenUpDetail(ctx, now.lastErrorSaid ?? outcome.givenUp) };
         if (now.state === "starting" || now.state === "maintenance") isLeftStarting = true;
-        if (now.state === "failed" && (now.conflict || isLeftStarting)) return { ok: false, detail: now.lastError ? `${m("flow-tasks.34")}${now.lastError}` : m("flow-tasks.35") };
+        if (now.state === "failed" && (now.conflict || isLeftStarting)) return { ok: false, detail: now.lastError ? `${m("flow-tasks.34")}${now.lastErrorSaid ?? now.lastError}` : m("flow-tasks.35") };
       }
       const last = svc.server.snapshot();
       if (last.state === "maintenance") return { ok: true, detail: m("flow-tasks.maintenanceHold"), skipped: true };
-      return { ok: false, detail: `${m("flow-tasks.36", { seconds: Math.round((svc.serveTimeoutMs ?? 180_000) / 1000), state: serverState(last.state) })}${last.lastError ? `: ${last.lastError}` : ""}` };
+      return { ok: false, detail: `${m("flow-tasks.36", { seconds: Math.round((svc.serveTimeoutMs ?? 180_000) / 1000), state: serverState(last.state) })}${last.lastError ? `: ${last.lastErrorSaid ?? last.lastError}` : ""}` };
     },
   };
 }

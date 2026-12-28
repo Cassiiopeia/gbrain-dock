@@ -1,5 +1,276 @@
 [
   {
+    "version": "0.43.7",
+    "date": "2026-12-28",
+    "entries": [
+      {
+        "kind": "improved",
+        "text": {
+          "en": "A database that other devices may use is no longer updated automatically; GBrain-Dock asks you first.",
+          "ko": "다른 기기도 함께 쓸 수 있는 데이터베이스는 자동으로 업데이트하지 않고, 먼저 물어봅니다.",
+          "zh-CN": "如果数据库可能与其他设备共用，更新 gbrain 前会先询问您，不再自动更新。",
+          "ja": "ほかのデバイスも使っている可能性のあるデータベースは自動で更新せず、先に確認します。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A gbrain server that answers through a port forward is no longer shown as stopped.",
+          "ko": "포트 포워딩으로 연결된 gbrain 서버를 꺼져 있다고 표시하지 않습니다.",
+          "zh-CN": "通过端口转发连接的 gbrain 服务器不再显示为已停止。",
+          "ja": "ポート転送でつながる gbrain サーバーを、停止中と表示しなくなりました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A brain whose database address is set outside its settings file can be backed up.",
+          "ko": "데이터베이스 주소를 설정 파일 밖에 둔 브레인도 백업됩니다.",
+          "zh-CN": "数据库地址设置在配置文件之外的大脑也可以备份。",
+          "ja": "データベースのアドレスを設定ファイルの外に置いたブレインもバックアップできます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "An AI tool's rules you removed yourself are not written back automatically.",
+          "ko": "직접 지운 AI 도구의 규칙을 자동으로 다시 써 넣지 않습니다.",
+          "zh-CN": "您自己删除的 AI 工具规则不会再被自动写回。",
+          "ja": "自分で削除した AI ツールのルールを、自動で書き戻さなくなりました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When the brain is paused for maintenance, omp and pi say so.",
+          "ko": "브레인이 점검 중이면 omp와 pi에도 그렇게 나옵니다.",
+          "zh-CN": "大脑因维护而暂停时，omp 和 pi 会说明原因。",
+          "ja": "ブレインがメンテナンスで止まっているとき、omp と pi にもその旨が表示されます。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.43.6",
+    "date": "2026-12-27",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A database address set on this computer for another program (DATABASE_URL) no longer moves your brain there.",
+          "ko": "다른 프로그램용으로 설정해 둔 데이터베이스 주소(DATABASE_URL) 때문에 브레인이 그쪽으로 옮겨 가지 않습니다.",
+          "zh-CN": "为其他程序设置的数据库地址（DATABASE_URL）不再让您的大脑转到那里。",
+          "ja": "別のプログラム用に設定したデータベースのアドレス（DATABASE_URL）に、ブレインが移ってしまうことはなくなりました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When your memory may be in that database, nothing is started or changed until you choose.",
+          "ko": "그 데이터베이스에 기억이 있을 수 있으면, 고를 때까지 아무것도 시작하거나 바꾸지 않습니다.",
+          "zh-CN": "如果您的记忆可能在那个数据库中，在您选择之前不会启动或更改任何内容。",
+          "ja": "そのデータベースに記憶があるかもしれないときは、選ぶまで何も開始・変更しません。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.43.4",
+    "date": "2026-12-27",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "After bringing a brain over, new pages are saved into the copy, not into the folder it came from.",
+          "ko": "브레인을 가져온 뒤 새로 쓴 글은 원래 폴더가 아니라 복사본에 저장됩니다.",
+          "zh-CN": "导入大脑后，新写的内容保存到副本中，而不是原来的文件夹。",
+          "ja": "ブレインを取り込んだ後の新しいページは、元のフォルダではなくコピーに保存されます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A brain kept in PostgreSQL is not copied over, and the screen says why.",
+          "ko": "PostgreSQL에 있는 브레인은 가져오지 않고, 그 이유를 알려 줍니다.",
+          "zh-CN": "保存在 PostgreSQL 中的大脑不会被导入，界面会说明原因。",
+          "ja": "PostgreSQL にあるブレインは取り込まず、その理由を画面に表示します。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When a conversation cannot be saved by itself, the screen says so.",
+          "ko": "대화를 자동으로 저장하지 못하면 화면에 알려 줍니다.",
+          "zh-CN": "对话无法自动保存时，界面会提示。",
+          "ja": "会話を自動保存できないときは、画面でお知らせします。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Attached files on another drive are backed up, and the backup list says which folders are not in a backup.",
+          "ko": "다른 드라이브의 첨부 파일도 백업하고, 백업에 없는 폴더는 목록에 알려 줍니다.",
+          "zh-CN": "其他驱动器上的附件也会备份，备份列表会指出哪些文件夹不在备份中。",
+          "ja": "別のドライブにある添付ファイルもバックアップし、含まれないフォルダは一覧に表示します。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.43.3",
+    "date": "2026-12-26",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Why an update is waiting, and how to install what is missing, are shown in the language you chose.",
+          "ko": "업데이트가 미뤄진 이유와 설치 안내가 고른 언어로 나옵니다.",
+          "zh-CN": "更新被推迟的原因和安装说明会以您选择的语言显示。",
+          "ja": "アップデートが保留された理由とインストール手順が、選んだ言語で表示されます。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.43.2",
+    "date": "2026-12-26",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Windows: starting no longer reports that the app did not start while it is running.",
+          "ko": "Windows에서 앱이 켜져 있는데도 안 켜졌다고 알리던 문제를 고쳤습니다.",
+          "zh-CN": "Windows：应用已在运行时，启动时不再提示未能启动。",
+          "ja": "Windows：アプリが動いているのに起動できなかったと表示される問題を直しました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "More messages are shown in your language on Korean, Japanese and Chinese screens.",
+          "ko": "한국어·일본어·중국어 화면에 남아 있던 영어 안내를 그 언어로 바꿨습니다.",
+          "zh-CN": "韩语、日语和中文界面上更多提示以该语言显示。",
+          "ja": "韓国語・日本語・中国語の画面で、さらに多くの案内がその言語で表示されます。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.43.1",
+    "date": "2026-12-26",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Restoring from an empty or incomplete copy is refused and your brain stays as it was.",
+          "ko": "비었거나 덜 된 사본으로는 복원하지 않고, 쓰던 브레인을 그대로 둡니다.",
+          "zh-CN": "空的或不完整的副本不会被恢复，正在使用的大脑保持原样。",
+          "ja": "空または不完全なコピーからは復元せず、使用中のブレインはそのまま残ります。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Messages from the server are shown in your language on Korean, Japanese and Chinese screens.",
+          "ko": "한국어·일본어·중국어 화면에서 서버가 알려 주는 말도 그 언어로 나옵니다.",
+          "zh-CN": "韩语、日语和中文界面上，服务器给出的提示也以该语言显示。",
+          "ja": "韓国語・日本語・中国語の画面では、サーバーからの案内もその言語で表示されます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Uninstall says which folder stays when your brain folder is a link.",
+          "ko": "브레인 폴더가 링크면, 제거 화면이 어떤 폴더가 남는지 알려 줍니다.",
+          "zh-CN": "如果大脑文件夹是链接，卸载界面会说明哪个文件夹会保留。",
+          "ja": "ブレインフォルダーがリンクの場合、アンインストール画面で残るフォルダーを示します。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.43.0",
+    "date": "2026-12-26",
+    "noCardReason": "the changes show only when an update, restore or import runs",
+    "entries": [
+      {
+        "kind": "new",
+        "text": {
+          "en": "From this version on, GBrain-Dock installs an update only when it carries our release signature.",
+          "ko": "이 버전부터는 배포 서명이 맞는 업데이트만 설치합니다.",
+          "zh-CN": "从此版本起，GBrain-Dock 只安装带有我们发布签名的更新。",
+          "ja": "このバージョンから、GBrain-Dock は公式の署名があるアップデートだけをインストールします。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A power cut or a full disk during an update, restore or uninstall no longer leaves your brain half done.",
+          "ko": "업데이트·복원·제거 중에 전원이 꺼지거나 디스크가 가득 차도 브레인이 반쯤 된 상태로 남지 않습니다.",
+          "zh-CN": "在更新、恢复或卸载过程中断电或磁盘已满时，大脑不会再停留在未完成状态。",
+          "ja": "更新・復元・アンインストール中に電源が切れたりディスクがいっぱいになっても、ブレインが中途半端な状態で残りません。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Restoring from a damaged copy puts your brain back instead of leaving an empty one.",
+          "ko": "손상된 사본으로 복원해도 빈 브레인이 남지 않고 원래 브레인으로 되돌립니다.",
+          "zh-CN": "使用损坏的副本恢复时，会还原原来的大脑，而不是留下一个空的大脑。",
+          "ja": "壊れたコピーから復元しても、空のブレインは残らず元のブレインに戻ります。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Importing the same conversation again adds only the new turns.",
+          "ko": "같은 대화를 다시 가져오면 새로 늘어난 부분만 이어서 더합니다.",
+          "zh-CN": "再次导入同一对话时，只添加新增的部分。",
+          "ja": "同じ会話をもう一度取り込むと、新しく増えた部分だけが追加されます。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.42.3",
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "If your brain folder is a link to another folder or disk, Back up no longer leaves the brain showing an empty database. If that already happened, GBrain-Dock puts it back when it can tell which database is yours, and Settings shows where pages saved meanwhile are kept.",
+          "ko": "브레인 폴더가 다른 폴더나 디스크를 가리키는 링크일 때, 백업을 눌러도 빈 데이터베이스로 바뀌지 않습니다. 이미 그렇게 됐다면 원래 데이터베이스를 알 수 있을 때 되돌리고, 그동안 저장한 글이 남은 곳을 설정에 보여 줍니다.",
+          "zh-CN": "如果大脑文件夹是指向其他文件夹或磁盘的链接，备份后大脑不会再变成空数据库。如果已经发生过，GBrain-Dock 能确定原数据库时会切换回去，并在设置中显示期间保存页面的位置。",
+          "ja": "ブレインフォルダーが別のフォルダーやディスクへのリンクでも、バックアップで空のデータベースに切り替わらなくなりました。すでに起きた場合は、元のデータベースを特定できれば戻し、その間に保存したページの場所を設定に表示します。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When the brain's settings file cannot be read, the database in use is no longer listed as an old copy or removed by uninstall.",
+          "ko": "브레인 설정 파일을 읽지 못할 때, 쓰고 있는 데이터베이스를 예전 사본으로 보여 주거나 제거에서 지우지 않습니다.",
+          "zh-CN": "无法读取大脑设置文件时，正在使用的数据库不会再被列为旧副本，也不会在卸载时删除。",
+          "ja": "ブレインの設定ファイルを読み取れないとき、使用中のデータベースを古いコピーとして表示したり、アンインストールで削除したりしなくなりました。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.42.1",
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Cleaning up sessions keeps the whole text of a large conversation in the copy. If an earlier version cleaned up a large conversation, Restore brings the original back within 72 hours.",
+          "ko": "세션 정리가 큰 대화의 전체 내용을 사본에 남깁니다. 이전 버전에서 큰 대화를 정리했다면 72시간 안에는 되돌리기로 원본이 살아납니다.",
+          "zh-CN": "清理会话时，大型对话的副本现在保留全部内容。如果旧版本清理过大型对话，可在 72 小时内用“恢复”找回原文。",
+          "ja": "セッションの整理で、大きな会話の全文がコピーに残るようになりました。以前のバージョンで大きな会話を整理した場合は、72時間以内なら「元に戻す」で原文を復元できます。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.42.0",
     "date": "2026-12-25",
     "noCardReason": "the new source shows in the list of past conversations to import",

@@ -56,12 +56,13 @@ function planHtml(plan) {
   return planListHtml(UNINSTALL_LABELS.planDeleteTitle, plan.deletes, false) + planListHtml(UNINSTALL_LABELS.planKeepTitle, plan.keeps, true) + backupLine;
 }
 
-export function uninstallSectionHtml() {
+export function uninstallSectionHtml(platform) {
   return sectionHtml({ title: t("settingsUninstall.sectionTitle"), id: "set-sec-uninstall" }, [
     rowHtml({
       icon: SETTING_ICONS.remove,
       label: t("settingsUninstall.rowLabel"),
-      help: t("settingsUninstall.rowHelp", { product: productName() }),
+      // Only macOS has an app a person drags to the Trash
+      help: t(platform === "darwin" ? "settingsUninstall.rowHelpMac" : "settingsUninstall.rowHelp", { product: productName() }),
       control: `<button id="uninstall-open" class="btn btn-danger" type="button">${t("settingsUninstall.openButton")}</button>`,
     }),
   ]);

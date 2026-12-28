@@ -1,7 +1,10 @@
 // Bring an existing brain over by COPY: plan (checks) > copy > verify against the source > undo ledger.
 // The source is never written or locked; it is only read, and a source in use blocks the run.
 
-import { cpSync, existsSync, readdirSync, rmSync, statfsSync, lstatSync } from "node:fs";
+import { refuseDatabaseServer, refuseIncompleteDatabase } from "../core/brain-database.ts";
+import { copyEnv } from "../core/database-address.ts";
+import { m } from "../core/i18n.ts";
+import { cpSync, existsSync, readdirSync, renameSync, rmSync, statfsSync, lstatSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DockError } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
@@ -12,6 +15,8 @@ import { measureFolder, type LockProbe } from "./brain-discovery.ts";
 /** Copy needs the brain's size plus this share of it as room to spare (20%). */
 const FREE_SPACE_MARGIN_RATIO = 0.2;
 export const LEDGER_FILE_NAME = "brain-import.json";
+/** Present from just before the copy takes its place until Dock uses it: an import cut in between is put back */
+const PENDING_FILE_NAME = "brain-import-pending.json";
 
 export interface BrainImportPlan {
   source: string;
@@ -24,7 +29,7 @@ export interface BrainImportLedger {
   source: string;
   target: string;
   copiedAt: string;
-  /** Files and bytes of the source when the copy was taken; the undo refuses to remove a target that is not the copy. */
+  /** Files and bytes of the copy as it was made. */
   fileCount: number;
   sizeBytes: number;
 }
@@ -49,12 +54,15 @@ export function listFiles(folder: string, skip: (path: string) => boolean): stri
 export async function planBrainImport(ctx: Ctx, source: string, target: string, probe: LockProbe): Promise<BrainImportPlan> {
   const from = resolve(source);
   const to = resolve(target);
+  if (existsSync(join(from, "config.json"))) refuseDatabaseServer(from, copyEnv(ctx.gbrainHome, ctx.stateDir, ctx.env));
   if (!existsSync(join(from, "config.json")) || !existsSync(join(from, "brain.pglite"))) throw new DockError("bad_arguments", `${from} is not a gbrain brain folder (config.json and brain.pglite are missing)`);
+  // Read only: an incomplete database would be copied as it is and Dock would start on an empty brain
+  refuseIncompleteDatabase(from, [to]);
   if (from.toLowerCase() === to.toLowerCase() || to.toLowerCase().startsWith(`${from.toLowerCase()}/`) || to.toLowerCase().startsWith(`${from.toLowerCase()}\\`)) throw new DockError("bad_arguments", "the copy cannot go into the brain it is taken from");
-  if (existsSync(to)) throw new DockError("target_exists", `${to} already exists; the copy never replaces anything`);
+  if (existsSync(to)) throw new DockError("target_exists", m("brain-import.error.targetExists", { folder: to }));
   const lock = await probe(from);
   // "Unknown" counts as in use: nothing is copied while it cannot be told that the brain is closed
-  if (lock.isInUse !== false) throw new DockError("source_in_use", lock.isInUse ? `the brain is open in another program (pid ${lock.holder?.pid ?? "unknown"}, ${lock.holder?.subcommand ?? "unknown"}); close it and try again` : "it cannot be told whether the brain is open in another program; close the AI tools that use it and try again");
+  if (lock.isInUse !== false) throw new DockError("source_in_use", lock.isInUse ? m("brain-import.error.inUseBy", { pid: lock.holder?.pid ?? "unknown", program: lock.holder?.subcommand ?? "unknown" }) : m("brain-import.error.inUseUnknown"));
   const sourceSizeBytes = measureFolder(from).sizeBytes;
   let freeBytes: number | null = null;
   try {
@@ -63,7 +71,8 @@ export async function planBrainImport(ctx: Ctx, source: string, target: string, 
   } catch {
     // free space cannot be read here: the check is skipped, not failed
   }
-  if (freeBytes !== null && freeBytes < sourceSizeBytes * (1 + FREE_SPACE_MARGIN_RATIO)) throw new DockError("not_enough_space", `the copy needs ${sourceSizeBytes} bytes and ${freeBytes} are free`);
+  const neededBytes = sourceSizeBytes * (1 + FREE_SPACE_MARGIN_RATIO);
+  if (freeBytes !== null && freeBytes < neededBytes) throw new DockError("not_enough_space", m("brain-import.error.noSpace", { needed: Math.ceil(neededBytes / 1e6), free: Math.floor(freeBytes / 1e6) }));
   return { source: from, target: to, sourceSizeBytes, freeBytes };
 }
 
@@ -83,25 +92,62 @@ export function applyBrainImport(ctx: Ctx, plan: BrainImportPlan, ledgerFolder: 
   const isSame = copied.length === before.length && before.every((path) => path.endsWith("config.json") || sizeOf(join(plan.target, path.slice(plan.source.length + 1))) === sizeOf(path));
   if (!isSame) {
     rmSync(plan.target, { recursive: true, force: true });
-    throw new DockError("copy_mismatch", "the copy does not match the brain it was taken from; it was removed and the original is untouched");
+    throw new DockError("copy_mismatch", m("brain-import.error.mismatch"));
   }
   const ledger: BrainImportLedger = { source: plan.source, target: plan.target, copiedAt: stamp(ctx.now()), fileCount: copied.length, sizeBytes: measureFolder(plan.target).sizeBytes };
   writeJsonAtomic(join(ledgerFolder, LEDGER_FILE_NAME), ledger);
   return ledger;
 }
 
-/** Undo: removes only the copy (checked against the ledger), the source stays as it was. */
-export function undoBrainImport(ledgerFolder: string): string {
-  const read = readJsonObject(join(ledgerFolder, LEDGER_FILE_NAME));
-  if (read.state !== "ok") throw new DockError("nothing_to_undo", "no import is recorded");
-  const ledger = read.value as unknown as BrainImportLedger;
-  if (!existsSync(ledger.source)) throw new DockError("source_missing", `${ledger.source} is gone; the copy is kept`);
-  if (existsSync(ledger.target)) {
-    if (listFiles(ledger.target, () => false).length !== ledger.fileCount) throw new DockError("copy_changed", "the copy was used since it was made; it is kept, remove it by hand if you are sure");
-    rmSync(ledger.target, { recursive: true, force: true });
+export const markImportPending = (ledgerFolder: string, target: string): void => writeJsonAtomic(join(ledgerFolder, PENDING_FILE_NAME), { target });
+export const clearImportPending = (ledgerFolder: string): void => rmSync(join(ledgerFolder, PENDING_FILE_NAME), { force: true });
+
+/** At a start: a copy that Dock never switched to is set aside (never deleted), so the import can run again. Returns where it went. */
+export function putBackCutImport(ledgerFolder: string, isSwitched: (target: string) => boolean, now: Date): string | null {
+  const pending = readJsonObject(join(ledgerFolder, PENDING_FILE_NAME));
+  if (pending.state !== "ok" || typeof pending.value.target !== "string") return null;
+  const target = pending.value.target;
+  let aside: string | null = null;
+  if (!isSwitched(target)) {
+    aside = setImportedCopyAside({ target } as BrainImportLedger, now);
+    forgetImport(ledgerFolder);
   }
-  rmSync(join(ledgerFolder, LEDGER_FILE_NAME), { force: true });
-  return ledger.target;
+  clearImportPending(ledgerFolder);
+  return aside;
+}
+
+/** The record of the copy to undo. Throws before anything changes when there is none, or the original brain is gone. */
+export function readImportToUndo(ledgerFolder: string): BrainImportLedger {
+  const read = readJsonObject(join(ledgerFolder, LEDGER_FILE_NAME));
+  if (read.state !== "ok") throw new DockError("nothing_to_undo", m("refused.noImport"));
+  const ledger = read.value as unknown as BrainImportLedger;
+  if (!existsSync(ledger.source)) throw new DockError("source_missing", m("refused.importSourceGone", { source: ledger.source }));
+  return ledger;
+}
+
+/** What the screen needs to offer the undo; null when no copy is recorded. */
+export function recordedImport(ledgerFolder: string): BrainImportLedger | null {
+  const read = readJsonObject(join(ledgerFolder, LEDGER_FILE_NAME));
+  return read.state === "ok" ? (read.value as unknown as BrainImportLedger) : null;
+}
+
+/** The copy is never deleted: memories may have been saved in it since. Returns where it went; null when it was gone. */
+export function setImportedCopyAside(ledger: BrainImportLedger, now: Date): string | null {
+  if (!existsSync(ledger.target)) return null;
+  let aside = `${ledger.target}.gbrain-dock-undone-${stamp(now)}`;
+  for (let i = 2; existsSync(aside); i++) aside = `${ledger.target}.gbrain-dock-undone-${stamp(now)}-${i}`;
+  renameSync(ledger.target, aside);
+  return aside;
+}
+
+/** Last step of an undo: until then a cut undo can be run again. */
+export const forgetImport = (ledgerFolder: string): void => rmSync(join(ledgerFolder, LEDGER_FILE_NAME), { force: true });
+
+/** Sets the copy aside and drops the record; the source stays as it was. */
+export function undoBrainImport(ledgerFolder: string, now: Date = new Date()): string | null {
+  const aside = setImportedCopyAside(readImportToUndo(ledgerFolder), now);
+  forgetImport(ledgerFolder);
+  return aside;
 }
 
 export type SearchByMeaning = { isAvailable: true } | { isAvailable: false; reason: "embeddings-off" | "other-dimensions" };

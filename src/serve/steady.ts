@@ -14,7 +14,7 @@ interface Entry {
 export class Steady {
   private readonly entries = new Map<string, Entry>();
 
-  constructor(private readonly log: (line: string) => void = () => {}) {}
+  constructor(private readonly log: (line: string, level?: "ERROR") => void = () => {}) {}
 
   /** Drops what was seen of `name`, so its next failure shows at once. */
   forget(name: string): void {
@@ -38,7 +38,7 @@ export class Steady {
       this.log(`${name} probe failed ${entry.fails}/${FAILS_BEFORE_DOWN}: ${why} (${ms} ms); still shown as ok`);
       return { shown: entry.lastGood as T, isHeld: true };
     }
-    if (entry.isUp !== false) this.log(`${name} ${entry.isUp === null ? "first probe" : "ok ->"} down: ${why} (${ms} ms, ${entry.fails} in a row)`);
+    if (entry.isUp !== false) this.log(`${name} ${entry.isUp === null ? "first probe" : "ok ->"} down: ${why} (${ms} ms, ${entry.fails} in a row)`, "ERROR"); // why is a translated sentence, so its words cannot give the level
     entry.isUp = false;
     return { shown: found, isHeld: false };
   }

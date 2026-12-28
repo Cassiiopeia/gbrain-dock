@@ -6,6 +6,7 @@
 // quiet minute. With auto off the check only records that a version is available.
 
 import { loadConfig } from "../core/config.ts";
+import { m } from "../core/i18n.ts";
 import type { QueueSnapshot } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -13,6 +14,7 @@ import { isCompiledDock } from "../core/runtime-install.ts";
 import { planUpdate, type UpdatePlan } from "../core/update.ts";
 import { autoUpdateSetting } from "../core/update-auto.ts";
 import type { SelfUpdater } from "./self-update.ts";
+import type { Why } from "../core/reason-codes.ts";
 import { MAX_DEFER_MS, RELAXED_QUIET_MS, type InstallGate } from "./quiet.ts";
 import { readUpdateResult } from "./update-job.ts";
 
@@ -25,6 +27,10 @@ export interface AutoUpdateHold {
   version: string;
   until: string;
   reason: string;
+  /** `reason` as a screen says it. */
+  said?: string;
+  /** `reason` as a code the screen says. */
+  why?: Why;
 }
 
 /** What GET /update/progress reports about the automatic check. */
@@ -165,14 +171,16 @@ export class AutoUpdater {
     if (attempt && Date.now() - attempt.at < RETRY_HOLD_MS) {
       const failed = this.deps.selfUpdate.progress();
       const reason = attempt.error ?? (failed.phase === "failed" && failed.target === version ? failed.error : null) ?? "the automatic update did not complete";
-      return { version, until: new Date(attempt.at + RETRY_HOLD_MS).toISOString(), reason };
+      const hasError = !!(attempt.error || (failed.phase === "failed" && failed.error));
+      return { version, until: new Date(attempt.at + RETRY_HOLD_MS).toISOString(), reason, said: hasError ? reason : m("shown.update.didNotComplete"), ...(hasError ? {} : { why: { code: "selfDidNotComplete" } }) };
     }
     const result = readUpdateResult(this.deps.ctx);
     if (!result || result.outcome === "updated" || result.targetVersion !== version) return null;
     const finished = Date.parse(result.finishedAt);
     if (!Number.isFinite(finished) || Date.now() - finished >= RETRY_HOLD_MS) return null;
     const how = result.outcome === "rolled_back" ? "rolled back to the previous version" : "failed";
-    return { version, until: new Date(finished + RETRY_HOLD_MS).toISOString(), reason: `the update to ${version} ${how}${result.error ? `: ${result.error}` : ""}` };
+    const said = m(result.outcome === "rolled_back" ? "shown.update.rolledBack" : "shown.update.failed", { version });
+    return { version, until: new Date(finished + RETRY_HOLD_MS).toISOString(), reason: `the update to ${version} ${how}${result.error ? `: ${result.error}` : ""}`, said: result.error ? `${said}: ${result.error}` : said, why: { code: result.outcome === "rolled_back" ? "selfRolledBack" : "selfFailed", values: { version }, cause: result.errorWhy } };
   }
 
   private note(key: string, message: string): void {

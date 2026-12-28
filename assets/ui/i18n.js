@@ -15,6 +15,17 @@ export function t(key, vars) {
   return text.replace(/\{(\w+)\}/g, (whole, name) => (Object.hasOwn(vars, name) ? String(vars[name] ?? "") : whole));
 }
 
+// A reason the server gave as a code is said in this language. An old server, or a code this page does not know,
+// keeps the server's sentence: the place is never empty.
+const knownReason = (why) => (why?.code && t(`reason.${why.code}`) !== `reason.${why.code}` ? t(`reason.${why.code}`, why.values) : null);
+
+export function saidReason(why, sentence) {
+  const own = knownReason(why);
+  if (own === null) return sentence ?? "";
+  const cause = knownReason(why.cause);
+  return cause === null ? own : `${own}: ${cause}`;
+}
+
 /** Fill every [data-i18n] element's text and [data-i18n-attr="attr:key;attr:key"] attributes (the static index.html). */
 export function translateDocument(root = document) {
   for (const el of root.querySelectorAll("[data-i18n]")) el.textContent = t(el.getAttribute("data-i18n"));

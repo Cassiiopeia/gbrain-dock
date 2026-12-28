@@ -1,23 +1,34 @@
 // Putting a backup back without ever holding the only good copy in a place that gets deleted:
-// set the live folder aside > copy the backup into its place > read the brain > only then delete the set-aside copy.
+// copy the backup beside the live folder > set the live folder aside > rename the copy into its place > read the brain >
+// only then delete the set-aside copy. The live path never holds a half copy.
 // Any failure before the read check puts the set-aside copy back. The backup folder is removed by the caller
 // (discardBackup) once the whole job is done.
 
-import { cpSync, existsSync, rmSync } from "node:fs";
+import { countCopyPages, countPagesInPlace } from "../backup/open-copy.ts";
+import { databaseOutside, missingDatabaseFile } from "./brain-database.ts";
+import { m } from "./i18n.ts";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { inspectBrain } from "./brain.ts";
 import { describeRebind, rebindRelocatedSources } from "./brain-rebind.ts";
 import type { Ctx } from "./context.ts";
 import { errorMessage } from "./errors.ts";
 import { readJsonObject, stamp, writeJsonAtomic } from "./fsutil.ts";
-import { moveDir, type GbrainBackup } from "./gbrain-backup.ts";
+import { hasBrainCopy, moveDir, type GbrainBackup } from "./gbrain-backup.ts";
 import { makeGbrainRunner, type GbrainRunner } from "./gbrain.ts";
+import { folderToReplace, incomingPath, LinkedBrainError } from "./linked-brain.ts";
+import { listAsideFolders } from "../database/aside-folder.ts";
+import { isLink } from "./links.ts";
 
 export interface RestoreOptions {
   gbrain?: GbrainRunner;
+  /** A runner for another brain folder: how the copy is counted before anything moves. */
+  runnerFor?: (ctx: Ctx) => GbrainRunner;
   move?: (from: string, to: string) => Promise<void>;
   copy?: (from: string, to: string) => void;
   remove?: (path: string) => void;
+  /** Given: the replaced brain folder is not deleted, and this is told where it is. */
+  onReplacedBrainKept?: (path: string) => void;
 }
 
 /** Copy a folder as it is: relative links stay relative, so nothing points back into the source. */
@@ -91,6 +102,8 @@ function freeAsideName(ctx: Ctx, path: string): string {
   return name;
 }
 
+const isEmptyFolder = (path: string) => existsSync(path) && readdirSync(path).length === 0;
+
 interface Swap {
   live: string;
   /** Where the live folder went; null when there was none. */
@@ -115,7 +128,7 @@ async function undoSwaps(swaps: Swap[], move: (from: string, to: string) => Prom
 
 /**
  * Put a backup back: package and brain together or neither. The server must be stopped. The backup is only copied from
- * and stays. Throws with the earlier folders back in place when the copy or the read check fails.
+ * and stays. Throws with the earlier folders back in place when the copy, the read check or the page count fails; a copy with an incomplete database is refused before anything moves.
  */
 export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: RestoreOptions = {}): Promise<string | null> {
   const { manifest, dir } = backup;
@@ -125,30 +138,73 @@ export async function restoreBackup(ctx: Ctx, backup: GbrainBackup, opts: Restor
   const gbrain = opts.gbrain ?? makeGbrainRunner(ctx);
   // A backup of 0.16.2 may have lost its package folder to a half-done restore: the installed one stays then.
   const isPackageIncluded = existsSync(join(dir, "package"));
-  const isBrainIncluded = isUsableBrain(join(dir, "brain"));
+  const isBrainIncluded = hasBrainCopy(join(dir, "brain"));
+  // Resolved before anything moves: a linked brain is replaced where it really is, or nothing is
+  const replaced = isBrainIncluded ? folderToReplace(manifest.brainDir) : null;
+  if (replaced?.problem) throw new LinkedBrainError(replaced.problem, replaced.link, replaced.target);
+  // Refused before anything moves: gbrain would make an empty database over an incomplete copy
+  const brainCopy = join(dir, "brain");
+  const copyConfig = readJsonObject(join(brainCopy, "config.json"));
+  // A database kept outside the brain folder is not part of the copy: nothing to check or count in the folder
+  // (a linked brain's settings may name the folder by the link or by where it really is)
+  const isBuiltInCopy = copyConfig.state === "ok" && copyConfig.value.engine === "pglite" && existsSync(join(brainCopy, "brain.pglite")) && !(databaseOutside(manifest.brainDir, copyConfig.value) && databaseOutside(replaced?.folder ?? manifest.brainDir, copyConfig.value));
+  const missing = isBuiltInCopy ? missingDatabaseFile(brainCopy) : null;
+  if (missing) throw new Error(m("brain.restore.databaseIncomplete", { from: brainCopy, missing }));
+  const expected = isBuiltInCopy ? await countCopyPages(ctx, brainCopy, opts.runnerFor ?? makeGbrainRunner) : null;
+  const brainLive = replaced?.folder ?? manifest.brainDir;
   const parts = [
     ...(isPackageIncluded ? [{ source: join(dir, "package"), live: manifest.globalDir }] : []),
-    ...(isBrainIncluded ? [{ source: join(dir, "brain"), live: manifest.brainDir }] : []),
+    ...(isBrainIncluded ? [{ source: join(dir, "brain"), live: brainLive }] : []),
   ];
-  if (!parts.length) throw new Error(`${dir} holds neither a brain nor the gbrain package`);
+  if (!parts.length) throw new Error(m("rare.emptyBackup", { dir }));
   const swaps: Swap[] = [];
+  // A linked brain without its folder was cut off by an earlier restore (folderToReplace refuses every other missing
+  // one); an empty folder is what a failed retry of it, or the person, left there
+  const wasCutBefore = isBrainIncluded && isLink(manifest.brainDir) && (!existsSync(brainLive) || isEmptyFolder(brainLive));
   try {
-    // Set aside, then copy into place
+    // Copy beside, set aside, rename into place
     for (const { source, live } of parts) {
+      const incoming = incomingPath(live);
+      if (existsSync(incoming)) remove(incoming);
+      copy(source, incoming);
+      // Nothing in it to keep: set aside, it would be named as the replaced brain
+      if (live === brainLive && isEmptyFolder(live)) rmdirSync(live);
       const aside = existsSync(live) ? freeAsideName(ctx, live) : null;
       if (aside) await move(live, aside);
       swaps.push({ live, aside });
-      copy(source, live);
+      await move(incoming, live);
     }
     // Read check
-    if (isBrainIncluded && !(await canReadBrain(ctx, gbrain))) throw new Error("the restored brain cannot be read");
+    if (isBrainIncluded && !(await canReadBrain(ctx, gbrain))) throw new Error(m("rare.restoredUnreadable"));
+    const found = expected === null ? null : await countPagesInPlace(gbrain);
+    // The two counts come from two gbrain versions: they may differ or the older one may not answer. Only pages that
+    // were there and are all gone refuse the way back
+    if (expected !== null && expected > 0 && found === 0) throw new Error(m("brain.restore.countMismatch", { expected: String(expected), found: "0" }));
   } catch (e) {
     // Back to the folders as they were; the reason is rethrown with what could not be undone
     const left = await undoSwaps(swaps, move, remove);
-    throw new Error([errorMessage(e), ...left].join("; "));
+    for (const { live } of parts) if (existsSync(incomingPath(live))) discardCopy(ctx, incomingPath(live), remove);
+    // With the incoming copy gone the link would lead nowhere and every later restore would be refused as "not there"
+    if (wasCutBefore && !existsSync(brainLive)) {
+      // The disk may have gone out meanwhile: what stopped the restore is still what gets said
+      try {
+        mkdirSync(brainLive);
+      } catch (again) {
+        // Added to what could not be undone, and the first error is the one thrown
+        left.push(`${brainLive} could not be made again (${errorMessage(again)})`);
+      }
+    }
+    throw new Error([errorMessage(e), ...left].join("; "), { cause: e });
   }
-  // Verified: the set-aside copies can go
-  for (const { aside } of swaps) if (aside) discardCopy(ctx, aside, remove);
+  // Verified: the set-aside copies can go, except a brain the caller keeps
+  for (const { live, aside } of swaps) {
+    if (!aside) continue;
+    if (live === brainLive && opts.onReplacedBrainKept) opts.onReplacedBrainKept(aside);
+    else discardCopy(ctx, aside, remove);
+  }
+  // The brain the cut restore set aside stays; said here too, since this run had nothing to set aside
+  const cutAside = wasCutBefore ? listAsideFolders(brainLive)[0] : undefined;
+  if (cutAside) opts.onReplacedBrainKept?.(cutAside.path);
   // The restored brain is a copy: its source checkouts are new directories, which gbrain refuses to write until re-stamped.
   return isBrainIncluded ? rebindAfterRestore(gbrain) : null;
 }

@@ -1,14 +1,20 @@
 import { platformFor } from "../src/core/platform.ts";
 import { afterAll, describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeCtx } from "../src/core/context.ts";
 import { updateCommand } from "../src/commands/update.ts";
 import { fail } from "../src/core/contract.ts";
+import { signedText } from "../src/core/update-signature.ts";
 
 const sha = (b: string | Uint8Array) => createHash("sha256").update(b).digest("hex");
+
+// A release key made for this run; the local feed is http, which only code can allow.
+const releaseKey = generateKeyPairSync("ed25519");
+const trust = { keys: [releaseKey.publicKey.export({ format: "der", type: "spki" }).toString("base64")], isHttpAllowed: true };
+const signature = (version: string, payload: string) => sign(null, signedText(version, "win32-x64", sha(payload)), releaseKey.privateKey).toString("base64");
 
 // One fake registry for every test: /<name>/latest.json and /<name>/gbrain-dock.exe, set per test.
 const files = new Map<string, { body: string; headers?: Record<string, string>; status?: number }>();
@@ -46,7 +52,7 @@ function publish(version: string, payload: string, opts: { sha?: string } = {}) 
   const name = `/r${++n}`;
   files.set(`${name}/gbrain-dock.exe`, { body: payload });
   files.set(`${name}/latest.json`, {
-    body: JSON.stringify({ version, url: `${base}${name}/gbrain-dock.exe`, sha256: opts.sha ?? sha(payload), channel: "stable", publishedAt: "2026-12-01T00:00:00Z" }),
+    body: JSON.stringify({ version, url: `${base}${name}/gbrain-dock.exe`, sha256: opts.sha ?? sha(payload), signature: signature(version, payload), channel: "stable", publishedAt: "2026-12-01T00:00:00Z" }),
     headers: { "content-type": "application/json" },
   });
   return `${base}${name}/latest.json`;
@@ -68,7 +74,7 @@ function home(opts: { exe?: string; marker?: object; config?: object } = {}) {
 // Same error handling as cli.ts: a thrown DockError becomes a fail() envelope.
 const run = (h: string, apply: boolean, flags: Record<string, string | boolean>, current: string) =>
   // The in-place swap is Windows behaviour (other platforms answer manual_update), so these tests name that platform.
-  updateCommand(makeCtx({ home: h, apply }), { flags }, { currentVersion: current, platform: platformFor("win32") } as Parameters<typeof updateCommand>[2]).catch((e) => fail("update", e));
+  updateCommand(makeCtx({ home: h, apply }), { flags }, { currentVersion: current, platform: platformFor("win32"), trust } as Parameters<typeof updateCommand>[2]).catch((e) => fail("update", e));
 
 describe("gbrain-dock update", () => {
 

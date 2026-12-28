@@ -40,6 +40,7 @@ console.log(`${changes || "See the commit history for this release."}
 | Platform | File |
 |---|---|
 | Windows 10/11 x64 | \`gbrain-dock.exe\` |
+| Windows x64, for software distribution tools (all users) | \`${DISPLAY_NAME}-${version}-windows-x64.msi\` |
 | macOS 12+ Apple Silicon | \`${dmg("arm64")}\` |
 | macOS 12+ Intel | \`${dmg("x64")}\` |
 

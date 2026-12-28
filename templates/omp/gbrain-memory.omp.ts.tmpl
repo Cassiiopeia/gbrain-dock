@@ -4,7 +4,7 @@
 // session_stop (main session only): saves the session transcript as one gbrain page.
 // No failure ever blocks the session.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 
@@ -62,6 +62,9 @@ export default function gbrainMemory(pi: ExtensionAPI) {
 	}
 
 	if (SETTINGS.capture.sessions) {
+		let pending: Promise<void> = Promise.resolve();
+		// A one-shot run exits right after the answer: the exit waits for the save still under way
+		pi.on("session_shutdown", () => waitForSaveAtExit(pending));
 		// Capture: one page per session, rewritten when a cycle ends. Sending is not awaited so the answer is not held up.
 		pi.on("session_stop", (event, ctx) => {
 			try {
@@ -69,15 +72,17 @@ export default function gbrainMemory(pi: ExtensionAPI) {
 				conn ??= loadConn();
 				if (!conn) return;
 				const sm = ctx.sessionManager;
-				const page = sessionPage(conn.tool, {
+				const offPeriods = readOffPeriods();
+				// Saving is off now (a session started while it was on)
+				if (offPeriods.some(period => !period.to)) return;
+				const session = {
 					sessionId: event.session_id,
 					startedAt: sm.getHeader()?.timestamp ?? new Date().toISOString(),
 					cwd: sm.getCwd(),
 					name: sm.getSessionName() ?? "",
 					entries: sm.getBranch(),
-				});
-				if (!page) return;
-				writePage(conn, page.slug, page.content, msg => warnOnce(ctx, msg));
+				};
+				pending = writePage(conn, session, offPeriods, msg => warnOnce(ctx, msg));
 			} catch {
 				/* a capture failure never blocks the session */
 			}

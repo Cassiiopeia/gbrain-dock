@@ -69,7 +69,7 @@ export interface EngineApiDeps {
   ctx: Ctx;
   token: string;
   queue: MaintenanceQueue;
-  server: Pick<GbrainServer, "snapshot">;
+  server: Pick<GbrainServer, "snapshot"> & Partial<Pick<GbrainServer, "waitingSaves">>;
   ollama?: Pick<OllamaService, "start" | "stop" | "status" | "snapshot">;
   maintenance?: Pick<MaintenanceRunner, "start" | "status" | "cancel" | "ingestWhenFree" | "retrySummaryFailures">;
   /** Import of past conversations (absent: those routes answer not_implemented). */
@@ -168,14 +168,14 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...systemRoutes({ ctx: deps.ctx, requestCtx, reg: deps.reg, shutdown: deps.shutdown }),
     ...ollamaRoutes({ requestCtx, queue, needOllama, ollama: deps.ollama, fetch: deps.fetch }),
     ...embeddingRoutes({ requestCtx, queue, ollama: deps.ollama }),
-    ...databaseRoutes({ requestCtx, runJob: (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result, issueToken: issueMcpToken, reconnectTools: requireHarnessReconnected }),
+    ...databaseRoutes({ requestCtx, waitingSaves: deps.server.waitingSaves, runJob: (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result, issueToken: issueMcpToken, reconnectTools: requireHarnessReconnected }),
     ...backupRoutes({ requestCtx, runJob: (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result, issueToken: issueMcpToken, reconnectTools: requireHarnessReconnected }),
     ...updateRoutes({ requestCtx, loadUpdate: deps.loadUpdate, selfUpdate: deps.selfUpdate }),
     ...docsDiscoverRoutes({ requestCtx, fetch: deps.fetch, discover: deps.discover }),
     ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),
     ...metricsRoutes({ requestCtx }),
     ...storeRoutes({ requestCtx, fetch: deps.fetch, exclusive, isFlowRunning: () => deps.onboarding?.flow.isRunning === true }),
-    ...backfillRoutes(needBackfill), ...liveBrainImportRoutes(requestCtx, () => (void queue.restart(), deps.applyJobPolicy?.()), (label, run) => queue.submit({ kind: "gbrain_cli", label, stopServer: false, run }).result),
+    ...backfillRoutes(needBackfill), ...liveBrainImportRoutes(requestCtx, () => (void queue.restart(), deps.applyJobPolicy?.()), (label, run) => queue.submit({ kind: "gbrain_cli", label, stopServer: false, run }).result, (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result),
     ...existingGbrainRoutes({ requestCtx, applyJobPolicy: deps.applyJobPolicy, restartServer: () => void queue.restart() }),
     ...activityRoutes({ maintenance: deps.maintenance, backfill: deps.backfill, queue, gbrainUpdate: deps.gbrainUpdate, selfUpdate: deps.selfUpdate }),
     ...storageRoutes({ requestCtx, openFolder: (path) => (deps.openFolder ?? openFolderInExplorer)(path) }),
@@ -331,10 +331,10 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     "GET /gbrain/update": async () => ok("gbrain-update", "status", withUpdateBlock(requestCtx(false), needGbrainUpdate().status())),
     "POST /gbrain/update/check": async () => ok("gbrain-update", "status", withUpdateBlock(requestCtx(false), await needGbrainUpdate().check())),
     "POST /gbrain/update/apply": async (req) => {
-      const request = await body<{ force?: unknown; isBusyConfirmed?: unknown }>(req);
+      const request = await body<{ force?: unknown; isBusyConfirmed?: unknown; isSharedDatabaseConfirmed?: unknown; isDatabaseBackupSkipped?: unknown }>(req);
       refuseUpdateOfUsersGbrain(requestCtx(false));
       try {
-        const { started } = await needGbrainUpdate().apply({ trigger: "manual", force: request.force === true, isBusyConfirmed: request.isBusyConfirmed === true });
+        const { started } = await needGbrainUpdate().apply({ trigger: "manual", force: request.force === true, isBusyConfirmed: request.isBusyConfirmed === true, isSharedDatabaseConfirmed: request.isSharedDatabaseConfirmed === true, isDatabaseBackupSkipped: request.isDatabaseBackupSkipped === true });
         return ok("gbrain-update", "started", started, { apply: true, next: "gbrain-dock gbrain-update  (progress)" });
       } catch (e) {
         // Nothing newer for the channel is an answer, not an error.

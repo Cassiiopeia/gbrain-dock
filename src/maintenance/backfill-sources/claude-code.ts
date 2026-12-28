@@ -8,6 +8,8 @@ import type { BackfillSource, SessionRef } from "./types.ts";
 /** User turns of Claude Code that the tool itself wrote (slash commands and their output), not something the user typed. */
 const CLAUDE_COMMAND_TEXT = /^\s*<(?:command-name|command-message|command-args|local-command-stdout|local-command-stderr|local-command-caveat)>/;
 
+const CLAUDE_NO_ANSWER = "No response requested.";
+
 async function parseClaude(ref: SessionRef): Promise<SessionInfo> {
   const out: Entry[] = [];
   let cwd = "";
@@ -31,7 +33,9 @@ async function parseClaude(ref: SessionRef): Promise<SessionInfo> {
       if (text.trim() && !CLAUDE_COMMAND_TEXT.test(text)) out.push(message(timestamp, "user", text));
     } else if (entry.type === "assistant") {
       const text = textBlocks(entry.message.content);
-      if (text.trim()) out.push(message(timestamp, "assistant", text));
+      // Claude Code's own filler for a question cut off before its answer: the question stays, with no answer
+      if (entry.message.model === "<synthetic>" && text.trim() === CLAUDE_NO_ANSWER) out.push({ ...message(timestamp, "assistant", ""), isUnanswered: true });
+      else if (text.trim()) out.push(message(timestamp, "assistant", text));
     }
   }
   return { sessionId: ref.sessionId, startedAt: ref.startedAt, cwd, name, entries: out };

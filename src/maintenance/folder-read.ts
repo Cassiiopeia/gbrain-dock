@@ -31,7 +31,11 @@ function reasonText(code: string): string {
   return m("folder-read.other", { code });
 }
 
+/** Code of a folder that had documents and now holds nothing: an unplugged disk can leave its empty mount point behind. */
+export const EMPTIED_CODE = "EMPTIED";
+
 export function unreadableText({ code, path, count }: UnreadablePart): string {
+  if (code === EMPTIED_CODE) return m("folder-read.emptied");
   const reason = reasonText(code);
   return path ? m("folder-read.some", { count, path, reason }) : m("folder-read.all", { reason });
 }
@@ -45,6 +49,8 @@ export interface FolderScan {
   fingerprint: string;
   /** Files with one of the extensions. */
   docCount: number;
+  /** Nothing in the folder at all but dot entries. */
+  isEmpty?: boolean;
   /** Set when the folder or something in it could not be read: docCount is then not the whole folder. */
   unreadable?: UnreadablePart;
 }
@@ -90,10 +96,11 @@ export function scanFolder(folder: string, opts: { extensions?: string[]; exclud
     }
   };
   walk(folder);
+  const isEmpty = !unreadable && lines.length === 0 && readdirSync(folder).every((name) => name.startsWith("."));
   // A drive that went away during the walk looks like a folder with fewer documents
   if (isFolderGone(folder)) return null;
   lines.sort();
-  return { fingerprint: sha256(lines.join("\n")), docCount: lines.length, ...(unreadable ? { unreadable } : {}) };
+  return { fingerprint: sha256(lines.join("\n")), docCount: lines.length, ...(isEmpty ? { isEmpty } : {}), ...(unreadable ? { unreadable } : {}) };
 }
 
 /** True when nothing is at the path (or no folder); a folder that only refuses to be read is not gone. */

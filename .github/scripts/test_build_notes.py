@@ -18,6 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from i18n import messages  # noqa: E402
+from release_notes import remove_links  # noqa: E402
+from store_notes import note_groups  # noqa: E402
 
 DEFAULT_SECTIONS = ["build", "issue", "changes"]
 DEFAULT_MAX_CHANGES = 20
@@ -34,7 +36,6 @@ _SKIPPED_SUBJECT = re.compile(r"\[skip ci\]|^Merge |^Sync plugin manifest", re.I
 # Commit convention "issue title : type : content" and conventional "type(scope)!: content" > content
 _PROJECTOPS_SUBJECT = re.compile(r"^.+? : [a-z]+!?(?:\([^)]*\))? : (?P<content>.+)$")
 _CONVENTIONAL_SUBJECT = re.compile(r"^[a-z]+(?:\([^)]*\))?!?: (?P<content>.+)$")
-_URL = re.compile(r"\s*https?://\S+")
 # Branch convention YYYYMMDD_#number_title > issue number
 _BRANCH_ISSUE = re.compile(r"#(\d+)")
 
@@ -85,8 +86,8 @@ def _git(repo_root: str, *arguments: str) -> str:
 
 
 def to_change_line(subject: str) -> str:
-    """Commit subject > tester line (convention prefix and URLs removed)"""
-    text = _URL.sub("", subject).strip()
+    """Commit subject > tester line (convention prefix and links removed)"""
+    text = remove_links(subject)
     for pattern in (_PROJECTOPS_SUBJECT, _CONVENTIONAL_SUBJECT):
         match = pattern.match(text)
         if match:
@@ -119,16 +120,29 @@ def collect_release_changes(repo_root: str, version: str) -> list[str]:
     release = next((item for item in changelog.get("releases") or [] if str(item.get("version")) == version), None)
     if not release:
         return []
-    items = [entry for group in (release.get("parsed_changes") or {}).values()
-             for entry in (group.get("items") or []) if entry]
-    return [to_change_line(entry) for entry in items]
+    items = [entry for _, entries in note_groups(release.get("parsed_changes")) for entry in entries]
+    return [line for line in map(to_change_line, items) if line]
 
 
-def pick_base_ref(repo_root: str, commit: str, branch: str, default_branch: str, development_branch: str) -> str:
+def read_release_branch(version_yml_text: str) -> str:
+    """metadata.release_branch (old name deploy_trigger_branch), the branch that deploys; "" when unset"""
+    for key in ("release_branch", "deploy_trigger_branch"):
+        match = re.search(rf"^\s+{key}:\s*[\"']?([A-Za-z0-9._/-]+)", version_yml_text, re.MULTILINE)
+        if match:
+            return match.group(1)
+    return ""
+
+
+def pick_base_ref(repo_root: str, commit: str, branch: str, default_branch: str, development_branch: str,
+                  release_branch: str = "") -> str:
     """Nearest parent branch: of develop, the development branch and the default branch on origin, the one fewest
     commits behind the build commit (version.yml can name a branch the issue branch was not cut from).
-    Building the default branch itself > "" (the CHANGELOG entry is used)"""
+    Building the default branch itself > the release branch when it is a separate one (what is not released yet),
+    else "" (the CHANGELOG entry is used)"""
     if branch == default_branch:
+        is_separate = release_branch and release_branch != default_branch
+        if is_separate and _git(repo_root, "rev-parse", "--verify", "--quiet", f"origin/{release_branch}"):
+            return f"origin/{release_branch}"
         return ""
     candidates = []
     for name in [*COMMON_BASE_BRANCHES, development_branch, default_branch]:
@@ -218,7 +232,8 @@ def command_write(args: argparse.Namespace) -> dict:
     # Change list (branch commits, else the release entry on the default branch)
     changes, heading = [], ""
     if "changes" in options["sections"]:
-        base_ref = pick_base_ref(repo_root, args.commit, args.branch, args.default_branch, read_development_branch(version_yml_text))
+        base_ref = pick_base_ref(repo_root, args.commit, args.branch, args.default_branch, read_development_branch(version_yml_text),
+                                 read_release_branch(version_yml_text))
         if base_ref:
             changes = collect_branch_changes(repo_root, args.commit, base_ref)
             heading = messages.t("test_build_notes.changes", lang, count=len(changes))

@@ -1,12 +1,15 @@
 // Moving the brain from PGlite to PostgreSQL with gbrain's own "migrate" command, and the way back.
 // Dock copies no data itself: it plans, runs, compares and recovers.
 
+import { m } from "../core/i18n.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { writeTextAtomic } from "../core/fsutil.ts";
 import type { GbrainRun, GbrainRunner } from "../core/gbrain.ts";
+import { errorMessage } from "../core/errors.ts";
+import { makeAppLog } from "../core/app-log.ts";
 
 const URL_VARIABLE = "GBRAIN_DOCK_TARGET_URL";
 const MOVE_TIMEOUT_MS = 6 * 60 * 60 * 1000;
@@ -144,7 +147,13 @@ async function runAndCompare(ctx: Ctx, runner: GbrainRunner, args: string[], env
   if (run.exitCode !== 0 || !receipt) throw failure(run);
   const record = readMoveRecord(ctx);
   const after = countsOf(receipt.tables);
-  const samples = record ? await takeSamples(runner, record.samples.map((sample) => sample.query)) : [];
+  // The move is done at this point: a search that fails now only leaves nothing to compare
+  const samples = record
+    ? await takeSamples(runner, record.samples.map((sample) => sample.query)).catch((error: unknown) => {
+        makeAppLog(ctx).info("database", `moved, but the sample search failed: ${errorMessage(error)}`);
+        return [];
+      })
+    : [];
   const samplesMatching = samples.filter((sample, index) => sameSlugs(sample.slugs, record!.samples[index]!.slugs)).length;
   const result: MoveResult = { before: record?.before ?? after, after, samplesMatching, samplesTotal: samples.length };
   if (record) writeMoveRecord(ctx, { ...record, result, finishedAt: ctx.now().toISOString() });
@@ -153,7 +162,7 @@ async function runAndCompare(ctx: Ctx, runner: GbrainRunner, args: string[], env
 
 export async function startMove(ctx: Ctx, runner: GbrainRunner, url: string, planHash: string, onStep: (step: MoveStep) => void): Promise<MoveResult> {
   const plan = await planMove(runner, url);
-  if (plan.planHash !== planHash) throw new DockError("bad_request", "something changed since the check; check again");
+  if (plan.planHash !== planHash) throw new DockError("bad_request", m("refused.changedSinceCheck"));
   writeMoveRecord(ctx, { startedAt: ctx.now().toISOString(), url, before: plan.counts, samples: await takeSamples(runner), result: null });
   return runAndCompare(ctx, runner, ["migrate", "--to", "postgres", "--url-env", URL_VARIABLE, "--yes", "--expect", planHash], { [URL_VARIABLE]: url }, onStep);
 }

@@ -8,6 +8,7 @@ import { loadConfig, type AppConfig } from "./config.ts";
 import type { Ctx } from "./context.ts";
 import { hasSecret } from "./secrets.ts";
 import { errorMessage } from "./errors.ts";
+import { SaidError, saidMessage } from "./said.ts";
 import type { NetFetch } from "./network.ts";
 
 export type LlmProvider = "openai" | "anthropic" | "google" | "claude-cli" | "openai-compatible" | "google-compatible" | "ollama";
@@ -163,10 +164,10 @@ export function gbrainModel(config: AppConfig): string | null {
 export function applyLlmChoice(config: AppConfig, choice: LlmChoice): AppConfig {
   if (!isProvider(choice.provider)) throw new Error(`unknown LLM provider: ${String(choice.provider)}`);
   const model = choice.model.trim();
-  if (!model) throw new Error("a model name is required");
+  if (!model) throw new SaidError("a model name is required", "shown.llm.modelRequired");
   const baseUrl = (choice.baseUrl ?? "").trim();
-  if (baseUrl && !/^https?:\/\//i.test(baseUrl)) throw new Error(`base URL must start with http:// or https://: ${baseUrl}`);
-  if (PROVIDERS[choice.provider].needsBaseUrl && !baseUrl) throw new Error(`${PROVIDERS[choice.provider].label} needs a base URL`);
+  if (baseUrl && !/^https?:\/\//i.test(baseUrl)) throw new SaidError(`base URL must start with http:// or https://: ${baseUrl}`, "shown.llm.baseUrlScheme", { url: baseUrl });
+  if (PROVIDERS[choice.provider].needsBaseUrl && !baseUrl) throw new SaidError(`${PROVIDERS[choice.provider].label} needs a base URL`, "shown.llm.baseUrlRequired");
   config.ai.provider = choice.provider;
   config.ai.model = model;
   // Ollama chat runs on the same Ollama as the embeddings: a URL given here moves that one (config.ollama.url).
@@ -229,32 +230,32 @@ async function postJson(fetchImpl: NetFetch, url: string, headers: Record<string
     raw = await response.text();
   } catch (e) {
     // An abort is our timeout; anything else (DNS, refused, TLS) is shown as it came.
-    if (ac.signal.aborted) throw new Error(`no answer within ${Math.round(timeoutMs / 1000)} s from ${new URL(url).origin}`);
-    throw new Error(`cannot reach ${new URL(url).origin}: ${errorMessage(e)}`);
+    if (ac.signal.aborted) throw new SaidError(`no answer within ${Math.round(timeoutMs / 1000)} s from ${new URL(url).origin}`, "shown.llm.noAnswer", { seconds: Math.round(timeoutMs / 1000), origin: new URL(url).origin });
+    throw new SaidError(`cannot reach ${new URL(url).origin}: ${errorMessage(e)}`, "shown.llm.cannotReach", { origin: new URL(url).origin, error: errorMessage(e) });
   } finally {
     clearTimeout(timer);
   }
-  if (status >= 400) throw new Error(`HTTP ${status} from ${new URL(url).origin}: ${raw.slice(0, 300)}`);
+  if (status >= 400) throw new SaidError(`HTTP ${status} from ${new URL(url).origin}: ${raw.slice(0, 300)}`, "shown.llm.httpError", { status, origin: new URL(url).origin, body: raw.slice(0, 300) });
   try {
     return JSON.parse(raw);
   } catch (e) {
     // A proxy page or a cut body: say so instead of returning an empty answer.
-    throw new Error(`the answer is not JSON (${errorMessage(e)}): ${raw.slice(0, 200)}`);
+    throw new SaidError(`the answer is not JSON (${errorMessage(e)}): ${raw.slice(0, 200)}`, "shown.llm.notJson", { error: errorMessage(e), body: raw.slice(0, 200) });
   }
 }
 
 function textOrThrow(text: unknown, provider: string): string {
   const value = typeof text === "string" ? text.trim() : "";
-  if (!value) throw new Error(`${provider} returned an empty answer`);
+  if (!value) throw new SaidError(`${provider} returned an empty answer`, "shown.llm.emptyAnswer");
   return value;
 }
 
 /** One prompt, one answer, through the chosen provider. Throws with a readable message on any failure. */
 export async function complete(config: AppConfig, key: string | null, request: CompletionRequest, deps: CompletionDeps): Promise<string> {
   const provider = config.ai.provider;
-  if (!isProvider(provider)) throw new Error("no LLM provider is chosen yet (onboarding or Settings)");
+  if (!isProvider(provider)) throw new SaidError("no LLM provider is chosen yet (onboarding or Settings)", "shown.llm.noProvider");
   const info = PROVIDERS[provider];
-  if (info.needsKey && !key) throw new Error(`${info.label}: no API key is stored`);
+  if (info.needsKey && !key) throw new SaidError(`${info.label}: no API key is stored`, "shown.llm.noKey");
   const base = effectiveBaseUrl(config);
   const model = config.ai.model.trim();
   const maxTokens = request.maxTokens ?? 2048;
@@ -318,7 +319,7 @@ export async function testConnection(config: AppConfig, key: string | null, deps
     return { ok: true, ...base, detail: answer.slice(0, 80), ms: Date.now() - started };
   } catch (e) {
     // The message is what the user sees next to the provider form.
-    return { ok: false, ...base, detail: errorMessage(e), ms: Date.now() - started };
+    return { ok: false, ...base, detail: saidMessage(e), ms: Date.now() - started };
   }
 }
 

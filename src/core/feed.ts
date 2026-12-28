@@ -1,5 +1,6 @@
-// Release feed access for self-update: latest.json lookup and HTTP GET with the optional company CA and update token.
+// Release feed access for self-update: latest.json lookup and HTTPS GET with the optional company CA and update token.
 
+import { m } from "./i18n.ts";
 import { createHash } from "node:crypto";
 import { rootCertificates } from "node:tls";
 import { DockError } from "./contract.ts";
@@ -21,12 +22,31 @@ export interface ReleaseFeed {
   channel: string;
   publishedAt: string;
   /** Other platforms' downloads, keyed "<process.platform>-<process.arch>" (win32-x64, darwin-arm64, darwin-x64); the top-level url is the Windows exe. */
-  platforms: Record<string, { url: string; sha256: string }>;
+  platforms: Record<string, FeedAsset>;
+  /** Release signature of the top-level file (update-signature.ts). */
+  signature?: string;
 }
 
-export function feedUrl(ctx: Ctx, opts: { source?: string } = {}): string {
+export interface FeedAsset {
+  url: string;
+  sha256: string;
+  signature?: string;
+}
+
+/** Given only by code (tests with their own keys and a local feed): no flag, config value or request reaches it. */
+export interface UpdateTrust {
+  keys?: readonly string[];
+  isHttpAllowed?: boolean;
+}
+
+function assertHttps(url: string, isHttpAllowed: boolean | undefined): void {
+  if (/^https:\/\//i.test(url) || (isHttpAllowed && /^http:\/\//i.test(url))) return;
+  throw new DockError("bad_source", m("update.error.badSource", { url }), "gbrain-dock config --set update.source=<https url> --apply");
+}
+
+export function feedUrl(ctx: Ctx, opts: { source?: string; trust?: UpdateTrust } = {}): string {
   const source = (opts.source ?? ctx.config.update.source ?? DEFAULT_UPDATE_SOURCE).trim();
-  if (!/^https?:\/\//i.test(source)) throw new DockError("bad_source", `update source must be an http(s) URL: ${source}`);
+  assertHttps(source, opts.trust?.isHttpAllowed);
   // A base URL (a package version folder) gets latest.json appended.
   return /\.json(\?.*)?$/i.test(source) ? source : `${source.replace(/\/+$/, "")}/latest.json`;
 }
@@ -35,6 +55,7 @@ export interface FetchSetup {
   tls?: { ca?: string[]; rejectUnauthorized?: boolean };
   token: string | null;
   tokenOrigin: string;
+  isHttpAllowed?: boolean;
 }
 
 /** TLS options of own downloads: the extra CA (config.paths.caFile) and the verify switches. */
@@ -43,7 +64,7 @@ export function tlsSetup(ctx: Ctx): FetchSetup["tls"] {
   const caFile = ctx.config.paths.caFile;
   if (caFile) {
     const pem = readText(caFile);
-    if (pem === null) throw new DockError("ca_file_unreadable", `config.paths.caFile cannot be read: ${caFile}`, "gbrain-dock config --set paths.caFile=<pem file> --apply");
+    if (pem === null) throw new DockError("ca_file_unreadable", m("setup.error.caFileUnreadable", { file: caFile }), "gbrain-dock config --set paths.caFile=<pem file> --apply");
     // The extra CA adds to the built-in roots; it does not replace them.
     tls = { ca: [...rootCertificates, pem] };
   }
@@ -51,17 +72,18 @@ export function tlsSetup(ctx: Ctx): FetchSetup["tls"] {
   return tls;
 }
 
-export async function fetchSetup(ctx: Ctx, feed: string): Promise<FetchSetup> {
+export async function fetchSetup(ctx: Ctx, feed: string, trust?: UpdateTrust): Promise<FetchSetup> {
   const tls = tlsSetup(ctx);
   // No readable token: the feed is fetched anonymously (it is public by default).
   const token = await getSecret(ctx, "update-token").catch(() => null);
-  return { tls, token: token || null, tokenOrigin: new URL(feed).origin };
+  return { tls, token: token || null, tokenOrigin: new URL(feed).origin, isHttpAllowed: trust?.isHttpAllowed };
 }
 
-/** GET with manual redirects; the token header goes only to the feed's own origin. */
+/** GET with manual redirects, https on every hop; the token header goes only to the feed's own origin. */
 export async function httpGet(url: string, setup: FetchSetup, timeoutMs: number): Promise<Response> {
   let current = url;
   for (let hop = 0; hop < 6; hop++) {
+    assertHttps(current, setup.isHttpAllowed);
     const headers: Record<string, string> = { "User-Agent": `gbrain-dock/${VERSION}` };
     if (setup.token && new URL(current).origin === setup.tokenOrigin) headers.Authorization = `Bearer ${setup.token}`;
     const init: RequestInit = { headers, redirect: "manual", signal: AbortSignal.timeout(timeoutMs) };
@@ -72,7 +94,7 @@ export async function httpGet(url: string, setup: FetchSetup, timeoutMs: number)
       // fetch rejects only before an HTTP answer (DNS, connect, TLS, timeout), so every case is "unreachable".
       throw new DockError(
         "feed_unreachable",
-        `cannot reach ${new URL(current).origin}: ${errorMessage(e)}`,
+        m("update.error.unreachable", { url: new URL(current).origin, error: errorMessage(e) }),
         "check the network; behind TLS interception set config.paths.caFile to the network's CA (PEM)",
       );
     }
@@ -82,7 +104,7 @@ export async function httpGet(url: string, setup: FetchSetup, timeoutMs: number)
     }
     return response;
   }
-  throw new DockError("feed_unreachable", `too many redirects from ${url}`);
+  throw new DockError("feed_unreachable", m("update.error.redirects", { url }));
 }
 
 /** The valid entries of the optional platforms table; an entry without an http(s) url or a sha256 is ignored. */
@@ -90,15 +112,15 @@ function parsePlatforms(value: unknown): ReleaseFeed["platforms"] {
   const out: ReleaseFeed["platforms"] = {};
   if (!value || typeof value !== "object" || Array.isArray(value)) return out;
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    const item = entry as { url?: unknown; sha256?: unknown } | null;
-    if (typeof item?.url === "string" && /^https?:\/\//i.test(item.url) && typeof item.sha256 === "string" && /^[0-9a-f]{64}$/i.test(item.sha256)) out[key] = { url: item.url, sha256: item.sha256.toLowerCase() };
+    const item = entry as { url?: unknown; sha256?: unknown; signature?: unknown } | null;
+    if (typeof item?.url === "string" && /^https?:\/\//i.test(item.url) && typeof item.sha256 === "string" && /^[0-9a-f]{64}$/i.test(item.sha256)) out[key] = { url: item.url, sha256: item.sha256.toLowerCase(), ...(typeof item.signature === "string" ? { signature: item.signature } : {}) };
   }
   return out;
 }
 
 export function validateFeed(value: unknown): ReleaseFeed {
   const feed = value as Record<string, unknown> | null;
-  const bad = (why: string) => new DockError("feed_invalid", `latest.json is invalid: ${why}`);
+  const bad = (why: string) => new DockError("feed_invalid", m("update.error.feedInvalid", { why }));
   if (!feed || typeof feed !== "object" || Array.isArray(feed)) throw bad("not a JSON object");
   for (const key of ["version", "url", "sha256"]) if (typeof feed[key] !== "string" || !(feed[key] as string)) throw bad(`missing ${key}`);
   const version = (feed.version as string).replace(/^v/, "");
@@ -112,17 +134,18 @@ export function validateFeed(value: unknown): ReleaseFeed {
     channel: typeof feed.channel === "string" ? feed.channel : "stable",
     publishedAt: typeof feed.publishedAt === "string" ? feed.publishedAt : "",
     platforms: parsePlatforms(feed.platforms),
+    ...(typeof feed.signature === "string" ? { signature: feed.signature } : {}),
   };
 }
 
-export async function fetchFeed(ctx: Ctx, opts: { source?: string; timeoutMs?: number } = {}): Promise<{ url: string; feed: ReleaseFeed }> {
+export async function fetchFeed(ctx: Ctx, opts: { source?: string; timeoutMs?: number; trust?: UpdateTrust } = {}): Promise<{ url: string; feed: ReleaseFeed }> {
   const url = feedUrl(ctx, opts);
-  const setup = await fetchSetup(ctx, url);
+  const setup = await fetchSetup(ctx, url, opts.trust);
   const response = await httpGet(url, setup, opts.timeoutMs ?? 15000);
   if (!response.ok) {
     throw new DockError(
       "feed_unreachable",
-      `GET ${url} answered ${response.status}`,
+      m("setup.error.downloadFailed", { url, status: response.status }),
       response.status === 401 || response.status === 403 || response.status === 404
         ? "no release published yet, or the project is not public (store a read token as secret update-token)"
         : undefined,
@@ -133,7 +156,7 @@ export async function fetchFeed(ctx: Ctx, opts: { source?: string; timeoutMs?: n
     body = await response.json();
   } catch {
     // Any parse failure means the same thing to the user: the feed is not JSON.
-    throw new DockError("feed_invalid", "latest.json is not JSON");
+    throw new DockError("feed_invalid", m("update.error.feedNotJson"));
   }
   return { url, feed: validateFeed(body) };
 }

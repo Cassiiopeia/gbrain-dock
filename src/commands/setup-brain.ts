@@ -11,6 +11,7 @@ import { brainConfigPath, brainValue, desiredBrainAi, inspectBrain, SCHEMA_SIZIN
 import { configPath, type AppConfig } from "../core/config.ts";
 import { m } from "../core/i18n.ts";
 import { DockError } from "../core/contract.ts";
+import { errorMessage } from "../core/errors.ts";
 import { gbrainHomeOf, type Ctx } from "../core/context.ts";
 import { readUpdateState } from "../core/gbrain-update.ts";
 import { backupFile, detectIndent, readJsonObject, readText, setPointer, stamp, writeJsonAtomic } from "../core/fsutil.ts";
@@ -89,7 +90,7 @@ export function aiDiff(ctx: Ctx): { change: Record<string, string>; sizing: stri
 export function writeBrainAi(ctx: Ctx, change: Record<string, string>): string | null {
   const path = brainConfigPath(ctx);
   const read = readJsonObject(path);
-  if (read.state !== "ok") throw new DockError("brain_config_unreadable", `${path} is ${read.state === "missing" ? "missing" : `invalid: ${read.error}`}`);
+  if (read.state !== "ok") throw new DockError("brain_config_unreadable", read.state === "missing" ? m("setup.error.brainConfigMissing", { path }) : m("setup.error.brainConfigInvalid", { path, error: read.error }));
   const backup = backupFile(path, join(ctx.stateDir, "backups", stamp(ctx.now())));
   const brainConfig = read.value;
   for (const [key, wanted] of Object.entries(change)) setPointer(brainConfig, key.split("."), wanted);
@@ -107,7 +108,7 @@ function isOnlyWriterFolderMissing(ctx: Ctx, run: { stdout: string; stderr: stri
 
 export async function initBrain(ctx: Ctx, gbrain: GbrainRunner, url?: string, isAttaching = false): Promise<void> {
   // An empty brain over a restorable one would hide it
-  if (readUpdateState(ctx).isRestoreNeeded) throw new DockError("restore_needed", "the brain could not be put back after an update; a backup holds it", "gbrain-dock gbrain-update --rollback --apply");
+  if (readUpdateState(ctx).isRestoreNeeded) throw new DockError("restore_needed", m("setup.error.restoreNeeded"), "gbrain-dock gbrain-update --rollback --apply");
   const isBrainNew = !inspectBrain(ctx).initialized;
   const run = await gbrain.run(brainInitArgs(ctx.config, url, isAttaching), { timeoutMs: 600_000 });
   if (run.exitCode !== 0 && !(isAttaching && isOnlyWriterFolderMissing(ctx, run))) {
@@ -141,7 +142,13 @@ export async function initChosenBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<v
     await shareWithBrain(ctx);
     return initBrain(ctx, gbrain, own);
   }
-  if (newBrain === "existing" && url) return initBrain(ctx, gbrain, url, (await brainPages(url, databasePassword(ctx) ?? "")) !== null);
+  if (newBrain === "existing" && url) {
+    // The server is asked before gbrain is: off already, it needs the same words as a stop during the attach
+    const pages = await brainPages(url, databasePassword(ctx) ?? "").catch((error) => {
+      throw new Error(`${m("setup.attachFailed")} ${errorMessage(error)}`, { cause: error });
+    });
+    return initBrain(ctx, gbrain, url, pages !== null);
+  }
   await initBrain(ctx, gbrain);
 }
 
@@ -149,7 +156,7 @@ export async function initChosenBrain(ctx: Ctx, gbrain: GbrainRunner): Promise<v
 function turnEmbeddingOffHere(ctx: Ctx): void {
   const path = brainConfigPath(ctx);
   const read = readJsonObject(path);
-  if (read.state !== "ok") throw new DockError("brain_config_unreadable", `${path} could not be read`);
+  if (read.state !== "ok") throw new DockError("brain_config_unreadable", m("setup.error.brainConfigUnread", { path }));
   writeJsonAtomic(path, { ...read.value, embedding_disabled: true }, { indent: detectIndent(readText(path)) });
 }
 

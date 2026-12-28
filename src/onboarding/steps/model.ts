@@ -1,8 +1,9 @@
 // Onboarding step: the embedding model (config.ollama.embeddingModel) through ollama pull or registry.ollama.ai.
 
+import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { errorMessage } from "../../core/errors.ts";
-import { installModel, manifestPath, ollamaModelsDir, modelManualText } from "../../core/ollama-install.ts";
+import { installModel, manifestPath, ollamaModelsDir, parseModelName } from "../../core/ollama-install.ts";
 import { probeOllama } from "../../serve/probes.ts";
 import type { OnboardingStep } from "../types.ts";
 import { m } from "../../core/i18n.ts";
@@ -31,5 +32,9 @@ export const modelStep: OnboardingStep = {
       return { ok: false, detail: `${m("model.06")}${errorMessage(e)}` };
     }
   },
-  manual: modelManualText,
+  manual: (ctx) => {
+    const { name, tag } = parseModelName(ctx.config.ollama.embeddingModel);
+    const models = ollamaModelsDir(ctx);
+    return m("manual.model", { model: ctx.config.ollama.embeddingModel, name: `${name}:${tag}`, manifest: join(models, "manifests", "registry.ollama.ai", "library", name, tag), blobs: join(models, "blobs") });
+  },
 };

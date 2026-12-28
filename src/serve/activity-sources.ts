@@ -143,7 +143,7 @@ const gbrainUpdate: ActivitySource = {
       if (last.state === "updated" || last.state === "rollback_done") return [item("gbrain-update", label, "done", "update", { finishedAt: last.at, detail: last.to?.version ?? null })];
       return [item("gbrain-update", label, "failed", "update", { finishedAt: last.at, detail: last.error })];
     }
-    if (state.updateAvailable && state.autoUpdate) return [item("gbrain-update", m("activity.gbrainUpdate"), "queued", "update", { detail: state.autoHold ? m("activity.hold", { reason: state.autoHold }) : `${state.latest?.version ?? ""} ${state.deferred ? m("activity.deferred") : m("activity.waiting")}`.trim() })];
+    if (state.updateAvailable && state.autoUpdate) return [item("gbrain-update", m("activity.gbrainUpdate"), "queued", "update", { detail: state.autoHold ? m("activity.hold", { reason: state.autoHoldSaid ?? state.autoHold }) : `${state.latest?.version ?? ""} ${state.deferred ? m("activity.deferred") : m("activity.waiting")}`.trim() })];
     return [];
   },
 };
@@ -160,7 +160,7 @@ const selfUpdate: ActivitySource = {
     const last = view.last;
     if (last && isRecent(last.finishedAt, now)) return [item("gbrain-dock-update", label, last.outcome === "updated" ? "done" : "failed", "update", { startedAt: last.startedAt, finishedAt: last.finishedAt, detail: last.outcome === "updated" ? last.runningVersion : last.error })];
     const auto = view.auto;
-    if (auto?.auto && auto.availableVersion) return [item("gbrain-dock-update", label, "queued", "update", { detail: auto.hold ? m("activity.hold", { reason: auto.hold.reason }) : `${auto.availableVersion} ${auto.deferred ? m("activity.deferred") : m("activity.waiting")}` })];
+    if (auto?.auto && auto.availableVersion) return [item("gbrain-dock-update", label, "queued", "update", { detail: auto.hold ? m("activity.hold", { reason: auto.hold.said ?? auto.hold.reason }) : `${auto.availableVersion} ${auto.deferred ? m("activity.deferred") : m("activity.waiting")}` })];
     return [];
   },
 };
@@ -169,12 +169,20 @@ const selfUpdate: ActivitySource = {
 const OWNED_KINDS = new Set<QueueJob["kind"]>(["maintenance", "summarize", "import", "gbrain_upgrade", "self_update"]);
 const QUEUE_LABEL: Partial<Record<QueueJob["kind"], string>> = labels({ restart: "activity.queue.restart", auth_token: "activity.queue.authToken" });
 
+/** Job labels stay English for the log and `busy` answers; the dashboard says them by this table, and shows none it lacks. */
+const JOB_TEXT: Record<string, string> = labels({
+  "back up the brain": "activity.job.backup", "undo an unfinished restore or move": "activity.job.undo", "restore a backup": "activity.job.restore", "gbrain-dock brain restore": "activity.job.restore",
+  "copy brain": "activity.job.copy", "check the move to PostgreSQL": "activity.job.checkMove", "link pages": "activity.job.link", "connect the moved brain": "activity.job.connect",
+  "install chat model": "activity.job.chatModel", "install embedding model": "activity.job.embeddingModel", "install Ollama": "activity.job.ollama",
+});
+const jobText = (label: string): string | null => JOB_TEXT[label] ?? (label.startsWith("embedding:") ? m("activity.job.embedding") : null);
+
 const queue: ActivitySource = {
   id: "queue",
   read({ queue: snapshot }) {
     if (!snapshot) return [];
     const jobs = [...(snapshot.running ? [snapshot.running] : []), ...snapshot.queued].filter((job) => !OWNED_KINDS.has(job.kind));
-    return jobs.map((job) => item(`queue:${job.id}`, QUEUE_LABEL[job.kind] ?? m("activity.queue.job"), job.state === "running" ? "running" : "queued", null, { startedAt: job.state === "running" ? job.createdAt : null, detail: QUEUE_LABEL[job.kind] ? null : job.label }));
+    return jobs.map((job) => item(`queue:${job.id}`, QUEUE_LABEL[job.kind] ?? m("activity.queue.job"), job.state === "running" ? "running" : "queued", null, { startedAt: job.state === "running" ? job.createdAt : null, detail: QUEUE_LABEL[job.kind] ? null : jobText(job.label) }));
   },
 };
 

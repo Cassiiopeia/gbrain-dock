@@ -2,10 +2,13 @@
 // Puts an existing brain folder in place of the one gbrain-dock uses (migration from another setup, or a backup), then
 // reconnects the AI tools with the new token. With gbrain-dock serve running, the engine does it as a maintenance job.
 
+import { countCopyPages, countPagesInPlace } from "../backup/open-copy.ts";
+import { m } from "../core/i18n.ts";
 import { endOrphanGbrainRuns } from "../serve/orphan-runs.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
 import type { Ctx } from "../core/context.ts";
 import { planBrainRestore, restoreBrain } from "../core/brain-restore.ts";
+import { finishJournal, recoverMoveBack, writeJournal } from "../database/move-back-journal.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import type { ParsedArgs } from "../cli.ts";
 import { connectEngine, type EngineClient } from "../serve/client.ts";
@@ -23,7 +26,31 @@ export interface BrainCommandDeps {
 export async function runBrainRestore(ctx: Ctx, from: string, gbrain: GbrainRunner): Promise<string[]> {
   if (!gbrain.locate()) throw new DockError("gbrain_missing", "gbrain is not installed", "gbrain-dock onboard");
   await endOrphanGbrainRuns(ctx);
-  return restoreBrain(ctx, planBrainRestore(ctx, from), gbrain, issueMcpToken);
+  // A restore or move left unfinished is undone first: a new journal would forget where the old brain is
+  await recoverMoveBack(ctx);
+  const plan = planBrainRestore(ctx, from);
+  // Counted before anything moves: what comes back must hold the same pages
+  const expected = await countCopyPages(ctx, plan.from, makeGbrainRunner);
+  // Without the number there is nothing to compare the moved brain with: stop while nothing has moved
+  if (expected === null) throw new DockError("internal", m("brain.restore.notCounted", { from: plan.from }));
+  const checkThenIssueToken = async (restoredCtx: Ctx, runner: GbrainRunner) => {
+    // Before the token: a restore that is refused must not replace the stored one
+    const found = await countPagesInPlace(runner);
+    if (found !== expected) throw new DockError("internal", m("brain.restore.countMismatch", { expected: String(expected), found: String(found ?? "?") }));
+    await issueMcpToken(restoredCtx, runner);
+  };
+  // The journal of the move back: a failure or a power cut puts the brain in use back
+  writeJournal(ctx, { pid: process.pid, brainDir: plan.target, asideDir: plan.setAside ?? "", marks: [], isNewFolder: !plan.setAside });
+  try {
+    const steps = await restoreBrain(ctx, plan, gbrain, checkThenIssueToken);
+    if (expected === 0) steps.push(m("brain.restore.emptyCopy"));
+    finishJournal(ctx);
+    return steps;
+  } catch (error) {
+    // The old brain goes back before the error is passed on
+    await recoverMoveBack(ctx);
+    throw error;
+  }
 }
 
 const applyConnectedHarnesses = (ctx: Ctx) => harnessCommand({ ...ctx, apply: true }, { action: "apply", onlyConnected: true });

@@ -11,12 +11,12 @@ import { brainDir, inspectBrain } from "../core/brain.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
 import { parseAddress, passwordlessUrl, isThisComputer } from "../database/address.ts";
 import { checkDatabase, databaseBytes, isTargetHalfSetUp, pagesSince } from "../database/checks.ts";
-import { lastAddress, listKeptCopies, noteDatabase, readDatabaseUrl } from "../database/kept-copies.ts";
+import { isSettingsUnreadable, lastAddress, listKeptCopies, noteDatabase, readDatabaseUrl } from "../database/kept-copies.ts";
 import { moveBack, type BrainCounts } from "../database/move-back.ts";
 import { readInventory } from "../database/move-back-inventory.ts";
 import { MoveRefusal } from "../database/move-refusal.ts";
 import { connectMovedBrain, keepOwedConnection } from "../database/move-back-connection.ts";
-import { owedConnection } from "../database/move-back-journal.ts";
+import { hasUnfinishedMoveBack, owedConnection, recoverMoveBack } from "../database/move-back-journal.ts";
 import * as move from "../database/move.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
 import type { DatabaseCheckAnswer, DatabaseRun, DatabaseView } from "../ui/types-database.ts";
@@ -24,8 +24,10 @@ import { body, type RouteHandler } from "./api-system.ts";
 import { newBrainRoutes } from "./api-new-brain.ts";
 import { privateServerRoutes, reasonCode } from "./api-private-server.ts";
 import { isBrainDatabaseOff, isOwnServerUrl, isStoppedByUser, privateServerState } from "../database/private-server.ts";
-import { lastServerError } from "../database/private-server-with-dock.ts";
-import { WRITER_IS_HERE, writerOwner } from "../database/writer-owner.ts";
+import { lastServerFailure } from "../database/private-server-with-dock.ts";
+import { WRITER_IS_HERE, writerOwner, type WriterOwner } from "../database/writer-owner.ts";
+import { NOTHING_WAITS, type WaitingSaves } from "./waiting-saves.ts";
+import { refuseWhileRecoveryWaits } from "../core/gbrain-update-marker.ts";
 
 interface DatabaseDeps {
   requestCtx: (apply: boolean) => Ctx;
@@ -34,6 +36,8 @@ interface DatabaseDeps {
   /** A new brain has no tokens: issue Dock's token (server still stopped) and reconnect the AI tools (after). */
   issueToken: (ctx: Ctx, runner: GbrainRunner) => Promise<void>;
   reconnectTools: (ctx: Ctx) => Promise<unknown>;
+  /** Saves gbrain-dock's own server took and has not written yet (absent: none is known). */
+  waitingSaves?: () => Promise<WaitingSaves>;
   runner?: (ctx: Ctx) => GbrainRunner;
   platform?: string;
 }
@@ -49,6 +53,14 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
   let checked: { url: string; password: string; planHash: string; counts: move.MoveCounts } | null = null;
   const isSupported = (deps.platform ?? process.platform) !== "win32";
   const makeRunner = deps.runner ?? makeGbrainRunner;
+
+  const readWriter = async (): Promise<WriterOwner> => {
+    const ctx = deps.requestCtx(false);
+    // A database the person turned off has no one to ask
+    if (inspectBrain(ctx).engine !== "postgres" || isBrainDatabaseOff(ctx)) return WRITER_IS_HERE;
+    const { database_url: url } = JSON.parse(readFileSync(join(brainDir(ctx), "config.json"), "utf8")) as { database_url: string };
+    return writerOwner(ctx, url, databasePassword(ctx) ?? "");
+  };
 
   const requireFree = () => {
     if (!isSupported) throw new DockError("bad_request", "moving to PostgreSQL is not available on Windows yet");
@@ -110,7 +122,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     const state = name ? await privateServerState(ctx) : null;
     if (!state?.url || !isOwnServerUrl(ctx, `postgresql://x@${name}`)) return { isOwnServer: false, ownServerProblem: null, isOffByUser: false };
     const isOffByUser = !state.isRunning && isStoppedByUser(ctx);
-    return { isOwnServer: true, isOffByUser, ownServerProblem: state.isRunning || isOffByUser ? null : reasonCode(lastServerError() ?? (state.isProgramThere ? "" : "program is gone")) };
+    return { isOwnServer: true, isOffByUser, ownServerProblem: state.isRunning || isOffByUser ? null : reasonCode(lastServerFailure() ?? (state.isProgramThere ? "" : "program is gone")) };
   };
 
   /** gbrain's own record of the move; asked only when there is one, it needs no database lock. */
@@ -131,6 +143,7 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     return {
       isSupported,
       engine: brain.engine,
+      isSettingsUnreadable: isSettingsUnreadable(ctx, brainDir(ctx)),
       run,
       statusError,
       isInterrupted: !!status && move.isInterrupted(status),
@@ -176,12 +189,11 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       }
       return ok("database", "status", answer);
     },
-    "GET /database/writer": async () => {
-      const ctx = deps.requestCtx(false);
-      // A database the person turned off has no one to ask
-      if (inspectBrain(ctx).engine !== "postgres" || isBrainDatabaseOff(ctx)) return ok("database", "read", WRITER_IS_HERE);
-      const { database_url: url } = JSON.parse(readFileSync(join(brainDir(ctx), "config.json"), "utf8")) as { database_url: string };
-      return ok("database", "read", await writerOwner(ctx, url, databasePassword(ctx) ?? ""));
+    "GET /database/writer": async () => ok("database", "read", await readWriter()),
+    "GET /database/waiting-saves": async () => {
+      const waiting = (await deps.waitingSaves?.()) ?? NOTHING_WAITS;
+      // Saves that wait for the computer that made the brain have their own notice
+      return ok("database", "read", waiting.count && (await readWriter()).isOwnedElsewhere ? NOTHING_WAITS : waiting);
     },
     "GET /database/pages-since-move": async () => {
       const ctx = deps.requestCtx(false);
@@ -228,8 +240,8 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
           const moved = await move.startMove(ctx, runner, url, planHash, onStep(action));
           action.note("after", { ...moved.after, samplesMatching: moved.samplesMatching, samplesTotal: moved.samplesTotal });
         } catch (error) {
-          // Kept only when the move can still be continued
-          if (!move.isInterrupted(await move.moveStatus(runner))) forgetDatabasePassword(ctx);
+          // Kept while the brain is on PostgreSQL already, or the move can still be continued
+          if (inspectBrain(ctx).engine !== "postgres" && !move.isInterrupted(await move.moveStatus(runner))) forgetDatabasePassword(ctx);
           throw error;
         }
         noteDatabase(ctx, url, await databaseBytes(url, password).catch(() => null)); // only the listed size is lost
@@ -270,6 +282,10 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
     "POST /database/move-back": async (req) => {
       requireFree();
       const { confirmation } = await body<{ confirmation?: string | null }>(req);
+      // Undone first: the check below would read a half-made brain
+      const jobCtx = deps.requestCtx(true);
+      refuseWhileRecoveryWaits(jobCtx);
+      if (hasUnfinishedMoveBack(jobCtx)) await deps.runJob("undo an unfinished restore or move", () => recoverMoveBack(jobCtx));
       const isOnPostgres = inspectBrain(deps.requestCtx(false)).engine === "postgres";
       if (!isOnPostgres) throw new DockError("bad_request", "the brain is not on PostgreSQL");
       return startInBackground("movingBack", "move-back", "move the brain back to the built-in database", async (ctx, runner, action) => {

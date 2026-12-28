@@ -58,7 +58,13 @@ export class OnboardingFlow {
   }
 
   view(): FlowView {
-    return structuredClone({ ...this.state, pct: flowPct(this.state.steps) });
+    // Step names and manual texts are worded when asked, so they follow a language change; details are history.
+    const tasks = new Map(this.opts.tasks.map((task) => [task.id, task]));
+    const steps = this.state.steps.map((step) => {
+      const task = tasks.get(step.id);
+      return task ? { ...step, label: task.label, manual: task.manual } : step;
+    });
+    return structuredClone({ ...this.state, steps, pct: flowPct(steps) });
   }
 
   /** Starts a run in the background; `done` settles with the final view. Refuses while a run is going. */

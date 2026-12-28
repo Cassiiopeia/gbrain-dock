@@ -1,6 +1,7 @@
 // The one way config.json is written: every changed setting is logged with its old and new value and who changed it.
 // Only the listed keys show values; any other key shows its name alone, an address shows its host alone.
 
+import { recordCaptureSwitch } from "./capture-off-periods.ts";
 import { currentActor, writeLogLine } from "./action-log.ts";
 import { configPath, DEFAULT_CONFIG } from "./config.ts";
 import type { Ctx } from "./context.ts";
@@ -58,6 +59,8 @@ export function writeDockConfig(ctx: Pick<Ctx, "stateDir" | "home">, value: unkn
   const file = configPath(ctx.stateDir);
   const read = readJsonObject(file);
   writeJsonAtomic(file, value, options);
+  // The exact moment the person switched saving off or on
+  recordCaptureSwitch(ctx.stateDir, (value as { capture?: { sessions?: boolean } }).capture?.sessions !== false);
   try {
     for (const change of settingChanges(read.state === "ok" ? read.value : {}, value)) {
       writeLogLine(ctx, "info", "settings", `by=${currentActor()} home=${JSON.stringify(ctx.home)} ${change}`);

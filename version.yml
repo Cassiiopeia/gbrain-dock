@@ -41,23 +41,24 @@
 # - The version is always synced automatically to the highest one
 # ===================================================================
 
-version: "0.42.0"
-version_code: 102 # app build number
+version: "0.43.7"
+version_code: 113 # app build number
 project_types: ["node"]   # array of types, first entry is primary, safe to edit by hand
 project_paths:                # project folder per type (relative to the repo root)
   node: "."   # package.json
 metadata:
-  last_updated: "2026-12-25 07:02:45"
+  last_updated: "2026-12-28 00:39:06"
   last_updated_by: "Cassiiopeia"
   default_branch: "main"
   integrated_from: "projectops"
   integration_date: "2026-12-11"
   template:
     source: "projectops"
-    version: "4.135.1"
+    version: "4.211.0"
+    full_version: "4.135.1"
     mode: "full"   # install scope (full/version/workflows), used when re-running update mode
     integrated_date: "2026-12-11"
-    last_update_date: "2026-12-11"
+    last_update_date: "2026-12-26"
     options:
       # merge-pr refuses a code PR with no code-consult record
       merge_gate:

@@ -20,6 +20,7 @@ import { CLI_NAME } from "./product.ts";
 import { maskSecret, redactText } from "./redact.ts";
 import { makeAppLog } from "./app-log.ts";
 import { spawnHidden } from "./hidden-process.ts";
+import { m } from "./i18n.ts";
 
 /** bun's release asset name for a platform and CPU. */
 export function bunAssetName(platform: string = process.platform, arch: string = process.arch): string {
@@ -77,7 +78,7 @@ export const BUN_MANUAL =
  * A bun for gbrain: the one already found, else the release zip, else the running gbrain-dock.exe linked as bun.exe.
  * The link is named bun.exe because gbrain treats any other process.execPath as a compiled gbrain binary.
  */
-export async function installBun(ctx: Ctx, opts: RuntimeInstallOpts = {}): Promise<{ bun: string; via: "present" | "download" | "embedded"; bytes: number; note?: string }> {
+export async function installBun(ctx: Ctx, opts: RuntimeInstallOpts = {}): Promise<{ bun: string; via: "present" | "download" | "embedded"; bytes: number; note?: string; noteSaid?: string }> {
   const present = findBun(ctx);
   if (present) return { bun: present, via: "present", bytes: 0 };
   const log = installLog(ctx, opts);
@@ -114,7 +115,7 @@ export async function installBun(ctx: Ctx, opts: RuntimeInstallOpts = {}): Promi
     log(`bun: download of ${bunReleaseUrl()} failed: ${downloadError}`);
   }
   const exe = opts.execPath ?? process.execPath;
-  if (!isCompiledDock(exe)) throw new DockError("bun_install_failed", `bun download failed: ${downloadError}`, BUN_MANUAL);
+  if (!isCompiledDock(exe)) throw Object.assign(new DockError("bun_install_failed", `bun download failed: ${downloadError}`, BUN_MANUAL), { said: () => m("shown.install.bunDownload", { error: downloadError }) });
   const link = embeddedBunPath(ctx);
   mkdirSync(join(link, ".."), { recursive: true });
   rmSync(link, { force: true });
@@ -125,7 +126,7 @@ export async function installBun(ctx: Ctx, opts: RuntimeInstallOpts = {}): Promi
     copyFileSync(exe, link);
   }
   saveConfigValues(ctx, [[["paths", "bun"], link]]);
-  return { bun: link, via: "embedded", bytes: statSync(link).size, note: `bun download failed (${downloadError}); using the bun runtime inside gbrain-dock.exe` };
+  return { bun: link, via: "embedded", bytes: statSync(link).size, noteSaid: m("shown.install.bunEmbedded", { error: downloadError }), note: `bun download failed (${downloadError}); using the bun runtime inside gbrain-dock.exe` };
 }
 
 /** The public npm registry; config.network.npmRegistry (a mirror) goes before it. */
@@ -224,9 +225,9 @@ const LOG_TAIL_LINES = 20;
 const DETAIL_TAIL_LINES = 3;
 
 /** `bun install -g <pinnedRef>` into BUN_INSTALL; afterwards gbrain's cli.ts must exist. */
-export async function installGbrainPackage(ctx: Ctx, bun: string, opts: RuntimeInstallOpts = {}): Promise<{ ok: boolean; detail: string; cli: string | null }> {
+export async function installGbrainPackage(ctx: Ctx, bun: string, opts: RuntimeInstallOpts = {}): Promise<{ ok: boolean; detail: string; said?: string; cli: string | null }> {
   const present = findGbrainCli(ctx);
-  if (present) return { ok: true, detail: `already installed: ${present}`, cli: present };
+  if (present) return { ok: true, detail: `already installed: ${present}`, said: m("shown.install.gbrainPresent", { path: present }), cli: present };
   const log = installLog(ctx, opts);
   let ref = ctx.config.gbrain.pinnedRef;
   const source = ctx.config.gbrain.installSource;
@@ -288,13 +289,13 @@ export async function installGbrainPackage(ctx: Ctx, bun: string, opts: RuntimeI
   if (!used) {
     const detail = `bun install failed; tried ${plan.order.length} registr${plan.order.length === 1 ? "y" : "ies"}: ${failures.join("; ")}`;
     log(detail);
-    return { ok: false, detail, cli: null };
+    return { ok: false, detail, said: m("shown.install.gbrainFailed", { count: plan.order.length, failures: failures.join("; ") }), cli: null };
   }
   const cli = findGbrainCli({ ...ctx, env: { ...ctx.env, BUN_INSTALL: env.BUN_INSTALL } });
   if (!cli) {
     const detail = `bun install finished but gbrain's src/cli.ts is not under ${env.BUN_INSTALL}`;
     log(detail);
-    return { ok: false, detail, cli: null };
+    return { ok: false, detail, said: m("shown.install.gbrainNoCli", { folder: env.BUN_INSTALL ?? "" }), cli: null };
   }
   if (cli !== findGbrainCli(ctx)) saveConfigValues(ctx, [[["paths", "gbrainCli"], cli]]);
   markGbrainInstalledByDock(ctx);

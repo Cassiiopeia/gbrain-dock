@@ -1,6 +1,7 @@
 // Backups of the brain and the bun global gbrain folder taken before an update or rollback, and their restore.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, realpathSync } from "node:fs";
+import { m } from "./i18n.ts";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { DockError } from "./contract.ts";
 import type { Ctx } from "./context.ts";
@@ -27,6 +28,8 @@ export interface BackupManifest {
 export interface GbrainBackup {
   dir: string;
   manifest: BackupManifest;
+  /** The database backup made for the same update (PostgreSQL); putting this backup back does not restore it. */
+  databaseBackupName?: string;
 }
 
 export function gbrainBackupRoot(ctx: Pick<Ctx, "stateDir">): string {
@@ -45,14 +48,16 @@ export async function moveDir(from: string, to: string, opts: { retries?: number
       // Cross-volume and sharing errors are handled below; anything else is rethrown.
       const code = (e as NodeJS.ErrnoException).code;
       if (code === "EXDEV") {
-        // Another volume: copy, then remove the source.
-        copyDir(from, to);
+        // Another volume: copy under a partial name, so `to` is whole or absent, then remove the source.
+        rmSync(`${to}.partial`, { recursive: true, force: true });
+        copyDir(from, `${to}.partial`);
+        renameSync(`${to}.partial`, to);
         rmSync(from, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
         return;
       }
       // EBUSY/EPERM/EACCES: a process (an agent's gbrain hook, an editor) holds a file; wait and retry.
       if (attempt >= retries || !["EBUSY", "EPERM", "EACCES", "ENOTEMPTY"].includes(code ?? "")) {
-        throw new DockError("gbrain_files_in_use", `cannot move ${from} to ${to}: ${errorMessage(e)}`, "close programs that run gbrain (agent sessions), then try again");
+        throw new DockError("gbrain_files_in_use", m("rare.filesInUse", { from, to, error: errorMessage(e) }), "close programs that run gbrain (agent sessions), then try again");
       }
       await Bun.sleep(opts.delayMs ?? 500);
     }
@@ -72,7 +77,15 @@ export function isBrainBackupPath(brain: string, src: string): boolean {
 export function copyBrainFolder(brain: string, target: string, accept: (root: string, src: string) => boolean = isBrainBackupPath): void {
   const root = realpathSync(brain);
   cpSync(root, target, { recursive: true, verbatimSymlinks: true, filter: (src) => accept(root, src) });
+  // A database folder that is itself a link: its content, not the link
+  const database = join(root, "brain.pglite");
+  if (!lstatSync(database, { throwIfNoEntry: false })?.isSymbolicLink()) return;
+  rmSync(join(target, "brain.pglite"), { force: true });
+  cpSync(realpathSync(database), join(target, "brain.pglite"), { recursive: true, verbatimSymlinks: true, filter: (src) => !src.endsWith(".sock") });
 }
+
+/** A backup's brain folder that holds a brain; a copied link (0.42.1 and older, linked brain) holds none. */
+export const hasBrainCopy = (folder: string): boolean => lstatSync(folder, { throwIfNoEntry: false })?.isDirectory() === true && isUsableBrain(folder);
 
 export function listBackups(ctx: Pick<Ctx, "stateDir">): GbrainBackup[] {
   const root = gbrainBackupRoot(ctx);
@@ -89,7 +102,7 @@ export function listBackups(ctx: Pick<Ctx, "stateDir">): GbrainBackup[] {
 
 /** The newest backup with a brain that can be put back. */
 export function findRollbackTarget(backups: GbrainBackup[]): GbrainBackup | null {
-  return backups.find((b) => b.manifest.isBrainReadable !== false && isUsableBrain(join(b.dir, "brain"))) ?? null;
+  return backups.find((b) => b.manifest.isBrainReadable !== false && hasBrainCopy(join(b.dir, "brain"))) ?? null;
 }
 
 /** Delete all but the newest `keep` gbrain backups; the newest one that can be rolled back to always stays. */
@@ -109,8 +122,9 @@ export function pruneBackups(ctx: Pick<Ctx, "stateDir">, keep = KEEP_BACKUPS): s
  * Back up the brain (copied: it stays in place) and the bun global folder. For an update the folder is moved: the
  * install then starts from an empty global folder, the way gbrain's own upgrade removes the package first. For a
  * rollback it is copied, so it stays in place. The server must be stopped.
+ * beforePackageMove: called with the manifest already on disk, before the installed package leaves its place.
  */
-export async function createBackup(ctx: Ctx, location: GbrainPackageLocation, reason: BackupManifest["reason"]): Promise<GbrainBackup> {
+export async function createBackup(ctx: Ctx, location: GbrainPackageLocation, reason: BackupManifest["reason"], beforePackageMove?: (backup: GbrainBackup) => void): Promise<GbrainBackup> {
   const installed = readInstalledGbrain(ctx, location);
   let dir = join(gbrainBackupRoot(ctx), `gbrain-${stamp(ctx.now())}`);
   for (let i = 2; existsSync(dir); i++) dir = join(gbrainBackupRoot(ctx), `gbrain-${stamp(ctx.now())}-${i}`);
@@ -130,18 +144,18 @@ export async function createBackup(ctx: Ctx, location: GbrainPackageLocation, re
       copyBrainFolder(brain, join(dir, "brain"));
       manifest.hasBrain = true;
     }
-    if (existsSync(location.globalDir)) {
-      if (reason === "update") await moveDir(location.globalDir, join(dir, "package"));
-      else copyDir(location.globalDir, join(dir, "package"));
-      manifest.hasPackage = true;
-    }
+    manifest.hasPackage = existsSync(location.globalDir);
+    if (manifest.hasPackage && reason !== "update") copyDir(location.globalDir, join(dir, "package"));
+    // On disk before the move: a cut from here on finds the package through the manifest
+    writeJsonAtomic(join(dir, "manifest.json"), manifest);
+    beforePackageMove?.({ dir, manifest });
+    if (manifest.hasPackage && reason === "update") await moveDir(location.globalDir, join(dir, "package"));
   } catch (e) {
     // Nothing was installed yet: put back what moved, drop the partial backup and report the cause.
-    if (manifest.hasPackage && reason === "update") await moveDir(join(dir, "package"), location.globalDir);
+    if (reason === "update" && existsSync(join(dir, "package")) && !existsSync(location.globalDir)) await moveDir(join(dir, "package"), location.globalDir);
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     throw e;
   }
-  writeJsonAtomic(join(dir, "manifest.json"), manifest);
   return { dir, manifest };
 }
 

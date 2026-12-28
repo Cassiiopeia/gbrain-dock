@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync, statSync } from "node:fs";
+import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { errorMessage } from "./errors.ts";
+import { followLinks } from "./links.ts";
 
 export function sha256(text: string | Buffer | Uint8Array): string {
   return createHash("sha256").update(text).digest("hex");
@@ -22,6 +23,17 @@ export function readText(path: string): string | null {
   } catch {
     // Missing or unreadable file: callers treat null as "not there".
     return null;
+  }
+}
+
+/** readText for a file about to be written over: only "not there" is null, any other read error stops the write. */
+export function readTextToRewrite(path: string): string | null {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (e) {
+    // Not there is the one answer that lets a writer create the file
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw e;
   }
 }
 
@@ -59,7 +71,13 @@ export type JsonRead = { state: "missing" } | { state: "invalid"; error: string 
 
 /** Read a JSON object file. Missing and invalid are reported separately: an invalid file is never overwritten. */
 export function readJsonObject(path: string, opts: { jsonc?: boolean } = {}): JsonRead {
-  const text = readText(path);
+  let text: string | null;
+  try {
+    text = readTextToRewrite(path);
+  } catch (e) {
+    // There but unreadable: never "missing", or a writer would replace it
+    return { state: "invalid", error: errorMessage(e) };
+  }
   if (text === null) return { state: "missing" };
   try {
     const parsed = JSON.parse(opts.jsonc ? stripJsonc(text.replace(/^﻿/, "")) : text.replace(/^﻿/, ""));
@@ -94,31 +112,56 @@ function renameWithRetry(from: string, to: string): void {
   }
 }
 
-/** Write through a temp file (flushed to disk) and rename, so a crash or power loss never leaves a half-written config. */
-export function writeTextAtomic(path: string, text: string, opts: { private?: boolean } = {}): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const tempPath = `${path}.gbrain-dock-tmp-${process.pid}`;
+const OWNER_ONLY_MODE = 0o600;
+const NEW_FILE_MODE = 0o666;
+const PERMISSION_BITS = 0o777;
+/** Permission bits of an existing file; undefined for a new one and on Windows, where the profile folder protects it. */
+function modeOf(path: string): number | undefined {
+  if (process.platform === "win32") return undefined;
   try {
-    const fd = openSync(tempPath, "w");
+    return statSync(path).mode & PERMISSION_BITS;
+  } catch {
+    // Not there yet: a new file takes the default for its kind.
+    return undefined;
+  }
+}
+
+/** Temp file next to the target (flushed to disk) and rename, so a crash never leaves a half-written file.
+ *  The target keeps its permissions and a link stays a link; `private` makes the file owner-only. */
+function writeAtomic(path: string, bytes: Uint8Array, opts: { private?: boolean }): void {
+  // A symlink is followed, also one whose target does not exist yet: the file is made there
+  const target = followLinks(path);
+  mkdirSync(dirname(target), { recursive: true });
+  const temporaryPath = `${target}.gbrain-dock-tmp-${process.pid}`;
+  const mode = opts.private ? OWNER_ONLY_MODE : modeOf(target);
+  try {
+    // Opened narrow from the start: the content is never readable by others, not even for a moment
+    rmSync(temporaryPath, { force: true });
+    const fd = openSync(temporaryPath, "wx", mode ?? NEW_FILE_MODE);
     try {
-      writeSync(fd, text, null, "utf8");
+      writeSync(fd, bytes);
       fsyncSync(fd);
     } finally {
       closeSync(fd);
     }
-    if (opts.private) {
+    if (mode !== undefined) {
       try {
-        chmodSync(tempPath, 0o600);
+        // The umask may have removed bits the file had
+        chmodSync(temporaryPath, mode);
       } catch {
-        // chmod is advisory on Windows; the file lives under the user profile
+        // chmod is advisory on Windows
       }
     }
-    renameWithRetry(tempPath, path);
+    renameWithRetry(temporaryPath, target);
   } catch (e) {
     // A failed write or rename must not leave the temp file behind.
-    rmSync(tempPath, { force: true });
+    rmSync(temporaryPath, { force: true });
     throw e;
   }
+}
+
+export function writeTextAtomic(path: string, text: string, opts: { private?: boolean } = {}): void {
+  writeAtomic(path, Buffer.from(text, "utf8"), opts);
 }
 
 /** Detect the indentation a JSON file already uses so a rewrite keeps its look. */
@@ -129,10 +172,7 @@ export function detectIndent(text: string | null): string | number {
 }
 
 export function writeBytesAtomic(path: string, bytes: Uint8Array): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const tempPath = `${path}.gbrain-dock-tmp-${process.pid}`;
-  writeFileSync(tempPath, bytes);
-  renameSync(tempPath, path);
+  writeAtomic(path, bytes, {});
 }
 
 export function writeJsonAtomic(path: string, value: unknown, opts: { private?: boolean; indent?: string | number; hasFinalNewline?: boolean } = {}): void {

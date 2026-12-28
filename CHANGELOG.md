@@ -1,7 +1,134 @@
 # Changelog
 
-**Current version:** 0.42.0  
-**Last updated:** 2026-12-25T07:02:45Z  
+**Current version:** 0.43.7  
+**Last updated:** 2026-12-28T00:39:07Z  
+
+---
+
+## [0.43.7] - 2026-12-28
+
+**PR:** #819  
+
+**Bug fixes**
+- say that a gbrain server is reached through the port instead of Stopped
+- show the server's sentence when the brain is under maintenance
+- ask before updating gbrain on a database other devices may use
+- back up the database a brain takes from an environment variable
+- keep the password of a database address that names several hosts
+- leave out of automatic runs a rules block that was installed once and is gone
+- check the entry before a version or a tag is made
+
+**Documentation**
+- add the 0.43.7 what is new entry
+
+**Other**
+- 릴리스 노트·심사 대기열 수정 반영
+
+---
+
+## [0.43.6] - 2026-12-26
+
+**PR:** #803  
+
+**Bug fixes**
+- A database address set on the computer for another program (`DATABASE_URL`) no longer moves your brain there or fills that database.
+- When your memory may already be in that database, nothing is started or changed until you choose, and the screen says which variable it is.
+- A brain that needs that address goes on as before.
+- Known limit: if the address names several hosts and only the variable has the password, the login can fail. Put the password into the address in the brain's settings.
+
+---
+
+## [0.43.5] - 2026-12-26
+
+**PR:** #801  
+
+**Bug fixes**
+- A database address set on the computer for another program (`DATABASE_URL`) no longer moves your brain there or fills that database.
+- When your memory may already be in that database, nothing is started or changed until you choose, and the screen says which variable it is.
+- A brain that needs that address goes on as before.
+- Known limit: if the address names several hosts and only the variable has the password, the login can fail. Put the password into the address in the brain's settings.
+
+---
+
+## [0.43.4] - 2026-12-26
+
+**PR:** #796  
+
+**Bug fixes**
+- After bringing a brain over, new pages are saved into the copy, not into the folder it came from. Copies made with an earlier version are not changed.
+- A brain kept in PostgreSQL is not copied over, and the screen says why.
+- When a conversation cannot be saved by itself, the dashboard and the settings say so.
+- Attached files on another drive are backed up, and the backup list says which folders are not in a backup.
+
+---
+
+## [0.43.3] - 2026-12-26
+
+**PR:** #781  
+
+**Bug fixes**
+- Why an update is waiting, and how to install what is missing, are shown in the language you chose (Korean, Japanese and Chinese screens showed English).
+
+---
+
+## [0.43.2] - 2026-12-26
+
+**PR:** #774  
+
+**Bug fixes**
+- Windows: starting GBrain-Dock no longer reports that it did not start while it is running.
+- More messages are shown in your language on Korean, Japanese and Chinese screens.
+
+---
+
+## [0.43.1] - 2026-12-25
+
+**PR:** #767  
+
+- **Please update.** This release fixes a restore that could leave you with an empty brain.
+
+**Bug fixes**
+- Restoring from a copy whose database is empty or incomplete is now refused and your brain stays as it was. Before, it could report success and leave no pages. The same check applies to updates, rolling back and bringing over a brain during setup.
+- Messages from the server are shown in your language on Korean, Japanese and Chinese screens instead of English.
+- Uninstalling a brain that is a link to another folder now says that only the link is removed and where the folder stays.
+
+---
+
+## [0.43.0] - 2026-12-25
+
+**PR:** #752  
+
+- **Please update.** This release is mostly about not losing data.
+
+**New features**
+- Updates are now checked for a release signature. GBrain-Dock installs an update only when it was signed by us. This protects updates that come after this one.
+- Windows: the first setup can install PostgreSQL for you, and says so when the download server cannot be reached. A PostgreSQL you already have is checked first.
+
+**Safer updates, restores and uninstall**
+- A power cut or a full disk in the middle of an update, restore or uninstall no longer leaves the brain half done. GBrain-Dock finishes or undoes the step, and keeps the server off with a reason until it is safe.
+- Restoring from a damaged brain copy with `gbrain-dock brain restore` now puts your brain back, instead of leaving an empty one in its place.
+- A PostgreSQL brain is backed up before an update. If it cannot be backed up, the update does not start and tells you why. The newest three update backups are kept.
+- Restoring a brain that is a link to another folder or disk keeps the link. If the disk is not there, nothing is written.
+- Uninstall removes the brain completely or not at all, names the program that is holding it, and also lists damaged database folders that restores kept.
+- Rolling gbrain back asks first and says what goes back in time.
+
+**Saving and importing conversations**
+- Importing the same conversation again adds only the new turns.
+- What was said while saving was off stays out, and more kinds of secrets are masked.
+- A page is never overwritten with fewer turns than it has.
+- Long conversations are kept whole.
+- omp and pi: the conversation is saved when the program quits, also with older pi versions.
+
+**Other fixes**
+- A damaged settings file no longer stops GBrain-Dock from starting.
+- Changing AI tool settings files keeps their permissions and links.
+- When the server is off, attaching a brain says what happened and what to do.
+- "Start empty" is no longer offered when a gbrain is already in your home folder.
+- An emptied documents folder says why it shows nothing.
+- When an import fails with semantic search off, the reason is named.
+- Windows: importing from a network folder again works, gbrain is found behind bun's own shim, and the text about removing the app is correct.
+- `doctor` works behind a proxy.
+- The language menu on the documentation site no longer leads to a missing page.
 
 ---
 
@@ -89,35 +216,21 @@
 
 **PR:** #630  
 
-**Japanese is now one of the languages.**
-
-**A screen motion setting reduces movement in this app.**
-
-**The line showing work in progress is on unless you turn it off.**
-
-**Session cleanup keeps a copy of what it removes for 30 days.**
-
-**Release files come with build attestations and virus scan links.**
-
-**Mac: the start-at-sign-in status no longer shows a Windows registry key.**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/23**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/80**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/98**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/99**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/172**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/205**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/290**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/624**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/626**
+- Japanese is now one of the languages.
+- A screen motion setting reduces movement in this app.
+- The line showing work in progress is on unless you turn it off.
+- Session cleanup keeps a copy of what it removes for 30 days.
+- Release files come with build attestations and virus scan links.
+- Mac: the start-at-sign-in status no longer shows a Windows registry key.
+- https://github.com/Cassiiopeia/gbrain-dock/issues/23
+- https://github.com/Cassiiopeia/gbrain-dock/issues/80
+- https://github.com/Cassiiopeia/gbrain-dock/issues/98
+- https://github.com/Cassiiopeia/gbrain-dock/issues/99
+- https://github.com/Cassiiopeia/gbrain-dock/issues/172
+- https://github.com/Cassiiopeia/gbrain-dock/issues/205
+- https://github.com/Cassiiopeia/gbrain-dock/issues/290
+- https://github.com/Cassiiopeia/gbrain-dock/issues/624
+- https://github.com/Cassiiopeia/gbrain-dock/issues/626
 
 ---
 
@@ -125,15 +238,11 @@
 
 **PR:** #620  
 
-**Opening a team page that cannot be read now says only the summary is shown, and lets you try again.**
-
-**Mac: the full uninstall removes everything else even when one app folder cannot be deleted.**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/560**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/610**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/613**
+- Opening a team page that cannot be read now says only the summary is shown, and lets you try again.
+- Mac: the full uninstall removes everything else even when one app folder cannot be deleted.
+- https://github.com/Cassiiopeia/gbrain-dock/issues/560
+- https://github.com/Cassiiopeia/gbrain-dock/issues/610
+- https://github.com/Cassiiopeia/gbrain-dock/issues/613
 
 ---
 
@@ -141,17 +250,12 @@
 
 **PR:** #609  
 
-**If you close the window during first setup, the app opens on the remaining step next time.**
-
-**A team brain that does not answer now says so in your language instead of a raw connection error.**
-
-**A five-digit port is no longer cut off in a very narrow window.**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/606**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/605**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/575**
+- If you close the window during first setup, the app opens on the remaining step next time.
+- A team brain that does not answer now says so in your language instead of a raw connection error.
+- A five-digit port is no longer cut off in a very narrow window.
+- https://github.com/Cassiiopeia/gbrain-dock/issues/606
+- https://github.com/Cassiiopeia/gbrain-dock/issues/605
+- https://github.com/Cassiiopeia/gbrain-dock/issues/575
 
 ---
 
@@ -159,11 +263,9 @@
 
 **PR:** #603  
 
-**Number fields in Settings stay beside their titles at large text sizes.**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/601**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/575**
+- Number fields in Settings stay beside their titles at large text sizes.
+- https://github.com/Cassiiopeia/gbrain-dock/issues/601
+- https://github.com/Cassiiopeia/gbrain-dock/issues/575
 
 ---
 
@@ -171,15 +273,11 @@
 
 **PR:** #599  
 
-**At the smallest window size, tables no longer crush their columns into unreadable strips.**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/597**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/594**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/592**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/575**
+- At the smallest window size, tables no longer crush their columns into unreadable strips.
+- https://github.com/Cassiiopeia/gbrain-dock/issues/597
+- https://github.com/Cassiiopeia/gbrain-dock/issues/594
+- https://github.com/Cassiiopeia/gbrain-dock/issues/592
+- https://github.com/Cassiiopeia/gbrain-dock/issues/575
 
 ---
 
@@ -187,17 +285,12 @@
 
 **PR:** #593  
 
-**Every row in Settings starts with a small icon, so settings are easier to find.**
-
-**In a narrow window, switches and number fields stay beside their titles.**
-
-**When the existing gbrain screen or the setup guide fails to load, you can now retry or close it.**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/564**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/575**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/590**
+- Every row in Settings starts with a small icon, so settings are easier to find.
+- In a narrow window, switches and number fields stay beside their titles.
+- When the existing gbrain screen or the setup guide fails to load, you can now retry or close it.
+- https://github.com/Cassiiopeia/gbrain-dock/issues/564
+- https://github.com/Cassiiopeia/gbrain-dock/issues/575
+- https://github.com/Cassiiopeia/gbrain-dock/issues/590
 
 ---
 
@@ -205,15 +298,11 @@
 
 **PR:** #589  
 
-**You can start on a PostgreSQL server you already have, including one that already holds your brain.**
-
-**Command line: `gbrain-dock private-server` sets up and runs the database on macOS and Windows.**
-
-**A move to PostgreSQL made by an earlier version no longer leaves the return screen counting forever.**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/454**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/545**
+- You can start on a PostgreSQL server you already have, including one that already holds your brain.
+- Command line: `gbrain-dock private-server` sets up and runs the database on macOS and Windows.
+- A move to PostgreSQL made by an earlier version no longer leaves the return screen counting forever.
+- https://github.com/Cassiiopeia/gbrain-dock/issues/454
+- https://github.com/Cassiiopeia/gbrain-dock/issues/545
 
 ---
 
@@ -221,27 +310,17 @@
 
 **PR:** #588  
 
-**One click no longer starts the past-conversation import twice after a screen refreshes.**
-
-**The skipped import step now shows its text in your language instead of English.**
-
-**When embeddings are turned off, the screens now show why running the import again would not help.**
-
-**Doctor now shows a proxy set by environment variables.**
-
-**Closing a release pull request now stops the release before anything reaches the main branch.**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/555**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/576**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/586**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/247**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/571**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/488**
+- One click no longer starts the past-conversation import twice after a screen refreshes.
+- The skipped import step now shows its text in your language instead of English.
+- When embeddings are turned off, the screens now show why running the import again would not help.
+- Doctor now shows a proxy set by environment variables.
+- Closing a release pull request now stops the release before anything reaches the main branch.
+- https://github.com/Cassiiopeia/gbrain-dock/issues/555
+- https://github.com/Cassiiopeia/gbrain-dock/issues/576
+- https://github.com/Cassiiopeia/gbrain-dock/issues/586
+- https://github.com/Cassiiopeia/gbrain-dock/issues/247
+- https://github.com/Cassiiopeia/gbrain-dock/issues/571
+- https://github.com/Cassiiopeia/gbrain-dock/issues/488
 
 ---
 
@@ -249,11 +328,9 @@
 
 **PR:** #577  
 
-**A status read that fails during a server start is tried again.**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/552**
-
-**https://github.com/Cassiiopeia/gbrain-dock/issues/553**
+- A status read that fails during a server start is tried again.
+- https://github.com/Cassiiopeia/gbrain-dock/issues/552
+- https://github.com/Cassiiopeia/gbrain-dock/issues/553
 
 ---
 
@@ -261,19 +338,14 @@
 
 **PR:** #570  
 
-**`gbrain-dock embedding set --model` is accepted again instead of being refused as an unknown option.**
-
-**When an import cannot build the search index because the model is missing, the result says so.**
+- `gbrain-dock embedding set --model` is accepted again instead of being refused as an unknown option.
+- When an import cannot build the search index because the model is missing, the result says so.
 
 ---
 
 ## [0.37.2] - 2026-12-24
 
 **PR:** #565  
-
-## Summary by CodeRabbit
-
-## Release notes
 
 **Bug fixes**
 - When a team key has been revoked, searching that team brain now says that the key is refused and what to do, instead of a raw "401" answer.
@@ -284,9 +356,8 @@
 
 **PR:** #561  
 
-**The Updates screen no longer stays on "updating" after an update has finished.**
-
-**"Up to date" is shown only after a check for new versions has succeeded.**
+- The Updates screen no longer stays on "updating" after an update has finished.
+- "Up to date" is shown only after a check for new versions has succeeded.
 
 ---
 
@@ -294,7 +365,7 @@
 
 **PR:** #557  
 
-**When something still blocks the move, the screen offers "Report this" and "Check again".**
+- When something still blocks the move, the screen offers "Report this" and "Check again".
 
 ---
 
@@ -302,7 +373,7 @@
 
 **PR:** #556  
 
-**Windows: removing GBrain Dock while keeping your backups now leaves only the backups folder.**
+- Windows: removing GBrain Dock while keeping your backups now leaves only the backups folder.
 
 ---
 
@@ -310,7 +381,7 @@
 
 **PR:** #546  
 
-**A test setup with its own home folder no longer makes the Codex hook run the gbrain of your account.**
+- A test setup with its own home folder no longer makes the Codex hook run the gbrain of your account.
 
 ---
 
@@ -318,7 +389,7 @@
 
 **PR:** #537  
 
-**Stored work summary lines are shown in the language on screen.**
+- Stored work summary lines are shown in the language on screen.
 
 ---
 
@@ -326,21 +397,15 @@
 
 **PR:** #533  
 
-**After "Use as is" with a gbrain you already had, the Memory screen reads and searches it.**
-
-**Another brain's gbrain server is no longer reported as holding your brain.**
-
-**Custom setup refuses more shapes of secret keys.**
+- After "Use as is" with a gbrain you already had, the Memory screen reads and searches it.
+- Another brain's gbrain server is no longer reported as holding your brain.
+- Custom setup refuses more shapes of secret keys.
 
 ---
 
 ## [0.35.1] - 2026-12-24
 
 **PR:** #514  
-
-## Summary by CodeRabbit
-
-## Release notes
 
 **Bug fixes**
 - macOS users: "Update now" never installs anything on a Mac. Download the new dmg from the release page and replace the app; 0.35.0 and earlier wrongly said the update was applied.
@@ -353,19 +418,13 @@
 
 **PR:** #510  
 
-**The dashboard cards are laid out by window width, and only choices that work are offered.**
-
-**A folder you add is indexed right away, without pressing "Index now".**
-
-**"Summarize now" on the Sessions screen works. It showed "Not found" in earlier versions.**
-
-**Meaning search no longer shows dates one day early in time zones east of UTC.**
-
-**With no AI connected, no summary run is started, so Logs no longer shows a false failure.**
-
-**On Windows, commands typed in a terminal print their output again.**
-
-**The one-line macOS uninstall script lists what it will remove in a readable form.**
+- The dashboard cards are laid out by window width, and only choices that work are offered.
+- A folder you add is indexed right away, without pressing "Index now".
+- "Summarize now" on the Sessions screen works. It showed "Not found" in earlier versions.
+- Meaning search no longer shows dates one day early in time zones east of UTC.
+- With no AI connected, no summary run is started, so Logs no longer shows a false failure.
+- On Windows, commands typed in a terminal print their output again.
+- The one-line macOS uninstall script lists what it will remove in a readable form.
 
 ---
 
@@ -501,9 +560,8 @@
 
 **PR:** #411  
 
-**Sessions says when past conversations are waiting to be imported**
-
-**First setup shows past chats as a number of conversations, without repeated or placeholder text**
+- Sessions says when past conversations are waiting to be imported
+- First setup shows past chats as a number of conversations, without repeated or placeholder text
 
 ---
 
@@ -511,9 +569,8 @@
 
 **PR:** #408  
 
-**A failed documents import is no longer shown on the Session summary card**
-
-**"What is new" lists the releases it was missing**
+- A failed documents import is no longer shown on the Session summary card
+- "What is new" lists the releases it was missing
 
 ---
 
@@ -521,17 +578,13 @@
 
 **PR:** #401  
 
-**The "Later" button of the folder suggestion no longer wraps onto its own line**
+- The "Later" button of the folder suggestion no longer wraps onto its own line
 
 ---
 
 ## [0.32.3] - 2026-12-22
 
 **PR:** #398  
-
-## Summary by CodeRabbit
-
-## Release notes
 
 **Bug fixes**
 * Search by meaning: the status line no longer stays at "waiting" when one status request fails during the switch
@@ -556,7 +609,7 @@
 
 **PR:** #390  
 
-**The advice shown when a download cannot be reached now matches what the app does with certificates.**
+- The advice shown when a download cannot be reached now matches what the app does with certificates.
 
 ---
 
@@ -564,19 +617,14 @@
 
 **PR:** #388  
 
-**A short "Which one should I pick?" help in the AI model form (English, Korean, Chinese)**
-
-**The READMEs name the session file limits**
+- A short "Which one should I pick?" help in the AI model form (English, Korean, Chinese)
+- The READMEs name the session file limits
 
 ---
 
 ## [0.31.1] - 2026-12-22
 
 **PR:** #378  
-
-## Summary by CodeRabbit
-
-## Release notes
 
 ### Bug fixes
 - A folder import where only some files failed is now logged as partial, and the cause names the file error instead of an unrelated model warning.
@@ -587,7 +635,7 @@
 
 **PR:** #376  
 
-**The Logs screen shows the cause of the latest failed background job in the run history.**
+- The Logs screen shows the cause of the latest failed background job in the run history.
 
 ---
 
@@ -595,7 +643,7 @@
 
 **PR:** #374  
 
-**The closed-network guide lists every network call the app makes and the setting that redirects it.**
+- The closed-network guide lists every network call the app makes and the setting that redirects it.
 
 ---
 
@@ -603,7 +651,7 @@
 
 **PR:** #371  
 
-**The log export starts with a list of recent background jobs and why any of them failed.**
+- The log export starts with a list of recent background jobs and why any of them failed.
 
 ---
 
@@ -611,9 +659,8 @@
 
 **PR:** #365  
 
-**Reset settings to defaults, with a preview of what changes and a backup you can restore.**
-
-**The uninstall window opens right away and fills in folder sizes as they are measured.**
+- Reset settings to defaults, with a preview of what changes and a backup you can restore.
+- The uninstall window opens right away and fills in folder sizes as they are measured.
 
 ---
 
@@ -621,9 +668,8 @@
 
 **PR:** #362  
 
-**In the sessions cleanup list, keep any single session.**
-
-**On macOS, setup texts say "sign-in" instead of "Windows sign-in".**
+- In the sessions cleanup list, keep any single session.
+- On macOS, setup texts say "sign-in" instead of "Windows sign-in".
 
 ---
 
@@ -631,9 +677,8 @@
 
 **PR:** #355  
 
-**Language and dark mode follow your computer unless you picked one yourself.**
-
-**Buttons and switches are no longer covered or cut off on small, narrow and laptop-sized windows.**
+- Language and dark mode follow your computer unless you picked one yourself.
+- Buttons and switches are no longer covered or cut off on small, narrow and laptop-sized windows.
 
 ---
 

@@ -1,6 +1,7 @@
 // A tool's own gbrain entry replaced by gbrain-dock's because the user pressed the button (never automatic):
 // the plan step, the receipt lookup for the status screen, and reading the original back from the backup for the restore.
 
+import { m } from "../core/i18n.ts";
 import { existsSync } from "node:fs";
 import { getPointer, readJsonObject } from "../core/fsutil.ts";
 import type { Receipt, ReceiptItem } from "./receipts.ts";
@@ -18,7 +19,7 @@ export function replaceOwnEntryStep(path: string, value: unknown, jsonc?: boolea
     value,
     jsonc,
     item: ITEM_MCP,
-    summary: "replace your own mcpServers.gbrain with gbrain-dock's (the file is backed up first; Restore puts your entry back)",
+    summary: m("harness-step.replaceOwn"),
   };
 }
 

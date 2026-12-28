@@ -17,10 +17,13 @@ const ALIVE_MS = 10_000;
 
 let retry: ReturnType<typeof setTimeout> | null = null;
 let startError: string | null = null;
+let startFailure: unknown = null;
 /** Counts stops: a start still running when Dock stopped must not bring the database back. */
 let stops = 0;
 /** Why the last start with Dock failed, for the screen. */
 export const lastServerError = (): string | null => startError;
+/** The same failure as it was thrown: its code says what it was in every language. */
+export const lastServerFailure = (): unknown => startFailure;
 
 let onUserStop: ((isStopped: boolean) => void) | null = null;
 let wasUserStopped = false;
@@ -59,10 +62,12 @@ export async function startWithDock(ctx: Ctx): Promise<void> {
     if (startError !== null) startAction(ctx, "database.private-start", { reason: "tried again after a failed start" }).done();
     action?.done();
     startError = null;
+    startFailure = null;
   } catch (error) {
     // Dock goes on: what needs the database says so itself, and the start is tried again
     action?.fail(error);
     startError = errorMessage(error);
+    startFailure = error;
     makeAppLog(ctx).error("database", `${errorMessage(error)} (trying again in ${RETRY_MS / 1000} s)`);
   }
   if (began === stops) lookAgain(ctx, startError ? RETRY_MS : ALIVE_MS);
@@ -82,6 +87,7 @@ function lookAgain(ctx: Ctx, delayMs: number): void {
     // Turned off by the person: not a failure, and nothing to start
     if (isStoppedByUser(ctx)) {
       startError = null;
+      startFailure = null;
       return lookAgain(ctx, ALIVE_MS);
     }
     const isFine = !startError && (!isPrivateServerSetUp(ctx) || isProcessAlive(ctx));

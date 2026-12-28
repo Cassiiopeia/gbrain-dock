@@ -2,17 +2,20 @@
 // changed is read once it has been quiet for a minute (at least every five minutes while it keeps growing), and becomes
 // the same session page a past-conversation import writes. No model is called here.
 
-import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
+import { recordCaptureSwitch } from "../core/capture-off-periods.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
+import { redactText } from "../core/redact.ts";
 import { hasSecret } from "../core/secrets.ts";
 import type { FetchLike } from "../serve/probes.ts";
+import { offPeriodsOf } from "./off-time.ts";
+import { savedPageSlug, saveSession } from "./save-session.ts";
 import { parseSession } from "./backfill-parse.ts";
-import { pageRenderer, type SessionInfo } from "./backfill-page.ts";
+import { pageRenderer } from "./backfill-page.ts";
 import { readSessionMeta, type ProfileSource } from "./backfill-profiles.ts";
 import { backfillSource, type SessionRef } from "./backfill-sources/index.ts";
-import { isSameSession, PUT_TIMEOUT_MS } from "./backfill-support.ts";
+import { isHeldByGbrainCapture, isSameSession, PUT_TIMEOUT_MS } from "./backfill-support.ts";
 import { autoSaveProfiles } from "./auto-save-targets.ts";
 import { readAutoSaveState, updateAutoSaveState, type OnPeriod } from "./auto-save-state.ts";
 import type { McpClient } from "./mcp-client.ts";
@@ -36,11 +39,26 @@ const isSavingOn = (ctx: Ctx) => ctx.config.capture.sessions && ctx.config.captu
 
 const isInside = (periods: readonly OnPeriod[], time: number) => periods.some((period) => time >= Date.parse(period.from) && (!period.to || time < Date.parse(period.to)));
 
-/** The page slug `gbrain transcripts ingest` gives a conversation: a session saved that way is not saved again. */
-function ingestedSlugs(tool: string, sessionId: string, startedAt: string): string[] {
-  const hash = createHash("sha256").update(sessionId).digest("hex").slice(0, 12);
-  const slug = `conversations/sessions/${new Date(startedAt).toISOString().slice(0, 10)}-${tool}-${hash}`;
-  return [slug, `${slug}-p1`];
+/** The cause for the screen: gbrain's own message when the error carries one, without keys or tokens. */
+function shortCause(error: unknown): string {
+  const text = errorMessage(error);
+  const message = /"message"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(text)?.[1];
+  return redactText(message ? (JSON.parse(message) as string) : text.split("\n")[0]!).slice(0, 200);
+}
+
+/** gbrain's refusal for a source whose folder is gone, told by its `detail`; the folder is the one gbrain lists for that source. */
+async function missingFolderOf(mcp: McpClient, error: unknown): Promise<string | null> {
+  const refusal = (error as { gbrain?: { detail?: unknown; fix?: { argv?: unknown } } }).gbrain;
+  if (refusal?.detail !== "source_checkout_missing") return null;
+  const argv = Array.isArray(refusal.fix?.argv) ? (refusal.fix.argv as unknown[]) : [];
+  const id = argv[argv.indexOf("--source") + 1];
+  try {
+    const listed = (await mcp.callTool("sources_list", {})) as { sources?: { id: string; local_path?: string | null }[] };
+    return listed.sources?.find((source) => source.id === id)?.local_path ?? null;
+  } catch {
+    // The cause is then shown in gbrain's own words
+    return null;
+  }
 }
 
 export class AutoSaveService {
@@ -86,6 +104,8 @@ export class AutoSaveService {
   }
 
   private followSwitch(ctx: Ctx): OnPeriod[] {
+    // Covers a switch changed outside the app (a hand-edited config)
+    recordCaptureSwitch(ctx.stateDir, ctx.config.capture.sessions, ctx.now());
     const { periods } = readAutoSaveState(ctx);
     const open = periods.find((period) => !period.to);
     if (isSavingOn(ctx) === Boolean(open)) return periods;
@@ -108,8 +128,8 @@ export class AutoSaveService {
     const handled = readAutoSaveState(ctx).files;
     let mcp: McpClient | null = null;
     // Entries of files that are gone (a deleted or cleaned-up session) are dropped, so the state does not grow for ever
-    const gone = Object.keys(handled).filter((path) => !existsSync(path));
-    if (gone.length) updateAutoSaveState(ctx, (state) => gone.forEach((path) => delete state.files[path]));
+    const gone = [...Object.keys(handled), ...Object.keys(readAutoSaveState(ctx).failing)].filter((path) => !existsSync(path));
+    if (gone.length) updateAutoSaveState(ctx, (state) => gone.forEach((path) => (delete state.files[path], delete state.failing[path])));
     for (const profile of this.profiles) {
       for (const path of backfillSource(profile.tool).sessionFiles(profile.sessionsDir)) {
         let stat;
@@ -140,6 +160,7 @@ export class AutoSaveService {
       const saved = meta ? await this.writePage(ctx, mcp, profile, { profileId: profile.id, tool: profile.tool, slugTool: profile.slugTool, path, size: stat.size, changeStamp: stamp, ...meta, day: localDate(new Date(meta.startedAt)) }, periods) : null;
       updateAutoSaveState(ctx, (state) => {
         state.files[path] = stamp;
+        delete state.failing[path];
         if (!saved) return;
         state.lastSavedAt = ctx.now().toISOString();
         state.partialIds = state.partialIds.filter((id) => id !== saved.sessionId);
@@ -149,26 +170,26 @@ export class AutoSaveService {
     } catch (error) {
       // The file stays unhandled and is tried again after the five-minute limit.
       this.pendingSince.set(path, ctx.now().getTime());
+      const folder = await missingFolderOf(mcp, error);
+      updateAutoSaveState(ctx, (state) => {
+        const before = state.failing[path];
+        state.failing[path] = { since: before?.since ?? ctx.now().toISOString(), times: (before?.times ?? 0) + 1, reason: shortCause(error), ...(folder ? { folder } : {}) };
+      });
       this.log(`automatic saving of one ${profile.slugTool} session failed: ${errorMessage(error)}`);
     }
   }
 
   private async writePage(ctx: Ctx, mcp: McpClient, profile: ProfileSource, ref: SessionRef, periods: OnPeriod[]): Promise<{ sessionId: string; isPartial: boolean } | null> {
     const session = await parseSession(ref);
-    const render = (info: SessionInfo) => pageRenderer(ctx.config)(ref.slugTool, info);
-    const entries = session.entries.filter((entry) => isInside(periods, Date.parse((entry as { timestamp?: string }).timestamp ?? "")));
-    let page = render({ ...session, entries });
-    if (!page) return null;
-    const existing = await mcp.getPage(page.slug);
-    const isOwnPartial = readAutoSaveState(ctx).partialIds.includes(ref.sessionId);
-    if (existing && !(await isSameSession(mcp, page.slug, ref.sessionId))) return null;
-    if (!existing) {
-      for (const slug of ingestedSlugs(ref.tool, ref.sessionId, session.startedAt)) if (await mcp.getPage(slug)) return null;
-    }
-    // A page someone else wrote (an import) holds the whole conversation: it stays whole
-    const isWhole = (existing !== null && !isOwnPartial) || entries.length === session.entries.length;
-    if (isWhole) page = render(session) ?? page;
-    await mcp.putPage(page.slug, page.content);
-    return { sessionId: ref.sessionId, isPartial: !isWhole };
+    const whole = pageRenderer(ctx.config)(ref.slugTool, session);
+    if (!whole) return null;
+    const slug = savedPageSlug(ctx, ref.slugTool, session);
+    const existing = await mcp.getPage(slug);
+    if (existing && !(await isSameSession(mcp, slug, ref.sessionId))) return null;
+    if (!existing && (await isHeldByGbrainCapture(mcp, ref.tool, ref.sessionId, session.startedAt))) return null;
+    // Saving by itself: nothing from before it was first on, or from while it was off
+    const offPeriods = [{ from: new Date(0).toISOString(), to: periods[0]?.from ?? null }, ...offPeriodsOf(ctx, ref.tool)];
+    const saved = await saveSession(ctx, mcp, ref.slugTool, session, offPeriods, false);
+    return saved && { sessionId: ref.sessionId, isPartial: saved.hasSkipped };
   }
 }

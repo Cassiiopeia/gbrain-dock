@@ -75,7 +75,7 @@ function planWarningsHtml(plan) {
 /** The button text and the sentence above the change list: connect, disconnect, take over the tool's own entry, or put it back. */
 function planModalWording(operation, isRestore, plan) {
   if (operation === "replace") {
-    const ownEntryPath = plan.steps.find((step) => step.op === "json_replace")?.path ?? "";
+    const ownEntryPath = plan.steps.find((step) => step.op === "json_replace" || step.item === "mcp_entry")?.path ?? "";
     return { opLabel: t("harness.opUseDockBrain"), intro: t("harness.replaceIntro", { path: ownEntryPath }) };
   }
   if (isRestore) return { opLabel: t("harness.opRestoreEntry"), intro: t("harness.restoreIntro") };

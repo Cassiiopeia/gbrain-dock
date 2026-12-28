@@ -2,7 +2,8 @@
 // (the one rollback target), gbrain-dock.new.exe (download in progress) and gbrain-dock.release.json (written by gbrain-dock and the npx installer).
 // Nothing outside ctx.installDir is replaced; the running bun.exe or a dist/gbrain-dock.exe is never touched.
 
-import { existsSync, lstatSync, renameSync, rmSync, mkdirSync } from "node:fs";
+import { m } from "./i18n.ts";
+import { existsSync, linkSync, lstatSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { ENGINE_TOKEN_HEADER, DockError, type CommandResult, type QueueSnapshot } from "./contract.ts";
 import type { Ctx } from "./context.ts";
@@ -10,7 +11,8 @@ import { engineApiUrl, RELEASES_PAGE } from "./endpoints.ts";
 import { hostPlatform, type Platform } from "./platform.ts";
 import { isSameFile } from "./same-file.ts";
 import { assertKeptApp, keptMacApp, replaceableMacApp, swapMacApps } from "./mac-update.ts";
-import { fetchFeed, fetchSetup, fileSha256Stream, httpGet, type ReleaseFeed } from "./feed.ts";
+import { fetchFeed, fetchSetup, fileSha256Stream, httpGet, type ReleaseFeed, type UpdateTrust } from "./feed.ts";
+import { assertHasSignature, assertSignedFile, type SignedRelease } from "./update-signature.ts";
 import { readJsonObject, readText, writeJsonAtomic } from "./fsutil.ts";
 import { compareSemver } from "./semver.ts";
 import { VERSION } from "../version.ts";
@@ -73,6 +75,7 @@ export interface UpdateOptions {
   timeoutMs?: number;
   /** Label written into gbrain-dock.release.json. */
   by?: string;
+  trust?: UpdateTrust;
 }
 
 /** Ask a running `gbrain-dock serve` (if any) for its maintenance queue. No answer means no supervisor. */
@@ -88,7 +91,7 @@ export async function supervisorQueue(ctx: Ctx): Promise<QueueSnapshot | null> {
   } catch (e) {
     // A serve that is busy and too slow to answer is still running: its exe must not be swapped under it.
     if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
-      throw new DockError("queue_unknown", "gbrain-dock serve did not answer in time; refusing to update while its state is unknown", "retry in a minute, or stop gbrain-dock serve first");
+      throw new DockError("queue_unknown", m("update.error.serveNoAnswer"), m("update.hint.retrySoon"));
     }
     // Nothing answered on the UI port (connection refused): no supervisor is running.
     return null;
@@ -101,7 +104,7 @@ export async function supervisorQueue(ctx: Ctx): Promise<QueueSnapshot | null> {
     body = null;
   }
   if (!response.ok || !body?.ok || !body.data) {
-    throw new DockError("queue_unknown", `gbrain-dock serve answered ${response.status} for the queue; refusing to update while its state is unknown`, "stop gbrain-dock serve, or retry once it is healthy");
+    throw new DockError("queue_unknown", m("update.error.serveStatus", { status: response.status }), m("update.hint.retryHealthy"));
   }
   return body.data;
 }
@@ -145,7 +148,7 @@ export function assertPlainFiles(layout: Layout): void {
       // A path that does not exist cannot be a link.
       continue;
     }
-    if (stats.isSymbolicLink()) throw new DockError("outside_install_dir", `refusing to replace a link: ${path}`, "remove the link and install gbrain-dock.exe into the folder itself");
+    if (stats.isSymbolicLink()) throw new DockError("outside_install_dir", m("update.error.isLink", { path }), m("update.hint.removeLink"));
   }
 }
 
@@ -168,7 +171,7 @@ export async function planUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: bo
     installDir: layout.dir,
     target: layout.exe,
     installed: { exists: existsSync(layout.exe), marker },
-    previous: platform.isMac ? { exists: !!keptApp, version: keptApp?.version ?? null } : { exists: existsSync(layout.old), version: marker?.previous?.version ?? null },
+    previous: platform.isMac ? { exists: !!keptApp, version: keptApp?.version ?? null } : { exists: hasPreviousExe(layout), version: marker?.previous?.version ?? null },
     runningExe,
     runningInstalled: isSameFile(runningExe, layout.exe),
   };
@@ -188,22 +191,67 @@ export function writeMarker(layout: Layout, marker: ReleaseMarker): void {
   writeJsonAtomic(layout.marker, marker);
 }
 
-/** Downloads the release next to gbrain-dock.exe as gbrain-dock.new.exe and verifies its sha256; a mismatch deletes the file. */
-export async function downloadRelease(ctx: Ctx, plan: UpdatePlan, layout: Layout): Promise<void> {
+/** The signed statement of the Windows exe: the only Windows build, whatever the host CPU. */
+const windowsRelease = (feed: ReleaseFeed): SignedRelease => ({ version: feed.version, platform: "win32-x64", signature: feed.signature });
+
+/** The downloaded gbrain-dock.new.exe must carry the release signature; otherwise it is deleted. Asked again right before a delayed swap. */
+export async function assertDownloaded(plan: UpdatePlan, layout: Layout, trust?: UpdateTrust): Promise<void> {
+  try {
+    await assertSignedFile(layout.next, windowsRelease(plan.latest!), trust?.keys);
+  } catch (e) {
+    // A file that did not pass is never left where a later swap could take it.
+    rmSync(layout.next, { force: true });
+    throw e;
+  }
+}
+
+/** Downloads the release next to gbrain-dock.exe as gbrain-dock.new.exe and verifies sha256 and signature; a failure deletes the file. */
+export async function downloadRelease(ctx: Ctx, plan: UpdatePlan, layout: Layout, trust?: UpdateTrust): Promise<void> {
   const feed = plan.latest!;
-  const setup = await fetchSetup(ctx, plan.feedUrl!);
+  assertHasSignature(windowsRelease(feed));
+  const setup = await fetchSetup(ctx, plan.feedUrl!, trust);
   rmSync(layout.next, { force: true });
   const response = await httpGet(feed.url, setup, 10 * 60 * 1000);
-  if (!response.ok || !response.body) throw new DockError("download_failed", `GET ${feed.url} answered ${response.status}`);
+  if (!response.ok || !response.body) throw new DockError("download_failed", m("setup.error.downloadFailed", { url: feed.url, status: response.status }));
   await Bun.write(layout.next, response);
   const actual = await fileSha256Stream(layout.next);
   if (actual !== feed.sha256) {
     rmSync(layout.next, { force: true });
-    throw new DockError("sha256_mismatch", `downloaded gbrain-dock.exe has sha256 ${actual}, latest.json says ${feed.sha256}; nothing was replaced`);
+    throw new DockError("sha256_mismatch", m("update.error.hash", { file: "gbrain-dock.exe", actual, expected: feed.sha256 }));
+  }
+  await assertDownloaded(plan, layout, trust);
+}
+
+/** `next` takes the name `exe`, the program that was there stays as `keep` (which must not exist), and a failure leaves `exe` as it was.
+ *  `keep` is made a hard link first: `exe` then names a whole program at every moment, and Windows lets a running program be renamed over. */
+export function replaceKeeping(exe: string, next: string, keep: string): void {
+  let isLinked = true;
+  try {
+    linkSync(exe, keep);
+  } catch {
+    // No hard links on this file system: rename it away instead, and the name is empty until the next rename.
+    isLinked = false;
+    renameSync(exe, keep);
+  }
+  try {
+    renameSync(next, exe);
+  } catch (e) {
+    // Undone before the error goes on, so `exe` is left as it was.
+    if (isLinked) rmSync(keep, { force: true });
+    else renameSync(keep, exe);
+    throw e;
   }
 }
 
-/** gbrain-dock.exe -> gbrain-dock.old.exe (dropping the older one), gbrain-dock.new.exe -> gbrain-dock.exe; restores gbrain-dock.exe if the last rename fails. */
+/** A gbrain-dock.old.exe to go back to. An update cut off before the new exe took its place leaves it as a second name of the current one: that is not one. */
+export function hasPreviousExe(layout: Layout): boolean {
+  if (!existsSync(layout.old)) return false;
+  if (!existsSync(layout.exe)) return true;
+  const [old, current] = [layout.old, layout.exe].map((path) => statSync(path, { bigint: true }));
+  return old!.ino !== current!.ino || old!.dev !== current!.dev;
+}
+
+/** gbrain-dock.new.exe -> gbrain-dock.exe, the replaced one kept as gbrain-dock.old.exe (dropping the older one). */
 export function swapIn(layout: Layout): void {
   const hadExe = existsSync(layout.exe);
   if (hadExe) {
@@ -212,16 +260,14 @@ export function swapIn(layout: Layout): void {
     } catch (e) {
       // Windows refuses to delete an exe that is still running; that is the usual cause here.
       rmSync(layout.next, { force: true });
-      throw new DockError("old_in_use", `cannot remove ${layout.old} (still running?): ${(e as Error).message}`, "stop the old gbrain-dock process and retry");
+      throw new DockError("old_in_use", m("update.error.oldInUse", { path: layout.old, error: (e as Error).message }), m("update.hint.stopOld"));
     }
-    renameSync(layout.exe, layout.old);
   }
   try {
-    renameSync(layout.next, layout.exe);
+    if (hadExe) replaceKeeping(layout.exe, layout.next, layout.old);
+    else renameSync(layout.next, layout.exe);
   } catch (e) {
-    // Put the previous gbrain-dock.exe back before reporting so the install dir always has one.
-    if (hadExe) renameSync(layout.old, layout.exe);
-    throw new DockError("replace_failed", `cannot move the new gbrain-dock.exe into place: ${(e as Error).message}`);
+    throw new DockError("replace_failed", m("update.error.moveNew", { error: (e as Error).message }));
   }
 }
 
@@ -230,7 +276,7 @@ export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: b
   const plan = await planUpdate(ctx, opts);
   const layout = installLayout(ctx);
   if (plan.queue.state === "busy") {
-    throw new DockError("queue_busy", `the maintenance queue is busy (${plan.queue.detail}); not replacing gbrain-dock.exe now`, "retry when the queue is empty: gbrain-dock update --apply");
+    throw new DockError("queue_busy", m("shown.update.queueBusy", { detail: plan.queue.detail ?? "" }), "retry when the queue is empty: gbrain-dock update --apply");
   }
   assertPlainFiles(layout);
   mkdirSync(layout.dir, { recursive: true });
@@ -238,13 +284,13 @@ export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: b
 
   if (opts.rollback && platform.isMac) {
     const app = await replaceableMacApp(opts.runningExe ?? process.execPath);
-    if (!app) throw new DockError("no_previous_version", "this app cannot go back by itself; download the earlier version and replace it", RELEASES_PAGE);
+    if (!app) throw new DockError("no_previous_version", m("update.error.noSelfRollback"), RELEASES_PAGE);
     const kept = await assertKeptApp(app, plan.current);
     swapMacApps(app.appPath, kept.path);
     return { ...plan, applied: true, installedVersion: kept.version };
   }
   if (opts.rollback) {
-    if (plan.action === "no_previous") throw new DockError("no_previous_version", `${layout.old} does not exist; nothing to roll back to`);
+    if (plan.action === "no_previous") throw new DockError("no_previous_version", m("update.error.noPrevious", { path: layout.old }));
     swapBack(layout, true);
     const restored = rollbackMarker(plan, opts.by ?? "gbrain-dock update", now);
     writeMarker(layout, restored);
@@ -253,32 +299,28 @@ export async function applyUpdate(ctx: Ctx, opts: UpdateOptions & { rollback?: b
 
   if (plan.action === "up_to_date") return { ...plan, applied: false, installedVersion: plan.current };
   if (plan.action === "downgrade_refused") {
-    throw new DockError("downgrade_refused", `latest.json offers ${plan.latest!.version}, older than the running ${plan.current}; not downgrading`, "use gbrain-dock update --rollback --apply to go back one version");
+    throw new DockError("downgrade_refused", m("update.error.downgrade", { version: plan.latest!.version, current: plan.current }), "use gbrain-dock update --rollback --apply to go back one version");
   }
   // The command swaps only the Windows exe; macOS replaces its app from the running serve (mac-update.ts).
   if (!platform.canSelfUpdate) {
-    throw new DockError("manual_update", `version ${plan.latest!.version} is available; download it from ${platform.manualDownloadUrl(plan.latest!)}`, RELEASES_PAGE);
+    throw new DockError("manual_update", m("update.error.manual", { version: plan.latest!.version, url: platform.manualDownloadUrl(plan.latest!) }), RELEASES_PAGE);
   }
-  await downloadRelease(ctx, plan, layout);
+  await downloadRelease(ctx, plan, layout, opts.trust);
   swapIn(layout);
   writeMarker(layout, updateMarker(plan, opts.by ?? "gbrain-dock update", now));
   return { ...plan, applied: true, installedVersion: plan.latest!.version };
 }
 
-/**
- * Reverses swapIn (keepBoth false: the newer exe is dropped and gbrain-dock.old.exe becomes gbrain-dock.exe) or performs the
- * rollback itself (keepBoth true: gbrain-dock.exe and gbrain-dock.old.exe trade places). The exe exists afterwards in every case.
- */
+/** Reverses swapIn (keepBoth false: the newer exe is dropped and gbrain-dock.old.exe becomes gbrain-dock.exe) or performs the
+ *  rollback itself (keepBoth true: the two trade places). gbrain-dock.exe names a whole program throughout. */
 export function swapBack(layout: Layout, keepBoth: boolean): void {
   const swap = join(layout.dir, SWAP_EXE_NAME);
   rmSync(swap, { force: true });
-  if (existsSync(layout.exe)) renameSync(layout.exe, swap);
   try {
-    renameSync(layout.old, layout.exe);
+    if (existsSync(layout.exe)) replaceKeeping(layout.exe, layout.old, swap);
+    else renameSync(layout.old, layout.exe);
   } catch (e) {
-    // Put the current exe back before reporting so the install dir always has one.
-    if (existsSync(swap)) renameSync(swap, layout.exe);
-    throw new DockError("replace_failed", `cannot restore ${layout.old}: ${(e as Error).message}`);
+    throw new DockError("replace_failed", m("update.error.restoreOld", { path: layout.old, error: (e as Error).message }));
   }
   if (!existsSync(swap)) return;
   if (!keepBoth) {

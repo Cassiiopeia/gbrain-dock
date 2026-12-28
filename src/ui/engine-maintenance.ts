@@ -262,7 +262,7 @@ export function captureMethods(calls: EngineCalls): Pick<EngineAdapter, "getCapt
       return await calls.call<AutoSaveStatus>("GET", "/captures/auto-save");
     } catch (error) {
       // An engine without the route (an older serve): the screens say it is off and claim no save
-      if (error instanceof UiUnavailableError || error instanceof EngineCallError) return { isOn: config.capture.sessions && config.capture.autoSave, lastSavedAt: null, hasConnectedTool: true, tools: [], toolsWithOwnHooks: [] };
+      if (error instanceof UiUnavailableError || error instanceof EngineCallError) return { isOn: config.capture.sessions && config.capture.autoSave, lastSavedAt: null, failure: null, hasConnectedTool: true, tools: [], toolsWithOwnHooks: [] };
       throw error;
     }
   }

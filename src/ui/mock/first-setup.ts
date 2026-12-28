@@ -35,6 +35,7 @@ export function mockFirstSetupMethods(): FirstSetupViewMethods & FeatureViewMeth
     // Kept here: the store file is at its size limit.
     ...featureSettingsMethods(),
     getExistingGbrain: async () => existing,
+    useFolderBrain: async () => ({ chosen: true }),
     answerExistingGbrain: async (request) => {
       existing = { ...existing, isPending: false, choice: request.choice === "separate" ? null : request.choice, enabledJobs: request.choice === "use-as-is" ? (request.jobs ?? []) : [] };
       return existing;
@@ -50,6 +51,7 @@ export function mockFirstSetupMethods(): FirstSetupViewMethods & FeatureViewMeth
       blockedBy: null,
       toolsOnOldBrain: { repointable: [{ tool: "claude-code", file: "~/.claude.json", serverName: "gbrain" }, { tool: "codex", file: "~/.codex/config.toml", serverName: "gbrain" }], isUndetectedToolPossible: true },
       searchByMeaning: { isAvailable: true },
+      canStartEmpty: true,
     }),
     applyFirstSetupImport: async (request) => {
       startedAt = Date.now();
@@ -70,6 +72,7 @@ export function mockFirstSetupMethods(): FirstSetupViewMethods & FeatureViewMeth
       startedAt = 0;
       return { stopped: true };
     },
+    getUndoableImport: async () => ({ record: isCopied ? { source: SOURCE, tools: [{ tool: "claude-code", file: "~/.claude.json" }, { tool: "codex", file: "~/.codex/config.toml" }], after: { folder: SOURCE, hasBrain: true, isSource: true } } : null }),
     undoFirstSetupImport: async () => {
       const removedCopy = isCopied;
       isCopied = false;

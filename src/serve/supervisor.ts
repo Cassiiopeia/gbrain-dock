@@ -34,9 +34,12 @@ import { MaintenanceRunner, type MaintenanceDeps } from "../maintenance/runner.t
 import { MaintenanceScheduler } from "../maintenance/schedule.ts";
 import { installGate } from "./quiet.ts";
 import { GbrainUpdater, type GbrainUpdaterDeps } from "./gbrain-updater.ts";
-import { recoverGbrainUpdate } from "./gbrain-update-recovery.ts";
+import { putBackCopiedBrains, strandedBrainReason } from "../uninstall/brain-aside.ts";
+import { heldRecoveryHold } from "../core/gbrain-update.ts";
+import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
+import { recoverCutWork } from "./cut-work-recovery.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
-import { hasUnfinishedMoveBack } from "../database/move-back-journal.ts";
+import { holdDuringUnfinishedMoveBack, unfinishedMoveBackHold } from "../database/move-back-journal.ts";
 import { isBrainDatabaseOff } from "../database/private-server.ts";
 import { watchUserStop } from "../database/private-server-with-dock.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -170,12 +173,12 @@ function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, qu
   const onEmbeddingRestored = () => queueStaleEmbed(maintenance);
   const needsApiKey = () => providerNeedsKey(loadConfig(ctx.stateDir));
   const isSetUp = () => inspectBrain(ctx).initialized;
-  const watch = new HealthWatch({ tasks, flow, isSetUp, hasApiKey, needsApiKey, tickMs: watchTickMs, onEmbeddingRestored, steady: new Steady((line) => server.log.write("health", line)), now: ctx.now, log });
+  const watch = new HealthWatch({ tasks, flow, isSetUp, hasApiKey, needsApiKey, tickMs: watchTickMs, onEmbeddingRestored, steady: new Steady((line, level) => server.log.write("health", line, level)), now: ctx.now, log });
   return { flow, watch };
 }
 
 function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Services {
-  const queue = new MaintenanceQueue(server, { restartTimeoutMs: deps.restartTimeoutMs, onEvent: (message) => server.log.write("queue", message) });
+  const queue = new MaintenanceQueue(server, { holdReason: holdDuringUnfinishedMoveBack(ctx), restartTimeoutMs: deps.restartTimeoutMs, onEvent: (message) => server.log.write("queue", message) });
   // A gbrain server already running (the install flow starts it before Ollama exists) took the old Ollama address
   // from its environment: restart it so its embeddings go to the moved port.
   const onMoved = (url: string) => {
@@ -207,7 +210,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
     gate: deps.gbrainUpdate?.gate ?? (() => installGate({ ctx, queue, lastActivityAt: () => server.lastActivityAt() })),
     lastToolCallAt: deps.gbrainUpdate?.lastToolCallAt ?? (() => server.activity.lastExternalToolCallAt()),
     sessionsHold: deps.gbrainUpdate?.sessionsHold ?? (() => globalFolderSessionsHold(ctx, () => [process.pid, ...(server.pid ? [server.pid] : [])])),
-    log: deps.gbrainUpdate?.log ?? ((line) => server.log.write("gbrain-update", line)),
+    log: deps.gbrainUpdate?.log ?? ((line, level) => server.log.write("gbrain-update", line, level)),
   });
   const background = new BackgroundSummaries({
     settings: () => loadConfig(ctx.stateDir).summarize,
@@ -243,7 +246,7 @@ function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Ser
       // Managed omp/pi files follow the running app: a new version brings new extension and MCP entry renders.
       // The server follows the switch only after the first start (that one waits for Ollama); switching off stops it
       toolServer: { start: () => void (jobs.hasApplied && server.start()), stop: () => void server.stop() },
-      toolFileSync: { start: () => void (shouldSyncHarnesses(deps) && syncManagedHarnessesInOrder(ctx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) })) },
+      toolFileSync: { start: () => void (shouldSyncHarnesses(deps) && syncManagedHarnessesInOrder(ctx, { ...deps.harnessSync, log: (line, level) => server.log.write("harness", line, level) })) },
     },
     (line) => server.log.write("existing-gbrain", line),
   );
@@ -287,7 +290,7 @@ async function openEngineApi(ctx: Ctx, deps: SupervisorDeps, token: string, serv
   try {
     const log = makeAppLog(ctx, () => [token]);
     const ui = deps.ui === undefined ? serveUiMount(ctx, token, log) : (deps.ui ?? undefined);
-    return startEngineApi({ ctx, log, token, queue, server, ollama, maintenance, backfill: services.backfill, gbrainUpdate, onboarding: { flow, watch }, syncHarnesses: shouldSyncHarnesses(deps) ? (savedCtx) => syncManagedHarnessesInOrder(savedCtx, { ...deps.harnessSync, log: (line) => server.log.write("harness", line) }) : undefined, fetch: deps.fetch, reg: deps.reg, shutdown, loadUpdate: deps.loadUpdate, selfUpdate, ui, applyJobPolicy: () => services.jobs.apply() }, ctx.config.uiPort);
+    return startEngineApi({ ctx, log, token, queue, server, ollama, maintenance, backfill: services.backfill, gbrainUpdate, onboarding: { flow, watch }, syncHarnesses: shouldSyncHarnesses(deps) ? (savedCtx) => syncManagedHarnessesInOrder(savedCtx, { ...deps.harnessSync, log: (line, level) => server.log.write("harness", line, level) }) : undefined, fetch: deps.fetch, reg: deps.reg, shutdown, loadUpdate: deps.loadUpdate, selfUpdate, ui, applyJobPolicy: () => services.jobs.apply() }, ctx.config.uiPort);
   } catch (e) {
     // Bun.serve fails here only when it cannot bind the port; the message carries the OS detail.
     rmSync(uiTokenPath(ctx), { force: true });
@@ -361,10 +364,13 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   claimPortChange(ctx, process.pid);
   rmSync(stopRequestPath(ctx), { force: true });
 
-  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx) ?? (hasUnfinishedMoveBack(ctx) ? "a restore or move could not be undone; quit GBrain-Dock and start it again" : null) ?? (isBrainDatabaseOff(ctx) ? "its database was turned off by the person" : null), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
+  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx) ?? heldRecoveryHold(ctx) ?? strandedBrainReason([ctx.gbrainHome, dockBrainHome(ctx)]) ?? unfinishedMoveBackHold(ctx) ?? (isBrainDatabaseOff(ctx) ? "its database was turned off by the person" : null), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
   const orphan = await server.cleanupOrphan();
   if (orphan.note) server.log.write("gbrain-dock", orphan.note);
-  await recoverGbrainUpdate(ctx, server);
+  for (const { dir, setAside } of putBackCopiedBrains([ctx.gbrainHome, dockBrainHome(ctx)])) {
+    server.log.write("gbrain-dock", `gave the brain folder its name back after a cut uninstall: ${dir}${setAside ? ` (a folder a program had made there is kept at ${setAside})` : ""}`);
+  }
+  await recoverCutWork(ctx, server);
 
   const services = makeServices(ctx, deps, server);
   const token = createUiToken(ctx);

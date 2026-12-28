@@ -6,6 +6,7 @@
 // against a real install, so verification is "unverified". A folder counts as Antigravity only when Antigravity left its own marker
 // there (antigravity/ folder, an mcp_config.json, or its app data folder for ~/.gemini): Gemini CLI also lives in ~/.gemini.
 
+import { m } from "../core/i18n.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { findBlock, normalizeBody } from "../core/blocks.ts";
@@ -152,37 +153,37 @@ function connectionOf(ins: Inspection): TargetStatus["connection"] {
 async function status(ctx: HarnessCtx, target: Target): Promise<TargetStatus> {
   const ins = inspect(ctx, target);
   const notes = [
-    "MCP entry shape (`mcpServers.gbrain = { serverUrl, headers: { Authorization } }`) follows Antigravity's MCP documentation; it was not checked against a running Antigravity.",
-    "Rules go to the global GEMINI.md of the profile folder (the file the IDE's Customizations > Global creates).",
+    m("harness-plan.antigravityShape"),
+    m("harness-plan.antigravityRules"),
   ];
-  if (ins.paths.mcp !== join(target.root, ...MCP_CONFIG_PATHS[0])) notes.push("an older antigravity/mcp_config.json is in use because config/mcp_config.json does not exist.");
-  if (ins.readState === "invalid") notes.push(`${ins.paths.mcp} is not valid JSON: nothing is written until it is fixed by hand.`);
-  if (!ctx.mcp.token) notes.push("no MCP token stored yet: install skips the MCP entry until `gbrain-dock setup` issues one.");
+  if (ins.paths.mcp !== join(target.root, ...MCP_CONFIG_PATHS[0])) notes.push(m("harness-plan.olderAntigravity"));
+  if (ins.readState === "invalid") notes.push(m("harness-plan.jsonBlocked", { path: ins.paths.mcp }));
+  if (!ctx.mcp.token) notes.push(m("harness-plan.noTokenNote"));
   return { target, connection: connectionOf(ins), findings: ins.findings, verification: "unverified", notes };
 }
 
 function mcpSteps(ctx: HarnessCtx, ins: Inspection, op: Operation): Step[] {
   const path = ins.paths.mcp;
   const want = desiredEntry(ctx);
-  const skip = (reason: string, summary = "MCP entry not written"): Step[] => [{ op: "skip", item: ITEM_MCP, path, reason, summary }];
-  if (!want) return skip("no MCP token yet (run gbrain-dock setup first)");
-  if (ins.readState === "invalid") return skip("mcp_config.json is not valid JSON; fix it by hand");
-  if (ins.mcp === "modified") return skip("entry edited by hand since gbrain-dock wrote it", "MCP entry left as is");
+  const skip = (reason: string, summary = m("harness-step.mcpNotWritten")): Step[] => [{ op: "skip", item: ITEM_MCP, path, reason, summary }];
+  if (!want) return skip(m("harness-plan.noToken"));
+  if (ins.readState === "invalid") return skip(m("harness-plan.fileInvalid", { file: "mcp_config.json", format: "JSON" }));
+  if (ins.mcp === "modified") return skip(m("harness-plan.entryEdited"), m("harness-step.mcpLeft"));
   if (ins.mcp === "foreign" && op === "replace") return [replaceOwnEntryStep(path, want)];
-  if (ins.mcp === "foreign") return skip("a gbrain entry gbrain-dock did not write is present; left as is", "MCP entry left as is");
-  if (ins.mcp === "managed" && jsonEqual(ins.current, want)) return skip("already up to date", "MCP entry unchanged");
-  return [{ op: "json_set", path, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.mcp === "absent" ? "add mcpServers.gbrain (HTTP, serverUrl)" : "update mcpServers.gbrain" }];
+  if (ins.mcp === "foreign") return skip(m("harness-plan.foreignPresent"), m("harness-step.mcpLeft"));
+  if (ins.mcp === "managed" && jsonEqual(ins.current, want)) return skip(m("harness-plan.upToDate"), m("harness-step.mcpUnchanged"));
+  return [{ op: "json_set", path, pointer: MCP_POINTER, value: want, item: ITEM_MCP, summary: ins.mcp === "absent" ? m("harness-step.add", { entry: "mcpServers.gbrain (HTTP, serverUrl)" }) : m("harness-step.update", { entry: "mcpServers.gbrain" }) }];
 }
 
 function rulesSteps(ctx: HarnessCtx, ins: Inspection): Step[] {
   const path = ins.paths.rules;
   const body = instructionsBody(ctx);
   const skip = (reason: string, summary: string): Step[] => [{ op: "skip", item: ITEM_INSTRUCTIONS, path, reason, summary }];
-  if (ins.rules === "official") return skip("gbrain's own brain-first block is present", "official block kept");
-  if (ins.rules === "modified") return skip("gbrain-dock block edited by hand", "brain-first block left as is");
+  if (ins.rules === "official") return skip(m("harness-plan.officialBlock"), m("harness-step.officialBlockKept"));
+  if (ins.rules === "modified") return skip(m("harness-plan.blockEdited"), m("harness-step.blockLeft"));
   const current = findBlock(readText(path) ?? "", BRAIN_FIRST_BLOCK_ID, "html");
-  if (ins.rules === "managed" && current && normalizeBody(current.body) === normalizeBody(body)) return skip("already up to date", "brain-first block unchanged");
-  return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: ins.rules === "absent" ? "add gbrain-dock's brain-first block to GEMINI.md" : "refresh gbrain-dock's brain-first block" }];
+  if (ins.rules === "managed" && current && normalizeBody(current.body) === normalizeBody(body)) return skip(m("harness-plan.upToDate"), m("harness-step.blockUnchanged"));
+  return [{ op: "block_upsert", path, id: BRAIN_FIRST_BLOCK_ID, style: "html", body, item: ITEM_INSTRUCTIONS, summary: ins.rules === "absent" ? m("harness-step.blockAddGemini") : m("harness-step.blockRefresh") }];
 }
 
 async function plan(ctx: HarnessCtx, target: Target, op: Operation): Promise<Plan> {

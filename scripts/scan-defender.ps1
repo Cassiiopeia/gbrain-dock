@@ -28,7 +28,7 @@ if (-not $mpCmdRun) { $candidate = Join-Path $env:ProgramFiles 'Windows Defender
 $scanDirectory = Join-Path $env:SystemDrive 'scan-input'
 if (Test-Path $scanDirectory) { Remove-Item $scanDirectory -Recurse -Force }
 New-Item -ItemType Directory -Path $scanDirectory | Out-Null
-$sourceFiles = Get-ChildItem $Directory -File | Where-Object { $_.Extension -eq '.exe' }
+$sourceFiles = Get-ChildItem $Directory -File | Where-Object { $_.Extension -in '.exe', '.msi' }
 foreach ($file in $sourceFiles) { Copy-Item $file.FullName $scanDirectory }
 
 $isScannerReady = $false

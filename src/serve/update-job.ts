@@ -10,6 +10,7 @@ import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import type { ReleaseMarker } from "../core/update.ts";
 import { runDir } from "./runtime.ts";
+import type { Why } from "../core/reason-codes.ts";
 
 export type UpdateMode = "update" | "rollback";
 
@@ -51,6 +52,8 @@ export interface UpdateResultRecord {
   startedAt: string;
   finishedAt: string;
   error: string | null;
+  /** `error` as a code the screen says; absent for an error that has none. */
+  errorWhy?: Why;
   /** One timestamped line per step the helper took. */
   steps: string[];
 }

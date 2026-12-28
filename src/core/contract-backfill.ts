@@ -42,6 +42,8 @@ export interface BackfillPreview {
   isReady: boolean;
   /** false when saving sessions is switched off in the settings: an import is not offered then. */
   isCaptureOn: boolean;
+  /** Conversations not in gbrain yet that hold turns from while saving was off. */
+  offTimeSessions: number;
 }
 
 export interface BackfillStartRequest {
@@ -49,6 +51,8 @@ export interface BackfillStartRequest {
   profileIds: string[];
   from?: string | null;
   to?: string | null;
+  /** Leave out what was said while saving was off; the default imports it too, the person asked for the whole past. */
+  isOffTimeSkipped?: boolean;
 }
 
 /** idle: never run; running; stopping: stop asked, the page being written finishes; stopped: by the user; paused: waiting for gbrain, resumes by itself; failed: stopped by an error, the user starts it again; done. */
@@ -81,6 +85,7 @@ export interface BackfillFailure {
 }
 
 export interface BackfillProgress extends BackfillCounts {
+  isOffTimeSkipped?: boolean;
   state: BackfillState;
   startedAt: string | null;
   finishedAt: string | null;
@@ -106,6 +111,8 @@ export interface BackfillProgress extends BackfillCounts {
 export interface AutoSaveStatus {
   isOn: boolean;
   lastSavedAt: string | null;
+  /** Conversations that could not be saved yet: how many, since when, the latest cause and the gone page folder when that is it. */
+  failure: { count: number; since: string; reason: string; folder: string | null } | null;
   /** False when no tool that can be saved (Claude Code, Codex, omp, pi) is connected. */
   hasConnectedTool: boolean;
   /** Connected profiles whose conversations it saves. */

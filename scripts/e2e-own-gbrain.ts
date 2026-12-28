@@ -54,6 +54,8 @@ export async function ownGbrain({ exe, configure, install, run, healthy, maintai
     // Nothing touches the person's gbrain before they answered on the screen about it
     const { data: { checks } } = await run(box, ["doctor"], { allowFail: true });
     check(checks.filter((item: any) => !item.ok).map((item: any) => item.id).join() === "server", "only the server is off, until the person says how to use it");
+    const serverLog = readFileSync(join(stateDir(box), "logs", "gbrain-server.log"), "utf8");
+    check(serverLog.includes("jobs held:"), "the background jobs are off until then too");
     const { uiPort } = JSON.parse(readFileSync(join(stateDir(box), "run", "serve.json"), "utf8"));
     const headers = { "x-gbrain-dock-token": readFileSync(join(stateDir(box), "run", "ui-token"), "utf8").trim(), "content-type": "application/json" };
     const answer: any = await (await fetch(`http://127.0.0.1:${uiPort}/api/v1/existing-gbrain/choose`, { method: "POST", headers, body: JSON.stringify({ choice: "use-as-is", jobs: EXISTING_GBRAIN_JOBS }) })).json();

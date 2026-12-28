@@ -26,7 +26,7 @@ export class JobRunner {
     private readonly log: (line: string) => void,
   ) {}
 
-  /** Brings the running jobs in line with the policy as saved now; safe to call again after every choice. */
+  /** Brings the running jobs in line with the policy as saved now; safe to call again after every choice and whenever setup may have made the brain. */
   apply(): void {
     const policy = existingGbrainJobPolicy(withSavedConfig(this.ctx));
     const wanted = new Set<DockJob>(policy.isHeld ? policy.enabledJobs : [...EXISTING_GBRAIN_JOBS, "gbrainUpdate"]);

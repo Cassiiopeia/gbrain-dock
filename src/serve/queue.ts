@@ -41,6 +41,8 @@ export interface QueueOptions {
   onEvent?: (message: string) => void;
   /** Why a job of this kind must not run now; it fails with that reason and the server is left alone. */
   holdReason?: (kind: QueueJob["kind"]) => string | null;
+  /** After work that had the brain to itself, before the server starts: setup may have made the brain of the user's own gbrain. */
+  afterBrainWork?: () => void;
 }
 
 export class MaintenanceQueue {
@@ -55,6 +57,7 @@ export class MaintenanceQueue {
 
   private readonly jobLog: JobLog;
   private readonly holdReason: NonNullable<QueueOptions["holdReason"]>;
+  private readonly afterBrainWork: () => void;
 
   constructor(private readonly server: QueueServer | null, opts: QueueOptions = {}) {
     this.now = opts.now ?? (() => new Date());
@@ -63,6 +66,7 @@ export class MaintenanceQueue {
     this.onEvent = opts.onEvent ?? (() => {});
     this.jobLog = new JobLog(this.onEvent);
     this.holdReason = opts.holdReason ?? (() => null);
+    this.afterBrainWork = opts.afterBrainWork ?? (() => {});
   }
 
   /** Queue a job; `result` settles with the job's own return value (or its error). */
@@ -177,6 +181,7 @@ export class MaintenanceQueue {
     } finally {
       if (shouldStopServer) {
         try {
+          this.afterBrainWork();
           await this.server!.start();
           await this.server!.waitHealthy(this.restartTimeoutMs);
         } catch (e) {

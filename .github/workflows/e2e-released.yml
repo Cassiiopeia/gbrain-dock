@@ -1,7 +1,7 @@
 name: Released program
 
 # Presses the buttons a person presses, in Edge: the first setup with PostgreSQL on this computer, and the repair of a brain
-# an earlier version imported (scripts/e2e-pressed.ts, scripts/e2e-brain-repair.ts). A pull request does it with its own build.
+# an earlier version imported and Undo of a copied brain (scripts/e2e-pressed.ts, scripts/e2e-brain-repair.ts). A pull request does it with its own build.
 # By hand, with a version, it does it with the published program.
 on:
   pull_request:
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [pressed-setup, brain-repair]
+        case: [pressed-setup, brain-repair, pressed-undo]
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:

@@ -13,7 +13,7 @@
 // settings or a brain are already there: it only ever deletes what it made itself (CI runners are empty every time).
 
 import { brainRepair } from "./e2e-brain-repair.ts";
-import { pressedSetup } from "./e2e-pressed.ts";
+import { pressedSetup, pressedUndo } from "./e2e-pressed.ts";
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
 import { documentsInUse } from "./e2e-documents-in-use.ts";
@@ -354,8 +354,10 @@ if (only?.includes("brain-repair")) cases["brain-repair"] = () => brainRepair({ 
 // Updates itself from the real release feed, so it runs only when it is asked for (.github/workflows/e2e-update-backup.yml)
 if (only?.includes("update-backup")) cases["update-backup"] = () => updateBackup({ sandbox, removeSandbox, setUpAndUse, run, healthy, check, stateDir });
 
-// Presses the first page in Edge, so it runs only when it is asked for (.github/workflows/e2e-released.yml)
-if (only?.includes("pressed-setup")) cases["pressed-setup"] = () => pressedSetup({ exe, removeSandbox, configure, run, healthy, maintain, check, stateDir });
+// They press the program's own buttons in Edge, so they run only when they are asked for (.github/workflows/e2e-released.yml)
+for (const [name, body] of [["pressed-setup", pressedSetup], ["pressed-undo", pressedUndo]] as const) {
+  if (only?.includes(name)) cases[name] = () => body({ exe, removeSandbox, configure, install, run, stop, healthy, maintain, check, stateDir });
+}
 
 let failures = 0;
 if (!existsSync(exe)) throw new Error(`${exe} does not exist: run bun run build first`);

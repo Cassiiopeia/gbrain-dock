@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.44.4",
+    "date": "2026-12-28",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When a brain had already moved to PostgreSQL but the disk was full right after, the move was shown as failed. It now shows as done.",
+          "ko": "브레인을 PostgreSQL로 이미 다 옮겼는데 바로 뒤에 디스크가 꽉 차면 실패했다고 나오던 문제를 고쳤습니다. 이제 완료로 나옵니다.",
+          "zh-CN": "大脑已迁移到 PostgreSQL，但随后磁盘已满时，会显示迁移失败。现在会显示为已完成。",
+          "ja": "ブレインを PostgreSQL に移し終えた直後にディスクがいっぱいになると、失敗と表示されていました。今は完了と表示されます。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.44.3",
     "date": "2026-12-28",
     "entries": [

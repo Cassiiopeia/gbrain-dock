@@ -42,10 +42,10 @@
       {
         "kind": "fixed",
         "text": {
-          "en": "A gbrain you installed yourself is now found when its folder name has a space in it.",
-          "ko": "직접 설치한 gbrain이 이름에 띄어쓰기가 있는 폴더에 있어도 찾아서 씁니다.",
-          "zh-CN": "您自行安装的 gbrain 即使位于名称含空格的文件夹中，也能被找到并使用。",
-          "ja": "自分でインストールした gbrain が、名前に空白のあるフォルダーにあっても見つけて使います。"
+          "en": "A gbrain you installed yourself is now found when its folder name has a space in it, and it starts as soon as you choose to connect AI tools to the app.",
+          "ko": "직접 설치한 gbrain이 이름에 띄어쓰기가 있는 폴더에 있어도 찾아서 쓰고, AI 도구를 앱에 연결하도록 켜면 바로 시작합니다.",
+          "zh-CN": "您自行安装的 gbrain 即使位于名称含空格的文件夹中，也能被找到并使用；开启将 AI 工具连接到应用后会立即启动。",
+          "ja": "自分でインストールした gbrain が、名前に空白のあるフォルダーにあっても見つけて使い、AIツールをアプリに接続する設定をオンにするとすぐに始まります。"
         }
       }
     ]

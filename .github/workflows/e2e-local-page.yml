@@ -3,7 +3,7 @@ name: Local page
 # Opens the local page through the system's default browser and reads that browser (scripts/e2e-local-page.ts).
 on:
   pull_request:
-    paths: ["src/ui/session.ts", "src/ui/window/open.ts", "assets/ui/session.js", "scripts/e2e-local-page.ts", ".github/workflows/e2e-local-page.yml"]
+    paths: ["src/ui/session.ts", "src/ui/window/open.ts", "assets/ui/session.js", "scripts/e2e-local-page.ts", "scripts/e2e-loopback.ts", ".github/workflows/e2e-local-page.yml"]
   workflow_dispatch:
 
 permissions:

@@ -4,13 +4,15 @@
 //
 //   bun scripts/e2e-local-page.ts --exe dist/gbrain-dock [--shots <folder>]
 //
-// On macOS it then changes the computer's language and starts with a new home each time: the first page has to follow it.
+// On macOS it reads the requests Safari sends instead of the page (e2e-loopback.ts), then changes the computer's language
+// and starts with a new home each time: the first page has to follow it.
 // It needs a signed-in desktop, leaves browser tabs open and the language changed: for a CI runner, not for the computer you work on.
 
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { type Exchange, recordLoopback } from "./e2e-loopback.ts";
 
 const argv = process.argv.slice(2);
 const value = (name: string) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
@@ -20,6 +22,7 @@ const newHome = () => mkdtempSync(join(realpathSync(tmpdir()), "local-page-"));
 const isMac = process.platform === "darwin";
 const NOTICE = "Open this page from the app";
 const FIRST_PAGE_TITLE = "firstSetup.welcomeTitle";
+const TAB_NAME = "core.13";
 const READ_FOR_MILLISECONDS = 60_000;
 const env = { ...process.env, GBRAIN_DOCK_UI_WINDOW: "browser", GBRAIN_DOCK_HEADLESS: undefined };
 
@@ -35,37 +38,8 @@ interface Shown {
   error: string;
 }
 
-/**
- * Safari's window as a screen reader gets it. Asking Safari itself puts up a permission question that nobody answers on
- * a runner; asking System Events is already allowed there.
- */
-const READ_SAFARI = `
-const window = Application("System Events").processes.byName("Safari").windows[0];
-const words = [];
-let address = "";
-function walk(element, isInPage, depth) {
-  if (depth > 40) return;
-  const roles = element.uiElements.role();
-  const values = isInPage ? element.uiElements.value() : [];
-  roles.forEach((role, i) => {
-    const child = element.uiElements[i];
-    if (role === "AXWebArea" && !isInPage) {
-      address = String(child.attributes.byName("AXURL").value());
-      walk(child, true, depth + 1);
-    } else if (role === "AXStaticText") {
-      if (isInPage) words.push(values[i]);
-    } else if (isInPage || ["AXGroup", "AXSplitGroup", "AXTabGroup", "AXScrollArea"].includes(role)) walk(child, isInPage, depth + 1);
-  });
-}
-walk(window, false, 0);
-JSON.stringify({ address, text: words.join(" ") });`;
-
-/** The address bar and the words on the page, read from the browser window itself. */
+/** The address bar and the words on the page, read from Edge's window itself. */
 function readBrowser(): Shown {
-  if (isMac) {
-    const read = run("osascript", ["-l", "JavaScript", "-e", READ_SAFARI]);
-    return { address: "", text: "", ...(read.text.startsWith("{") ? JSON.parse(read.text) : {}), error: read.error };
-  }
   const listed = windowScript("list", "*Edge*");
   const addressBar = windowScript("value", "*Edge*", "*ddress*");
   return { address: addressBar.text, text: listed.text, error: listed.error || addressBar.error };
@@ -99,43 +73,38 @@ function check(label: string, isRight: boolean, detail: string): void {
 let home = newHome();
 const dock = (...args: string[]) => spawnSync(exe, [...args, "--home", home], { encoding: "utf8", env, timeout: 120_000 });
 
-const titleIn = async (locale: string): Promise<string> => (await Bun.file(join(import.meta.dir, "..", "assets", "ui", "locales", `${locale}.json`)).json())[FIRST_PAGE_TITLE];
+const wordsIn = async (locale: string, key: string): Promise<string> => (await Bun.file(join(import.meta.dir, "..", "assets", "ui", "locales", `${locale}.json`)).json())[key];
 /** Line breaks fall differently in a page's text than in the locale file. */
 const says = (shown: Shown, words: string) => shown.text.replace(/\s+/g, "").includes(words.replace(/\s+/g, ""));
 
-/** The computer's language, as the first entry of the list in System Settings, and what the first page then says. */
+/** Safari's tab names, which System Events may read on a runner without a permission question. */
+const safariTitle = () => run("osascript", ["-e", 'tell application "System Events" to get name of window 1 of process "Safari"']).text;
+
+/** The computer's language, as the first entry of the list in System Settings, and the language of the page it then opens. */
 async function checkFirstStartIn(systemLanguage: string, locale: string): Promise<void> {
   run("defaults", ["write", "-g", "AppleLanguages", "-array", systemLanguage]);
   home = newHome();
-  dock("launch");
-  const title = await titleIn(locale);
-  const shown = await readUntil((page) => says(page, title));
+  const { url } = launch();
+  const page = await (await fetch(url)).text();
+  const title = await wordsIn(locale, TAB_NAME);
+  const deadline = Date.now() + READ_FOR_MILLISECONDS;
+  while (!safariTitle().includes(title) && Date.now() < deadline) await Bun.sleep(2000);
   shot(`first-start-${locale}`);
-  check(`first start on a ${systemLanguage} computer is in ${locale}`, says(shown, title), `${shown.text} ${shown.error}`);
+  check(`first start on a ${systemLanguage} computer is in ${locale}`, page.includes(`<html lang="${locale}"`) && safariTitle().includes(title), `Safari's window: ${safariTitle()}`);
   dock("serve", "--stop");
 }
 
-if (isMac) {
-  // DIAGNOSTIC: does this machine's Safari draw any page, and what does a screen reader get of it
-  const plain = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("<h1>A plain page</h1><p>some words</p>", { headers: { "content-type": "text/html" } }) });
-  run("/usr/bin/open", [`http://127.0.0.1:${plain.port}/`]);
-  await Bun.sleep(15_000);
-  shot("plain-page");
-  const tree = `const out=[];function w(e,d){if(d>14||out.length>150)return;let n=0;try{n=e.uiElements.length}catch(x){out.push("  ".repeat(d)+"ERR "+x);return}for(let i=0;i<n;i++){const c=e.uiElements[i];let r="?",v="";try{r=c.role()}catch(x){r="ERR"}try{v=String(c.value()).slice(0,40)}catch(x){}out.push("  ".repeat(d)+r+" "+v);w(c,d+1)}}const p=Application("System Events").processes.byName("Safari");out.push("windows "+p.windows.length);w(p.windows[0],1);out.join("\\n")`;
-  const read = run("osascript", ["-l", "JavaScript", "-e", tree]);
-  console.log(`plain page tree:\n${read.text}\n${read.error}`);
-  console.log(run("system_profiler", ["SPDisplaysDataType"]).text);
-  console.log(run("sw_vers", []).text, run("defaults", ["read", "/Applications/Safari.app/Contents/Info", "CFBundleShortVersionString"]).text);
-  plain.stop(true);
-}
-try {
+function launch(): { url: string } {
   const launched = dock("launch");
-  const answer = JSON.parse(launched.stdout) as { ok: boolean; data?: { url: string; window: { mode: string } } };
+  const answer = JSON.parse(launched.stdout) as { data?: { url: string; window: { mode: string } } };
   check("launch opened the default browser", answer.data?.window.mode === "browser", launched.stdout);
-  const url = answer.data!.url;
+  return { url: answer.data!.url };
+}
 
+async function checkEdge(): Promise<void> {
+  const { url } = launch();
   // The first page of a new home is the set-up view: its words come from requests that need the session
-  const title = await titleIn("en");
+  const title = await wordsIn("en", FIRST_PAGE_TITLE);
   await readUntil((shown) => says(shown, title));
   await Bun.sleep(5000);
   const settled = readBrowser();
@@ -145,11 +114,45 @@ try {
   check("the page has a session", says(settled, title) && !settled.text.includes(NOTICE), settled.text);
 
   // The other way round, so that a page without a session is known to be seen by this check
-  if (isMac) run("/usr/bin/open", [url]);
-  else spawn("rundll32.exe", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" }).unref();
+  spawn("rundll32.exe", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" }).unref();
   const plain = await readUntil((shown) => shown.text.includes(NOTICE));
   shot("opened-without-a-code");
   check("the plain address says to open it from the app", plain.text.includes(NOTICE), `${plain.address} ${plain.text} ${plain.error}`);
+}
+
+async function checkSafari(): Promise<void> {
+  const recording = await recordLoopback();
+  try {
+    const { url } = launch();
+    const port = Number(new URL(url).port);
+    const until = async (isThere: (seen: Exchange[]) => boolean): Promise<Exchange[]> => {
+      const deadline = Date.now() + READ_FOR_MILLISECONDS;
+      while (!isThere(recording.read(port)) && Date.now() < deadline) await Bun.sleep(2000);
+      await Bun.sleep(5000);
+      return recording.read(port);
+    };
+    const isTrade = (one: Exchange) => one.request === "POST /api/session";
+    const isAsked = (one: Exchange) => one.request.includes(" /api/") && !isTrade(one);
+    const list = (seen: Exchange[]) => [...new Set(seen.map((one) => `${one.request} ${one.hasToken ? "with" : "without"} a session: ${one.status}`))].join("; ");
+
+    const opened = await until((seen) => seen.some((one) => isAsked(one) && one.hasToken));
+    shot("opened-by-the-program");
+    check("Safari traded the code after the # for a session", opened.filter(isTrade).length === 1 && opened.find(isTrade)!.status === 200, list(opened.filter(isTrade)));
+    check("every request after it carries the session and is answered", opened.some(isAsked) && opened.filter(isAsked).every((one) => one.hasToken && one.status < 400), list(opened.filter(isAsked)));
+
+    // The other way round, so that a page without a session is known to be seen by this check
+    run("/usr/bin/open", [url]);
+    const plain = (await until((seen) => seen.some((one) => isAsked(one) && !one.hasToken))).slice(opened.length);
+    shot("opened-without-a-code");
+    check("the plain address gets no session and is refused", !plain.some(isTrade) && plain.some((one) => isAsked(one) && !one.hasToken) && plain.filter((one) => isAsked(one) && !one.hasToken).every((one) => one.status === 401), list(plain.filter((one) => !one.hasToken && one.request.includes(" /api/"))));
+  } finally {
+    recording.stop();
+  }
+}
+
+try {
+  if (isMac) await checkSafari();
+  else await checkEdge();
 } finally {
   dock("serve", "--stop");
 }

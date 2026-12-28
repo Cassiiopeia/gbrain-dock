@@ -123,7 +123,8 @@ export function buildRows(status, health) {
   const core = (status?.components ?? []).map((component) => {
     const pairedItem = items.get(PAIRED_ITEM[component.id]);
     if (pairedItem) used.add(pairedItem.id);
-    return componentRow(component, pairedItem);
+    // The check asks for the app's own server, which is off on purpose while another one answers on the port
+    return componentRow(component, component.id === "gbrain" && status.isServerReachedOnly ? undefined : pairedItem);
   });
   const harnessItem = items.get("harness");
   if (harnessItem) {

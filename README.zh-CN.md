@@ -217,6 +217,7 @@ gbrain-dock help
 | "端口被占用" | `gbrain-dock config --set port=<空闲端口> --apply` |
 | AI 工具看不到 brain | 完全退出该工具后重新启动 |
 | Ollama 或嵌入模型下载失败 | 在**设置 → 网络**中设置 Ollama 镜像，或自行安装 Ollama 并设置 `paths.ollama` |
+| 这台电脑上为其他程序设置了 `DATABASE_URL` | 在没有该变量的情况下启动应用 |
 | 其他 | 运行 `gbrain-dock doctor`，查看 `~/.gbrain-dock/logs/` |
 
 ## 卸载

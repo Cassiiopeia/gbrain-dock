@@ -9,6 +9,7 @@ import type { DoctorReport } from "../commands/doctor.ts";
 import type { SetupStep } from "../commands/setup.ts";
 import type { PortChangeNotice } from "../serve/port-assign.ts";
 import { portChangeAlert } from "./port-change-alert.ts";
+import { databaseAddressAlert, needsDashboard } from "./database-address-alert.ts";
 import { windowNotice } from "./window-notice.ts";
 import type { ComponentStatus, DoctorCheck, LogEntry, OnboardingState, ServiceHealth, StatusAlert, SystemStatus, UpdateState } from "./types.ts";
 import { m } from "../core/i18n.ts";
@@ -85,6 +86,12 @@ export function externalServerAlert(external: ExternalServer | null | undefined)
   };
 }
 
+/** Notice for a gbrain server that answers on the port although gbrain-dock runs none. */
+function reachedServerNotice(server: EngineStatus["server"]): StatusAlert | null {
+  if (!server.isReachedOnly) return null;
+  return { title: m("engine-mappers.reached-title", { port: server.port }), detail: m("engine-mappers.reached-detail", { port: server.port }), isNotice: true };
+}
+
 const OLLAMA_STATE: Record<NonNullable<EngineStatus["ollama"]["state"]>, { health: ServiceHealth; detailKey: string }> = {
   running: { health: "running", detailKey: "engine-mappers.07" },
   external: { health: "running", detailKey: "engine-mappers.08" },
@@ -113,8 +120,8 @@ function llmDetail({ llm, apiKey }: EngineStatus): string {
 
 export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: string[], serverStartedAt: string | null, now: Date, portChange: PortChangeNotice | null = null): SystemStatus {
   const server = status.server;
-  const health = SERVER_HEALTH[server.state] ?? "error";
-  const gbrainDetail = server.state === "running" ? m("engine-mappers.running") : server.state === "stopped" ? m("engine-mappers.stopped") : server.state === "starting" || server.state === "maintenance" ? m("engine-mappers.preparing") : m("engine-mappers.offline");
+  const health = server.isReachedOnly ? "running" : (SERVER_HEALTH[server.state] ?? "error");
+  const gbrainDetail = server.isReachedOnly ? m("engine-mappers.reached") : server.state === "running" ? m("engine-mappers.running") : server.state === "stopped" ? m("engine-mappers.stopped") : server.state === "starting" || server.state === "maintenance" ? m("engine-mappers.preparing") : m("engine-mappers.offline");
   const lastError = server.lastErrorSaid ?? server.lastError;
   const gbrainNote = lastError ? redactText(lastError) : server.version ? `gbrain ${server.version}` : undefined;
   const allComponents: ComponentStatus[] = [
@@ -157,12 +164,14 @@ export function mapEngineStatus(status: EngineStatus, config: AppConfig, logs: s
     pid: server.pid,
     serverState: health,
     ...(server.state === "starting" ? { serverStarting: true } : {}),
-    onboardingCompleted: status.isBrainReady || status.isBrainConfigDamaged === true,
+    ...(server.isReachedOnly ? { isServerReachedOnly: true } : {}),
+    onboardingCompleted: status.isBrainReady || status.isBrainConfigDamaged === true || needsDashboard(server.addressNotice),
     ...(status.isBrainConfigDamaged ? { isBrainConfigDamaged: true } : {}),
+    ...(needsDashboard(server.addressNotice) ? { needsDashboard: true } : {}),
     ...(status.isRestoreNeeded ? { isRestoreNeeded: true } : {}),
     components,
     logs: logs.map(parseLogLine),
-    alert: portConflictAlert((server as { conflict?: PortConflict | null }).conflict) ?? externalServerAlert(server.external) ?? portChangeAlert(portChange),
+    alert: portConflictAlert((server as { conflict?: PortConflict | null }).conflict) ?? externalServerAlert(server.external) ?? databaseAddressAlert(server.addressNotice) ?? reachedServerNotice(server) ?? portChangeAlert(portChange),
     windowNotice: windowNotice(status.windowFallback),
   };
 }

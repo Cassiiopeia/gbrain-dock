@@ -1,5 +1,6 @@
 // Settings sections: session storage, automatic run schedule and document indexing. Values are changed only on this screen; other screens link here via their "change settings" action.
 
+import { saveFailingHtml } from "./dashboard-session-cards.js";
 import { apiFetch, esc, renderCurrentView, showToast } from "../core.js";
 import { t } from "../i18n.js";
 import { CONCEPTS } from "./concepts.js";
@@ -12,7 +13,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** Session storage: live saving and secret masking. `capture` is the answer of GET /api/capture. */
 export function storeSectionHtml(capture) {
   return sectionHtml({ title: t("settingsSections.storeTitle"), concept: "store", about: CONCEPTS.store.about, id: "set-sec-store" }, [
-    rowHtml({ icon: SETTING_ICONS.liveSave, label: t("settingsSections.storeLiveLabel"), help: t("settingsSections.storeLiveHelp"), control: toggleHtml("set-store-sessions", capture.sessions && capture.autoSave.isOn, t("settingsSections.storeLiveLabel")) }),
+    rowHtml({ icon: SETTING_ICONS.liveSave, label: t("settingsSections.storeLiveLabel"), help: t("settingsSections.storeLiveHelp"), extra: capture.autoSave.isOn && capture.autoSave.failure ? `<p class="set-help">${saveFailingHtml(capture.autoSave.failure)}</p>` : "", control: toggleHtml("set-store-sessions", capture.sessions && capture.autoSave.isOn, t("settingsSections.storeLiveLabel")) }),
     rowHtml({ icon: SETTING_ICONS.maskSecrets, label: t("settingsSections.maskLabel"), help: capture.maskSecrets ? t("settingsSections.maskHelp") : t("firstRunSessions.noteMaskedOff"), control: toggleHtml("set-store-mask", capture.maskSecrets, t("settingsSections.maskLabel")) }),
     rowHtml({ icon: SETTING_ICONS.skipFilter, label: t("settingsSections.skipNonConversationsLabel"), help: t("settingsSections.skipNonConversationsHelp"), control: toggleHtml("set-store-skip", capture.shouldSkipNonConversations, t("settingsSections.skipNonConversationsLabel")) }),
   ]);

@@ -111,6 +111,8 @@ export interface BackfillProgress extends BackfillCounts {
 export interface AutoSaveStatus {
   isOn: boolean;
   lastSavedAt: string | null;
+  /** Conversations that could not be saved yet: how many, since when, the latest cause and the gone page folder when that is it. */
+  failure: { count: number; since: string; reason: string; folder: string | null } | null;
   /** False when no tool that can be saved (Claude Code, Codex, omp, pi) is connected. */
   hasConnectedTool: boolean;
   /** Connected profiles whose conversations it saves. */

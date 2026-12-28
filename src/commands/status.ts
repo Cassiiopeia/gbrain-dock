@@ -35,6 +35,21 @@ export async function probeOllamaWithinWait(url: string, model: string, opts: { 
   return answer ?? lastOllamaProbeByTarget.get(target) ?? { reachable: false, model: false, models: [] };
 }
 
+/** A status read waits this long for a port that accepts but never answers; a closed port answers at once. */
+const REACHED_SERVER_WAIT_MS = 1500;
+
+/**
+ * gbrain-dock runs no server, but its port may still lead to one: a port forward's process is not gbrain, so no process scan finds it.
+ * Read on every status, because a forward opens and closes without gbrain-dock. The state stays "stopped": which brain that
+ * server holds is unknown, so no job may write to it.
+ */
+async function withReachedServer(ctx: Ctx, server: EngineStatus["server"], fetchImpl: FetchLike | undefined): Promise<EngineStatus["server"]> {
+  // An error says why nothing started; that stays in view
+  if (server.state !== "stopped" || server.lastError) return server;
+  const probe = await probeHealth(server.port, { fetch: fetchImpl, host: ctx.config.bind, timeoutMs: REACHED_SERVER_WAIT_MS });
+  return probe.ok ? { ...server, version: probe.version, isReachedOnly: true } : server;
+}
+
 export interface StatusDeps {
   fetch?: FetchLike;
   proc?: ProcessOps;
@@ -48,13 +63,14 @@ export async function buildEngineStatus(
   queue: QueueSnapshot,
   deps: { fetch?: FetchLike; ollamaState?: EngineStatus["ollama"]["state"]; steady?: Steady } = {},
 ): Promise<EngineStatus> {
+  const shownServer = withReachedServer(ctx, server, deps.fetch);
   const started = performance.now();
   const probed = await probeOllamaWithinWait(ctx.config.ollama.url, ctx.config.ollama.embeddingModel, { fetch: deps.fetch });
   const ollama = deps.steady ? deps.steady.hold("probe ollama", probed, probed.reachable, `${ctx.config.ollama.url} gave no Ollama answer`, Math.round(performance.now() - started)).shown : probed;
   return {
     version: VERSION,
     home: ctx.home,
-    server,
+    server: await shownServer,
     ollama: { reachable: ollama.reachable, model: ollama.model, managed: managesOllama(ctx.config), ...(deps.ollamaState ? { state: deps.ollamaState } : {}) },
     apiKey: { stored: hasSecret(ctx, "api-key"), ...(aiKeyRejected() ? { rejected: true } : {}) },
     llm: { ready: llmReady(ctx), needsKey: providerNeedsKey(loadConfig(ctx.stateDir)) },

@@ -1,5 +1,122 @@
 [
   {
+    "version": "0.43.7",
+    "date": "2026-12-28",
+    "entries": [
+      {
+        "kind": "improved",
+        "text": {
+          "en": "A database that other devices may use is no longer updated automatically; GBrain-Dock asks you first.",
+          "ko": "다른 기기도 함께 쓸 수 있는 데이터베이스는 자동으로 업데이트하지 않고, 먼저 물어봅니다.",
+          "zh-CN": "如果数据库可能与其他设备共用，更新 gbrain 前会先询问您，不再自动更新。",
+          "ja": "ほかのデバイスも使っている可能性のあるデータベースは自動で更新せず、先に確認します。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A gbrain server that answers through a port forward is no longer shown as stopped.",
+          "ko": "포트 포워딩으로 연결된 gbrain 서버를 꺼져 있다고 표시하지 않습니다.",
+          "zh-CN": "通过端口转发连接的 gbrain 服务器不再显示为已停止。",
+          "ja": "ポート転送でつながる gbrain サーバーを、停止中と表示しなくなりました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A brain whose database address is set outside its settings file can be backed up.",
+          "ko": "데이터베이스 주소를 설정 파일 밖에 둔 브레인도 백업됩니다.",
+          "zh-CN": "数据库地址设置在配置文件之外的大脑也可以备份。",
+          "ja": "データベースのアドレスを設定ファイルの外に置いたブレインもバックアップできます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "An AI tool's rules you removed yourself are not written back automatically.",
+          "ko": "직접 지운 AI 도구의 규칙을 자동으로 다시 써 넣지 않습니다.",
+          "zh-CN": "您自己删除的 AI 工具规则不会再被自动写回。",
+          "ja": "自分で削除した AI ツールのルールを、自動で書き戻さなくなりました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When the brain is paused for maintenance, omp and pi say so.",
+          "ko": "브레인이 점검 중이면 omp와 pi에도 그렇게 나옵니다.",
+          "zh-CN": "大脑因维护而暂停时，omp 和 pi 会说明原因。",
+          "ja": "ブレインがメンテナンスで止まっているとき、omp と pi にもその旨が表示されます。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.43.6",
+    "date": "2026-12-27",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A database address set on this computer for another program (DATABASE_URL) no longer moves your brain there.",
+          "ko": "다른 프로그램용으로 설정해 둔 데이터베이스 주소(DATABASE_URL) 때문에 브레인이 그쪽으로 옮겨 가지 않습니다.",
+          "zh-CN": "为其他程序设置的数据库地址（DATABASE_URL）不再让您的大脑转到那里。",
+          "ja": "別のプログラム用に設定したデータベースのアドレス（DATABASE_URL）に、ブレインが移ってしまうことはなくなりました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When your memory may be in that database, nothing is started or changed until you choose.",
+          "ko": "그 데이터베이스에 기억이 있을 수 있으면, 고를 때까지 아무것도 시작하거나 바꾸지 않습니다.",
+          "zh-CN": "如果您的记忆可能在那个数据库中，在您选择之前不会启动或更改任何内容。",
+          "ja": "そのデータベースに記憶があるかもしれないときは、選ぶまで何も開始・変更しません。"
+        }
+      }
+    ]
+  },
+  {
+    "version": "0.43.4",
+    "date": "2026-12-27",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "After bringing a brain over, new pages are saved into the copy, not into the folder it came from.",
+          "ko": "브레인을 가져온 뒤 새로 쓴 글은 원래 폴더가 아니라 복사본에 저장됩니다.",
+          "zh-CN": "导入大脑后，新写的内容保存到副本中，而不是原来的文件夹。",
+          "ja": "ブレインを取り込んだ後の新しいページは、元のフォルダではなくコピーに保存されます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A brain kept in PostgreSQL is not copied over, and the screen says why.",
+          "ko": "PostgreSQL에 있는 브레인은 가져오지 않고, 그 이유를 알려 줍니다.",
+          "zh-CN": "保存在 PostgreSQL 中的大脑不会被导入，界面会说明原因。",
+          "ja": "PostgreSQL にあるブレインは取り込まず、その理由を画面に表示します。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When a conversation cannot be saved by itself, the screen says so.",
+          "ko": "대화를 자동으로 저장하지 못하면 화면에 알려 줍니다.",
+          "zh-CN": "对话无法自动保存时，界面会提示。",
+          "ja": "会話を自動保存できないときは、画面でお知らせします。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Attached files on another drive are backed up, and the backup list says which folders are not in a backup.",
+          "ko": "다른 드라이브의 첨부 파일도 백업하고, 백업에 없는 폴더는 목록에 알려 줍니다.",
+          "zh-CN": "其他驱动器上的附件也会备份，备份列表会指出哪些文件夹不在备份中。",
+          "ja": "別のドライブにある添付ファイルもバックアップし、含まれないフォルダは一覧に表示します。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.43.3",
     "date": "2026-12-26",
     "entries": [

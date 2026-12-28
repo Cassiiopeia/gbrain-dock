@@ -70,7 +70,11 @@ async function brainIn(home: string, { exe, configure, install, run, healthy, ma
     throw new Error(`${what}: not within ${minutes} minutes: ${JSON.stringify(last)?.slice(0, 600)}`);
   };
   const ended = () => until("the job ends", (data) => ENDED.includes(data.run.phase));
-  const engine = (): string => JSON.parse(readFileSync(join(home, ".gbrain", "config.json"), "utf8")).engine;
+  /** On the way back the folder is set aside and made anew: between the two there is no settings file. */
+  const engine = (): string => {
+    const file = join(home, ".gbrain", "config.json");
+    return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")).engine ?? "pglite") : "neither yet, the folder is set aside";
+  };
   const start = async () => {
     await run(box, []);
     await until("the program answers", () => true, "/database", 3);
@@ -196,7 +200,8 @@ async function cutMove({ check }: Helpers, brain: Brain, table: string[]): Promi
   await brain.samePages("after the move", "postgres");
 
   console.log("  the power goes off during the way back");
-  for (const step of ["export", "rename", "create", "import", "compare"] as const) {
+  // "rename" is over in milliseconds: a cut at "create" finds the folder as it leaves it
+  for (const step of ["export", "create", "import", "compare"] as const) {
     await brain.moveBack();
     const was = await cut("the way back", step);
     await brain.samePages("after the next start");

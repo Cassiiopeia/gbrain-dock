@@ -38,6 +38,15 @@
           "zh-CN": "如果电脑在更新 gbrain 时关机，下次启动会等待恢复到之前的版本，而不再提示启动失败。",
           "ja": "gbrain の更新中に PC の電源が切れても、次の起動では失敗と表示せず、前のバージョンに戻るまで待ちます。"
         }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A gbrain you installed yourself is now found when its folder name has a space in it.",
+          "ko": "직접 설치한 gbrain이 이름에 띄어쓰기가 있는 폴더에 있어도 찾아서 씁니다.",
+          "zh-CN": "您自行安装的 gbrain 即使位于名称含空格的文件夹中，也能被找到并使用。",
+          "ja": "自分でインストールした gbrain が、名前に空白のあるフォルダーにあっても見つけて使います。"
+        }
       }
     ]
   },

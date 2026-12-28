@@ -7,7 +7,7 @@ import { makeCtx } from "../src/core/context.ts";
 import { makeGbrainRunner } from "../src/core/gbrain.ts";
 import type { Box, run as runProgram } from "./e2e.ts";
 
-interface Helpers {
+export interface Helpers {
   sandbox(name: string): Box;
   removeSandbox(box: Box): Promise<void>;
   configure(box: Box): Promise<void>;

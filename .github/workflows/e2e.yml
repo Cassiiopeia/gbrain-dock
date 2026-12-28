@@ -39,9 +39,9 @@ jobs:
       - name: Temporary homes
         if: matrix.suite == 'isolated'
         run: bun scripts/e2e.ts --exe dist/gbrain-dock.exe
-      - name: Documents on a network path
+      - name: Documents on a network path, and documents another program holds
         if: matrix.suite == 'network'
-        run: bun scripts/e2e.ts --exe dist/gbrain-dock.exe --only network-folder
+        run: bun scripts/e2e.ts --exe dist/gbrain-dock.exe --only network-folder,documents-in-use
       - name: Install, remove everything, install again
         if: matrix.suite == 'real' || matrix.suite == 'removal'
         env:

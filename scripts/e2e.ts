@@ -13,6 +13,7 @@
 // settings or a brain are already there: it only ever deletes what it made itself (CI runners are empty every time).
 
 import { brainRepair } from "./e2e-brain-repair.ts";
+import { cuts } from "./e2e-cuts.ts";
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
 import { documentsInUse } from "./e2e-documents-in-use.ts";
@@ -346,6 +347,8 @@ if (only?.includes("documents-in-use")) cases["documents-in-use"] = () => docume
 if (flag("--real")) {
   cases.real = realInstall;
   cases.removal = () => removal({ run, check, exe, published: value("--published") && resolve(value("--published")!), previous: value("--previous") && resolve(value("--previous")!), shotsDir: resolve(value("--shots") ?? "shots") });
+  // A full disk and power cuts; long, so only when it is asked for (.github/workflows/e2e-cuts.yml)
+  if (only?.includes("cuts")) cases.cuts = () => cuts({ exe, sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, docsDir });
 }
 
 // Needs the published 0.43.3 program, so it runs only when it is asked for (.github/workflows/e2e-brain-repair.yml)

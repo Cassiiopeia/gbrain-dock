@@ -1346,6 +1346,8 @@
   "update.pinned": "gbrain pinned to {channel}.",
   "update.retry": "Retry",
   "update.rollbackBtn": "Roll back to previous version",
+  "session.title": "Open this page from the app",
+  "session.body": "This page has no session. Close this tab or window, then open it again from the {product} tray icon, or by running {product}. What you typed is still here to copy.",
   "update.rollbackConfirm": "gbrain goes back to the copy made on {date}. A brain in the built-in database goes back with it: what was saved after that will not be in it. What you have now is copied first, so you can go back to it the same way. Pages in PostgreSQL stay as they are.",
   "update.rollbackStarted": "Rollback to the previous version started.",
   "update.rollingBack": "Rolling back",

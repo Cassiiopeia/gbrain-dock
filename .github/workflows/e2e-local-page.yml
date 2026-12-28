@@ -1,0 +1,46 @@
+name: Local page
+
+# Opens the local page through the system's default browser and reads that browser (scripts/e2e-local-page.ts).
+on:
+  pull_request:
+    paths: ["src/ui/session.ts", "src/ui/window/open.ts", "assets/ui/session.js", "scripts/e2e-local-page.ts", "scripts/e2e-loopback.ts", ".github/workflows/e2e-local-page.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-local-page-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-page:
+    name: local-page (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+        env:
+          GBRAIN_DOCK_TARGET: ${{ runner.os == 'macOS' && 'bun-darwin-arm64' || 'bun-windows-x64' }}
+      - name: Skip Edge's welcome pages, which cover the first page a new profile opens
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
+          Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
+      - name: Open the page and read the browser
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then program=dist/gbrain-dock.exe; else program=dist/gbrain-dock; fi
+          bun scripts/e2e-local-page.ts --exe "$program"

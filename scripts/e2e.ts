@@ -12,6 +12,7 @@
 // --real writes to the user profile and the registry. It runs only with GBRAIN_DOCK_E2E_REAL=1 and refuses when an install,
 // settings or a brain are already there: it only ever deletes what it made itself (CI runners are empty every time).
 
+import { aiPrograms } from "./e2e-ai-programs.ts";
 import { brainRepair } from "./e2e-brain-repair.ts";
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
@@ -348,6 +349,8 @@ if (flag("--real")) {
   cases.removal = () => removal({ run, check, exe, published: value("--published") && resolve(value("--published")!), previous: value("--previous") && resolve(value("--previous")!), shotsDir: resolve(value("--shots") ?? "shots") });
 }
 
+// Needs omp and pi, so it runs only when it is asked for (.github/workflows/e2e-ai-programs.yml)
+if (only?.includes("ai-programs")) cases["ai-programs"] = () => aiPrograms({ sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir });
 // Needs the published 0.43.3 program, so it runs only when it is asked for (.github/workflows/e2e-brain-repair.yml)
 if (only?.includes("brain-repair")) cases["brain-repair"] = () => brainRepair({ sandbox, removeSandbox, configure, install, run, stop, check, stateDir, published: resolve(value("--published")!) });
 // Updates itself from the real release feed, so it runs only when it is asked for (.github/workflows/e2e-update-backup.yml)

@@ -26,11 +26,12 @@ item.button?.image = image
 let target = MenuTarget()
 let menu = NSMenu()
 menu.delegate = target
-for (key, action) in [("open", "open_ui"), ("restart", "restart"), ("autostart", "toggle_autostart"), ("feedback", "feedback"), ("quit", "quit")] {
+let entries = Dictionary(uniqueKeysWithValues: [("open", "open_ui"), ("restart", "restart"), ("autostart", "toggle_autostart"), ("feedback", "feedback"), ("quit", "quit")].map { key, action in
     let entry = menu.addItem(withTitle: labels[key]!, action: #selector(MenuTarget.choose(_:)), keyEquivalent: "")
     entry.representedObject = action
     entry.target = target
-}
+    return (key, entry)
+})
 item.menu = menu
 
 DispatchQueue.global().async {
@@ -39,9 +40,9 @@ DispatchQueue.global().async {
         if state["type"] as? String == "quit" { break }
         DispatchQueue.main.async {
             if let tip = state["tooltip"] as? String { item.button?.toolTip = tip }
-            if let enabled = state["autostart"] as? Bool {
-                menu.items.first { $0.representedObject as? String == "toggle_autostart" }?.state = enabled ? .on : .off
-            }
+            if let enabled = state["autostart"] as? Bool { entries["autostart"]?.state = enabled ? .on : .off }
+            // 언어를 바꾸면 새 문구가 이 줄로 온다.
+            for (key, title) in state["labels"] as? [String: String] ?? [:] { entries[key]?.title = title }
         }
     }
     DispatchQueue.main.async { app.terminate(nil) }

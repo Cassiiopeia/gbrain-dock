@@ -29,6 +29,15 @@
           "zh-CN": "更改语言后，托盘菜单会立即随之更改。",
           "ja": "言語を変えると、トレイメニューもすぐに変わります。"
         }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "If the PC turned off during a gbrain update, the next start waits until the earlier version is back instead of reporting that it failed.",
+          "ko": "gbrain 업데이트 중에 PC가 꺼졌어도, 다시 켤 때 실패했다고 하지 않고 이전 버전으로 되돌릴 때까지 기다립니다.",
+          "zh-CN": "如果电脑在更新 gbrain 时关机，下次启动会等待恢复到之前的版本，而不再提示启动失败。",
+          "ja": "gbrain の更新中に PC の電源が切れても、次の起動では失敗と表示せず、前のバージョンに戻るまで待ちます。"
+        }
       }
     ]
   },

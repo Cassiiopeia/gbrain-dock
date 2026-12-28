@@ -111,6 +111,7 @@ import viewsSetRowsJs from "../../assets/ui/views/set-rows.js" with { type: "tex
 import viewsCustomSetupLockJs from "../../assets/ui/views/custom-setup-lock.js" with { type: "text" };
 import viewsSettingsRecommendedJs from "../../assets/ui/views/settings-recommended.js" with { type: "text" };
 import viewsSettingsBackupJs from "../../assets/ui/views/settings-backup.js" with { type: "text" };
+import viewsSettingsImportUndoJs from "../../assets/ui/views/settings-import-undo.js" with { type: "text" };
 import viewsFirstSetupStorageJs from "../../assets/ui/views/first-setup-storage.js" with { type: "text" };
 import viewsSettingsDatabaseReturnJs from "../../assets/ui/views/settings-database-return.js" with { type: "text" };
 import viewsPostgresChoiceJs from "../../assets/ui/views/postgres-choice.js" with { type: "text" };
@@ -259,6 +260,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/custom-setup-lock.js": { body: text(viewsCustomSetupLockJs), contentType: JS },
   "/views/settings-recommended.js": { body: text(viewsSettingsRecommendedJs), contentType: JS },
   "/views/settings-backup.js": { body: text(viewsSettingsBackupJs), contentType: JS },
+  "/views/settings-import-undo.js": { body: text(viewsSettingsImportUndoJs), contentType: JS },
   "/views/first-setup-storage.js": { body: text(viewsFirstSetupStorageJs), contentType: JS },
   "/views/settings-database-return.js": { body: text(viewsSettingsDatabaseReturnJs), contentType: JS },
   "/views/postgres-choice.js": { body: text(viewsPostgresChoiceJs), contentType: JS },

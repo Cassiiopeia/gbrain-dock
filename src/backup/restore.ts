@@ -2,10 +2,12 @@
 // into an empty database. A failure or a cut-off puts the old folder back (the journal of the move back).
 // A damaged database of Dock's own is built beside and switched instead (database/private-server-restore.ts).
 
-import { missingDatabaseFile } from "../core/brain-database.ts";
+import { databaseServerNamedBy, missingDatabaseFile } from "../core/brain-database.ts";
+import { copyEnv } from "../core/database-address.ts";
+import { readJsonObject } from "../core/fsutil.ts";
 import { m } from "../core/i18n.ts";
 import { cpSync, existsSync, renameSync } from "node:fs";
-import { join } from "node:path";
+import { join, parse, resolve } from "node:path";
 import { planReplacedFolder, restoreBrain } from "../core/brain-restore.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { brainFolderToReplace, linkedBrainMessage } from "../core/linked-brain.ts";
@@ -44,7 +46,9 @@ export interface RestoreRequest {
 
 /** The new database holding the dump, counted; the current one is not touched. `configFolder` names the server to use. */
 async function restoreIntoDatabase(ctx: Ctx, deps: BackupDeps, backup: Backup, request: RestoreRequest, configFolder: string): Promise<string> {
-  const currentUrl = currentServerUrl(ctx, readBrainConfig(configFolder).database_url!);
+  const settingsUrl = readBrainConfig(configFolder).database_url;
+  if (!settingsUrl) throw new DockError("bad_request", m("rare.restoreNeedsAddress", { file: join(configFolder, "config.json") }));
+  const currentUrl = currentServerUrl(ctx, settingsUrl);
   const password = databasePassword(ctx) ?? "";
   const major = await serverMajor(currentUrl, password);
   const tools = await (deps.tools ?? (async (needed) => findPostgresTools(needed, ctx.env, ownServerToolFolders(ctx, currentUrl))))(major);
@@ -107,6 +111,9 @@ async function restoreOverDamaged(ctx: Ctx, deps: BackupDeps, backup: Backup, ur
   return { setAside, keptDamagedConfig };
 }
 
+/** Whether the drive or mounted volume of a path is connected; the folder itself may be gone and is then made again. */
+const isDriveThere = (path: string) => existsSync(/^\/Volumes\/[^/]+/.exec(resolve(path))?.[0] ?? parse(resolve(path)).root);
+
 export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: RestoreRequest, connection: ConnectionSteps): Promise<{ setAside: string | null; keptDamagedConfig: string | null }> {
   const backup = listBrainBackups(ctx).find((known) => known.name === request.name);
   if (!backup) throw new BackupRefusal("incomplete", "this backup is not there or was not finished");
@@ -136,6 +143,14 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
   if (!existsSync(join(folder, BRAIN_PART, "config.json"))) throw new DockError("internal", m("rare.noBrainFolder"));
   const missing = backup.engine === "pglite" ? missingDatabaseFile(join(folder, BRAIN_PART)) : null;
   if (missing) throw new BackupRefusal("incomplete", m("brain.restore.databaseIncomplete", { from: join(folder, BRAIN_PART), missing }));
+  // Damaged settings of the brain in use are replaced by these, so these must be readable
+  const settings = join(folder, BRAIN_PART, "config.json");
+  if (readJsonObject(settings).state === "invalid") throw new BackupRefusal("settingsUnreadable", m("brain.copy.settingsUnreadable", { file: settings }), { file: settings });
+  // Asked before the brain in use is set aside: gbrain would count the server's pages, not the restored folder's
+  const where = backup.engine === "pglite" ? databaseServerNamedBy(join(folder, BRAIN_PART), copyEnv(ctx.gbrainHome, ctx.stateDir, ctx.env)) : null;
+  if (where) throw new BackupRefusal("databaseAddress", m("brain.copy.databaseAddress", { from: join(folder, BRAIN_PART), where }), { where });
+  // Asked before the brain in use is set aside: the attachments could not be put back afterwards
+  if (backup.storagePath && !isDriveThere(backup.storagePath)) throw new BackupRefusal("storageUnreachable", `the attachment folder ${backup.storagePath} cannot be reached; nothing was changed`, { folder: backup.storagePath });
 
   deps.record?.note("expected", backup.counts);
   return deps.runJob("restore a backup", async () => {

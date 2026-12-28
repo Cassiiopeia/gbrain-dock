@@ -1,4 +1,5 @@
 import { customSetupPath, registerCustomSetup } from "./custom-setup.ts";
+import { addressOverrides } from "./database-address.ts";
 import { databaseEnv } from "./database-secret.ts";
 import { existsSync } from "node:fs";
 import { setLanguage } from "./i18n.ts";
@@ -124,6 +125,8 @@ export function gbrainEnv(ctx: Ctx, extra: Record<string, string> = {}): Record<
   if (!ctx.config.update.check) env.GBRAIN_SELF_UPGRADE_MODE = "off";
   // A PostgreSQL brain keeps a URL without password; the password exists only here and in the OS secret store.
   Object.assign(env, databaseEnv(ctx));
+  // Only an address written for this brain is used
+  Object.assign(env, addressOverrides(ctx.gbrainHome, ctx.stateDir, env));
   return { ...env, ...extra };
 }
 

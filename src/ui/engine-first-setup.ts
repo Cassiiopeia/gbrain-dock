@@ -8,6 +8,7 @@ import type { FirstSetupPlan, FirstSetupProgress, FirstSetupUndone, FirstSetupVi
 export function firstSetupMethods(calls: EngineCalls): FirstSetupViewMethods {
   return {
     getExistingGbrain: () => calls.call<ExistingGbrainView>("GET", "/existing-gbrain"),
+    useFolderBrain: () => calls.call<{ chosen: true }>("POST", "/database-address/use-folder", {}),
     answerExistingGbrain: (request) => calls.call<ExistingGbrainView>("POST", "/existing-gbrain/choose", request),
     discoverFirstSetup: () => calls.call<BrainDiscovery>("GET", "/brain-import/discover"),
     planFirstSetupImport: (request) => calls.call<FirstSetupPlan>("POST", "/brain-import/plan", request),

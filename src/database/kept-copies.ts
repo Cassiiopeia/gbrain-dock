@@ -3,7 +3,7 @@
 
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import type { Ctx } from "../core/context.ts";
+import { gbrainEnv, type Ctx } from "../core/context.ts";
 import { configPath } from "../core/config.ts";
 import { readJsonObject, writeTextAtomic } from "../core/fsutil.ts";
 import { measureFolder } from "../onboarding/brain-discovery.ts";
@@ -189,8 +189,9 @@ export function readCurrentDatabase(ctx: Ctx, brainDir: string): CurrentDatabase
   const unknown = { isKnown: false, url: null, localPath: null };
   const read = readJsonObject(join(brainDir, "config.json"));
   if (read.state !== "ok" || isUnreadable(configPath(ctx.stateDir))) return unknown;
-  // gbrain takes these over what the settings say
-  if (ctx.env.DATABASE_URL || ctx.env.GBRAIN_DATABASE_URL) return unknown;
+  // gbrain takes a variable it is given over what the settings say
+  const env = gbrainEnv(ctx);
+  if (env.DATABASE_URL || env.GBRAIN_DATABASE_URL) return unknown;
   const { engine, database_url: url, database_path: path } = read.value as { engine?: string; database_url?: string; database_path?: string };
   // A PostgreSQL brain with no address that can be read: a remote one, or a URL written another way
   if (engine === "postgres" || url) {

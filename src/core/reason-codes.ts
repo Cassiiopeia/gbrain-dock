@@ -3,6 +3,7 @@
 
 export const REASON_CODES = [
   "userInstall",
+  "sharedDatabase",
   "restoreBroken",
   "choiceNeeded",
   "rolledBackByHand",

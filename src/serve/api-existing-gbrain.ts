@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { applyConfigPatch } from "../commands/config.ts";
 import type { Ctx } from "../core/context.ts";
 import { DockError, ok } from "../core/contract.ts";
+import { chooseFolderBrain } from "../core/database-address.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { findExistingGbrain, type ExistingGbrainProbes } from "../onboarding/existing-gbrain.ts";
 import { isExistingGbrainJob, saveExistingGbrainChoice, type ExistingGbrainJob } from "../onboarding/existing-gbrain-choice.ts";
@@ -48,6 +49,11 @@ export function withUpdateBlock<State extends object>(ctx: Ctx, state: State): S
 export function existingGbrainRoutes(deps: ExistingGbrainRouteDeps): Record<string, RouteHandler> {
   const probes = deps.probes ?? { listProcesses: listProcessCommandLines };
   return {
+    "POST /database-address/use-folder": async () => {
+      if (!chooseFolderBrain(deps.requestCtx(true).stateDir)) throw new DockError("not_applicable", "gbrain is not waiting for a choice about a database");
+      deps.restartServer();
+      return ok("database-address", "chosen", { chosen: true });
+    },
     "GET /existing-gbrain": async () => ok("existing-gbrain", "status", await findExistingGbrain(deps.requestCtx(false), probes)),
     "POST /existing-gbrain/choose": async (req) => {
       const request = await body<ChooseRequest>(req);

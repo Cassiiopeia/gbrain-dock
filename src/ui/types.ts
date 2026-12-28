@@ -105,9 +105,13 @@ export interface SystemStatus {
   serverState: ServiceHealth;
   /** The gbrain server is starting (after an update, a restart or a stopped maintenance run): shown as "starting", not as a problem. */
   serverStarting?: boolean;
+  /** A gbrain server GBrain-Dock does not run answers on the port: shown as reachable, with no start or restart button. */
+  isServerReachedOnly?: boolean;
   onboardingCompleted: boolean;
   isRestoreNeeded?: boolean;
   isBrainConfigDamaged?: boolean;
+  /** A database variable to answer or in use: a first-time screen would hide it */
+  needsDashboard?: boolean;
   /** Joined a team and keeps no store on this PC: nothing local is missing. */
   isJoinOnly?: boolean;
   /** The user's own gbrain used as is; problem is set only when it cannot be read. */
@@ -135,6 +139,10 @@ export interface StatusAlert {
   command?: string;
   /** The screen that fixes it (a button). */
   view?: string;
+  /** Only said: nothing is asked of the person. */
+  isNotice?: boolean;
+  /** A button that answers it. */
+  action?: { id: "use-folder-brain"; label: string };
 }
 
 export interface DoctorCheck {
@@ -342,8 +350,8 @@ export interface EngineAdapter extends FeatureViewMethods, AdminViewMethods, Log
   getGbrainUpdate(): Promise<GbrainUpdateState>;
   checkGbrainUpdate(): Promise<GbrainUpdateState>;
   updateGbrainSettings(patch: { autoUpdate?: boolean; channel?: string; checkIntervalHours?: number }): Promise<GbrainUpdateState>;
-  /** isBusyConfirmed: go on although an AI tool called gbrain in the last minutes (the engine answers code tool_in_use first). */
-  applyGbrainUpdate(request?: { isBusyConfirmed?: boolean; isDatabaseBackupSkipped?: boolean }): Promise<GbrainUpdateState>;
+  /** isBusyConfirmed: go on although an AI tool called gbrain in the last minutes (the engine answers code tool_in_use first). isSharedDatabaseConfirmed: the same for code shared_database. */
+  applyGbrainUpdate(request?: { isBusyConfirmed?: boolean; isSharedDatabaseConfirmed?: boolean; isDatabaseBackupSkipped?: boolean }): Promise<GbrainUpdateState>;
   rollbackGbrainUpdate(): Promise<GbrainUpdateState>;
   getSettings(): Promise<SettingsView>;
   /** The language model: current choice, connection test with form values, save (config, key, brain). */

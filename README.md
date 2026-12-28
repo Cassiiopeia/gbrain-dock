@@ -217,6 +217,7 @@ Logs are in `~/.gbrain-dock/logs/`, or open the **Logs** page.
 | "Port in use" | `gbrain-dock config --set port=<free port> --apply` |
 | An AI tool does not see the brain | Quit that tool completely and start it again |
 | Ollama or the embedding model does not download | Set an Ollama download mirror in **Settings → Network**, or install Ollama yourself and set `paths.ollama` |
+| `DATABASE_URL` is set on this computer for another program | Start the app without that variable |
 | Anything else | `gbrain-dock doctor`, then the logs in `~/.gbrain-dock/logs/` |
 
 ## Uninstall
@@ -275,6 +276,6 @@ Full site: **https://cassiiopeia.github.io/gbrain-dock/**
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v0.43.2 (2026-12-26)
+## Latest version : v0.43.5 (2026-12-26)
 
 [View the full version history](CHANGELOG.md)

@@ -3,7 +3,9 @@
 import { readFileSync } from "node:fs";
 import { m } from "../core/i18n.ts";
 import { saidMessage } from "../core/said.ts";
-import type { Ctx } from "../core/context.ts";
+import { gbrainEnv, withSavedConfig, type Ctx } from "../core/context.ts";
+import { databasePassword } from "../core/database-secret.ts";
+import { gbrainLlmEnv } from "../core/llm.ts";
 import { getSecret } from "../core/secrets.ts";
 import type { PortConflict } from "../core/contract.ts";
 import type { BrainHolder } from "./brain-holder.ts";
@@ -13,7 +15,7 @@ import type { PortInUse } from "./ports.ts";
 import type { HealthProbe } from "./probes.ts";
 import type { ProcessOps } from "./proc.ts";
 import type { RedactedLog } from "./runtime.ts";
-import type { SpawnFn } from "./spawn.ts";
+import { withBunOnPath, type SpawnFn } from "./spawn.ts";
 
 export function portConflictMessage(conflict: PortConflict): string {
   const holder = conflict.holder === "gbrain" ? `another gbrain server${conflict.holderVersion ? ` (${conflict.holderVersion})` : ""} that gbrain-dock did not start` : "another program";
@@ -28,6 +30,7 @@ export function portConflictSaid(conflict: PortConflict): string {
 }
 
 export { saidMessage };
+export { AddressGate } from "./database-address-check.ts";
 
 /** Why the gbrain server is not running, as a screen says it. */
 export const startSaid = (key: string, vars?: Record<string, unknown>): string => m(`shown.server.${key}`, vars);
@@ -91,6 +94,20 @@ export function readAdminToken(file: string | null): { token: string | null; err
   }
   if (!/^[A-Za-z0-9_-]{32,}$/.test(text)) return { token: null, error: `admin token file ${file} does not hold a token of 32+ characters [A-Za-z0-9_-]` };
   return { token: text, error: null };
+}
+
+/** What `gbrain serve` is started with; the admin token file's problem, if any, goes to the log. */
+export function serveCommand(ctx: Ctx, port: number, where: { bun: string; cli: string }, key: string | null, log: RedactedLog) {
+  const saved = withSavedConfig(ctx);
+  const admin = readAdminToken(saved.config.gbrain.adminTokenFile);
+  if (admin.error) log.write("gbrain-dock", admin.error);
+  log.setKnownSecrets([key, admin.token, databasePassword(saved)]);
+  log.rotateIfLarge();
+  const extra: Record<string, string> = {};
+  Object.assign(extra, gbrainLlmEnv(saved.config, key));
+  if (admin.token) extra.GBRAIN_ADMIN_BOOTSTRAP_TOKEN = admin.token;
+  const env = withBunOnPath(gbrainEnv(saved, extra), where.bun);
+  return { saved, env, cmd: [where.bun, where.cli, "serve", "--http", "--port", String(port), "--bind", ctx.config.bind, "--suppress-bootstrap-token"] };
 }
 
 /** The stored LLM API key; none readable starts gbrain without a provider key (gbrain reports the missing key itself). */

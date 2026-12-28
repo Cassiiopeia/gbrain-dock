@@ -54,6 +54,8 @@ export function heroCardHtml({ status, health, flow, problemNames, problemRowIds
           <button class="btn btn-icon btn-sm ${problemCount ? "btn-primary" : ""}" type="button" data-health-action="repair" aria-label="${t("dashboardCards.installRepair")}" title="${maintenance ? waitTitle : t("dashboardCards.installRepair")}" ${isRunningFlow || maintenance ? "disabled" : ""}>${icon("download", { size: 16 })}</button>
           ${isDatabaseOff
             ? `<button class="btn btn-icon btn-sm btn-primary" type="button" data-row-fix="database-on" aria-label="${t("database.private.turnOn")}" title="${t("database.private.turnOn")}">${icon("play", { size: 16 })}</button>`
+            : status?.isServerReachedOnly
+            ? ""
             : serverRunning
             ? `<button class="btn btn-icon btn-sm" id="srv-restart" type="button" aria-label="${t("dashboardCards.restartServer")}" title="${maintenance ? waitTitle : t("dashboardCards.restartServer")}" ${maintenance ? "disabled" : ""}>${icon("restart", { size: 16 })}</button>`
             : `<button class="btn btn-icon btn-sm btn-primary" id="srv-start" type="button" aria-label="${t("dashboardCards.startServer")}" title="${maintenance ? waitTitle : t("dashboardCards.startServer")}" ${maintenance ? "disabled" : ""}>${icon("play", { size: 16 })}</button>`}

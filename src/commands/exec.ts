@@ -2,6 +2,7 @@
 // (the brain's folder and, for a PostgreSQL brain, its password from the OS secret store).
 
 import { gbrainEnv, makeCtx } from "../core/context.ts";
+import { isAddressHeld } from "../core/database-address.ts";
 import { findBun, findGbrainCli } from "../core/gbrain.ts";
 import { spawnHidden } from "../core/hidden-process.ts";
 
@@ -23,6 +24,11 @@ export async function execGbrain(rest: string[]): Promise<number> {
   if (!bun || !cli) {
     console.error("gbrain is not installed");
     return 127;
+  }
+  // "init" is how the person answers a held database variable
+  if (command[1] !== "init" && isAddressHeld(ctx)) {
+    console.error("gbrain was not started: a database variable on this computer waits for your answer on the GBrain-Dock dashboard");
+    return 1;
   }
   const child = spawnHidden([bun, cli, ...command.slice(1)], { env: gbrainEnv(ctx, { BUN_BE_BUN: "1" }), stdin: "inherit", stdout: "inherit", stderr: "inherit" });
   return child.exited;

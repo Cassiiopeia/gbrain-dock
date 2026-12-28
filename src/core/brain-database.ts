@@ -1,7 +1,7 @@
 // What a built-in (PGlite) database folder must hold before a restore may use it. gbrain makes a new, empty database
 // over a folder that lacks these, and the restore would then end "successfully" with no pages.
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { DockError } from "./contract.ts";
 import { readJsonObject } from "./fsutil.ts";
@@ -26,6 +26,53 @@ function isInside(folder: string, path: string): boolean {
 /** The `database_path` of a built-in brain's settings when it leads outside `brainFolder`; null otherwise. */
 export function databaseOutside(brainFolder: string, config: Record<string, unknown>): string | null {
   return typeof config.database_path === "string" && !isInside(brainFolder, config.database_path) ? config.database_path : null;
+}
+
+/**
+ * The variables that make gbrain open a PostgreSQL server instead of a built-in brain's own folder, from its
+ * environment or the `.env` file in the brain folder. GBRAIN_DIRECT_DATABASE_URL is not one: gbrain reads it only
+ * for a brain that is on PostgreSQL already.
+ */
+const ADDRESS_VARIABLES = ["GBRAIN_DATABASE_URL", "DATABASE_URL"];
+
+/** Bun loads these from the working folder, and gbrain ignores a DATABASE_URL that came from one of them. */
+const CWD_DOTENV_FILES = [".env", ".env.local", ".env.development", ".env.development.local", ".env.production", ".env.production.local", ".env.test", ".env.test.local"];
+
+/** The values a dotenv file assigns to `name`; empty when there is no such file. */
+function dotenvValues(file: string, name: string): string[] {
+  if (!existsSync(file)) return [];
+  const assignment = new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=\\s*(.*)$`);
+  return readFileSync(file, "utf8")
+    .split(/\r?\n/)
+    .map((line) => assignment.exec(line)?.[1]?.trim().replace(/^(["'])(.*)\1$/, "$2") ?? "")
+    .filter((value) => value && !value.startsWith("#"));
+}
+
+/** Where gbrain would find a PostgreSQL address for this brain folder; null when it opens the folder's own database. */
+export function databaseServerNamedBy(brainFolder: string, env: Record<string, string | undefined>): string | null {
+  const read = readJsonObject(join(brainFolder, "config.json"));
+  if (read.state === "ok" && (read.value.engine === "postgres" || read.value.database_url)) return "config.json";
+  for (const name of ADDRESS_VARIABLES) {
+    const value = env[name];
+    const isFromProject = name === "DATABASE_URL" && !!value && CWD_DOTENV_FILES.some((file) => dotenvValues(file, name).includes(value));
+    if (value && !isFromProject) return name;
+    if (!value && dotenvValues(join(brainFolder, ".env"), name).length) return `.env: ${name}`;
+  }
+  return null;
+}
+
+/**
+ * Refuses, before anything is copied or gbrain is run, a brain whose pages are in a PostgreSQL server: a copy of the
+ * folder would open the same database as the original.
+ */
+export function refuseDatabaseServer(source: string, env: Record<string, string | undefined>): void {
+  const file = join(source, "config.json");
+  // Damaged settings do not say that the pages are in the folder: a brain on PostgreSQL may have an old one left
+  if (readJsonObject(file).state === "invalid") throw new DockError("bad_arguments", m("brain.copy.settingsUnreadable", { file }));
+  const where = databaseServerNamedBy(source, env);
+  if (!where) return;
+  const key = where === "config.json" ? "brain.copy.databaseServer" : "brain.copy.databaseAddress";
+  throw new DockError("bad_arguments", m(key, { from: source, where }));
 }
 
 /**

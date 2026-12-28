@@ -8,6 +8,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeCtx } from "../src/core/context.ts";
 import { makeGbrainRunner } from "../src/core/gbrain.ts";
+import { keepLogs } from "./e2e-logs.ts";
 import type { Box, run as runProgram } from "./e2e.ts";
 
 export interface Helpers {
@@ -23,21 +24,35 @@ export interface Helpers {
   docsDir(box: Box): string;
 }
 
+export interface RealMachine {
+  box: Box;
+  home: string;
+  /** ~/.gbrain-dock */
+  state: string;
+  /** ~/.gbrain */
+  brainHome: string;
+  programDir: string;
+  start(): Promise<void>;
+  /** Fails when a page is missing; the program is running again afterwards. */
+  samePages(when: string): Promise<void>;
+  api(method: string, path: string, body?: unknown): Promise<any>;
+}
+
 const PAGES = 40;
 /** What is left of the disk while it is "full": enough for a log line, not for a copy of a brain. */
 const FREE_BYTES_WHEN_FULL = 6_000_000;
 
-const quiet = (command: string[]) => Bun.spawnSync(command, { stdout: "pipe", stderr: "pipe" });
+export const quiet = (command: string[]) => Bun.spawnSync(command, { stdout: "pipe", stderr: "pipe" });
 
 /** Every process of the program, gbrain included, ended without a word: what a power cut leaves is what is on the disk. */
-function cutPower(first: { kill(signal: number): void } | null): void {
+export function cutPower(first: { kill(signal: number): void } | null): void {
   first?.kill(9);
   quiet(["taskkill.exe", "/F", "/IM", "gbrain-dock.exe", "/IM", "gbrain.exe"]);
   // This script is a bun too
   quiet(["taskkill.exe", "/F", "/FI", "IMAGENAME eq bun.exe", "/FI", `PID ne ${process.pid}`]);
 }
 
-const countFiles = (folder: string): number => {
+export const countFiles = (folder: string): number => {
   try {
     return readdirSync(folder, { recursive: true }).length;
   } catch {
@@ -46,7 +61,8 @@ const countFiles = (folder: string): number => {
   }
 };
 
-export async function cuts({ exe, removeSandbox, configure, install, run, healthy, maintain, stop, check, docsDir }: Helpers): Promise<void> {
+/** The installed program of this machine with a brain of forty pages, and what the cases of a cut need of it. */
+export async function onRealMachine({ exe, configure, install, run, healthy, maintain, stop, check, docsDir }: Helpers, body: (at: RealMachine) => Promise<void>): Promise<void> {
   if (process.env.GBRAIN_DOCK_E2E_REAL !== "1") throw new Error("this case changes this user profile: set GBRAIN_DOCK_E2E_REAL=1 on a throwaway machine");
   const home = homedir();
   const state = join(home, ".gbrain-dock");
@@ -58,10 +74,11 @@ export async function cuts({ exe, removeSandbox, configure, install, run, health
   const downloads = mkdtempSync(join(tmpdir(), "gbd e2e cuts-"));
   const box: Box = { home, real: true, exe: join(downloads, "gbrain-dock.exe") };
   copyFileSync(exe, box.exe);
-  const table: string[] = [];
 
   const start = async () => {
+    const asked = Date.now();
     await run(box, []);
+    console.log(`    started in ${Math.round((Date.now() - asked) / 1000)} s`);
     await healthy(box);
   };
   /** The pages, read by gbrain itself with the program stopped. */
@@ -76,6 +93,40 @@ export async function cuts({ exe, removeSandbox, configure, install, run, health
     check(now.join() === pages.join(), `${when}: all ${pages.length} pages are there (${now.length})`);
     await start();
   };
+  const api = async (method: string, path: string, body?: unknown): Promise<any> => {
+    const { uiPort } = JSON.parse(readFileSync(join(state, "run", "serve.json"), "utf8"));
+    const headers = { "x-gbrain-dock-token": readFileSync(join(state, "run", "ui-token"), "utf8").trim(), "content-type": "application/json" };
+    return (await fetch(`http://127.0.0.1:${uiPort}/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })).json();
+  };
+
+  let pages: string[] = [];
+  try {
+    await run(box, []);
+    await configure(box);
+    mkdirSync(docsDir(box), { recursive: true });
+    for (let i = 1; i <= PAGES; i++) writeFileSync(join(docsDir(box), `page-${i}.md`), `# page ${i}\n\nmade-up text ${i}\n`);
+    await install(box);
+    await healthy(box);
+    await maintain(box);
+    pages = await readPages();
+    check(pages.length === PAGES, `${PAGES} pages to begin with (${pages.length})`);
+    await start();
+    await body({ box, home, state, brainHome, programDir, start, samePages, api });
+  } catch (e) {
+    await keepLogs(home, state);
+    throw e;
+  } finally {
+    await stop(box);
+    rmSync(downloads, { recursive: true, force: true });
+  }
+}
+
+export async function cuts(helpers: Helpers): Promise<void> {
+  await onRealMachine(helpers, (at) => cutUpdateAndRemoval(helpers, at));
+}
+
+async function cutUpdateAndRemoval({ exe, removeSandbox, configure, install, run, stop, check }: Helpers, { box, home, state, brainHome, programDir, start, samePages, api }: RealMachine): Promise<void> {
+  const table: string[] = [];
   /** Folders of the profile that belong to the program or the brain, the ones set aside included. */
   const left = () => {
     const names = [...readdirSync(home), ...(existsSync(brainHome) ? readdirSync(brainHome).map((name) => `.gbrain/${name}`) : [])];
@@ -84,14 +135,6 @@ export async function cuts({ exe, removeSandbox, configure, install, run, health
   };
   const uninstallBackups = () => readdirSync(home).filter((name) => name.startsWith("gbrain-dock-uninstall-backup-")).sort();
   const aside = (word: string) => [home, brainHome].some((folder) => existsSync(folder) && readdirSync(folder).some((name) => name.includes(`gbrain-dock-${word}`)));
-
-  const api = async (method: string, path: string, body?: unknown): Promise<any> => {
-    const { uiPort } = JSON.parse(readFileSync(join(state, "run", "serve.json"), "utf8"));
-    const headers = { "x-gbrain-dock-token": readFileSync(join(state, "run", "ui-token"), "utf8").trim(), "content-type": "application/json" };
-    return (await fetch(`http://127.0.0.1:${uiPort}/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })).json();
-  };
-
-  let pages: string[] = [];
 
   const fullDisk = async () => {
     const filler = join(tmpdir(), "gbd-filler.bin");
@@ -182,31 +225,15 @@ export async function cuts({ exe, removeSandbox, configure, install, run, health
     table.push(`removal, ${label} | ${was} | ${isBrainKept ? "next start puts the brain back" : "restored from the copy"} | all pages; later ${left()}`);
   };
 
-  try {
-    await run(box, []);
-    await configure(box);
-    mkdirSync(docsDir(box), { recursive: true });
-    for (let i = 1; i <= PAGES; i++) writeFileSync(join(docsDir(box), `page-${i}.md`), `# page ${i}\n\nmade-up text ${i}\n`);
-    await install(box);
-    await healthy(box);
-    await maintain(box);
-    pages = await readPages();
-    check(pages.length === PAGES, `${PAGES} pages to begin with (${pages.length})`);
-    await start();
-
-    console.log("  the disk is full");
-    await fullDisk();
-    console.log("  a gbrain update is cut off");
-    for (const after of [0, 700, 2500, 6000]) await cutUpdate(after);
-    console.log("  a removal is cut off");
-    await cutRemoval("as the copy begins", () => aside("copying"), true);
-    const whole = countFiles(brainHome);
-    await cutRemoval("half way through the copy", () => uninstallBackups().some((name) => countFiles(join(home, name, "brain")) > whole / 3), true);
-    await cutRemoval("as the brain is deleted", () => aside("deleting"), false);
-    await cutRemoval("as the settings go", () => !existsSync(join(state, "config.json")), false);
-    console.log(`\n    where | what the cut left | the next start | pages\n    ${table.join("\n    ")}`);
-  } finally {
-    await stop(box);
-    rmSync(downloads, { recursive: true, force: true });
-  }
+  console.log("  the disk is full");
+  await fullDisk();
+  console.log("  a gbrain update is cut off");
+  for (const after of [0, 700, 2500, 6000]) await cutUpdate(after);
+  console.log("  a removal is cut off");
+  await cutRemoval("as the copy begins", () => aside("copying"), true);
+  const whole = countFiles(brainHome);
+  await cutRemoval("half way through the copy", () => uninstallBackups().some((name) => countFiles(join(home, name, "brain")) > whole / 3), true);
+  await cutRemoval("as the brain is deleted", () => aside("deleting"), false);
+  await cutRemoval("as the settings go", () => !existsSync(join(state, "config.json")), false);
+  console.log(`\n    where | what the cut left | the next start | pages\n    ${table.join("\n    ")}`);
 }

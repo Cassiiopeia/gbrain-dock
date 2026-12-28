@@ -6,6 +6,8 @@
 // Each start also applies the sign-in default (on) once, unless a choice is already recorded (see core/autostart.ts).
 // GBRAIN_DOCK_OPEN_URL_LOG=<file> appends the URL to that file instead of opening a window (for test runs).
 
+import { existsSync } from "node:fs";
+import { gbrainUpdateMarkerPath } from "../core/gbrain-update-marker.ts";
 import { headlessCommand } from "../core/headless.ts";
 import { offerLatestOnLaunch, type LaunchUpdateOutcome } from "../core/launch-update.ts";
 import { ensureInstalled, type SelfInstallResult } from "../core/self-install.ts";
@@ -34,6 +36,9 @@ export type { DetachedChild };
 
 /** How long the serve that conhost started gets to take the lock before a direct start is tried. */
 const CONHOST_START_MS = 5_000;
+
+/** The longest a start is waited for while the serve puts a cut gbrain update back. */
+const REPAIR_WAIT_MS = 10 * 60_000;
 
 export interface LaunchDeps {
   connect?: (ctx: Ctx) => Promise<EngineClient | null>;
@@ -179,7 +184,9 @@ export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps
   const isServeHoldingLock = watchServeLock(ctx);
   let isStillStarting = false;
   const directStartAt = Date.now() + CONHOST_START_MS;
-  const deadline = Date.now() + (deps.waitTimeoutMs ?? 30_000);
+  const startedAt = Date.now();
+  const waitMs = deps.waitTimeoutMs ?? 30_000;
+  let deadline = startedAt + waitMs;
   while (Date.now() < deadline) {
     if (await connect(ctx)) {
       const record = readSupervisor(ctx);
@@ -200,8 +207,10 @@ export async function launchCommand(ctx: Ctx, args: ParsedArgs, deps: LaunchDeps
         }
       }
     }
+    // A gbrain update that was cut off is put back before the web UI opens: thousands of files, minutes on a slow disk.
+    if (Date.now() < startedAt + REPAIR_WAIT_MS && existsSync(gbrainUpdateMarkerPath(ctx)) && (await isServeHoldingLock())) deadline = Date.now() + waitMs;
     await Bun.sleep(deps.pollMs ?? 250);
   }
-  const why = exitCode !== null && !isStillStarting ? `gbrain-dock serve exited with code ${exitCode} before the web UI answered` : `the web UI did not answer on 127.0.0.1:${uiPort} within ${Math.round((deps.waitTimeoutMs ?? 30_000) / 1000)}s`;
+  const why = exitCode !== null && !isStillStarting ? `gbrain-dock serve exited with code ${exitCode} before the web UI answered` : `the web UI did not answer on 127.0.0.1:${uiPort} within ${Math.round((deadline - startedAt) / 1000)}s`;
   throw new DockError("launch_failed", why, `run "gbrain-dock serve --tray" in a terminal to see the error; log: ${serverLogPath(ctx)}`);
 }

@@ -3,6 +3,7 @@
 import type { PostgresAddress } from "../database/address.ts";
 import type { KeptCopies } from "../database/kept-copies.ts";
 import type { WriterOwner } from "../database/writer-owner.ts";
+import type { WaitingSaves } from "../serve/waiting-saves.ts";
 import type { NewDatabase } from "../database/new-database.ts";
 import type { LocalServer } from "../database/local-servers.ts";
 import type { DatabaseCheck } from "../database/checks.ts";
@@ -115,6 +116,8 @@ export interface DatabaseViewMethods {
   startPrivateServer(): Promise<{ isDone: boolean }>;
   /** Whether another computer writes this brain, and what waits for it. */
   getDatabaseWriter(): Promise<WriterOwner>;
+  /** Saves gbrain took and has not written yet, once the oldest has waited longer than the time given in the answer. */
+  getWaitingSaves(): Promise<WaitingSaves>;
   /** How many pages were written since the move: the old copy does not have them. */
   /** pages null: the move left no time to count from. */
   getPagesSinceMove(): Promise<{ pages: number | null }>;

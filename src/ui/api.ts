@@ -44,6 +44,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     getDatabaseKept: () => impl.getDatabaseKept(),
     chooseNewBrainServer: (request) => impl.chooseNewBrainServer(request),
     getDatabaseWriter: () => impl.getDatabaseWriter(),
+    getWaitingSaves: () => impl.getWaitingSaves(),
     getPagesSinceMove: () => impl.getPagesSinceMove(),
     getShellPath: () => impl.getShellPath(),
     setShellPath: (isAdded) => impl.setShellPath(isAdded),

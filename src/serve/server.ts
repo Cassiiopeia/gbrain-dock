@@ -14,6 +14,7 @@ import { probeHealth, type HealthProbe } from "./probes.ts";
 import { realProcessOps, type ProcessOps } from "./proc.ts";
 import { clearServerPid, readServerPid, RedactedLog, serverLogPath, writeServerPid } from "./runtime.ts";
 import { ServerActivity } from "./server-activity.ts";
+import { NOTHING_WAITS, WaitingSavesReader, withoutPageNames, type WaitingSaves } from "./waiting-saves.ts";
 import { realSpawn, type ChildHandle, type SpawnFn } from "./spawn.ts";
 import { StartWaiters } from "./start-waiters.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -55,6 +56,7 @@ export class GbrainServer {
   /** True once this instance has spawned a server (a busy port may then be our own one still closing). */
   private hasLaunched = false;
   readonly activity = new ServerActivity();
+  private readonly saves: WaitingSavesReader;
   // The last gbrain child this instance spawned.
   private lastChild: { pid: number; port: number } | null = null;
   /** True while the server should be running (start called, stop/maintenance not). */
@@ -71,6 +73,7 @@ export class GbrainServer {
 
   constructor(private readonly ctx: Ctx, deps: ServerDeps = {}) {
     this.port = ctx.config.port;
+    this.saves = new WaitingSavesReader(ctx);
     this.timing = { ...DEFAULT_TIMING, ...(deps.timing ?? {}) };
     this.proc = deps.proc ?? realProcessOps;
     this.spawnFn = deps.spawn ?? realSpawn;
@@ -87,11 +90,15 @@ export class GbrainServer {
 
   private onOutput(source: string, text: string): void {
     this.activity.noteOutput(text, this.ctx.now().getTime());
-    this.log.write(source, text);
+    this.saves.noteOutput(text);
+    this.log.write(source, withoutPageNames(text));
     this.blockedFolder = blockedDocsFolder(text) ?? this.blockedFolder;
   }
 
   lastActivityAt = (): number | null => this.activity.lastActivityAt(this.startedAt?.getTime() ?? null);
+
+  /** Saves taken and not written yet; a server the user started is not asked, gbrain-dock has no key to it. */
+  waitingSaves = async (): Promise<WaitingSaves> => (this.state === "running" && !this.external ? this.saves.read() : NOTHING_WAITS);
 
   private serial<T>(fn: () => Promise<T>): Promise<T> {
     const next = this.lock.then(fn, fn);
@@ -263,7 +270,7 @@ export class GbrainServer {
       return null;
     }
     const key = await this.apiKey();
-    const { saved, env, cmd } = serveCommand(this.ctx, this.port, where, key, this.log);
+    const { saved, env, cmd, adminToken } = serveCommand(this.ctx, this.port, where, key, this.log);
     let child: ChildHandle;
     this.blockedFolder = null;
     try {
@@ -275,6 +282,7 @@ export class GbrainServer {
       return null;
     }
     this.child = child;
+    this.saves.follow(this.port, adminToken);
     this.hasLaunched = true;
     this.lastChild = { pid: child.pid, port: this.port };
     this.pid = child.pid;

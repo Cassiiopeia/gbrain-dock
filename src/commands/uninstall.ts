@@ -36,7 +36,7 @@ import { serveCommand } from "./serve.ts";
 import { stopPrivateServer } from "../database/private-server.ts";
 import { backUpPrivateDatabase, privateDatabaseFolder } from "../database/private-server-uninstall.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
-import { giveUpUpdateRecovery } from "../core/gbrain-update.ts";
+import { giveUpUpdateRecovery, readUpdateState, writeUpdateState } from "../core/gbrain-update.ts";
 import { deleteAllSecrets, type SecretName } from "../core/secrets.ts";
 import { ollamaModelsDir } from "../core/ollama-install.ts";
 import { runBackup } from "../uninstall/backup.ts";
@@ -303,10 +303,14 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   let brainDeleteDirs = isServeStopped ? view.brainDeleteDirs : [];
   if (!isServeStopped) for (const dir of view.brainDeleteDirs) problems.push(`brain: kept, ${dir}: Dock could not be stopped; run the uninstall again`);
   let deleting: string[] = [];
+  // A missing brain beside the last update's result reads as one that update lost: a later setup would stop and offer older
+  // pages. The result goes first, so a power cut at any moment of the removal leaves none
+  const lastUpdate = brainDeleteDirs.length ? readUpdateState(ctx).lastResult : null;
+  if (lastUpdate) await attempt("update record", async () => writeUpdateState(ctx, { lastResult: null }));
   const isBrainFree = await attempt("brain", async () => void (deleting = (await moveBrainsAside(brainDeleteDirs, "deleting", deps.renameBrain)).moved));
   // Held since the copy: every brain folder stays as it is
   if (!isBrainFree) brainDeleteDirs = [];
-  // Its missing brain would otherwise read as an update that lost it: a later setup would stop and offer older pages
+  if (!isBrainFree && lastUpdate) await attempt("update record", async () => writeUpdateState(ctx, { lastResult: lastUpdate }));
   if (deleting.length) await attempt("update record", async () => giveUpUpdateRecovery(ctx));
   for (const dir of deleting) await attempt(`brain ${dir}`, async () => removeDir(dir));
   // Settings go without the backups folder unless it was chosen too, and without the brain folder kept inside the state folder

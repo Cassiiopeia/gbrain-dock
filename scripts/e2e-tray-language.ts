@@ -59,7 +59,8 @@ async function checkLanguage(locale: string): Promise<void> {
   const deadline = Date.now() + READ_FOR_MILLISECONDS;
   let menu = readMenu(locale);
   while (!expected.every((item) => menu.items.includes(item)) && Date.now() < deadline) menu = readMenu(locale);
-  check(`tray menu in ${locale}`, expected.every((item) => menu.items.includes(item)), `${menu.items.join(" | ")} ${menu.error}`);
+  const isRight = expected.every((item) => menu.items.includes(item));
+  check(`tray menu in ${locale}`, isRight, `${menu.items.join(" | ")} ${isRight ? "" : menu.error}`);
   const printed = dock("uninstall").text;
   check(`command output in ${locale}`, printed.includes(text[PRINTED]!), text[PRINTED]!);
 }

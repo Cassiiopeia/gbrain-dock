@@ -1692,6 +1692,7 @@
   "server.create": "만들기",
   "server.keyReady": "키를 만들었습니다",
   "server.keyOnce": "이 키는 지금만 보입니다. 새 기기에 복사해 두세요.",
+  "server.keyAgain": "이 창은 {seconds}초 뒤 저절로 닫힙니다.",
   "server.key": "키",
   "server.address": "주소",
   "server.copyKey": "키 복사",

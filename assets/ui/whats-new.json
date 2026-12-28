@@ -1,5 +1,48 @@
 [
   {
+    "version": "0.44.1",
+    "date": "2026-12-28",
+    "noCardReason": "the msi is for people who install software on many computers, and the rest shows on the home screen and in Settings",
+    "entries": [
+      {
+        "kind": "improved",
+        "text": {
+          "en": "When gbrain has not written a save for more than a minute, the home screen says so and names the folder it cannot use.",
+          "ko": "gbrain이 저장을 1분 넘게 기록하지 못하면, 쓸 수 없는 폴더가 어디인지 홈 화면에서 알려 줍니다.",
+          "zh-CN": "如果 gbrain 超过一分钟仍未写入某次保存，主页会提示并指出无法使用的文件夹。",
+          "ja": "gbrain が保存を 1 分以上書き込めていないと、使えないフォルダーをホーム画面でお知らせします。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "Settings can undo the copy of an earlier brain. Your AI tools go back to the old brain, and the copy is set aside, not deleted.",
+          "ko": "예전 브레인을 복사해 온 것을 설정에서 되돌릴 수 있습니다. AI 도구는 예전 브레인으로 돌아가고, 복사본은 지우지 않고 따로 둡니다.",
+          "zh-CN": "可以在设置中撤销对旧大脑的复制。AI 工具会改回旧大脑，副本会另行保留，不会删除。",
+          "ja": "以前のブレインのコピーを設定から元に戻せます。AI ツールは以前のブレインに戻り、コピーは削除せず別に残します。"
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "en": "For company computers: a Windows package (msi) that installs, updates and removes GBrain-Dock without questions.",
+          "ko": "회사 PC용: 묻지 않고 설치·업데이트·제거하는 Windows 패키지(msi)를 함께 냅니다.",
+          "zh-CN": "面向公司电脑：提供 Windows 安装包（msi），可静默安装、更新和卸载 GBrain-Dock。",
+          "ja": "会社の PC 向けに、確認なしでインストール・更新・削除できる Windows パッケージ（msi）を用意しました。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "A brain folder is not moved in when its pages cannot be counted first, for example on a full disk.",
+          "ko": "디스크가 가득 차는 등의 이유로 페이지 수를 먼저 셀 수 없으면 브레인 폴더를 옮겨 오지 않습니다.",
+          "zh-CN": "如果无法先统计页数（例如磁盘已满），不会移入大脑文件夹。",
+          "ja": "ディスクがいっぱいなどでページ数を先に数えられないときは、ブレインのフォルダーを移しません。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.43.7",
     "date": "2026-12-28",
     "entries": [

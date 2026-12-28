@@ -1692,6 +1692,7 @@
   "server.create": "作成",
   "server.keyReady": "キーを作成しました",
   "server.keyOnce": "このキーは今だけ表示されます。新しい端末にコピーしてください。",
+  "server.keyAgain": "このウィンドウは{seconds}秒後に自動で閉じます。",
   "server.key": "キー",
   "server.address": "アドレス",
   "server.copyKey": "キーをコピー",

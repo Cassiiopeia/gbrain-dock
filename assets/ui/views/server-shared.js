@@ -80,5 +80,6 @@ export function showSecret({ title, note, fields, copyLabel, hideAfterSeconds = 
   setTimeout(() => shown.isConnected && closeModal(), hideAfterSeconds * 1000);
 }
 
+/** A new key says it is shown only now; a key shown again says when its dialog closes. */
 export const showKey = (key) =>
-  showSecret({ title: t("server.keyReady"), note: t("server.keyOnce"), fields: [[t("server.key"), key.secret], [t("server.address"), key.mcpUrl]], copyLabel: t("server.copyKey"), hideAfterSeconds: key.hideAfterSeconds });
+  showSecret({ title: t(key.hideAfterSeconds ? "server.key" : "server.keyReady"), note: key.hideAfterSeconds ? t("server.keyAgain", { seconds: key.hideAfterSeconds }) : t("server.keyOnce"), fields: [[t("server.key"), key.secret], [t("server.address"), key.mcpUrl]], copyLabel: t("server.copyKey"), hideAfterSeconds: key.hideAfterSeconds });

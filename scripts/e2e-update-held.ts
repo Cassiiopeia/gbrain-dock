@@ -2,7 +2,7 @@
 // program and the internet: once it swallows what bun asks for before anything is stopped (the check has five minutes), once it
 // turns bun away after the server was stopped for the install.
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect, createServer, type Socket } from "node:net";
 import { join } from "node:path";
 import { makeCtx } from "../src/core/context.ts";
@@ -102,6 +102,8 @@ export async function updateHeld({ sandbox, removeSandbox, configure, install, r
     });
     check(failed.state === "rolled_back" && failed.failedPhase === "install", "the install fails and the version before is put back");
     check(!existsSync(marker), "nothing is left half done");
+    // The replaced brain goes only when the pages were counted on both sides
+    check(!readdirSync(box.home).some((name) => name.includes("gbrain-dock-replaced")), "the pages were compared before the replaced brain went");
     // The doctor asks the network too
     between.state.mode = "open";
     await healthy(box);

@@ -47,6 +47,24 @@
           "zh-CN": "您自行安装的 gbrain 即使位于名称含空格的文件夹中，也能被找到并使用；开启将 AI 工具连接到应用后会立即启动。",
           "ja": "自分でインストールした gbrain が、名前に空白のあるフォルダーにあっても見つけて使い、AIツールをアプリに接続する設定をオンにするとすぐに始まります。"
         }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "On a Windows installed in English and switched to another language, the first screen is now in that language too.",
+          "ko": "영어로 설치한 윈도우를 한국어로 바꿔 쓰고 있어도 첫 화면이 한국어로 나옵니다.",
+          "zh-CN": "在以英语安装后切换为中文的 Windows 上，首个界面现在也会显示中文。",
+          "ja": "英語でインストールして日本語に切り替えた Windows でも、最初の画面が日本語で表示されます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When a gbrain update fails and the earlier version is put back, the pages are counted again, so a backup that lost pages is not used.",
+          "ko": "gbrain 업데이트가 실패해 이전 버전으로 되돌릴 때 페이지 수를 다시 세어, 페이지가 빠진 백업은 쓰지 않습니다.",
+          "zh-CN": "gbrain 更新失败并恢复到之前的版本时，会重新统计页面数，因此不会使用缺少页面的备份。",
+          "ja": "gbrain の更新に失敗して前のバージョンに戻すとき、ページ数を数え直し、ページが欠けたバックアップは使いません。"
+        }
       }
     ]
   },

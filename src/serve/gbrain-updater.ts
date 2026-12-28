@@ -22,13 +22,13 @@ import { isInside } from "../maintenance/doc-discover-paths.ts";
 import { getSecret } from "../core/secrets.ts";
 import {
   checkGbrainUpdate, discardCopy, findRollbackTarget, clearInProgressMarker, clearMarkerOfRemovedBackup, gbrainTarget, keepMarkerWaiting, refuseWhileRecoveryWaits, settleMarker, installGbrainRef, isUpdateWanted, listBackups,
-  isGbrainInstalledByDock, locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, restoreBackup,
-  runGbrainMigrations, scheduleOf, userInstallHold, withAvailability, writeUpdateState, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
+  locateGbrainPackage, otherGlobalDependencies, pruneBackups, readInstalledGbrain, readUpdateState, realExec, restoreBackup,
+  runGbrainMigrations, scheduleOf, withAvailability, writeUpdateState, KEEP_BACKUPS, STABLE_CHANNEL, type ExecFn,
   type GbrainBackup, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain,
 } from "../core/gbrain-update.ts";
 import { backUpBeforeUpdate, databaseBackupFailure, finishUpdate } from "./gbrain-update-backup.ts";
 import { runRollback, type RollbackSteps } from "./gbrain-rollback-job.ts";
-import { abortedIfNotInstallable, refuseUnconfirmedWhileToolInUse, refuseWhileBrainHalfMade, type UpdateJob, type UpdateRequest } from "./gbrain-update-precheck.ts";
+import { abortedIfNotInstallable, holdForPerson, refuseUnconfirmed, refuseWhileBrainHalfMade, type UpdateJob, type UpdateRequest } from "./gbrain-update-precheck.ts";
 import { defaultHarnessSnapshot, reapplyHarness, verifyGbrain, type VerifyInput } from "./gbrain-verify.ts";
 import { probeHealth, type FetchLike } from "./probes.ts";
 import type { InstallGate } from "./quiet.ts";
@@ -109,9 +109,7 @@ export class GbrainUpdater {
   }
 
   private withSchedule(ctx: Ctx, state: Omit<GbrainUpdateState, "inProgress">): GbrainUpdateState {
-    // A gbrain the user installed first is not replaced behind their back: Update in the settings does it on request.
-    const isOwn = !state.autoHold && state.updateAvailable && !isGbrainInstalledByDock(ctx);
-    return { ...scheduleOf(ctx, state, this.deferReason), ...(isOwn ? userInstallHold() : {}), inProgress: this.progress ? { ...this.progress } : null };
+    return { ...scheduleOf(ctx, state, this.deferReason), ...holdForPerson(ctx, state), inProgress: this.progress ? { ...this.progress } : null };
   }
 
   async check(): Promise<GbrainUpdateState> {
@@ -152,7 +150,7 @@ export class GbrainUpdater {
     if (!opts.force && !isUpdateWanted(channel, installed, latest)) {
       throw new DockError("up_to_date", `gbrain ${installed?.version ?? "?"} is current for channel ${channel} (${latest.version ?? latest.commit})`);
     }
-    refuseUnconfirmedWhileToolInUse(ctx, opts, this.deps.lastToolCallAt);
+    refuseUnconfirmed(ctx, opts, this.deps.lastToolCallAt);
     this.progress = { action: "update", phase: "queued", startedAt: ctx.now().toISOString() };
     let harnessBefore: string;
     try {

@@ -19,7 +19,9 @@ import { otherBrainOf } from "../harness/other-brain.ts";
 import { readReceipt } from "../harness/receipts.ts";
 import { HARNESSES, getHarness } from "../harness/registry.ts";
 import { replacedOriginalOf } from "../harness/replaced-entry.ts";
-import type { HarnessCtx, HarnessModule, Operation, Target } from "../harness/types.ts";
+import { ITEM_INSTRUCTIONS } from "../harness/shared.ts";
+import type { HarnessCtx, HarnessModule, Operation, Plan, Target } from "../harness/types.ts";
+import { m } from "../core/i18n.ts";
 
 export interface HarnessArgs {
   probe?: "cached" | "refresh";
@@ -122,6 +124,15 @@ function nextCommand(action: Operation, args: HarnessArgs): string {
   return `gbrain-dock harness ${verb}${profile}${args.harness ? ` --harness ${args.harness}` : ""}${args.target ? ` --target ${args.target}` : ""} --apply`;
 }
 
+/** A rules block installed before and gone now was taken out: only the person's own press on that profile writes it again. */
+async function leaveTakenOutBlock(hctx: HarnessCtx, module: HarnessModule, target: Target, plan: Plan): Promise<Plan> {
+  const isInstalledBefore = readReceipt(hctx.stateDir, module.id, target.root)?.items.some((item) => item.item === ITEM_INSTRUCTIONS);
+  if (!isInstalledBefore || !plan.steps.some((step) => step.item === ITEM_INSTRUCTIONS && step.op !== "skip")) return plan;
+  const found = (await module.status(hctx, target)).findings.filter((finding) => finding.item === ITEM_INSTRUCTIONS);
+  if (!found.length || found.some((finding) => finding.state !== "absent")) return plan;
+  return { ...plan, steps: plan.steps.map((step) => (step.item === ITEM_INSTRUCTIONS && step.op !== "skip" ? { op: "skip", item: step.item, path: found[0]!.path, reason: m("harness-plan.takenOut"), summary: m("harness-step.blockLeft") } : step)) };
+}
+
 export async function harnessCommand(
   ctx: Ctx,
   args: HarnessArgs,
@@ -150,7 +161,8 @@ export async function harnessCommand(
       if (isBulkInstall && args.onlyConnected && !isHarnessConnected(ctx.stateDir, target)) continue;
       if (action === "replace" && !module.canReplaceOwnEntry) throw new DockError("replace_unsupported", `${module.label}: gbrain-dock does not replace this tool's own gbrain entry`, `remove the gbrain entry from ${target.root} by hand, then turn the tool on here`);
       if (args.action === "restore" && !replacedOriginalOf(readReceipt(ctx.stateDir, module.id, target.root))) throw new DockError("nothing_to_restore", `${target.label}: gbrain-dock has not replaced an entry of yours here`, "gbrain-dock harness status");
-      plans.push(await module.plan(hctx, target, action));
+      const plan = await module.plan(hctx, target, action);
+      plans.push(isBulkInstall ? await leaveTakenOutBlock(hctx, module, target, plan) : plan);
     }
   }
   const pending = plans.filter(hasPlanWrites);

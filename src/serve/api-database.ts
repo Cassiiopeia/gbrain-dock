@@ -25,7 +25,8 @@ import { newBrainRoutes } from "./api-new-brain.ts";
 import { privateServerRoutes, reasonCode } from "./api-private-server.ts";
 import { isBrainDatabaseOff, isOwnServerUrl, isStoppedByUser, privateServerState } from "../database/private-server.ts";
 import { lastServerFailure } from "../database/private-server-with-dock.ts";
-import { WRITER_IS_HERE, writerOwner } from "../database/writer-owner.ts";
+import { WRITER_IS_HERE, writerOwner, type WriterOwner } from "../database/writer-owner.ts";
+import { NOTHING_WAITS, type WaitingSaves } from "./waiting-saves.ts";
 import { refuseWhileRecoveryWaits } from "../core/gbrain-update-marker.ts";
 
 interface DatabaseDeps {
@@ -35,6 +36,8 @@ interface DatabaseDeps {
   /** A new brain has no tokens: issue Dock's token (server still stopped) and reconnect the AI tools (after). */
   issueToken: (ctx: Ctx, runner: GbrainRunner) => Promise<void>;
   reconnectTools: (ctx: Ctx) => Promise<unknown>;
+  /** Saves gbrain-dock's own server took and has not written yet (absent: none is known). */
+  waitingSaves?: () => Promise<WaitingSaves>;
   runner?: (ctx: Ctx) => GbrainRunner;
   platform?: string;
 }
@@ -50,6 +53,14 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
   let checked: { url: string; password: string; planHash: string; counts: move.MoveCounts } | null = null;
   const isSupported = (deps.platform ?? process.platform) !== "win32";
   const makeRunner = deps.runner ?? makeGbrainRunner;
+
+  const readWriter = async (): Promise<WriterOwner> => {
+    const ctx = deps.requestCtx(false);
+    // A database the person turned off has no one to ask
+    if (inspectBrain(ctx).engine !== "postgres" || isBrainDatabaseOff(ctx)) return WRITER_IS_HERE;
+    const { database_url: url } = JSON.parse(readFileSync(join(brainDir(ctx), "config.json"), "utf8")) as { database_url: string };
+    return writerOwner(ctx, url, databasePassword(ctx) ?? "");
+  };
 
   const requireFree = () => {
     if (!isSupported) throw new DockError("bad_request", "moving to PostgreSQL is not available on Windows yet");
@@ -178,12 +189,11 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
       }
       return ok("database", "status", answer);
     },
-    "GET /database/writer": async () => {
-      const ctx = deps.requestCtx(false);
-      // A database the person turned off has no one to ask
-      if (inspectBrain(ctx).engine !== "postgres" || isBrainDatabaseOff(ctx)) return ok("database", "read", WRITER_IS_HERE);
-      const { database_url: url } = JSON.parse(readFileSync(join(brainDir(ctx), "config.json"), "utf8")) as { database_url: string };
-      return ok("database", "read", await writerOwner(ctx, url, databasePassword(ctx) ?? ""));
+    "GET /database/writer": async () => ok("database", "read", await readWriter()),
+    "GET /database/waiting-saves": async () => {
+      const waiting = (await deps.waitingSaves?.()) ?? NOTHING_WAITS;
+      // Saves that wait for the computer that made the brain have their own notice
+      return ok("database", "read", waiting.count && (await readWriter()).isOwnedElsewhere ? NOTHING_WAITS : waiting);
     },
     "GET /database/pages-since-move": async () => {
       const ctx = deps.requestCtx(false);

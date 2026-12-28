@@ -7,6 +7,7 @@ import { bindLlmCard, llmCardHtml } from "./llm.js";
 import { customSetupSectionHtml, applyCustomSetupLocks } from "./custom-setup-lock.js";
 import { bindLanguagePicker, languagePickerHtml } from "./language.js";
 import { bindBackupSection } from "./settings-backup.js";
+import { bindImportUndoSection } from "./settings-import-undo.js";
 import { mountRecommended } from "./settings-recommended.js";
 import { bindDatabaseSection } from "./settings-database.js";
 import { bindNetworkSection, networkSectionHtml } from "./settings-network.js";
@@ -172,7 +173,7 @@ export async function renderSettings(root, ctx) {
     <div class="sec-group" id="set-nav-network" data-section>${slot("settings-network", skelCard(6))}</div>
     <div class="sec-group" id="set-nav-general" data-section>${slot("settings-form", skelCard(3))}</div>
     <div class="sec-group" id="set-nav-database" data-section><div id="settings-database"></div></div>
-    <div class="sec-group" id="set-nav-backup" data-section><div id="settings-backup"></div></div>
+    <div class="sec-group" id="set-nav-backup" data-section><div id="settings-import-undo"></div><div id="settings-backup"></div></div>
     <div class="sec-group" id="set-nav-storage" data-section>${slot("settings-storage", skelTable(5))}</div>
     <div class="sec-group" id="set-nav-uninstall" data-section><div id="settings-uninstall">${uninstallSectionHtml()}</div></div>
   `);
@@ -260,6 +261,7 @@ export async function renderSettings(root, ctx) {
   // A server without the database routes keeps the other settings usable
   void bindDatabaseSection(root.querySelector("#settings-database")).catch(() => {});
   void bindBackupSection(root.querySelector("#settings-backup")).catch(() => {});
+  void bindImportUndoSection(root.querySelector("#settings-import-undo")).catch(() => {});
   const [, , , , storage] = await Promise.all([llmLoaded, embeddingLoaded, captureLoaded, settingsLoaded, storageLoaded]);
   void pollStorage(root, ctx, storage);
 }

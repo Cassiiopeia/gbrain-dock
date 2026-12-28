@@ -1,7 +1,28 @@
 # Changelog
 
-**Current version:** 0.43.6  
-**Last updated:** 2026-12-26T20:44:55Z  
+**Current version:** 0.43.7  
+**Last updated:** 2026-12-28T00:39:07Z  
+
+---
+
+## [0.43.7] - 2026-12-28
+
+**PR:** #819  
+
+**Bug fixes**
+- say that a gbrain server is reached through the port instead of Stopped
+- show the server's sentence when the brain is under maintenance
+- ask before updating gbrain on a database other devices may use
+- back up the database a brain takes from an environment variable
+- keep the password of a database address that names several hosts
+- leave out of automatic runs a rules block that was installed once and is gone
+- check the entry before a version or a tag is made
+
+**Documentation**
+- add the 0.43.7 what is new entry
+
+**Other**
+- 릴리스 노트·심사 대기열 수정 반영
 
 ---
 

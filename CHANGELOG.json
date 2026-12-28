@@ -1,14 +1,102 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-28T02:18:15Z",
-    "currentVersion": "0.44.1",
+    "lastUpdated": "2026-12-28T04:40:54Z",
+    "currentVersion": "0.44.2",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 101
+    "totalReleases": 102
   },
   "releases": [
+    {
+      "version": "0.44.2",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-28",
+      "pr_number": 841,
+      "raw_summary": "## Release notes\n\n* **Bug fixes**\n  * Windows is asked for its display language, PowerShell leaves out what its console cannot draw\n  * count again once the earlier gbrain is back, keep the replaced brain when there is no count\n  * a power cut between the two left a brain that read as lost\n  * the last gbrain update's record goes with the brain, so a later setup makes a new one\n  * the job policy is applied again after setup, so switching the AI tool connection on starts the server\n  * the wrapper on the PATH is read up to its closing quote, and a path from its own folder or a variable is resolved\n  * a start waits while the serve puts the old gbrain back, and the case cut-changes runs on a real Windows install\n  * a language saved on the command line reaches the tray while no window is open\n  * the running icon's menu takes the new words at once instead of at the next start\n  * take names the disk has as one file for one file, in the repair and in its counts\n  * write down what differed before putting back, say when it could not be checked, count the links left behind\n  * check the backup's pages, name the pages that differ, keep pages saved during a failed repair, refuse on another brain\n  * AI tools are told the brain is being repaired, note on the leftovers removal\n  * count only after the press, ask again with the time it takes, show counted steps\n  * transfer only a folder with exactly the old files, move the rest aside first\n  * count when the card is shown, not before the server starts\n  * deleted pages, a cut with the brain open, sources inside the brain folder, former files and leftovers\n  * drop what was found with the import record, look again after a restore\n  * keep only the first failure once the brain is put back, plain counts in English\n  * compare every page before asking gbrain to rewrite it\n  * repair brains already imported, on the person's press, from a backup\n  * the page no longer carries the token; whoever opens it passes a one-time code\n\n* **Documentation**\n  * two more lines for the coming version\n  * your own gbrain starts when AI tools are connected\n  * a gbrain in a folder with a space\n  * the start after a gbrain update that was cut off\n  * brain repair, page opened from the app, tray language\n\n* **Other**\n  * the console's code page made no difference, and the steps for the pull request are gone\n  * room for a burst, one request had been missed while the session was there\n  * the job that installs each language found a fault of its own\n  * the server is asked at the port in use\n  * three language installs take longer than one job may\n  * the server is off until the answer, then everything is switched on\n  * bun hangs now and then while it fetches gbrain\n  * the page connects it after the copy, Undo takes that entry out again\n  * pressed cases on Windows\n  * the fetch before an update has five minutes, the program's update command is not waited for, sockets stay out of a copy\n  * the held update's health check ran while the test still turned everything away\n  * the settings row, its question and its answer, with one AI tool connected\n  * first setup with PostgreSQL on this computer and the repair of an imported brain, in Edge\n  * the released programs were measured once\n  * the changed PATH is passed on, and the folder of a stored page is replaced as gbrain writes it\n  * a gbrain from a git clone, sessions of omp and pi that are no conversation, updates on a dead network\n  * PostgreSQL refuses a folder in another script before it looks at the disk\n  * removal, gbrain update, backup and PostgreSQL setup on a real Windows install\n  * the first page follows the computer's language\n  * drop the pictures\n  * Safari on a runner runs the page without drawing it\n  * is the runner's Safari drawing pages at all\n  * a rules block that is gone is not asked for again\n  * asking Safari itself waits for a permission nobody gives on a runner\n  * drop the pictures and say what was on the screen only when the menu is wrong\n  * both show the server's sentence, and what was said then is saved afterwards\n  * read the Windows menu through its accessibility interface\n  * another program holds the documents folder, then one changed file, on Windows\n  * the first page follows the computer's language\n  * Windows check that a second import has no failures\n  * the default build is the Windows one\n  * the default browser check reads the page itself\n  * the code after the # arrives on Windows and macOS",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Windows is asked for its display language, PowerShell leaves out what its console cannot draw",
+            "count again once the earlier gbrain is back, keep the replaced brain when there is no count",
+            "a power cut between the two left a brain that read as lost",
+            "the last gbrain update's record goes with the brain, so a later setup makes a new one",
+            "the job policy is applied again after setup, so switching the AI tool connection on starts the server",
+            "the wrapper on the PATH is read up to its closing quote, and a path from its own folder or a variable is resolved",
+            "a start waits while the serve puts the old gbrain back, and the case cut-changes runs on a real Windows install",
+            "a language saved on the command line reaches the tray while no window is open",
+            "the running icon's menu takes the new words at once instead of at the next start",
+            "take names the disk has as one file for one file, in the repair and in its counts",
+            "write down what differed before putting back, say when it could not be checked, count the links left behind",
+            "check the backup's pages, name the pages that differ, keep pages saved during a failed repair, refuse on another brain",
+            "AI tools are told the brain is being repaired, note on the leftovers removal",
+            "count only after the press, ask again with the time it takes, show counted steps",
+            "transfer only a folder with exactly the old files, move the rest aside first",
+            "count when the card is shown, not before the server starts",
+            "deleted pages, a cut with the brain open, sources inside the brain folder, former files and leftovers",
+            "drop what was found with the import record, look again after a restore",
+            "keep only the first failure once the brain is put back, plain counts in English",
+            "compare every page before asking gbrain to rewrite it",
+            "repair brains already imported, on the person's press, from a backup",
+            "the page no longer carries the token; whoever opens it passes a one-time code"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "two more lines for the coming version",
+            "your own gbrain starts when AI tools are connected",
+            "a gbrain in a folder with a space",
+            "the start after a gbrain update that was cut off",
+            "brain repair, page opened from the app, tray language"
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "the console's code page made no difference, and the steps for the pull request are gone",
+            "room for a burst, one request had been missed while the session was there",
+            "the job that installs each language found a fault of its own",
+            "the server is asked at the port in use",
+            "three language installs take longer than one job may",
+            "the server is off until the answer, then everything is switched on",
+            "bun hangs now and then while it fetches gbrain",
+            "the page connects it after the copy, Undo takes that entry out again",
+            "pressed cases on Windows",
+            "the fetch before an update has five minutes, the program's update command is not waited for, sockets stay out of a copy",
+            "the held update's health check ran while the test still turned everything away",
+            "the settings row, its question and its answer, with one AI tool connected",
+            "first setup with PostgreSQL on this computer and the repair of an imported brain, in Edge",
+            "the released programs were measured once",
+            "the changed PATH is passed on, and the folder of a stored page is replaced as gbrain writes it",
+            "a gbrain from a git clone, sessions of omp and pi that are no conversation, updates on a dead network",
+            "PostgreSQL refuses a folder in another script before it looks at the disk",
+            "removal, gbrain update, backup and PostgreSQL setup on a real Windows install",
+            "the first page follows the computer's language",
+            "drop the pictures",
+            "Safari on a runner runs the page without drawing it",
+            "is the runner's Safari drawing pages at all",
+            "a rules block that is gone is not asked for again",
+            "asking Safari itself waits for a permission nobody gives on a runner",
+            "drop the pictures and say what was on the screen only when the menu is wrong",
+            "both show the server's sentence, and what was said then is saved afterwards",
+            "read the Windows menu through its accessibility interface",
+            "another program holds the documents folder, then one changed file, on Windows",
+            "the first page follows the computer's language",
+            "Windows check that a second import has no failures",
+            "the default build is the Windows one",
+            "the default browser check reads the page itself",
+            "the code after the # arrives on Windows and macOS"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.44.1",
       "project_type": "node",

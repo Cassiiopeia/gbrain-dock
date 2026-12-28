@@ -2,8 +2,11 @@
 
 Serves the program in a throwaway home, opens it in the installed Chrome and fails (exit 1) when a page script
 or style is not answered with 200, the first setup screen does not appear, or the page logs an error.
+The page is opened as the program opens it: with a one-time code asked for with this home's token file (src/ui/session.ts).
 """
+import json
 import os
+import pathlib
 import shutil
 import socket
 import subprocess
@@ -39,6 +42,14 @@ def wait_until_served(url, server):
         except OSError:
             time.sleep(0.5)
     raise SystemExit(f"gate: no answer from {url} within {SERVER_WAIT_SECONDS} s")
+
+
+def with_session_code(url, home):
+    token = next(pathlib.Path(home).rglob("run/ui-token")).read_text(encoding="utf-8").strip()
+    headers = {"X-GBRAIN-DOCK-Token": token, "Content-Type": "application/json"}
+    request = urllib.request.Request(f"{url}api/session/code", data=b"{}", headers=headers, method="POST")
+    with urllib.request.urlopen(request, timeout=10) as answer:
+        return f"{url}#~k={json.load(answer)['data']['code']}"
 
 
 def stop_tree(server):
@@ -98,7 +109,7 @@ def main():
         server = subprocess.Popen([executable, "serve", "--home", home], env=environment, cwd=home, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         url = f"http://127.0.0.1:{port}/"
         wait_until_served(url, server)
-        problems = screen_problems(url)
+        problems = screen_problems(with_session_code(url, home))
     finally:
         if server:
             stop_tree(server)

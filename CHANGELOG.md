@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 0.44.0  
-**Last updated:** 2026-12-28T02:04:22Z  
+**Current version:** 0.44.1  
+**Last updated:** 2026-12-28T02:18:15Z  
+
+---
+
+## [0.44.1] - 2026-12-28
+
+**PR:** #832  
+
+**Bug fixes**
+- the pre-release check works out the next version from the commits, and the held 0.44.0 news goes out as 0.44.1
 
 ---
 

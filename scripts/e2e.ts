@@ -3,6 +3,7 @@
 //   bun scripts/e2e.ts --exe dist/gbrain-dock.exe            every case in temporary --home folders (safe on a developer PC)
 //   bun scripts/e2e.ts --exe dist/gbrain-dock.exe --real     also the real install and uninstall (Windows)
 //   --published <exe> --previous <exe> --shots <folder>      the removal case: the released exe, the one before it, where screenshots go
+//   --only brain-repair --published <0.43.3 program>         the repair of a brain that 0.43.3 imported (Windows, macOS)
 //   --only <name,name>                                       run some cases
 //   --only network-folder                                    documents chosen by a network path (Windows)
 //   --only documents-in-use                                  another program holds the documents (Windows)
@@ -12,6 +13,7 @@
 // settings or a brain are already there: it only ever deletes what it made itself (CI runners are empty every time).
 
 import { aiPrograms } from "./e2e-ai-programs.ts";
+import { brainRepair } from "./e2e-brain-repair.ts";
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
 import { documentsInUse } from "./e2e-documents-in-use.ts";
@@ -349,6 +351,8 @@ if (flag("--real")) {
 
 // Needs omp and pi, so it runs only when it is asked for (.github/workflows/e2e-ai-programs.yml)
 if (only?.includes("ai-programs")) cases["ai-programs"] = () => aiPrograms({ sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir });
+// Needs the published 0.43.3 program, so it runs only when it is asked for (.github/workflows/e2e-brain-repair.yml)
+if (only?.includes("brain-repair")) cases["brain-repair"] = () => brainRepair({ sandbox, removeSandbox, configure, install, run, stop, check, stateDir, published: resolve(value("--published")!) });
 // Updates itself from the real release feed, so it runs only when it is asked for (.github/workflows/e2e-update-backup.yml)
 if (only?.includes("update-backup")) cases["update-backup"] = () => updateBackup({ sandbox, removeSandbox, setUpAndUse, run, healthy, check, stateDir });
 

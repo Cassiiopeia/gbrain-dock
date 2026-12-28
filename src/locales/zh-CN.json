@@ -1033,6 +1033,7 @@
   "rare.settingPutBack": "检查副本时 brain 数据库的位置发生了变化，设置已改回原样",
   "rare.listSources": "gbrain 无法列出数据源，请重新备份",
   "rare.badAddress": "无法解析数据库地址，请检查填写的地址",
+  "rare.restoreNeedsAddress": "此 brain 的设置中没有数据库地址。请在 {file} 中以 database_url 写入地址，重新启动后再恢复此备份。未更改任何内容。",
   "rare.postgresFailed": "PostgreSQL 程序执行失败",
   "rare.upgradeFailed": "gbrain 无法升级恢复出的 brain",
   "rare.upgradeFailedKept": "gbrain 无法升级恢复出的 brain；正在使用的 brain 没有改动",

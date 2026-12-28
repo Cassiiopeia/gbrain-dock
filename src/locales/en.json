@@ -1033,6 +1033,7 @@
   "rare.settingPutBack": "checking the copy changed where the brain's database is; the setting was put back",
   "rare.listSources": "gbrain could not list the sources",
   "rare.badAddress": "the database address cannot be read",
+  "rare.restoreNeedsAddress": "This brain's settings name no database address. Write it as database_url in {file}, restart, then restore this backup. Nothing was changed.",
   "rare.postgresFailed": "PostgreSQL program failed",
   "rare.upgradeFailed": "gbrain could not upgrade the restored brain",
   "rare.upgradeFailedKept": "gbrain could not upgrade the restored brain; the brain in use was not changed",

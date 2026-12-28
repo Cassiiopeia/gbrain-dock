@@ -11,6 +11,7 @@
 
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
+import { updateBackup } from "./e2e-update-backup.ts";
 import { boxLogs, keepLogs } from "./e2e-logs.ts";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -366,6 +367,9 @@ if (flag("--real")) {
   cases.real = realInstall;
   cases.removal = () => removal({ run, check, exe, published: value("--published") && resolve(value("--published")!), previous: value("--previous") && resolve(value("--previous")!), shotsDir: resolve(value("--shots") ?? "shots") });
 }
+
+// Updates itself from the real release feed, so it runs only when it is asked for (.github/workflows/e2e-update-backup.yml)
+if (only?.includes("update-backup")) cases["update-backup"] = () => updateBackup({ sandbox, removeSandbox, setUpAndUse, run, healthy, check, stateDir });
 
 let failures = 0;
 if (!existsSync(exe)) throw new Error(`${exe} does not exist: run bun run build first`);

@@ -115,7 +115,10 @@ export async function pressedUndo({ exe, removeSandbox, configure, install, run,
     let copied: any = null;
     for (let i = 0; i < 180 && !["done", "failed", "stopped"].includes(copied?.phase); i++, await Bun.sleep(1000)) copied = await api("/brain-import/progress");
     check(copied?.phase === "done", `the brain is copied (${copied?.error?.message ?? copied?.phase})`);
-    console.log(`    connected after the copy: ${JSON.stringify(readJson(settings).mcpServers).slice(0, 300)}`);
+    // The first setup's page connects the tools left on right after the copy
+    await api("/harness/apply", { operation: "install", harness: "claude-code" });
+    const names = () => Object.keys(readJson(settings).mcpServers ?? {});
+    check(names().length === 1 && names()[0] !== "my-gbrain", `the AI tool uses the copy (${names().join(", ")})`);
 
     const page = await openBrowser(stateDir(box), "settings");
     try {
@@ -132,7 +135,7 @@ export async function pressedUndo({ exe, removeSandbox, configure, install, run,
       await page.close();
     }
     check((await api("/brain-import/undo")).record === null, "there is nothing left to undo");
-    check(JSON.stringify(readJson(settings).mcpServers["my-gbrain"]) === JSON.stringify(mine["my-gbrain"]), "the AI tool is connected as it was before the copy");
+    check(JSON.stringify(readJson(settings).mcpServers["my-gbrain"]) === JSON.stringify(mine["my-gbrain"]) && names().length === 1, "the AI tool is connected as it was before the copy");
     check(print() === before, "the brain it was copied from is as it was");
   } finally {
     await removeSandbox(box);

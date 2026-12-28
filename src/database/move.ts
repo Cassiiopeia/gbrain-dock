@@ -140,11 +140,12 @@ function watchSteps(onStep: (step: MoveStep) => void): (text: string) => void {
   };
 }
 
-/** The brain is on PostgreSQL by now: a note that no longer fits on the disk must not report the move as failed. */
+/** For what is only noted once the brain is on PostgreSQL. */
 export function noteAfterMove(ctx: Ctx, write: () => void): void {
   try {
     write();
   } catch (error) {
+    // The move itself is done: a note that no longer fits on the disk must not report it as failed
     makeAppLog(ctx).info("database", `moved, but a note about it was not written: ${errorMessage(error)}`);
   }
 }

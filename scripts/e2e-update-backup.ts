@@ -37,8 +37,13 @@ function smallDisk(folder: string) {
   symlinkSync(mount, folder, "junction");
   return () => {
     unlinkSync(folder);
-    diskpart([`select vdisk file="${image}"`, "detach vdisk"]);
-    rmSync(place, { recursive: true, force: true });
+    try {
+      diskpart([`select vdisk file="${image}"`, "detach vdisk"]);
+      rmSync(place, { recursive: true, force: true });
+    } catch (error) {
+      // Windows may have let go of it already; the small file left in the temp folder does not matter
+      console.log(`    note: ${String(error).trim().split("\n").at(-1)}`);
+    }
   };
 }
 

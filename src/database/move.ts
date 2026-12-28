@@ -140,6 +140,15 @@ function watchSteps(onStep: (step: MoveStep) => void): (text: string) => void {
   };
 }
 
+/** The brain is on PostgreSQL by now: a note that no longer fits on the disk must not report the move as failed. */
+export function noteAfterMove(ctx: Ctx, write: () => void): void {
+  try {
+    write();
+  } catch (error) {
+    makeAppLog(ctx).info("database", `moved, but a note about it was not written: ${errorMessage(error)}`);
+  }
+}
+
 /** Runs a move (new or continued) and compares what arrived with what was there. */
 async function runAndCompare(ctx: Ctx, runner: GbrainRunner, args: string[], env: Record<string, string>, onStep: (step: MoveStep) => void): Promise<MoveResult> {
   const run = await runner.run([...args, "--json"], { env, timeoutMs: MOVE_TIMEOUT_MS, idleTimeoutMs: IDLE_TIMEOUT_MS, onChunk: watchSteps(onStep) });
@@ -156,7 +165,7 @@ async function runAndCompare(ctx: Ctx, runner: GbrainRunner, args: string[], env
     : [];
   const samplesMatching = samples.filter((sample, index) => sameSlugs(sample.slugs, record!.samples[index]!.slugs)).length;
   const result: MoveResult = { before: record?.before ?? after, after, samplesMatching, samplesTotal: samples.length };
-  if (record) writeMoveRecord(ctx, { ...record, result, finishedAt: ctx.now().toISOString() });
+  if (record) noteAfterMove(ctx, () => writeMoveRecord(ctx, { ...record, result, finishedAt: ctx.now().toISOString() }));
   return result;
 }
 

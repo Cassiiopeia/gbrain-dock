@@ -36,6 +36,7 @@ import { serveCommand } from "./serve.ts";
 import { stopPrivateServer } from "../database/private-server.ts";
 import { backUpPrivateDatabase, privateDatabaseFolder } from "../database/private-server-uninstall.ts";
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
+import { giveUpUpdateRecovery } from "../core/gbrain-update.ts";
 import { deleteAllSecrets, type SecretName } from "../core/secrets.ts";
 import { ollamaModelsDir } from "../core/ollama-install.ts";
 import { runBackup } from "../uninstall/backup.ts";
@@ -305,6 +306,8 @@ export async function uninstallCommand(ctx: Ctx, args: ParsedArgs, deps: Uninsta
   const isBrainFree = await attempt("brain", async () => void (deleting = (await moveBrainsAside(brainDeleteDirs, "deleting", deps.renameBrain)).moved));
   // Held since the copy: every brain folder stays as it is
   if (!isBrainFree) brainDeleteDirs = [];
+  // Its missing brain would otherwise read as an update that lost it: a later setup would stop and offer older pages
+  if (deleting.length) await attempt("update record", async () => giveUpUpdateRecovery(ctx));
   for (const dir of deleting) await attempt(`brain ${dir}`, async () => removeDir(dir));
   // Settings go without the backups folder unless it was chosen too, and without the brain folder kept inside the state folder
   // unless the plan lists it for deletion (both can hold the only copy)

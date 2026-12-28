@@ -88,6 +88,14 @@ jobs:
         if: matrix.run
         shell: bash
         run: ./${{ matrix.out }} version
+      # The same check that release.yml runs before it publishes, so a change that it stops is seen here first
+      - name: Release gate (the program serves and shows its first screen)
+        if: matrix.run
+        timeout-minutes: 4
+        shell: bash
+        env:
+          PLAYWRIGHT_VERSION: "1.66.1"
+        run: bash scripts/release-gate.sh ${{ matrix.out }}
       # A pull request build a person can try on a real Windows PC before the merge; never published
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'pull_request' && matrix.name == 'windows-x64'

@@ -37,7 +37,7 @@ import { GbrainUpdater, type GbrainUpdaterDeps } from "./gbrain-updater.ts";
 import { putBackCopiedBrains, strandedBrainReason } from "../uninstall/brain-aside.ts";
 import { heldRecoveryHold } from "../core/gbrain-update.ts";
 import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
-import { recoverCutWork } from "./cut-work-recovery.ts";
+import { recoverCutWork, repairHold } from "./cut-work-recovery.ts";
 import { loadConfig, managesOllama } from "../core/config.ts";
 import { holdDuringUnfinishedMoveBack, unfinishedMoveBackHold } from "../database/move-back-journal.ts";
 import { isBrainDatabaseOff } from "../database/private-server.ts";
@@ -364,7 +364,7 @@ async function startOwned(ctx: Ctx, deps: SupervisorDeps, lock: ServeLock): Prom
   claimPortChange(ctx, process.pid);
   rmSync(stopRequestPath(ctx), { force: true });
 
-  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx) ?? heldRecoveryHold(ctx) ?? strandedBrainReason([ctx.gbrainHome, dockBrainHome(ctx)]) ?? unfinishedMoveBackHold(ctx) ?? (isBrainDatabaseOff(ctx) ? "its database was turned off by the person" : null), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
+  const server = new GbrainServer(ctx, { harnessCtx: deps.harnessCtx, startHold: () => existingGbrainServerHold(ctx) ?? heldRecoveryHold(ctx) ?? strandedBrainReason([ctx.gbrainHome, dockBrainHome(ctx)]) ?? unfinishedMoveBackHold(ctx) ?? repairHold(ctx) ?? (isBrainDatabaseOff(ctx) ? "its database was turned off by the person" : null), brainHolder: (ownPids) => readBrainHolderOrUserServer(ctx, ownPids, { isAlive: deps.server?.proc?.isAlive, listProcesses: deps.processList }), ...deps.server });
   const orphan = await server.cleanupOrphan();
   if (orphan.note) server.log.write("gbrain-dock", orphan.note);
   for (const { dir, setAside } of putBackCopiedBrains([ctx.gbrainHome, dockBrainHome(ctx)])) {

@@ -9,7 +9,7 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { isAutostartEnabled, readAutostartChoice, setAutostart, type RegRunner } from "../core/autostart.ts";
 import { ok, DockError, type CommandResult } from "../core/contract.ts";
-import type { Ctx } from "../core/context.ts";
+import { withSavedConfig, type Ctx } from "../core/context.ts";
 import { moveLegacyDefaultDocsFolder } from "../core/docs-default.ts";
 import { uiUrl } from "../core/endpoints.ts";
 import { isTrayOff } from "../core/headless.ts";
@@ -42,7 +42,7 @@ import type { ServiceHealth } from "../ui/types.ts";
 import { computeStatus } from "./status.ts";
 import { errorMessage } from "../core/errors.ts";
 import { DISPLAY_NAME, PRODUCT_NAME } from "../core/product.ts";
-import { labels, m } from "../core/i18n.ts";
+import { labels, language, m } from "../core/i18n.ts";
 import { finishInterruptedMoveBack } from "./move-back-startup.ts";
 import { hasUnfinishedMoveBack } from "../database/move-back-journal.ts";
 
@@ -129,6 +129,7 @@ async function attachTray(ctx: Ctx, sup: Supervisor, deps: ServeDeps): Promise<v
       }
     }));
   let last = current();
+  let menuLanguage = language();
   let autostartMark = await isAutostartEnabled(ctx, deps.reg);
   // The registry decides the first check mark; later the recorded choice only counts when it changes. A Run value that
   // disagrees with an old record (installer, manual edit) would otherwise be flipped to "off" on the first refresh.
@@ -137,12 +138,16 @@ async function attachTray(ctx: Ctx, sup: Supervisor, deps: ServeDeps): Promise<v
   const hints = trayHints(ctx, tray, log);
   hints.firstRun();
   const refresh = setInterval(() => {
+    // Reads the saved language: with no window open nothing else notices a change made on the command line
+    withSavedConfig(ctx);
     const next = current();
     // The web UI and `gbrain-dock autostart` record every change in autostart.json; reading it is cheaper than reg.exe.
     const recorded = readAutostartChoice(ctx)?.enabled;
     const markChanged = recorded !== undefined && recorded !== recordedSeen;
     if (markChanged) autostartMark = recordedSeen = recorded;
-    if (markChanged || next.health !== last.health || next.tooltip !== last.tooltip) tray.update(markChanged ? { ...next, autostart: autostartMark } : next);
+    const languageChanged = language() !== menuLanguage;
+    menuLanguage = language();
+    if (markChanged || languageChanged || next.health !== last.health || next.tooltip !== last.tooltip) tray.update(markChanged ? { ...next, autostart: autostartMark } : next);
     hints.windowClosed();
     last = next;
   }, deps.trayRefreshMs ?? 2000);

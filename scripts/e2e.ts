@@ -21,6 +21,7 @@ import { networkFolder } from "./e2e-network-folder.ts";
 import { ownGbrain } from "./e2e-own-gbrain.ts";
 import { skippedSessions } from "./e2e-skipped-sessions.ts";
 import { updateHeld } from "./e2e-update-held.ts";
+import { repairRests } from "./e2e-repair-rests.ts";
 import { updateBackup } from "./e2e-update-backup.ts";
 import { waitingSaves } from "./e2e-waiting-saves.ts";
 import { boxLogs, keepLogs } from "./e2e-logs.ts";
@@ -359,6 +360,8 @@ const all = { exe, sandbox, removeSandbox, configure, install, run, healthy, mai
 if (flag("--real") && only?.includes("own-gbrain")) cases["own-gbrain"] = () => ownGbrain(all);
 if (only?.includes("skipped-sessions")) cases["skipped-sessions"] = () => skippedSessions(all);
 if (only?.includes("update-held")) cases["update-held"] = () => updateHeld(all);
+// Waits a quarter of an hour (.github/workflows/e2e-repair-rests.yml)
+if (only?.includes("repair-rests")) cases["repair-rests"] = () => repairRests({ sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir });
 // Needs the published 0.43.3 program, so it runs only when it is asked for (.github/workflows/e2e-brain-repair.yml)
 if (only?.includes("brain-repair")) cases["brain-repair"] = () => brainRepair({ sandbox, removeSandbox, configure, install, run, stop, check, stateDir, published: resolve(value("--published")!) });
 // Updates itself from the real release feed, so it runs only when it is asked for (.github/workflows/e2e-update-backup.yml)

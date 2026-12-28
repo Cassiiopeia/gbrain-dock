@@ -7,7 +7,7 @@ import { artSlotHtml, mountArt } from "./first-setup-art.js";
 /** The local gbrain server must be up to answer a search; a freshly created store may not have it running yet. */
 async function wakeLocalStore() {
   const status = await apiFetch("/api/status");
-  if (status.serverState === "stopped") await apiFetch("/api/server/control", { method: "POST", body: JSON.stringify({ action: "start" }) });
+  if (status.serverState === "stopped" || status.isServerReachedOnly) await apiFetch("/api/server/control", { method: "POST", body: JSON.stringify({ action: "start" }) });
 }
 
 function resultHtml(found) {

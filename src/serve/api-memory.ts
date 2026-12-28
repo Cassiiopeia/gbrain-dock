@@ -19,7 +19,7 @@ import { deleteMemory, listMemory, parseMemoryQuery, readMemoryPage } from "../m
 import { WRITE_SOURCE } from "../maintenance/memory-text.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 import { isBrainBusy, waitForBrain } from "./brain-holder.ts";
-import type { FetchLike } from "./probes.ts";
+import { probeHealth, type FetchLike } from "./probes.ts";
 import { readBrainHolderOrUserServer } from "./user-server-holder.ts";
 
 const HOME_RECENT = 5;
@@ -81,7 +81,7 @@ export function memoryRoutes(deps: MemoryRouteDeps): Record<string, RouteHandler
       });
       const brain = inspectBrain(ctx);
       const holder = await readBrainHolderOrUserServer(ctx, []);
-      const home: MemoryHome = { ...found, brain: brain.databasePath ?? (brain.engine === "postgres" ? "Postgres" : brainDir(ctx)), isServerOn: Boolean(holder?.isServe) };
+      const home: MemoryHome = { ...found, brain: brain.databasePath ?? (brain.engine === "postgres" ? "Postgres" : brainDir(ctx)), isServerOn: Boolean(holder?.isServe) || (await probeHealth(ctx.config.port, { host: ctx.config.bind, timeoutMs: 1500 })).ok };
       return ok("memory", "status", home);
     },
     "GET /memory/page": async (_req, url) => {

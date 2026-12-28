@@ -103,14 +103,15 @@ export function makeEngineCalls(ctx: Ctx, client: EngineClient): EngineCalls {
     const status = mapEngineStatus(engineStatus, loadConfig(ctx.stateDir), lines, startedAt, ctx.now(), readPortChange(ctx));
     if (isJoinOnly(ctx)) Object.assign(status, { isJoinOnly: true, onboardingCompleted: true });
     const kept = await keptAsIs(ctx);
-    // The gbrain server is not gbrain-dock's concern here, so neither setup nor its alerts apply
+    // The gbrain server is not gbrain-dock's concern here, so neither setup nor its alerts apply; that a server answers on the port is still said
     // gbrain-dock's own update notice below still applies
-    if (kept) Object.assign(status, { keptAsIs: kept, onboardingCompleted: true, alert: null });
-    if (status.alert) return status;
+    if (kept) Object.assign(status, { keptAsIs: kept, onboardingCompleted: true, alert: status.isServerReachedOnly ? status.alert : null });
+    // The reached-server notice can stay for good, so it gives way to the update notice
+    if (status.alert && !(status.isServerReachedOnly && status.alert.isNotice)) return status;
     // An app that does not run from the installed executable is never replaced by the automatic update: say so instead of staying silent.
     try {
       const update = await call<{ auto: { notInstalled: string | null; notInstalledError: string | null; availableVersion: string | null } | null }>("GET", "/update/progress");
-      status.alert = notInstalledAlert(update.auto);
+      status.alert = notInstalledAlert(update.auto) ?? status.alert;
     } catch {
       // The update state is optional here: the status renders without the alert.
     }

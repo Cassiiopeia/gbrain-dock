@@ -1,0 +1,61 @@
+name: First language on Windows
+
+# A Windows installed in English and switched to another language: the first page has to follow it (scripts/e2e-local-page.ts).
+# Windows shows a language only when its files are installed, which takes about half an hour, so each has its own computer.
+on:
+  pull_request:
+    paths: ["src/core/system-locale.ts", ".github/workflows/e2e-windows-language.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-windows-language-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  first-start-windows:
+    name: first start in ${{ matrix.computer }} (windows)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { computer: en-US, page: en }
+          - { computer: ko-KR, page: ko }
+          - { computer: ja-JP, page: ja }
+          - { computer: zh-CN, page: zh-CN }
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: The answer of the call alone (for the pull request)
+        shell: bash
+        run: |
+          sed 's/^function readWindows/export &/' src/core/system-locale.ts > src/core/only-here.ts
+          bun -e 'import { readWindowsDisplayLanguage as read } from "./src/core/only-here.ts"; console.log("ANSWER", JSON.stringify(read()))'
+      - name: Install the language and skip Edge's welcome pages
+        shell: powershell
+        run: |
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
+          Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
+          Install-Language ${{ matrix.computer }} -ExcludeFeatures | Format-Table | Out-String
+      - run: bun scripts/e2e-local-page.ts --exe dist/gbrain-dock.exe --shots shots --languages ${{ matrix.computer }}=${{ matrix.page }}
+      - name: What PowerShell answers with an English and with an Asian code page
+        if: always()
+        shell: cmd
+        run: |
+          for %%p in (437 932 936 949 65001) do (chcp %%p & powershell -NoProfile -Command "(Get-UICulture).Name")
+      - name: Pictures for the pull request
+        if: always()
+        shell: bash
+        run: |
+          for picture in shots/*.png; do
+            powershell -NoProfile -Command "Add-Type -A System.Drawing; \$i=[Drawing.Image]::FromFile((Resolve-Path '$picture')); \$i.Save('$PWD/small.jpg'.Replace('/d/','D:/'), [Drawing.Imaging.ImageFormat]::Jpeg)"
+            echo "PICTURE $picture"; base64 < small.jpg | tr -d '\r' | fold -w 4000 | sed 's/^/B64 /'
+          done

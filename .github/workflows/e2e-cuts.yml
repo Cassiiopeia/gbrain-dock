@@ -1,0 +1,38 @@
+name: Cuts
+
+# A full disk, and the power going off in the middle of a gbrain update and of a removal (scripts/e2e-cuts.ts), of a change of
+# the search model, of the copy of another brain and of an update of the program (scripts/e2e-cut-changes.ts).
+on:
+  pull_request:
+    paths: ["src/uninstall/**", "src/commands/uninstall.ts", "src/core/gbrain-update*", "src/core/gbrain-restore.ts", "src/core/gbrain-backup.ts", "src/onboarding/brain-import*", "src/onboarding/embedding-*", "src/serve/cut-work-recovery.ts", "src/serve/self-update.ts", "src/core/update.ts", "scripts/e2e-cuts.ts", "scripts/e2e-cut-changes.ts", ".github/workflows/e2e-cuts.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-cuts-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cuts:
+    name: ${{ matrix.case }}
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [cuts, cut-changes]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      # An older number, so that the last released version counts as newer and the program updates itself to it
+      - run: bun run build
+        env:
+          GBRAIN_DOCK_VERSION: ${{ matrix.case == 'cut-changes' && '0.44.0' || '' }}
+      - run: bun scripts/e2e.ts --exe dist/gbrain-dock.exe --real --only ${{ matrix.case }}
+        env:
+          GBRAIN_DOCK_E2E_REAL: "1"

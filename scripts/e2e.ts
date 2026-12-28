@@ -14,6 +14,8 @@
 
 import { aiPrograms } from "./e2e-ai-programs.ts";
 import { brainRepair } from "./e2e-brain-repair.ts";
+import { cuts } from "./e2e-cuts.ts";
+import { cutChanges } from "./e2e-cut-changes.ts";
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
 import { documentsInUse } from "./e2e-documents-in-use.ts";
@@ -351,6 +353,10 @@ if (only?.includes("documents-in-use")) cases["documents-in-use"] = () => docume
 if (flag("--real")) {
   cases.real = realInstall;
   cases.removal = () => removal({ run, check, exe, published: value("--published") && resolve(value("--published")!), previous: value("--previous") && resolve(value("--previous")!), shotsDir: resolve(value("--shots") ?? "shots") });
+  // A full disk and power cuts; long, so only when it is asked for (.github/workflows/e2e-cuts.yml)
+  const all = { exe, removeSandbox, configure, install, run, healthy, maintain, stop, check, docsDir };
+  if (only?.includes("cuts")) cases.cuts = () => cuts(all);
+  if (only?.includes("cut-changes")) cases["cut-changes"] = () => cutChanges(all);
 }
 
 // Needs omp and pi, so it runs only when it is asked for (.github/workflows/e2e-ai-programs.yml)

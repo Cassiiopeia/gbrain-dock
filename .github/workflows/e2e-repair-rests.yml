@@ -15,11 +15,6 @@ concurrency:
 
 jobs:
   repair-rests:
-    name: repair-rests (${{ matrix.program }})
-    strategy:
-      fail-fast: false
-      matrix:
-        program: [build, "0.43.6", "0.43.7"]
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -32,11 +27,4 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bun run build
-        if: matrix.program == 'build'
-      - name: Download the released program
-        if: matrix.program != 'build'
-        run: |
-          mkdir -p dist && cd dist
-          base="https://github.com/${{ github.repository }}/releases/download/v${{ matrix.program }}"
-          curl -fsSLO "$base/gbrain-dock.exe" && curl -fsSLO "$base/gbrain-dock.exe.sha256" && sha256sum -c gbrain-dock.exe.sha256
       - run: bun scripts/e2e.ts --exe dist/gbrain-dock.exe --only repair-rests

@@ -43,11 +43,4 @@ jobs:
       - name: Open the page and read the browser
         run: |
           if [ "$RUNNER_OS" = Windows ]; then program=dist/gbrain-dock.exe; else program=dist/gbrain-dock; fi
-          bun scripts/e2e-local-page.ts --exe "$program" --shots shots
-      - name: Pictures for the pull request
-        if: always()
-        run: |
-          for picture in shots/*.png; do
-            if [ "$RUNNER_OS" = Windows ]; then powershell -NoProfile -Command "Add-Type -A System.Drawing; \$i=[Drawing.Image]::FromFile((Resolve-Path '$picture')); \$i.Save('$PWD/small.jpg'.Replace('/d/','D:/'), [Drawing.Imaging.ImageFormat]::Jpeg)"; else sips -s format jpeg -Z 1400 "$picture" --out small.jpg >/dev/null; fi
-            echo "PICTURE $picture"; base64 < small.jpg | tr -d '\r' | fold -w 4000 | sed 's/^/B64 /'
-          done
+          bun scripts/e2e-local-page.ts --exe "$program"

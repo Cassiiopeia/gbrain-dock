@@ -35,12 +35,36 @@ interface Shown {
   error: string;
 }
 
+/**
+ * Safari's window as a screen reader gets it. Asking Safari itself puts up a permission question that nobody answers on
+ * a runner; asking System Events is already allowed there.
+ */
+const READ_SAFARI = `
+const window = Application("System Events").processes.byName("Safari").windows[0];
+const words = [];
+let address = "";
+function walk(element, isInPage, depth) {
+  if (depth > 40) return;
+  const roles = element.uiElements.role();
+  const values = isInPage ? element.uiElements.value() : [];
+  roles.forEach((role, i) => {
+    const child = element.uiElements[i];
+    if (role === "AXWebArea" && !isInPage) {
+      address = String(child.attributes.byName("AXURL").value());
+      walk(child, true, depth + 1);
+    } else if (role === "AXStaticText") {
+      if (isInPage) words.push(values[i]);
+    } else if (isInPage || ["AXGroup", "AXSplitGroup", "AXTabGroup", "AXScrollArea"].includes(role)) walk(child, isInPage, depth + 1);
+  });
+}
+walk(window, false, 0);
+JSON.stringify({ address, text: words.join(" ") });`;
+
 /** The address bar and the words on the page, read from the browser window itself. */
 function readBrowser(): Shown {
   if (isMac) {
-    const address = run("osascript", ["-e", 'tell application "Safari" to get URL of front document']);
-    const text = run("osascript", ["-e", 'tell application "Safari" to get text of front document']);
-    return { address: address.text, text: text.text, error: address.error || text.error };
+    const read = run("osascript", ["-l", "JavaScript", "-e", READ_SAFARI]);
+    return { address: "", text: "", ...(read.text.startsWith("{") ? JSON.parse(read.text) : {}), error: read.error };
   }
   const listed = windowScript("list", "*Edge*");
   const addressBar = windowScript("value", "*Edge*", "*ddress*");

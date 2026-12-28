@@ -32,6 +32,14 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bun run build
+        env:
+          GBRAIN_DOCK_TARGET: ${{ runner.os == 'macOS' && 'bun-darwin-arm64' || 'bun-windows-x64' }}
+      - name: Skip Edge's welcome pages, which cover the first page a new profile opens
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
+          Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
       - name: Open the page and read the browser
         run: |
           if [ "$RUNNER_OS" = Windows ]; then program=dist/gbrain-dock.exe; else program=dist/gbrain-dock; fi

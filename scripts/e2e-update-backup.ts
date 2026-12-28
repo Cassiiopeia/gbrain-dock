@@ -1,7 +1,8 @@
 // The update-backup case of e2e.ts (Windows): what each kind of update backs up, and what happens when the disk is full.
 // The program under test is the installed copy of a box; it updates itself to the newest published release.
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Box, run as runProgram } from "./e2e.ts";
 
@@ -17,16 +18,28 @@ interface Helpers {
 
 const DISK_MB = 24;
 
-/** A small disk mounted at `folder`: a real full disk, not a made-up answer. Needs an administrator (CI runners are). */
-function smallDisk(folder: string, image: string) {
+/**
+ * `folder` on a small disk: a real full disk, not a made-up answer. Needs an administrator (CI runners are).
+ * diskpart cannot read the Korean letters of the sandbox path, so the disk is mounted beside it and `folder` is a junction to it.
+ */
+function smallDisk(folder: string) {
+  const place = mkdtempSync(join(tmpdir(), "gbd-small-disk-"));
+  const image = join(place, "small.vhd");
+  const mount = join(place, "mount");
+  mkdirSync(mount);
   const diskpart = (lines: string[]) => {
     const script = `${image}.txt`;
     writeFileSync(script, lines.join("\r\n"));
     const done = Bun.spawnSync(["diskpart.exe", "/s", script], { stdout: "pipe", stderr: "pipe" });
     if (done.exitCode !== 0) throw new Error(`diskpart: ${done.stdout}${done.stderr}`);
   };
-  diskpart([`create vdisk file="${image}" maximum=${DISK_MB} type=fixed`, `select vdisk file="${image}"`, "attach vdisk", "create partition primary", "format fs=ntfs quick", `assign mount="${folder}"`]);
-  return () => diskpart([`select vdisk file="${image}"`, "detach vdisk"]);
+  diskpart([`create vdisk file="${image}" maximum=${DISK_MB} type=fixed`, `select vdisk file="${image}"`, "attach vdisk", "create partition primary", "format fs=ntfs quick", `assign mount="${mount}"`]);
+  symlinkSync(mount, folder, "junction");
+  return () => {
+    unlinkSync(folder);
+    diskpart([`select vdisk file="${image}"`, "detach vdisk"]);
+    rmSync(place, { recursive: true, force: true });
+  };
 }
 
 export async function updateBackup({ sandbox, removeSandbox, setUpAndUse, run, healthy, check, stateDir }: Helpers): Promise<void> {
@@ -79,15 +92,14 @@ export async function updateBackup({ sandbox, removeSandbox, setUpAndUse, run, h
     const beforeApp = folders();
     await run(box, ["update", "--apply"], { minutes: 15 });
     await healthy(box);
-    console.log(`    app now: ${(await run(box, ["version"])).text.split("\n")[0]}`);
+    console.log(`    app now: ${JSON.stringify((await run(box, ["version"])).data)}`);
     await show("after the update of the app");
     check(folders().join() === beforeApp.join(), "an update of the app makes no backup");
 
     console.log("  the disk is full");
     const aside = `${backups}-aside`;
     renameSync(backups, aside);
-    mkdirSync(backups);
-    const unmount = smallDisk(backups, join(box.home, "small.vhd"));
+    const unmount = smallDisk(backups);
     try {
       const held = await updateGbrain();
       check(held.state === "aborted" && held.error, "the update of gbrain is held and says why");
@@ -95,7 +107,6 @@ export async function updateBackup({ sandbox, removeSandbox, setUpAndUse, run, h
       await healthy(box);
     } finally {
       unmount();
-      rmSync(backups, { recursive: true, force: true });
       renameSync(aside, backups);
     }
 

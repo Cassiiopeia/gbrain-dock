@@ -2,6 +2,7 @@
 #   shot <png>                         screenshot of the whole screen
 #   wait <window-name-pattern> <sec>   exit 0 when a top-level window with that name shows, else exit 1
 #   list <window-name-pattern>         names of the controls in the window (one per line, evidence for the log)
+#   value <window-pattern> <control-name-pattern>   text typed in the first control whose name matches (an address bar)
 #   click <window-pattern> <control-name-pattern>   click the center of the first control whose name matches
 #   doubleclick <window-pattern> <control-name-pattern>
 #   gone <window-pattern> <sec>        exit 0 when no such window is left
@@ -56,6 +57,15 @@ switch ($Command) {
     foreach ($c in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
       if ($c.Current.Name) { Write-Output ("{0}`t{1}" -f $c.Current.ControlType.ProgrammaticName, $c.Current.Name) }
     }
+  }
+  'value' {
+    $window = Find-Window $A
+    if (-not $window) { exit 1 }
+    foreach ($c in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+      $pattern = $null
+      if ($c.Current.Name -like $B -and $c.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { Write-Output $pattern.Current.Value; exit 0 }
+    }
+    exit 1
   }
   'click' {
     $window = Find-Window $A

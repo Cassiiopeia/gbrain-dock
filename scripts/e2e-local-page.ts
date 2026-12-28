@@ -1,0 +1,100 @@
+// Opens the local page the way a person's double-click does, through the system's default browser, and reads what that
+// browser then shows: the part of the address after the "#" carries the one-time code, so a browser that is started
+// without it leaves the person with no way in.
+//
+//   bun scripts/e2e-local-page.ts --exe dist/gbrain-dock [--shots <folder>]
+//
+// It needs a signed-in desktop and leaves a browser tab open: for a CI runner, not for the computer you work on.
+
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const argv = process.argv.slice(2);
+const value = (name: string) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
+const exe = resolve(value("--exe") ?? "dist/gbrain-dock");
+const shots = value("--shots") ? resolve(value("--shots")!) : null;
+const home = mkdtempSync(join(realpathSync(tmpdir()), "local-page-"));
+const isMac = process.platform === "darwin";
+const NOTICE = "Open this page from the app";
+const READ_FOR_MILLISECONDS = 60_000;
+const env = { ...process.env, GBRAIN_DOCK_UI_WINDOW: "browser", GBRAIN_DOCK_HEADLESS: undefined };
+
+const run = (command: string, args: string[]) => {
+  const done = spawnSync(command, args, { encoding: "utf8", timeout: 90_000 });
+  return { code: done.status, text: `${done.stdout ?? ""}`.trim(), error: `${done.stderr ?? ""}`.trim() };
+};
+const windowScript = (...args: string[]) => run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(import.meta.dir, "e2e-window.ps1"), ...args]);
+
+interface Shown {
+  address: string;
+  text: string;
+  error: string;
+}
+
+/** The address bar and the words on the page, read from the browser window itself. */
+function readBrowser(): Shown {
+  if (isMac) {
+    const address = run("osascript", ["-e", 'tell application "Safari" to get URL of front document']);
+    const text = run("osascript", ["-e", 'tell application "Safari" to get text of front document']);
+    return { address: address.text, text: text.text, error: address.error || text.error };
+  }
+  const listed = windowScript("list", "*Edge*");
+  const addressBar = windowScript("value", "*Edge*", "*ddress*");
+  return { address: addressBar.text, text: listed.text, error: listed.error || addressBar.error };
+}
+
+function shot(name: string): void {
+  if (!shots) return;
+  mkdirSync(shots, { recursive: true });
+  const file = join(shots, `${name}.png`);
+  if (isMac) run("screencapture", ["-x", file]);
+  else windowScript("shot", file);
+}
+
+/** Reads until the page shows what is waited for; the last reading either way. */
+async function readUntil(isThere: (shown: Shown) => boolean): Promise<Shown> {
+  const deadline = Date.now() + READ_FOR_MILLISECONDS;
+  let shown = readBrowser();
+  while (!isThere(shown) && Date.now() < deadline) {
+    await Bun.sleep(2000);
+    shown = readBrowser();
+  }
+  return shown;
+}
+
+let failures = 0;
+function check(label: string, isRight: boolean, detail: string): void {
+  if (!isRight) failures += 1;
+  console.log(`${isRight ? "ok  " : "FAIL"} ${label}: ${detail.replace(/\s+/g, " ").slice(0, 400)}`);
+}
+
+const dock = (...args: string[]) => spawnSync(exe, [...args, "--home", home], { encoding: "utf8", env, timeout: 120_000 });
+
+try {
+  const launched = dock("launch");
+  const answer = JSON.parse(launched.stdout) as { ok: boolean; data?: { url: string; window: { mode: string } } };
+  check("launch opened the default browser", answer.data?.window.mode === "browser", launched.stdout);
+  const url = answer.data!.url;
+
+  // The first page of a new home is the set-up view: its words come from requests that need the session
+  const opened = await readUntil((shown) => shown.address.includes(new URL(url).host) && shown.text.length > 200);
+  await Bun.sleep(5000);
+  const settled = readBrowser();
+  shot("opened-by-the-program");
+  check("the browser shows the page", settled.address.includes(new URL(url).host), `${settled.address} ${settled.error}`);
+  check("the code left the address bar", !settled.address.includes("~k="), settled.address);
+  check("the page has a session", opened.text.length > 200 && !settled.text.includes(NOTICE), settled.text);
+
+  // The other way round, so that a page without a session is known to be seen by this check
+  if (isMac) run("/usr/bin/open", [url]);
+  else spawn("rundll32.exe", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" }).unref();
+  const plain = await readUntil((shown) => shown.text.includes(NOTICE));
+  shot("opened-without-a-code");
+  check("the plain address says to open it from the app", plain.text.includes(NOTICE), `${plain.address} ${plain.text} ${plain.error}`);
+} finally {
+  dock("serve", "--stop");
+}
+console.log(failures === 0 ? "[local-page] all right" : `[local-page] ${failures} wrong`);
+process.exit(failures === 0 ? 0 : 1);

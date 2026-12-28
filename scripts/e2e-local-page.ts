@@ -4,7 +4,8 @@
 //
 //   bun scripts/e2e-local-page.ts --exe dist/gbrain-dock [--shots <folder>]
 //
-// It needs a signed-in desktop and leaves a browser tab open: for a CI runner, not for the computer you work on.
+// On macOS it then changes the computer's language and starts with a new home each time: the first page has to follow it.
+// It needs a signed-in desktop, leaves browser tabs open and the language changed: for a CI runner, not for the computer you work on.
 
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
@@ -15,9 +16,10 @@ const argv = process.argv.slice(2);
 const value = (name: string) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 const exe = resolve(value("--exe") ?? "dist/gbrain-dock");
 const shots = value("--shots") ? resolve(value("--shots")!) : null;
-const home = mkdtempSync(join(realpathSync(tmpdir()), "local-page-"));
+const newHome = () => mkdtempSync(join(realpathSync(tmpdir()), "local-page-"));
 const isMac = process.platform === "darwin";
 const NOTICE = "Open this page from the app";
+const FIRST_PAGE_TITLE = "firstSetup.welcomeTitle";
 const READ_FOR_MILLISECONDS = 60_000;
 const env = { ...process.env, GBRAIN_DOCK_UI_WINDOW: "browser", GBRAIN_DOCK_HEADLESS: undefined };
 
@@ -70,7 +72,24 @@ function check(label: string, isRight: boolean, detail: string): void {
   console.log(`${isRight ? "ok  " : "FAIL"} ${label}: ${detail.replace(/\s+/g, " ").slice(0, 400)}`);
 }
 
+let home = newHome();
 const dock = (...args: string[]) => spawnSync(exe, [...args, "--home", home], { encoding: "utf8", env, timeout: 120_000 });
+
+const titleIn = async (locale: string): Promise<string> => (await Bun.file(join(import.meta.dir, "..", "assets", "ui", "locales", `${locale}.json`)).json())[FIRST_PAGE_TITLE];
+/** Line breaks fall differently in a page's text than in the locale file. */
+const says = (shown: Shown, words: string) => shown.text.replace(/\s+/g, "").includes(words.replace(/\s+/g, ""));
+
+/** The computer's language, as the first entry of the list in System Settings, and what the first page then says. */
+async function checkFirstStartIn(systemLanguage: string, locale: string): Promise<void> {
+  run("defaults", ["write", "-g", "AppleLanguages", "-array", systemLanguage]);
+  home = newHome();
+  dock("launch");
+  const title = await titleIn(locale);
+  const shown = await readUntil((page) => says(page, title));
+  shot(`first-start-${locale}`);
+  check(`first start on a ${systemLanguage} computer is in ${locale}`, says(shown, title), `${shown.text} ${shown.error}`);
+  dock("serve", "--stop");
+}
 
 try {
   const launched = dock("launch");
@@ -79,13 +98,14 @@ try {
   const url = answer.data!.url;
 
   // The first page of a new home is the set-up view: its words come from requests that need the session
-  const opened = await readUntil((shown) => shown.address.includes(new URL(url).host) && shown.text.length > 200);
+  const title = await titleIn("en");
+  await readUntil((shown) => says(shown, title));
   await Bun.sleep(5000);
   const settled = readBrowser();
   shot("opened-by-the-program");
   check("the browser shows the page", settled.address.includes(new URL(url).host), `${settled.address} ${settled.error}`);
   check("the code left the address bar", !settled.address.includes("~k="), settled.address);
-  check("the page has a session", opened.text.length > 200 && !settled.text.includes(NOTICE), settled.text);
+  check("the page has a session", says(settled, title) && !settled.text.includes(NOTICE), settled.text);
 
   // The other way round, so that a page without a session is known to be seen by this check
   if (isMac) run("/usr/bin/open", [url]);
@@ -96,5 +116,6 @@ try {
 } finally {
   dock("serve", "--stop");
 }
+if (isMac) for (const [systemLanguage, locale] of [["ko-KR", "ko"], ["ja-JP", "ja"], ["zh-Hans-CN", "zh-CN"]]) await checkFirstStartIn(systemLanguage, locale);
 console.log(failures === 0 ? "[local-page] all right" : `[local-page] ${failures} wrong`);
 process.exit(failures === 0 ? 0 : 1);

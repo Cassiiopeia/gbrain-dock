@@ -10,6 +10,16 @@ public static class Native {
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  [StructLayout(LayoutKind.Sequential)] public struct Place { public int X; public int Y; }
+  [DllImport("oleacc.dll")] static extern int AccessibleObjectFromPoint(Place at, [MarshalAs(UnmanagedType.IDispatch)] out object item, out object child);
+  // "role|name" of what shows at a place on the screen. A role of 12 is a menu item
+  public static string At(int x, int y) {
+    object item, child;
+    int result = AccessibleObjectFromPoint(new Place { X = x, Y = y }, out item, out child);
+    if (result != 0 || item == null) return "nothing|" + result.ToString("x");
+    Func<string, object> read = what => item.GetType().InvokeMember(what, System.Reflection.BindingFlags.GetProperty, null, item, new object[] { child });
+    return read("accRole") + "|" + read("accName");
+  }
 }
 '@
 [void][Native]::SetProcessDPIAware()
@@ -51,9 +61,9 @@ Start-Sleep -Seconds 2
 $at = [System.Windows.Forms.Cursor]::Position
 $seen = @()
 for ($up = 4; $up -lt 220; $up += 6) {
-  $c = [System.Windows.Automation.AutomationElement]::FromPoint((New-Object System.Windows.Point(($at.X - 70), ($at.Y - $up))))
-  if ($c.Current.ControlType -eq [System.Windows.Automation.ControlType]::MenuItem -and $seen -notcontains $c.Current.Name) { $seen += $c.Current.Name; Write-Output $c.Current.Name }
-  elseif ($c.Current.ControlType -ne [System.Windows.Automation.ControlType]::MenuItem) { [Console]::Error.WriteLine("at $up : $($c.Current.ControlType.ProgrammaticName) $($c.Current.ClassName)") }
+  $role, $name = [Native]::At($at.X - 70, $at.Y - $up) -split '\|', 2
+  if ($role -ne '12') { [Console]::Error.WriteLine("at $up : $role $name") }
+  elseif ($seen -notcontains $name) { $seen += $name; Write-Output $name }
 }
 if ($Picture) {
   $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen

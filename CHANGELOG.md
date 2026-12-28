@@ -1,7 +1,26 @@
 # Changelog
 
-**Current version:** 0.44.3  
-**Last updated:** 2026-12-28T04:49:53Z  
+**Current version:** 0.44.4  
+**Last updated:** 2026-12-28T06:36:29Z  
+
+---
+
+## [0.44.4] - 2026-12-28
+
+**PR:** #845  
+
+**Bug fixes**
+- the reason stands in the catch
+- a note that no longer fits on the disk is logged, the move stays done
+
+**Documentation**
+- the finished move that was shown as failed
+
+**Other**
+- the full disk has its own job and is full at the step it names
+- no settings file is no error while the folder is set aside
+- build the vector library for the run
+- a cut-move case on macOS
 
 ---
 

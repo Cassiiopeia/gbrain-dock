@@ -115,6 +115,19 @@ async function checkFirstStartIn(systemLanguage: string, locale: string): Promis
   dock("serve", "--stop");
 }
 
+if (isMac) {
+  // DIAGNOSTIC: does this machine's Safari draw any page, and what does a screen reader get of it
+  const plain = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("<h1>A plain page</h1><p>some words</p>", { headers: { "content-type": "text/html" } }) });
+  run("/usr/bin/open", [`http://127.0.0.1:${plain.port}/`]);
+  await Bun.sleep(15_000);
+  shot("plain-page");
+  const tree = `const out=[];function w(e,d){if(d>14||out.length>150)return;let n=0;try{n=e.uiElements.length}catch(x){out.push("  ".repeat(d)+"ERR "+x);return}for(let i=0;i<n;i++){const c=e.uiElements[i];let r="?",v="";try{r=c.role()}catch(x){r="ERR"}try{v=String(c.value()).slice(0,40)}catch(x){}out.push("  ".repeat(d)+r+" "+v);w(c,d+1)}}const p=Application("System Events").processes.byName("Safari");out.push("windows "+p.windows.length);w(p.windows[0],1);out.join("\\n")`;
+  const read = run("osascript", ["-l", "JavaScript", "-e", tree]);
+  console.log(`plain page tree:\n${read.text}\n${read.error}`);
+  console.log(run("system_profiler", ["SPDisplaysDataType"]).text);
+  console.log(run("sw_vers", []).text, run("defaults", ["read", "/Applications/Safari.app/Contents/Info", "CFBundleShortVersionString"]).text);
+  plain.stop(true);
+}
 try {
   const launched = dock("launch");
   const answer = JSON.parse(launched.stdout) as { ok: boolean; data?: { url: string; window: { mode: string } } };

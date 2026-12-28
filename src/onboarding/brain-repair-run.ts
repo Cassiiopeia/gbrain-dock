@@ -18,7 +18,7 @@ import { within } from "../core/source-relocate.ts";
 import { freeBytesAt } from "../uninstall/backup.ts";
 import { gbrainLockProbe, measureFolder, type LockProbe } from "./brain-discovery.ts";
 import { listFiles } from "./brain-import.ts";
-import { allPages, assertRepairable, changedPages, countLinks, differing, exportPages, findOutsideSources, isLostByCopy, isStillLocalBrain, pageHashes, pageLabel, strayPages } from "./brain-repair-find.ts";
+import { allPages, assertRepairable, changedPages, countLinks, differing, exportPages, findOutsideSources, isLostByCopy, isStillLocalBrain, nameLookup, pageHashes, pageLabel, strayPages } from "./brain-repair-find.ts";
 import { DIFFER_LIST_FILE, NAMES_SHOWN, readRepair, SAVED_FOLDER, UNFINISHED_FOLDER, writeRepair, type RepairCounts, type RepairRecord, type RepairSource, type RepairStep } from "./brain-repair-record.ts";
 
 export interface RepairDeps {
@@ -37,6 +37,26 @@ function unused(path: string): string {
 function keep(from: string, to: string): void {
   mkdirSync(dirname(to), { recursive: true });
   cpSync(from, unused(to));
+}
+
+/**
+ * Gives what the disk takes for `name` in `folder` exactly that spelling: gbrain compares the names letter by letter.
+ * `checked` holds the folders that have been looked at.
+ */
+function spellAs(folder: string, name: string, checked: Set<string>): void {
+  let parent = folder;
+  for (const part of name.split(sep)) {
+    const path = join(parent, part);
+    if (!existsSync(path)) return;
+    if (!checked.has(path) && !readdirSync(parent).includes(part)) {
+      // Some disks ignore a rename that only changes the spelling
+      const between = unused(join(parent, ".respelled"));
+      renameSync(path, between);
+      renameSync(between, path);
+    }
+    checked.add(path);
+    parent = path;
+  }
 }
 
 /** Refuses before anything is written: the old brain open in another program, or too little room. */
@@ -89,11 +109,16 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
   mkdirSync(source.to, { recursive: true });
   counts.files += olds.length;
   counts.links += countLinks(source.from);
+  const copied = new Set(listFiles(source.to, () => false).map((path) => relative(source.to, path)));
+  const checked = new Set<string>();
+  const pageOf = nameLookup(before.keys(), source.to);
   for (const [at, name] of olds.entries()) {
-    if (isLostByCopy(before, source.from, source.to, name)) {
+    if (!copied.has(name)) spellAs(source.to, name, checked);
+    const page = pageOf(name) ?? name;
+    if (isLostByCopy(before.get(page), source.from, source.to, name)) {
       keep(join(source.to, name), join(kept, source.id, "replaced-in-copy", name));
       counts.differ++;
-      if (name.endsWith(".md")) names.add(pageLabel(source.id, name));
+      if (name.endsWith(".md")) names.add(pageLabel(source.id, page));
     }
     mkdirSync(dirname(join(source.to, name)), { recursive: true });
     cpSync(join(source.from, name), join(source.to, name));

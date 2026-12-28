@@ -1,7 +1,7 @@
 // Finds sources of Dock's own brain that are still recorded inside the folder it was copied from, and counts what a
 // repair would copy and keep. Run with the server stopped. Nothing is written into either brain.
 
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { brainDir, inspectBrain } from "../core/brain.ts";
 import { sha256, readJsonObject } from "../core/fsutil.ts";
@@ -112,6 +112,27 @@ export const differing = (pages: Map<string, string>, folder: string): string[] 
 
 export const sameBytes = (a: string, b: string) => existsSync(b) && sha256(readFileSync(a)) === sha256(readFileSync(b));
 
+function isSameFile(a: string, b: string): boolean {
+  if (!existsSync(a) || !existsSync(b)) return false;
+  const [one, other] = [statSync(a, { bigint: true }), statSync(b, { bigint: true })];
+  return one.ino === other.ino && one.dev === other.dev;
+}
+
+/**
+ * Finds which of `names` a file of `folder` is. Windows and macOS take names that differ only in letter case for one
+ * file, macOS also those that differ only in how a letter is composed; the disk itself is asked which.
+ */
+export function nameLookup(names: Iterable<string>, folder: string): (file: string) => string | undefined {
+  const exact = new Set(names);
+  const alike = (name: string) => name.normalize("NFC").toLowerCase();
+  const byLikeness = new Map([...exact].map((name) => [alike(name), name]));
+  return (file) => {
+    if (exact.has(file)) return file;
+    const name = byLikeness.get(alike(file));
+    return name !== undefined && isSameFile(join(folder, file), join(folder, name)) ? name : undefined;
+  };
+}
+
 /** Names gbrain never reads as pages; below the root one of them with frontmatter is a page all the same. */
 const SKIPPED_NAMES = new Set(["schema.md", "index.md", "log.md", "README.md", "RESOLVER.md"]);
 
@@ -138,7 +159,8 @@ export function pageFiles(folder: string): string[] {
 
 /** Page files in `folder` that no page of the database has: deleted or renamed pages, or files never saved as one. */
 export async function strayPages(gbrain: GbrainRunner, source: string, pages: Map<string, string>, folder: string, names = pageFiles(folder)): Promise<string[]> {
-  const unknown = names.filter((name) => !pages.has(name));
+  const pageOf = nameLookup(pages.keys(), folder);
+  const unknown = names.filter((name) => pageOf(name) === undefined);
   if (!unknown.length) return [];
   // A page that was imported from a file may keep its own file name: gbrain says which
   const kept = new Set<string>();
@@ -148,13 +170,13 @@ export async function strayPages(gbrain: GbrainRunner, source: string, pages: Ma
     if (run.exitCode !== 0) throw new Error(`gbrain get in source ${source} exited ${run.exitCode}`);
     if (path) kept.add(join(path));
   }
-  return unknown.filter((name) => !kept.has(name));
+  const keptOf = nameLookup(kept, folder);
+  return unknown.filter((name) => keptOf(name) === undefined);
 }
 
 /** The file the old one is about to be written over in the copy, when it says something else than it and the database. */
-export function isLostByCopy(pages: Map<string, string>, from: string, to: string, name: string): boolean {
+export function isLostByCopy(page: string | undefined, from: string, to: string, name: string): boolean {
   if (name.split(sep).at(-1)!.startsWith(".") || !existsSync(join(to, name)) || sameBytes(join(from, name), join(to, name))) return false;
-  const page = pages.get(name);
   if (page === undefined) return true;
   const inCopy = meaning(readFileSync(join(to, name), "utf8"));
   return inCopy !== meaning(page) && inCopy !== meaning(readFileSync(join(from, name), "utf8"));
@@ -169,14 +191,16 @@ export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: Repai
     const pages = await exportPages(gbrain, ctx, source.id);
     total += pages.size;
     counts.links += countLinks(source.from);
+    const [pageOf, pageInCopy] = [nameLookup(pages.keys(), source.from), nameLookup(pages.keys(), source.to)];
     for (const path of listFiles(source.from, () => false)) {
       const name = relative(source.from, path);
       counts.files++;
-      const page = pages.get(name);
+      const pageName = pageOf(name) ?? name;
+      const page = pages.get(pageName);
       const isOldDifferent = page !== undefined && meaning(readFileSync(path, "utf8")) !== meaning(page);
-      const isCopyLost = existsSync(source.to) && isLostByCopy(pages, source.from, source.to, name);
+      const isCopyLost = existsSync(source.to) && isLostByCopy(pages.get(pageInCopy(name) ?? name), source.from, source.to, name);
       counts.differ += Number(isOldDifferent) + Number(isCopyLost);
-      if ((isOldDifferent || isCopyLost) && name.endsWith(".md")) names.add(pageLabel(source.id, name));
+      if ((isOldDifferent || isCopyLost) && name.endsWith(".md")) names.add(pageLabel(source.id, pageName));
     }
     counts.onlyOld += (await strayPages(gbrain, source.id, pages, source.from)).filter((name) => !sameBytes(join(source.from, name), join(source.to, name))).length;
     if (existsSync(source.to)) counts.stale += (await strayPages(gbrain, source.id, pages, source.to)).filter((name) => !existsSync(join(source.from, name))).length;

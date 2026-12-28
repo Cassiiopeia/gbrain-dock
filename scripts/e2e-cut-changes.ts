@@ -103,8 +103,10 @@ async function cutProgramUpdate(helpers: Helpers, at: RealMachine, table: string
     for (const name of ["gbrain-dock.old.exe", "gbrain-dock.new.exe"]) rmSync(join(programDir, name), { force: true });
     await run({ ...box, exe: installed }, []);
     await helpers.healthy(box);
-    await run({ ...box, exe: installed }, ["update", "--apply"], { allowFail: true });
+    // Not waited for: the command only comes back once the new version answers
+    const asked = run({ ...box, exe: installed }, ["update", "--apply"], { allowFail: true });
     await cutAt(helpers, at, label, point);
+    await asked;
     const was = files();
     check(existsSync(installed), "there is a program to start");
     const now = await version();
@@ -139,12 +141,13 @@ async function cutBrainCopy(helpers: Helpers, at: RealMachine, table: string[]):
   await stop(box);
   await Bun.sleep(4000);
   mkdirSync(oldHome);
-  cpSync(brainHome, source, { recursive: true });
+  // The sockets of gbrain stay behind on Windows after it stopped, and they cannot be read as files
+  cpSync(brainHome, source, { recursive: true, filter: (path) => !path.endsWith(".sock") });
   const config = json(join(source, "config.json"));
   writeFileSync(join(source, "config.json"), JSON.stringify({ ...config, database_path: join(source, "brain.pglite") }, null, 2));
   const settings = join(home, ".claude.json");
   writeFileSync(settings, JSON.stringify({ ...json(settings), mcpServers: { "my-gbrain": { command: "gbrain", args: ["serve"], env: { GBRAIN_HOME: oldHome } } } }, null, 2));
-  const print = () => readdirSync(source, { recursive: true }).map(String).sort().map((name) => `${name} ${statSync(join(source, name)).size} ${statSync(join(source, name)).mtimeMs}`).join("\n");
+  const print = () => readdirSync(source, { recursive: true }).map(String).filter((name) => !name.endsWith(".sock")).sort().map((name) => `${name} ${statSync(join(source, name)).size} ${statSync(join(source, name)).mtimeMs}`).join("\n");
   await at.start();
   const untouched = print();
 

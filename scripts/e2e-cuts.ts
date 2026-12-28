@@ -179,9 +179,12 @@ async function cutUpdateAndRemoval({ exe, removeSandbox, configure, install, run
   const cutUpdate = async (after: number) => {
     const marker = join(state, "run", "gbrain-update.inprogress.json");
     const { pid } = JSON.parse(readFileSync(join(state, "run", "serve.json"), "utf8"));
+    const began = Date.now();
     const asked = run(box, ["gbrain-update", "--force", "--apply", "--even-if-busy"], { allowFail: true });
-    for (const deadline = Date.now() + 240_000; !existsSync(marker) && Date.now() < deadline; ) await Bun.sleep(2);
-    check(existsSync(marker), "the update has begun");
+    // The new version is fetched and tried first; gbrain-dock itself gives up on that after five minutes
+    for (const deadline = began + 6 * 60_000; !existsSync(marker) && Date.now() < deadline; ) await Bun.sleep(2);
+    if (!existsSync(marker)) console.log(`      ${JSON.stringify((await run(box, ["gbrain-update"])).data?.lastResult)}\n      bun: ${quiet(["tasklist.exe", "/FI", "IMAGENAME eq bun.exe"]).stdout}`);
+    check(existsSync(marker), `the update has begun (${Math.round((Date.now() - began) / 1000)} s)`);
     await Bun.sleep(after);
     const isUnderWay = existsSync(marker);
     cutPower({ kill: () => void quiet(["taskkill.exe", "/F", "/PID", String(pid)]) });

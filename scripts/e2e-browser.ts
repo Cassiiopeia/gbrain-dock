@@ -25,7 +25,12 @@ export async function openBrowser(stateDir: string, view: string): Promise<Press
   await page.goto(await withSessionCode({ stateDir } as Ctx, `http://127.0.0.1:${uiPort}/#${view}`));
   const shots = process.env.GBRAIN_DOCK_E2E_SHOTS;
   if (shots) mkdirSync(shots, { recursive: true });
-  const shot = async (name: string) => void (shots && (await page.screenshot({ path: join(shots, `${name}.jpg`), type: "jpeg", quality: 70 })));
+  const shot = async (name: string) => {
+    if (!shots) return;
+    // A screen that fades in is taken once it is there
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: join(shots, `${name}.jpg`), type: "jpeg", quality: 70 });
+  };
   const waitFor = async (selector: string, waitMs = 60_000) => {
     try {
       await page.waitForSelector(selector, { timeout: waitMs });

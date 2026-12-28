@@ -101,12 +101,13 @@ export async function pressedUndo({ exe, removeSandbox, configure, install, run,
     const oldHome = join(box.home, "my old brain");
     const source = join(oldHome, ".gbrain");
     mkdirSync(oldHome);
-    cpSync(join(box.home, ".gbrain"), source, { recursive: true });
+    // gbrain's sockets stay behind on Windows after it stopped, and they cannot be read as files
+    cpSync(join(box.home, ".gbrain"), source, { recursive: true, filter: (path) => !path.endsWith(".sock") });
     writeFileSync(join(source, "config.json"), JSON.stringify({ ...readJson(join(source, "config.json")), database_path: join(source, "brain.pglite") }, null, 2));
     const settings = join(box.home, ".claude.json");
     const mine = { "my-gbrain": { command: "gbrain", args: ["serve"], env: { GBRAIN_HOME: oldHome } } };
     writeFileSync(settings, JSON.stringify({ ...(existsSync(settings) ? readJson(settings) : {}), mcpServers: mine }, null, 2));
-    const print = () => readdirSync(source, { recursive: true, encoding: "utf8" }).sort().map((name) => `${name} ${statSync(join(source, name)).size} ${statSync(join(source, name)).mtimeMs}`).join("\n");
+    const print = () => readdirSync(source, { recursive: true, encoding: "utf8" }).filter((name) => !name.endsWith(".sock")).sort().map((name) => `${name} ${statSync(join(source, name)).size} ${statSync(join(source, name)).mtimeMs}`).join("\n");
     const before = print();
 
     await run(box, []);

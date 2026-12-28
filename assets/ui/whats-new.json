@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.44.2",
+    "date": "2026-12-28",
+    "entries": [
+      {
+        "kind": "improved",
+        "text": {
+          "en": "If a brain you copied earlier still writes its page files into the old folder, the dashboard says so. Press Repair and it is backed up first, then repaired.",
+          "ko": "예전에 복사해 온 브레인이 아직 원래 폴더에 파일을 쓰고 있으면 대시보드에서 알려 줍니다. 고치기를 누르면 백업한 뒤 고칩니다.",
+          "zh-CN": "如果以前复制来的大脑仍把页面文件写入原文件夹，仪表板会提示您。按“修复”后会先备份再修复。",
+          "ja": "以前コピーしたブレインがまだ元のフォルダーにファイルを書き込んでいると、ダッシュボードで知らせます。「修復する」を押すと、バックアップしてから修復します。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "Only a page opened from GBrain-Dock itself can control it. A copied address no longer works.",
+          "ko": "GBrain-Dock에서 연 화면만 GBrain-Dock을 조작할 수 있습니다. 주소를 복사해 열면 동작하지 않습니다.",
+          "zh-CN": "只有从 GBrain-Dock 打开的页面才能操作它。复制的地址不再有效。",
+          "ja": "GBrain-Dock から開いた画面だけが操作できます。コピーしたアドレスでは動きません。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "The tray menu follows a language change at once.",
+          "ko": "언어를 바꾸면 트레이 메뉴도 바로 바뀝니다.",
+          "zh-CN": "更改语言后，托盘菜单会立即随之更改。",
+          "ja": "言語を変えると、トレイメニューもすぐに変わります。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.44.1",
     "date": "2026-12-28",
     "noCardReason": "the msi is for people who install software on many computers, and the rest shows on the home screen and in Settings",

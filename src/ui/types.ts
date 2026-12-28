@@ -105,6 +105,8 @@ export interface SystemStatus {
   serverState: ServiceHealth;
   /** The gbrain server is starting (after an update, a restart or a stopped maintenance run): shown as "starting", not as a problem. */
   serverStarting?: boolean;
+  /** A gbrain server GBrain-Dock does not run answers on the port: shown as reachable, with no start or restart button. */
+  isServerReachedOnly?: boolean;
   onboardingCompleted: boolean;
   isRestoreNeeded?: boolean;
   isBrainConfigDamaged?: boolean;

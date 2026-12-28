@@ -22,7 +22,7 @@ export async function diagStops(h: any): Promise<void> {
   const where = runner.locate()!;
   const data = join(box.home, ".gbrain", "brain.pglite");
   const clean = join(box.home, "clean");
-  const read = () => runner.run(["list", "--limit", "500"], { timeoutMs: 60_000, env: { GBRAIN_PGLITE_WAL_REPAIR: "off" } });
+  const read = () => runner.run(["list", "--limit", "500"], { timeoutMs: 60_000, });
   const first = await read();
   console.log(`first read: exit ${first.exitCode} ${first.stdout.trim().split("\n").length}`);
   cpSync(data, clean, { recursive: true, filter: (from) => !from.endsWith(".sock") });
@@ -30,23 +30,23 @@ export async function diagStops(h: any): Promise<void> {
     rmSync(data, { recursive: true, force: true });
     cpSync(clean, data, { recursive: true });
   };
-  const signals = process.platform === "win32" ? ["SIGKILL"] : ["SIGKILL", "SIGTERM"];
-  for (const signal of signals) for (const early of [true, false]) {
+  const signals = [process.env.DIAG_SIGNAL ?? "SIGKILL"];
+  for (const signal of signals) for (const early of [true]) {
     let failed = 0;
     const took: number[] = [];
     restore();
-    const rounds = 25;
+    const rounds = 420;
     for (let i = 0; i < rounds; i++) {
       const { env, cmd } = serveCommand(ctx, 39181, where, null, { write() {}, setKnownSecrets() {}, rotateIfLarge() {} } as any);
-      const child = Bun.spawn(cmd, { env: { ...env, GBRAIN_PGLITE_WAL_REPAIR: "off" }, stdout: "pipe", stderr: "pipe", cwd: join(box.home) });
+      const child = Bun.spawn(cmd, { env: { ...env }, stdout: "pipe", stderr: "pipe", cwd: join(box.home) });
       let said = "";
       void (async () => { for await (const part of child.stderr) said += new TextDecoder().decode(part); })();
       void (async () => { for await (const _ of child.stdout); })();
       const began = Date.now();
       let up = 0;
-      const wait = early ? 100 + i * 80 : 60_000;
+      const wait = early ? 120 + ((i * 37) % 900) : 60_000;
       while (Date.now() - began < wait && !up) {
-        await Bun.sleep(40);
+        await Bun.sleep(3);
         if (!early && (await fetch("http://127.0.0.1:39181/health").then((r) => r.ok, () => false))) up = Date.now() - began;
       }
       if (!early) await Bun.sleep(i * 60);
@@ -59,13 +59,20 @@ export async function diagStops(h: any): Promise<void> {
       await Bun.sleep(300);
       const got = await read();
       const pages = got.stdout.trim().split("\n").length;
-      const bad = got.exitCode !== 0;
+      const bad = got.exitCode !== 0 || pages !== first.stdout.trim().split("\n").length;
       if (bad) {
         failed++;
         console.log(`  round ${i} after ${asked - began} ms: exit ${got.exitCode}: ${(got.stderr || got.stdout).slice(0, 700).replace(/\n/g, " / ")}`);
         console.log(`    data: ${existsSync(data) ? readdirSync(data).join(" ") : "gone"}`);
         const plan = await runner.run(["pglite-repair", "--dry-run", "--json"], { timeoutMs: 60_000 });
         console.log(`    repair says: ${(plan.stdout || plan.stderr).slice(0, 900).replace(/\n/g, " ")}`);
+        const { readFileSync } = await import("node:fs");
+        console.log(`    wal: ${readdirSync(join(data, "pg_wal")).join(" ")}; pg_control ${readFileSync(join(data, "global", "pg_control")).subarray(0, 100).toString("hex")}`);
+        const hash = /"plan_hash":\s*"([^"]+)"/.exec(plan.stdout)?.[1];
+        const mended = await runner.run(["pglite-repair", "--yes", ...(hash ? ["--expect", hash] : []), "--json"], { timeoutMs: 60_000 });
+        console.log(`    repaired: exit ${mended.exitCode} ${(mended.stdout || mended.stderr).slice(0, 900).replace(/\n/g, " ")}`);
+        const again = await read();
+        console.log(`    read after the repair: exit ${again.exitCode}, ${again.stdout.trim().split("\n").length} pages ${again.stderr.slice(0, 200)}`);
         restore();
       } else if (i === 0 || said.includes("Error")) console.log(`  round ${i} after ${asked - began} ms: ${pages} pages ${said.includes("Error") ? said.slice(0, 300) : ""}`);
     }

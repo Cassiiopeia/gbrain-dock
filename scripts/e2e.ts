@@ -6,6 +6,7 @@
 //   --only brain-repair --published <0.43.3 program>         the repair of a brain that 0.43.3 imported (Windows, macOS)
 //   --only <name,name>                                       run some cases
 //   --only network-folder                                    documents chosen by a network path (Windows)
+//   --only documents-in-use                                  another program holds the documents (Windows)
 //
 // The language model is a stand-in served by this script, so no model is downloaded. gbrain itself is installed for real.
 // --real writes to the user profile and the registry. It runs only with GBRAIN_DOCK_E2E_REAL=1 and refuses when an install,
@@ -14,10 +15,12 @@
 import { brainRepair } from "./e2e-brain-repair.ts";
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
+import { documentsInUse } from "./e2e-documents-in-use.ts";
 import { networkFolder } from "./e2e-network-folder.ts";
 import { updateBackup } from "./e2e-update-backup.ts";
 import { waitingSaves } from "./e2e-waiting-saves.ts";
 import { boxLogs, keepLogs } from "./e2e-logs.ts";
+import { chat, model } from "./e2e-model.ts";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -27,40 +30,6 @@ const flag = (name: string) => argv.includes(name);
 const value = (name: string) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 const exe = resolve(value("--exe") ?? "dist/gbrain-dock.exe");
 const only = value("--only")?.split(",");
-
-// Stand-in model server (the Ollama endpoints gbrain-dock and gbrain use).
-let isChatDown = false;
-function vector(text: string, size: number): number[] {
-  const seed = new Bun.CryptoHasher("sha256").update(text).digest();
-  const raw = Array.from({ length: size }, (_, i) => (seed[i % 32] - 127) / 128 + Math.sin(i) / 50);
-  const norm = Math.hypot(...raw);
-  return raw.map((x) => x / norm);
-}
-const model = Bun.serve({
-  port: 0,
-  hostname: "127.0.0.1",
-  async fetch(request) {
-    const path = new URL(request.url).pathname;
-    const names = ["embeddinggemma:latest", "fake-llm:latest"];
-    if (path === "/api/tags") return Response.json({ models: names.map((name) => ({ name, model: name })) });
-    if (path === "/api/version") return Response.json({ version: "0.0-fake" });
-    if (path === "/v1/models") return Response.json({ object: "list", data: names.map((id) => ({ id })) });
-    if (request.method !== "POST") return Response.json({ ok: true });
-    const body = (await request.json().catch(() => ({}))) as { model?: string; input?: string | string[]; prompt?: string; dimensions?: number; stream?: boolean };
-    if (path.includes("embed")) {
-      const input = body.input ?? body.prompt ?? "";
-      const vectors = (Array.isArray(input) ? input : [input]).map((text) => vector(String(text), body.dimensions ?? 768));
-      if (path.startsWith("/api/")) return Response.json({ model: body.model, embeddings: vectors });
-      return Response.json({ object: "list", model: body.model, usage: { prompt_tokens: 1, total_tokens: 1 }, data: vectors.map((embedding, index) => ({ object: "embedding", index, embedding })) });
-    }
-    if (path.includes("chat")) {
-      if (isChatDown) return Response.json({ error: "model is down" }, { status: 500 });
-      const message = { role: "assistant", content: "## Summary\nStand-in summary.\n\n## Done\n- checked\n\n## Decisions\n- none\n\n## Next\n- none\n" };
-      return Response.json({ id: "x", object: "chat.completion", created: 0, model: body.model, message, choices: [{ index: 0, message, finish_reason: "stop" }] });
-    }
-    return Response.json({ error: "unknown" }, { status: 404 });
-  },
-});
 
 // Running the program.
 type Reply = { ok?: boolean; code?: string; data?: any; summary?: string; next?: string; error?: { message?: string } };
@@ -290,11 +259,11 @@ const cases: Record<string, () => Promise<void>> = {
       await configure(box);
       await install(box);
       await run(box, []);
-      isChatDown = true;
+      chat.isDown = true;
       const last = await maintain(box);
       check(last.steps.some((step: any) => step.name === "import" && step.result === "ok"), "documents are still imported without the chat model");
     } finally {
-      isChatDown = false;
+      chat.isDown = false;
       await removeSandbox(box);
     }
   },
@@ -372,6 +341,7 @@ async function realInstall(): Promise<void> {
 }
 // Windows only, and run beside the others (.github/workflows/e2e.yml)
 if (only?.includes("network-folder")) cases["network-folder"] = () => networkFolder({ sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir });
+if (only?.includes("documents-in-use")) cases["documents-in-use"] = () => documentsInUse({ sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir });
 
 if (flag("--real")) {
   cases.real = realInstall;

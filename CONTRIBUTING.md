@@ -32,6 +32,8 @@ bun run build   # with GBRAIN_DOCK_TARGET for this computer
 python3 scripts/e2e-loading.py --exe dist/gbrain-dock --shots .tmp/loading
 ```
 
+A change to the Server screen (admin mode): the same way, `python3 scripts/e2e-admin.py --exe dist/gbrain-dock --shots .tmp/admin`. It uses every section against a stand-in management server (`scripts/fake-management-server.ts`), so no real server is changed.
+
 ## Where the code lives
 
 [docs/architecture.md](docs/architecture.md) explains the pieces and the principles. The short version:

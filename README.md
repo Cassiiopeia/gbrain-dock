@@ -249,6 +249,7 @@ It downloads the latest release, checks its sha256, shows the plan and asks befo
 
 - GBrain-Dock edits and removes only what it added. Connections you made yourself and files you edited by hand are left alone.
 - Files are backed up to `~/.gbrain-dock/backups/` before they change.
+- Before gbrain is updated, the brain is copied to `~/.gbrain-dock/backups/` (a brain on PostgreSQL is dumped). If that copy cannot be made, for example on a full disk, nothing is changed and the screen says why. The two newest of these copies are kept (three on PostgreSQL); backups you made are never counted or removed. An update of GBrain-Dock itself does not touch the brain.
 - The gbrain server and the management page listen on `127.0.0.1` only.
 - Keys are never printed or logged. See [SECURITY.md](SECURITY.md) to report a vulnerability.
 

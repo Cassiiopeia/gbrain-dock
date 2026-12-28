@@ -1,7 +1,34 @@
 # Changelog
 
-**Current version:** 0.43.7  
-**Last updated:** 2026-12-28T00:39:07Z  
+**Current version:** 0.44.0  
+**Last updated:** 2026-12-28T02:04:22Z  
+
+---
+
+## [0.44.0] - 2026-12-28
+
+**PR:** #829  
+
+**New features**
+- build, check and publish a per-machine msi with every release
+- the dashboard says how many saves gbrain has not written, since when, why, and which folder to bring back
+- 설정에 복사 되돌리기 화면 추가
+
+**Bug fixes**
+- say why the entry has no guide cards
+- say which brain the app opens after the undo
+- 원본 페이지 수를 못 세면 brain 폴더를 옮기지 않음
+
+**Documentation**
+- add the entry for the next version
+- what is copied before an update, how many copies stay, and what happens on a full disk
+- 주석 위치 정리
+
+**Other**
+- drive every section of the Server screen on the built program and say when a key shown again closes
+- go on when Windows has already let go of the small disk
+- mount the small disk at a path diskpart can read
+- what each kind of update backs up, measured on a real gbrain
 
 ---
 

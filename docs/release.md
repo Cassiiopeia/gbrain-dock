@@ -21,6 +21,8 @@ How a GBrain-Dock release is cut, what it contains, and how the updater uses it.
 |---|---|---|
 | `gbrain-dock.exe` | `scripts/build.ts` on `windows-latest` | Windows x64 program, brand icon set |
 | `gbrain-dock.exe.sha256` | `scripts/build.ts` | hash of the exe |
+| `GBrain-Dock-X.Y.Z-windows-x64.msi` | `scripts/build-msi.ts` (WiX 5, `packaging/windows/gbrain-dock.wxs`) | per-machine package for software distribution tools; the same exe inside, not code-signed. The job installs, upgrades and removes it as SYSTEM before it is uploaded (`scripts/check-msi.ps1`) |
+| `*.msi.sha256` | `scripts/build-msi.ts` | hash of the msi |
 | `GBrain-Dock-X.Y.Z-macos-arm64.dmg`, `...-macos-x64.dmg` | `scripts/package-macos.sh` | macOS app bundle in a dmg (Developer ID signed, notarized and stapled when the signing secrets exist; otherwise ad-hoc signed) |
 | `*.dmg.sha256` | `scripts/package-macos.sh` | hash of each dmg |
 | `latest.json` | `scripts/release-feed.ts` | the update feed |

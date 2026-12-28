@@ -11,6 +11,8 @@
 
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
+import { updateBackup } from "./e2e-update-backup.ts";
+import { waitingSaves } from "./e2e-waiting-saves.ts";
 import { boxLogs, keepLogs } from "./e2e-logs.ts";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -276,6 +278,8 @@ const cases: Record<string, () => Promise<void>> = {
 
   "team-brain": () => teamBrain({ sandbox, removeSandbox, configure, install, run, healthy, maintain, check, stateDir }),
 
+  "waiting-saves": () => waitingSaves({ sandbox, removeSandbox, configure, install, run, healthy, check, stateDir }),
+
   async "model-down"() {
     const box = sandbox("modeldown");
     try {
@@ -366,6 +370,9 @@ if (flag("--real")) {
   cases.real = realInstall;
   cases.removal = () => removal({ run, check, exe, published: value("--published") && resolve(value("--published")!), previous: value("--previous") && resolve(value("--previous")!), shotsDir: resolve(value("--shots") ?? "shots") });
 }
+
+// Updates itself from the real release feed, so it runs only when it is asked for (.github/workflows/e2e-update-backup.yml)
+if (only?.includes("update-backup")) cases["update-backup"] = () => updateBackup({ sandbox, removeSandbox, setUpAndUse, run, healthy, check, stateDir });
 
 let failures = 0;
 if (!existsSync(exe)) throw new Error(`${exe} does not exist: run bun run build first`);

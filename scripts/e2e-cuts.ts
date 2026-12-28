@@ -180,10 +180,19 @@ async function cutUpdateAndRemoval({ exe, removeSandbox, configure, install, run
     const marker = join(state, "run", "gbrain-update.inprogress.json");
     const { pid } = JSON.parse(readFileSync(join(state, "run", "serve.json"), "utf8"));
     const began = Date.now();
-    const asked = run(box, ["gbrain-update", "--force", "--apply", "--even-if-busy"], { allowFail: true });
-    // The new version is fetched and tried first; gbrain-dock itself gives up on that after five minutes
-    for (const deadline = began + 6 * 60_000; !existsSync(marker) && Date.now() < deadline; ) await Bun.sleep(2);
-    if (!existsSync(marker)) console.log(`      ${JSON.stringify((await run(box, ["gbrain-update"])).data?.lastResult)}\n      bun: ${quiet(["tasklist.exe", "/FI", "IMAGENAME eq bun.exe"]).stdout}`);
+    let asked: Promise<unknown> = Promise.resolve();
+    // The new version is fetched and tried first. bun hangs there now and then; gbrain-dock gives up after five minutes and is asked again
+    for (let attempt = 1; attempt <= 3 && !existsSync(marker); attempt++) {
+      const since = Date.now();
+      asked = run(box, ["gbrain-update", "--force", "--apply", "--even-if-busy"], { allowFail: true });
+      let gaveUp: any = null;
+      for (let turn = 1; !existsSync(marker) && !gaveUp && Date.now() - since < 6 * 60_000; turn++) {
+        await Bun.sleep(2);
+        const last = turn % 1000 ? null : (await api("GET", "/gbrain/update")).data?.lastResult;
+        if (last?.state === "aborted" && Date.parse(last.at) >= since) gaveUp = last;
+      }
+      if (!existsSync(marker)) console.log(`      attempt ${attempt}: ${gaveUp?.error ?? "no answer in 6 min"}`);
+    }
     check(existsSync(marker), `the update has begun (${Math.round((Date.now() - began) / 1000)} s)`);
     await Bun.sleep(after);
     const isUnderWay = existsSync(marker);

@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [isolated, real, removal]
+        suite: [isolated, network, real, removal]
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -39,8 +39,11 @@ jobs:
       - name: Temporary homes
         if: matrix.suite == 'isolated'
         run: bun scripts/e2e.ts --exe dist/gbrain-dock.exe
+      - name: Documents on a network path
+        if: matrix.suite == 'network'
+        run: bun scripts/e2e.ts --exe dist/gbrain-dock.exe --only network-folder
       - name: Install, remove everything, install again
-        if: matrix.suite != 'isolated'
+        if: matrix.suite == 'real' || matrix.suite == 'removal'
         env:
           GBRAIN_DOCK_E2E_REAL: "1"
           PROFILE_CASE: ${{ matrix.suite }}

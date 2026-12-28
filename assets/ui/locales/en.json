@@ -1690,6 +1690,7 @@
   "server.create": "Create",
   "server.keyReady": "Key created",
   "server.keyOnce": "This key is shown only now. Copy it to the new device.",
+  "server.keyAgain": "This window closes by itself after {seconds} seconds.",
   "server.key": "Key",
   "server.address": "Address",
   "server.copyKey": "Copy key",

@@ -244,7 +244,8 @@ export function databaseRoutes(deps: DatabaseDeps): Record<string, RouteHandler>
           if (inspectBrain(ctx).engine !== "postgres" && !move.isInterrupted(await move.moveStatus(runner))) forgetDatabasePassword(ctx);
           throw error;
         }
-        noteDatabase(ctx, url, await databaseBytes(url, password).catch(() => null)); // only the listed size is lost
+        const bytes = await databaseBytes(url, password).catch(() => null); // only the listed size is lost
+        move.noteAfterMove(ctx, () => noteDatabase(ctx, url, bytes));
         run = { ...run, phase: "done" };
       });
     },

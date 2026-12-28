@@ -1,14 +1,49 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-28T04:49:53Z",
-    "currentVersion": "0.44.3",
+    "lastUpdated": "2026-12-28T06:36:29Z",
+    "currentVersion": "0.44.4",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 103
+    "totalReleases": 104
   },
   "releases": [
+    {
+      "version": "0.44.4",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-28",
+      "pr_number": 845,
+      "raw_summary": "## Release notes\n\n* **Bug fixes**\n  * the reason stands in the catch\n  * a note that no longer fits on the disk is logged, the move stays done\n\n* **Documentation**\n  * the finished move that was shown as failed\n\n* **Other**\n  * the full disk has its own job and is full at the step it names\n  * no settings file is no error while the folder is set aside\n  * build the vector library for the run\n  * a cut-move case on macOS",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "the reason stands in the catch",
+            "a note that no longer fits on the disk is logged, the move stays done"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "the finished move that was shown as failed"
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "the full disk has its own job and is full at the step it names",
+            "no settings file is no error while the folder is set aside",
+            "build the vector library for the run",
+            "a cut-move case on macOS"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.44.3",
       "project_type": "node",

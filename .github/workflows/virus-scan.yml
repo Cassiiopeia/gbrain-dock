@@ -1,4 +1,4 @@
-# Virus scan of the release files: Microsoft Defender (exe) and ClamAV (exe and dmg). A detection fails the run.
+# Virus scan of the release files: Microsoft Defender (exe and msi) and ClamAV (exe, msi and dmg). A detection fails the run.
 # A scanner that could not run is written as "not_checked" in the report, never as clean.
 #   - called by release.yml before publishing (files come from the artifacts of that run)
 #   - workflow_dispatch with a tag scans the files of a published release (no release, no tag is created)
@@ -45,7 +45,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-        run: gh release download "$TAG" --repo "${{ github.repository }}" --pattern "*.exe" --dir files
+        run: gh release download "$TAG" --repo "${{ github.repository }}" --pattern "*.exe" --pattern "*.msi" --dir files
       - name: Scan with Microsoft Defender
         shell: pwsh
         run: |
@@ -80,7 +80,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-        run: gh release download "$TAG" --repo "${{ github.repository }}" --pattern "*.exe" --pattern "*.dmg" --dir files
+        run: gh release download "$TAG" --repo "${{ github.repository }}" --pattern "*.exe" --pattern "*.msi" --pattern "*.dmg" --dir files
       - name: Install ClamAV
         run: sudo apt-get update -qq && sudo apt-get install -y -qq clamav
       - name: Scan with ClamAV

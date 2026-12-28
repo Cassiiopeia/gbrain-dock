@@ -1,0 +1,32 @@
+<!-- The Windows package for software distribution tools (Intune, SCCM, Group Policy), built by scripts/build-msi.ts.
+     Per machine: the program in Program Files and one Start menu entry for everyone. Nothing runs during the installation.
+     Settings, the brain and keys belong to each person: the first start, or `gbrain-dock setup` run as that person, makes them.
+     The UpgradeCode never changes, or Windows would keep two versions side by side. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="$(DisplayName) (all users)" Manufacturer="$(Publisher)" Version="$(Version)" Language="1033"
+           UpgradeCode="B80F2465-3292-401A-BCF3-1E00F74BE23D" Scope="perMachine" InstallerVersion="500">
+    <SummaryInformation Description="$(Description)" Manufacturer="$(Publisher)" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of $(DisplayName) is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="product.ico" SourceFile="$(IconFile)" />
+    <Property Id="ARPPRODUCTICON" Value="product.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="$(HelpUrl)" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="$(DisplayName)" />
+    </StandardDirectory>
+
+    <Feature Id="Main">
+      <Component Id="Program" Directory="INSTALLFOLDER">
+        <File Id="ProgramFile" Source="$(ExeFile)" Name="$(ExeName)" KeyPath="yes" />
+      </Component>
+      <Component Id="StartMenu" Directory="ProgramMenuFolder">
+        <Shortcut Id="StartMenuShortcut" Name="$(DisplayName)" Description="$(Description)" Target="[#ProgramFile]"
+                  WorkingDirectory="INSTALLFOLDER" Icon="product.ico" />
+        <RegistryValue Root="HKLM" Key="Software\$(ProductName)" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>

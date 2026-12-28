@@ -12,7 +12,7 @@ import { model } from "./e2e-model.ts";
 const SENTENCE = "the brain is busy with maintenance; try again in a few minutes";
 
 /** The stand-in model for both sides: gbrain's embeddings wait while `isHeld`, so the job lasts as long as the check needs it. */
-function serveModel() {
+export function serveModel() {
   const state = { isHeld: false };
   const server = Bun.serve({
     port: 0,
@@ -31,9 +31,9 @@ function serveModel() {
 }
 
 /** One of the programs with its window left out: it reads requests and says what it shows, a line each. */
-function open(name: string, home: string) {
+export function open(name: string, home: string, folder = "project") {
   const shown: string[] = [];
-  const program = spawn(name, ["--mode", "rpc", "--model", "standin/fake-llm"], { cwd: join(home, "project"), env: { ...process.env, HOME: home, USERPROFILE: home }, stdio: ["pipe", "pipe", "inherit"] });
+  const program = spawn(name, ["--mode", "rpc", "--model", "standin/fake-llm"], { cwd: join(home, folder), env: { ...process.env, HOME: home, USERPROFILE: home }, stdio: ["pipe", "pipe", "inherit"] });
   let rest = "";
   program.stdout!.on("data", (data) => {
     const lines = (rest + String(data)).split("\n");
@@ -46,6 +46,15 @@ function open(name: string, home: string) {
     say: (message: string) => void program.stdin!.write(`${JSON.stringify({ id: message, type: "prompt", message })}\n`),
     close: () => void program.kill(),
   };
+}
+
+/** The stand-in model in the settings of pi and omp. */
+export function addModel(home: string, port: number): void {
+  const models = JSON.stringify({ providers: { standin: { baseUrl: `http://127.0.0.1:${port}/v1`, api: "openai-completions", apiKey: "none", models: [{ id: "fake-llm", name: "fake-llm", contextWindow: 128000, maxTokens: 4000 }] } } });
+  for (const [folder, file] of [[".pi", "models.json"], [".omp", "models.yml"]]) {
+    mkdirSync(join(home, folder!, "agent"), { recursive: true });
+    writeFileSync(join(home, folder!, "agent", file!), models);
+  }
 }
 
 export async function aiPrograms({ sandbox, removeSandbox, configure, install, run, healthy, maintain, check, stateDir, docsDir }: Helpers): Promise<void> {
@@ -81,11 +90,7 @@ export async function aiPrograms({ sandbox, removeSandbox, configure, install, r
     await maintain(box);
 
     mkdirSync(join(box.home, "project"));
-    const models = JSON.stringify({ providers: { standin: { baseUrl: `http://127.0.0.1:${server.port}/v1`, api: "openai-completions", apiKey: "none", models: [{ id: "fake-llm", name: "fake-llm", contextWindow: 128000, maxTokens: 4000 }] } } });
-    for (const [folder, file] of [[".pi", "models.json"], [".omp", "models.yml"]]) {
-      mkdirSync(join(box.home, folder, "agent"), { recursive: true });
-      writeFileSync(join(box.home, folder, "agent", file), models);
-    }
+    addModel(box.home, server.port!);
     await run(box, ["harness", "apply", "--apply"]);
     programs.push(open("pi", box.home), open("omp", box.home));
 

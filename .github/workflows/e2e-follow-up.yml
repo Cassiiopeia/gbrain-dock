@@ -1,0 +1,37 @@
+name: Windows follow-up
+
+# On Windows: a gbrain run from a git clone, sessions of the real omp and pi that are no conversation, and gbrain updates on a
+# network that gives nothing (scripts/e2e-own-gbrain.ts, e2e-skipped-sessions.ts, e2e-update-held.ts).
+on:
+  pull_request:
+    paths: ["src/core/gbrain.ts", "src/core/gbrain-install.ts", "src/serve/gbrain-updater.ts", "src/maintenance/session-*", "templates/omp/**", "scripts/e2e-own-gbrain.ts", "scripts/e2e-skipped-sessions.ts", "scripts/e2e-update-held.ts", ".github/workflows/e2e-follow-up.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-follow-up-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  follow-up:
+    name: follow-up (${{ matrix.case }})
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [own-gbrain, skipped-sessions, update-held]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun add --global @earendil-works/pi-coding-agent@1.12.0 @oh-my-pi/pi-coding-agent@19.8.15
+        if: matrix.case == 'skipped-sessions'
+      - run: bun scripts/e2e.ts --exe dist/gbrain-dock.exe ${{ matrix.case == 'own-gbrain' && '--real' || '' }} --only ${{ matrix.case }}
+        env:
+          GBRAIN_DOCK_E2E_REAL: ${{ matrix.case == 'own-gbrain' && '1' || '' }}

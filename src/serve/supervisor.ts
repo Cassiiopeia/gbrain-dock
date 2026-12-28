@@ -178,7 +178,7 @@ function makeOnboarding(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer, qu
 }
 
 function makeServices(ctx: Ctx, deps: SupervisorDeps, server: GbrainServer): Services {
-  const queue = new MaintenanceQueue(server, { holdReason: holdDuringUnfinishedMoveBack(ctx), restartTimeoutMs: deps.restartTimeoutMs, onEvent: (message) => server.log.write("queue", message) });
+  const queue = new MaintenanceQueue(server, { holdReason: holdDuringUnfinishedMoveBack(ctx), restartTimeoutMs: deps.restartTimeoutMs, onEvent: (message) => server.log.write("queue", message), afterBrainWork: () => jobs.apply() });
   // A gbrain server already running (the install flow starts it before Ollama exists) took the old Ollama address
   // from its environment: restart it so its embeddings go to the moved port.
   const onMoved = (url: string) => {

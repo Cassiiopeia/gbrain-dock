@@ -44,3 +44,31 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Windows ]; then program=dist/gbrain-dock.exe; else program=dist/gbrain-dock; fi
           bun scripts/e2e-local-page.ts --exe "$program"
+
+  # Windows shows a language only when its files are installed, which takes minutes: a job of its own
+  first-start-windows:
+    name: first start in other languages (windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Install the languages and skip Edge's welcome pages
+        shell: powershell
+        run: |
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
+          Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
+          foreach ($language in 'ko-KR', 'ja-JP', 'zh-CN') { Install-Language $language -ExcludeFeatures | Format-Table | Out-String }
+      - run: bun scripts/e2e-local-page.ts --exe dist/gbrain-dock.exe --shots shots --languages ko-KR=ko,ja-JP=ja,zh-CN=zh-CN
+      - name: Pictures for the pull request
+        if: always()
+        shell: bash
+        run: |
+          for picture in shots/*.png; do
+            powershell -NoProfile -Command "Add-Type -A System.Drawing; \$i=[Drawing.Image]::FromFile((Resolve-Path '$picture')); \$i.Save('$PWD/small.jpg'.Replace('/d/','D:/'), [Drawing.Imaging.ImageFormat]::Jpeg)"
+            echo "PICTURE $picture"; base64 < small.jpg | tr -d '\r' | fold -w 4000 | sed 's/^/B64 /'
+          done

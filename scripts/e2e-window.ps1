@@ -8,6 +8,7 @@
 #   gone <window-pattern> <sec>        exit 0 when no such window is left
 param([string]$Command, [string]$A, [string]$B)
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type @'
 using System;

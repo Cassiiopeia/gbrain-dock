@@ -2,10 +2,11 @@
 // browser then shows: the part of the address after the "#" carries the one-time code, so a browser that is started
 // without it leaves the person with no way in.
 //
-//   bun scripts/e2e-local-page.ts --exe dist/gbrain-dock [--shots <folder>]
+//   bun scripts/e2e-local-page.ts --exe dist/gbrain-dock [--shots <folder>] [--languages ko-KR=ko,ja-JP=ja]
 //
 // On macOS it reads the requests Safari sends instead of the page (e2e-loopback.ts), then changes the computer's language
 // and starts with a new home each time: the first page has to follow it.
+// Windows has to have a language installed first, so there it does that only with --languages.
 // It needs a signed-in desktop, leaves browser tabs open and the language changed: for a CI runner, not for the computer you work on.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -80,17 +81,25 @@ const says = (shown: Shown, words: string) => shown.text.replace(/\s+/g, "").inc
 /** Safari's tab names, which System Events may read on a runner without a permission question. */
 const safariTitle = () => run("osascript", ["-e", 'tell application "System Events" to get name of window 1 of process "Safari"']).text;
 
-/** The computer's language, as the first entry of the list in System Settings, and the language of the page it then opens. */
+/** The computer's display language: the first entry of the list in System Settings, or Windows' own list with the language installed. */
+function setComputerLanguage(language: string): void {
+  if (isMac) run("defaults", ["write", "-g", "AppleLanguages", "-array", language]);
+  else run("reg", ["add", "HKCU\\Control Panel\\Desktop", "/v", "PreferredUILanguages", "/t", "REG_MULTI_SZ", "/d", language, "/f"]);
+}
+
+/** A new home on a computer in this language: the page it opens has to be in it. */
 async function checkFirstStartIn(systemLanguage: string, locale: string): Promise<void> {
-  run("defaults", ["write", "-g", "AppleLanguages", "-array", systemLanguage]);
+  setComputerLanguage(systemLanguage);
+  if (!isMac) console.log(`Windows says: ${run("powershell", ["-NoProfile", "-Command", "(Get-UICulture).Name"]).text}`);
   home = newHome();
   const { url } = launch();
   const page = await (await fetch(url)).text();
-  const title = await wordsIn(locale, TAB_NAME);
+  const words = await wordsIn(locale, isMac ? TAB_NAME : FIRST_PAGE_TITLE);
+  const shown = () => (isMac ? safariTitle() : readBrowser().text);
   const deadline = Date.now() + READ_FOR_MILLISECONDS;
-  while (!safariTitle().includes(title) && Date.now() < deadline) await Bun.sleep(2000);
+  while (!shown().includes(words) && Date.now() < deadline) await Bun.sleep(2000);
   shot(`first-start-${locale}`);
-  check(`first start on a ${systemLanguage} computer is in ${locale}`, page.includes(`<html lang="${locale}"`) && safariTitle().includes(title), `Safari's window: ${safariTitle()}`);
+  check(`first start on a ${systemLanguage} computer is in ${locale}`, page.includes(`<html lang="${locale}"`) && shown().includes(words), `the browser shows "${shown().includes(words) ? words : shown()}"`);
   dock("serve", "--stop");
 }
 
@@ -151,11 +160,13 @@ async function checkSafari(): Promise<void> {
 }
 
 try {
-  if (isMac) await checkSafari();
+  if (value("--languages")) console.log("only the first start in other languages");
+  else if (isMac) await checkSafari();
   else await checkEdge();
 } finally {
   dock("serve", "--stop");
 }
-if (isMac) for (const [systemLanguage, locale] of [["ko-KR", "ko"], ["ja-JP", "ja"], ["zh-Hans-CN", "zh-CN"]]) await checkFirstStartIn(systemLanguage, locale);
+const languages = value("--languages")?.split(",") ?? (isMac ? ["ko-KR=ko", "ja-JP=ja", "zh-Hans-CN=zh-CN"] : []);
+for (const language of languages) await checkFirstStartIn(language.split("=")[0]!, language.split("=")[1]!);
 console.log(failures === 0 ? "[local-page] all right" : `[local-page] ${failures} wrong`);
 process.exit(failures === 0 ? 0 : 1);

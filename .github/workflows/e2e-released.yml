@@ -1,0 +1,66 @@
+name: Released program
+
+# Presses the buttons a person presses, in Edge: the first setup with PostgreSQL on this computer, and the repair of a brain
+# an earlier version imported (scripts/e2e-pressed.ts, scripts/e2e-brain-repair.ts). A pull request does it with its own build.
+# By hand, with a version, it does it with the published program.
+on:
+  pull_request:
+    paths: ["scripts/e2e-pressed.ts", "scripts/e2e-browser.ts", ".github/workflows/e2e-released.yml"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Published version, for example 0.44.2"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-released-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pressed:
+    name: pressed (${{ matrix.case }})
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [pressed-setup, brain-repair]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ inputs.version }}
+      IMPORTED_WITH: "0.43.3"
+      GBRAIN_DOCK_E2E_SHOTS: shots
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+        if: github.event_name == 'pull_request'
+      - name: Download the published programs
+        run: |
+          get() {
+            mkdir -p "$2" && cd "$2"
+            curl -fsSLO "https://github.com/${{ github.repository }}/releases/download/v$1/gbrain-dock.exe"
+            curl -fsSLO "https://github.com/${{ github.repository }}/releases/download/v$1/gbrain-dock.exe.sha256"
+            sha256sum -c gbrain-dock.exe.sha256 && cd ..
+          }
+          get "$IMPORTED_WITH" released
+          if [ -n "$VERSION" ]; then get "$VERSION" dist; fi
+      - run: bun add --no-save playwright-core@1
+      - run: bun scripts/e2e.ts --exe dist/gbrain-dock.exe --published released/gbrain-dock.exe --press --only ${{ matrix.case }}
+      # Also in the log, for whoever can read logs but not download files
+      - name: Pictures
+        if: always()
+        run: for picture in shots/*.jpg; do echo "PICTURE $picture"; base64 < "$picture" | tr -d '\r\n' | fold -w 4000 | sed 's/^/B64 /'; echo; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-${{ matrix.case }}
+          path: shots

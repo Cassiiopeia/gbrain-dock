@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 0.44.2  
-**Last updated:** 2026-12-28T04:40:54Z  
+**Current version:** 0.44.3  
+**Last updated:** 2026-12-28T04:49:53Z  
+
+---
+
+## [0.44.3] - 2026-12-28
+
+**PR:** #843  
+
+**Bug fixes**
+- the gate asks for the code as the program does, runs on pull requests too, and the held 0.44.2 news goes out as 0.44.3
 
 ---
 

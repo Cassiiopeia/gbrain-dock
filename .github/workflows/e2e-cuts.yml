@@ -39,9 +39,13 @@ jobs:
           GBRAIN_DOCK_E2E_REAL: "1"
 
   move:
-    name: cut-move
+    name: ${{ matrix.case }}
     runs-on: macos-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [cut-move, full-move]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -53,6 +57,6 @@ jobs:
           GBRAIN_DOCK_TARGET: bun-darwin-arm64
       # The app carries this library beside the program; built and signed here as scripts/package-macos.sh does without an identity
       - run: bash scripts/build-pgvector-mac.sh pgvector && codesign --force --sign - pgvector/vector.dylib
-      - run: bun scripts/e2e.ts --exe dist/gbrain-dock --only cut-move
+      - run: bun scripts/e2e.ts --exe dist/gbrain-dock --only ${{ matrix.case }}
         env:
           GBRAIN_DOCK_PGVECTOR_DIR: ${{ github.workspace }}/pgvector

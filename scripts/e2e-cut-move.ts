@@ -1,8 +1,8 @@
-// The cut-move case of e2e.ts (macOS, where the move is offered): a brain on its way to the program's own PostgreSQL and back
+// The cut-move and full-move cases of e2e.ts (macOS, where the move is offered): a brain on its way to the program's own PostgreSQL and back
 // meets a power cut, a database that dies under the command, and a full disk. A cut ends every process of this folder at once,
 // PostgreSQL included, at the step the program itself reports; then the program is started again and the pages are read back.
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, statfsSync, writeFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeCtx } from "../src/core/context.ts";
@@ -15,6 +15,11 @@ type Helpers = CutHelpers & { stateDir(box: { home: string; real: boolean; exe: 
 
 const PAGES = 40;
 const FREE_BYTES_WHEN_FULL = 6_000_000;
+/** Little enough that the rest is written within the step that is waited for. */
+const FREE_BYTES_BEFORE_MOVE = 150_000_000;
+/** The way back asks for 524 MB at its start. */
+const FREE_BYTES_REFUSED = 300_000_000;
+const FREE_BYTES_ALLOWED = 600_000_000;
 const VOLUME = "gbd-e2e-disk";
 const ENDED = ["done", "failed", "idle"];
 
@@ -118,9 +123,14 @@ async function brainIn(home: string, { exe, configure, install, run, healthy, ma
       await ask("/database/link-pages");
     }
   };
-  const move = async () => void (await ask("/database/move", { planHash: await plan() }));
+  const move = async (beforeStart?: () => void) => {
+    const planHash = await plan();
+    beforeStart?.();
+    await ask("/database/move", { planHash });
+  };
   const moveBack = async () => {
-    const { confirmation } = (await call("GET", "/database/left-behind")).data;
+    // No answer while PostgreSQL comes back from a full disk
+    const { confirmation } = await until("what would stay behind is known", () => true, "/database/left-behind", 2);
     await ask("/database/move-back", { confirmation });
   };
   /** Waits for the step the program reports, does `what` there, and says whether the job was still going. */
@@ -215,17 +225,27 @@ async function cutMove({ check }: Helpers, brain: Brain, table: string[]): Promi
 
 async function fullDisk({ check }: Helpers, brain: Brain, disk: string, table: string[]): Promise<void> {
   const fillers = [join(disk, "filler-1.bin"), join(disk, "filler-2.bin")] as const;
+  const block = Buffer.alloc(4_000_000, 7);
   const fill = (file: string, left: number) => {
-    const made = quiet(["mkfile", String(freeBytes(disk) - left), file]);
-    console.log(`    the disk has ${Math.round(freeBytes(disk) / 1e6)} MB left${made.exitCode ? ` (${made.stderr.toString().trim()})` : ""}`);
+    const opened = openSync(file, "w");
+    try {
+      while (freeBytes(disk) > left) writeSync(opened, block, 0, Math.min(block.length, freeBytes(disk) - left));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOSPC") throw error;
+    }
+    closeSync(opened);
+    console.log(`    the disk has ${Math.round(freeBytes(disk) / 1e6)} MB left`);
   };
   const empty = () => fillers.forEach((file) => rmSync(file, { force: true }));
-
-  for (const step of ["schema", "copy"] as const) {
-    await brain.move();
-    await brain.at(step, () => fill(fillers[0], FREE_BYTES_WHEN_FULL));
+  const outcome = async (isUnderWay = true) => {
     const { run } = await brain.ended();
-    const was = `${run.phase}${run.error ? `: ${run.error}` : ""}, in ${brain.engine()}`;
+    return `${isUnderWay ? "" : "(the job had ended) "}${run.phase}${run.error ? `: ${run.error}` : ""}, in ${brain.engine()}`;
+  };
+
+  for (const step of ["schema", "copy", "flip"] as const) {
+    await brain.move(() => fill(fillers[0], FREE_BYTES_BEFORE_MOVE));
+    const isUnderWay = await brain.at(step, () => fill(fillers[1], FREE_BYTES_WHEN_FULL));
+    const was = await outcome(isUnderWay);
     console.log(`    full at "${step}": ${was}`);
     empty();
     await brain.samePages("with room again");
@@ -241,45 +261,57 @@ async function fullDisk({ check }: Helpers, brain: Brain, disk: string, table: s
   check((await brain.ended()).run.phase === "done", "the move goes through");
 
   for (const step of [null, "create", "import"] as const) {
-    // Room is asked for at the start, so what is left then has to be enough and is taken away on the way
-    fill(fillers[0], step ? 900_000_000 : FREE_BYTES_WHEN_FULL);
+    fill(fillers[0], step ? FREE_BYTES_ALLOWED : FREE_BYTES_REFUSED);
     await brain.moveBack();
-    if (step) await brain.at(step, () => fill(fillers[1], FREE_BYTES_WHEN_FULL));
-    const { run } = await brain.ended();
-    const was = `${run.phase}${run.error ? `: ${run.error}` : ""}, in ${brain.engine()}`;
+    const isUnderWay = step ? await brain.at(step, () => fill(fillers[1], FREE_BYTES_WHEN_FULL)) : true;
+    const was = await outcome(isUnderWay);
     console.log(`    full ${step ? `at "${step}"` : "from the start"}: ${was}`);
     empty();
     await brain.samePages("with room again");
-    table.push(`back to the built-in database, disk full ${step ? `at "${step}"` : "from the start"} | ${was} | - | all pages`);
+    table.push(`back to the built-in database, disk ${step ? `full at "${step}"` : "too full from the start"} | ${was} | - | all pages`);
     if (brain.engine() === "postgres") continue;
     await brain.move();
     check((await brain.ended()).run.phase === "done", "the move goes through again");
   }
 }
 
-export async function cutMoves(helpers: Helpers): Promise<void> {
+const printTable = (table: string[]) => console.log(`\n    where | what was left | after | pages\n    ${table.join("\n    ")}`);
+
+function requireMac(): void {
   if (process.platform !== "darwin") throw new Error("the move to PostgreSQL is offered on macOS only");
+}
+
+export async function cutMoves(helpers: Helpers): Promise<void> {
+  requireMac();
   const table: string[] = [];
   // A plain folder name: PostgreSQL refuses one in another script than the computer's
   const home = mkdtempSync(join(tmpdir(), "gbd-e2e-move-"));
+  try {
+    await cutMove(helpers, await brainIn(home, helpers), table);
+  } finally {
+    printTable(table);
+    await helpers.removeSandbox({ home, real: false, exe: helpers.exe });
+  }
+}
+
+export async function fullMoves(helpers: Helpers): Promise<void> {
+  requireMac();
+  const table: string[] = [];
   const image = join(mkdtempSync(join(tmpdir(), "gbd-e2e-image-")), "disk.sparseimage");
   const disk = `/Volumes/${VOLUME}`;
   if (existsSync(disk)) throw new Error(`refused, ${disk} is already there`);
+  const home = join(disk, "home");
   try {
-    await cutMove(helpers, await brainIn(home, helpers), table);
-    console.log("  the disk is full");
     for (const command of [["hdiutil", "create", "-size", "6g", "-type", "SPARSE", "-fs", "APFS", "-volname", VOLUME, image], ["hdiutil", "attach", "-nobrowse", image]]) {
       const done = quiet(command);
       if (done.exitCode !== 0) throw new Error(`${command.join(" ")}: ${done.stderr}`);
     }
-    const small = join(disk, "home");
-    mkdirSync(small);
-    await fullDisk(helpers, await brainIn(small, helpers), disk, table);
+    mkdirSync(home);
+    await fullDisk(helpers, await brainIn(home, helpers), disk, table);
   } finally {
-    console.log(`\n    where | what was left | after | pages\n    ${table.join("\n    ")}`);
-    await helpers.removeSandbox({ home, real: false, exe: helpers.exe });
+    printTable(table);
     if (existsSync(disk)) {
-      await helpers.removeSandbox({ home: join(disk, "home"), real: false, exe: helpers.exe });
+      await helpers.removeSandbox({ home, real: false, exe: helpers.exe });
       kill(processesOf(disk));
       quiet(["hdiutil", "detach", "-force", disk]);
     }

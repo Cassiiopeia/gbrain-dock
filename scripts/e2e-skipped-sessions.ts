@@ -65,7 +65,7 @@ export async function skippedSessions({ sandbox, removeSandbox, configure, insta
     check(conversations.length === 2, `an ordinary conversation of each program is stored (${conversations.length})`);
 
     // Sessions an earlier version stored: the same pages, with the folder or the words of the other two kinds
-    const kinds = { "tool-folder": (text: string) => text.replaceAll(join(box.home, "project"), join(box.home, TOOL_FOLDER)), "greeting-only": (text: string) => text.replace(/what is the made-up word of \w+/g, "hello") };
+    const kinds = { "tool-folder": (text: string) => text.replace(/([\\/])project\b/g, `$1${TOOL_FOLDER}`), "greeting-only": (text: string) => text.replace(/what is the made-up word of \w+/g, "hello") };
     let number = 0;
     for (const [kind, change] of Object.entries(kinds)) {
       const path = conversations[number]!;

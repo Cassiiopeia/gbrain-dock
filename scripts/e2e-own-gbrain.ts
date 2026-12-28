@@ -10,7 +10,7 @@ import type { Helpers } from "./e2e-network-folder.ts";
 import type { Box } from "./e2e.ts";
 
 const must = (command: string[], cwd?: string): string => {
-  const done = Bun.spawnSync(command, { cwd, stdout: "pipe", stderr: "pipe" });
+  const done = Bun.spawnSync(command, { cwd, env: { ...process.env }, stdout: "pipe", stderr: "pipe" });
   if (done.exitCode !== 0) throw new Error(`${command.join(" ")} exited ${done.exitCode}: ${done.stdout}${done.stderr}`.slice(0, 1500));
   return done.stdout.toString().trim();
 };

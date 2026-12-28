@@ -4,6 +4,7 @@
 //   bun scripts/e2e.ts --exe dist/gbrain-dock.exe --real     also the real install and uninstall (Windows)
 //   --published <exe> --previous <exe> --shots <folder>      the removal case: the released exe, the one before it, where screenshots go
 //   --only <name,name>                                       run some cases
+//   --only network-folder                                    documents chosen by a network path (Windows)
 //
 // The language model is a stand-in served by this script, so no model is downloaded. gbrain itself is installed for real.
 // --real writes to the user profile and the registry. It runs only with GBRAIN_DOCK_E2E_REAL=1 and refuses when an install,
@@ -11,6 +12,7 @@
 
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
+import { networkFolder } from "./e2e-network-folder.ts";
 import { waitingSaves } from "./e2e-waiting-saves.ts";
 import { boxLogs, keepLogs } from "./e2e-logs.ts";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -365,6 +367,9 @@ async function realInstall(): Promise<void> {
     rmSync(downloads, { recursive: true, force: true });
   }
 }
+// Windows only, and run beside the others (.github/workflows/e2e.yml)
+if (only?.includes("network-folder")) cases["network-folder"] = () => networkFolder({ sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir });
+
 if (flag("--real")) {
   cases.real = realInstall;
   cases.removal = () => removal({ run, check, exe, published: value("--published") && resolve(value("--published")!), previous: value("--previous") && resolve(value("--previous")!), shotsDir: resolve(value("--shots") ?? "shots") });

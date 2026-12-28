@@ -1,14 +1,51 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T20:44:55Z",
-    "currentVersion": "0.43.6",
+    "lastUpdated": "2026-12-28T00:39:07Z",
+    "currentVersion": "0.43.7",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 98
+    "totalReleases": 99
   },
   "releases": [
+    {
+      "version": "0.43.7",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-28",
+      "pr_number": 819,
+      "raw_summary": "## Release notes\n\n* **Bug fixes**\n  * say that a gbrain server is reached through the port instead of Stopped\n  * show the server's sentence when the brain is under maintenance\n  * ask before updating gbrain on a database other devices may use\n  * back up the database a brain takes from an environment variable\n  * keep the password of a database address that names several hosts\n  * leave out of automatic runs a rules block that was installed once and is gone\n  * check the entry before a version or a tag is made\n\n* **Documentation**\n  * add the 0.43.7 what is new entry\n\n* **Other**\n  * 릴리스 노트·심사 대기열 수정 반영",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "say that a gbrain server is reached through the port instead of Stopped",
+            "show the server's sentence when the brain is under maintenance",
+            "ask before updating gbrain on a database other devices may use",
+            "back up the database a brain takes from an environment variable",
+            "keep the password of a database address that names several hosts",
+            "leave out of automatic runs a rules block that was installed once and is gone",
+            "check the entry before a version or a tag is made"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "add the 0.43.7 what is new entry"
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "릴리스 노트·심사 대기열 수정 반영"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.43.6",
       "project_type": "node",

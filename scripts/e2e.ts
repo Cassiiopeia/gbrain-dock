@@ -16,6 +16,7 @@ import { aiPrograms } from "./e2e-ai-programs.ts";
 import { brainRepair } from "./e2e-brain-repair.ts";
 import { cuts } from "./e2e-cuts.ts";
 import { cutChanges } from "./e2e-cut-changes.ts";
+import { pressedSetup, pressedUndo } from "./e2e-pressed.ts";
 import { removal } from "./e2e-removal.ts";
 import { teamBrain } from "./e2e-team.ts";
 import { documentsInUse } from "./e2e-documents-in-use.ts";
@@ -347,31 +348,35 @@ async function realInstall(): Promise<void> {
   }
 }
 // Windows only, and run beside the others (.github/workflows/e2e.yml)
-if (only?.includes("network-folder")) cases["network-folder"] = () => networkFolder({ sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir });
-if (only?.includes("documents-in-use")) cases["documents-in-use"] = () => documentsInUse({ sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir });
+if (only?.includes("network-folder")) cases["network-folder"] = () => networkFolder(all);
+if (only?.includes("documents-in-use")) cases["documents-in-use"] = () => documentsInUse(all);
 
+const all = { exe, sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir };
 if (flag("--real")) {
   cases.real = realInstall;
   cases.removal = () => removal({ run, check, exe, published: value("--published") && resolve(value("--published")!), previous: value("--previous") && resolve(value("--previous")!), shotsDir: resolve(value("--shots") ?? "shots") });
   // A full disk and power cuts; long, so only when it is asked for (.github/workflows/e2e-cuts.yml)
-  const all = { exe, removeSandbox, configure, install, run, healthy, maintain, stop, check, docsDir };
   if (only?.includes("cuts")) cases.cuts = () => cuts(all);
   if (only?.includes("cut-changes")) cases["cut-changes"] = () => cutChanges(all);
 }
 
 // Needs omp and pi, so it runs only when it is asked for (.github/workflows/e2e-ai-programs.yml)
-if (only?.includes("ai-programs")) cases["ai-programs"] = () => aiPrograms({ sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir });
+if (only?.includes("ai-programs")) cases["ai-programs"] = () => aiPrograms(all);
 // A gbrain of one's own, sessions that are no conversation and updates on a dead network (.github/workflows/e2e-follow-up.yml)
-const all = { exe, sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir };
 if (flag("--real") && only?.includes("own-gbrain")) cases["own-gbrain"] = () => ownGbrain(all);
 if (only?.includes("skipped-sessions")) cases["skipped-sessions"] = () => skippedSessions(all);
 if (only?.includes("update-held")) cases["update-held"] = () => updateHeld(all);
 // Waits a quarter of an hour (.github/workflows/e2e-repair-rests.yml)
-if (only?.includes("repair-rests")) cases["repair-rests"] = () => repairRests({ sandbox, removeSandbox, configure, install, run, healthy, maintain, stop, check, stateDir, docsDir });
+if (only?.includes("repair-rests")) cases["repair-rests"] = () => repairRests(all);
 // Needs the published 0.43.3 program, so it runs only when it is asked for (.github/workflows/e2e-brain-repair.yml)
-if (only?.includes("brain-repair")) cases["brain-repair"] = () => brainRepair({ sandbox, removeSandbox, configure, install, run, stop, check, stateDir, published: resolve(value("--published")!) });
+if (only?.includes("brain-repair")) cases["brain-repair"] = () => brainRepair({ sandbox, removeSandbox, configure, install, run, stop, check, stateDir, published: resolve(value("--published")!), isPressed: flag("--press") });
 // Updates itself from the real release feed, so it runs only when it is asked for (.github/workflows/e2e-update-backup.yml)
 if (only?.includes("update-backup")) cases["update-backup"] = () => updateBackup({ sandbox, removeSandbox, setUpAndUse, run, healthy, check, stateDir });
+
+// They press the program's own buttons in Edge, so they run only when they are asked for (.github/workflows/e2e-released.yml)
+for (const [name, body] of [["pressed-setup", pressedSetup], ["pressed-undo", pressedUndo]] as const) {
+  if (only?.includes(name)) cases[name] = () => body({ exe, removeSandbox, configure, install, run, stop, healthy, maintain, check, stateDir });
+}
 
 let failures = 0;
 if (!existsSync(exe)) throw new Error(`${exe} does not exist: run bun run build first`);

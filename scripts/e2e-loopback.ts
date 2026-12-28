@@ -7,6 +7,8 @@ import { mkdtempSync, openSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+/** Room for what arrives while tcpdump writes: with the system's own small buffer a burst of page files pushed requests out. */
+const BUFFER_KIBIBYTES = "32768";
 const TOKEN_LINE = /^X-GBRAIN-DOCK-Token: *(\S*)/im;
 /** A packet starts with its time and the two ends: `12:00:00.000000 IP 127.0.0.1.52345 > 127.0.0.1.3132: Flags …` */
 const PACKET = /^\d\d:\d\d:\d\d\.\d+ IP 127\.0\.0\.1\.(\d+) > 127\.0\.0\.1\.(\d+): .*$/gm;
@@ -26,7 +28,7 @@ export interface Recording {
 export async function recordLoopback(): Promise<Recording> {
   const file = join(mkdtempSync(join(tmpdir(), "loopback-")), "packets.txt");
   const out = openSync(file, "w");
-  const recorder = spawn("sudo", ["-n", "tcpdump", "-i", process.platform === "darwin" ? "lo0" : "lo", "-n", "-l", "-A", "-s", "0", "tcp"], { stdio: ["ignore", out, "ignore"] });
+  const recorder = spawn("sudo", ["-n", "tcpdump", "-i", process.platform === "darwin" ? "lo0" : "lo", "-n", "-l", "-A", "-s", "0", "-B", BUFFER_KIBIBYTES, "tcp"], { stdio: ["ignore", out, "ignore"] });
   await Bun.sleep(3000);
   return {
     read: (port) => exchanges(readFileSync(file, "latin1"), port),

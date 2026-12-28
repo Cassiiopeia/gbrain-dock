@@ -7,6 +7,7 @@ import { join, relative, sep } from "node:path";
 import { makeCtx } from "../src/core/context.ts";
 import { makeGbrainRunner } from "../src/core/gbrain.ts";
 import { sha256 } from "../src/core/fsutil.ts";
+import { openBrowser } from "./e2e-browser.ts";
 import type { Box, run as runProgram } from "./e2e.ts";
 
 interface Helpers {
@@ -19,6 +20,8 @@ interface Helpers {
   check(condition: unknown, what: string): void;
   stateDir(box: Box): string;
   published: string;
+  /** Press the card's buttons in Edge instead of asking the program directly. */
+  isPressed: boolean;
 }
 
 /** Slugs of the made-up pages; the Korean one is composed (NFC), the way gbrain names it. */
@@ -45,7 +48,7 @@ function decomposeNames(folder: string): void {
   for (const name of readdirSync(folder)) if (name !== name.normalize("NFD")) respell(join(folder, name), join(folder, name.normalize("NFD")));
 }
 
-export async function brainRepair({ sandbox, removeSandbox, configure, install, run, stop, check, stateDir, published }: Helpers): Promise<void> {
+export async function brainRepair({ sandbox, removeSandbox, configure, install, run, stop, check, stateDir, published, isPressed }: Helpers): Promise<void> {
   const tools = sandbox("repairtools");
   try {
     await configure(tools);
@@ -114,12 +117,19 @@ export async function brainRepair({ sandbox, removeSandbox, configure, install, 
         const found = await until("/brain-repair", (data) => data.phase === "found");
         const copy = found.sources[0].to;
         console.log(`    copy before: ${files(copy).filter((name) => name.endsWith(".md")).join(", ")}`);
-        await api("POST", "/brain-repair/check");
+        const page = isPressed ? await openBrowser(stateDir(box), "dashboard") : null;
+        const ask = (action: "check" | "run") => (page ? page.press(`[data-repair="${action}"]:not([disabled])`, `repair-${action}`) : api("POST", `/brain-repair/${action}`));
+        await ask("check");
         const { check: counted } = await until("/brain-repair", (data) => data.check && !data.check.isCounting);
         console.log(`    counted: ${JSON.stringify(counted.counts ?? counted.reason)} ${JSON.stringify(counted.names)}`);
-        await api("POST", "/brain-repair/run");
+        await ask("run");
         const ended = await until("/brain-repair", (data) => ["done", "failed", "putBackFailed"].includes(data.phase));
         console.log(`    done:    ${JSON.stringify(ended.counts ?? {})} ${JSON.stringify(ended.differNames ?? [])}`);
+        if (page) {
+          await page.waitFor('[data-repair="dismiss"]').finally(() => page.shot("repair-done"));
+          console.log(`    the card says: ${await page.text("#dash-brain-repair")}`);
+          await page.close();
+        }
         check(ended.phase === "done", `the repair ends done (${ended.reason ?? ended.phase})`);
         for (const [when, counts, names] of [["the count", counted.counts, counted.names], ["the repair", ended.counts, ended.differNames]] as const) {
           check(counts.differ === 1 && !counts.onlyOld && !counts.stale && names.length === 1 && names[0].endsWith(`/${EDITED}`), `${when} names the one page whose file was typed into, and nothing else`);

@@ -249,6 +249,7 @@ curl -fsSL https://raw.githubusercontent.com/Cassiiopeia/gbrain-dock/main/script
 
 - GBrain-Dock은 자기가 넣은 것만 고치고 지웁니다. 사용자가 만든 연결과 손으로 고친 파일은 건드리지 않습니다.
 - 파일을 바꾸기 전에 `~/.gbrain-dock/backups/`에 백업합니다.
+- gbrain을 업데이트하기 전에 brain을 `~/.gbrain-dock/backups/`에 복사합니다(PostgreSQL이면 덤프). 디스크가 가득 차는 등으로 복사하지 못하면 아무것도 바꾸지 않고 화면에 이유를 알립니다. 이 자동 백업은 최근 두 개만 보관합니다(PostgreSQL은 세 개). 직접 만든 백업은 세지도 지우지도 않습니다. GBrain-Dock 자체의 업데이트는 brain을 건드리지 않습니다.
 - gbrain 서버와 관리 화면은 `127.0.0.1`에서만 열립니다.
 - 키는 출력하거나 로그에 남기지 않습니다. 취약점 제보: [SECURITY.md](SECURITY.md).
 

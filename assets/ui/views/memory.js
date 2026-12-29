@@ -4,6 +4,7 @@
 import { apiFetch, esc, showToast } from "../core.js";
 import { skelCard, emptyCard, errorCard } from "../loader.js";
 import { LOCALE, t } from "../i18n.js";
+import { openOrphans } from "./memory-orphans.js";
 import { dayText, kindChipHtml, openMemoryDetail } from "./memory-detail.js";
 
 const FILTERS = [["all", t("memory.filterAll")], ["worklog", t("memory.filterWorklog")], ["session", t("memory.filterSession")], ["doc", t("memory.filterDoc")], ["note", t("memory.filterNote")], ["fact", t("memory.filterFact")]];
@@ -113,6 +114,7 @@ export function presetMemorySearch(q) {
 export async function renderMemory(root, ctx) {
   const fresh = ctx.frame(`
     <p class="muted mem-intro">${t("memory.intro")}</p>
+    <div class="row"><button class="btn btn-sm" type="button" id="mem-orphans">${t("orphans.open")}</button></div>
     <form class="card mem-search" id="mem-form" role="search">
       <div class="mem-search-row">
         <input id="mem-q" class="input" type="search" placeholder="${t("memory.searchPlaceholder")}" aria-label="${t("memory.searchAria")}" value="${esc(state.q)}">
@@ -137,6 +139,7 @@ export async function renderMemory(root, ctx) {
       results.replaceChildren();
       if (!state.q.trim()) void load(root);
     });
+    root.querySelector("#mem-orphans").addEventListener("click", () => void openOrphans({ onChanged: () => void load(root) }));
     root.querySelector("#mem-form").addEventListener("submit", (event) => {
       event.preventDefault();
       void load(root);

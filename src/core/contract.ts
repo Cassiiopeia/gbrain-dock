@@ -3,8 +3,8 @@ import { errorMessage } from "./errors.ts";
 import type { LeftOutPages } from "./contract-left-out.ts";
 import type { SummarizeProgress } from "./maintenance-progress.ts";
 import type { AddressNotice } from "./database-address.ts";
+import { ORPHAN_ROUTES } from "./contract-orphans.ts";
 export type { AddressNotice };
-
 // CLI JSON contract shared by every command.
 // Every command prints exactly one JSON document on stdout:
 //   { ok, command, code, apply, data?, error?, next? }
@@ -136,7 +136,7 @@ export const ENGINE_ROUTES: EngineRoute[] = [
   { method: "GET", path: "/api/v1/memory", cli: "(search or list what gbrain holds)", body: "?q&filter&offset", data: "MemoryList" },
   { method: "GET", path: "/api/v1/memory/own", cli: "(facts and latest memories of a gbrain used as is)", data: "MemoryHome" },
   { method: "GET", path: "/api/v1/memory/page", cli: "(one stored page)", body: "?slug&source", data: "MemoryPage" },
-  { method: "POST", path: "/api/v1/memory/delete", cli: "(delete one page or fact)", body: "MemoryDeleteRequest", data: "MemoryDeleteResult" },
+  { method: "POST", path: "/api/v1/memory/delete", cli: "(delete one page or fact)", body: "MemoryDeleteRequest", data: "MemoryDeleteResult" }, ...ORPHAN_ROUTES,
   { method: "GET", path: "/api/v1/logs/merged", cli: "(merged log view)", body: "?limit&cursor&order&sources&level&since&until&q", data: "LogPage" },
   { method: "GET", path: "/api/v1/logs/files", cli: "(log file list)", data: "LogFileList" },
   { method: "POST", path: "/api/v1/ui/window/open", cli: "(open the app window)", data: "{ opened: boolean; mode: string; reason: string | null }" },

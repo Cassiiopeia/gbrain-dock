@@ -96,6 +96,7 @@ import viewsLogsFilesJs from "../../assets/ui/views/logs-files.js" with { type: 
 import viewsLogsViewJs from "../../assets/ui/views/logs-view.js" with { type: "text" };
 import viewsMaintenanceStateJs from "../../assets/ui/views/maintenance-state.js" with { type: "text" };
 import viewsMemoryDetailJs from "../../assets/ui/views/memory-detail.js" with { type: "text" };
+import viewsMemoryOrphansJs from "../../assets/ui/views/memory-orphans.js" with { type: "text" };
 import viewsMemoryJs from "../../assets/ui/views/memory.js" with { type: "text" };
 import viewsNavSectionsJs from "../../assets/ui/views/nav-sections.js" with { type: "text" };
 import viewsNextRunJs from "../../assets/ui/views/next-run.js" with { type: "text" };
@@ -248,6 +249,7 @@ export const UI_ASSETS: Record<string, UiAsset> = {
   "/views/logs-view.js": { body: text(viewsLogsViewJs), contentType: JS },
   "/views/maintenance-state.js": { body: text(viewsMaintenanceStateJs), contentType: JS },
   "/views/memory-detail.js": { body: text(viewsMemoryDetailJs), contentType: JS },
+  "/views/memory-orphans.js": { body: text(viewsMemoryOrphansJs), contentType: JS },
   "/views/memory.js": { body: text(viewsMemoryJs), contentType: JS },
   "/views/nav-sections.js": { body: text(viewsNavSectionsJs), contentType: JS },
   "/views/next-run.js": { body: text(viewsNextRunJs), contentType: JS },

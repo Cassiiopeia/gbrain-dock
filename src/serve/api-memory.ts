@@ -1,11 +1,13 @@
 // Engine API routes of the memory screen: search and listing of what gbrain holds, one page's text, and deleting one
-// page or one fact. It goes through the gbrain MCP with the stored MCP token; a gbrain used as is is read through its CLI.
+// page or one fact, and documents whose file is gone. It goes through the gbrain MCP with the stored MCP token; a gbrain used as is is read through its CLI.
 
 import { isBrainDatabaseOff } from "../database/private-server.ts";
 import type { Ctx } from "../core/context.ts";
 import { ok, DockError } from "../core/contract.ts";
 import { brainDir, inspectBrain, isKeywordOnlyBrain } from "../core/brain.ts";
 import { withSavedConfig } from "../core/context.ts";
+import type { OrphanRequest } from "../core/contract-orphans.ts";
+import type { MaintenanceQueue } from "./queue.ts";
 import type { MemoryDeleteRequest, MemoryHome, MemoryItem } from "../core/contract-memory.ts";
 import { errorMessage } from "../core/errors.ts";
 import { makeGbrainRunner, type GbrainRunner } from "../core/gbrain.ts";
@@ -16,6 +18,7 @@ import { isReadThroughCli, makeCliReader } from "../maintenance/mcp-cli.ts";
 import { localMcp } from "../maintenance/mcp-local.ts";
 import { recordSearch } from "../metrics/collect.ts";
 import { deleteMemory, listMemory, parseMemoryQuery, readMemoryPage } from "../maintenance/memory-store.ts";
+import { deleteOrphans, restoreOrphans, scanOrphans } from "../maintenance/orphan-docs.ts";
 import { WRITE_SOURCE } from "../maintenance/memory-text.ts";
 import { body, type RouteHandler } from "./api-system.ts";
 import { isBrainBusy, waitForBrain } from "./brain-holder.ts";
@@ -31,6 +34,18 @@ export interface MemoryRouteDeps {
   fetch?: FetchLike;
   log?: AppLog;
   gbrain?: (ctx: Ctx) => GbrainRunner;
+  /** Deleting and restoring documents needs the brain to itself. */
+  queue?: MaintenanceQueue;
+}
+
+/** Runs gbrain CLI work on documents with the server stopped; refused while other work holds or waits for the brain. */
+async function withBrain<T>(deps: MemoryRouteDeps, label: string, work: (ctx: Ctx, gbrain: GbrainRunner) => Promise<T>): Promise<T> {
+  const ctx = deps.requestCtx(true);
+  if (!deps.queue || isReadThroughCli(ctx)) throw new DockError("gbrain_not_managed", m("orphans.unsupported"));
+  if (isBrainDatabaseOff(ctx)) throw new DockError("gbrain_unreachable", m("database.offByUser"));
+  const { running, queued } = deps.queue.snapshot();
+  if (running || queued.length) throw new DockError("brain_busy", m("api.memory.busyGbrain"));
+  return deps.queue.submit({ kind: "gbrain_cli", label, run: () => work(ctx, (deps.gbrain ?? makeGbrainRunner)(ctx)) }).result;
 }
 
 /** gbrain's answer; a stopped server or a missing token is told in words the screen can show. */
@@ -90,6 +105,17 @@ export function memoryRoutes(deps: MemoryRouteDeps): Record<string, RouteHandler
       const page = await withMcp(deps, (mcp) => readMemoryPage(mcp, slug, url.searchParams.get("source") || WRITE_SOURCE));
       if (!page) throw new DockError("not_found", m("api.memory.gone"));
       return ok("memory", "status", page);
+    },
+    "POST /memory/orphans/scan": async () => ok("memory", "status", await withBrain(deps, "find documents without a file", scanOrphans)),
+    "POST /memory/orphans/delete": async (req) => {
+      const request = await body<OrphanRequest>(req);
+      const result = await withBrain(deps, "delete documents without a file", (ctx, gbrain) => deleteOrphans(ctx, gbrain, request, (line) => deps.log?.info("memory", line)));
+      return ok("memory", "applied", result, { apply: true });
+    },
+    "POST /memory/orphans/restore": async (req) => {
+      const request = await body<OrphanRequest>(req);
+      const result = await withBrain(deps, "restore documents", (ctx, gbrain) => restoreOrphans(ctx, gbrain, request, (line) => deps.log?.info("memory", line)));
+      return ok("memory", "applied", result, { apply: true });
     },
     "POST /memory/delete": async (req) => {
       const request = await body<MemoryDeleteRequest>(req);

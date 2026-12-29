@@ -45,6 +45,9 @@ const kernel32 = lazy(() =>
     GetDriveTypeW: { args: [FFIType.ptr], returns: FFIType.u32 },
     QueryDosDeviceW: { args: [FFIType.ptr, FFIType.ptr, FFIType.u32], returns: FFIType.u32 },
     GetFileAttributesW: { args: [FFIType.ptr], returns: FFIType.u32 },
+    CreateFileW: { args: [FFIType.ptr, FFIType.u32, FFIType.u32, FFIType.ptr, FFIType.u32, FFIType.u32, FFIType.ptr], returns: FFIType.i64 },
+    DeviceIoControl: { args: [FFIType.i64, FFIType.u32, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr], returns: FFIType.i32 },
+    CloseHandle: { args: [FFIType.i64], returns: FFIType.i32 },
   }),
 );
 
@@ -113,6 +116,29 @@ export function fixedDriveRoots(): string[] {
     return [];
   }
 }
+
+/** The bus of the disk under a drive letter (STORAGE_BUS_TYPE: 7 is USB), or null. Needs no administrator. */
+export function driveBusType(letter: string): number | null {
+  try {
+    // Opened for no access at all: enough to ask about the device
+    const handle = kernel32().symbols.CreateFileW(wide(`\\\\.\\${letter}:`), 0, 3, null, 3, 0, null);
+    if (BigInt(handle) === -1n) return null;
+    try {
+      // STORAGE_PROPERTY_QUERY for StorageDeviceProperty; BusType is at byte 28 of the answer
+      const query = Buffer.alloc(12);
+      const out = Buffer.alloc(1024);
+      const returned = Buffer.alloc(4);
+      const ok = kernel32().symbols.DeviceIoControl(handle, 0x2d1400, ptr(query), query.length, ptr(out), out.length, ptr(returned), null);
+      return ok && returned.readUInt32LE(0) >= 32 ? out.readUInt32LE(28) : null;
+    } finally {
+      kernel32().symbols.CloseHandle(handle);
+    }
+  } catch {
+    return null;
+  }
+}
+
+export const isUsbDrive = (letter: string): boolean => driveBusType(letter) === 7;
 
 /** true for a OneDrive placeholder that is not on this PC (reading it would download it). */
 export function isCloudOnly(path: string): boolean {

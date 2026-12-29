@@ -37,6 +37,8 @@ export interface RepairCheck {
   pages?: number;
   /** Pages with a file that says something else than the database. */
   names?: string[];
+  /** The folder copied from is on an external or network drive. */
+  isOldAway?: boolean;
   reason?: string;
 }
 

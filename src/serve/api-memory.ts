@@ -1,5 +1,5 @@
 // Engine API routes of the memory screen: search and listing of what gbrain holds, one page's text, and deleting one
-// page or one fact. It goes through the gbrain MCP with the stored MCP token; a gbrain used as is is read through its CLI.
+// page or one fact, and documents whose file is gone. It goes through the gbrain MCP with the stored MCP token; a gbrain used as is is read through its CLI.
 
 import { isBrainDatabaseOff } from "../database/private-server.ts";
 import type { Ctx } from "../core/context.ts";

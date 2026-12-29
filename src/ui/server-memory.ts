@@ -1,4 +1,4 @@
-// /api/memory* routes of the UI server: search and list what gbrain holds, one page, deleting one item.
+// /api/memory* routes of the UI server: search and list what gbrain holds, one page, deleting one item, documents whose file is gone.
 // Returns the data to answer with, or undefined when the request is not a memory route.
 
 import type { OrphanRequest } from "../core/contract-orphans.ts";

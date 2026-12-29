@@ -244,7 +244,7 @@ export async function deleteOrphans(ctx: Ctx, gbrain: GbrainRunner, request: Orp
   return result;
 }
 
-/** Restores recorded deletions; one gbrain no longer holds is reported and stays listed until its time ends. */
+/** Restores recorded deletions; one gbrain has purged is reported and stays listed until its time ends. */
 export async function restoreOrphans(ctx: Ctx, gbrain: GbrainRunner, request: OrphanRequest, log: (line: string) => void = () => {}): Promise<OrphanResult> {
   const result: OrphanResult = { done: 0, failures: [], isStopped: false };
   let inARow = 0;
@@ -264,7 +264,7 @@ export async function restoreOrphans(ctx: Ctx, gbrain: GbrainRunner, request: Or
       result.done++;
       inARow = 0;
     } catch (e) {
-      // gbrain no longer holds it, or refused: said on the screen, the others go on
+      // Purged by gbrain, or refused: said on the screen, the others go on
       log(`document ${doc.sourceId}:${doc.slug} not restored: ${errorMessage(e)}`);
       result.failures.push({ slug: doc.slug, title: doc.title, reason: m("orphans.restoreFailed") });
       inARow++;

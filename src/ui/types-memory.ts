@@ -1,4 +1,4 @@
-// The part of EngineAdapter behind the memory screen: what gbrain holds, one page's text and deleting one item.
+// The part of EngineAdapter behind the memory screen: what gbrain holds, one page's text, deleting one item, and documents whose file is gone.
 
 import type { OrphanRequest, OrphanResult, OrphanScan } from "../core/contract-orphans.ts";
 import type { MemoryDeleteRequest, MemoryDeleteResult, MemoryHome, MemoryList, MemoryListParams, MemoryPage } from "../core/contract-memory.ts";

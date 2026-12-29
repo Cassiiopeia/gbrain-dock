@@ -18,6 +18,7 @@ import { within } from "../core/source-relocate.ts";
 import { freeBytesAt } from "../uninstall/backup.ts";
 import { gbrainLockProbe, measureFolder, type LockProbe } from "./brain-discovery.ts";
 import { listFiles } from "./brain-import.ts";
+import { planRebuild, rebuild, removeRebuilt } from "./brain-rebuild.ts";
 import { allPages, assertRepairable, changedPages, countLinks, differing, exportPages, findOutsideSources, isLostByCopy, isStillLocalBrain, logFailure, loggedRunner, nameLookup, pageHashes, pageLabel, sameBytes, strayPages } from "./brain-repair-find.ts";
 import { DIFFER_LIST_FILE, NAMES_SHOWN, readRepair, SAVED_FOLDER, UNFINISHED_FOLDER, writeRepair, type RepairCounts, type RepairRecord, type RepairSource, type RepairStep } from "./brain-repair-record.ts";
 
@@ -59,11 +60,26 @@ function spellAs(folder: string, name: string, checked: Set<string>): void {
   }
 }
 
-/** Refuses before anything is written: the old brain open in another program, or too little room. */
-async function refuseUnready(ctx: Ctx, deps: RepairDeps, original: string, sources: RepairSource[]): Promise<void> {
-  if ((await (deps.probe ?? gbrainLockProbe(ctx))(original)).isInUse !== false) throw new Error(m("brainRepair.error.oldInUse", { folder: original }));
+/**
+ * Saves gbrain has taken and not written yet, in the whole brain. A transfer turns them into conflicts and their text
+ * never reaches a page, so nothing is moved while one waits. A count that cannot be read is not taken as none.
+ */
+async function waitingSaves(deps: RepairDeps, ctx: Ctx): Promise<number> {
+  const run = await deps.runner(ctx).run(["sources", "writer", "status", "--json"], { timeoutMs: 300_000 });
+  const queue = (run.json as { queue?: unknown } | null)?.queue;
+  if (run.exitCode !== 0 || !Array.isArray(queue)) throw new Error(`gbrain sources writer status exited ${run.exitCode}`);
+  return queue.reduce((total: number, entry: { count?: unknown }) => total + Number(entry.count ?? 0), 0);
+}
+
+/** Refuses before anything is written: the old brain open in another program, saves still waiting, or too little room. */
+async function refuseUnready(ctx: Ctx, deps: RepairDeps, original: string, sources: RepairSource[], isGone: boolean): Promise<void> {
+  // With the old folder gone the brain to look at is the one in use: nothing else may have it open
+  const looked = isGone ? brainDir(ctx) : original;
+  if ((await (deps.probe ?? gbrainLockProbe(ctx))(looked)).isInUse !== false) throw new Error(m("brainRepair.error.oldInUse", { folder: looked }));
+  const waiting = await waitingSaves(deps, ctx);
+  if (waiting) throw new Error(m("brainRepair.error.savesWaiting", { count: waiting }));
   // The backup and its opened copy, the copied files and the kept ones
-  const needed = 3 * measureFolder(brainDir(ctx)).sizeBytes + 2 * sources.reduce((total, source) => total + measureFolder(source.from).sizeBytes, 0);
+  const needed = 3 * measureFolder(brainDir(ctx)).sizeBytes + 2 * sources.reduce((total, source) => total + measureFolder(isGone ? source.to : source.from).sizeBytes, 0);
   const free = (deps.freeBytes ?? freeBytesAt)(ctx.stateDir);
   if (free !== null && free < needed) throw new Error(m("brainRepair.error.space", { needed: Math.ceil(needed / 1e6), free: Math.floor(free / 1e6) }));
 }
@@ -100,7 +116,7 @@ async function fileDrift(deps: RepairDeps, ctx: Ctx, source: string, names: stri
 const groups = (names: string[]) => Array.from({ length: Math.ceil(names.length / SLUGS_PER_RUN) }, (_, at) => names.slice(at * SLUGS_PER_RUN, (at + 1) * SLUGS_PER_RUN));
 
 /** One source: the old files into the copy, gbrain's transfer, then the database's text over what differs. */
-async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept: string, counts: RepairCounts, names: Set<string>, onStep: (step: RepairStep) => void, onProgress: (done: number, total: number) => void): Promise<void> {
+async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept: string, counts: RepairCounts, names: Set<string>, onStep: (step: RepairStep) => void, onProgress: (done: number, total: number) => void, isGone: boolean): Promise<void> {
   const gbrain = deps.runner(ctx);
   onStep("read");
   const before = await exportPages(gbrain, ctx, source.id);
@@ -148,8 +164,10 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
   for (const name of await strayPages(gbrain, source.id, before, source.to)) {
     keep(join(source.to, name), join(kept, source.id, name));
     rmSync(join(source.to, name));
+    // A folder rebuilt from the copy has no file of its own: these are pages deleted since
+    if (isGone) counts.stale++;
     // Counted as before the repair
-    if (!inBoth.has(name)) counts.onlyOld++;
+    else if (!inBoth.has(name)) counts.onlyOld++;
   }
   // Every page is compared here; gbrain then writes the database's text over each file that does not say it
   const different = differing(before, source.to);
@@ -218,6 +236,15 @@ export async function putBrainBack(ctx: Ctx, deps: RepairDeps, record: RepairRec
   }
 }
 
+/** Removes the temporary folder of a repair, as far as it is still what was made; the record says what stays. */
+export function removeMade(ctx: Ctx, record: RepairRecord): RepairRecord {
+  if (!record.made) return record;
+  const left = removeRebuilt(record.made);
+  const cleared: RepairRecord = { ...record, left: left || undefined, made: left ? record.made : undefined };
+  writeRepair(ctx, cleared);
+  return cleared;
+}
+
 /** After a failure or a cut: the brain is put back and the record says which of the two states is left. */
 export async function endUnfinished(ctx: Ctx, deps: RepairDeps, reason: string): Promise<RepairRecord> {
   deps = logged(ctx, deps);
@@ -243,7 +270,8 @@ export async function endUnfinished(ctx: Ctx, deps: RepairDeps, reason: string):
     }
   }
   writeRepair(ctx, ended);
-  return ended;
+  // Only once the brain is back: until then the folder may be what a source is bound to
+  return ended.phase === "failed" && ended.made ? removeMade(ctx, ended) : ended;
 }
 
 /** The whole repair. Always ends with the record saying done, failed (brain as before) or putBackFailed. */
@@ -252,9 +280,9 @@ export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: Repai
   const plain = deps;
   deps = logged(ctx, deps);
   const gbrain = deps.runner(ctx);
-  let record: RepairRecord = { ...readRepair(ctx)!, phase: "running", step: "backup", isChanging: false, reason: undefined, saved: undefined, isSavedUnknown: undefined, differNames: undefined, differTotal: undefined };
+  let record: RepairRecord = { ...readRepair(ctx)!, phase: "running", step: "backup", isChanging: false, reason: undefined, saved: undefined, isSavedUnknown: undefined, differNames: undefined, differTotal: undefined, goneFrom: undefined, refused: undefined, left: undefined };
   const step = (next: RepairStep) => {
-    record = { ...record, step: next, progress: undefined, isChanging: record.isChanging || next === "copy" };
+    record = { ...record, step: next, progress: undefined, isChanging: record.isChanging || next === "copy" || next === "rebuild" };
     // Written before the step runs
     writeRepair(ctx, record);
     onStep(next);
@@ -262,10 +290,12 @@ export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: Repai
   try {
     step("backup");
     // Looked up again: the folders may have changed since they were shown
-    const found = await findOutsideSources(ctx, gbrain);
+    const found = await findOutsideSources(ctx, gbrain, record.made);
     if (!found || found === "unreachable") throw new Error(m("brainRepair.error.gone"));
-    record = { ...record, sources: found.sources, hasUnreachable: found.hasUnreachable };
-    await refuseUnready(ctx, deps, found.original, found.sources);
+    record = { ...record, sources: found.sources, hasUnreachable: found.hasUnreachable, goneFrom: found.goneFrom, refused: found.refused };
+    if (found.refused) throw new Error(m(`brainRepair.refused.${found.refused}`, { folder: found.original }));
+    const isGone = found.goneFrom !== undefined;
+    await refuseUnready(ctx, deps, found.original, found.sources, isGone);
     const backup = await createBackup(ctx, { runner: deps.runner, runJob: (_label, run) => run() });
     // The way back has to hold the pages themselves, not only as many of them
     if (pageHashes(await backupPages(ctx, deps, backup.name)) !== pageHashes(await allPages(gbrain, ctx))) throw new Error(m("brainRepair.error.backupDiffers"));
@@ -279,7 +309,22 @@ export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: Repai
       writeRepair(ctx, record);
     };
     const names = new Set<string>();
-    for (const source of found.sources) await moveSource(ctx, deps, source, kept, counts, names, step, progress);
+    if (isGone) {
+      // Written down before anything is made
+      record = { ...record, made: record.made ?? planRebuild(brainDir(ctx), found.original, found.sources.map((source) => source.from)) };
+      step("rebuild");
+      rebuild(brainDir(ctx), record.made!, (made) => writeRepair(ctx, (record = { ...record, made })));
+      for (const { id } of found.sources) {
+        const rebound = await rebindSource(gbrain, id);
+        if (rebound.outcome === "failed") throw new Error(`${id}: ${rebound.detail}`);
+      }
+    }
+    for (const source of found.sources) await moveSource(ctx, deps, source, kept, counts, names, step, progress, isGone);
+    // Asked, not tried with a save: each source is now written in the brain's own folder
+    for (const source of isGone ? found.sources : []) {
+      const bound = await sourceFolderOf(gbrain, source.id);
+      if (bound !== null && within(brainDir(ctx), bound) === null) throw new Error(`${source.id}: still written in ${bound}`);
+    }
     record.counts = counts;
     if (names.size) {
       const all = [...names].sort();
@@ -287,8 +332,9 @@ export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: Repai
       record = { ...record, differNames: all.slice(0, NAMES_SHOWN), differTotal: all.length };
     }
     record = { ...record, phase: "done", step: undefined, progress: undefined, isChanging: false };
+    // Done before the temporary folder is removed: a cut there undoes nothing, the next start removes the rest
     writeRepair(ctx, record);
-    return record;
+    return removeMade(ctx, record);
   } catch (error) {
     // Ends in a state the screen can say: the brain as before, or the button that puts it back
     return endUnfinished(ctx, plain, error instanceof Error ? error.message : String(error));

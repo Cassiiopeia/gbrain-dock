@@ -13,9 +13,11 @@ import { listSourceIds } from "../core/brain-rebind.ts";
 import { m } from "../core/i18n.ts";
 import { redactText } from "../core/redact.ts";
 import { listFolders, within } from "../core/source-relocate.ts";
+import { gbrainVersion } from "../backup/create.ts";
+import { goneOriginal, isProvenCopy, isTestedForRebuild } from "./brain-rebuild.ts";
 import { listFiles, LEDGER_FILE_NAME } from "./brain-import.ts";
 import { IMPORT_FOLDER_NAME } from "./brain-repoint.ts";
-import type { RepairCounts, RepairSource } from "./brain-repair-record.ts";
+import type { RebuiltFolder, RepairCounts, RepairRefusal, RepairSource } from "./brain-repair-record.ts";
 import { isDockBrainHome } from "./dock-brain-home.ts";
 
 /**
@@ -113,26 +115,52 @@ function originalOf(folder: string, copy: string): string | null {
   return existsSync(join(found.original, "config.json")) ? found.original : null;
 }
 
-export async function findOutsideSources(ctx: Ctx, gbrain: GbrainRunner): Promise<{ original: string; sources: RepairSource[]; hasUnreachable: boolean } | "unreachable" | null> {
+export interface Outside {
+  original: string;
+  sources: RepairSource[];
+  hasUnreachable: boolean;
+  /** The folder is gone for good: it is made again for the moment of the repair. */
+  goneFrom?: string;
+  refused?: RepairRefusal;
+}
+
+/** `made`: the temporary folder of an earlier try, which is no sign that the old brain is back. */
+export async function findOutsideSources(ctx: Ctx, gbrain: GbrainRunner, made?: RebuiltFolder): Promise<Outside | "unreachable" | null> {
   const copy = brainDir(ctx);
   const ledger = readJsonObject(join(ctx.stateDir, IMPORT_FOLDER_NAME, LEDGER_FILE_NAME));
   const imported = ledger.state === "ok" && typeof ledger.value.source === "string" ? ledger.value.source : null;
   let original: string | null = null;
-  let isUnreachable = false;
+  const missing: { id: string; folder: string }[] = [];
+  let goneFrom: string | undefined;
+  let refused: RepairRefusal | undefined;
   const sources: RepairSource[] = [];
   for (const { id, folder } of await listFolders(gbrain)) {
     if (within(copy, folder) !== null) continue;
     // A drive that is not connected may be the old brain's: it is looked at again at a later start
-    if (!existsSync(folder)) {
-      isUnreachable = true;
+    const ours = made && within(made.container, folder) !== null ? { original: made.container, refused: null } : null;
+    const gone = ours ?? (existsSync(folder) ? null : goneOriginal(ctx, copy, folder));
+    if (!gone && !existsSync(folder)) {
+      missing.push({ id, folder });
       continue;
     }
-    const found = imported && within(imported, folder) !== null ? imported : originalOf(folder, copy);
+    const found = gone ? gone.original : imported && within(imported, folder) !== null ? imported : originalOf(folder, copy);
     if (!found || (original && resolve(found) !== resolve(original))) continue;
     original = found;
+    if (gone) {
+      goneFrom = found;
+      refused ??= gone.refused ?? undefined;
+    }
     sources.push({ id, from: folder, to: join(copy, within(found, folder)!) });
   }
-  return original ? { original, sources, hasUnreachable: isUnreachable } : isUnreachable ? "unreachable" : null;
+  // A source outside `content` (a docs folder's own) went with the old brain: it is made again with the others
+  let isUnreachable = false;
+  for (const { id, folder } of missing) {
+    const at = goneFrom === undefined ? null : within(goneFrom, folder);
+    if (at !== null && isProvenCopy(copy, goneFrom!, folder)) sources.push({ id, from: folder, to: join(copy, at) });
+    else isUnreachable = true;
+  }
+  if (goneFrom && !refused && !isTestedForRebuild(await gbrainVersion(gbrain))) refused = "version";
+  return original ? { original, sources, hasUnreachable: isUnreachable, goneFrom, refused } : isUnreachable ? "unreachable" : null;
 }
 
 /** Page files as gbrain writes them from the database, by their path inside the source folder. */
@@ -275,13 +303,15 @@ export function isOnDriveThatCanGo(ctx: Ctx, folder: string): boolean {
   }
 }
 
-export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<{ counts: RepairCounts; pages: number; names: string[]; isOldAway: boolean }> {
+export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[], isGone = false): Promise<{ counts: RepairCounts; pages: number; names: string[]; isOldAway: boolean }> {
   assertRepairable(ctx);
   gbrain = loggedRunner(ctx, gbrain);
   const names = new Set<string>();
   let total = 0;
   const counts: RepairCounts = { files: 0, differ: 0, onlyOld: 0, stale: 0, links: 0 };
-  for (const source of sources) {
+  for (const listed of sources) {
+    // What is rebuilt from the copy holds the copy's files
+    const source = isGone ? { ...listed, from: listed.to } : listed;
     const pages = await exportPages(gbrain, ctx, source.id);
     total += pages.size;
     counts.links += countLinks(source.from);

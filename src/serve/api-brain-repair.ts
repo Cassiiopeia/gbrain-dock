@@ -34,7 +34,7 @@ export function brainRepairRoutes(deps: BrainRepairRouteDeps): Record<string, Ro
     check = { isCounting: true };
     const job = startAction(ctx, "brain.repair-count", {});
     void deps
-      .runJob("check what a repair of the copied brain would do", () => withRepairNotice(() => countRepair(ctx, makeGbrainRunner(ctx), record.sources!)))
+      .runJob("check what a repair of the copied brain would do", () => withRepairNotice(() => countRepair(ctx, makeGbrainRunner(ctx), record.sources!, record.goneFrom !== undefined)))
       .then((found) => {
         check = { isCounting: false, ...found };
         job.done();

@@ -28,6 +28,7 @@ export function mapFolderEntries(statuses: DocsFolderStatus[]): DocsFolderEntry[
       ...(target.error ? { error: redactText(target.error) } : {}),
       ...(target.isUnreadable ? { isUnreadable: true } : {}),
       ...(target.reason ? { reason: target.reason } : {}),
+      ...(target.leftOutPages ? { leftOutPages: target.leftOutPages } : {}),
     }));
     const counts = folders.map((folder) => folder.docCount).filter((count): count is number => count !== null);
     const times = folders.map((folder) => folder.lastIndexedAt).filter((time): time is string => !!time).sort();

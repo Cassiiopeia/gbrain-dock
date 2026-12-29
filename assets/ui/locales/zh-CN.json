@@ -608,6 +608,8 @@
   "folders.ingestFeature": "文档索引(ingest)",
   "folders.ingestStarted": "已开始索引,将在后台进行。",
   "folders.missingHint": "此电脑上没有该文件夹(可能尚未创建,或已被移动或删除)。文件夹出现后会自动索引;如不再使用,请从列表中移除。",
+  "folders.leftOutPages": "已排除文件夹中的 {count} 个文档已在大脑中。未删除。",
+  "folders.leftOutPagesAtLeast": "已排除文件夹中至少有 {count} 个文档已在大脑中。未删除。",
   "folders.noFolders": "尚未登记文档文件夹。",
   "folders.noWildcardMatch": "暂无与该模式匹配的文件夹。",
   "folders.notIndexedYet": "尚未索引",

@@ -19,6 +19,16 @@ function oldFolder(record: RepairRecord): string | null {
   return from ? (brainFolderOf(from)?.original ?? from) : null;
 }
 
+/** What gbrain says is long and in English: one plain sentence here, what it said is in the log. */
+function causeLine(reason: string): string {
+  // A failed put-back adds its own reason after the first one
+  const lines = reason.split(" · ").map((part) => {
+    if (part.includes("inode or birth time")) return m("brainRepair.causeRestored");
+    return / exited \d+/.test(part) ? m("brainRepair.causeGbrain") : m("brainRepair.cause", { reason: part });
+  });
+  return [...new Set(lines)].join(" ");
+}
+
 const button = (id: BrainRepairCard["buttons"][number]["id"], key: string) => ({ id, label: m(`brainRepair.${key}`) });
 
 export function brainRepairCard(record: RepairRecord & { check?: RepairCheck | null }, isAsking = false): BrainRepairCard | null {
@@ -28,7 +38,7 @@ export function brainRepairCard(record: RepairRecord & { check?: RepairCheck | n
   const away = record.hasUnreachable ? m("brainRepair.unreachable") : null;
   const keptIn = record.kept ? m("brainRepair.kept", { kept: record.kept }) : null;
   const card = (lines: (string | null)[], buttons: BrainRepairCard["buttons"]): BrainRepairCard => ({ title: m(`brainRepair.title.${phase}`), lines: lines.filter((line): line is string => !!line), buttons, isError: phase === "failed" || phase === "putBackFailed", isRunning: phase === "running" });
-  const cause = record.reason ? m("brainRepair.cause", { reason: record.reason }) : null;
+  const cause = record.reason ? causeLine(record.reason) : null;
   const retry = [button("check", "retry"), button("later", "later")];
   const refused = record.refused ? m(`brainRepair.refused.${record.refused}`, { folder: record.goneFrom ?? "" }) : null;
   const gone = record.goneFrom ? m("brainRepair.gone", { folder: record.goneFrom }) : null;
@@ -48,7 +58,7 @@ export function brainRepairCard(record: RepairRecord & { check?: RepairCheck | n
 function asking(check: RepairCheck, card: (lines: (string | null)[], buttons: BrainRepairCard["buttons"]) => BrainRepairCard, goneFrom?: string): BrainRepairCard {
   const cancel = button("cancel", "cancel");
   if (check.isCounting) return { ...card([m("brainRepair.counting")], [cancel]), isRunning: true };
-  if (!check.counts) return card([m("brainRepair.cause", { reason: check.reason ?? "" })], [button("check", "retry"), cancel]);
+  if (!check.counts) return card([causeLine(check.reason ?? "")], [button("check", "retry"), cancel]);
   const { counts } = check;
   const minutes = repairMinutes(check.pages ?? 0);
   return card(

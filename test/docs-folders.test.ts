@@ -13,7 +13,7 @@ describe("migrateDocsConfig", () => {
     const ctx = tempCtx({ config: { docsFolders: ["D:/docs"], ingest: { source: "common", copyDocsRoots: ["D:/wt/*/docs"], copyDocsTarget: "D:/docs/copy" } } });
     expect(ctx.config.docsFolders.map((entry) => entry.path)).toEqual(["D:/docs", "D:/wt/*/docs"]);
     const saved = JSON.parse(readFileSync(configPath(ctx.stateDir), "utf8"));
-    expect(saved.docsFolders[0]).toEqual({ path: "D:/docs", source: "common", extensions: [".md"], exclude: ["copy"] });
+    expect(saved.docsFolders[0]).toEqual({ path: "D:/docs", source: "common", extensions: [".md"], exclude: ["copy"], copyFolder: "D:/docs/copy" });
     expect(saved.ingest).toEqual({ source: "common" });
     expect(JSON.parse(readFileSync(`${configPath(ctx.stateDir)}.pre-docs-folders`, "utf8")).ingest.copyDocsTarget).toBe("D:/docs/copy");
   });

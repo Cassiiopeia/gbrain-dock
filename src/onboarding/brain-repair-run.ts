@@ -19,7 +19,7 @@ import { freeBytesAt } from "../uninstall/backup.ts";
 import { gbrainLockProbe, measureFolder, type LockProbe } from "./brain-discovery.ts";
 import { listFiles } from "./brain-import.ts";
 import { planRebuild, rebuild, removeRebuilt } from "./brain-rebuild.ts";
-import { allPages, assertRepairable, changedPages, countLinks, differing, exportPages, findOutsideSources, isLostByCopy, isStillLocalBrain, nameLookup, pageHashes, pageLabel, strayPages } from "./brain-repair-find.ts";
+import { allPages, assertRepairable, changedPages, countLinks, differing, exportPages, findOutsideSources, isLostByCopy, isStillLocalBrain, logFailure, loggedRunner, nameLookup, pageHashes, pageLabel, sameBytes, strayPages } from "./brain-repair-find.ts";
 import { DIFFER_LIST_FILE, NAMES_SHOWN, readRepair, SAVED_FOLDER, UNFINISHED_FOLDER, writeRepair, type RepairCounts, type RepairRecord, type RepairSource, type RepairStep } from "./brain-repair-record.ts";
 
 export interface RepairDeps {
@@ -90,6 +90,8 @@ async function fileDrift(deps: RepairDeps, ctx: Ctx, source: string, names: stri
   const run = await deps.runner(ctx).run(args, { timeoutMs: 1_800_000 });
   const result = (run.json as { results?: Drift[] } | null)?.results?.[0];
   if (run.exitCode !== 0 || !result || result.failed.length) {
+    // A command that exited 0 is not logged by the runner
+    if (run.exitCode === 0) logFailure(ctx, args, run);
     let said = (run.stderr.trim() || run.stdout.trim()).split(/\r?\n/).slice(-2).join(" | ");
     // The reason goes into the app's log: no page names there
     for (const slug of slugs.filter((part) => part !== "--slug").sort((a, b) => b.length - a.length)) said = said.replaceAll(slug, "<page>");
@@ -115,6 +117,8 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
   const copied = new Set(listFiles(source.to, () => false).map((path) => relative(source.to, path)));
   const checked = new Set<string>();
   const pageOf = nameLookup(before.keys(), source.to);
+  // What the copy already had just as the old folder has it: not a file only the old folder has
+  const inBoth = new Set<string>();
   for (const [at, name] of olds.entries()) {
     if (!copied.has(name)) spellAs(source.to, name, checked);
     const page = pageOf(name) ?? name;
@@ -123,6 +127,7 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
       counts.differ++;
       if (name.endsWith(".md")) names.add(pageLabel(source.id, page));
     }
+    if (sameBytes(join(source.from, name), join(source.to, name))) inBoth.add(name);
     mkdirSync(dirname(join(source.to, name)), { recursive: true });
     cpSync(join(source.from, name), join(source.to, name));
     if ((at + 1) % PROGRESS_EVERY === 0 || at + 1 === olds.length) onProgress(at + 1, olds.length);
@@ -147,7 +152,9 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
     keep(join(source.to, name), join(kept, source.id, name));
     rmSync(join(source.to, name));
     // A folder rebuilt from the copy has no file of its own: these are pages deleted since
-    counts[isGone ? "stale" : "onlyOld"]++;
+    if (isGone) counts.stale++;
+    // Counted as before the repair
+    else if (!inBoth.has(name)) counts.onlyOld++;
   }
   // Every page is compared here; gbrain then writes the database's text over each file that does not say it
   const different = differing(before, source.to);
@@ -193,6 +200,9 @@ async function keepSaved(ctx: Ctx, deps: RepairDeps, record: RepairRecord): Prom
   return pages.length;
 }
 
+/** The same dependencies, with every gbrain command that fails logged. */
+const logged = (ctx: Ctx, deps: RepairDeps): RepairDeps => ({ ...deps, runner: (of) => loggedRunner(ctx, deps.runner(of)) });
+
 /** Puts the brain back as the backup of this repair has it. What was there is kept, never deleted; safe to run again. */
 export async function putBrainBack(ctx: Ctx, deps: RepairDeps, record: RepairRecord): Promise<void> {
   const saved = join(backupFolder(ctx, record.backup!), BRAIN_PART);
@@ -224,6 +234,7 @@ export function removeMade(ctx: Ctx, record: RepairRecord): RepairRecord {
 
 /** After a failure or a cut: the brain is put back and the record says which of the two states is left. */
 export async function endUnfinished(ctx: Ctx, deps: RepairDeps, reason: string): Promise<RepairRecord> {
+  deps = logged(ctx, deps);
   const record = readRepair(ctx)!;
   const ended: RepairRecord = { ...record, phase: "failed", isChanging: false, step: undefined, reason };
   if (record.isChanging) {
@@ -253,6 +264,8 @@ export async function endUnfinished(ctx: Ctx, deps: RepairDeps, reason: string):
 /** The whole repair. Always ends with the record saying done, failed (brain as before) or putBackFailed. */
 export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: RepairStep) => void = () => {}): Promise<RepairRecord> {
   assertRepairable(ctx);
+  const plain = deps;
+  deps = logged(ctx, deps);
   const gbrain = deps.runner(ctx);
   let record: RepairRecord = { ...readRepair(ctx)!, phase: "running", step: "backup", isChanging: false, reason: undefined, saved: undefined, isSavedUnknown: undefined, differNames: undefined, differTotal: undefined, goneFrom: undefined, refused: undefined, left: undefined };
   const step = (next: RepairStep) => {
@@ -311,6 +324,6 @@ export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: Repai
     return removeMade(ctx, record);
   } catch (error) {
     // Ends in a state the screen can say: the brain as before, or the button that puts it back
-    return endUnfinished(ctx, deps, error instanceof Error ? error.message : String(error));
+    return endUnfinished(ctx, plain, error instanceof Error ? error.message : String(error));
   }
 }

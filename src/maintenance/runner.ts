@@ -18,7 +18,8 @@ import { join } from "node:path";
 import type { MaintenanceQueue } from "../serve/queue.ts";
 import { embedProgress, progressText } from "./progress-eta.ts";
 import { unreadableText } from "./folder-read.ts";
-import { changedTargets, EMBED_ARGS, ingestTargets, maintenanceLogPath, markFailed, markImported, markUnchanged, markUnreadable, runCliStep, runImportStep } from "./ingest.ts";
+import { changedTargets, EMBED_ARGS, ingestTargets, maintenanceLogPath, markFailed, markImported, markUnchanged, markUnreadable, runCliStep } from "./ingest.ts";
+import { hasLeftOut, importFolder, noteLeftOutPages } from "./left-out-pages.ts";
 import type { McpClient } from "./mcp-client.ts";
 import { nextRunAt } from "./schedule.ts";
 import { ensureSources } from "./sources.ts";
@@ -228,7 +229,7 @@ export class MaintenanceRunner {
       step.result = "skipped";
       step.detail = plan.unchanged.length ? m("runner.noChanges", { count: plan.unchanged.length }) : m("runner.noFolders");
     }
-    if (!plan.changed.length && !steps.has("embed")) return;
+    if (!plan.changed.length && !steps.has("embed") && !hasLeftOut(plan)) return;
 
     const { importTimeoutMinutes, embedTimeoutMinutes, stallMinutes } = ctx.config.ingest;
     const stallMs = stallMinutes * 60_000;
@@ -249,10 +250,8 @@ export class MaintenanceRunner {
         for (const target of plan.changed) {
           if (signal?.aborted) break;
           const step = pushStep(run, "import");
-          const importOnce = () => runImportStep(ctx.config, target, (args) => runCliStep(this.gbrain, "import", args, importTimeoutMinutes * 60_000, logPath, ctx.now, undefined, stallMs, signal));
-          let outcome = await importOnce();
-          // A failure that is neither a timeout nor a stop by the user is often transient (the brain was still starting or stopping), so it gets one more try.
-          if (!outcome.ok && !outcome.counts && outcome.result !== "timeout" && outcome.result !== "cancelled") outcome = await importOnce();
+          const outcome = await importFolder(ctx, run.issues, step, target, (args) => runCliStep(this.gbrain, "import", args, importTimeoutMinutes * 60_000, logPath, ctx.now, undefined, stallMs, signal));
+          if (!outcome) continue;
           Object.assign(step, stepView(outcome), { detail: `${target.source}: ${target.folder}${outcome.detail ? ` (${outcome.detail})` : ""}` });
           importedFiles += (outcome.counts?.imported ?? 0) + (outcome.counts?.unchanged ?? 0);
           // The report counts what was read; what was not is the reason to show, unless the import itself broke
@@ -271,6 +270,7 @@ export class MaintenanceRunner {
           // Only the engine's own output comes without the step name; the screen tells it apart from the other issue lines by this mark
           if (outcome.issue) run.issues.push(outcome.issue.startsWith("import") ? outcome.issue : `import output: ${outcome.issue}`);
         }
+        if (steps.has("import")) await noteLeftOutPages(ctx, this.gbrain, plan, signal, this.log);
         if (steps.has("embed") && !signal?.aborted) {
           const step = pushStep(run, "embed");
           const embedStarted = Date.now();

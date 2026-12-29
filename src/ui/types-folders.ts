@@ -1,5 +1,7 @@
 // The documents-folder part of the UI types: a registered folder with its state, and adding several at once.
 
+import type { LeftOutPages } from "../core/contract-left-out.ts";
+
 export type DocsFolderState = "idle" | "indexing" | "error" | "missing";
 
 /** One folder on disk: a plain entry's own folder, or one folder a "*" entry expands to. */
@@ -17,6 +19,8 @@ export interface DocsSubfolder {
   reason?: string;
   /** Documents changed since the last import. */
   changed?: boolean;
+  /** Pages in the brain from left-out subfolders. */
+  leftOutPages?: LeftOutPages;
 }
 
 /** A registered docs folder (config.docsFolders entry) with its state summed over its folders. */

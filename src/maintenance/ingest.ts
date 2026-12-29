@@ -338,14 +338,15 @@ export async function runCliStep(
     // A refused write needs a next step the person can take, not the engine's wording
     const isCapacityRefused = WRITE_CAPACITY_REFUSAL.test(`${run.stdout}${run.stderr}`);
     // Who has the brain is said in words: gbrain's text names a process to end
-    const taken = takenReason(output);
+    // Only when nothing was imported at all: with counts, the other files' own reasons are what matters
+    const taken = counts ? null : takenReason(output);
     const issue = isCapacityRefused ? m("ingest.capacity", { failed: counts?.failed ?? 0 }) : taken ? taken.sentence : detail || "import: " + run.exitCode;
     return { name, result: "failed", seconds: seconds(), detail: null, ok: false, counts, issue, isCapacityRefused };
   }
   if (run.exitCode !== 0) {
     // Embed failure reason: shown in words, raw output stays in the log
     const reason = name === "embed" ? explainFailure(embedErrorLine(run.stderr, run.stdout)) : null;
-    // A brain that is taken is not something a setting changes: the step counts as interrupted
+    // A brain that is taken is not something a setting changes: the step stays one that resumes
     const isReasonKnown = reason !== null && reason.code !== "unknown" && !reason.code.startsWith("brain_");
     const issue = isReasonKnown ? `${EMBED_BLOCKED_PREFIX}${reason.text}. ${reason.hint}` : `${name}${m("ingest.03", { exitCode: run.exitCode })}`;
     return { name, result: `exit ${run.exitCode}`, seconds: seconds(), detail: isReasonKnown ? reason.text : null, ok: false, issue };

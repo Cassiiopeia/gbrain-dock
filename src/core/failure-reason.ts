@@ -22,13 +22,15 @@ interface Rule {
   kind: FailureKind;
 }
 
+// gbrain refusing a call: only the shape of an error, since its notices and file names hold the same words.
+// Another gbrain process has the brain open and has to be closed; the other two clear by themselves.
+const BRAIN_IN_USE = /(?:Error \[|"code":\s*")pglite_busy\b/;
+const BRAIN_BUSY = /(?:Error \[|"code":\s*")(?:writer_busy|lock_busy)\b/;
+
 /** The first matching rule wins, so a specific rule sits before a general one. Texts: locale keys failure.<code>.text and failure.<code>.hint. */
 const RULES: Rule[] = [
   { code: "retention", pattern: /^(?:retention cleanup|original cleanup):/i, kind: "other" },
   { code: "write_pending", pattern: /write_pending/, kind: "other" },
-  // Another gbrain process has the brain open: it has to be closed. The other two clear by themselves.
-  { code: "brain_in_use", pattern: /\bpglite_busy\b/, kind: "other" },
-  { code: "brain_busy", pattern: /\b(?:writer_busy|lock_busy)\b/, kind: "other" },
   { code: "mcp_auth", pattern: /gbrain [\w-]+ HTTP (?:401|403)\b/, kind: "other" },
   { code: "dimension", pattern: /dim(?:ension)? mismatch/i, kind: "other" },
   { code: "model_missing", pattern: /model ['"]?[\w./:-]+['"]? not found/i, kind: "other" },
@@ -45,6 +47,9 @@ const RULES: Rule[] = [
   { code: "unreadable", pattern: /ENOENT|EBUSY|EISDIR|no such file|JSON Parse|Unexpected (?:token|end|EOF)|SyntaxError/i, kind: "other" },
   // The model server answered an embedding request with something no rule above names
   { code: "embed_refused", pattern: /\[embed\([^\]]*\)\]/, kind: "other" },
+  // Last, so that another reason in the same output is the one that is said
+  { code: "brain_in_use", pattern: BRAIN_IN_USE, kind: "other" },
+  { code: "brain_busy", pattern: BRAIN_BUSY, kind: "other" },
 ];
 
 const UNKNOWN_CODE = "unknown";
@@ -69,12 +74,16 @@ export function actionFor(kind: FailureKind): string {
   return reasonTexts(rule?.code ?? UNKNOWN_CODE).hint;
 }
 
-/** A run that could not have the brain: gbrain's own code for it, or the sentence made from it that a run kept. */
-export function takenReason(raw: string): { code: string; sentence: string } | null {
-  const found = explainFailure(raw).code;
-  for (const code of ["brain_in_use", "brain_busy"]) {
-    const sentence = `${m(`failure.${code}.text`)}. ${m(`failure.${code}.hint`)}`;
-    if (found === code || raw.includes(sentence)) return { code, sentence };
-  }
-  return null;
+function taken(code: "brain_in_use" | "brain_busy"): { code: string; sentence: string } {
+  return { code, sentence: `${m(`failure.${code}.text`)}. ${m(`failure.${code}.hint`)}` };
+}
+
+/** gbrain's answer when a run could not have the brain, whatever else the output holds. */
+export function takenReason(output: string): { code: string; sentence: string } | null {
+  return BRAIN_IN_USE.test(output) ? taken("brain_in_use") : BRAIN_BUSY.test(output) ? taken("brain_busy") : null;
+}
+
+/** The sentence a run kept for it. Raw output kept as the reason (some files failed) is not read as this. */
+export function keptTakenReason(text: string): { code: string; sentence: string } | null {
+  return [taken("brain_in_use"), taken("brain_busy")].find(({ sentence }) => text.includes(sentence)) ?? null;
 }

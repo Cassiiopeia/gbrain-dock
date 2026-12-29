@@ -399,7 +399,7 @@
   "memory.timeline": "타임라인",
   "memory.alreadyGone": "이미 지워졌거나 없는 항목입니다.",
   "memory.readOnly": "문서 폴더의 문서는 여기서 지울 수 없습니다.",
-  "memory.readOnlyHint": "폴더를 목록에서 빼도 지워지지 않습니다. 아직 Dock 에서 지우는 방법이 없습니다.",
+  "memory.readOnlyHint": "폴더를 목록에서 빼도 지워지지 않습니다. 아직 Dock에서 지우는 방법이 없습니다.",
   "memory.sessionTool": "도구 {tool}",
   "progress.import": "문서 색인 · 가져오기",
   "progress.embed": "문서 색인 · 의미 검색 준비",

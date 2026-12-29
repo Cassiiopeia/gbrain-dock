@@ -919,7 +919,7 @@
   "memoryDetail.noBody": "보여 줄 본문이 없습니다.",
   "memoryDetail.openDocIndex": "문서 색인 열기",
   "memoryDetail.keptAsIs": "gbrain을 '그대로 쓰기'로 두어 여기서는 지우지 않습니다.",
-  "memoryDetail.readOnlyText": "문서 폴더에서 가져온 문서입니다. 그 폴더를 목록에서 빼거나 원본 파일을 지워도 없어지지 않고, 브레인에 남아 검색됩니다. 아직 Dock 에서 지우는 방법이 없습니다.",
+  "memoryDetail.readOnlyText": "문서 폴더에서 가져온 문서입니다. 그 폴더를 목록에서 빼거나 원본 파일을 지워도 없어지지 않고, 브레인에 남아 검색됩니다. 아직 Dock에서 지우는 방법이 없습니다.",
   "memoryDetail.readOnlyTitle": "아직 여기서는 지울 수 없습니다",
   "memoryDetail.truncated": "본문이 길어 앞부분만 보여 줍니다.",
   "nav.dashboard": "상태 대시보드",

@@ -1,8 +1,8 @@
 // The dashboard card for a copied brain that still writes into the folder it was copied from.
 
-import { join, sep } from "node:path";
+import { join } from "node:path";
 import { m } from "../core/i18n.ts";
-import { repairMinutes } from "../onboarding/brain-repair-find.ts";
+import { brainFolderOf, repairMinutes } from "../onboarding/brain-repair-find.ts";
 import { DIFFER_LIST_FILE, NAMES_SHOWN, SAVED_FOLDER, UNFINISHED_FOLDER, type RepairCheck, type RepairRecord } from "../onboarding/brain-repair-record.ts";
 import type { BrainRepairCard } from "./types-backup.ts";
 
@@ -14,10 +14,7 @@ function namesLine(names: string[] | undefined, total = names?.length ?? 0): str
 }
 
 /** The brain folder that was copied from: what its `content` lies in. */
-function oldFolder(record: RepairRecord): string {
-  const parts = (record.sources?.[0]?.from ?? "").split(sep);
-  return parts.slice(0, parts.lastIndexOf("content")).join(sep);
-}
+const oldFolder = (record: RepairRecord): string => brainFolderOf(record.sources?.[0]?.from ?? "")?.original ?? "";
 
 /** What gbrain says is long and in English: one plain sentence here, the whole of it in the log. */
 function causeLine(reason: string): string {

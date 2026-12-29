@@ -8,7 +8,21 @@ import type { Ctx } from "../core/context.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import { IMPORT_FOLDER_NAME } from "./brain-repoint.ts";
 
-export type RepairStep = "backup" | "read" | "copy" | "switch" | "compare" | "check";
+/** Why a folder that is gone may not be made again for a moment. */
+export type RepairRefusal = "drive" | "cloud" | "link" | "readonly" | "unproven" | "version" | "notConnected" | "occupied";
+
+/** The temporary folder at the old place: what it holds, written down before it is made. */
+export interface RebuiltFolder {
+  container: string;
+  /** Folders above it that were not there. */
+  parents: string[];
+  /** `text`: written by Dock itself, not copied. */
+  files: { path: string; sha: string; text?: string }[];
+  /** Volume and file id of `container` once made. */
+  identity?: string;
+}
+
+export type RepairStep = "rebuild" | "backup" | "read" | "copy" | "switch" | "compare" | "check";
 
 export interface RepairSource {
   id: string;
@@ -63,6 +77,12 @@ export interface RepairRecord {
   kept?: string;
   reason?: string;
   isDismissed?: boolean;
+  /** Set when the folder copied from is gone: the brain folder it was. */
+  goneFrom?: string;
+  refused?: RepairRefusal;
+  made?: RebuiltFolder;
+  /** Files still in the temporary folder after the repair. */
+  left?: number;
   /** A source on a drive that is not connected: looked at again at a later start. */
   hasUnreachable?: boolean;
 }

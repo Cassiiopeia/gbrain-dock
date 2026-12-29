@@ -4,6 +4,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
+import { takenReason } from "../core/failure-reason.ts";
 import { errorMessage } from "../core/errors.ts";
 import { m } from "../core/i18n.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
@@ -18,14 +19,17 @@ export function sourceIds(json: unknown): string[] {
 
 /**
  * Creates every named source gbrain does not know yet. Runs while the brain is free (inside the maintenance job).
- * Returns what was created, or an issue text when the list could not be read or a source could not be created.
+ * Returns what was created, or an issue text when the list could not be read or a source could not be created; none
+ * when the brain was taken, which the import says.
  */
 export async function ensureSources(ctx: Ctx, gbrain: GbrainRunner, wanted: string[]): Promise<{ created: string[]; issue: string | null }> {
   const names = [...new Set(wanted)].filter((id) => SOURCE_ID.test(id));
   if (!names.length) return { created: [], issue: null };
   try {
     const listed = await gbrain.run(["sources", "list", "--json"], { timeoutMs: 120_000 });
-    if (listed.exitCode !== 0) return { created: [], issue: m("sources.listFailed", { code: listed.exitCode }) };
+    // A brain that is taken makes the import that follows fail with the reason: it is said once, there
+    const isTaken = takenReason(`${listed.stderr}\n${listed.stdout}`) !== null;
+    if (listed.exitCode !== 0) return { created: [], issue: isTaken ? null : m("sources.listFailed", { code: listed.exitCode }) };
     const known = new Set(sourceIds(listed.json));
     const created: string[] = [];
     for (const id of names.filter((name) => !known.has(name))) {

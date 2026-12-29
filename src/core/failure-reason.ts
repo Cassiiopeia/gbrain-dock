@@ -26,6 +26,9 @@ interface Rule {
 const RULES: Rule[] = [
   { code: "retention", pattern: /^(?:retention cleanup|original cleanup):/i, kind: "other" },
   { code: "write_pending", pattern: /write_pending/, kind: "other" },
+  // Another gbrain process has the brain open: it has to be closed. The other two clear by themselves.
+  { code: "brain_in_use", pattern: /\bpglite_busy\b/, kind: "other" },
+  { code: "brain_busy", pattern: /\b(?:writer_busy|lock_busy)\b/, kind: "other" },
   { code: "mcp_auth", pattern: /gbrain [\w-]+ HTTP (?:401|403)\b/, kind: "other" },
   { code: "dimension", pattern: /dim(?:ension)? mismatch/i, kind: "other" },
   { code: "model_missing", pattern: /model ['"]?[\w./:-]+['"]? not found/i, kind: "other" },
@@ -64,4 +67,14 @@ export function classifyFailure(raw: string): FailureKind {
 export function actionFor(kind: FailureKind): string {
   const rule = RULES.find((candidate) => candidate.code === kind);
   return reasonTexts(rule?.code ?? UNKNOWN_CODE).hint;
+}
+
+/** A run that could not have the brain: gbrain's own code for it, or the sentence made from it that a run kept. */
+export function takenReason(raw: string): { code: string; sentence: string } | null {
+  const found = explainFailure(raw).code;
+  for (const code of ["brain_in_use", "brain_busy"]) {
+    const sentence = `${m(`failure.${code}.text`)}. ${m(`failure.${code}.hint`)}`;
+    if (found === code || raw.includes(sentence)) return { code, sentence };
+  }
+  return null;
 }

@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.44.6",
+    "date": "2026-12-29",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "After repairing a copied brain, the screen now says not to delete the folder it was copied from, because saving still needs it. If that folder is on an external or network drive, you are told before the repair.",
+          "ko": "복사해 온 브레인을 고친 뒤, 저장할 때 원래 폴더가 계속 필요하니 지우지 말라고 알려 줍니다. 원래 폴더가 외장·네트워크 드라이브에 있으면 고치기 전에 알려 줍니다.",
+          "zh-CN": "修复复制来的大脑后，现在会提示不要删除复制来源文件夹，因为保存时仍然需要它。如果该文件夹位于外部或网络驱动器上，修复前就会告诉你。",
+          "ja": "コピーしたブレインを修復した後、保存にはコピー元フォルダーが引き続き必要なため削除しないよう案内します。そのフォルダーが外付けやネットワークドライブにある場合は、修復の前にお知らせします。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When another program was using the brain, indexing documents showed an error in the engine's own English. It now says that another program is using the brain, or that the brain is busy, and what to do.",
+          "ko": "다른 프로그램이 브레인을 쓰고 있을 때 문서 색인이 엔진의 영어 오류를 그대로 보여 주던 문제를 고쳤습니다. 이제 다른 프로그램이 쓰는 중인지, 잠시 바쁜지와 무엇을 하면 되는지 알려 줍니다.",
+          "zh-CN": "当其他程序正在使用大脑时，文档索引会直接显示引擎的英文错误。现在会说明是其他程序正在使用大脑还是大脑正忙，以及应该怎么做。",
+          "ja": "別のプログラムがブレインを使っているとき、文書の索引でエンジンの英語のエラーがそのまま表示されていました。今は、別のプログラムが使用中なのか一時的に混み合っているのかと、対処方法を表示します。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.44.5",
     "date": "2026-12-29",
     "entries": [

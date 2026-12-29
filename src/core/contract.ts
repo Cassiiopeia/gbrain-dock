@@ -234,6 +234,8 @@ export interface DocsTargetStatus {
   error: string | null;
   /** The error is a folder that could not be read, whole or in part; the text is ready to show. */
   isUnreadable?: boolean;
+  /** The error said in words for this screen, when its kind is one the screen cannot tell from the text. */
+  reason?: string;
   /** Documents changed since the last import (the next run will import them); false while indexing, on error or when missing. */
   changed: boolean;
 }

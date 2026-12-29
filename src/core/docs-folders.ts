@@ -16,6 +16,8 @@ export interface DocsFolder {
   extensions: string[];
   /** Subfolders (relative to path) left out of change detection and counts, e.g. a stale copy kept on disk. */
   exclude?: string[];
+  /** The copy folder of the older copy setting, when an exclude entry came from it: that one does not hold the folder back. */
+  copyFolder?: string;
 }
 
 /** Extensions gbrain import reads as markdown pages. */
@@ -85,6 +87,7 @@ export function normalizeDocsFolder(value: unknown, defaultSource: string): Docs
   const entry: DocsFolder = { path: input.path.trim(), source, extensions: cleanExtensions(input.extensions) };
   const exclude = Array.isArray(input.exclude) ? input.exclude.filter((item): item is string => typeof item === "string" && !!item.trim()).map((item) => item.trim()) : [];
   if (exclude.length) entry.exclude = exclude;
+  if (typeof input.copyFolder === "string" && input.copyFolder.trim()) entry.copyFolder = input.copyFolder.trim();
   return entry;
 }
 
@@ -108,6 +111,24 @@ function insideOf(parent: string, child: string): string | null {
   const rel = relative(resolve(parent), resolve(child));
   if (!rel || rel.startsWith("..") || isAbsolute(rel)) return null;
   return rel.replace(/\\/g, "/");
+}
+
+/** The exclude entry that still is the one the copy setting left; one that was edited since is the person's own. */
+export function copyExclude(entry: Pick<DocsFolder, "path" | "exclude" | "copyFolder">): string | undefined {
+  const rel = entry.copyFolder ? insideOf(entry.path, entry.copyFolder) : null;
+  return entry.exclude?.find((item) => item === rel);
+}
+
+/**
+ * A settings file converted before the origin was recorded: the copy of the older file kept at the conversion shows it.
+ * Only an entry that the same conversion would add now is marked.
+ */
+export function confirmCopyFolders(folders: DocsFolder[], original: Record<string, unknown>): void {
+  if (!migrateDocsConfig(original)) return;
+  for (const old of original.docsFolders as DocsFolder[]) {
+    const entry = folders.find((item) => item.source === old.source && pathKey(item.path) === pathKey(old.path));
+    if (entry && !entry.copyFolder && old.copyFolder) entry.copyFolder = old.copyFolder;
+  }
 }
 
 /**
@@ -145,7 +166,9 @@ export function migrateDocsConfig(raw: Record<string, unknown>): boolean {
       const rel = insideOf(entry.path, staleCopy);
       if (!rel) continue;
       const exclude = entry.exclude ?? [];
-      if (!exclude.some((item) => pathKey(item) === pathKey(rel))) entry.exclude = [...exclude, rel];
+      if (exclude.some((item) => pathKey(item) === pathKey(rel))) continue;
+      entry.exclude = [...exclude, rel];
+      entry.copyFolder = staleCopy;
     }
   }
   raw.docsFolders = entries;

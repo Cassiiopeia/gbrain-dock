@@ -1,7 +1,7 @@
 // What a power cut left half done, finished or put back before the server starts: a gbrain update, a brain import, a
 // change of the search model, a repair of a copied brain.
 
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
 import { repairStrayDatabaseAtStart } from "../backup/stray-database.ts";
@@ -9,7 +9,7 @@ import { brainDir } from "../core/brain.ts";
 import { gbrainLockProbe, type LockProbe } from "../onboarding/brain-discovery.ts";
 import { IMPORT_FOLDER_NAME } from "../onboarding/brain-repoint.ts";
 import { putBackCutImport } from "../onboarding/brain-import.ts";
-import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
+import { isDockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { findCutEmbeddingChanges, undoCutEmbeddingChange } from "../onboarding/embedding-backup.ts";
 import { restoreEmbeddingConfig } from "../onboarding/embedding-choice.ts";
 import { repairAtStart } from "./brain-repair-start.ts";
@@ -22,7 +22,7 @@ export { repairHold } from "./brain-repair-start.ts";
 
 function putImportBack(ctx: Ctx): string | null {
   // Dock already on the copy: the switch happened, only the marker was left
-  const isSwitched = () => !!ctx.config.paths.gbrainHome && resolve(ctx.config.paths.gbrainHome) === resolve(dockBrainHome(ctx));
+  const isSwitched = () => !!ctx.config.paths.gbrainHome && isDockBrainHome(ctx, ctx.config.paths.gbrainHome);
   const aside = putBackCutImport(join(ctx.stateDir, IMPORT_FOLDER_NAME), isSwitched, ctx.now());
   return aside && `an import was cut off before Dock used the copy; the copy is kept at ${aside} and the import can run again`;
 }

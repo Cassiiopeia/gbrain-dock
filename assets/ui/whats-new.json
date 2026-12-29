@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.44.5",
+    "date": "2026-12-29",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "When your home folder was reached through a link, the notice to repair a copied brain did not appear. It now appears.",
+          "ko": "홈 폴더를 링크로 거쳐 열면 복사해 온 브레인을 고치라는 안내가 뜨지 않던 문제를 고쳤습니다. 이제 뜹니다.",
+          "zh-CN": "如果通过链接打开主文件夹，不会出现修复已复制大脑的提示。现在会正常出现。",
+          "ja": "ホームフォルダーをリンク経由で開くと、コピーしたブレインを修復する案内が表示されませんでした。今は表示されます。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.44.4",
     "date": "2026-12-28",
     "entries": [

@@ -1,8 +1,9 @@
 // The brain-repair case of e2e.ts: a brain imported with 0.43.3 is moved off its old folder, also when the old files are
-// spelled otherwise than the copy's on a disk that takes both spellings for one file (Windows: letter case, macOS: also how a letter is composed).
+// spelled otherwise than the copy's on a disk that takes both spellings for one file (Windows: letter case, macOS: also how a letter is composed),
+// and when the home was reached through a link (Windows: a junction) at the import or is at the repair.
 // --published is the 0.43.3 program. It makes the import; the program under test makes the repair.
 
-import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { makeCtx } from "../src/core/context.ts";
 import { makeGbrainRunner } from "../src/core/gbrain.ts";
@@ -57,9 +58,12 @@ export async function brainRepair({ sandbox, removeSandbox, configure, install, 
     if (!gbrain) throw new Error("gbrain was not installed");
 
     /** Imports a made-up brain with the published program, changes the old folder, then repairs with the program under test. */
-    const repair = async (label: string, change: { beforeImport?: (source: string) => void; afterImport?: (source: string) => void }) => {
+    const repair = async (label: string, change: { beforeImport?: (source: string) => void; afterImport?: (source: string) => void; linkedAt?: "import" | "repair" }) => {
       console.log(`  ${label}`);
       const box = sandbox("repair");
+      const home = box.home;
+      const link = `${home}-link`;
+      if (change.linkedAt) symlinkSync(home, link, "junction");
       const testee = box.exe;
       const api = async (method: string, path: string, body?: unknown): Promise<any> => {
         const runDir = join(stateDir(box), "run");
@@ -101,6 +105,7 @@ export async function brainRepair({ sandbox, removeSandbox, configure, install, 
         const source = join(content, files(content).find((name) => name.endsWith(`people${sep}ann.md`))!, "..", "..");
         change.beforeImport?.(source);
 
+        box.home = change.linkedAt === "import" ? link : home;
         await run(box, []);
         await api("POST", "/brain-import/apply", { source: old });
         const imported = await until("/brain-import/progress", (data) => ["done", "failed", "stopped"].includes(data.phase));
@@ -113,6 +118,8 @@ export async function brainRepair({ sandbox, removeSandbox, configure, install, 
         console.log(`    old folder: ${files(source).filter((name) => name.endsWith(".md")).join(", ")}`);
 
         box.exe = testee;
+        box.home = change.linkedAt === "repair" ? link : home;
+        if (change.linkedAt) console.log(`    imported in ${change.linkedAt === "import" ? link : home}, started in ${box.home}`);
         await run(box, []);
         const found = await until("/brain-repair", (data) => data.phase === "found");
         const copy = found.sources[0].to;
@@ -144,6 +151,10 @@ export async function brainRepair({ sandbox, removeSandbox, configure, install, 
         for (const slug of PAGES) check((await cli(["get", slug])).stdout.includes(`made-up text of ${slug}`), `${slug} reads as before`);
       } finally {
         box.exe = testee;
+        // Stopped by the name it was started with, then only the link goes: what it leads to is removed by its own name
+        await stop(box);
+        if (change.linkedAt) unlinkSync(link);
+        box.home = home;
         await removeSandbox(box);
       }
     };
@@ -155,6 +166,8 @@ export async function brainRepair({ sandbox, removeSandbox, configure, install, 
         respell(join(source, "people"), join(source, "People"));
       },
     });
+    await repair("home reached through a link at the repair", { linkedAt: "repair" });
+    await repair("home reached through a link at the import", { linkedAt: "import" });
     if (isMac) {
       await repair("Korean name decomposed after the import", { afterImport: (source) => decomposeNames(join(source, "notes")) });
       await repair("Korean name decomposed before the import", { beforeImport: (source) => decomposeNames(join(source, "notes")) });

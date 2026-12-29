@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 0.44.5  
-**Last updated:** 2026-12-29T01:16:43Z  
+**Current version:** 0.44.6  
+**Last updated:** 2026-12-29T03:01:02Z  
+
+---
+
+## [0.44.6] - 2026-12-29
+
+**PR:** #855  
+
+**Bug fixes**
+- After repairing a copied brain, the screen says not to delete the folder it was copied from, because saving still needs it. If that folder is on an external or network drive, you are told before the repair. (#787)
+- When another program is using the brain, indexing documents now says so, or says that the brain is busy, and what to do, instead of showing the engine's own error. (#247)
 
 ---
 

@@ -52,8 +52,8 @@ function folderStatusHtml(folder, { showReason = true } = {}) {
 function leftOutHtml(folder) {
   const pages = folder?.leftOutPages;
   if (!pages) return "";
-  const count = `${pages.count}${pages.isPartial ? "+" : ""}`;
-  return `<div class="muted folder-reason">${esc(t("folders.leftOutPages", { count }))}<details><summary>${t("firstRunSessions.details")}</summary><pre>${esc(pages.paths.join("\n"))}</pre></details></div>`;
+  const key = pages.isPartial ? "folders.leftOutPagesAtLeast" : "folders.leftOutPages";
+  return `<div class="muted folder-reason">${esc(t(key, { count: pages.count }))}<details><summary>${t("firstRunSessions.details")}</summary><pre>${esc(pages.paths.join("\n"))}</pre></details></div>`;
 }
 
 function countText(folder) {

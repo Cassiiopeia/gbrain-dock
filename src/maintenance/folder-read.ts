@@ -46,6 +46,9 @@ export function unreadableText({ code, path, count }: UnreadablePart): string {
   return path ? m("folder-read.some", { count, path, reason }) : m("folder-read.all", { reason });
 }
 
+/** What gbrain can bring in from a folder: markdown, and pictures on a brain with picture search on. */
+const IMPORTABLE_EXTENSIONS = [...DOC_EXTENSIONS, ".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".heif", ".avif"];
+
 /** Comparison form of a path below a folder. Case is ignored everywhere: leaving out too much is safer than too little. */
 export function leftOutKey(path: string): string {
   return path.replace(/\\/g, "/").normalize("NFC").toLowerCase();
@@ -75,13 +78,15 @@ export interface FolderScan {
   unreadable?: UnreadablePart;
   /** Set when the folder must not be imported: gbrain takes a whole folder, so what is left out would get in with the rest. */
   leftOut?: UnreadablePart;
+  /** Files in the left-out copy folder: they come in with the folder, as before. */
+  copyDocs?: number;
 }
 
 /**
  * Folder > sha256 of the sorted "relativePath|size|mtimeMs" and document count; null when missing, unreadable parts named.
- * Without extensions every file counts; excluded subfolders are left out of both, and markdown found in them is reported.
+ * Without extensions every file counts; excluded subfolders are left out of both, and what gbrain could import from them is reported.
  */
-export function scanFolder(folder: string, opts: { extensions?: string[]; exclude?: string[] } = {}): FolderScan | null {
+export function scanFolder(folder: string, opts: { extensions?: string[]; exclude?: string[]; fromCopy?: string } = {}): FolderScan | null {
   let unreadable: UnreadablePart | undefined;
   const noteUnreadable = (path: string, error: unknown) => {
     if (unreadable) unreadable.count++;
@@ -90,15 +95,18 @@ export function scanFolder(folder: string, opts: { extensions?: string[]; exclud
   if (isFolderGone(folder)) return null;
   const extensions = opts.extensions?.length ? opts.extensions.map((ext) => ext.toLowerCase()) : null;
   const excluded = new Set<string>();
+  const copies = new Set<string>();
   let unclear: string | undefined;
+  let copyDocs = 0;
   for (const entry of opts.exclude ?? []) {
     const path = excludedPath(folder, entry);
     if (path === null) unclear ??= entry;
-    else excluded.add(path);
+    else (entry === opts.fromCopy ? copies : excluded).add(path);
   }
   const lines: string[] = [];
   const leftOut: string[] = [];
-  const walk = (dir: string, isLeftOut = false) => {
+  // "own": left out by the person; "copy": left out only because it is the old copy folder
+  const walk = (dir: string, left?: "own" | "copy") => {
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -106,21 +114,24 @@ export function scanFolder(folder: string, opts: { extensions?: string[]; exclud
       // What cannot be read is named in the result, never counted as empty
       // A left-out folder that cannot be listed cannot be shown to be free of documents
       if (!isGone(error)) {
-        if (isLeftOut) unclear ??= relative(folder, dir).replace(/\\/g, "/");
-        else noteUnreadable(dir, error);
+        if (left === "own") unclear ??= relative(folder, dir).replace(/\\/g, "/");
+        else if (!left) noteUnreadable(dir, error);
       }
       return;
     }
     for (const entry of entries) {
       const path = join(dir, entry.name);
       const rel = relative(folder, path).replace(/\\/g, "/");
-      const isOut = isLeftOut || excluded.has(leftOutKey(rel));
+      const isOut = left === "own" || excluded.has(leftOutKey(rel)) ? "own" : (left ?? (copies.has(leftOutKey(rel)) ? "copy" : undefined));
       if (entry.isDirectory()) {
         if (!isSkippedDir(entry.name)) walk(path, isOut);
       } else if (entry.isFile()) {
         // Judged by what gbrain imports, not by the entry's extensions
         if (isOut) {
-          if (DOC_EXTENSIONS.includes(extname(entry.name).toLowerCase())) leftOut.push(rel);
+          if (IMPORTABLE_EXTENSIONS.includes(extname(entry.name).toLowerCase())) {
+            if (isOut === "own") leftOut.push(rel);
+            else copyDocs++;
+          }
           continue;
         }
         if (extensions && !extensions.includes(extname(entry.name).toLowerCase())) continue;
@@ -141,7 +152,7 @@ export function scanFolder(folder: string, opts: { extensions?: string[]; exclud
   lines.sort();
   leftOut.sort();
   const held = leftOut.length ? { code: LEFT_OUT_CODE, path: leftOut[0]!, count: leftOut.length } : unclear === undefined ? undefined : { code: LEFT_OUT_UNCLEAR_CODE, path: unclear, count: 1 };
-  return { fingerprint: sha256(lines.join("\n")), docCount: lines.length, ...(isEmpty ? { isEmpty } : {}), ...(unreadable ? { unreadable } : {}), ...(held ? { leftOut: held } : {}) };
+  return { fingerprint: sha256(lines.join("\n")), docCount: lines.length, ...(isEmpty ? { isEmpty } : {}), ...(unreadable ? { unreadable } : {}), ...(held ? { leftOut: held } : {}), ...(copyDocs ? { copyDocs } : {}) };
 }
 
 /** True when nothing is at the path (or no folder); a folder that only refuses to be read is not gone. */

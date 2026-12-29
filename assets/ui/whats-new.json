@@ -6,10 +6,10 @@
       {
         "kind": "fixed",
         "text": {
-          "en": "A document folder with a left-out subfolder that holds documents is no longer imported, so that those documents stay out of the brain. The folder list says why. Documents that got in earlier are listed there and are not deleted. This concerns only folders whose settings name subfolders to leave out.",
-          "ko": "제외한 하위 폴더에 문서가 있는 문서 폴더는 이제 가져오지 않습니다. 그 문서가 브레인에 들어가지 않게 하기 위해서입니다. 폴더 목록에 이유가 나옵니다. 전에 들어간 문서는 거기에 목록으로 보여 주고 지우지 않습니다. 설정에 제외할 하위 폴더를 적어 둔 폴더에만 해당합니다.",
-          "zh-CN": "如果文档文件夹中已排除的子文件夹里有文档，现在不再导入该文件夹，以免这些文档进入大脑。文件夹列表会说明原因。此前已进入的文档会在那里列出，不会删除。仅影响在设置中指定了排除子文件夹的文件夹。",
-          "ja": "除外したサブフォルダーに文書がある文書フォルダーは、その文書がブレインに入らないように、取り込まなくなりました。理由はフォルダー一覧に表示します。以前に入った文書はそこに一覧表示し、削除しません。設定で除外するサブフォルダーを指定したフォルダーだけが対象です。"
+          "en": "A document folder with a left-out subfolder that holds documents or pictures is no longer imported, so that those documents stay out of the brain. The folder list says why. Documents that got in earlier are listed there and are not deleted. This concerns only folders whose settings name subfolders to leave out. A folder left out by the older copy setting comes in as before, with one notice.",
+          "ko": "제외한 하위 폴더에 문서나 그림이 있는 문서 폴더는 이제 가져오지 않습니다. 그 문서가 브레인에 들어가지 않게 하기 위해서입니다. 폴더 목록에 이유가 나옵니다. 전에 들어간 문서는 거기에 목록으로 보여 주고 지우지 않습니다. 설정에 제외할 하위 폴더를 적어 둔 폴더에만 해당합니다. 예전 복사본 설정 때문에 제외돼 있던 폴더는 전처럼 들어오고, 한 번 알려 줍니다.",
+          "zh-CN": "如果文档文件夹中已排除的子文件夹里有文档或图片，现在不再导入该文件夹，以免这些文档进入大脑。文件夹列表会说明原因。此前已进入的文档会在那里列出，不会删除。仅影响在设置中指定了排除子文件夹的文件夹。由旧的复制设置排除的文件夹照旧导入，并提示一次。",
+          "ja": "除外したサブフォルダーに文書や画像がある文書フォルダーは、その文書がブレインに入らないように、取り込まなくなりました。理由はフォルダー一覧に表示します。以前に入った文書はそこに一覧表示し、削除しません。設定で除外するサブフォルダーを指定したフォルダーだけが対象です。以前のコピー設定で除外されていたフォルダーはこれまでどおり取り込み、一度だけお知らせします。"
         }
       }
     ]

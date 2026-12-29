@@ -609,6 +609,7 @@
   "folders.ingestStarted": "インデックス作成を開始しました。バックグラウンドで実行します。",
   "folders.missingHint": "このフォルダーはこのパソコンに存在しません（未作成か、移動・削除された可能性があります）。作成されると自動でインデックスします。使わない場合はリストから外してください。",
   "folders.leftOutPages": "除外したフォルダーの文書 {count} 件がブレインにあります。削除していません。",
+  "folders.leftOutPagesAtLeast": "除外したフォルダーの文書が {count} 件以上ブレインにあります。削除していません。",
   "folders.noFolders": "ドキュメントフォルダーが登録されていません。",
   "folders.noWildcardMatch": "パターンに一致するフォルダーはまだありません。",
   "folders.notIndexedYet": "未インデックス",

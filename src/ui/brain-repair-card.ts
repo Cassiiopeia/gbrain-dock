@@ -19,7 +19,7 @@ function oldFolder(record: RepairRecord): string | null {
   return from ? (brainFolderOf(from)?.original ?? from) : null;
 }
 
-/** What gbrain says is long and in English: one plain sentence here, the whole of it is in the log. */
+/** What gbrain says is long and in English: one plain sentence here, what it said is in the log. */
 function causeLine(reason: string): string {
   // A failed put-back adds its own reason after the first one
   const lines = reason.split(" · ").map((part) => {

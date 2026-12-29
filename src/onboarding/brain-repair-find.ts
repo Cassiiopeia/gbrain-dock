@@ -11,18 +11,39 @@ import type { Ctx } from "../core/context.ts";
 import type { GbrainRun, GbrainRunner } from "../core/gbrain.ts";
 import { listSourceIds } from "../core/brain-rebind.ts";
 import { m } from "../core/i18n.ts";
+import { redactText } from "../core/redact.ts";
 import { listFolders, within } from "../core/source-relocate.ts";
 import { listFiles, LEDGER_FILE_NAME } from "./brain-import.ts";
 import { IMPORT_FOLDER_NAME } from "./brain-repoint.ts";
 import type { RepairCounts, RepairSource } from "./brain-repair-record.ts";
 import { isDockBrainHome } from "./dock-brain-home.ts";
 
-/** What gbrain said about a command that failed, whole, into the log: the card shows one plain sentence. No page names there. */
+/**
+ * Page files gbrain names by itself, `\` doubled inside JSON too: in quotes; as a path, whose folders may hold spaces
+ * (it ends at a colon, so the sentence around it stays); as a bare name.
+ */
+const PAGE_FILES = [
+  /(["'])(?![A-Za-z]:)[^"'\n:]{0,400}?\.md\1/g,
+  /(?:[A-Za-z]:(?=[\\/])|[^\s:"'<>|*?()[\]{},=]{0,200}[\\/])[^:"<>|*?\n]{0,400}?\.md(?![\p{L}\p{N}_])/gu,
+  /[^\s\\/:"'<>|*?()[\]{},=]{1,200}\.md(?![\p{L}\p{N}_])/gu,
+];
+const LOG_HEAD = 1000;
+const LOG_TAIL = 3000;
+
+/** What gbrain said about a command that failed, into the log: the card shows one plain sentence. No page names there. */
 export function logFailure(ctx: Ctx, args: string[], run: GbrainRun): void {
   const pages = args.filter((part, at) => args[at - 1] === "--slug" || (at === 1 && args[0] === "get")).sort((a, b) => b.length - a.length);
-  let text = `gbrain ${args.join(" ")} exited ${run.exitCode}\n${run.stderr.trim() || run.stdout.trim()}`;
-  for (const page of pages) text = text.replaceAll(page, "<page>");
-  writeLogLine(ctx, "error", "brain-repair", text);
+  let said = run.stderr.trim() || run.stdout.trim();
+  for (const page of pages) said = said.replaceAll(page, "<page>");
+  for (const file of PAGE_FILES) said = said.replace(file, "<page>");
+  said = said.replace(/("slug"\s*:\s*)"[^"\n]*"/g, '$1"<page>"');
+  // Secrets are masked before the cut: half of one would not be recognised
+  said = redactText(said);
+  // An export can print thousands of lines; gbrain's own error and its fix fit
+  if (said.length > LOG_HEAD + LOG_TAIL) said = `${said.slice(0, LOG_HEAD)}\n[${said.length - LOG_HEAD - LOG_TAIL} characters left out]\n${said.slice(-LOG_TAIL)}`;
+  let command = `gbrain ${args.join(" ")}`;
+  for (const page of pages) command = command.replaceAll(page, "<page>");
+  writeLogLine(ctx, "error", "brain-repair", `${command} exited ${run.exitCode}\n${said}`);
 }
 
 /** `gbrain`, with every command that fails logged; `ctx` is the app's own, also for commands on a copy of the brain. */

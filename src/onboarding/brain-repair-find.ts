@@ -197,7 +197,12 @@ export function isOnDriveThatCanGo(ctx: Ctx, folder: string): boolean {
     // A USB disk is often reported as a fixed one
     return !ctx.isolated && (!fixedDriveRoots().some((root) => resolve(root).toLowerCase() === drive.toLowerCase()) || isUsbDrive(drive[0]!));
   }
-  return statSync(folder).dev !== statSync(ctx.home).dev;
+  try {
+    return statSync(folder).dev !== statSync(ctx.home).dev;
+  } catch {
+    // Cannot be read now: its drive has just gone
+    return true;
+  }
 }
 
 export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<{ counts: RepairCounts; pages: number; names: string[]; isOldAway: boolean }> {

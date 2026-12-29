@@ -1,7 +1,7 @@
 // The three lines every background job leaves in the log (started, finished, cause) and the last jobs per kind for the export.
 
 import type { QueueJob } from "../core/contract.ts";
-import { explainFailure } from "../core/failure-reason.ts";
+import { explainFailure, keptTakenReason } from "../core/failure-reason.ts";
 
 export type JobResult = "success" | "partial" | "failed" | "stopped" | "held";
 
@@ -20,7 +20,11 @@ const KEPT_PER_KIND = 5;
 const CAUSE_DETAIL_CHARS = 200;
 
 export function causeLine(raw: string): string {
+  const kept = keptTakenReason(raw);
+  if (kept) return `${kept.code} ${kept.sentence}`;
   const { code, text } = explainFailure(raw);
+  // gbrain ends this one by naming a process to stop, which the screens do not repeat
+  if (code.startsWith("brain_")) return `${code} ${text}`;
   const lastLine = raw.trim().split("\n").at(-1) ?? "";
   return `${code} ${text} | ${lastLine.slice(0, CAUSE_DETAIL_CHARS)}`;
 }

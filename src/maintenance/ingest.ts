@@ -8,7 +8,7 @@ import type { Ctx } from "../core/context.ts";
 import { redactText } from "../core/redact.ts";
 import type { ImportCounts, MaintenanceStep } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
-import { explainFailure } from "../core/failure-reason.ts";
+import { explainFailure, takenReason } from "../core/failure-reason.ts";
 import { appendRotating, rotateLogFile } from "../core/log-rotate.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
@@ -337,13 +337,17 @@ export async function runCliStep(
     const detail = redactText(output).slice(-1200);
     // A refused write needs a next step the person can take, not the engine's wording
     const isCapacityRefused = WRITE_CAPACITY_REFUSAL.test(`${run.stdout}${run.stderr}`);
-    const issue = isCapacityRefused ? m("ingest.capacity", { failed: counts?.failed ?? 0 }) : detail || "import: " + run.exitCode;
+    // Who has the brain is said in words: gbrain's text names a process to end
+    // Only when nothing was imported at all: with counts, the other files' own reasons are what matters
+    const taken = counts ? null : takenReason(output);
+    const issue = isCapacityRefused ? m("ingest.capacity", { failed: counts?.failed ?? 0 }) : taken ? taken.sentence : detail || "import: " + run.exitCode;
     return { name, result: "failed", seconds: seconds(), detail: null, ok: false, counts, issue, isCapacityRefused };
   }
   if (run.exitCode !== 0) {
     // Embed failure reason: shown in words, raw output stays in the log
     const reason = name === "embed" ? explainFailure(embedErrorLine(run.stderr, run.stdout)) : null;
-    const isReasonKnown = reason !== null && reason.code !== "unknown";
+    // A brain that is taken is not something a setting changes: the step stays one that resumes
+    const isReasonKnown = reason !== null && reason.code !== "unknown" && !reason.code.startsWith("brain_");
     const issue = isReasonKnown ? `${EMBED_BLOCKED_PREFIX}${reason.text}. ${reason.hint}` : `${name}${m("ingest.03", { exitCode: run.exitCode })}`;
     return { name, result: `exit ${run.exitCode}`, seconds: seconds(), detail: isReasonKnown ? reason.text : null, ok: false, issue };
   }

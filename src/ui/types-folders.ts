@@ -13,6 +13,8 @@ export interface DocsSubfolder {
   error?: string;
   /** The error says in words that the folder, or a part of it, could not be read. */
   isUnreadable?: boolean;
+  /** The error said in words for this screen, when its kind is one the screen cannot tell from the text. */
+  reason?: string;
   /** Documents changed since the last import. */
   changed?: boolean;
 }
@@ -35,6 +37,8 @@ export interface DocsFolderEntry {
   error?: string;
   /** The error says in words that the folder, or a part of it, could not be read. */
   isUnreadable?: boolean;
+  /** The error said in words for this screen, when its kind is one the screen cannot tell from the text. */
+  reason?: string;
   /** Folders with documents changed since their last import (waiting for the next run). */
   changedCount?: number;
   folders: DocsSubfolder[];

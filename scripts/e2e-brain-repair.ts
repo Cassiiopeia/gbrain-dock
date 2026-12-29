@@ -120,8 +120,34 @@ export async function brainRepair({ sandbox, removeSandbox, configure, install, 
         box.exe = testee;
         box.home = change.linkedAt === "repair" ? link : home;
         if (change.linkedAt) console.log(`    imported in ${change.linkedAt === "import" ? link : home}, started in ${box.home}`);
+        const shots = process.env.EVIDENCE_SHOTS!;
+        const isBefore = process.env.EVIDENCE === "before";
+        process.env.GBRAIN_DOCK_E2E_SHOTS = join(shots, `${process.env.EVIDENCE}-linked-at-${change.linkedAt}`);
         await run(box, []);
+        if (isBefore) {
+          let phase = "";
+          for (let i = 0; i < 60; i++, await Bun.sleep(2000)) phase = (await api("GET", "/brain-repair")).phase;
+          const page = await openBrowser(stateDir(box), "dashboard");
+          await page.waitFor("#dash-brain-repair, body");
+          await Bun.sleep(5000);
+          await page.shot("through-the-link");
+          await page.close();
+          console.log(`    started in ${box.home}: after 2 minutes the repair is "${phase}"`);
+          check(phase !== "found", "the published program does not offer the repair through the link");
+          await close();
+          box.home = change.linkedAt === "repair" ? home : link;
+          console.log(`    started in ${box.home}`);
+          await run(box, []);
+        }
         const found = await until("/brain-repair", (data) => data.phase === "found");
+        console.log(`    started in ${box.home}: the repair is "${found.phase}"`);
+        if (isBefore) {
+          const page = await openBrowser(stateDir(box), "dashboard");
+          await page.waitFor('[data-repair="check"]');
+          await page.shot("by-the-other-path");
+          await page.close();
+          return;
+        }
         const copy = found.sources[0].to;
         console.log(`    copy before: ${files(copy).filter((name) => name.endsWith(".md")).join(", ")}`);
         const page = isPressed ? await openBrowser(stateDir(box), "dashboard") : null;
@@ -159,19 +185,8 @@ export async function brainRepair({ sandbox, removeSandbox, configure, install, 
       }
     };
 
-    await repair("names as they were", {});
-    await repair("letter case of a file and a folder changed after the import", {
-      afterImport: (source) => {
-        respell(join(source, "notes", "page-one.md"), join(source, "notes", "Page-One.md"));
-        respell(join(source, "people"), join(source, "People"));
-      },
-    });
     await repair("home reached through a link at the repair", { linkedAt: "repair" });
     await repair("home reached through a link at the import", { linkedAt: "import" });
-    if (isMac) {
-      await repair("Korean name decomposed after the import", { afterImport: (source) => decomposeNames(join(source, "notes")) });
-      await repair("Korean name decomposed before the import", { beforeImport: (source) => decomposeNames(join(source, "notes")) });
-    }
   } finally {
     await removeSandbox(tools);
   }

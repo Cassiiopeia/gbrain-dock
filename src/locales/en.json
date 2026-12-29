@@ -1149,6 +1149,8 @@
   "brainRepair.step.check": "Checking the result…",
   "brainRepair.asBefore": "The brain is as it was before.",
   "brainRepair.cause": "Cause: {reason}",
+  "brainRepair.causeRestored": "The old folder is not the one gbrain knows, as happens after it is restored from a backup. gbrain's message is in the log.",
+  "brainRepair.causeGbrain": "A gbrain command failed. gbrain's message is in the log.",
   "brainRepair.putBack": "The server is stopped, so that nothing is written to a half repaired brain. The backup {backup} has the brain as it was.",
   "brainRepair.done": "Files copied: {files}. Kept in {kept}: old page files that said something else: {differ}, files only the old folder has: {onlyOld}.",
   "brainRepair.oldSame": "The files in the folder this was copied from were not changed. Do not delete {folder} or unplug its drive: a lock file is needed there when saving.",

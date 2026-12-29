@@ -1149,6 +1149,8 @@
   "brainRepair.step.check": "결과를 확인하고 있어요…",
   "brainRepair.asBefore": "브레인은 누르기 전 그대로예요.",
   "brainRepair.cause": "원인: {reason}",
+  "brainRepair.causeRestored": "원래 폴더가 gbrain이 알던 그 폴더가 아니에요. 백업에서 복원하면 이렇게 돼요. gbrain 메시지는 로그에 있어요.",
+  "brainRepair.causeGbrain": "gbrain 명령이 실패했어요. gbrain 메시지는 로그에 있어요.",
   "brainRepair.putBack": "반쯤 고쳐진 브레인에 쓰지 않도록 서버를 멈춰 뒀어요. 백업 {backup}에 누르기 전 브레인이 있어요.",
   "brainRepair.done": "파일 {files}개를 복사했어요. 내용이 달랐던 예전 페이지 파일 {differ}개와 원래 폴더에만 있는 파일 {onlyOld}개는 {kept}에 보관했어요.",
   "brainRepair.oldSame": "원래 폴더의 파일은 바꾸지 않았어요. {folder} 자리는 지우거나 드라이브를 빼지 마세요. 저장할 때 잠금 파일이 거기에 필요해요.",

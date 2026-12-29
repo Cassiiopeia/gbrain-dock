@@ -18,7 +18,7 @@ import { within } from "../core/source-relocate.ts";
 import { freeBytesAt } from "../uninstall/backup.ts";
 import { gbrainLockProbe, measureFolder, type LockProbe } from "./brain-discovery.ts";
 import { listFiles } from "./brain-import.ts";
-import { allPages, assertRepairable, changedPages, countLinks, differing, exportPages, findOutsideSources, isLostByCopy, isStillLocalBrain, loggedRunner, logFailure, nameLookup, pageHashes, pageLabel, strayPages } from "./brain-repair-find.ts";
+import { allPages, assertRepairable, changedPages, countLinks, differing, exportPages, findOutsideSources, isLostByCopy, isStillLocalBrain, logFailure, loggedRunner, nameLookup, pageHashes, pageLabel, sameBytes, strayPages } from "./brain-repair-find.ts";
 import { DIFFER_LIST_FILE, NAMES_SHOWN, readRepair, SAVED_FOLDER, UNFINISHED_FOLDER, writeRepair, type RepairCounts, type RepairRecord, type RepairSource, type RepairStep } from "./brain-repair-record.ts";
 
 export interface RepairDeps {
@@ -114,6 +114,8 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
   const copied = new Set(listFiles(source.to, () => false).map((path) => relative(source.to, path)));
   const checked = new Set<string>();
   const pageOf = nameLookup(before.keys(), source.to);
+  // What the copy already had just as the old folder has it: not a file only the old folder has
+  const inBoth = new Set<string>();
   for (const [at, name] of olds.entries()) {
     if (!copied.has(name)) spellAs(source.to, name, checked);
     const page = pageOf(name) ?? name;
@@ -122,6 +124,7 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
       counts.differ++;
       if (name.endsWith(".md")) names.add(pageLabel(source.id, page));
     }
+    if (sameBytes(join(source.from, name), join(source.to, name))) inBoth.add(name);
     mkdirSync(dirname(join(source.to, name)), { recursive: true });
     cpSync(join(source.from, name), join(source.to, name));
     if ((at + 1) % PROGRESS_EVERY === 0 || at + 1 === olds.length) onProgress(at + 1, olds.length);
@@ -145,7 +148,8 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
   for (const name of await strayPages(gbrain, source.id, before, source.to)) {
     keep(join(source.to, name), join(kept, source.id, name));
     rmSync(join(source.to, name));
-    counts.onlyOld++;
+    // Counted as before the repair
+    if (!inBoth.has(name)) counts.onlyOld++;
   }
   // Every page is compared here; gbrain then writes the database's text over each file that does not say it
   const different = differing(before, source.to);

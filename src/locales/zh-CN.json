@@ -1164,6 +1164,7 @@
   "brainRepair.held": "大脑修复尚未完成。请先在仪表板上还原大脑。",
   "brainRepair.error.oldInUse": "{folder} 中的大脑正在被其他程序打开。请关闭后重试。",
   "brainRepair.error.space": "可用空间不足：约需 {needed} MB，剩余 {free} MB。",
+  "brainRepair.error.savesWaiting": "还有 {count} 条保存尚未写入。现在修复会丢失它们，因此未做任何改动。",
   "brainRepair.error.gone": "现在无法读取原文件夹。",
   "brainRepair.error.notNow": "目前没有需要修复的内容。",
   "brainRepair.error.updateHeld": "正在修复大脑。请在结束后再更新。",

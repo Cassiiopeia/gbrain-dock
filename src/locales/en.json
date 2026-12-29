@@ -1164,6 +1164,7 @@
   "brainRepair.held": "A repair of the brain was not finished. Put the brain back on the dashboard first.",
   "brainRepair.error.oldInUse": "The brain in {folder} is open in another program. Close it and try again.",
   "brainRepair.error.space": "Not enough free space: about {needed} MB are needed, {free} MB are free.",
+  "brainRepair.error.savesWaiting": "Saves are still waiting to be written ({count}). Repairing now would lose them, so nothing was changed.",
   "brainRepair.error.gone": "The old folder cannot be read now.",
   "brainRepair.error.notNow": "There is nothing to repair right now.",
   "brainRepair.error.updateHeld": "The brain is being repaired. Update after it ends.",

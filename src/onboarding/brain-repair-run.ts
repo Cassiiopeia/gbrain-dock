@@ -60,11 +60,24 @@ function spellAs(folder: string, name: string, checked: Set<string>): void {
   }
 }
 
-/** Refuses before anything is written: the old brain open in another program, or too little room. */
+/**
+ * Saves gbrain has taken and not written yet, in the whole brain. A transfer turns them into conflicts and their text
+ * never reaches a page, so nothing is moved while one waits. A count that cannot be read is not taken as none.
+ */
+async function waitingSaves(deps: RepairDeps, ctx: Ctx): Promise<number> {
+  const run = await deps.runner(ctx).run(["sources", "writer", "status", "--json"], { timeoutMs: 300_000 });
+  const queue = (run.json as { queue?: unknown } | null)?.queue;
+  if (run.exitCode !== 0 || !Array.isArray(queue)) throw new Error(`gbrain sources writer status exited ${run.exitCode}`);
+  return queue.reduce((total: number, entry: { count?: unknown }) => total + Number(entry.count ?? 0), 0);
+}
+
+/** Refuses before anything is written: the old brain open in another program, saves still waiting, or too little room. */
 async function refuseUnready(ctx: Ctx, deps: RepairDeps, original: string, sources: RepairSource[], isGone: boolean): Promise<void> {
   // With the old folder gone the brain to look at is the one in use: nothing else may have it open
   const looked = isGone ? brainDir(ctx) : original;
   if ((await (deps.probe ?? gbrainLockProbe(ctx))(looked)).isInUse !== false) throw new Error(m("brainRepair.error.oldInUse", { folder: looked }));
+  const waiting = await waitingSaves(deps, ctx);
+  if (waiting) throw new Error(m("brainRepair.error.savesWaiting", { count: waiting }));
   // The backup and its opened copy, the copied files and the kept ones
   const needed = 3 * measureFolder(brainDir(ctx)).sizeBytes + 2 * sources.reduce((total, source) => total + measureFolder(isGone ? source.to : source.from).sizeBytes, 0);
   const free = (deps.freeBytes ?? freeBytesAt)(ctx.stateDir);

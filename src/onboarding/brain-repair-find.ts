@@ -1,8 +1,9 @@
 // Finds sources of Dock's own brain that are still recorded inside the folder it was copied from, and counts what a
 // repair would copy and keep. Run with the server stopped. Nothing is written into either brain.
 
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { join, parse, relative, resolve, sep } from "node:path";
+import { fixedDriveRoots } from "../maintenance/doc-discover-winapi.ts";
 import { brainDir, inspectBrain } from "../core/brain.ts";
 import { sha256, readJsonObject } from "../core/fsutil.ts";
 import type { Ctx } from "../core/context.ts";
@@ -12,6 +13,7 @@ import { m } from "../core/i18n.ts";
 import { listFolders, within } from "../core/source-relocate.ts";
 import { listFiles, LEDGER_FILE_NAME } from "./brain-import.ts";
 import { IMPORT_FOLDER_NAME } from "./brain-repoint.ts";
+import { underFileNames } from "./brain-repair-names.ts";
 import type { RepairCounts, RepairSource } from "./brain-repair-record.ts";
 import { dockBrainHome } from "./dock-brain-home.ts";
 
@@ -160,16 +162,25 @@ export function isLostByCopy(pages: Map<string, string>, from: string, to: strin
   return inCopy !== meaning(page) && inCopy !== meaning(readFileSync(join(from, name), "utf8"));
 }
 
-export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<{ counts: RepairCounts; pages: number; names: string[] }> {
+/** Whether `folder` is on a drive that can go away: external or network. */
+export function isOnDriveThatCanGo(ctx: Ctx, folder: string): boolean {
+  if (folder.startsWith("\\\\") || folder.startsWith("//")) return true;
+  if (process.platform === "win32") return !ctx.isolated && !fixedDriveRoots().some((root) => root.toLowerCase() === parse(folder).root.toLowerCase());
+  return statSync(folder).dev !== statSync(ctx.home).dev;
+}
+
+export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<{ counts: RepairCounts; pages: number; names: string[]; isOldAway: boolean }> {
   assertRepairable(ctx);
   const names = new Set<string>();
   let total = 0;
   const counts: RepairCounts = { files: 0, differ: 0, onlyOld: 0, stale: 0, links: 0 };
   for (const source of sources) {
-    const pages = await exportPages(gbrain, ctx, source.id);
-    total += pages.size;
+    const exported = await exportPages(gbrain, ctx, source.id);
+    total += exported.size;
     counts.links += countLinks(source.from);
-    for (const path of listFiles(source.from, () => false)) {
+    const olds = listFiles(source.from, () => false);
+    const pages = underFileNames(exported, source.from, olds.map((path) => relative(source.from, path)));
+    for (const path of olds) {
       const name = relative(source.from, path);
       counts.files++;
       const page = pages.get(name);
@@ -179,9 +190,9 @@ export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: Repai
       if ((isOldDifferent || isCopyLost) && name.endsWith(".md")) names.add(pageLabel(source.id, name));
     }
     counts.onlyOld += (await strayPages(gbrain, source.id, pages, source.from)).filter((name) => !sameBytes(join(source.from, name), join(source.to, name))).length;
-    if (existsSync(source.to)) counts.stale += (await strayPages(gbrain, source.id, pages, source.to)).filter((name) => !existsSync(join(source.from, name))).length;
+    if (existsSync(source.to)) counts.stale += (await strayPages(gbrain, source.id, exported, source.to)).filter((name) => !existsSync(join(source.from, name)) || sameBytes(join(source.from, name), join(source.to, name))).length;
   }
-  return { counts, pages: total, names: [...names].sort() };
+  return { counts, pages: total, names: [...names].sort(), isOldAway: sources.some((source) => isOnDriveThatCanGo(ctx, source.from)) };
 }
 
 /**

@@ -28,8 +28,9 @@ export function spellAs(root: string, name: string): void {
   for (const part of name.split(sep)) {
     const listed = listedName(folder, part);
     if (listed && listed !== part) {
-      // By way of a third name: a rename between two spellings of one name may do nothing
-      const aside = join(folder, `.renaming-${process.pid}`);
+      // By way of a third name: a rename between two spellings of one name may do nothing. Not a hidden name: after a
+      // cut it lies in the brain that is put back, or in the folder of the unfinished repair, where it can be seen
+      const aside = join(folder, `${part}.renaming`);
       renameSync(join(folder, listed), aside);
       renameSync(aside, join(folder, part));
     }

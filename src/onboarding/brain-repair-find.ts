@@ -4,10 +4,11 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { join, parse, relative, resolve, sep } from "node:path";
 import { fixedDriveRoots, isUsbDrive } from "../maintenance/doc-discover-winapi.ts";
+import { writeLogLine } from "../core/action-log.ts";
 import { brainDir, inspectBrain } from "../core/brain.ts";
 import { sha256, readJsonObject } from "../core/fsutil.ts";
 import type { Ctx } from "../core/context.ts";
-import type { GbrainRunner } from "../core/gbrain.ts";
+import type { GbrainRun, GbrainRunner } from "../core/gbrain.ts";
 import { listSourceIds } from "../core/brain-rebind.ts";
 import { m } from "../core/i18n.ts";
 import { listFolders, within } from "../core/source-relocate.ts";
@@ -15,6 +16,24 @@ import { listFiles, LEDGER_FILE_NAME } from "./brain-import.ts";
 import { IMPORT_FOLDER_NAME } from "./brain-repoint.ts";
 import type { RepairCounts, RepairSource } from "./brain-repair-record.ts";
 import { isDockBrainHome } from "./dock-brain-home.ts";
+
+/** What gbrain said about a command that failed, whole, into the log: the card shows one plain sentence. No page names there. */
+export function logFailure(ctx: Ctx, args: string[], run: GbrainRun): void {
+  const pages = args.filter((part, at) => args[at - 1] === "--slug" || (at === 1 && args[0] === "get")).sort((a, b) => b.length - a.length);
+  let text = `gbrain ${args.join(" ")} exited ${run.exitCode}\n${run.stderr.trim() || run.stdout.trim()}`;
+  for (const page of pages) text = text.replaceAll(page, "<page>");
+  writeLogLine(ctx, "error", "brain-repair", text);
+}
+
+/** `gbrain`, with every command that fails logged; `ctx` is the app's own, also for commands on a copy of the brain. */
+export const loggedRunner = (ctx: Ctx, gbrain: GbrainRunner): GbrainRunner => ({
+  locate: () => gbrain.locate(),
+  async run(args, opts) {
+    const run = await gbrain.run(args, opts);
+    if (run.exitCode !== 0) logFailure(ctx, args, run);
+    return run;
+  },
+});
 
 /** Only the built-in database of a brain Dock made: a shared database server's sources are another brain's too. */
 export function isRepairable(ctx: Ctx): boolean {
@@ -207,6 +226,7 @@ export function isOnDriveThatCanGo(ctx: Ctx, folder: string): boolean {
 
 export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<{ counts: RepairCounts; pages: number; names: string[]; isOldAway: boolean }> {
   assertRepairable(ctx);
+  gbrain = loggedRunner(ctx, gbrain);
   const names = new Set<string>();
   let total = 0;
   const counts: RepairCounts = { files: 0, differ: 0, onlyOld: 0, stale: 0, links: 0 };

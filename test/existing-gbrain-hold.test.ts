@@ -1,9 +1,12 @@
 // A gbrain the user already runs: gbrain-dock's own jobs stay out of its brain until the user decides.
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { makeCtx } from "../src/core/context.ts";
 import type { CommandResult } from "../src/core/contract.ts";
+import { customBrainHome } from "../src/onboarding/dock-brain-home.ts";
 import { existingGbrainHoldReason } from "../src/onboarding/existing-gbrain-hold.ts";
 import { startSupervisor } from "../src/serve/supervisor.ts";
 import { freeLoopbackPorts } from "./engine-helpers.ts";
@@ -59,6 +62,29 @@ describe("which gbrain gbrain-dock's jobs leave alone", () => {
   test("a gbrain the user installed first, with its brain set up: held, with the reason", () => {
     const reason = existingGbrainHoldReason(homeWithGbrain({ isUserInstalled: true }));
     expect(reason).toContain("did not install");
+  });
+
+  // A home may be reached through a link: /tmp on macOS, a junction on Windows (#846)
+  test("a brain is Dock's own only in its own brain-home, by the real path and through a link", () => {
+    const root = mkdtempSync(join(tmpdir(), "gbrain-dock-link-"));
+    const [home, linked, persons] = [join(root, "home"), join(root, "link"), join(root, "persons")];
+    const whose = (typed: string, gbrainHome: string) => {
+      const ctx = makeCtx({ home: typed });
+      ctx.config.paths.gbrainHome = gbrainHome;
+      return customBrainHome(ctx);
+    };
+    const own = join(makeCtx({ home }).stateDir, "brain-home");
+    mkdirSync(own, { recursive: true });
+    mkdirSync(join(persons, "brain-home"), { recursive: true });
+    symlinkSync(home, linked, "junction");
+    try {
+      const ownThroughLink = join(makeCtx({ home: linked }).stateDir, "brain-home");
+      expect([whose(home, own), whose(linked, own), whose(home, ownThroughLink)]).toEqual(["dock", "dock", "dock"]);
+      expect([whose(home, persons), whose(linked, persons), whose(linked, join(persons, "brain-home"))]).toEqual(["person", "person", "person"]);
+    } finally {
+      unlinkSync(linked);
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
 });

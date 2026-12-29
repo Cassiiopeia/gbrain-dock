@@ -8,7 +8,7 @@ import { readJsonObject, stamp, writeJsonAtomic } from "../core/fsutil.ts";
 import { isBrainWrittenSince } from "../core/brain-written-since.ts";
 import { discardCopy } from "../core/gbrain-restore.ts";
 import { readInstallManifest } from "../uninstall/manifest.ts";
-import { dockBrainHome } from "./dock-brain-home.ts";
+import { isDockBrainHome } from "./dock-brain-home.ts";
 import { isUsersOwnGbrain } from "./existing-gbrain-hold.ts";
 
 export function canChangeEmbedding(ctx: Ctx): boolean {
@@ -16,7 +16,7 @@ export function canChangeEmbedding(ctx: Ctx): boolean {
   if (!brain.initialized) return brain.configFile.state === "missing";
   const dir = brainDir(ctx);
   if (brain.engine !== "pglite" || !brain.databasePath || resolve(brain.databasePath) !== resolve(dir, "brain.pglite")) return false;
-  if (ctx.config.paths.gbrainHome && resolve(ctx.gbrainHome) !== resolve(dockBrainHome(ctx))) return false;
+  if (ctx.config.paths.gbrainHome && !isDockBrainHome(ctx, ctx.gbrainHome)) return false;
   if (isUsersOwnGbrain(ctx) || [ctx.gbrainHome, dir, brain.databasePath].some((path) => lstatSync(path).isSymbolicLink())) return false;
   return readInstallManifest(ctx).some((item) => item.kind === "brain-folder" && item.ref === dir);
 }

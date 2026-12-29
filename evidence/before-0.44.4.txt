@@ -1,0 +1,20 @@
+
+=== brain-repair
+    ok  setup completes (all steps)
+  home reached through a link at the repair
+    ok  0.43.3 imports it (done)
+    old folder: README.md, notes\page-one.md, notes\회의록.md, people\ann.md, skills\brain-router\SKILL.md, skills\memory-care\SKILL.md, skills\memory-recall\SKILL.md
+    imported in C:\Users\RUNNER~1\AppData\Local\Temp\gbd e2e repair 홈-mnJHbe, started in C:\Users\RUNNER~1\AppData\Local\Temp\gbd e2e repair 홈-mnJHbe-link
+    started in C:\Users\RUNNER~1\AppData\Local\Temp\gbd e2e repair 홈-mnJHbe-link: after 2 minutes the repair is "none"
+    ok  the published program does not offer the repair through the link
+    started in C:\Users\RUNNER~1\AppData\Local\Temp\gbd e2e repair 홈-mnJHbe
+    started in C:\Users\RUNNER~1\AppData\Local\Temp\gbd e2e repair 홈-mnJHbe: the repair is "found"
+  home reached through a link at the import
+    ok  0.43.3 imports it (done)
+    old folder: README.md, notes\page-one.md, notes\회의록.md, people\ann.md, skills\brain-router\SKILL.md, skills\memory-care\SKILL.md, skills\memory-recall\SKILL.md
+    imported in C:\Users\RUNNER~1\AppData\Local\Temp\gbd e2e repair 홈-rELyuz-link, started in C:\Users\RUNNER~1\AppData\Local\Temp\gbd e2e repair 홈-rELyuz
+    started in C:\Users\RUNNER~1\AppData\Local\Temp\gbd e2e repair 홈-rELyuz: after 2 minutes the repair is "none"
+    ok  the published program does not offer the repair through the link
+    started in C:\Users\RUNNER~1\AppData\Local\Temp\gbd e2e repair 홈-rELyuz-link
+    started in C:\Users\RUNNER~1\AppData\Local\Temp\gbd e2e repair 홈-rELyuz-link: the repair is "found"
+PASS brain-repair (516s)

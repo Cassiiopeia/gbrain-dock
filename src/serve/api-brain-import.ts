@@ -5,7 +5,7 @@ import { canChangeEmbedding } from "../onboarding/embedding-backup.ts";
 import { existsSync } from "node:fs";
 import { applyConfigPatch } from "../commands/config.ts";
 import { harnessCommand } from "../commands/harness.ts";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { type Ctx, gbrainHomeOf } from "../core/context.ts";
 import { isSameFile } from "../core/same-file.ts";
 import { DockError, ok } from "../core/contract.ts";
@@ -15,7 +15,7 @@ import { discoverBrains, gbrainLockProbe, type LockProbe } from "../onboarding/b
 import { clearImportPending, describeSearchByMeaning, forgetImport, planBrainImport, readImportToUndo, recordedImport, setImportedCopyAside } from "../onboarding/brain-import.ts";
 import { applyBrainImportWithProgress, copyFailureCodeOf, type CopyPhase } from "../onboarding/brain-import-progress.ts";
 import { applyRepoint, clearPendingRepoint, findToolsOnOldBrain, IMPORT_FOLDER_NAME, repointedEntries, repointedTools, savePendingRepoint, undoRepoint } from "../onboarding/brain-repoint.ts";
-import { dockBrainHome } from "../onboarding/dock-brain-home.ts";
+import { dockBrainHome, isDockBrainHome } from "../onboarding/dock-brain-home.ts";
 import { makeAppLog } from "../core/app-log.ts";
 import { errorMessage } from "../core/errors.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
@@ -163,7 +163,7 @@ export function brainImportRoutes(deps: BrainImportDeps): Record<string, RouteHa
       const ctx = deps.requestCtx(false);
       const folder = ledgerFolder(ctx);
       // Offered only once the app runs on the copy: not while it is made, nor when the switch never happened
-      const isSwitched = !RUNNING_PHASES.has(run.phase) && !!ctx.config.paths.gbrainHome && resolve(ctx.config.paths.gbrainHome) === resolve(dockBrainHome(ctx));
+      const isSwitched = !RUNNING_PHASES.has(run.phase) && !!ctx.config.paths.gbrainHome && isDockBrainHome(ctx, ctx.config.paths.gbrainHome);
       const ledger = isSwitched ? recordedImport(folder) : null;
       return ok("brain-import", "status", { record: ledger && { source: ledger.source, tools: repointedEntries(folder), after: brainAfterUndo(ctx, ledger.source) } });
     },

@@ -122,7 +122,7 @@ export interface TargetPlan {
   changed: ChangedTarget[];
   unchanged: UnchangedTarget[];
   missing: IngestTarget[];
-  /** Nothing to import: the folder itself cannot be read, or the part that can be read is imported already. */
+  /** Nothing to import: the folder cannot be read, what can be read of it is imported already, or it is held back for its left-out part. */
   unreadable: UnreadableTarget[];
 }
 

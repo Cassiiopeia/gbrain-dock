@@ -18,7 +18,7 @@ import { within } from "../core/source-relocate.ts";
 import { freeBytesAt } from "../uninstall/backup.ts";
 import { gbrainLockProbe, measureFolder, type LockProbe } from "./brain-discovery.ts";
 import { listFiles } from "./brain-import.ts";
-import { allPages, assertRepairable, changedPages, countLinks, differing, exportPages, findOutsideSources, isLostByCopy, isStillLocalBrain, nameLookup, pageHashes, pageLabel, sameBytes, strayPages } from "./brain-repair-find.ts";
+import { allPages, assertRepairable, changedPages, countLinks, differing, exportPages, findOutsideSources, isLostByCopy, isStillLocalBrain, logFailure, loggedRunner, nameLookup, pageHashes, pageLabel, sameBytes, strayPages } from "./brain-repair-find.ts";
 import { DIFFER_LIST_FILE, NAMES_SHOWN, readRepair, SAVED_FOLDER, UNFINISHED_FOLDER, writeRepair, type RepairCounts, type RepairRecord, type RepairSource, type RepairStep } from "./brain-repair-record.ts";
 
 export interface RepairDeps {
@@ -87,6 +87,8 @@ async function fileDrift(deps: RepairDeps, ctx: Ctx, source: string, names: stri
   const run = await deps.runner(ctx).run(args, { timeoutMs: 1_800_000 });
   const result = (run.json as { results?: Drift[] } | null)?.results?.[0];
   if (run.exitCode !== 0 || !result || result.failed.length) {
+    // A command that exited 0 is not logged by the runner
+    if (run.exitCode === 0) logFailure(ctx, args, run);
     let said = (run.stderr.trim() || run.stdout.trim()).split(/\r?\n/).slice(-2).join(" | ");
     // The reason goes into the app's log: no page names there
     for (const slug of slugs.filter((part) => part !== "--slug").sort((a, b) => b.length - a.length)) said = said.replaceAll(slug, "<page>");
@@ -193,6 +195,9 @@ async function keepSaved(ctx: Ctx, deps: RepairDeps, record: RepairRecord): Prom
   return pages.length;
 }
 
+/** The same dependencies, with every gbrain command that fails logged. */
+const logged = (ctx: Ctx, deps: RepairDeps): RepairDeps => ({ ...deps, runner: (of) => loggedRunner(ctx, deps.runner(of)) });
+
 /** Puts the brain back as the backup of this repair has it. What was there is kept, never deleted; safe to run again. */
 export async function putBrainBack(ctx: Ctx, deps: RepairDeps, record: RepairRecord): Promise<void> {
   const saved = join(backupFolder(ctx, record.backup!), BRAIN_PART);
@@ -215,6 +220,7 @@ export async function putBrainBack(ctx: Ctx, deps: RepairDeps, record: RepairRec
 
 /** After a failure or a cut: the brain is put back and the record says which of the two states is left. */
 export async function endUnfinished(ctx: Ctx, deps: RepairDeps, reason: string): Promise<RepairRecord> {
+  deps = logged(ctx, deps);
   const record = readRepair(ctx)!;
   const ended: RepairRecord = { ...record, phase: "failed", isChanging: false, step: undefined, reason };
   if (record.isChanging) {
@@ -243,6 +249,8 @@ export async function endUnfinished(ctx: Ctx, deps: RepairDeps, reason: string):
 /** The whole repair. Always ends with the record saying done, failed (brain as before) or putBackFailed. */
 export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: RepairStep) => void = () => {}): Promise<RepairRecord> {
   assertRepairable(ctx);
+  const plain = deps;
+  deps = logged(ctx, deps);
   const gbrain = deps.runner(ctx);
   let record: RepairRecord = { ...readRepair(ctx)!, phase: "running", step: "backup", isChanging: false, reason: undefined, saved: undefined, isSavedUnknown: undefined, differNames: undefined, differTotal: undefined };
   const step = (next: RepairStep) => {
@@ -283,6 +291,6 @@ export async function runRepair(ctx: Ctx, deps: RepairDeps, onStep: (step: Repai
     return record;
   } catch (error) {
     // Ends in a state the screen can say: the brain as before, or the button that puts it back
-    return endUnfinished(ctx, deps, error instanceof Error ? error.message : String(error));
+    return endUnfinished(ctx, plain, error instanceof Error ? error.message : String(error));
   }
 }

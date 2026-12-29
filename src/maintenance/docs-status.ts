@@ -6,7 +6,7 @@ import type { AppConfig } from "../core/config.ts";
 import type { Ctx } from "../core/context.ts";
 import type { DocsFolderStatus, DocsTargetStatus, MaintenanceRun } from "../core/contract.ts";
 import { isDefaultDocsFolder } from "../core/docs-default.ts";
-import { expandDocsPath, isWildcard, pathKey } from "../core/docs-folders.ts";
+import { copyExclude, expandDocsPath, isWildcard, pathKey } from "../core/docs-folders.ts";
 import { readIngestState, targetKey, type IngestStateEntry } from "./ingest.ts";
 import { m } from "../core/i18n.ts";
 import { keptTakenReason } from "../core/failure-reason.ts";
@@ -55,9 +55,10 @@ function isIndexingNow(run: MaintenanceRun | null, source: string, folder: strin
   return run.importing.some((item) => item.source === source && pathKey(item.folder) === pathKey(folder));
 }
 
-function targetStatus(state: IngestStateEntry | undefined, source: string, folder: string, running: MaintenanceRun | null, scan: { extensions: string[]; exclude?: string[] }): DocsTargetStatus {
+function targetStatus(state: IngestStateEntry | undefined, source: string, folder: string, running: MaintenanceRun | null, scan: { extensions: string[]; exclude?: string[]; fromCopy?: string }): DocsTargetStatus {
   const lastIndexedAt = latest(state?.importedAt, state?.checkedAt);
   const row: DocsTargetStatus = { folder, counts: state?.counts, status: "idle", docCount: state?.docCount ?? null, lastIndexedAt, error: null, changed: false };
+  if (scan.exclude?.length && state?.leftOutPages?.count) row.leftOutPages = state.leftOutPages;
   if (isIndexingNow(running, source, folder)) {
     row.status = "indexing";
     return row;
@@ -78,6 +79,7 @@ function targetStatus(state: IngestStateEntry | undefined, source: string, folde
   }
   // Same comparison the next run makes: a folder whose fingerprint differs from the last import has changes waiting.
   const now = scanFolder(folder, scan);
+  if (now?.leftOut) return showUnreadable(row, now.leftOut);
   if (now?.unreadable) return showUnreadable(row, now.unreadable);
   if (now?.isEmpty && state?.docCount) return showUnreadable(row, { code: EMPTIED_CODE, path: "", count: 1 });
   row.changed = now !== null && state?.fingerprint !== now.fingerprint;
@@ -93,7 +95,7 @@ export function docsFolderStatus(ctx: Ctx, config: AppConfig, running: Maintenan
     extensions: entry.extensions,
     wildcard: isWildcard(entry.path),
     isDefault: isDefaultDocsFolder(ctx, entry.path),
-    targets: expandDocsPath(entry.path).map((folder) => targetStatus(state[targetKey({ source: entry.source, folder })], entry.source, folder, running, { extensions: entry.extensions, exclude: entry.exclude })),
+    targets: expandDocsPath(entry.path).map((folder) => targetStatus(state[targetKey({ source: entry.source, folder })], entry.source, folder, running, { extensions: entry.extensions, exclude: entry.exclude, fromCopy: copyExclude(entry) })),
   }));
 }
 

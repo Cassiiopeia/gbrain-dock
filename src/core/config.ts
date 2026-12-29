@@ -2,7 +2,7 @@ import type { Language } from "./i18n.ts";
 import { copyFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { defaultDiscoverConfig, type DiscoverConfig } from "./discover-defaults.ts";
-import { migrateDocsConfig, normalizeDocsFolders, type DocsFolder } from "./docs-folders.ts";
+import { confirmCopyFolders, migrateDocsConfig, normalizeDocsFolders, type DocsFolder } from "./docs-folders.ts";
 import { OLLAMA_DEFAULT_URL, ollamaReleaseUrl } from "./endpoints.ts";
 import type { LlmProvider } from "./llm.ts";
 import { detectIndent, readJsonObject, readText, writeJsonAtomic } from "./fsutil.ts";
@@ -362,6 +362,10 @@ export function loadConfig(stateDir: string): AppConfig {
   if (migrateDocsConfig(raw) || legacy || unrecordedEnglish) saveMigrated(file, raw);
   const config = withForced(merge(base, raw));
   config.docsFolders = normalizeDocsFolders(config.docsFolders, config.ingest.source);
+  if (config.docsFolders.some((entry) => entry.exclude && !entry.copyFolder)) {
+    const original = readJsonObject(`${file}.pre-docs-folders`);
+    if (original.state === "ok") confirmCopyFolders(config.docsFolders, original.value);
+  }
   return config;
 }
 

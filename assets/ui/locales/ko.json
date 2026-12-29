@@ -608,6 +608,8 @@
   "folders.ingestFeature": "문서 색인(ingest)",
   "folders.ingestStarted": "색인을 시작했습니다. 백그라운드에서 진행됩니다.",
   "folders.missingHint": "이 PC에 이 폴더가 없습니다(아직 만들지 않았거나 옮기거나 지웠을 수 있습니다). 폴더가 생기면 자동으로 색인되고, 쓰지 않으면 목록에서 제거하세요. 이미 가져온 내용은 브레인에 남습니다.",
+  "folders.leftOutPages": "제외한 폴더의 문서 {count}개가 브레인에 있습니다. 지우지 않았습니다.",
+  "folders.leftOutPagesAtLeast": "제외한 폴더의 문서 {count}개 이상이 브레인에 있습니다. 지우지 않았습니다.",
   "folders.noFolders": "등록된 문서 폴더가 없습니다.",
   "folders.noWildcardMatch": "패턴과 일치하는 폴더가 아직 없습니다.",
   "folders.notIndexedYet": "아직 색인 안 됨",

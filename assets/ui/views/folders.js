@@ -46,7 +46,14 @@ function folderStatusHtml(folder, { showReason = true } = {}) {
   const changed = folder.status === "idle" && folder.changed === true;
   const stateText = changed ? t("folders.stateChanged") : folder.status === "idle" && !folder.lastIndexedAt ? t("folders.stateWaiting") : meta.label;
   const hint = !showReason ? "" : folder.status === "missing" ? t("folders.missingHint") : folder.status === "error" ? (folder.isUnreadable ? folder.error : folder.reason ?? reasonText(folder.error)) : "";
-  return `<span class="pill ${changed ? "pill-info" : meta.cls}" title="${esc(changed ? t("folders.changedTitle") : folder.error ?? "")}">${icon(changed ? "refresh" : meta.icon, { size: 13, className: `status-icon${folder.status === "indexing" ? " spin" : ""}` })}<span>${stateText}</span></span>${hint ? `<div class="muted folder-reason">${esc(hint)}${folder.error && folder.status === "error" && !folder.isUnreadable && !folder.reason ? `<details><summary>${t("firstRunSessions.details")}</summary><pre>${esc(folder.error)}</pre></details>` : ""}</div>` : ""}`;
+  return `<span class="pill ${changed ? "pill-info" : meta.cls}" title="${esc(changed ? t("folders.changedTitle") : folder.error ?? "")}">${icon(changed ? "refresh" : meta.icon, { size: 13, className: `status-icon${folder.status === "indexing" ? " spin" : ""}` })}<span>${stateText}</span></span>${hint ? `<div class="muted folder-reason">${esc(hint)}${folder.error && folder.status === "error" && !folder.isUnreadable && !folder.reason ? `<details><summary>${t("firstRunSessions.details")}</summary><pre>${esc(folder.error)}</pre></details>` : ""}</div>` : ""}${leftOutHtml(folder.wildcard === false ? folder.folders?.[0] : folder)}`;
+}
+
+function leftOutHtml(folder) {
+  const pages = folder?.leftOutPages;
+  if (!pages) return "";
+  const key = pages.isPartial ? "folders.leftOutPagesAtLeast" : "folders.leftOutPages";
+  return `<div class="muted folder-reason">${esc(t(key, { count: pages.count }))}<details><summary>${t("firstRunSessions.details")}</summary><pre>${esc(pages.paths.join("\n"))}</pre></details></div>`;
 }
 
 function countText(folder) {

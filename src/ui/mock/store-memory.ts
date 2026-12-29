@@ -4,6 +4,7 @@
 import type { McpClient } from "../../maintenance/mcp-client.ts";
 import { deleteMemory, listMemory, parseMemoryQuery, readMemoryPage } from "../../maintenance/memory-store.ts";
 import { WRITE_SOURCE } from "../../maintenance/memory-text.ts";
+import { mockOrphans } from "./store-orphans.ts";
 import type { MemoryViewMethods } from "../types-memory.ts";
 
 const HOUR = 3_600_000;
@@ -140,6 +141,7 @@ export function mockMemoryMethods(now: () => number = Date.now): MemoryViewMetho
       if (!page) throw Object.assign(new Error("This item was already deleted or does not exist."), { code: "not_found" });
       return page;
     },
+    ...mockOrphans(),
     deleteMemory: (request) => deleteMemory(mcp, request),
   };
 }

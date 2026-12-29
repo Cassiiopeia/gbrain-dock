@@ -172,7 +172,7 @@ export function createEngineHandler(deps: EngineApiDeps): (req: Request) => Prom
     ...backupRoutes({ requestCtx, runJob: (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result, issueToken: issueMcpToken, reconnectTools: requireHarnessReconnected }),
     ...updateRoutes({ requestCtx, loadUpdate: deps.loadUpdate, selfUpdate: deps.selfUpdate }),
     ...docsDiscoverRoutes({ requestCtx, fetch: deps.fetch, discover: deps.discover }),
-    ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log }),
+    ...memoryRoutes({ requestCtx, fetch: deps.fetch, log: deps.log, queue }),
     ...metricsRoutes({ requestCtx }),
     ...storeRoutes({ requestCtx, fetch: deps.fetch, exclusive, isFlowRunning: () => deps.onboarding?.flow.isRunning === true }),
     ...backfillRoutes(needBackfill), ...liveBrainImportRoutes(requestCtx, () => (void queue.restart(), deps.applyJobPolicy?.()), (label, run) => queue.submit({ kind: "gbrain_cli", label, stopServer: false, run }).result, (label, run) => queue.submit({ kind: "gbrain_cli", label, run }).result),

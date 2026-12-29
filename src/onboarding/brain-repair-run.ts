@@ -18,8 +18,8 @@ import { within } from "../core/source-relocate.ts";
 import { freeBytesAt } from "../uninstall/backup.ts";
 import { gbrainLockProbe, measureFolder, type LockProbe } from "./brain-discovery.ts";
 import { listFiles } from "./brain-import.ts";
-import { spellAs, underFileNames } from "./brain-repair-names.ts";
-import { allPages, assertRepairable, changedPages, countLinks, differing, exportPages, findOutsideSources, isLostByCopy, isStillLocalBrain, pageHashes, pageLabel, sameBytes, strayPages } from "./brain-repair-find.ts";
+import { spellAs, underFileNames, type Listings } from "./brain-repair-names.ts";
+import { allPages, assertRepairable, changedPages, countLinks, differing, exportPages, findOutsideSources, isLostByCopy, isStillLocalBrain, pageFiles, pageHashes, pageLabel, sameBytes, strayPages } from "./brain-repair-find.ts";
 import { DIFFER_LIST_FILE, NAMES_SHOWN, readRepair, SAVED_FOLDER, UNFINISHED_FOLDER, writeRepair, type RepairCounts, type RepairRecord, type RepairSource, type RepairStep } from "./brain-repair-record.ts";
 
 export interface RepairDeps {
@@ -88,6 +88,7 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
   const isOld = new Set(olds);
   // The same pages, each under the name its old file is listed with
   const byName = underFileNames(before, source.from, olds);
+  const listings: Listings = new Map();
   onStep("copy");
   mkdirSync(source.to, { recursive: true });
   // Old files the copy already had as they are: with no page for one, it is a page deleted since, not an old-only file
@@ -96,7 +97,7 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
   counts.links += countLinks(source.from);
   for (const [at, name] of olds.entries()) {
     // gbrain takes over only the same names: what the copy has under another spelling gets the old one
-    spellAs(source.to, name);
+    spellAs(source.to, name, listings);
     if (sameBytes(join(source.from, name), join(source.to, name))) inBoth.add(name);
     if (isLostByCopy(byName, source.from, source.to, name)) {
       keep(join(source.to, name), join(kept, source.id, "replaced-in-copy", name));
@@ -107,8 +108,10 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
     cpSync(join(source.from, name), join(source.to, name));
     if ((at + 1) % PROGRESS_EVERY === 0 || at + 1 === olds.length) onProgress(at + 1, olds.length);
   }
+  // And under the names the copy lists now, which also has files the old folder lacks, in folders that were respelled
+  const named = underFileNames(before, source.to, pageFiles(source.to));
   // gbrain takes over a folder only with exactly the files of the old one: what the copy alone has goes to the kept folder
-  const strays = new Set(await strayPages(gbrain, source.id, byName, source.to));
+  const strays = new Set(await strayPages(gbrain, source.id, named, source.to));
   for (const path of listFiles(source.to, () => false)) {
     const name = relative(source.to, path);
     if (isOld.has(name) || name.split(sep).some((part) => part.startsWith("."))) continue;
@@ -123,7 +126,7 @@ async function moveSource(ctx: Ctx, deps: RepairDeps, source: RepairSource, kept
   if (bound !== null && within(source.to, bound) === null) throw new Error(`${source.id}: still recorded outside the copy`);
   onStep("compare");
   // Files only the old folder has: they stay there, and the copy just made of them goes to the kept folder
-  for (const name of await strayPages(gbrain, source.id, byName, source.to)) {
+  for (const name of await strayPages(gbrain, source.id, named, source.to)) {
     keep(join(source.to, name), join(kept, source.id, name));
     rmSync(join(source.to, name));
     counts[inBoth.has(name) ? "stale" : "onlyOld"]++;

@@ -13,26 +13,38 @@ function identity(path: string): string | null {
   return stat ? `${stat.dev}:${stat.ino}` : null;
 }
 
+/** What each folder lists, read once: a source folder holds thousands of files. */
+export type Listings = Map<string, Set<string>>;
+
 /** The entry of `folder` that `name` opens, as the folder lists it; null when nothing is there. */
-function listedName(folder: string, name: string): string | null {
-  if (!identity(folder)) return null;
-  const names = readdirSync(folder);
-  if (names.includes(name)) return name;
+function listedName(folder: string, name: string, listings: Listings): string | null {
+  let names = listings.get(folder);
+  if (!names) {
+    if (!identity(folder)) return null;
+    listings.set(folder, (names = new Set(readdirSync(folder))));
+  }
+  if (names.has(name)) return name;
+  // Nothing there, or a file written since the folder was read, which has its own name
   const id = identity(join(folder, name));
-  return id ? (names.find((entry) => fold(entry) === fold(name) && identity(join(folder, entry)) === id) ?? null) : null;
+  if (!id) return null;
+  return [...names].find((entry) => fold(entry) === fold(name) && identity(join(folder, entry)) === id) ?? null;
 }
 
 /** Gives what stands in `root` under another spelling of `name` the spelling of `name`, folders included. */
-export function spellAs(root: string, name: string): void {
+export function spellAs(root: string, name: string, listings: Listings): void {
   let folder = root;
   for (const part of name.split(sep)) {
-    const listed = listedName(folder, part);
+    const listed = listedName(folder, part, listings);
     if (listed && listed !== part) {
       // By way of a third name: a rename between two spellings of one name may do nothing. Not a hidden name: after a
       // cut it lies in the brain that is put back, or in the folder of the unfinished repair, where it can be seen
-      const aside = join(folder, `${part}.renaming`);
+      // A name nothing has: a rename onto a file would write over it
+      let aside = join(folder, `${part}.renaming`);
+      for (let at = 2; identity(aside); at++) aside = join(folder, `${part}.renaming-${at}`);
       renameSync(join(folder, listed), aside);
       renameSync(aside, join(folder, part));
+      listings.get(folder)!.delete(listed);
+      listings.get(folder)!.add(part);
     }
     folder = join(folder, part);
   }

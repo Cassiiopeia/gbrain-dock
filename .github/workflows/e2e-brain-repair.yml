@@ -1,9 +1,9 @@
 name: Brain repair
 
-# Repairs a brain that the published 0.43.3 imported, with file names spelled otherwise than the copy's (scripts/e2e-brain-repair.ts).
+# Repairs a brain that the published 0.43.3 imported, with file names spelled otherwise than the copy's or a home reached through a link (scripts/e2e-brain-repair.ts).
 on:
   pull_request:
-    paths: ["src/onboarding/brain-repair*", "src/core/source-relocate.ts", "src/core/brain-rebind.ts", "scripts/e2e-brain-repair.ts", ".github/workflows/e2e-brain-repair.yml"]
+    paths: ["src/onboarding/brain-repair*", "src/onboarding/dock-brain-home.ts", "src/core/same-file.ts", "src/core/source-relocate.ts", "src/core/brain-rebind.ts", "scripts/e2e-brain-repair.ts", ".github/workflows/e2e-brain-repair.yml"]
   workflow_dispatch:
 
 permissions:
@@ -49,7 +49,7 @@ jobs:
           fi
       - name: Import with the released program, repair with this one
         run: |
-          # A path without links: macOS's own temp folder is one
+          # A path without links, for the cases that make their own: macOS's own temp folder is one
           mkdir -p "$RUNNER_TEMP/boxes"
           if [ "$RUNNER_OS" = Windows ]; then program=dist/gbrain-dock.exe; released=released/gbrain-dock.exe; else
             export TMPDIR="$RUNNER_TEMP/boxes"

@@ -14,11 +14,11 @@ import { listFolders, within } from "../core/source-relocate.ts";
 import { listFiles, LEDGER_FILE_NAME } from "./brain-import.ts";
 import { IMPORT_FOLDER_NAME } from "./brain-repoint.ts";
 import type { RepairCounts, RepairSource } from "./brain-repair-record.ts";
-import { dockBrainHome } from "./dock-brain-home.ts";
+import { isDockBrainHome } from "./dock-brain-home.ts";
 
 /** Only the built-in database of a brain Dock made: a shared database server's sources are another brain's too. */
 export function isRepairable(ctx: Ctx): boolean {
-  return resolve(ctx.gbrainHome) === resolve(dockBrainHome(ctx)) && inspectBrain(ctx).engine === "pglite" && existsSync(join(brainDir(ctx), "content"));
+  return isDockBrainHome(ctx, ctx.gbrainHome) && inspectBrain(ctx).engine === "pglite" && existsSync(join(brainDir(ctx), "content"));
 }
 
 export function assertRepairable(ctx: Ctx): void {
@@ -26,7 +26,7 @@ export function assertRepairable(ctx: Ctx): void {
 }
 
 /** Putting back replaces the files of the local brain: never under a Dock that now uses another brain. */
-export const isStillLocalBrain = (ctx: Ctx): boolean => resolve(ctx.gbrainHome) === resolve(dockBrainHome(ctx)) && inspectBrain(ctx).engine !== "postgres";
+export const isStillLocalBrain = (ctx: Ctx): boolean => isDockBrainHome(ctx, ctx.gbrainHome) && inspectBrain(ctx).engine !== "postgres";
 
 /** A source folder's brain folder: what lies above `content/<brainId>/`. A source may itself be named content. */
 export function brainFolderOf(folder: string): { original: string; brain: string } | null {

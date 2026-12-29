@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 0.44.4  
-**Last updated:** 2026-12-28T06:36:29Z  
+**Current version:** 0.44.5  
+**Last updated:** 2026-12-29T01:16:43Z  
+
+---
+
+## [0.44.5] - 2026-12-29
+
+**PR:** #848  
+
+**Bug fixes**
+- Dock's own brain is told by the folder it lies in, not by how the path was typed
+
+**Documentation**
+- the repair notice through a link
+
+**Other**
+- the repair with a home reached through a link at the import or at the repair
 
 ---
 

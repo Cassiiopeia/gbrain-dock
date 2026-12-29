@@ -1,0 +1,46 @@
+
+=== brain-repair
+    ok  setup completes (all steps)
+  home reached through a link at the repair
+    ok  0.43.3 imports it (done)
+    old folder: README.md, notes/page-one.md, notes/회의록.md, people/ann.md, skills/brain-router/SKILL.md, skills/memory-care/SKILL.md, skills/memory-recall/SKILL.md
+    imported in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-W3T0vC, started in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-W3T0vC-link
+    started in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-W3T0vC-link: the repair is "found"
+    copy before: README.md, notes/page-one.md, notes/회의록.md, people/ann.md, skills/brain-router/SKILL.md, skills/memory-care/SKILL.md, skills/memory-recall/SKILL.md
+    pressed repair-check
+    counted: {"files":11,"differ":1,"onlyOld":0,"stale":0,"links":0} ["default/people/ann"]
+    pressed repair-run
+    done:    {"files":11,"differ":1,"onlyOld":0,"stale":0,"links":0} ["default/people/ann"]
+    the card says: The brain now writes into its own folder Files copied: 11. Kept in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-W3T0vC-link/.gbrain-dock/kept/brain-repair-20261229-004623: old page files that said something else: 1, files only the old folder has: 0. Pages: default/people/ann The whole list: /Users/runner/work/_temp/boxes/gbd e2e repair 홈-W3T0vC-link/.gbrain-dock/kept/brain-repair-20261229-004623/pages-that-differ.txt The old folder was not changed. Close
+    ok  the repair ends done (done)
+    ok  the count names the one page whose file was typed into, and nothing else
+    ok  the repair names the one page whose file was typed into, and nothing else
+    ok  the old folder is as it was, names too
+    copy after:  README.md, notes/page-one.md, notes/회의록.md, people/ann.md, skills/brain-router/SKILL.md, skills/memory-care/SKILL.md, skills/memory-recall/SKILL.md
+    ok  every page has its file in the copy, with the database's text
+    ok  a new page is written into the copy and not into the old folder
+    ok  notes/page-one reads as before
+    ok  notes/회의록 reads as before
+    ok  people/ann reads as before
+  home reached through a link at the import
+    ok  0.43.3 imports it (done)
+    old folder: README.md, notes/page-one.md, notes/회의록.md, people/ann.md, skills/brain-router/SKILL.md, skills/memory-care/SKILL.md, skills/memory-recall/SKILL.md
+    imported in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-X3v9WT-link, started in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-X3v9WT
+    started in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-X3v9WT: the repair is "found"
+    copy before: README.md, notes/page-one.md, notes/회의록.md, people/ann.md, skills/brain-router/SKILL.md, skills/memory-care/SKILL.md, skills/memory-recall/SKILL.md
+    pressed repair-check
+    counted: {"files":11,"differ":1,"onlyOld":0,"stale":0,"links":0} ["default/people/ann"]
+    pressed repair-run
+    done:    {"files":11,"differ":1,"onlyOld":0,"stale":0,"links":0} ["default/people/ann"]
+    the card says: The brain now writes into its own folder Files copied: 11. Kept in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-X3v9WT/.gbrain-dock/kept/brain-repair-20261229-004753: old page files that said something else: 1, files only the old folder has: 0. Pages: default/people/ann The whole list: /Users/runner/work/_temp/boxes/gbd e2e repair 홈-X3v9WT/.gbrain-dock/kept/brain-repair-20261229-004753/pages-that-differ.txt The old folder was not changed. Close
+    ok  the repair ends done (done)
+    ok  the count names the one page whose file was typed into, and nothing else
+    ok  the repair names the one page whose file was typed into, and nothing else
+    ok  the old folder is as it was, names too
+    copy after:  README.md, notes/page-one.md, notes/회의록.md, people/ann.md, skills/brain-router/SKILL.md, skills/memory-care/SKILL.md, skills/memory-recall/SKILL.md
+    ok  every page has its file in the copy, with the database's text
+    ok  a new page is written into the copy and not into the old folder
+    ok  notes/page-one reads as before
+    ok  notes/회의록 reads as before
+    ok  people/ann reads as before
+PASS brain-repair (227s)

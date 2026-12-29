@@ -1,0 +1,20 @@
+
+=== brain-repair
+    ok  setup completes (all steps)
+  home reached through a link at the repair
+    ok  0.43.3 imports it (done)
+    old folder: README.md, notes/page-one.md, notes/회의록.md, people/ann.md, skills/brain-router/SKILL.md, skills/memory-care/SKILL.md, skills/memory-recall/SKILL.md
+    imported in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-i7yAed, started in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-i7yAed-link
+    started in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-i7yAed-link: after 2 minutes the repair is "none"
+    ok  the published program does not offer the repair through the link
+    started in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-i7yAed
+    started in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-i7yAed: the repair is "found"
+  home reached through a link at the import
+    ok  0.43.3 imports it (done)
+    old folder: README.md, notes/page-one.md, notes/회의록.md, people/ann.md, skills/brain-router/SKILL.md, skills/memory-care/SKILL.md, skills/memory-recall/SKILL.md
+    imported in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-rbLHZc-link, started in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-rbLHZc
+    started in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-rbLHZc: after 2 minutes the repair is "none"
+    ok  the published program does not offer the repair through the link
+    started in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-rbLHZc-link
+    started in /Users/runner/work/_temp/boxes/gbd e2e repair 홈-rbLHZc-link: the repair is "found"
+PASS brain-repair (420s)

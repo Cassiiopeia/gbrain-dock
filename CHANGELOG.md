@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 0.44.6  
-**Last updated:** 2026-12-29T03:01:02Z  
+**Current version:** 0.44.7  
+**Last updated:** 2026-12-29T04:39:15Z  
+
+---
+
+## [0.44.7] - 2026-12-29
+
+**PR:** #864  
+
+**Bug fixes**
+- A document folder with a left-out subfolder that holds documents or pictures is no longer imported, so that they stay out of the brain, and the folder list says why. Documents that got in earlier are listed and not deleted. This concerns only folders whose settings name subfolders to leave out. (#857)
+- When repairing a copied brain fails, the card says the cause in one plain sentence instead of a long English message. (#851)
+- The number of files only the old folder has is counted the same way before and after repairing a copied brain. (#850)
 
 ---
 

@@ -77,8 +77,8 @@ function placeOf(path: string): "empty" | "taken" | "unreadable" {
     lstatSync(path);
     return "taken";
   } catch (error) {
+    // Only "no such entry" is empty. ENOTDIR: a file stands where a folder of the path was; anything else cannot be looked at
     const { code } = error as NodeJS.ErrnoException;
-    // ENOTDIR: a file stands where a folder of the path was
     return code === "ENOENT" ? "empty" : code === "ENOTDIR" ? "taken" : "unreadable";
   }
 }

@@ -27,20 +27,50 @@ const PAGE_FILES = [
   /(?:[A-Za-z]:(?=[\\/])|[^\s:"'<>|*?()[\]{},=]{0,200}[\\/])[^:"<>|*?\n]{0,400}?\.md(?![\p{L}\p{N}_])/gu,
   /[^\s\\/:"'<>|*?()[\]{},=]{1,200}\.md(?![\p{L}\p{N}_])/gu,
 ];
+/** Characters read from each end of a long answer before anything is hidden: the patterns are slow on hundreds of KB. */
+const LOG_READ = 32 * 1024;
 const LOG_HEAD = 1000;
 const LOG_TAIL = 3000;
+
+/** Whole lines from both ends, so that no secret is cut in half; a line too long to read is only named. */
+function ends(text: string): { head: string; tail: string; gap: number; skipped: number } {
+  if (text.length <= 2 * LOG_READ) return { head: text, tail: "", gap: 0, skipped: 0 };
+  const lines = text.split("\n");
+  let from = 0;
+  let to = lines.length;
+  let skipped = 0;
+  const take = (line: string, room: number, kept: string[]): number | null => {
+    if (line.length > LOG_READ) {
+      skipped += line.length;
+      kept.push(`[long line left out: ${line.length} characters]`);
+      return room;
+    }
+    if (line.length >= room) return null;
+    kept.push(line);
+    return room - line.length - 1;
+  };
+  const head: string[] = [];
+  const tail: string[] = [];
+  for (let room: number | null = LOG_READ; from < to && (room = take(lines[from]!, room, head)) !== null; ) from++;
+  for (let room: number | null = LOG_READ; to > from && (room = take(lines[to - 1]!, room, tail)) !== null; ) to--;
+  return { head: head.join("\n"), tail: tail.reverse().join("\n"), gap: lines.slice(from, to).join("\n").length, skipped };
+}
 
 /** What gbrain said about a command that failed, into the log: the card shows one plain sentence. No page names there. */
 export function logFailure(ctx: Ctx, args: string[], run: GbrainRun): void {
   const pages = args.filter((part, at) => args[at - 1] === "--slug" || (at === 1 && args[0] === "get")).sort((a, b) => b.length - a.length);
-  let said = run.stderr.trim() || run.stdout.trim();
-  for (const page of pages) said = said.replaceAll(page, "<page>");
-  for (const file of PAGE_FILES) said = said.replace(file, "<page>");
-  said = said.replace(/("slug"\s*:\s*)"[^"\n]*"/g, '$1"<page>"');
-  // Secrets are masked before the cut: half of one would not be recognised
-  said = redactText(said);
+  const { head, tail, gap, skipped } = ends(run.stderr.trim() || run.stdout.trim());
+  const hidden = (part: string) => {
+    for (const page of pages) part = part.replaceAll(page, "<page>");
+    for (const file of PAGE_FILES) part = part.replace(file, "<page>");
+    // Secrets are masked before the cut: half of one would not be recognised
+    return redactText(part.replace(/("slug"\s*:\s*)"[^"\n]*"/g, '$1"<page>"'));
+  };
+  const [start, end] = [hidden(head), hidden(tail)];
+  let said = [start, end].filter(Boolean).join("\n");
   // An export can print thousands of lines; gbrain's own error and its fix fit
-  if (said.length > LOG_HEAD + LOG_TAIL) said = `${said.slice(0, LOG_HEAD)}\n[${said.length - LOG_HEAD - LOG_TAIL} characters left out]\n${said.slice(-LOG_TAIL)}`;
+  if (said.length > LOG_HEAD + LOG_TAIL) said = `${said.slice(0, LOG_HEAD)}\n[${said.length - LOG_HEAD - LOG_TAIL + gap + skipped} characters left out]\n${said.slice(-LOG_TAIL)}`;
+  else if (gap) said = [start, `[${gap} characters left out]`, end].filter(Boolean).join("\n");
   let command = `gbrain ${args.join(" ")}`;
   for (const page of pages) command = command.replaceAll(page, "<page>");
   writeLogLine(ctx, "error", "brain-repair", `${command} exited ${run.exitCode}\n${said}`);

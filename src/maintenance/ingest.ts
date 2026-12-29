@@ -13,7 +13,9 @@ import { appendRotating, rotateLogFile } from "../core/log-rotate.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { m } from "../core/i18n.ts";
-import { EMPTIED_CODE, scanFolder, type FolderScan, type UnreadablePart } from "./folder-read.ts";
+import type { LeftOutPages } from "../core/contract-left-out.ts";
+import { findLeftOutPages } from "./left-out-pages.ts";
+import { EMPTIED_CODE, scanFolder, unreadableText, type FolderScan, type UnreadablePart } from "./folder-read.ts";
 
 export interface IngestTarget {
   source: string;
@@ -42,6 +44,8 @@ export interface IngestStateEntry {
   isUnreadable?: boolean;
   /** Fingerprint of what could be read when only part of the folder was imported; while it stays the same there is nothing new to import. */
   partFingerprint?: string;
+  /** Pages in the brain from the subfolders the entry leaves out, as the last run found them. */
+  leftOutPages?: LeftOutPages;
 }
 
 export const EMBED_ARGS = ["embed", "--stale"];
@@ -133,6 +137,7 @@ export function changedTargets(ctx: Ctx, targets: IngestTarget[]): TargetPlan {
     const scan = scanFolder(target.folder, { extensions: target.extensions, exclude: target.exclude });
     const last = state[targetKey(target)];
     if (scan === null) missing.push(target);
+    else if (scan.leftOut) unreadable.push({ ...target, unreadable: scan.leftOut });
     // Not counted as zero documents: what was imported stays, and so does the last count
     else if (scan.isEmpty && last?.docCount) unreadable.push({ ...target, unreadable: { code: EMPTIED_CODE, path: "", count: 1 } });
     // The folder itself: nothing was read, so what is known about its readable part stays
@@ -175,6 +180,36 @@ export function markUnchanged(ctx: Ctx, list: UnchangedTarget[]): void {
   });
 }
 
+export const hasLeftOut = (plan: TargetPlan): boolean => [...plan.changed, ...plan.unchanged, ...plan.unreadable].some((target) => target.exclude.length);
+
+/** Looked at again right before gbrain reads the folder: a document may have arrived in a left-out part since the plan. */
+export function holdBack(ctx: Ctx, issues: string[], step: { result: string; detail: string | null }, target: IngestTarget): boolean {
+  const held = scanFolder(target.folder, { extensions: target.extensions, exclude: target.exclude })?.leftOut;
+  if (!held) return false;
+  const reason = unreadableText(held);
+  markUnreadable(ctx, target, reason, {});
+  Object.assign(step, { result: "failed", detail: `${target.source}: ${target.folder}` });
+  issues.push(`${target.folder}: ${reason}`);
+  return true;
+}
+
+/** Keeps the list of pages that came in from left-out subfolders earlier. A list that could not be read leaves the last one as it was. */
+export async function noteLeftOutPages(ctx: Ctx, gbrain: GbrainRunner, plan: TargetPlan, signal: AbortSignal | undefined, log: (line: string) => void): Promise<void> {
+  for (const target of [...plan.changed, ...plan.unchanged, ...plan.unreadable]) {
+    if (!target.exclude.length || signal?.aborted) continue;
+    try {
+      const pages = await findLeftOutPages(gbrain, target.source, importRoot(target.folder), target.exclude);
+      updateState(ctx, (targets) => {
+        const key = targetKey(target);
+        targets[key] = { ...(targets[key] ?? { source: target.source, folder: target.folder, fingerprint: "", importedAt: "" }), leftOutPages: pages };
+      });
+    } catch (e) {
+      // Only the list is missing: the import and the other folders go on
+      log(`left-out pages of ${target.folder}: ${errorMessage(e)}`);
+    }
+  }
+}
+
 /** Record a failed attempt; the last successful import (fingerprint, time) stays. */
 export function markFailed(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">, error: string, counts?: ImportCounts, docCount?: number): void {
   recordFailure(ctx, target, error, { counts, docCount });
@@ -202,7 +237,7 @@ function recordFailure(ctx: Ctx, target: Pick<IngestTarget, "source" | "folder">
 }
 
 /** gbrain refuses a symlinked root, so it gets the resolved folder; config and ingest state keep the configured path. */
-function importRoot(folder: string): string {
+export function importRoot(folder: string): string {
   // gbrain stores each file as a file URL, which drops the name "localhost" and then cannot be read back, so every
   // later import of those pages fails. The same share under 127.0.0.1 keeps its host
   return resolvedRoot(folder).replace(/^\\\\localhost\\/i, "\\\\127.0.0.1\\");

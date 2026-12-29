@@ -58,6 +58,7 @@ function isIndexingNow(run: MaintenanceRun | null, source: string, folder: strin
 function targetStatus(state: IngestStateEntry | undefined, source: string, folder: string, running: MaintenanceRun | null, scan: { extensions: string[]; exclude?: string[] }): DocsTargetStatus {
   const lastIndexedAt = latest(state?.importedAt, state?.checkedAt);
   const row: DocsTargetStatus = { folder, counts: state?.counts, status: "idle", docCount: state?.docCount ?? null, lastIndexedAt, error: null, changed: false };
+  if (scan.exclude?.length && state?.leftOutPages?.count) row.leftOutPages = state.leftOutPages;
   if (isIndexingNow(running, source, folder)) {
     row.status = "indexing";
     return row;
@@ -78,6 +79,7 @@ function targetStatus(state: IngestStateEntry | undefined, source: string, folde
   }
   // Same comparison the next run makes: a folder whose fingerprint differs from the last import has changes waiting.
   const now = scanFolder(folder, scan);
+  if (now?.leftOut) return showUnreadable(row, now.leftOut);
   if (now?.unreadable) return showUnreadable(row, now.unreadable);
   if (now?.isEmpty && state?.docCount) return showUnreadable(row, { code: EMPTIED_CODE, path: "", count: 1 });
   row.changed = now !== null && state?.fingerprint !== now.fingerprint;

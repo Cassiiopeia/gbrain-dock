@@ -608,6 +608,7 @@
   "folders.ingestFeature": "Document indexing (ingest)",
   "folders.ingestStarted": "Indexing started. It runs in the background.",
   "folders.missingHint": "This folder does not exist on this PC (it may not be created yet, or was moved or deleted). It is indexed automatically once it exists; remove it from the list if you no longer use it.",
+  "folders.leftOutPages": "Documents from left-out subfolders already in the brain: {count}. They were not deleted.",
   "folders.noFolders": "No document folders registered.",
   "folders.noWildcardMatch": "No folder matches the pattern yet.",
   "folders.notIndexedYet": "Not indexed yet",

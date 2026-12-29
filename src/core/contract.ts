@@ -1,5 +1,6 @@
 import { ADMIN_ROUTES } from "./contract-admin.ts";
 import { errorMessage } from "./errors.ts";
+import type { LeftOutPages } from "./contract-left-out.ts";
 import type { SummarizeProgress } from "./maintenance-progress.ts";
 import type { AddressNotice } from "./database-address.ts";
 export type { AddressNotice };
@@ -236,6 +237,8 @@ export interface DocsTargetStatus {
   isUnreadable?: boolean;
   /** The error said in words for this screen, when its kind is one the screen cannot tell from the text. */
   reason?: string;
+  /** Pages already in the brain from subfolders this entry leaves out; they are only reported, never deleted. */
+  leftOutPages?: LeftOutPages;
   /** Documents changed since the last import (the next run will import them); false while indexing, on error or when missing. */
   changed: boolean;
 }

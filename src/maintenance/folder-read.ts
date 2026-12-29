@@ -2,7 +2,7 @@
 
 import { readdirSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
-import { pathKey } from "../core/docs-folders.ts";
+import { DOC_EXTENSIONS } from "../core/docs-folders.ts";
 import { sha256 } from "../core/fsutil.ts";
 import { m } from "../core/i18n.ts";
 
@@ -34,10 +34,30 @@ function reasonText(code: string): string {
 /** Code of a folder that had documents and now holds nothing: an unplugged disk can leave its empty mount point behind. */
 export const EMPTIED_CODE = "EMPTIED";
 
+/** Codes of a folder that is not imported because of its left-out part: documents in it, or an entry that cannot be matched. */
+export const LEFT_OUT_CODE = "LEFT_OUT";
+export const LEFT_OUT_UNCLEAR_CODE = "LEFT_OUT_UNCLEAR";
+
 export function unreadableText({ code, path, count }: UnreadablePart): string {
   if (code === EMPTIED_CODE) return m("folder-read.emptied");
+  if (code === LEFT_OUT_CODE) return m("folder-read.leftOut", { count, path });
+  if (code === LEFT_OUT_UNCLEAR_CODE) return m("folder-read.leftOutUnclear", { path });
   const reason = reasonText(code);
   return path ? m("folder-read.some", { count, path, reason }) : m("folder-read.all", { reason });
+}
+
+/** Comparison form of a path below a folder. Case is ignored everywhere: leaving out too much is safer than too little. */
+export function leftOutKey(path: string): string {
+  return path.replace(/\\/g, "/").normalize("NFC").toLowerCase();
+}
+
+/** An exclude entry as a path below `folder`; null when it cannot be matched against files (a pattern, "..", nothing). */
+export function excludedPath(folder: string, entry: string): string | null {
+  let path = leftOutKey(entry.trim()).replace(/(\/\*{1,2})+\/?$/, "");
+  const root = `${leftOutKey(folder).replace(/\/+$/, "")}/`;
+  if (path.startsWith(root)) path = path.slice(root.length);
+  path = path.replace(/^(\.?\/)+/, "").replace(/\/+$/, "");
+  return !path || path.includes("*") || path.split("/").some((part) => part === "." || part === "..") ? null : path;
 }
 
 /** Skipped while fingerprinting: dot folders (.git, .obsidian ...) and node_modules. */
@@ -53,11 +73,13 @@ export interface FolderScan {
   isEmpty?: boolean;
   /** Set when the folder or something in it could not be read: docCount is then not the whole folder. */
   unreadable?: UnreadablePart;
+  /** Set when the folder must not be imported: gbrain takes a whole folder, so what is left out would get in with the rest. */
+  leftOut?: UnreadablePart;
 }
 
 /**
  * Folder > sha256 of the sorted "relativePath|size|mtimeMs" and document count; null when missing, unreadable parts named.
- * Without extensions every file counts; excluded subfolders are left out.
+ * Without extensions every file counts; excluded subfolders are left out of both, and markdown found in them is reported.
  */
 export function scanFolder(folder: string, opts: { extensions?: string[]; exclude?: string[] } = {}): FolderScan | null {
   let unreadable: UnreadablePart | undefined;
@@ -67,23 +89,40 @@ export function scanFolder(folder: string, opts: { extensions?: string[]; exclud
   };
   if (isFolderGone(folder)) return null;
   const extensions = opts.extensions?.length ? opts.extensions.map((ext) => ext.toLowerCase()) : null;
-  const excluded = new Set((opts.exclude ?? []).map(pathKey));
+  const excluded = new Set<string>();
+  let unclear: string | undefined;
+  for (const entry of opts.exclude ?? []) {
+    const path = excludedPath(folder, entry);
+    if (path === null) unclear ??= entry;
+    else excluded.add(path);
+  }
   const lines: string[] = [];
-  const walk = (dir: string) => {
+  const leftOut: string[] = [];
+  const walk = (dir: string, isLeftOut = false) => {
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
     } catch (error) {
       // What cannot be read is named in the result, never counted as empty
-      if (!isGone(error)) noteUnreadable(dir, error);
+      // A left-out folder that cannot be listed cannot be shown to be free of documents
+      if (!isGone(error)) {
+        if (isLeftOut) unclear ??= relative(folder, dir).replace(/\\/g, "/");
+        else noteUnreadable(dir, error);
+      }
       return;
     }
     for (const entry of entries) {
       const path = join(dir, entry.name);
       const rel = relative(folder, path).replace(/\\/g, "/");
+      const isOut = isLeftOut || excluded.has(leftOutKey(rel));
       if (entry.isDirectory()) {
-        if (!isSkippedDir(entry.name) && !excluded.has(pathKey(rel))) walk(path);
+        if (!isSkippedDir(entry.name)) walk(path, isOut);
       } else if (entry.isFile()) {
+        // Judged by what gbrain imports, not by the entry's extensions
+        if (isOut) {
+          if (DOC_EXTENSIONS.includes(extname(entry.name).toLowerCase())) leftOut.push(rel);
+          continue;
+        }
         if (extensions && !extensions.includes(extname(entry.name).toLowerCase())) continue;
         try {
           const stat = statSync(path);
@@ -100,7 +139,9 @@ export function scanFolder(folder: string, opts: { extensions?: string[]; exclud
   // A drive that went away during the walk looks like a folder with fewer documents
   if (isFolderGone(folder)) return null;
   lines.sort();
-  return { fingerprint: sha256(lines.join("\n")), docCount: lines.length, ...(isEmpty ? { isEmpty } : {}), ...(unreadable ? { unreadable } : {}) };
+  leftOut.sort();
+  const held = leftOut.length ? { code: LEFT_OUT_CODE, path: leftOut[0]!, count: leftOut.length } : unclear === undefined ? undefined : { code: LEFT_OUT_UNCLEAR_CODE, path: unclear, count: 1 };
+  return { fingerprint: sha256(lines.join("\n")), docCount: lines.length, ...(isEmpty ? { isEmpty } : {}), ...(unreadable ? { unreadable } : {}), ...(held ? { leftOut: held } : {}) };
 }
 
 /** True when nothing is at the path (or no folder); a folder that only refuses to be read is not gone. */

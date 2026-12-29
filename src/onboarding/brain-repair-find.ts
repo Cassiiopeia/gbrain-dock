@@ -2,7 +2,8 @@
 // repair would copy and keep. Run with the server stopped. Nothing is written into either brain.
 
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { join, parse, relative, resolve, sep } from "node:path";
+import { fixedDriveRoots, isUsbDrive } from "../maintenance/doc-discover-winapi.ts";
 import { brainDir, inspectBrain } from "../core/brain.ts";
 import { sha256, readJsonObject } from "../core/fsutil.ts";
 import type { Ctx } from "../core/context.ts";
@@ -27,13 +28,19 @@ export function assertRepairable(ctx: Ctx): void {
 /** Putting back replaces the files of the local brain: never under a Dock that now uses another brain. */
 export const isStillLocalBrain = (ctx: Ctx): boolean => resolve(ctx.gbrainHome) === resolve(dockBrainHome(ctx)) && inspectBrain(ctx).engine !== "postgres";
 
+/** A source folder's brain folder: what lies above `content/<brainId>/`. A source may itself be named content. */
+export function brainFolderOf(folder: string): { original: string; brain: string } | null {
+  const parts = resolve(folder).split(sep);
+  let at = parts.length - 2;
+  while (at >= 0 && !(parts[at] === "content" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(parts[at + 1]!))) at--;
+  return at < 1 ? null : { original: parts.slice(0, at).join(sep), brain: parts[at + 1]! };
+}
+
 /** The brain folder `folder` lies in, when it lies in its `content` the way the brain in use has it. */
 function originalOf(folder: string, copy: string): string | null {
-  const parts = resolve(folder).split(sep);
-  const at = parts.lastIndexOf("content");
-  if (at < 1 || !parts[at + 1] || !existsSync(join(copy, "content", parts[at + 1]!))) return null;
-  const original = parts.slice(0, at).join(sep);
-  return existsSync(join(original, "config.json")) ? original : null;
+  const found = brainFolderOf(folder);
+  if (!found || !existsSync(join(copy, "content", found.brain))) return null;
+  return existsSync(join(found.original, "config.json")) ? found.original : null;
 }
 
 export async function findOutsideSources(ctx: Ctx, gbrain: GbrainRunner): Promise<{ original: string; sources: RepairSource[]; hasUnreachable: boolean } | "unreachable" | null> {
@@ -182,7 +189,18 @@ export function isLostByCopy(page: string | undefined, from: string, to: string,
   return inCopy !== meaning(page) && inCopy !== meaning(readFileSync(join(from, name), "utf8"));
 }
 
-export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<{ counts: RepairCounts; pages: number; names: string[] }> {
+/** Whether `folder` is on a drive that can go away: external or network. */
+export function isOnDriveThatCanGo(ctx: Ctx, folder: string): boolean {
+  if (folder.startsWith("\\\\") || folder.startsWith("//")) return true;
+  if (process.platform === "win32") {
+    const drive = parse(folder).root;
+    // A USB disk is often reported as a fixed one
+    return !ctx.isolated && (!fixedDriveRoots().some((root) => resolve(root).toLowerCase() === drive.toLowerCase()) || isUsbDrive(drive[0]!));
+  }
+  return statSync(folder).dev !== statSync(ctx.home).dev;
+}
+
+export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: RepairSource[]): Promise<{ counts: RepairCounts; pages: number; names: string[]; isOldAway: boolean }> {
   assertRepairable(ctx);
   const names = new Set<string>();
   let total = 0;
@@ -205,7 +223,7 @@ export async function countRepair(ctx: Ctx, gbrain: GbrainRunner, sources: Repai
     counts.onlyOld += (await strayPages(gbrain, source.id, pages, source.from)).filter((name) => !sameBytes(join(source.from, name), join(source.to, name))).length;
     if (existsSync(source.to)) counts.stale += (await strayPages(gbrain, source.id, pages, source.to)).filter((name) => !existsSync(join(source.from, name))).length;
   }
-  return { counts, pages: total, names: [...names].sort() };
+  return { counts, pages: total, names: [...names].sort(), isOldAway: sources.some((source) => isOnDriveThatCanGo(ctx, source.from)) };
 }
 
 /**

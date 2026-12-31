@@ -28,6 +28,8 @@ import {
 } from "../core/gbrain-update.ts";
 import { backUpBeforeUpdate, databaseBackupFailure, finishUpdate } from "./gbrain-update-backup.ts";
 import { runRollback, type RollbackSteps } from "./gbrain-rollback-job.ts";
+import { updateOverOwedRestore } from "./gbrain-restore-update.ts";
+import { isRestoreUpgradeOwed } from "../database/move-back-journal.ts";
 import { abortedIfNotInstallable, holdForPerson, refuseUnconfirmed, refuseWhileBrainHalfMade, type UpdateJob, type UpdateRequest } from "./gbrain-update-precheck.ts";
 import { defaultHarnessSnapshot, reapplyHarness, verifyGbrain, type VerifyInput } from "./gbrain-verify.ts";
 import { probeHealth, type FetchLike } from "./probes.ts";
@@ -35,7 +37,6 @@ import type { InstallGate } from "./quiet.ts";
 import type { MaintenanceQueue, QueueServer } from "./queue.ts";
 
 export { defaultHarnessSnapshot, verifyGbrain, type VerifyInput } from "./gbrain-verify.ts";
-
 export interface GbrainUpdaterDeps {
   queue: MaintenanceQueue;
   server: QueueServer;
@@ -100,9 +101,7 @@ export class GbrainUpdater {
     return { ...this.ctx, config };
   }
 
-  get isBusy(): boolean {
-    return this.progress !== null;
-  }
+  get isBusy(): boolean { return this.progress !== null; }
   status(): GbrainUpdateState {
     const ctx = this.freshCtx();
     return this.withSchedule(ctx, withAvailability(readUpdateState(ctx), ctx.now()));
@@ -120,7 +119,7 @@ export class GbrainUpdater {
 
   /** forRollback: a missing brain or package is what the rollback repairs. */
   private async preflight(ctx: Ctx, forRollback = false): Promise<{ token: string; bun: string }> {
-    refuseWhileBrainHalfMade(ctx);
+    refuseWhileBrainHalfMade(ctx, !forRollback);
     if (!forRollback) refuseWhileRecoveryWaits(ctx);
     if (this.progress) throw new DockError("already_running", `a gbrain ${this.progress.action} is already ${this.progress.phase === "queued" ? "queued" : "running"}`, "gbrain-dock gbrain-update  (progress)");
     if (!forRollback && !locateGbrainPackage(ctx)) throw new DockError("gbrain_not_installed", "gbrain is not installed as a bun global package; gbrain-dock updates only that install", "gbrain-dock setup --apply");
@@ -298,6 +297,7 @@ export class GbrainUpdater {
     const result = (state: GbrainUpdateResult["state"], error: string | null): GbrainUpdateResult => ({ action: "update", state, from: job.from ? { version: job.from.version, commit: job.from.commit } : null, to, at: ctx.now().toISOString(), error, steps });
     const location = locateGbrainPackage(ctx);
     if (!location || isAddressHeld(ctx)) return result("aborted", location ? m("shown.server.addressHeld") : "gbrain is no longer installed as a bun global package; nothing was changed");
+    if (isRestoreUpgradeOwed(ctx)) return updateOverOwedRestore(ctx, job, location, { runner: this.runner, exec: this.deps.exec });
     this.setPhase("backup", steps);
     let backup: GbrainBackup;
     try {

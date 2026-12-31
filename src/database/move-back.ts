@@ -2,6 +2,7 @@
 // old one was (source paths and gbrain's move record stay in a copied folder), so the old folder is renamed aside.
 // A journal in Dock's state folder lets the next start put it back after a crash at any step.
 
+import { refuseWhileRepairOpen } from "../core/pending-restore.ts";
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Ctx } from "../core/context.ts";
@@ -102,6 +103,7 @@ export interface MoveBackRequest {
  */
 export async function moveBack(ctx: Ctx, runner: GbrainRunner, request: MoveBackRequest, onStep: (step: MoveBackStep) => void): Promise<{ before: BrainCounts; after: BrainCounts; asideDir: string; isSearchLimited: boolean }> {
   // A restore or move left unfinished is undone first: a new journal would forget where the old brain is
+  refuseWhileRepairOpen(ctx);
   await recoverMoveBack(ctx);
   const { brainDir } = request;
   requireFreeSpace(dirname(brainDir), request.databaseBytes);

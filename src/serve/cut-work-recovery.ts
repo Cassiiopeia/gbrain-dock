@@ -16,7 +16,7 @@ import { repairAtStart } from "./brain-repair-start.ts";
 import { recoverGbrainUpdate } from "./gbrain-update-recovery.ts";
 import type { GbrainServer } from "./server.ts";
 import { waitForMoveBack } from "../core/gbrain-update-marker.ts";
-import { hasUnfinishedMoveBack } from "../database/move-back-journal.ts";
+import { unfinishedMoveBackHold } from "../database/move-back-journal.ts";
 
 export { repairHold } from "./brain-repair-start.ts";
 
@@ -48,7 +48,7 @@ export async function recoverCutWork(ctx: Ctx, server: GbrainServer, probe: Lock
   // First: every later step reads the brain the settings name
   await repairStrayDatabaseAtStart(ctx, (line) => server.log.write("gbrain-dock", line));
   // An unfinished restore or move comes first: the update is undone on the whole brain it leaves, at a later start
-  if (hasUnfinishedMoveBack(ctx)) waitForMoveBack(ctx);
+  if (unfinishedMoveBackHold(ctx)) waitForMoveBack(ctx);
   else await recoverGbrainUpdate(ctx, server);
   for (const recover of [() => putImportBack(ctx), () => undoEmbeddingChanges(ctx, probe), () => repairAtStart(ctx, probe)]) {
     try {

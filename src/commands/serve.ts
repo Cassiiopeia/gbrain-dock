@@ -1,6 +1,7 @@
 // gbrain-dock serve [--tray]: run the supervisor (plus a tray icon) until a signal or `gbrain-dock serve --stop`.
 // --status prints the running supervisor's snapshot, --stop shuts it down (or an orphaned server), --once is a health smoke test.
 
+import { hasCutSwap } from "../database/private-server-swap.ts";
 import { narrowMcpFiles, scrubReceipts } from "../harness/receipts.ts";
 import { pruneOldLogs } from "../logs/retention.ts";
 import { rememberRecommendations } from "../core/recommended-baseline.ts";
@@ -43,7 +44,7 @@ import { computeStatus } from "./status.ts";
 import { errorMessage } from "../core/errors.ts";
 import { DISPLAY_NAME, PRODUCT_NAME } from "../core/product.ts";
 import { labels, language, m } from "../core/i18n.ts";
-import { finishInterruptedMoveBack } from "./move-back-startup.ts";
+import { finishInterruptedMoveBack, queueOwedRestore } from "./move-back-startup.ts";
 import { hasUnfinishedMoveBack } from "../database/move-back-journal.ts";
 
 const SESSION_COPY_PRUNE_MILLISECONDS = 86_400_000;
@@ -180,8 +181,8 @@ async function startDatabaseThenRepair(ctx: Ctx): Promise<void> {
   try {
     await finishInterruptedMoveBack(ctx);
   } catch (error) {
-    // With the journal still there the server stays off and the screen says why: Dock starts so the person can read it
-    if (!hasUnfinishedMoveBack(ctx)) throw error;
+    // With a journal still there the server stays off and the screen says why: Dock starts so the person can read it
+    if (!hasUnfinishedMoveBack(ctx) && !hasCutSwap(ctx)) throw error;
     process.stderr.write(`[restore recovery] failed : ${errorMessage(error)}\n`);
   }
 }
@@ -236,6 +237,7 @@ export async function serveCommand(ctx: Ctx, args: ParsedArgs, deps: ServeDeps =
     makeAppLog(ctx).error("serve", `not started: ${errorMessage(e)}`);
     throw e;
   });
+  queueOwedRestore(ctx, sup.queue);
   // The installed app is listed in Apps & features with its current version (refreshed at every start, so an update
   // shows the new one) and in the Start Menu, so it can be reopened from Windows search.
   if (isSameFile(process.execPath, installLayout(ctx).exe)) {

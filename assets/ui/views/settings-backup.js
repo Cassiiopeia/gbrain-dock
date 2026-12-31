@@ -6,6 +6,7 @@ import { SETTING_ICONS } from "../icons.js";
 import { rowHtml, sectionHtml } from "./set-rows.js";
 
 const POLL_MS = 1000;
+const OWED_POLL_MS = 5000;
 const BUSY = new Set(["backingUp", "restoring"]);
 /** Another section (before a move) starts a backup: this one follows it. */
 export const BACKUP_STARTED = "gbrain-dock-backup-started";
@@ -42,6 +43,24 @@ function strayRows(stray) {
   return [note(`<div class="set-label">${esc(t("backup.stray.title"))}</div>${help(t(stray.isRestored ? "backup.stray.restored" : "backup.stray.notRestored"))}${path(stray.database)}${candidates}${kept}`)];
 }
 
+/** A restore's last steps did not pass: why, the two ways on, and where the replaced folder is. */
+function owedRestoreRows(owed, isBusy) {
+  if (!owed) return [];
+  const aside = owed.setAside ? `${help(t("backup.owed.setAside"))}<div class="set-help mono">${esc(owed.setAside)}</div>` : "";
+  const update = owed.canUpdate ? button('data-update-gbrain=""', t("backup.owed.update")) : "";
+  const actions = isBusy ? [] : [`<div class="set-row set-row-end">${update}${button('data-finish=""', t("backup.attachments.retry"), true)}</div>`];
+  return [note(`<div class="set-label">${esc(t("backup.owed.title"))}</div>${help(owed.reason)}${aside}`), ...actions];
+}
+
+/** A restore left attachments outside the brain folder to copy: the brain works meanwhile. */
+function attachmentRows(owed, isBusy) {
+  if (!owed) return [];
+  const folder = owed.folder ? `<div class="set-help mono">${esc(owed.folder)}</div>` : "";
+  const reason = owed.reason ? help(owed.reason) : "";
+  const retry = owed.folder && !isBusy ? `<div class="set-row set-row-end">${button('data-attachments=""', t("backup.attachments.retry"), true)}</div>` : "";
+  return [note(`<div class="set-label">${esc(t("backup.attachments.title"))}</div>${help(t("backup.attachments.help"))}${folder}${reason}`), ...(retry ? [retry] : [])];
+}
+
 /** A user who may not create databases makes one by hand and names it here. */
 function databaseRows(run, name) {
   return [
@@ -76,10 +95,12 @@ export function bindBackupSection(container) {
   const draw = () => {
     const isBusy = BUSY.has(view.run.phase);
     const rows = [
-      rowHtml({ icon: SETTING_ICONS.backup, label: t("backup.label"), help: t("backup.private"), control: isBusy ? "" : button('data-create=""', t("backup.now"), true) }),
+      rowHtml({ icon: SETTING_ICONS.backup, label: t("backup.label"), help: t("backup.private"), control: isBusy || view.owedRestore ? "" : button('data-create=""', t("backup.now"), true) }),
       note(`${help(t("backup.copyElsewhere"))}<div class="set-help mono">${esc(view.folder)}</div>`),
       ...strayRows(view.strayDatabase),
       ...splitRows(view.splitBrain),
+      ...owedRestoreRows(view.owedRestore, isBusy),
+      ...attachmentRows(view.owedAttachments, isBusy),
       ...statusRows(view.run),
       ...(view.run.refusal?.reason === "needsDatabase" && ui.last ? databaseRows(view.run, ui.last) : []),
       ...view.backups.flatMap((backup) => backupRow(backup, isBusy, ui.asked === backup.name, view.isUpdateRecoveryWaiting)),
@@ -93,7 +114,8 @@ export function bindBackupSection(container) {
     if (!container.isConnected) return;
     view = await apiFetch("/api/backup");
     draw();
-    if (BUSY.has(view.run.phase)) timer = setTimeout(() => void refresh(), POLL_MS);
+    // An owed restore can finish from the gbrain update, which this section does not run
+    if (BUSY.has(view.run.phase) || view.owedRestore) timer = setTimeout(() => void refresh(), BUSY.has(view.run.phase) ? POLL_MS : OWED_POLL_MS);
   };
 
   const act = (selector, task) => {
@@ -116,6 +138,13 @@ export function bindBackupSection(container) {
 
   function bind() {
     act("[data-create]", () => start("/api/backup/create"));
+    act("[data-attachments]", () => start("/api/backup/attachments"));
+    act("[data-finish]", () => start("/api/backup/finish"));
+    act("[data-update-gbrain]", async () => {
+      await apiFetch("/api/gbrain/update/apply", { method: "POST", body: JSON.stringify({}) });
+      showToast(t("backup.owed.updateStarted"), "ok");
+      await refresh();
+    });
     act("[data-ask]", async (target) => {
       ui.asked = target.dataset.ask;
       draw();

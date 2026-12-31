@@ -1,5 +1,6 @@
 // Backups of the brain and the bun global gbrain folder taken before an update or rollback, and their restore.
 
+import { PENDING_RESTORE_FILE } from "./pending-restore.ts";
 import { m } from "./i18n.ts";
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -65,7 +66,7 @@ export async function moveDir(from: string, to: string, opts: { retries?: number
 }
 
 /** Top-level names in .gbrain that are runtime state, not data: never backed up. */
-const BRAIN_SKIP = new Set([".locks", "page-locks", "run"]);
+const BRAIN_SKIP = new Set([".locks", "page-locks", "run", PENDING_RESTORE_FILE]);
 
 /** Unix-domain socket files (gbrain's IPC, e.g. brain.pglite/.gbrain-persistence.sock) cannot be read or copied on Windows. */
 export function isBrainBackupPath(brain: string, src: string): boolean {

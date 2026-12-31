@@ -13,6 +13,8 @@ import { isDockCommand, realProcessOps, type ProcessOps } from "../serve/proc.ts
 import { type FolderMark, restoreFolderMarks } from "./move-back-sources.ts";
 import { listAsideFolders } from "./aside-folder.ts";
 import { brainDir } from "../core/brain.ts";
+import { cutSwapHold, hasCutSwap } from "./private-server-swap.ts";
+import { hasRepairJournal, pendingRestoreHold, readPendingRestore } from "../core/pending-restore.ts";
 
 export interface Journal {
   /** The Dock process doing the move: while it lives, nobody else may touch the folders. */
@@ -45,9 +47,17 @@ export const finishJournal = (ctx: Ctx) => rmSync(journalPath(ctx), { force: tru
 /** A journal left on disk: the brain folder may be half made, so the server must not serve it and nothing new may start over it. */
 export const hasUnfinishedMoveBack = (ctx: Ctx): boolean => existsSync(journalPath(ctx));
 
+/** True when the only thing owed is a restore whose gbrain upgrade failed: the one hold a gbrain update may pass. */
+export function isRestoreUpgradeOwed(ctx: Ctx): boolean {
+  if (hasUnfinishedMoveBack(ctx) || hasCutSwap(ctx) || hasRepairJournal(ctx)) return false;
+  const owed = readPendingRestore(ctx);
+  return !!owed && !("unreadableFile" in owed) && !!owed.isUpgradeFailed;
+}
+
 /** Why the server stays off and gbrain's own jobs wait, for the screen; null when nothing is half done. */
 export function unfinishedMoveBackHold(ctx: Ctx): Error | null {
-  if (!hasUnfinishedMoveBack(ctx)) return null;
+  // A restore over a damaged database that switched and could not finish holds the same things back
+  if (!hasUnfinishedMoveBack(ctx)) return cutSwapHold(ctx) ?? pendingRestoreHold(ctx);
   // Read while Dock starts: a journal that cannot be read must still give a message, not stop the start
   const read = readJsonObject(journalPath(ctx));
   if (read.state !== "ok") return new Error(unreadableJournalMessage(ctx));
@@ -65,7 +75,8 @@ function unreadableJournalMessage(ctx: Ctx): string {
 
 /** The queue jobs that write into the brain by themselves; a restore or move (gbrain_cli) still runs, it is the way out. */
 const HELD_JOB_KINDS = new Set(["maintenance", "gbrain_upgrade"]);
-export const holdDuringUnfinishedMoveBack = (ctx: Ctx) => (kind: string): string | null => (HELD_JOB_KINDS.has(kind) ? (unfinishedMoveBackHold(ctx)?.message ?? null) : null);
+export const holdDuringUnfinishedMoveBack = (ctx: Ctx) => (kind: string): string | null =>
+  HELD_JOB_KINDS.has(kind) && !(kind === "gbrain_upgrade" && isRestoreUpgradeOwed(ctx)) ? (unfinishedMoveBackHold(ctx)?.message ?? null) : null;
 
 /** From here the new brain is the brain; a token is still owed to it. */
 export function markSwitched(ctx: Ctx): void {

@@ -1,6 +1,8 @@
 // Only broken content may lead to a new data folder; a file that could not be read never does.
 import { expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { readOwedAttachments } from "../src/backup/attachments.ts";
 import { finishDamagedRestore } from "../src/backup/damaged-restore.ts";
 import { brainDir } from "../src/core/brain.ts";
 import { m } from "../src/core/i18n.ts";
@@ -53,4 +55,26 @@ test("a restore that stopped after its switch holds the server and finishes at a
   expect(await finishDamagedRestore(ctx, deps)).not.toBeNull();
   expect(unfinishedMoveBackHold(ctx)).toBeNull();
   expect(isTokenPending(ctx)).toBe(true);
+});
+
+test("attachments on a drive that is not there do not hold the server, and no folder is made for them", async () => {
+  const ctx = tempCtx();
+  mkdirSync(brainDir(ctx), { recursive: true });
+  const storagePath = "/Volumes/gbrain-dock-test-drive-not-there/attachments";
+  const backup = { name: "gbrain-test", gbrainVersion: "1.0.0.0", outsideFolders: [], marks: [], storagePath } as never;
+  writePendingRestore(brainDir(ctx), { backup, setAside: `${brainDir(ctx)}.aside`, isConfigDamaged: false, isGivingUpUpdateRecovery: false });
+
+  await finishDamagedRestore(ctx, { runner: () => fakeGbrain(() => ({ stdout: "1.0.0.0" }), false) });
+  expect(unfinishedMoveBackHold(ctx)).toBeNull();
+  // Windows has no /Volumes: there the drive check reads the root, which is there
+  if (process.platform !== "win32") expect(readOwedAttachments(ctx)).toMatchObject({ storagePath, failure: m("rare.attachmentsDriveGone") });
+  expect(existsSync(storagePath)).toBe(false);
+});
+
+test("a record that cannot be read holds the server instead of counting as nothing to do", async () => {
+  const ctx = tempCtx();
+  mkdirSync(brainDir(ctx), { recursive: true });
+  writeFileSync(join(brainDir(ctx), PENDING_RESTORE_FILE), "{ cut");
+  expect(unfinishedMoveBackHold(ctx)?.message).toContain(PENDING_RESTORE_FILE);
+  await expect(finishDamagedRestore(ctx, { runner: () => fakeGbrain(() => ({}), false) })).rejects.toThrow(PENDING_RESTORE_FILE);
 });

@@ -7,7 +7,7 @@ import { copyEnv } from "../core/database-address.ts";
 import { readJsonObject } from "../core/fsutil.ts";
 import { m } from "../core/i18n.ts";
 import { cpSync, existsSync } from "node:fs";
-import { join, parse, resolve } from "node:path";
+import { join } from "node:path";
 import { planReplacedFolder, restoreBrain } from "../core/brain-restore.ts";
 import { inspectBrain } from "../core/brain.ts";
 import { brainFolderToReplace, linkedBrainMessage } from "../core/linked-brain.ts";
@@ -26,6 +26,7 @@ import { assertSameCounts, type BackupDeps, compareGbrainVersions, flatCounts, g
 import { isEmptyDatabase, missingSetup, parsedUrl, restoreDatabase, serverMajor, tableCounts } from "./postgres.ts";
 import { rebindAfterRestore } from "../core/gbrain-restore.ts";
 import { isOwnDatabaseDamaged } from "../database/private-server-restore.ts";
+import { forgetOwedAttachments, isDriveThere } from "./attachments.ts";
 import { keepDamagedConfig, MIGRATE_TIMEOUT_MS, restoreOverDamaged } from "./damaged-restore.ts";
 import { findPostgresTools } from "./postgres-tools.ts";
 import { BackupRefusal } from "./refusal.ts";
@@ -73,9 +74,6 @@ async function restoreIntoDatabase(ctx: Ctx, deps: BackupDeps, backup: Backup, r
   assertSameCounts(backup.counts, await tableCounts(target.href, password));
   return target.href;
 }
-
-/** Whether the drive or mounted volume of a path is connected; the folder itself may be gone and is then made again. */
-const isDriveThere = (path: string) => existsSync(/^\/Volumes\/[^/]+/.exec(resolve(path))?.[0] ?? parse(resolve(path)).root);
 
 export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: RestoreRequest, connection: ConnectionSteps): Promise<{ setAside: string | null; keptDamagedConfig: string | null }> {
   const backup = listBrainBackups(ctx).find((known) => known.name === request.name);
@@ -157,6 +155,8 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
       // Attachments kept outside the brain folder: only the missing files come back
       if (backup.storagePath) cpSync(join(folder, STORAGE_PART), backup.storagePath, { recursive: true, force: false });
       markSwitched(ctx);
+      // An earlier restore's attachments are not this brain's any more
+      forgetOwedAttachments(ctx);
       // Only now: a restore that failed leaves the recovery waiting
       if (request.isGivingUpUpdateRecovery) giveUpUpdateRecovery(ctx);
     } catch (error) {

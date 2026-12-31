@@ -1,8 +1,8 @@
 // Restoring a backup over Dock's own damaged database: built beside and switched, then the finishing steps.
 // The old database is broken, so a failure after the switch is never undone: the steps are run again instead,
-// at the next start, until they all pass. Each of them is safe to repeat.
+// at the next start, until they all pass. Each of them is safe to repeat. Attachments are copied apart from these.
 
-import { cpSync, existsSync, renameSync } from "node:fs";
+import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
@@ -20,7 +20,8 @@ import { readFolderMarks, restoreFolderMarks } from "../database/move-back-sourc
 import { restoreBesideAndSwitch } from "../database/private-server-restore.ts";
 import { currentServerUrl, startPrivateServer } from "../database/private-server.ts";
 import { type BackupDeps, compareGbrainVersions, gbrainVersion } from "./create.ts";
-import { backupFolder, STORAGE_PART, type Backup } from "./store.ts";
+import { copyOwedAttachments, forgetOwedAttachments, writeOwedAttachments } from "./attachments.ts";
+import type { Backup } from "./store.ts";
 
 export const MIGRATE_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -47,8 +48,6 @@ async function runOwedSteps(ctx: Ctx, deps: Pick<BackupDeps, "runner" | "record"
   const current = readFolderMarks(backup.outsideFolders.filter((path) => existsSync(path)));
   const paths = new Set(current.map((mark) => mark.path));
   restoreFolderMarks(backup.marks.filter((mark) => paths.has(mark.path)));
-  // Attachments kept outside the brain folder: only the missing files come back
-  if (backup.storagePath) cpSync(join(backupFolder(ctx, backup.name), STORAGE_PART), backup.storagePath, { recursive: true, force: false });
   await rebindAfterRestore(runner);
   const installed = await gbrainVersion(runner);
   if (compareGbrainVersions(installed, backup.gbrainVersion) > 0 && (await runner.run(MIGRATE_ARGS, { timeoutMs: MIGRATE_TIMEOUT_MS })).exitCode !== 0) {
@@ -56,10 +55,11 @@ async function runOwedSteps(ctx: Ctx, deps: Pick<BackupDeps, "runner" | "record"
   }
 }
 
-/** Runs what a restore still owes; null when it owes nothing. From here only the AI tool connection is left. */
+/** Runs what a restore still owes; null when it owes nothing. Attachments and the AI tool connection may stay owed. */
 export async function finishDamagedRestore(ctx: Ctx, deps: Pick<BackupDeps, "runner" | "record">): Promise<{ setAside: string; keptDamagedConfig: string | null } | null> {
   const owed = readPendingRestore(ctx);
   if (!owed) return null;
+  if ("unreadableFile" in owed) throw new DockError("recovery_required", m("rare.restoreRecordUnreadable", { file: owed.unreadableFile }));
   try {
     await runOwedSteps(ctx, deps, owed);
   } catch (error) {
@@ -71,7 +71,11 @@ export async function finishDamagedRestore(ctx: Ctx, deps: Pick<BackupDeps, "run
   const keptDamagedConfig = owed.isConfigDamaged ? keepDamagedConfig(ctx, deps, owed.setAside) : null;
   // Noted before the record goes: a cut in between must not lose the connection
   noteOwedConnection(ctx, "");
+  const { name: backupName, storagePath } = owed.backup;
+  if (storagePath) writeOwedAttachments(ctx, { backupName, storagePath });
+  else forgetOwedAttachments(ctx);
   forgetPendingRestore(ctx);
+  copyOwedAttachments(ctx);
   return { setAside: owed.setAside, keptDamagedConfig };
 }
 

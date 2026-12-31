@@ -1049,6 +1049,8 @@
   "rare.postgresFailed": "PostgreSQL 程序执行失败",
   "rare.restoreUnfinished": "备份已经就位，但还原的最后几步尚未完成。下次启动 GBrain-Dock 时会再次执行",
   "rare.restoreUnfinishedWhy": "备份已经就位，但还原的最后几步没有完成：{failure}。下次启动 GBrain-Dock 时会再次执行",
+  "rare.attachmentsDriveGone": "附件文件夹所在的驱动器未连接",
+  "rare.restoreRecordUnreadable": "无法读取还原剩余步骤的记录：{file}。请重新还原一次备份",
   "rare.upgradeFailed": "gbrain 无法升级恢复出的 brain",
   "rare.upgradeFailedKept": "gbrain 无法升级恢复出的 brain；正在使用的 brain 没有改动",
   "rare.noBrainFolder": "此备份中没有 brain 文件夹",

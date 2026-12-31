@@ -1,4 +1,4 @@
-// The steps a restore over a damaged database still owes after its folder switch. The record travels inside the
+// The steps a restore over a damaged database must run after its folder switch before the brain is served. The record travels inside the
 // restored brain folder: it shows up exactly when that folder is switched in, and leaves with it when another
 // restore or a rollback puts a different brain there.
 
@@ -26,9 +26,12 @@ const pendingPath = (brain: string) => join(brain, PENDING_RESTORE_FILE);
 
 export const writePendingRestore = (brain: string, pending: PendingRestore) => writeJsonAtomic(pendingPath(brain), pending);
 
-export function readPendingRestore(ctx: Ctx): PendingRestore | null {
-  const read = readJsonObject(pendingPath(brainDir(ctx)));
-  return read.state === "ok" ? (read.value as unknown as PendingRestore) : null;
+/** Null when nothing is owed; a record that cannot be read is said, never taken as nothing to do. */
+export function readPendingRestore(ctx: Ctx): PendingRestore | { unreadableFile: string } | null {
+  const file = pendingPath(brainDir(ctx));
+  const read = readJsonObject(file);
+  if (read.state === "missing") return null;
+  return read.state === "ok" ? (read.value as unknown as PendingRestore) : { unreadableFile: file };
 }
 
 export const forgetPendingRestore = (ctx: Ctx) => rmSync(pendingPath(brainDir(ctx)), { force: true });
@@ -37,5 +40,6 @@ export const forgetPendingRestore = (ctx: Ctx) => rmSync(pendingPath(brainDir(ct
 export function pendingRestoreHold(ctx: Ctx): Error | null {
   const pending = readPendingRestore(ctx);
   if (!pending) return null;
+  if ("unreadableFile" in pending) return new Error(m("rare.restoreRecordUnreadable", { file: pending.unreadableFile }));
   return new Error(pending.failure ? m("rare.restoreUnfinishedWhy", { failure: pending.failure }) : m("rare.restoreUnfinished"));
 }

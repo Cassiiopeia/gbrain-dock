@@ -42,6 +42,15 @@ function strayRows(stray) {
   return [note(`<div class="set-label">${esc(t("backup.stray.title"))}</div>${help(t(stray.isRestored ? "backup.stray.restored" : "backup.stray.notRestored"))}${path(stray.database)}${candidates}${kept}`)];
 }
 
+/** A restore left attachments outside the brain folder to copy: the brain works meanwhile. */
+function attachmentRows(owed, isBusy) {
+  if (!owed) return [];
+  const folder = owed.folder ? `<div class="set-help mono">${esc(owed.folder)}</div>` : "";
+  const reason = owed.reason ? help(owed.reason) : "";
+  const retry = owed.folder && !isBusy ? `<div class="set-row set-row-end">${button('data-attachments=""', t("backup.attachments.retry"), true)}</div>` : "";
+  return [note(`<div class="set-label">${esc(t("backup.attachments.title"))}</div>${help(t("backup.attachments.help"))}${folder}${reason}`), ...(retry ? [retry] : [])];
+}
+
 /** A user who may not create databases makes one by hand and names it here. */
 function databaseRows(run, name) {
   return [
@@ -80,6 +89,7 @@ export function bindBackupSection(container) {
       note(`${help(t("backup.copyElsewhere"))}<div class="set-help mono">${esc(view.folder)}</div>`),
       ...strayRows(view.strayDatabase),
       ...splitRows(view.splitBrain),
+      ...attachmentRows(view.owedAttachments, isBusy),
       ...statusRows(view.run),
       ...(view.run.refusal?.reason === "needsDatabase" && ui.last ? databaseRows(view.run, ui.last) : []),
       ...view.backups.flatMap((backup) => backupRow(backup, isBusy, ui.asked === backup.name, view.isUpdateRecoveryWaiting)),
@@ -116,6 +126,7 @@ export function bindBackupSection(container) {
 
   function bind() {
     act("[data-create]", () => start("/api/backup/create"));
+    act("[data-attachments]", () => start("/api/backup/attachments"));
     act("[data-ask]", async (target) => {
       ui.asked = target.dataset.ask;
       draw();

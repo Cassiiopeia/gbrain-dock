@@ -1,6 +1,7 @@
 // What a start owes a move back or a restore that was cut off: end its gbrain commands, put the old brain back, or,
 // when the switch already happened, run what is left and try to give the new brain Dock's token and tell the AI tools.
 
+import { copyOwedAttachments } from "../backup/attachments.ts";
 import { finishDamagedRestore } from "../backup/damaged-restore.ts";
 import type { Ctx } from "../core/context.ts";
 import { errorMessage } from "../core/errors.ts";
@@ -27,6 +28,8 @@ export async function finishInterruptedMoveBack(ctx: Ctx): Promise<void> {
     // Kept in its record: the server stays off and the screen says why, Dock still starts
     process.stderr.write(`[restore recovery] failed : ${errorMessage(error)}\n`);
   }
+  // Left by a restore whose attachment drive was not there
+  copyOwedAttachments(applying);
   if (!isTokenPending(ctx)) return;
   // A failure here does not: the brain is whole, only the token is owed
   await connectMovedBrain(applying, { issueToken: async () => issueMcpToken(applying, makeGbrainRunner(applying)), reconnectTools: () => requireHarnessReconnected(applying) });

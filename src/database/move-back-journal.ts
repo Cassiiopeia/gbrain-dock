@@ -13,6 +13,7 @@ import { isDockCommand, realProcessOps, type ProcessOps } from "../serve/proc.ts
 import { type FolderMark, restoreFolderMarks } from "./move-back-sources.ts";
 import { listAsideFolders } from "./aside-folder.ts";
 import { brainDir } from "../core/brain.ts";
+import { hasCutSwap } from "./private-server-swap.ts";
 import { pendingRestoreHold } from "../core/pending-restore.ts";
 
 export interface Journal {
@@ -49,7 +50,7 @@ export const hasUnfinishedMoveBack = (ctx: Ctx): boolean => existsSync(journalPa
 /** Why the server stays off and gbrain's own jobs wait, for the screen; null when nothing is half done. */
 export function unfinishedMoveBackHold(ctx: Ctx): Error | null {
   // A restore over a damaged database that switched and could not finish holds the same things back
-  if (!hasUnfinishedMoveBack(ctx)) return pendingRestoreHold(ctx);
+  if (!hasUnfinishedMoveBack(ctx)) return hasCutSwap(ctx) ? new Error(m("rare.restoreUnfinished")) : pendingRestoreHold(ctx);
   // Read while Dock starts: a journal that cannot be read must still give a message, not stop the start
   const read = readJsonObject(journalPath(ctx));
   if (read.state !== "ok") return new Error(unreadableJournalMessage(ctx));

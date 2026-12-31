@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { Ctx } from "../core/context.ts";
 import { makeAppLog } from "../core/app-log.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
+import { m } from "../core/i18n.ts";
 
 /** The files were not reached (held, protected, failing disk): says nothing about what is in them, so it always wins. */
 export const CANNOT_BE_READ =
@@ -42,7 +43,9 @@ export const hasCutSwap = (ctx: Ctx) => existsSync(journalPath(ctx));
 /** Finishes a switch the journal records, under the database lock only; false when there is none. Only checked copies are ever staged in it. */
 export function finishSwap(ctx: Ctx): boolean {
   const read = readJsonObject(journalPath(ctx));
-  if (read.state !== "ok") return false;
+  if (read.state === "missing") return false;
+  // Never taken as nothing to do: a set-up would make an empty database where a folder is mid-switch
+  if (read.state !== "ok") throw new Error(m("rare.restoreRecordUnreadable", { file: journalPath(ctx) }));
   const plan = read.value as unknown as SwapPlan;
   swapFolder(plan.data, plan.dataStage, plan.dataKept);
   swapFolder(plan.brain, plan.brainStage, plan.brainAside);

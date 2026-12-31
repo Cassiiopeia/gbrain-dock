@@ -1,8 +1,8 @@
 // Only broken content may lead to a new data folder; a file that could not be read never does.
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readOwedAttachments } from "../src/backup/attachments.ts";
+import { copyMissingFiles, readOwedAttachments } from "../src/backup/attachments.ts";
 import { finishDamagedRestore } from "../src/backup/damaged-restore.ts";
 import { brainDir } from "../src/core/brain.ts";
 import { m } from "../src/core/i18n.ts";
@@ -10,7 +10,8 @@ import { isBrainBackupPath } from "../src/core/gbrain-backup.ts";
 import { PENDING_RESTORE_FILE, writePendingRestore } from "../src/core/pending-restore.ts";
 import { isTokenPending, unfinishedMoveBackHold } from "../src/database/move-back-journal.ts";
 import { fakeGbrain, tempCtx } from "./engine-helpers.ts";
-import { isDamagedDatabase } from "../src/database/private-server-swap.ts";
+import { createBackup } from "../src/backup/create.ts";
+import { finishSwap, isDamagedDatabase } from "../src/database/private-server-swap.ts";
 
 const noControlFile = (reason: string) =>
   `the database server did not start: postgres: could not find the database system\nExpected to find it in the directory "/x/data",\nbut could not open file "/x/data/global/pg_control": ${reason}`;
@@ -77,4 +78,37 @@ test("a record that cannot be read holds the server instead of counting as nothi
   writeFileSync(join(brainDir(ctx), PENDING_RESTORE_FILE), "{ cut");
   expect(unfinishedMoveBackHold(ctx)?.message).toContain(PENDING_RESTORE_FILE);
   await expect(finishDamagedRestore(ctx, { runner: () => fakeGbrain(() => ({}), false) })).rejects.toThrow(PENDING_RESTORE_FILE);
+});
+
+test("a source that could not be re-stamped, or a gbrain that gives no version, keeps the restore owed", async () => {
+  const ctx = tempCtx();
+  mkdirSync(brainDir(ctx), { recursive: true });
+  const backup = { name: "gbrain-test", gbrainVersion: "1.0.0.0", outsideFolders: [], marks: [], storagePath: null } as never;
+  writePendingRestore(brainDir(ctx), { backup, setAside: `${brainDir(ctx)}.aside`, isConfigDamaged: false, isGivingUpUpdateRecovery: false });
+  const unbound = fakeGbrain((args) => (args[1] === "list" ? { json: { sources: [{ id: "notes" }] } } : args[0] === "--version" ? { stdout: "1.0.0.0" } : { exitCode: 1, stderr: "transfer refused" }));
+  await expect(finishDamagedRestore(ctx, { runner: () => unbound })).rejects.toThrow("transfer refused");
+  await expect(finishDamagedRestore(ctx, { runner: () => fakeGbrain(() => ({}), false) })).rejects.toThrow(m("rare.upgradeFailed"));
+  expect(unfinishedMoveBackHold(ctx)).not.toBeNull();
+  // Nor is a backup of the half-finished brain made
+  await expect(createBackup(ctx, { runner: () => unbound, runJob: (_label, run) => run() })).rejects.toThrow(m("rare.upgradeFailed"));
+});
+
+test("a cut folder switch holds the server, and a record of it that cannot be read is not nothing", () => {
+  const ctx = tempCtx();
+  mkdirSync(ctx.stateDir, { recursive: true });
+  writeFileSync(join(ctx.stateDir, "restore-swap.json"), "{ cut");
+  expect(unfinishedMoveBackHold(ctx)).not.toBeNull();
+  expect(() => finishSwap(ctx)).toThrow("restore-swap.json");
+});
+
+test("a file half copied by a cut try is copied again", () => {
+  const ctx = tempCtx();
+  const from = join(ctx.home, "from");
+  const to = join(ctx.home, "to");
+  mkdirSync(join(from, "a"), { recursive: true });
+  writeFileSync(join(from, "a", "file"), "whole");
+  mkdirSync(join(to, "a"), { recursive: true });
+  writeFileSync(join(to, "a", "file.gbrain-dock-partial"), "wh");
+  copyMissingFiles(from, to);
+  expect(readFileSync(join(to, "a", "file"), "utf8")).toBe("whole");
 });

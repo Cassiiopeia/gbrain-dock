@@ -1,6 +1,7 @@
 // "Back up now" for both engines. The brain folder is copied (and the database dumped) while the server is
 // stopped; the copy is opened and counted afterwards, and only a matching one gets its final name.
 
+import { pendingRestoreHold } from "../core/pending-restore.ts";
 import { withOpenedCopy } from "./open-copy.ts";
 import { m } from "../core/i18n.ts";
 import type { Action } from "../core/action-log.ts";
@@ -107,6 +108,9 @@ function databaseInUse(ctx: Ctx, brain: string): { url: string; password: string
 }
 
 export async function createBackup(ctx: Ctx, deps: BackupDeps): Promise<Backup> {
+  // A backup now would hold a brain that is not upgraded yet under the newer version's number
+  const owed = pendingRestoreHold(ctx);
+  if (owed) throw new DockError("recovery_required", owed.message);
   removePartialBackups(ctx);
   const brain = brainDir(ctx);
   // Settings that name no place at all: this brain is in the database of a variable

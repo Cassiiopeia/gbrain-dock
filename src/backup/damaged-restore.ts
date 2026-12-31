@@ -9,7 +9,8 @@ import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
 import { stamp } from "../core/fsutil.ts";
 import { MIGRATE_ARGS } from "../core/gbrain-install.ts";
-import { rebindAfterRestore } from "../core/gbrain-restore.ts";
+import { rebindRelocatedSources } from "../core/brain-rebind.ts";
+import type { GbrainRunner } from "../core/gbrain.ts";
 import { giveUpUpdateRecovery } from "../core/gbrain-update.ts";
 import { m } from "../core/i18n.ts";
 import { forgetPendingRestore, readPendingRestore, writePendingRestore, type PendingRestore } from "../core/pending-restore.ts";
@@ -20,7 +21,7 @@ import { readFolderMarks, restoreFolderMarks } from "../database/move-back-sourc
 import { restoreBesideAndSwitch } from "../database/private-server-restore.ts";
 import { currentServerUrl, startPrivateServer } from "../database/private-server.ts";
 import { type BackupDeps, compareGbrainVersions, gbrainVersion } from "./create.ts";
-import { copyOwedAttachments, forgetOwedAttachments, writeOwedAttachments } from "./attachments.ts";
+import { copyOwedAttachments, writeOwedAttachments } from "./attachments.ts";
 import type { Backup } from "./store.ts";
 
 export const MIGRATE_TIMEOUT_MS = 30 * 60 * 1000;
@@ -38,6 +39,17 @@ export function keepDamagedConfig(ctx: Ctx, deps: Pick<BackupDeps, "record">, se
   }
 }
 
+/** Re-stamps the sources of the restored brain; a source gbrain could not re-stamp keeps the step owed. */
+async function assertSourcesRebound(runner: GbrainRunner, backup: Backup): Promise<void> {
+  if (!runner.locate()) return;
+  const failed = (await rebindRelocatedSources(runner)).filter((result) => result.outcome === "failed");
+  // A source folder that is not there (another drive) cannot be re-stamped and must not keep the whole brain off:
+  // gbrain refuses writes to that source until it is
+  if (failed.length && backup.outsideFolders.every((path) => existsSync(path))) {
+    throw new DockError("internal", failed.map((result) => `${result.source}: ${result.detail}`).join("; "));
+  }
+}
+
 async function runOwedSteps(ctx: Ctx, deps: Pick<BackupDeps, "runner" | "record">, owed: PendingRestore): Promise<void> {
   const { backup } = owed;
   // First: a start would otherwise put the backup from before an update over the restored one
@@ -48,8 +60,10 @@ async function runOwedSteps(ctx: Ctx, deps: Pick<BackupDeps, "runner" | "record"
   const current = readFolderMarks(backup.outsideFolders.filter((path) => existsSync(path)));
   const paths = new Set(current.map((mark) => mark.path));
   restoreFolderMarks(backup.marks.filter((mark) => paths.has(mark.path)));
-  await rebindAfterRestore(runner);
+  await assertSourcesRebound(runner, backup);
   const installed = await gbrainVersion(runner);
+  // No answer is not "not newer": the upgrade would be skipped and the brain served
+  if (!installed) throw new DockError("gbrain_migrate_failed", m("rare.upgradeFailed"));
   if (compareGbrainVersions(installed, backup.gbrainVersion) > 0 && (await runner.run(MIGRATE_ARGS, { timeoutMs: MIGRATE_TIMEOUT_MS })).exitCode !== 0) {
     throw new DockError("gbrain_migrate_failed", m("rare.upgradeFailed"));
   }
@@ -72,8 +86,8 @@ export async function finishDamagedRestore(ctx: Ctx, deps: Pick<BackupDeps, "run
   // Noted before the record goes: a cut in between must not lose the connection
   noteOwedConnection(ctx, "");
   const { name: backupName, storagePath } = owed.backup;
+  // A backup without attachments leaves an earlier restore's copy owed
   if (storagePath) writeOwedAttachments(ctx, { backupName, storagePath });
-  else forgetOwedAttachments(ctx);
   forgetPendingRestore(ctx);
   copyOwedAttachments(ctx);
   return { setAside: owed.setAside, keptDamagedConfig };

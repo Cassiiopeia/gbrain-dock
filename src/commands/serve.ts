@@ -43,7 +43,7 @@ import { computeStatus } from "./status.ts";
 import { errorMessage } from "../core/errors.ts";
 import { DISPLAY_NAME, PRODUCT_NAME } from "../core/product.ts";
 import { labels, language, m } from "../core/i18n.ts";
-import { finishInterruptedMoveBack } from "./move-back-startup.ts";
+import { finishInterruptedMoveBack, queueOwedRestore } from "./move-back-startup.ts";
 import { hasUnfinishedMoveBack } from "../database/move-back-journal.ts";
 
 const SESSION_COPY_PRUNE_MILLISECONDS = 86_400_000;
@@ -236,6 +236,7 @@ export async function serveCommand(ctx: Ctx, args: ParsedArgs, deps: ServeDeps =
     makeAppLog(ctx).error("serve", `not started: ${errorMessage(e)}`);
     throw e;
   });
+  queueOwedRestore(ctx, sup.queue);
   // The installed app is listed in Apps & features with its current version (refreshed at every start, so an update
   // shows the new one) and in the Start Menu, so it can be reopened from Windows search.
   if (isSameFile(process.execPath, installLayout(ctx).exe)) {

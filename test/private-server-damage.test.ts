@@ -1,5 +1,13 @@
 // Only broken content may lead to a new data folder; a file that could not be read never does.
 import { expect, test } from "bun:test";
+import { mkdirSync } from "node:fs";
+import { finishDamagedRestore } from "../src/backup/damaged-restore.ts";
+import { brainDir } from "../src/core/brain.ts";
+import { m } from "../src/core/i18n.ts";
+import { isBrainBackupPath } from "../src/core/gbrain-backup.ts";
+import { PENDING_RESTORE_FILE, writePendingRestore } from "../src/core/pending-restore.ts";
+import { isTokenPending, unfinishedMoveBackHold } from "../src/database/move-back-journal.ts";
+import { fakeGbrain, tempCtx } from "./engine-helpers.ts";
 import { isDamagedDatabase } from "../src/database/private-server-swap.ts";
 
 const noControlFile = (reason: string) =>
@@ -26,3 +34,23 @@ const CASES: [message: string, isDamaged: boolean][] = [
 ];
 
 test.each(CASES)("%s", (message, isDamaged) => expect(isDamagedDatabase(message)).toBe(isDamaged));
+
+test("a restore that stopped after its switch holds the server and finishes at a later try", async () => {
+  const ctx = tempCtx();
+  mkdirSync(brainDir(ctx), { recursive: true });
+  const backup = { name: "gbrain-test", gbrainVersion: "1.0.0.0", outsideFolders: [], marks: [], storagePath: null } as never;
+  writePendingRestore(brainDir(ctx), { backup, setAside: `${brainDir(ctx)}.aside`, isConfigDamaged: false, isGivingUpUpdateRecovery: false });
+  let isUpgradeBroken = true;
+  const runner = fakeGbrain((args) => (args[0] === "--version" ? { stdout: "2.0.0.0" } : { exitCode: isUpgradeBroken && args[0] === "apply-migrations" ? 1 : 0 }), false);
+  const deps = { runner: () => runner };
+
+  await expect(finishDamagedRestore(ctx, deps)).rejects.toThrow(m("rare.upgradeFailed"));
+  expect(unfinishedMoveBackHold(ctx)?.message).toContain(m("rare.upgradeFailed"));
+  // The record stays with this brain only: a backup made now does not carry it
+  expect(isBrainBackupPath(brainDir(ctx), `${brainDir(ctx)}/${PENDING_RESTORE_FILE}`)).toBe(false);
+
+  isUpgradeBroken = false;
+  expect(await finishDamagedRestore(ctx, deps)).not.toBeNull();
+  expect(unfinishedMoveBackHold(ctx)).toBeNull();
+  expect(isTokenPending(ctx)).toBe(true);
+});

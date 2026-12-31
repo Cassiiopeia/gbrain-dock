@@ -1047,6 +1047,8 @@
   "rare.badAddress": "无法解析数据库地址，请检查填写的地址",
   "rare.restoreNeedsAddress": "此 brain 的设置中没有数据库地址。请在 {file} 中以 database_url 写入地址，重新启动后再恢复此备份。未更改任何内容。",
   "rare.postgresFailed": "PostgreSQL 程序执行失败",
+  "rare.restoreUnfinished": "备份已经就位，但还原的最后几步尚未完成。下次启动 GBrain-Dock 时会再次执行",
+  "rare.restoreUnfinishedWhy": "备份已经就位，但还原的最后几步没有完成：{failure}。下次启动 GBrain-Dock 时会再次执行",
   "rare.upgradeFailed": "gbrain 无法升级恢复出的 brain",
   "rare.upgradeFailedKept": "gbrain 无法升级恢复出的 brain；正在使用的 brain 没有改动",
   "rare.noBrainFolder": "此备份中没有 brain 文件夹",

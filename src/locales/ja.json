@@ -1047,6 +1047,8 @@
   "rare.badAddress": "データベースのアドレスを読み取れません。入力したアドレスを確認してください",
   "rare.restoreNeedsAddress": "このブレインの設定にデータベースのアドレスがありません。{file} に database_url として書き、再起動してからこのバックアップを復元してください。何も変更していません。",
   "rare.postgresFailed": "PostgreSQL のプログラムが失敗しました",
+  "rare.restoreUnfinished": "バックアップは元の場所に入りましたが、復元の最後の手順がまだ終わっていません。次回 GBrain-Dock を起動すると、もう一度実行します",
+  "rare.restoreUnfinishedWhy": "バックアップは元の場所に入りましたが、復元の最後の手順が完了しませんでした: {failure}。次回 GBrain-Dock を起動すると、もう一度実行します",
   "rare.upgradeFailed": "gbrain が復元したブレインをアップグレードできませんでした",
   "rare.upgradeFailedKept": "gbrain が復元したブレインをアップグレードできませんでした。使用中のブレインは変更していません",
   "rare.noBrainFolder": "このバックアップにはブレインのフォルダーがありません",

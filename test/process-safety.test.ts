@@ -1,10 +1,10 @@
 // #249: an update or rollback never ends a process it did not start (stale or reused PIDs, other tools' sessions).
 
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { brainConfigPath } from "../src/core/brain.ts";
-import { exclusive, followPort, isOwnServerUrl } from "../src/database/private-server.ts";
+import { exclusive, finishCutSwap, followPort, isOwnServerUrl } from "../src/database/private-server.ts";
 import { serverLayout } from "../src/database/private-server-layout.ts";
 import { tempCtx } from "./engine-helpers.ts";
 import { endIfExpected, isGbrainDockProcess, realProcessOps, type ProcessOps } from "../src/serve/proc.ts";
@@ -63,6 +63,24 @@ describe("Dock's own database server", () => {
     await exclusive(layout, async () => writeFileSync(layout.lock, "999999"));
     expect(readFileSync(layout.lock, "utf8")).toBe("999999");
   }, 30_000);
+
+  test("a cut folder switch is finished only by the holder of the database lock", async () => {
+    const ctx = tempCtx();
+    const layout = serverLayout(ctx);
+    // Cut between the two renames: the database in use has moved, the checked copy still waits
+    const plan = { data: layout.data, dataStage: `${layout.data}.restoring`, dataKept: `${layout.dataRoot}-broken`, brain: `${ctx.home}/none`, brainStage: `${ctx.home}/none.restoring`, brainAside: `${ctx.home}/none.aside` };
+    mkdirSync(plan.dataStage, { recursive: true });
+    mkdirSync(ctx.stateDir, { recursive: true });
+    writeFileSync(join(ctx.stateDir, "restore-swap.json"), JSON.stringify(plan));
+    let release = () => {};
+    const holder = exclusive(layout, () => new Promise<void>((done) => (release = done)));
+    const finishing = finishCutSwap(ctx);
+    await Bun.sleep(200);
+    expect(existsSync(plan.data)).toBe(false);
+    release();
+    await Promise.all([holder, finishing]);
+    expect(existsSync(plan.data)).toBe(true);
+  });
 
   test("a brain on any database of the server, also named localhost, is its own and follows a new port", () => {
     const ctx = tempCtx();

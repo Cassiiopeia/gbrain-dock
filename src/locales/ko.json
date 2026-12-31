@@ -1047,6 +1047,8 @@
   "rare.badAddress": "데이터베이스 주소를 읽을 수 없어요. 입력한 주소를 확인해 주세요",
   "rare.restoreNeedsAddress": "이 브레인의 설정에 데이터베이스 주소가 없어요. {file} 에 database_url 로 적고 다시 시작한 뒤 이 백업을 복원하세요. 바뀐 것은 없어요.",
   "rare.postgresFailed": "PostgreSQL 프로그램이 실패했어요",
+  "rare.restoreUnfinished": "백업은 제자리에 있지만 복원의 마지막 단계가 아직 끝나지 않았어요. 다음에 GBrain-Dock을 켤 때 다시 실행해요",
+  "rare.restoreUnfinishedWhy": "백업은 제자리에 있지만 복원의 마지막 단계가 끝나지 않았어요: {failure}. 다음에 GBrain-Dock을 켤 때 다시 실행해요",
   "rare.upgradeFailed": "gbrain이 복원한 브레인을 업그레이드하지 못했어요",
   "rare.upgradeFailedKept": "gbrain이 복원한 브레인을 업그레이드하지 못했어요. 쓰고 있는 브레인은 바뀌지 않았어요",
   "rare.noBrainFolder": "이 백업에는 브레인 폴더가 없어요",

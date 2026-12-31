@@ -1,12 +1,12 @@
 // "Restore" never overwrites: the brain in use is set aside, the backup takes its place, a PostgreSQL dump goes
 // into an empty database. A failure or a cut-off puts the old folder back (the journal of the move back).
-// A damaged database of Dock's own is built beside and switched instead (database/private-server-restore.ts).
+// A damaged database of Dock's own is built beside and switched instead (damaged-restore.ts).
 
 import { databaseServerNamedBy, missingDatabaseFile } from "../core/brain-database.ts";
 import { copyEnv } from "../core/database-address.ts";
 import { readJsonObject } from "../core/fsutil.ts";
 import { m } from "../core/i18n.ts";
-import { cpSync, existsSync, renameSync } from "node:fs";
+import { cpSync, existsSync } from "node:fs";
 import { join, parse, resolve } from "node:path";
 import { planReplacedFolder, restoreBrain } from "../core/brain-restore.ts";
 import { inspectBrain } from "../core/brain.ts";
@@ -15,26 +15,23 @@ import type { Ctx } from "../core/context.ts";
 import { databasePassword } from "../core/database-secret.ts";
 import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
-import { stamp } from "../core/fsutil.ts";
 import { MIGRATE_ARGS } from "../core/gbrain-install.ts";
 import { connectMovedBrain, type ConnectionSteps } from "../database/move-back-connection.ts";
 import { hasUnfinishedMoveBack, markSwitched, recoverMoveBack, writeJournal } from "../database/move-back-journal.ts";
 import { readFolderMarks, restoreFolderMarks } from "../database/move-back-sources.ts";
 import { noteDatabase } from "../database/kept-copies.ts";
 import { createFreshDatabase } from "../database/new-database.ts";
-import { currentServerUrl, ownServerToolFolders, startPrivateServer } from "../database/private-server.ts";
+import { currentServerUrl, finishCutSwap, ownServerToolFolders } from "../database/private-server.ts";
 import { assertSameCounts, type BackupDeps, compareGbrainVersions, flatCounts, gbrainVersion, readBrainConfig } from "./create.ts";
 import { isEmptyDatabase, missingSetup, parsedUrl, restoreDatabase, serverMajor, tableCounts } from "./postgres.ts";
 import { rebindAfterRestore } from "../core/gbrain-restore.ts";
-import { isOwnDatabaseDamaged, restoreBesideAndSwitch } from "../database/private-server-restore.ts";
-import { finishSwap } from "../database/private-server-swap.ts";
+import { isOwnDatabaseDamaged } from "../database/private-server-restore.ts";
+import { keepDamagedConfig, MIGRATE_TIMEOUT_MS, restoreOverDamaged } from "./damaged-restore.ts";
 import { findPostgresTools } from "./postgres-tools.ts";
 import { BackupRefusal } from "./refusal.ts";
 import { backupFolder, BRAIN_PART, DUMP_PART, listBrainBackups, type Backup, STORAGE_PART } from "./store.ts";
 import { giveUpUpdateRecovery } from "../core/gbrain-update.ts";
 import { heldRecoveryReason } from "../core/gbrain-update-marker.ts";
-
-const MIGRATE_TIMEOUT_MS = 30 * 60 * 1000;
 
 export interface RestoreRequest {
   name: string;
@@ -75,40 +72,6 @@ async function restoreIntoDatabase(ctx: Ctx, deps: BackupDeps, backup: Backup, r
   await restoreDatabase(ctx, tools, target.href, password, join(folder, DUMP_PART), join(ctx.stateDir, "run", "restore-list"));
   assertSameCounts(backup.counts, await tableCounts(target.href, password));
   return target.href;
-}
-
-/** Renamed, not deleted: the person can still look at it, and nothing reads it as a config again. Null when it cannot be. */
-function keepDamagedConfig(ctx: Ctx, deps: BackupDeps, setAside: string): string | null {
-  const renamed = join(setAside, `config.json.damaged-${stamp(ctx.now())}`);
-  try {
-    renameSync(join(setAside, "config.json"), renamed);
-    return renamed;
-  } catch (error) {
-    // The restore itself is done: the damaged file stays under its old name in the set-aside folder
-    deps.record?.note("damaged config not renamed", { reason: errorMessage(error) });
-    return null;
-  }
-}
-
-/** Dock's own database is damaged: built beside and switched, then the same finishing steps as any restore. */
-async function restoreOverDamaged(ctx: Ctx, deps: BackupDeps, backup: Backup, url: string, connection: ConnectionSteps, isConfigDamaged: boolean): Promise<{ setAside: string; keptDamagedConfig: string | null }> {
-  const setAside = await restoreBesideAndSwitch(ctx, backup, currentServerUrl(ctx, url));
-  deps.record?.note("switched", { setAside });
-  await startPrivateServer(ctx);
-  const runner = deps.runner(ctx);
-  const current = readFolderMarks(backup.outsideFolders.filter((path) => existsSync(path)));
-  const paths = new Set(current.map((mark) => mark.path));
-  restoreFolderMarks(backup.marks.filter((mark) => paths.has(mark.path)));
-  if (backup.storagePath) cpSync(join(backupFolder(ctx, backup.name), STORAGE_PART), backup.storagePath, { recursive: true, force: false });
-  await rebindAfterRestore(runner);
-  const installed = await gbrainVersion(runner);
-  if (compareGbrainVersions(installed, backup.gbrainVersion) > 0 && (await runner.run(MIGRATE_ARGS, { timeoutMs: MIGRATE_TIMEOUT_MS })).exitCode !== 0) {
-    throw new DockError("gbrain_migrate_failed", m("rare.upgradeFailed"));
-  }
-  const keptDamagedConfig = isConfigDamaged ? keepDamagedConfig(ctx, deps, setAside) : null;
-  deps.record?.step("connect");
-  await connectMovedBrain(ctx, connection);
-  return { setAside, keptDamagedConfig };
 }
 
 /** Whether the drive or mounted volume of a path is connected; the folder itself may be gone and is then made again. */
@@ -158,13 +121,11 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
     await recoverMoveBack(ctx);
     if (backup.engine === "postgres") {
       deps.record?.step("database");
-      finishSwap(ctx);
+      await finishCutSwap(ctx);
       // With a damaged config the backup's brain folder names the server
       const url = readBrainConfig(isConfigDamaged ? join(folder, BRAIN_PART) : brain).database_url;
       if (typeof url === "string" && (await isOwnDatabaseDamaged(ctx, currentServerUrl(ctx, url)))) {
-        const restored = await restoreOverDamaged(ctx, deps, backup, url, connection, isConfigDamaged);
-        if (request.isGivingUpUpdateRecovery) giveUpUpdateRecovery(ctx);
-        return restored;
+        return restoreOverDamaged(ctx, deps, backup, url, connection, { isConfigDamaged, isGivingUpUpdateRecovery: request.isGivingUpUpdateRecovery === true });
       }
     }
     const databaseUrl = backup.engine === "postgres" ? await restoreIntoDatabase(ctx, deps, backup, request, isConfigDamaged ? join(folder, BRAIN_PART) : brain) : undefined;

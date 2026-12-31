@@ -1047,6 +1047,8 @@
   "rare.badAddress": "the database address cannot be read",
   "rare.restoreNeedsAddress": "This brain's settings name no database address. Write it as database_url in {file}, restart, then restore this backup. Nothing was changed.",
   "rare.postgresFailed": "PostgreSQL program failed",
+  "rare.restoreUnfinished": "The backup is in place, but the last steps of the restore have not run. GBrain-Dock runs them again at the next start",
+  "rare.restoreUnfinishedWhy": "The backup is in place, but the last steps of the restore did not finish: {failure}. GBrain-Dock runs them again at the next start",
   "rare.upgradeFailed": "gbrain could not upgrade the restored brain",
   "rare.upgradeFailedKept": "gbrain could not upgrade the restored brain; the brain in use was not changed",
   "rare.noBrainFolder": "the backup has no brain folder",

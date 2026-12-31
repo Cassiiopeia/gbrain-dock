@@ -22,7 +22,7 @@ import { readDatabaseUrl } from "./kept-copies.ts";
 import { checkDatabase, openByUrl, type DatabaseCheck } from "./checks.ts";
 import { checkThisComputer, type InstallDeps, installProgram, isProgramInstalled } from "./private-server-install.ts";
 import { serverLayout, type ServerLayout } from "./private-server-layout.ts";
-import { finishSwap } from "./private-server-swap.ts";
+import { finishSwap, hasCutSwap } from "./private-server-swap.ts";
 import { createCluster, endLeftovers, folderIdentifier, postmasterPid, removeStalePidFile, resetPassword, SERVER_USER, serverProcesses, startProcess, stopProcess } from "./private-server-process.ts";
 
 const DATABASE = "gbrain";
@@ -161,6 +161,11 @@ export function currentServerUrl(ctx: Ctx, url: string): string {
   return parsed.toString();
 }
 
+/** Finishes a folder switch that was cut off, for a caller that reads the brain folder before any server start. */
+export async function finishCutSwap(ctx: Ctx): Promise<void> {
+  if (hasCutSwap(ctx)) await exclusive(serverLayout(ctx), async () => void finishSwap(ctx));
+}
+
 /** Starts the server, or keeps the one that still runs. Callers hold the lock. */
 async function bringUp(ctx: Ctx, layout: ServerLayout): Promise<number> {
   const record = readRecord(layout);
@@ -254,6 +259,8 @@ export async function setUpPrivateServer(ctx: Ctx, onProgress?: ProgressFn, deps
   const layout = serverLayout(ctx);
   return exclusive(layout, async () => {
     deps.signal?.throwIfAborted();
+    // A cut switch first: between its two renames there is no database folder, and a new one would be made
+    finishSwap(ctx);
     await installProgram(ctx, onProgress, { fetch: deps.fetch });
     deps.signal?.throwIfAborted();
     if (!hasVersionFile(layout)) {
@@ -318,13 +325,14 @@ export const forgetUserStop = (ctx: Ctx) => rmSync(serverLayout(ctx).userStop, {
 export const isBrainDatabaseOff = (ctx: Ctx) => isStoppedByUser(ctx) && brainUrlHere(withSavedConfig(ctx), serverLayout(ctx)) !== null;
 
 export async function startServer(ctx: Ctx, isAskedFor: boolean, maxLockWaitMs?: number): Promise<string | null> {
-  finishSwap(ctx); // a restore cut off while switching folders is finished before the database is looked at
   if (!isPrivateServerSetUp(ctx)) return null;
   const layout = serverLayout(ctx);
   if (!isProgramInstalled(layout)) throw new DockError("internal", "the PostgreSQL program is gone; run: gbrain-dock private-server setup --apply");
-  // initdb writes PG_VERSION first: without it the folder a set-up once ran in is damaged, not new
-  if (!hasVersionFile(layout)) throw new DockError("internal", `Dock's database is damaged: PG_VERSION is missing in ${layout.data}`);
   return exclusive(layout, async () => {
+    // Inside the lock: a restore switching the folders right now holds it
+    finishSwap(ctx);
+    // initdb writes PG_VERSION first: without it the folder a set-up once ran in is damaged, not new
+    if (!hasVersionFile(layout)) throw new DockError("internal", `Dock's database is damaged: PG_VERSION is missing in ${layout.data}`);
     // Read inside the lock: a stop that came while this start waited its turn wins
     if (!isAskedFor && isStoppedByUser(ctx)) return null;
     forgetUserStop(ctx);

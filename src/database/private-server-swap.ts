@@ -37,7 +37,9 @@ function swapFolder(live: string, stage: string, aside: string): void {
   renameSync(stage, live);
 }
 
-/** Finishes a switch the journal records; false when there is none. Only checked copies are ever staged in it. */
+export const hasCutSwap = (ctx: Ctx) => existsSync(journalPath(ctx));
+
+/** Finishes a switch the journal records, under the database lock only; false when there is none. Only checked copies are ever staged in it. */
 export function finishSwap(ctx: Ctx): boolean {
   const read = readJsonObject(journalPath(ctx));
   if (read.state !== "ok") return false;

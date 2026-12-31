@@ -61,14 +61,15 @@ test("a restore that stopped after its switch holds the server and finishes at a
 test("attachments on a drive that is not there do not hold the server, and no folder is made for them", async () => {
   const ctx = tempCtx();
   mkdirSync(brainDir(ctx), { recursive: true });
-  const storagePath = "/Volumes/gbrain-dock-test-drive-not-there/attachments";
+  // A drive that is not there: a volume on macOS and Linux, a drive letter nothing uses on Windows
+  const unusedLetter = [..."QRSTUVWXYZ"].find((letter) => !existsSync(`${letter}:\\`));
+  const storagePath = process.platform === "win32" ? `${unusedLetter}:\\gbrain-dock-test\\attachments` : "/Volumes/gbrain-dock-test-drive-not-there/attachments";
   const backup = { name: "gbrain-test", gbrainVersion: "1.0.0.0", outsideFolders: [], marks: [], storagePath } as never;
   writePendingRestore(brainDir(ctx), { backup, setAside: `${brainDir(ctx)}.aside`, isConfigDamaged: false, isGivingUpUpdateRecovery: false });
 
   await finishDamagedRestore(ctx, { runner: () => fakeGbrain(() => ({ stdout: "1.0.0.0" }), false) });
   expect(unfinishedMoveBackHold(ctx)).toBeNull();
-  // Windows has no /Volumes: there the drive check reads the root, which is there
-  if (process.platform !== "win32") expect(readOwedAttachments(ctx)).toMatchObject({ storagePath, failure: m("rare.attachmentsDriveGone") });
+  expect(readOwedAttachments(ctx)).toMatchObject({ storagePath, failure: m("rare.attachmentsDriveGone") });
   expect(existsSync(storagePath)).toBe(false);
 });
 

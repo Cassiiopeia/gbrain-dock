@@ -7,7 +7,7 @@ import { errorMessage } from "../core/errors.ts";
 import { finishDamagedRestore } from "../backup/damaged-restore.ts";
 import type { Ctx } from "../core/context.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
-import { readPendingRestore } from "../core/pending-restore.ts";
+import { hasRepairJournal, readPendingRestore } from "../core/pending-restore.ts";
 import { connectMovedBrain } from "../database/move-back-connection.ts";
 import { isTokenPending, recoverMoveBack } from "../database/move-back-journal.ts";
 import { finishCutSwap } from "../database/private-server.ts";
@@ -44,7 +44,8 @@ async function connectIfOwed(applying: Ctx): Promise<void> {
  * The server stays off through its hold until the steps pass.
  */
 export function queueOwedRestore(ctx: Ctx, queue: MaintenanceQueue): void {
-  const isBrainOwed = readPendingRestore(ctx) !== null;
+  // An open try counts too: putting it back needs the server stopped, and started again
+  const isBrainOwed = readPendingRestore(ctx) !== null || hasRepairJournal(ctx);
   if (!isBrainOwed && !readOwedAttachments(ctx)) return;
   const applying = { ...ctx, apply: true };
   queue.submit({

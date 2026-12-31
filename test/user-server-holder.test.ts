@@ -14,6 +14,15 @@ describe("finding the user's gbrain server in the process list", () => {
     expect(holder).toEqual({ pid: 22639, isServe: true, isHttp: true, port: 3134 });
   });
 
+  // Win32_Process.CommandLine keeps the quotes of the program and script paths
+  test.each([
+    '"C:\\Users\\me\\.bun\\bin\\bun.exe" "C:\\Users\\me\\.bun\\install\\global\\node_modules\\gbrain\\src\\cli.ts" serve --http --port 3134',
+    '"C:\\Program Files\\gbrain\\gbrain.exe" serve --http --port 3134',
+    'C:\\tools\\gbrain.cmd "serve" "--http" "--port" "3134"',
+  ])("quoted words on Windows: %s", (commandLine) => {
+    expect(listServeHttpHolders([row(7, commandLine)], [])).toEqual([{ pid: 7, isServe: true, isHttp: true, port: 3134 }]);
+  });
+
   test("a server is the holder only when it is shown to have this brain open", async () => {
     const ctx = homeWithGbrain({ isUserInstalled: true });
     const other = row(31, "bun /other/.bun/install/global/node_modules/gbrain/src/cli.ts serve --http --port 4731");

@@ -8,7 +8,7 @@ import { existingGbrainJobPolicy } from "../src/onboarding/existing-gbrain-hold.
 import { refuseUpdateOfUsersGbrain } from "../src/serve/api-existing-gbrain.ts";
 import { homeWithGbrain } from "./gbrain-update-fixtures.ts";
 import { memoryRoutes } from "../src/serve/api-memory.ts";
-import { fakeGbrain } from "./engine-helpers.ts";
+import { fakeGbrain, freeLoopbackPorts } from "./engine-helpers.ts";
 import { keptAsIs } from "../src/maintenance/kept-as-is.ts";
 import { makeCliReader } from "../src/maintenance/mcp-cli.ts";
 import type { McpClient } from "../src/maintenance/mcp-client.ts";
@@ -38,6 +38,8 @@ describe("the memory screen of a gbrain used as is", () => {
   test("lists what the gbrain CLI reads, with no token and nothing to delete", async () => {
     const ctx = homeWithGbrain({ isUserInstalled: true });
     saveExistingGbrainChoice(ctx, "use-as-is");
+    // /memory/own probes the server's port: the default one may be in use on this computer
+    ctx.config.port = (await freeLoopbackPorts(1))[0]!;
     const gbrain = fakeGbrain((args) => ({ json: args[1] === "list_pages" ? [{ slug: "notes/own-note", source_id: "default", title: "Own note" }] : { facts: [] } }));
     const routes = memoryRoutes({ requestCtx: () => ctx, gbrain: () => gbrain });
     const url = new URL("http://app.test/memory");

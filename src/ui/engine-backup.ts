@@ -12,5 +12,6 @@ export function backupMethods(calls: EngineCalls): BackupViewMethods {
     createBackup: () => calls.call("POST", "/backup/create", {}),
     restoreBackup: (request) => calls.call("POST", "/backup/restore", request),
     retryAttachments: () => calls.call("POST", "/backup/attachments", {}),
+    finishRestore: () => calls.call("POST", "/backup/finish", {}),
   };
 }

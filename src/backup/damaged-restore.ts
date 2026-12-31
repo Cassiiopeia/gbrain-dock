@@ -87,7 +87,7 @@ export async function finishDamagedRestore(ctx: Ctx, deps: Pick<BackupDeps, "run
   } catch (error) {
     // Kept for the screen; the record stays, so the next start tries again
     const failure = errorMessage(error).split("\n")[0]!;
-    writePendingRestore(brainDir(ctx), { ...owed, failure });
+    writePendingRestore(brainDir(ctx), { ...owed, failure, isUpgradeFailed: error instanceof DockError && error.code === "gbrain_migrate_failed" });
     throw new DockError("recovery_required", m("rare.restoreUnfinishedWhy", { failure }));
   }
   const keptDamagedConfig = owed.isConfigDamaged ? keepDamagedConfig(ctx, deps, owed.setAside) : null;

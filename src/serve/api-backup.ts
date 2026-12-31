@@ -3,6 +3,11 @@
 import { gbrainBackupRoot } from "../core/gbrain-backup.ts";
 import { startAction, withLogId } from "../core/action-log.ts";
 import { copyOwedAttachments, readOwedAttachments } from "../backup/attachments.ts";
+import { finishDamagedRestore } from "../backup/damaged-restore.ts";
+import { revertRepair } from "../backup/restore-repair.ts";
+import { pendingRestoreHold, readPendingRestore } from "../core/pending-restore.ts";
+import { connectMovedBrain } from "../database/move-back-connection.ts";
+import { isRestoreUpgradeOwed, isTokenPending } from "../database/move-back-journal.ts";
 import { createBackup, type BackupDeps, compareGbrainVersions, gbrainVersion } from "../backup/create.ts";
 import { BackupRefusal } from "../backup/refusal.ts";
 import { restoreBackup } from "../backup/restore.ts";
@@ -35,6 +40,14 @@ function failureMessage(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
   const { code, text, hint } = explainFailure(raw);
   return code === "permission" || code === "disk_full" ? `${text} · ${hint} (${raw})` : raw;
+}
+
+/** A restore over a damaged database whose last steps have not passed, for the screen. */
+function owedRestoreView(ctx: Ctx): BackupView["owedRestore"] {
+  const hold = pendingRestoreHold(ctx);
+  if (!hold) return null;
+  const owed = readPendingRestore(ctx);
+  return { reason: hold.message, setAside: owed && !("unreadableFile" in owed) ? owed.setAside : null, canUpdate: isRestoreUpgradeOwed(ctx) };
 }
 
 /** Attachments a restore could not copy back yet, for the screen. */
@@ -86,9 +99,18 @@ export function backupRoutes(deps: BackupRouteDeps): Record<string, RouteHandler
       const ctx = deps.requestCtx(false);
       const listed = listBrainBackups(ctx);
       const installed = listed.length && !isBusy() ? await gbrainVersion(makeGbrainRunner(ctx)) : "";
-      const view: BackupView = { run, folder: gbrainBackupRoot(ctx), backups: listed.map((backup) => ({ ...backup, isUpgradedOnRestore: !!installed && compareGbrainVersions(installed, backup.gbrainVersion) > 0 })), splitBrain: findSplitBrain(ctx), strayDatabase: readStrayDatabaseReport(ctx), isUpdateRecoveryWaiting: heldRecoveryReason(ctx) !== null, owedAttachments: owedAttachmentsView(ctx) };
+      const view: BackupView = { run, folder: gbrainBackupRoot(ctx), backups: listed.map((backup) => ({ ...backup, isUpgradedOnRestore: !!installed && compareGbrainVersions(installed, backup.gbrainVersion) > 0 })), splitBrain: findSplitBrain(ctx), strayDatabase: readStrayDatabaseReport(ctx), isUpdateRecoveryWaiting: heldRecoveryReason(ctx) !== null, owedAttachments: owedAttachmentsView(ctx), owedRestore: owedRestoreView(ctx) };
       return ok("backup", "status", view);
     },
+    "POST /backup/finish": async () =>
+      start("restore", {}, async (ctx, backupDeps) => {
+        await backupDeps.runJob("finish a restore", async () => {
+          await revertRepair(ctx);
+          await finishDamagedRestore(ctx, backupDeps);
+        });
+        if (isTokenPending(ctx)) await connectMovedBrain(ctx, { issueToken: () => deps.issueToken(ctx, makeGbrainRunner(ctx)), reconnectTools: () => deps.reconnectTools(ctx) });
+        return {};
+      }),
     "POST /backup/attachments": async () => {
       if (isBusy()) throw new DockError("bad_request", m("rare.backupBusy"));
       copyOwedAttachments(deps.requestCtx(true));

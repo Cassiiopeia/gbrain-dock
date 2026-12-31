@@ -2,7 +2,7 @@
 // restored brain folder: it shows up exactly when that folder is switched in, and leaves with it when another
 // restore or a rollback puts a different brain there.
 
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Backup } from "../backup/store.ts";
 import { brainDir } from "./brain.ts";
@@ -20,6 +20,8 @@ export interface PendingRestore {
   isGivingUpUpdateRecovery: boolean;
   /** Why the last try failed, for the screen */
   failure?: string;
+  /** The last try failed on the gbrain upgrade: a newer gbrain may be installed over it */
+  isUpgradeFailed?: boolean;
 }
 
 const pendingPath = (brain: string) => join(brain, PENDING_RESTORE_FILE);
@@ -36,8 +38,13 @@ export function readPendingRestore(ctx: Ctx): PendingRestore | { unreadableFile:
 
 export const forgetPendingRestore = (ctx: Ctx) => rmSync(pendingPath(brainDir(ctx)), { force: true });
 
+/** Written while a newer gbrain is tried over a restore: what to put back if it is cut off or fails. */
+export const repairJournalPath = (ctx: Pick<Ctx, "stateDir">) => join(ctx.stateDir, "restore-repair.json");
+export const hasRepairJournal = (ctx: Pick<Ctx, "stateDir">) => existsSync(repairJournalPath(ctx));
+
 /** Why the server stays off and gbrain's own jobs wait; null when nothing is owed. */
 export function pendingRestoreHold(ctx: Ctx): Error | null {
+  if (hasRepairJournal(ctx)) return new Error(m("rare.restoreUnfinished"));
   const pending = readPendingRestore(ctx);
   if (!pending) return null;
   if ("unreadableFile" in pending) return new Error(m("rare.restoreRecordUnreadable", { file: pending.unreadableFile }));

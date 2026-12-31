@@ -37,6 +37,8 @@ export interface BackupView {
   strayDatabase?: StrayDatabaseReport | null;
   /** An interrupted update still waits to be undone: restoring a backup gives it up, and the screen says so first */
   isUpdateRecoveryWaiting?: boolean;
+  /** A restore switched the backup in and its last steps have not passed; the server is off meanwhile */
+  owedRestore?: { reason: string; setAside: string | null; canUpdate: boolean } | null;
   /** A restore still has attachments to copy back; folder is null when its record cannot be read */
   owedAttachments?: { folder: string | null; reason: string | null } | null;
 }
@@ -59,4 +61,5 @@ export interface BackupViewMethods {
   createBackup(): Promise<{ started: true }>;
   restoreBackup(request: { name: string; database?: string; isGivingUpUpdateRecovery?: boolean }): Promise<{ started: true }>;
   retryAttachments(): Promise<{ started: true }>;
+  finishRestore(): Promise<{ started: true }>;
 }

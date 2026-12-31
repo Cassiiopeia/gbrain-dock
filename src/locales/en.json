@@ -1052,6 +1052,7 @@
   "rare.attachmentsDriveGone": "The drive of the attachment folder is not connected",
   "rare.restoreRecordUnreadable": "The record of what the restore still has to do cannot be read: {file}. Restore a backup again",
   "rare.restoreSwapUnreadable": "The record of a folder switch cannot be read: {file}. A restored folder still waiting ends in .restoring: rename it into its place (keeping the one there), then remove the record",
+  "rare.restoreUpdateNoSpace": "Not enough free space to try the update safely: {needed} MB needed, {free} MB free. Nothing was changed",
   "rare.upgradeFailed": "gbrain could not upgrade the restored brain",
   "rare.upgradeFailedKept": "gbrain could not upgrade the restored brain; the brain in use was not changed",
   "rare.noBrainFolder": "the backup has no brain folder",

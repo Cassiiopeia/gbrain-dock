@@ -2,6 +2,8 @@
 // when the switch already happened, run what is left and try to give the new brain Dock's token and tell the AI tools.
 
 import { copyOwedAttachments, readOwedAttachments } from "../backup/attachments.ts";
+import { revertRepair } from "../backup/restore-repair.ts";
+import { errorMessage } from "../core/errors.ts";
 import { finishDamagedRestore } from "../backup/damaged-restore.ts";
 import type { Ctx } from "../core/context.ts";
 import { makeGbrainRunner } from "../core/gbrain.ts";
@@ -21,6 +23,13 @@ export async function finishInterruptedMoveBack(ctx: Ctx): Promise<void> {
   await recoverMoveBack(ctx);
   // A folder switch cut off before the database started
   await finishCutSwap(ctx);
+  try {
+    // A newer gbrain was being tried over a restore when Dock stopped
+    await revertRepair(ctx);
+  } catch (error) {
+    // The journal stays: the server is held, Dock starts
+    process.stderr.write(`[restore recovery] failed : ${errorMessage(error)}\n`);
+  }
   await connectIfOwed({ ...ctx, apply: true });
 }
 

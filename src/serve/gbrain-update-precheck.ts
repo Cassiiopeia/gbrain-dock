@@ -5,7 +5,8 @@
 import { gbrainEnv, type Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
 import { errorMessage } from "../core/errors.ts";
-import { unfinishedMoveBackHold } from "../database/move-back-journal.ts";
+import { assertRoomToRepair } from "../backup/restore-repair.ts";
+import { isRestoreUpgradeOwed, unfinishedMoveBackHold } from "../database/move-back-journal.ts";
 import { isSharedDatabase } from "../database/shared-database.ts";
 import { QUIET_MS } from "./quiet.ts";
 import { checkGbrainInstallable, isGbrainInstalledByDock, locateGbrainPackage, realExec, sharedDatabaseHold, userInstallHold, type ExecFn, type GbrainBuild, type GbrainUpdateResult, type GbrainUpdateState, type LatestGbrain } from "../core/gbrain-update.ts";
@@ -61,7 +62,9 @@ export async function abortedIfNotInstallable(ctx: Ctx, job: UpdateJob, deps: { 
 }
 
 /** A half-undone restore or move: an update or rollback would work on a half-made brain and prune the good backups. */
-export function refuseWhileBrainHalfMade(ctx: Ctx): void {
+export function refuseWhileBrainHalfMade(ctx: Ctx, isRestoreRepairAllowed = false): void {
+  // A newer gbrain is the way out of a restore whose upgrade fails; going back is not, an older one may not read the database
+  if (isRestoreRepairAllowed && isRestoreUpgradeOwed(ctx)) return;
   const reason = unfinishedMoveBackHold(ctx)?.message ?? null;
   if (reason) throw new DockError("recovery_required", reason);
 }
@@ -82,6 +85,12 @@ function refuseUnconfirmedSharedDatabase(ctx: Ctx, request: UpdateRequest): void
 
 /** What a person has to say yes to before their update starts; an automatic one never gets past the database question. */
 export function refuseUnconfirmed(ctx: Ctx, request: UpdateRequest, lastToolCallAt?: () => number | null): void {
+  if (isRestoreUpgradeOwed(ctx)) {
+    // Only a person starts it, and only with room to put everything back
+    if (request.trigger !== "manual") throw new DockError("recovery_required", unfinishedMoveBackHold(ctx)!.message);
+    const location = locateGbrainPackage(ctx);
+    if (location) assertRoomToRepair(ctx, location);
+  }
   refuseUnconfirmedSharedDatabase(ctx, request);
   refuseUnconfirmedWhileToolInUse(ctx, request, lastToolCallAt);
 }

@@ -38,6 +38,7 @@ export function createUiApi(impl: EngineAdapter): EngineAdapter {
     createBackup: () => impl.createBackup(),
     restoreBackup: (request) => impl.restoreBackup(request),
     retryAttachments: () => impl.retryAttachments(),
+    finishRestore: () => impl.finishRestore(),
     createDatabase: (request) => impl.createDatabase(request),
     getPrivateServer: () => impl.getPrivateServer(),
     setUpPrivateServer: () => impl.setUpPrivateServer(),

@@ -10,7 +10,8 @@ import { listProcessCommandLines, realProcessOps, type ProcessCommandLine } from
 
 /** A command line of `gbrain serve --http` (bun .../gbrain/src/cli.ts, or a gbrain executable); null when it is something else. */
 function serveHttpWordsOf(commandLine: string): string[] | null {
-  const words = commandLine.trim().split(/\s+/);
+  // A quoted part is one word without its quotes (Windows keeps them in the command line)
+  const words = (commandLine.match(/(?:"[^"]*"|[^\s"])+/g) ?? []).map((word) => word.replaceAll('"', ""));
   const isGbrainProgram = words.some((word) => /(^|[\\/])gbrain(\.exe|\.cmd)?$/i.test(word) || /[\\/]gbrain[\\/]src[\\/]cli\.ts$/i.test(word));
   return isGbrainProgram && words.includes("serve") && words.includes("--http") ? words : null;
 }

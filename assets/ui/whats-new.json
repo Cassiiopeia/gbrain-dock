@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.44.8",
+    "date": "2026-12-31",
+    "entries": [
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "Restoring a backup over a damaged built-in database now finishes even if it is interrupted or Dock is closed: the last steps run again at the next start, and the gbrain server stays off until they pass. If upgrading the restored brain keeps failing, the Backup screen offers Try again and Update gbrain.",
+          "ko": "손상된 내장 데이터베이스에 백업을 복원하다가 중간에 멈추거나 Dock이 꺼져도 이제 끝까지 마칩니다. 남은 단계는 다음에 켤 때 다시 실행하고, 끝날 때까지 gbrain 서버는 켜지 않습니다. 복원한 브레인의 업그레이드가 계속 실패하면 백업 화면에 ‘다시 하기’와 ‘gbrain 업데이트’가 나옵니다.",
+          "zh-CN": "在损坏的内置数据库上还原备份时，即使中途中断或 Dock 被关闭，现在也能完成：剩余步骤会在下次启动时继续执行，完成之前 gbrain 服务器保持关闭。如果还原后的大脑一直升级失败，备份页面会提供“重试”和“更新 gbrain”。",
+          "ja": "破損した内蔵データベースへのバックアップの復元が、途中で止まったり Dock が終了したりしても、最後まで完了するようになりました。残りの手順は次回の起動時に実行し、完了するまで gbrain サーバーは起動しません。復元したブレインの更新が失敗し続ける場合は、バックアップ画面に「もう一度」と「gbrain を更新」が表示されます。"
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "en": "On Windows, a gbrain server you started with a quoted program path is now recognised, so Dock does not start a second one on the same database.",
+          "ko": "Windows에서 따옴표로 감싼 경로로 직접 켠 gbrain 서버를 이제 알아봅니다. 같은 데이터베이스에 서버를 하나 더 켜지 않습니다.",
+          "zh-CN": "在 Windows 上，现在能识别以带引号的程序路径启动的 gbrain 服务器，Dock 不会在同一数据库上再启动一个。",
+          "ja": "Windows で、引用符で囲んだパスで起動した gbrain サーバーを認識するようになりました。同じデータベースに 2 つ目のサーバーを起動しません。"
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "en": "The text about removing a document folder now says that pages already imported stay in the brain and cannot be deleted yet.",
+          "ko": "문서 폴더를 뺄 때의 안내가, 이미 가져온 페이지는 브레인에 남고 아직 지울 수 없다고 알려 줍니다.",
+          "zh-CN": "移除文档文件夹时的说明现在会告知：已导入的页面仍保留在大脑中，目前还无法删除。",
+          "ja": "文書フォルダーを外すときの説明で、取り込み済みのページはブレインに残り、まだ削除できないことを示すようになりました。"
+        }
+      }
+    ]
+  },
+  {
     "version": "0.44.7",
     "date": "2026-12-29",
     "entries": [

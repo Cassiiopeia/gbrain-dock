@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 0.44.8  
-**Last updated:** 2026-12-31T02:42:45Z  
+**Current version:** 0.44.9  
+**Last updated:** 2026-12-31T03:03:12Z  
+
+---
+
+## [0.44.9] - 2026-12-31
+
+**PR:** #877  
+
+**Bug fixes**
+- Restoring a backup over a damaged built-in database now finishes even if it is interrupted or Dock is closed. The last steps run again at the next start, and the gbrain server stays off until they pass. If upgrading the restored brain keeps failing, the Backup screen offers Try again and Update gbrain. Attachments on a disconnected drive are copied later and do not keep the server off.
+- On Windows, a gbrain server started with a quoted program path is now recognised, so Dock does not start a second one on the same database.
+
+**Improvements**
+- The text about removing a document folder now says that pages already imported stay in the brain and cannot be deleted yet.
 
 ---
 

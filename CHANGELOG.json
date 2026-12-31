@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-31T02:42:45Z",
-    "currentVersion": "0.44.8",
+    "lastUpdated": "2026-12-31T03:03:12Z",
+    "currentVersion": "0.44.9",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 108
+    "totalReleases": 109
   },
   "releases": [
+    {
+      "version": "0.44.9",
+      "project_type": "node",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-31",
+      "pr_number": 877,
+      "raw_summary": "## Release notes\n\n* **Bug fixes**\n  * Restoring a backup over a damaged built-in database now finishes even if it is interrupted or Dock is closed. The last steps run again at the next start, and the gbrain server stays off until they pass. If upgrading the restored brain keeps failing, the Backup screen offers Try again and Update gbrain. Attachments on a disconnected drive are copied later and do not keep the server off.\n  * On Windows, a gbrain server started with a quoted program path is now recognised, so Dock does not start a second one on the same database.\n* **Improvements**\n  * The text about removing a document folder now says that pages already imported stay in the brain and cannot be deleted yet.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Restoring a backup over a damaged built-in database now finishes even if it is interrupted or Dock is closed. The last steps run again at the next start, and the gbrain server stays off until they pass. If upgrading the restored brain keeps failing, the Backup screen offers Try again and Update gbrain. Attachments on a disconnected drive are copied later and do not keep the server off.",
+            "On Windows, a gbrain server started with a quoted program path is now recognised, so Dock does not start a second one on the same database."
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "The text about removing a document folder now says that pages already imported stay in the brain and cannot be deleted yet."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.44.8",
       "project_type": "node",

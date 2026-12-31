@@ -2,6 +2,7 @@
 // Puts an existing brain folder in place of the one gbrain-dock uses (migration from another setup, or a backup), then
 // reconnects the AI tools with the new token. With gbrain-dock serve running, the engine does it as a maintenance job.
 
+import { refuseWhileRepairOpen } from "../core/pending-restore.ts";
 import { countCopyPages, countPagesInPlace } from "../backup/open-copy.ts";
 import { m } from "../core/i18n.ts";
 import { endOrphanGbrainRuns } from "../serve/orphan-runs.ts";
@@ -27,6 +28,7 @@ export async function runBrainRestore(ctx: Ctx, from: string, gbrain: GbrainRunn
   if (!gbrain.locate()) throw new DockError("gbrain_missing", "gbrain is not installed", "gbrain-dock onboard");
   await endOrphanGbrainRuns(ctx);
   // A restore or move left unfinished is undone first: a new journal would forget where the old brain is
+  refuseWhileRepairOpen(ctx);
   await recoverMoveBack(ctx);
   const plan = planBrainRestore(ctx, from);
   // Counted before anything moves: what comes back must hold the same pages

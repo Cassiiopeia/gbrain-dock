@@ -2,11 +2,12 @@
 // restored brain folder: it shows up exactly when that folder is switched in, and leaves with it when another
 // restore or a rollback puts a different brain there.
 
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Backup } from "../backup/store.ts";
 import { brainDir } from "./brain.ts";
 import type { Ctx } from "./context.ts";
+import { DockError } from "./contract.ts";
 import { readJsonObject, writeJsonAtomic } from "./fsutil.ts";
 import { m } from "./i18n.ts";
 
@@ -42,9 +43,21 @@ export const forgetPendingRestore = (ctx: Ctx) => rmSync(pendingPath(brainDir(ct
 export const repairJournalPath = (ctx: Pick<Ctx, "stateDir">) => join(ctx.stateDir, "restore-repair.json");
 export const hasRepairJournal = (ctx: Pick<Ctx, "stateDir">) => existsSync(repairJournalPath(ctx));
 
+export const isRepairJournalUnreadable = (ctx: Pick<Ctx, "stateDir">) => readJsonObject(repairJournalPath(ctx)).state === "invalid";
+
+/** A move or a restore over an open try would be overwritten when the try is put back. */
+export function refuseWhileRepairOpen(ctx: Pick<Ctx, "stateDir">): void {
+  if (hasRepairJournal(ctx)) throw new DockError("recovery_required", m("rare.restoreUnfinished"));
+}
+
+/** After a restore succeeded: what is still here could not be read, and its copies are no longer the way back. */
+export function setAsideRepairJournal(ctx: Pick<Ctx, "stateDir">): void {
+  if (hasRepairJournal(ctx)) renameSync(repairJournalPath(ctx), `${repairJournalPath(ctx)}.unreadable`);
+}
+
 /** Why the server stays off and gbrain's own jobs wait; null when nothing is owed. */
 export function pendingRestoreHold(ctx: Ctx): Error | null {
-  if (hasRepairJournal(ctx)) return new Error(m("rare.restoreUnfinished"));
+  if (hasRepairJournal(ctx)) return new Error(isRepairJournalUnreadable(ctx) ? m("rare.restoreRecordUnreadable", { file: repairJournalPath(ctx) }) : m("rare.restoreUnfinished"));
   const pending = readPendingRestore(ctx);
   if (!pending) return null;
   if ("unreadableFile" in pending) return new Error(m("rare.restoreRecordUnreadable", { file: pending.unreadableFile }));

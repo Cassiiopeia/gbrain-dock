@@ -2,6 +2,8 @@
 // into an empty database. A failure or a cut-off puts the old folder back (the journal of the move back).
 // A damaged database of Dock's own is built beside and switched instead (damaged-restore.ts).
 
+import { revertRepair } from "./restore-repair.ts";
+import { isRepairJournalUnreadable, setAsideRepairJournal } from "../core/pending-restore.ts";
 import { databaseServerNamedBy, missingDatabaseFile } from "../core/brain-database.ts";
 import { copyEnv } from "../core/database-address.ts";
 import { readJsonObject } from "../core/fsutil.ts";
@@ -117,6 +119,9 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
 
   deps.record?.note("expected", backup.counts);
   return deps.runJob("restore a backup", async () => {
+    // An open gbrain try is put back first: left for the next start it would put old copies over what is restored here.
+    // One that cannot be read does not stand in the way, and is set aside once the restore succeeded
+    if (!isRepairJournalUnreadable(ctx)) await revertRepair(ctx);
     // A restore or move left unfinished is undone first: a new journal would forget where the old brain is
     await recoverMoveBack(ctx);
     if (backup.engine === "postgres") {
@@ -156,6 +161,7 @@ export async function restoreBackup(ctx: Ctx, deps: BackupDeps, request: Restore
       // Attachments kept outside the brain folder: only the missing files come back
       if (backup.storagePath) copyMissingFiles(join(folder, STORAGE_PART), backup.storagePath);
       markSwitched(ctx);
+      setAsideRepairJournal(ctx);
       // An earlier restore's copy into the same folder is done by this one
       if (backup.storagePath) forgetOwedAttachments(ctx);
       // Only now: a restore that failed leaves the recovery waiting

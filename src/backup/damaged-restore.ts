@@ -13,7 +13,7 @@ import { rebindRelocatedSources } from "../core/brain-rebind.ts";
 import type { GbrainRunner } from "../core/gbrain.ts";
 import { giveUpUpdateRecovery } from "../core/gbrain-update.ts";
 import { m } from "../core/i18n.ts";
-import { forgetPendingRestore, readPendingRestore, writePendingRestore, type PendingRestore } from "../core/pending-restore.ts";
+import { forgetPendingRestore, readPendingRestore, setAsideRepairJournal, writePendingRestore, type PendingRestore } from "../core/pending-restore.ts";
 import { brainDir } from "../core/brain.ts";
 import { connectMovedBrain, type ConnectionSteps } from "../database/move-back-connection.ts";
 import { noteOwedConnection } from "../database/move-back-journal.ts";
@@ -105,6 +105,7 @@ export async function finishDamagedRestore(ctx: Ctx, deps: Pick<BackupDeps, "run
 export async function restoreOverDamaged(ctx: Ctx, deps: BackupDeps, backup: Backup, url: string, connection: ConnectionSteps, request: { isConfigDamaged: boolean; isGivingUpUpdateRecovery: boolean }): Promise<{ setAside: string; keptDamagedConfig: string | null }> {
   const setAside = await restoreBesideAndSwitch(ctx, backup, currentServerUrl(ctx, url), request);
   deps.record?.note("switched", { setAside });
+  setAsideRepairJournal(ctx);
   const finished = await finishDamagedRestore(ctx, deps);
   if (!finished) throw new DockError("internal", "the record of the switched restore is not in the brain folder");
   deps.record?.step("connect");

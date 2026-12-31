@@ -9,7 +9,7 @@ import { createBackup, listBackups, locateGbrainPackage, readInstalledGbrain, re
 import { OLD, NEW, homeWithGbrain, writePackage, harness } from "./gbrain-update-fixtures.ts";
 import { fakeGbrain } from "./engine-helpers.ts";
 import { assertRoomToRepair, copyBeforeRepair, revertRepair, writeRepairJournal } from "../src/backup/restore-repair.ts";
-import { readPendingRestore, writePendingRestore } from "../src/core/pending-restore.ts";
+import { readPendingRestore, refuseWhileRepairOpen, repairJournalPath, setAsideRepairJournal, writePendingRestore } from "../src/core/pending-restore.ts";
 import { unfinishedMoveBackHold } from "../src/database/move-back-journal.ts";
 import { serverLayout } from "../src/database/private-server-layout.ts";
 
@@ -165,5 +165,14 @@ describe("a gbrain update over a restore whose upgrade failed", () => {
   test("too little room: nothing is started", () => {
     const { ctx } = owedUpgrade(false);
     expect(() => assertRoomToRepair(ctx, locateGbrainPackage(ctx)!, () => 1_000_000)).toThrow("MB");
+  });
+
+  test("a journal that cannot be read holds, refuses a move and is set aside after a restore", () => {
+    const { ctx } = owedUpgrade(false);
+    writeFileSync(repairJournalPath(ctx), "{ cut");
+    expect(unfinishedMoveBackHold(ctx)?.message).toContain("restore-repair.json");
+    expect(() => refuseWhileRepairOpen(ctx)).toThrow();
+    setAsideRepairJournal(ctx);
+    expect(() => refuseWhileRepairOpen(ctx)).not.toThrow();
   });
 });

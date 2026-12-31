@@ -7,12 +7,13 @@ import { join } from "node:path";
 import { brainFolderToReplace } from "../core/linked-brain.ts";
 import type { Ctx } from "../core/context.ts";
 import { DockError } from "../core/contract.ts";
+import { errorMessage } from "../core/errors.ts";
 import { readJsonObject, writeJsonAtomic } from "../core/fsutil.ts";
 import { copyBrainFolder } from "../core/gbrain-backup.ts";
 import { copyDir } from "../core/gbrain-restore.ts";
 import type { GbrainPackageLocation } from "../core/gbrain-update.ts";
 import { m } from "../core/i18n.ts";
-import { repairJournalPath } from "../core/pending-restore.ts";
+import { hasRepairJournal, repairJournalPath } from "../core/pending-restore.ts";
 import { measureFolder } from "../onboarding/brain-discovery.ts";
 import { serverLayout } from "../database/private-server-layout.ts";
 import { switchFolders } from "../database/private-server-swap.ts";
@@ -36,6 +37,8 @@ function folders(ctx: Ctx) {
 /** Refused before anything starts: a try that runs out of room halfway could not put things back either. */
 export function assertRoomToRepair(ctx: Ctx, location: GbrainPackageLocation, freeBytes: (path: string) => number | null = freeBytesAt): void {
   const { data, brain } = folders(ctx);
+  // Copies a cut try left before its journal: they would be counted against the room
+  if (!hasRepairJournal(ctx)) removeCopies(ctx);
   const size = (path: string) => (existsSync(path) ? measureFolder(path).sizeBytes : 0);
   // The copies, and the second set that putting them back stages
   const needed = 2 * size(data) + 3 * size(brain) + 2 * size(location.globalDir) + SPACE_MARGIN_BYTES;
@@ -60,10 +63,19 @@ export async function copyBeforeRepair(ctx: Ctx): Promise<void> {
 
 export const writeRepairJournal = (ctx: Ctx, journal: RepairJournal) => writeJsonAtomic(repairJournalPath(ctx), journal);
 
-/** The try is over and kept: the journal goes first, so a cut here leaves only spare folders. */
-export function keepRepair(ctx: Ctx): void {
+/**
+ * The try is over (kept or put back): the journal goes first, so nothing is put back from half-removed copies. A folder
+ * that cannot be removed after that is only spare room.
+ */
+export function closeRepair(ctx: Ctx, packageBackup: string): void {
   rmSync(repairJournalPath(ctx), { force: true });
-  removeCopies(ctx);
+  try {
+    removeCopies(ctx);
+    rmSync(packageBackup, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (error) {
+    // Spare room only: the try is already closed
+    process.stderr.write(`[restore repair] spare copy not removed : ${errorMessage(error)}\n`);
+  }
 }
 
 /** Puts the database, the brain folder and gbrain back as they were; false when no try is open. Safe to run again. */
@@ -90,7 +102,7 @@ export async function revertRepair(ctx: Ctx): Promise<boolean> {
   }
   if (existsSync(brainCopy)) copyDir(brainCopy, plan.brainStage);
   switchFolders(ctx, plan);
-  for (const path of [plan.dataKept, plan.brainAside, journal.packageBackup]) rmSync(path, { recursive: true, force: true });
-  keepRepair(ctx);
+  for (const path of [plan.dataKept, plan.brainAside]) rmSync(path, { recursive: true, force: true });
+  closeRepair(ctx, journal.packageBackup);
   return true;
 }

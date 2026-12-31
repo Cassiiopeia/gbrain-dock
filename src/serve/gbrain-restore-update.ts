@@ -4,7 +4,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { finishDamagedRestore } from "../backup/damaged-restore.ts";
-import { copyBeforeRepair, keepRepair, revertRepair, writeRepairJournal } from "../backup/restore-repair.ts";
+import { closeRepair, copyBeforeRepair, revertRepair, writeRepairJournal } from "../backup/restore-repair.ts";
 import { requireHarnessReconnected } from "../commands/brain.ts";
 import { issueMcpToken } from "../commands/setup-brain.ts";
 import { brainDir } from "../core/brain.ts";
@@ -23,7 +23,7 @@ export interface RestoreUpdateDeps {
 
 export async function updateOverOwedRestore(ctx: Ctx, job: UpdateJob, location: GbrainPackageLocation, deps: RestoreUpdateDeps): Promise<GbrainUpdateResult> {
   const steps: string[] = [];
-  const result = (state: GbrainUpdateResult["state"], error: string | null): GbrainUpdateResult => ({ action: "update", state, from: job.from ? { version: job.from.version, commit: job.from.commit } : null, to: { version: job.latest.version, commit: job.latest.commit }, at: ctx.now().toISOString(), error, steps });
+  const updateResult = (state: GbrainUpdateResult["state"], error: string | null): GbrainUpdateResult => ({ action: "update", state, from: job.from ? { version: job.from.version, commit: job.from.commit } : null, to: { version: job.latest.version, commit: job.latest.commit }, at: ctx.now().toISOString(), error, steps });
   let packageBackup = "";
   try {
     // Copies (database, brain folder) > package moved aside, journal on disk > install > the restore's own steps
@@ -34,8 +34,7 @@ export async function updateOverOwedRestore(ctx: Ctx, job: UpdateJob, location: 
     steps.push(`installed ${version}`);
     await finishDamagedRestore(ctx, { runner: deps.runner });
     steps.push("restore steps passed");
-    keepRepair(ctx);
-    rmSync(backup.dir, { recursive: true, force: true });
+    closeRepair(ctx, backup.dir);
     recordGbrainUpdate(ctx, { ref: job.latest.ref, commit: job.latest.commit, version, installedAt: ctx.now().toISOString() }, true);
   } catch (error) {
     // Back to the gbrain and the brain from before; the screen shows why this version did not do either
@@ -45,13 +44,13 @@ export async function updateOverOwedRestore(ctx: Ctx, job: UpdateJob, location: 
       if (!(await revertRepair(ctx)) && packageBackup) rmSync(packageBackup, { recursive: true, force: true });
     } catch (again) {
       // The journal stays: the server is held and the next start puts things back
-      return result("failed", `${reason}; ${errorMessage(again)}`);
+      return updateResult("failed", `${reason}; ${errorMessage(again)}`);
     }
     const owed = readPendingRestore(ctx);
     if (owed && !("unreadableFile" in owed)) writePendingRestore(brainDir(ctx), { ...owed, failure: reason, isUpgradeFailed: true });
-    return result("rolled_back", reason);
+    return updateResult("rolled_back", reason);
   }
   const runner = deps.runner(ctx);
   await connectMovedBrain(ctx, { issueToken: () => issueMcpToken(ctx, runner), reconnectTools: () => requireHarnessReconnected(ctx) });
-  return result("updated", null);
+  return updateResult("updated", null);
 }

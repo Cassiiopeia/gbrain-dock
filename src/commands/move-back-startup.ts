@@ -53,6 +53,8 @@ export function queueOwedRestore(ctx: Ctx, queue: MaintenanceQueue): void {
     // Copying attachments does not need the brain to itself
     stopServer: isBrainOwed,
     run: async () => {
+      // First: the steps never run over a try that is half put back
+      await revertRepair(applying);
       await finishDamagedRestore(applying, { runner: makeGbrainRunner });
       copyOwedAttachments(applying);
       await connectIfOwed(applying);

@@ -1051,6 +1051,7 @@
   "rare.restoreUnfinishedWhy": "The backup is in place, but the last steps of the restore did not finish: {failure}. GBrain-Dock runs them again at the next start",
   "rare.attachmentsDriveGone": "The drive of the attachment folder is not connected",
   "rare.restoreRecordUnreadable": "The record of what the restore still has to do cannot be read: {file}. Restore a backup again",
+  "rare.restoreSwapUnreadable": "The record of a folder switch cannot be read: {file}. A restored folder still waiting ends in .restoring: rename it into its place (keeping the one there), then remove the record",
   "rare.upgradeFailed": "gbrain could not upgrade the restored brain",
   "rare.upgradeFailedKept": "gbrain could not upgrade the restored brain; the brain in use was not changed",
   "rare.noBrainFolder": "the backup has no brain folder",

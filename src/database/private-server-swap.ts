@@ -40,12 +40,20 @@ function swapFolder(live: string, stage: string, aside: string): void {
 
 export const hasCutSwap = (ctx: Ctx) => existsSync(journalPath(ctx));
 
+const unreadableSwapMessage = (ctx: Ctx) => m("rare.restoreSwapUnreadable", { file: journalPath(ctx) });
+
+/** Why the server stays off while a switch is not finished; null when there is none. */
+export function cutSwapHold(ctx: Ctx): Error | null {
+  if (!hasCutSwap(ctx)) return null;
+  return new Error(readJsonObject(journalPath(ctx)).state === "ok" ? m("rare.restoreUnfinished") : unreadableSwapMessage(ctx));
+}
+
 /** Finishes a switch the journal records, under the database lock only; false when there is none. Only checked copies are ever staged in it. */
 export function finishSwap(ctx: Ctx): boolean {
   const read = readJsonObject(journalPath(ctx));
   if (read.state === "missing") return false;
   // Never taken as nothing to do: a set-up would make an empty database where a folder is mid-switch
-  if (read.state !== "ok") throw new Error(m("rare.restoreRecordUnreadable", { file: journalPath(ctx) }));
+  if (read.state !== "ok") throw new Error(unreadableSwapMessage(ctx));
   const plan = read.value as unknown as SwapPlan;
   swapFolder(plan.data, plan.dataStage, plan.dataKept);
   swapFolder(plan.brain, plan.brainStage, plan.brainAside);

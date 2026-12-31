@@ -89,8 +89,11 @@ test("a source that could not be re-stamped, or a gbrain that gives no version, 
   await expect(finishDamagedRestore(ctx, { runner: () => unbound })).rejects.toThrow("transfer refused");
   await expect(finishDamagedRestore(ctx, { runner: () => fakeGbrain(() => ({}), false) })).rejects.toThrow(m("rare.upgradeFailed"));
   expect(unfinishedMoveBackHold(ctx)).not.toBeNull();
+  // A source whose folder is gone does not keep the brain off
+  const gone = fakeGbrain((args) => (args[1] === "list" ? { json: { sources: [{ id: "notes", local_path: join(ctx.home, "not-there") }] } } : args[0] === "--version" ? { stdout: "1.0.0.0" } : { exitCode: args[0] === "sources" ? 1 : 0 }));
   // Nor is a backup of the half-finished brain made
   await expect(createBackup(ctx, { runner: () => unbound, runJob: (_label, run) => run() })).rejects.toThrow(m("rare.upgradeFailed"));
+  expect(await finishDamagedRestore(ctx, { runner: () => gone })).not.toBeNull();
 });
 
 test("a cut folder switch holds the server, and a record of it that cannot be read is not nothing", () => {

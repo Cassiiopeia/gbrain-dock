@@ -1051,6 +1051,7 @@
   "rare.restoreUnfinishedWhy": "バックアップは元の場所に入りましたが、復元の最後の手順が完了しませんでした: {failure}。次回 GBrain-Dock を起動すると、もう一度実行します",
   "rare.attachmentsDriveGone": "添付ファイルのフォルダーがあるドライブが接続されていません",
   "rare.restoreRecordUnreadable": "復元の残りの作業の記録を読み取れません: {file}。バックアップをもう一度復元してください",
+  "rare.restoreSwapUnreadable": "フォルダーの入れ替えの記録を読み取れません: {file}。まだ移していない復元フォルダーは名前が .restoring で終わります。今のフォルダーは残したまま、そのフォルダーを元の名前に変えてから記録ファイルを削除してください",
   "rare.upgradeFailed": "gbrain が復元したブレインをアップグレードできませんでした",
   "rare.upgradeFailedKept": "gbrain が復元したブレインをアップグレードできませんでした。使用中のブレインは変更していません",
   "rare.noBrainFolder": "このバックアップにはブレインのフォルダーがありません",

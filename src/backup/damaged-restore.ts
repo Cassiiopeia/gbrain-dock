@@ -39,15 +39,23 @@ export function keepDamagedConfig(ctx: Ctx, deps: Pick<BackupDeps, "record">, se
   }
 }
 
+/** Whether the folder of a source is known and not there (another drive, a folder deleted since). */
+async function isSourceFolderGone(runner: GbrainRunner, source: string): Promise<boolean> {
+  const listed = (await runner.run(["sources", "list", "--json"])).json as { sources?: { id: string; local_path?: string | null }[] } | null;
+  const folder = listed?.sources?.find((known) => known.id === source)?.local_path;
+  return !!folder && !existsSync(folder);
+}
+
 /** Re-stamps the sources of the restored brain; a source gbrain could not re-stamp keeps the step owed. */
-async function assertSourcesRebound(runner: GbrainRunner, backup: Backup): Promise<void> {
+async function assertSourcesRebound(runner: GbrainRunner): Promise<void> {
   if (!runner.locate()) return;
-  const failed = (await rebindRelocatedSources(runner)).filter((result) => result.outcome === "failed");
-  // A source folder that is not there (another drive) cannot be re-stamped and must not keep the whole brain off:
-  // gbrain refuses writes to that source until it is
-  if (failed.length && backup.outsideFolders.every((path) => existsSync(path))) {
-    throw new DockError("internal", failed.map((result) => `${result.source}: ${result.detail}`).join("; "));
+  const failed: string[] = [];
+  for (const result of await rebindRelocatedSources(runner)) {
+    // A source whose folder is not there cannot be re-stamped and must not keep the whole brain off:
+    // gbrain refuses writes to it until it is
+    if (result.outcome === "failed" && !(await isSourceFolderGone(runner, result.source))) failed.push(`${result.source}: ${result.detail}`);
   }
+  if (failed.length) throw new DockError("internal", failed.join("; "));
 }
 
 async function runOwedSteps(ctx: Ctx, deps: Pick<BackupDeps, "runner" | "record">, owed: PendingRestore): Promise<void> {
@@ -60,7 +68,7 @@ async function runOwedSteps(ctx: Ctx, deps: Pick<BackupDeps, "runner" | "record"
   const current = readFolderMarks(backup.outsideFolders.filter((path) => existsSync(path)));
   const paths = new Set(current.map((mark) => mark.path));
   restoreFolderMarks(backup.marks.filter((mark) => paths.has(mark.path)));
-  await assertSourcesRebound(runner, backup);
+  await assertSourcesRebound(runner);
   const installed = await gbrainVersion(runner);
   // No answer is not "not newer": the upgrade would be skipped and the brain served
   if (!installed) throw new DockError("gbrain_migrate_failed", m("rare.upgradeFailed"));

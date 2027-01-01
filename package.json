@@ -20,8 +20,8 @@
     "typecheck": "tsc --noEmit -p . && bun scripts/check-ui-names.ts && bun scripts/check-server-text.ts"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
-    "typescript": "^7.0.2",
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2",
     "webview-bun": "2.4.0"
   }
 }
